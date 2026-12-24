@@ -4,4 +4,4 @@
 cd "$(dirname "$0")" || exit 1
 . tools/mac-launch.sh
 prepare "$@"
-python3 play.py decks/red.txt decks/red.txt --ada "local:$MODEL" --ben ai --compare --votes 5 --games 20 || { pause; exit 1; }
+python3 play.py decks/red.txt decks/red.txt --ada "local:$MODEL" --ben ai --compare --votes 1 --games 20 || { pause; exit 1; }

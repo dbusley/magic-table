@@ -1,51 +1,48 @@
-# Notes for Claude Code
+# Magic Table
 
-Two pilots play Magic in the Forge rules engine on this computer. Read README.md for what it does. This file is what you need to change it safely.
+Two pilots play Magic in the Forge rules engine on this computer. A pilot is a local model, Forge's AI, a Claude agent or a person.
 
-## Map
+@AGENT_PROTOCOL.md
 
-- `app.py`: browser menu that launches games. `Launcher` checks every value against known lists.
-- `play.py`: `Model` (LM Studio, Ollama), `Seat` (one pilot's loop), `one_game`, and the command line.
-- `viewer.py`, `viewer.html`: local web page, live view and replays. `Recorder` polls the table and saves `replay.json.gz`.
-- `table.py`, `seat.py`, `PILOT.md`: the raw table for Claude agents, one private key per seat.
-- `runtime.py`: unpacks `runtime.zip` (Forge classes, jars, card data) into `runtime/`.
-- `src/Duel.java`: opens the table, serves each seat over a localhost socket, and answers `spectate` with JSON.
-- `src/forge/ai/ClaudeController.java`: a Forge player whose choices come from its seat's channel. `facts()` does the combat math.
-- `tools/build_runtime.py`: rebuilds `runtime.zip` from a Forge checkout.
+## Read when you need it
 
-## Rules that matter
+- `INTENT.md`: why this exists and what it will not do. Read before proposing features.
+- `docs/ARCHITECTURE.md`: processes, protocol, data, known debts. Read before touching more than one file.
+- `specs/README.md`: how specs work, and the backlog. `specs/000-baseline.md` is what the code promises today.
+- `docs/adr/`: decisions already made. Do not reopen one without a new ADR.
+- `PILOT.md`: the brief for a Claude agent *playing* a seat. It is not for coding.
 
-- **Hidden information.** A seat may only ever be told public information and its own hand. The viewer shows both hands, except when a person is playing. Keep it that way in logs, `--show` and the live feed.
-- **Both servers bind to 127.0.0.1.** `viewer.html` runs under a CSP that pins its script by hash, which `viewer.py` works out at startup. POSTs need the `X-Magic-Table` header.
-- **Python standard library only**, 3.9 and up. Shell scripts must run on macOS bash 3.2.
-- **After changing Java:** recompile (see README), put the same controller text in `src/forge-changes.patch`, and rebuild `runtime.zip`. A test fails if the patch and the source differ. GPL-3.0 needs them to match.
-- Do not commit `runtime/`, `games/`, keys or personal paths.
+## Commands
 
-## Protocol gotchas
+    make verify      # the gate: compile, shell syntax, specs, tests. No Java or network needed. Seconds.
+    make smoke       # one real AI-vs-AI game. Needs Java 21. About a minute. Exits 0 even if the game is void, so read the output.
+    make java        # recompile the two Java files into runtime/ and sync the patch
+    make runtime FORGE=/path/to/forge    # rebuild runtime.zip. Needed before committing Java changes.
+    python3 app.py   # the browser menu
 
-- Every prompt has a decision number. A command with an old number is rejected. This exists because pilots used to send "end turn" for a board they had not read.
-- `ok` lets the opponent's spell resolve, `pass` passes with an empty stack, `next` goes to combat, `turn` ends the turn.
-- You cannot respond to your own spell while it is on top of the stack.
-- Menus shown to a model start at 1. Inside `play.py` they start at 0. `Seat.zero` converts.
-- A few spells with extra costs are offered but then refused by the engine. The seat stops offering them for that turn.
-- Superior Spider-Man can copy another Superior Spider-Man forever if a pilot keeps saying yes, and that overflows the stack.
+## Rules that are easy to break
 
-## Testing
+- **Hidden information.** A seat is told public information and its own hand, nothing more. In a game with a person, the live viewer, the live feed and `--show` must not reveal the opponent's hand or reasoning.
+- **Servers bind to 127.0.0.1 only.** `viewer.html` runs under a CSP that pins its one script by hash. Build page content with `textContent`, never from HTML strings: model output is untrusted. POSTs need the `X-Magic-Table` header.
+- **Python 3.9 to 3.13, standard library only.** Shell scripts must run on macOS bash 3.2.
+- **A Java change touches four things:** the source, `runtime/`, `src/forge-changes.patch`, and `runtime.zip`. `make java` does the first three. A test compares source and patch. **Nothing catches a stale `runtime.zip`**, so rebuild it yourself.
+- **Never commit** `runtime/`, `games/`, keys, or paths from your own computer. The repository is public.
 
-    python3 -m unittest discover tests
-    python3 play.py decks/red.txt decks/auras.txt --ada ai --ben ai --no-view
+## Traps
 
-Then play a real game with a local model and read `games/*/decisions-Ada.txt`. It holds every choice, its reason, and every reply that could not be used.
+- Every prompt has a decision number, and a command with an old one is rejected. This exists because pilots kept ending a turn they had not read. Do not work around it.
+- `ok` lets the opponent's spell resolve. `pass` passes with an empty stack. `next` goes to combat. `turn` ends the turn.
+- A pilot cannot respond to its own spell while it is on top of the stack.
+- Models see menus numbered from 1. Inside `play.py` they are numbered from 0. `Seat.zero` converts.
+- The engine sometimes refuses a spell it offered, usually one with extra costs. The seat stops offering it for that turn.
+- Attackers with menace need two blockers, so the menu must not offer a single one.
+- Superior Spider-Man can copy another copy of himself forever if a pilot keeps saying yes. That overflows the stack.
+- LM Studio may load a model with a small context. Prompts reach about 14,000 characters. `Model.warm` asks for 16,384 tokens, but only `app.py` calls it. Running `play.py`, set the context when you load the model.
 
-## Where it stands (December 2026)
+## Testing with a real model
 
-- Gemma 3 4B connects and plays full games at about 2 seconds a call. It reached 2 life away from beating Forge's AI in a mono-red mirror, and lost because it missed a burn-plus-attack win. `WINCAST` in `facts()` now catches that.
-- `mirror-test.command` has not been run with a real model yet, so nobody knows how much the help is worth.
+Play a game, then read `games/*/decisions-Ada.txt`. It has every choice, the reason given, and every reply that could not be used. `summary.json` counts them. A stand-in server that picks at random proves the plumbing, not the play.
 
-## Ideas, most promising first
+## Style
 
-1. Run the mirror test with a model around 14B, then again with Gemma.
-2. Catch wins that need two burn spells. Only one spell plus the attack is checked today.
-3. Let Forge's AI shortlist three moves for the model to choose from.
-4. Trim the prompt for small models. They mix up who is who and quote cards that are not in play.
-5. Let a person play a seat in the browser.
+Match the code around you: compact, few comments, and comments that say why. Docs and user-facing text use short, plain sentences and no em dashes.

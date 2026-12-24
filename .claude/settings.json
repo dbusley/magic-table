@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "allow": ["Bash(make verify)", "Bash(make spec)", "Bash(make test)", "Bash(make smoke)", "Bash(python3 -m unittest:*)", "Bash(python3 tools/speccheck.py)"],
+    "deny": ["Edit(runtime/**)", "Edit(games/**)"]
+  }
+}

@@ -77,11 +77,11 @@ Small models are bad at arithmetic and easy to distract. So by default the table
 - It taps Cavern of Souls when that makes a creature uncounterable.
 - With `--votes 5` it asks five times and takes the most common answer.
 
-`--plain` turns off the first three. The model gets extra tries if its answer cannot be used. After that, a safe legal move is made for it. The summary counts those moves. More than a few percent means the model is too small, or its context is.
+`--plain` turns off the first three. A few things stay on: duplicate actions, endless repeats and unpayable X values are left off the menu, forced choices are answered, and Cavern of Souls is tapped. The model gets extra tries if its answer cannot be used. After that, a safe legal move is made for it. The summary counts those moves. More than a few percent means the model is too small, or its context is.
 
 ## Does the help work?
 
-The mirror test gives both sides the same deck, so 50% means the model plays as well as Forge's AI. Each round is played once plain and once with help.
+The mirror test gives both sides the same deck, so 50% means the model plays as well as Forge's AI. Each round is played once plain and once with help. The help side also votes (`--votes`, or 5), so the result measures both together.
 
     python3 play.py decks/red.txt decks/red.txt --ada local --ben ai --compare --games 20
 
@@ -104,15 +104,13 @@ Decks are text files in `decks/`, with one `count card name` per line and 60 car
 
 The folder opens in IntelliJ IDEA. Run one game first, so that `runtime/` exists.
 
-After editing `src/Duel.java` or `src/forge/ai/ClaudeController.java`:
+Changes start from a spec. `INTENT.md` says what the project is for, `docs/ARCHITECTURE.md` how it works, and `specs/README.md` how a spec becomes code. Coding agents follow `AGENT_PROTOCOL.md`.
 
-    javac --release 21 -d runtime/app -cp "runtime/app:runtime/lib/*" src/forge/ai/ClaudeController.java src/Duel.java
+    make verify    # specs and tests, no Java or network needed
+    make smoke     # one real game between two AI pilots
+    make java      # after editing the Java source
 
-To rebuild `runtime.zip` itself from Forge's source, see `THIRD-PARTY.md`. If you change the controller, update it in `src/forge-changes.patch` too.
-
-Tests need neither Java nor a network:
-
-    python3 -m unittest discover tests
+To rebuild `runtime.zip` from Forge's source, see `THIRD-PARTY.md`.
 
 ## Credits and licence
 

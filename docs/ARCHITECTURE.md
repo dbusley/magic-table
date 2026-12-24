@@ -1,0 +1,104 @@
+# Architecture
+
+How Magic Table works today. Update this file in the same change that makes it wrong.
+
+## The parts
+
+```mermaid
+flowchart LR
+  B[Browser<br>viewer.html] <-->|HTTP on 127.0.0.1| V[viewer.py]
+  A[app.py<br>menu] --> P[play.py<br>one_game]
+  C[command line] --> P
+  A --- V
+  P -->|starts, keys on stdin| J[Java: Duel<br>one process per game]
+  P <-->|seat key| J
+  R[viewer.py<br>Recorder] -->|referee key, every 0.2 s| J
+  P --> R
+  P <-->|HTTP| M[LM Studio or Ollama]
+  J --- F[Forge engine<br>runtime/]
+  T[table.py + seat.py] <-->|seat key| J
+```
+
+| File | Job |
+| --- | --- |
+| `app.py` | Browser menu. `Launcher` checks every value against known lists and runs one set of games at a time. |
+| `play.py` | `Model` talks to a model server. `Seat` is one pilot's loop. `one_game` owns a game from start to files on disk. `main` is the command line. |
+| `viewer.py` | `Recorder` photographs the table. `Show` holds the live game and finds old ones. `serve` is the web server. |
+| `viewer.html` | The whole front end: board, feed, log, replay controls, menu. |
+| `table.py`, `seat.py` | The table without `play.py`, for Claude agents. Fixed port 7788. |
+| `runtime.py` | Unpacks `runtime.zip` once, safely, and builds the Java command. |
+| `src/Duel.java` | Loads the card data, seats two players, serves the socket, answers `spectate`, writes the results. |
+| `src/forge/ai/ClaudeController.java` | A Forge player whose decisions come from its seat's channel. Anything it does not handle falls back to Forge's AI. |
+| `src/forge-changes.patch` | Every change to Forge, including the controller, against one pinned commit. |
+| `tools/build_runtime.py` | Rebuilds `runtime.zip` from a Forge checkout. |
+
+## One game
+
+1. `one_game` picks a free port, makes a folder in `games/`, and starts Java. Names, seat keys, deck paths and the referee key go in on **stdin**, so they never appear in the process list.
+2. `Duel` prints `ready`. The recorder and one thread per non-AI seat connect.
+3. Forge asks a seat for a decision. `ClaudeController` prints the question into that seat's private buffer and waits.
+4. `Seat` reads it, narrows it, asks its model, and sends back a command.
+5. At the end `Duel` writes its files, `play.py` writes the decisions and summary, and the recorder writes the replay.
+
+If a model server stops answering, a seat gets stuck, or someone presses Stop, the game is recorded as `void`. It is never finished by a stand-in.
+
+## How a seat decides
+
+```
+parse -> study -> menu -> guard -> automatic? -> prompt -> model (votes) -> check -> send
+```
+
+- **parse** splits the printout into events, board and question.
+- **study** asks the table for `facts`: combat arithmetic from public information, a guaranteed attack (`LETHAL`), and a spell that wins with that attack (`WINCAST`).
+- **menu** turns the question into numbered choices. The model never writes a command.
+- **guard** removes choices that are nearly always wrong. `--plain` skips both `study` and `guard`, and only those. The menu still drops duplicate actions and X values that cannot be paid for, an action tried three times in a turn is taken off, Cavern of Souls is tapped, and forced choices are answered.
+- `--compare` plays each round plain with 1 vote, then with help and `--votes` votes (5 if that is 1). So it measures help and voting together.
+- **automatic** answers when one choice is left, or the win is certain.
+- **check** rejects impossible picks. The model gets two extra tries, then `fallback` makes a safe legal move, and the summary counts it.
+
+## The table protocol
+
+One TCP connection per request, on localhost. The client sends its key, then lines, then a line with `\x04`. The server answers and closes.
+
+| Sender | Lines | Answer |
+| --- | --- | --- |
+| Seat | none | Waits for that seat's next decision, then prints everything new. |
+| Seat | `D12`, then commands | Runs them if D12 is the current decision, otherwise rejects them all. |
+| Referee | `spectate` | The whole table as JSON, both hands included. |
+| Referee | `full` | Full log and both transcripts. |
+| Referee | anything else | One line: turn, phase, time and each seat's counts. |
+
+Seat commands: `#n` or text to choose, `;` between several, `none`, `ok`, `pass`, `next`, `turn`, `tap id42 for U`, `flip` (reverse the order of the next simultaneous triggers), and the free ones `deck`, `card NAME`, `view`, `facts`, `mana`.
+
+## Files a game leaves in `games/ID/`
+
+| File | What it holds |
+| --- | --- |
+| `summary.json` | Label (deck names), game number, winner, turns, detail, folder, and per seat that is not Forge's AI: model, decisions, model calls, unusable replies, fallbacks, decisions where help removed choices, seconds |
+| `decisions-NAME.txt` | Every choice with its reason, and every bad reply. Not written for Forge's AI |
+| `replay.json.gz` | Frames, feed and card text for the viewer |
+| `seat1.txt`, `seat2.txt` | Everything each seat was shown and sent |
+| `gamelog.txt`, `result.txt` | Forge's log, the outcome and the seed |
+| `out.txt`, `err.txt` | What Java printed |
+
+A game that is stopped or stuck may lack the files Java writes: `result.txt`, `gamelog.txt` and the seat files.
+
+## Trust boundaries
+
+- **Between seats:** the key. `play.py` keeps both in one process, so models cannot cross. Two Claude agents using `seat.py` could find each other's key in the process list. We ask them not to and count their calls. One known hole: see debt 7.
+- **Model output** is untrusted text. It is stripped of control characters, shown with `textContent`, and can only choose numbers.
+- **Other web pages:** Host, Origin and fetch-site checks, a custom header on POST, and a strict CSP.
+- **`runtime.zip`** is checked for unsafe names, duplicates and size before anything is written.
+
+## Known debts
+
+1. Nothing detects a `runtime.zip` that is older than the Java source.
+2. Combat math, blocking rules and burn math live in Java and have no automated test. They were checked by hand and with random play.
+3. `ClaudeController` parses and prints text that `play.py` parses again. A change to one breaks the other quietly.
+4. Forge's AI still makes some choices for a pilot: the order of simultaneous triggers, optional costs such as kicker, and how costs are paid unless the pilot taps first. The seat is not told.
+5. A game cannot be run again from its seed. `result.txt` records it, but nothing sets it. Even if something did, games with Forge's AI could diverge, because its search is limited by time.
+6. The code is dense, `ClaudeController` most of all. Split it only behind a spec.
+7. **Hidden information can leak.** A seat that chooses the opponent's discard is shown their whole hand, even when the card reveals only part of it (`chooseCardsToDiscardFrom` in `ClaudeController`). Found by reading the code, not reproduced.
+8. `make smoke` exits 0 when the game is void. Read its output.
+9. No test checks that a person playing cannot see the opponent's hand in the viewer. Only the feed is tested.
+10. Only the app asks LM Studio for a big enough context. `play.py` never calls `Model.warm`, so `--context` only works with Ollama there.
