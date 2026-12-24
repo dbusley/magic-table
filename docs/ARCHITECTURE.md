@@ -23,6 +23,7 @@ flowchart LR
 | --- | --- |
 | `app.py` | Browser menu. `Launcher` checks every value against known lists and runs one set of games at a time. |
 | `play.py` | `Model` talks to a model server. `Seat` is one pilot's loop. `one_game` owns a game from start to files on disk. `main` is the command line. |
+| `bench.py` | The interval for a win rate, and the saved results of benchmark runs. |
 | `viewer.py` | `Recorder` photographs the table. `Show` holds the live game and finds old ones. `serve` is the web server. |
 | `viewer.html` | The whole front end: board, feed, log, replay controls, menu. |
 | `table.py`, `seat.py` | The table without `play.py`, for Claude agents. Fixed port 7788. |
@@ -52,7 +53,7 @@ parse -> study -> menu -> guard -> automatic? -> prompt -> model (votes) -> chec
 - **study** asks the table for `facts`: combat arithmetic from public information, a guaranteed attack (`LETHAL`), and a spell that wins with that attack (`WINCAST`).
 - **menu** turns the question into numbered choices. The model never writes a command.
 - **guard** removes choices that are nearly always wrong. `--plain` skips both `study` and `guard`, and only those. The menu still drops duplicate actions and X values that cannot be paid for, an action tried three times in a turn is taken off, Cavern of Souls is tapped, and forced choices are answered.
-- `--compare` plays each round plain with 1 vote, then with help and `--votes` votes (5 if that is 1). So it measures help and voting together.
+- `--compare` plays each round plain, then with help. Both use `--votes` votes (default 1), so help is the only difference.
 - **automatic** answers when one choice is left, or the win is certain.
 - **check** rejects impossible picks. The model gets two extra tries, then `fallback` makes a safe legal move, and the summary counts it.
 
@@ -82,6 +83,10 @@ Seat commands: `#n` or text to choose, `;` between several, `none`, `ok`, `pass`
 | `out.txt`, `err.txt` | What Java printed |
 
 A game that is stopped or stuck may lack the files Java writes: `result.txt`, `gamelog.txt` and the seat files.
+
+## Saved results
+
+`play.py --save` writes one JSON file to `benchmarks/` when a run ends, also after Ctrl+C or a lost model server (`finished` is then false). These files are committed. A file holds, for each arm, the wins, the win rate of the local model's seat with its interval, and that seat's counts. It also holds the commit, deck names and pilots, and no paths or server addresses. `python3 bench.py` lists them. Spec 001 has the format.
 
 ## Trust boundaries
 

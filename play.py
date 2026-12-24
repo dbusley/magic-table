@@ -14,13 +14,14 @@
 --max-tokens N  longest reply per decision (default 3000; raise it for models that think a lot)
 --votes N       ask N times per decision and take the most common answer (default 1; try 5 for small models)
 --plain         turn off the help given to the model (combat arithmetic and basic guardrails)
---compare       play each game twice, once plain and once with help and voting, and compare the records
+--compare       play each game twice, once plain and once with help, with the same --votes, and compare
+--save          write the results to a new file in benchmarks/ (needs a local model; list them with bench.py)
 --show          print each decision as it happens (never the opponent's, if you are playing)
 --no-view       don't open the browser viewer (games are still recorded for viewer.py)
 No Claude usage. Everything stays on this computer, unless --url points somewhere else."""
 
 import argparse, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
-import runtime, viewer
+import bench, runtime, viewer
 
 H = os.path.dirname(os.path.abspath(__file__))
 SYSTEM = """You are a strong Magic: The Gathering player in a best-of-one game. You see the board, your hand, the rules text of the cards involved, and a numbered list of legal choices. Pick the choice that gives the best chance to win.
@@ -762,6 +763,23 @@ class Seat:
 
 
 # ---------- running games ----------
+def _git():
+    """The commit the code is at, and whether tracked files differ from it."""
+    if not os.path.exists(os.path.join(H, '.git')):  # not a repository further up
+        return '', False
+
+    def git(*c):
+        return subprocess.run(
+            ['git', '-C', H, *c], capture_output=True, text=True, check=True, timeout=30
+        ).stdout.strip()
+
+    try:
+        commit = git('rev-parse', '--short', 'HEAD')
+        return commit, bool(git('status', '--porcelain', '--untracked-files=no'))
+    except (OSError, subprocess.SubprocessError):
+        return '', False
+
+
 def one_game(a, k, models, show, label=''):
     s = socket.socket()
     s.bind(('127.0.0.1', 0))
@@ -893,6 +911,7 @@ def main():
     p.add_argument('--votes', type=int, default=1)
     p.add_argument('--plain', action='store_true')
     p.add_argument('--compare', action='store_true')
+    p.add_argument('--save', action='store_true')
     p.add_argument('--no-view', action='store_true')
     p.add_argument('--show', action='store_true')
     a = p.parse_args()
@@ -913,13 +932,20 @@ def main():
     srv = None if a.no_view else viewer.serve(show)
     if a.compare and 'local' not in (a.ada + a.ben):
         sys.exit('--compare needs a local model in one of the seats.')
+    if a.save and 'local' not in (a.ada + a.ben):
+        sys.exit('--save needs a local model in one of the seats.')
     sets = (
-        [('plain', True, 1), ('with help', False, a.votes if a.votes > 1 else 5)]
+        [('plain', True, a.votes), ('with help', False, a.votes)]
         if a.compare
         else [('', a.plain, a.votes)]
     )
     wins = {n: {'Ada': 0, 'Ben': 0, 'draw': 0, 'void': 0} for n, _, _ in sets}
-    stop = False
+    stop, finished = False, True
+    # the seat whose results are saved: the local model's, or Ada if both are
+    seat = 'Ada' if a.ada.split(':')[0] == 'local' else 'Ben'
+    counted = ('decisions', 'asked', 'bad', 'fallback', 'helped', 'seconds')
+    totals = {n: dict.fromkeys(counted, 0) for n, _, _ in sets}
+    commit, dirty = _git() if a.save else ('', False)
     short = lambda d: os.path.basename(d).rsplit('.', 1)[0]
 
     def report():
@@ -933,12 +959,44 @@ def main():
                 + (f"   not counted: {w['void']}" if w['void'] else '')
             )
             if t > 1:
-                q, z = w['Ada'] / t, 1.96
-                c = (q + z * z / (2 * t)) / (1 + z * z / t)
-                d = z * ((q * (1 - q) / t + z * z / (4 * t * t)) ** 0.5) / (1 + z * z / t)
+                low, high = bench.interval(w['Ada'], t)
                 print(
-                    f"{'':10s} Ada won {q:.0%}. With {t} games, the true rate could be anywhere from {max(0, c - d):.0%} to {min(1, c + d):.0%}."
+                    f"{'':10s} Ada won {w['Ada'] / t:.0%}. With {t} games, the true rate could be anywhere from {low:.0%} to {high:.0%}."
                 )
+
+    def save():
+        pilot = a.ada if seat == 'Ada' else a.ben
+        if not models[pilot].ollama:
+            a.context = None  # only Ollama is told the context size
+        arms = []
+        for n, plain, votes in sets:
+            w, q = wins[n], totals[n]
+            t = w['Ada'] + w['Ben']
+            low, high = bench.interval(w[seat], t)
+            arms.append(
+                dict(
+                    name=n,
+                    help=not plain,
+                    votes=votes,
+                    seat=seat,
+                    ada=w['Ada'],
+                    ben=w['Ben'],
+                    draw=w['draw'],
+                    void=w['void'],
+                    rate=round(w[seat] / t, 2) if t else 0,
+                    low=round(low, 2),
+                    high=round(high, 2),
+                    decisions=q['decisions'],
+                    calls=q['asked'],
+                    bad=q['bad'],
+                    fallback=q['fallback'],
+                    helped=q['helped'],
+                    seconds=q['seconds'],
+                )
+            )
+        pilots = [f'local:{models[x].name}' if x in models else x for x in (a.ada, a.ben)]
+        rec = bench.record(a, pilots, commit, dirty, finished, arms)
+        print('Saved: ' + bench.save(rec, os.path.join(H, 'benchmarks')))
 
     try:
         for k in range(1, a.games + 1):
@@ -947,6 +1005,8 @@ def main():
                 t0 = time.time()
                 r = one_game(a, k, models, show, n)
                 wins[n][r['winner']] = wins[n].get(r['winner'], 0) + 1
+                for x in counted:
+                    totals[n][x] += r['seats'].get(seat, {}).get(x, 0)
                 print(
                     f"Game {k}"
                     + (f' ({n})' if n else '')
@@ -971,15 +1031,18 @@ def main():
                 )
                 if r['winner'] == 'void' and 'server stopped' in r['detail']:
                     print('Stopping: the model server is not answering.')
-                    stop = True
+                    stop, finished = True, False
                     break
             if stop:
                 break
     except KeyboardInterrupt:
+        finished = False
         print('\nStopped early.')
     print()
     report()
     print(f'Logs: {H}/games')
+    if a.save:
+        save()
     if srv and sys.stdin.isatty():
         try:
             input('The viewer stays open so you can replay the games. Press Enter to finish. ')

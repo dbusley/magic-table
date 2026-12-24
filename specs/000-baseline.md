@@ -1,7 +1,7 @@
 ---
 id: "000-baseline"
 title: "What Magic Table does today"
-version: 2
+version: 3
 status: implemented
 depends_on: []
 produces:
@@ -35,7 +35,7 @@ Sideboarding and matches, more than two players, drafting, any online client, an
 
     python3 app.py [--url URL] [--no-browser]
     python3 play.py DECK_A DECK_B [--ada PILOT] [--ben PILOT] [--games N] [--votes N]
-                    [--plain] [--compare] [--url URL] [--context N] [--max-tokens N] [--show] [--no-view]
+                    [--plain] [--compare] [--save] [--url URL] [--context N] [--max-tokens N] [--show] [--no-view]
     python3 viewer.py
     python3 table.py DECK_A DECK_B [--fuzz]
     python3 seat.py KEY [Dn COMMAND ...]
@@ -54,7 +54,7 @@ A model answers with JSON: `{"reason": string, "choice": [numbers from 1], "plan
 
 **Always on**, even with `--plain`: duplicate actions and X values that cannot be paid for are left off the menu, an action tried three times in a turn is taken off, forced choices are answered, and Cavern of Souls is tapped when that makes a creature uncounterable.
 
-**Comparing.** `--compare` plays each round plain with 1 vote, then with help and `--votes` votes (5 if that is 1).
+**Comparing.** `--compare` plays each round plain, then with help, both with `--votes` votes (default 1).
 
 **Failure.** If the model server stops, a seat is stuck, or someone presses Stop, the game is `void` and counts for nobody.
 

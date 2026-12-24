@@ -120,11 +120,17 @@ Small models are bad at arithmetic and easy to distract. So by default the table
 
 ## Does the help work?
 
-The mirror test gives both sides the same deck, so 50% means the model plays as well as Forge's AI. Each round is played once plain and once with help. The help side also votes (`--votes`, or 5), so the result measures both together.
+The mirror test gives both sides the same deck, so 50% means the model plays as well as Forge's AI. Each round is played once plain and once with help. Both use the same number of votes (`--votes`, default 1), so help is the only difference.
 
-    python3 play.py decks/red.txt decks/red.txt --ada local --ben ai --compare --games 20
+    python3 play.py decks/red.txt decks/red.txt --ada local --ben ai --compare --games 20 --save
 
-On a Mac you can double-click `mirror-test.command`. Expect it to run for hours. Twenty games is still a small sample, so the summary prints the range the true win rate could fall in.
+On a Mac you can double-click `mirror-test.command`, which does not save its results. Expect either to run for hours.
+
+The summary prints the range the true win rate could fall in. 20 games per arm is a quick look. Claiming an improvement takes at least 100 per arm.
+
+### Saved results
+
+`--save` writes each run to a new file in `benchmarks/`. It needs a local model in one of the seats. `python3 bench.py` lists every saved run. Commit these files. Only quote a run that finished and was made from committed code: its line has no `+` after the commit and does not end in `unfinished`.
 
 ## Decks
 
