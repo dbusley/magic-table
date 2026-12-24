@@ -10,29 +10,68 @@ Forge is an open-source rules engine. It deals the cards and enforces the rules.
 
 **This is unofficial fan work.** It is not affiliated with, endorsed by or sponsored by Wizards of the Coast. Magic: The Gathering, its card names and its card text belong to Wizards of the Coast. This project does not connect to MTG Arena or any other online game, and it cannot play there for you.
 
-## Quick start on a Mac
+## Installation
 
-1. Install Java 21: `brew install openjdk@21`
-2. For a local model, install [LM Studio](https://lmstudio.ai) and download one. You can skip this and watch Forge's AI play itself.
-3. Clone this repository and double-click `magic-table.command`.
+You need Java 21 or newer, Python 3.9 or newer and Git. There are no Python packages to install.
 
-It starts LM Studio's server if it can, then opens a page in your browser with a menu. Pick a deck and a pilot for Ada and Ben, and press Start. Leave the Terminal window open while you play.
+### On a Mac
 
-The first run unpacks the card data into `runtime/`. That takes up to a minute. If you downloaded a ZIP instead of cloning, macOS may block the file the first time. Right-click it and choose Open.
+1. Install [Homebrew](https://brew.sh) if you do not have it.
+2. Install Java 21:
 
-`practice-run.command` skips the menu and plays one game with `gemma-3-4b`. To use another model, run `./practice-run.command MODEL` in Terminal.
+       brew install openjdk@21
 
-## Quick start anywhere else
+3. Put it on your PATH, then open a new Terminal window. The double-click files find Java on their own, but the commands below need this.
 
-You need Java 21 or newer and Python 3.9 or newer. There are no Python packages to install.
+       echo 'export PATH="$(brew --prefix openjdk@21)/bin:$PATH"' >> ~/.zshrc
+
+4. Check for Python with `python3 --version`. If it is missing, run `xcode-select --install`.
+5. Get the code:
+
+       git clone https://github.com/dbusley/magic-table.git
+       cd magic-table
+
+6. For a local model, install [LM Studio](https://lmstudio.ai) and download one. You can skip this and watch Forge's AI play itself.
+
+### On Linux
+
+Install Java 21, Python 3 and Git with your package manager. On Ubuntu:
+
+    sudo apt install openjdk-21-jdk python3 git
+
+Then get the code as in step 5 above. For a local model, use LM Studio or [Ollama](https://ollama.com).
+
+Linux is tested. Windows is not.
+
+### Check that it works
+
+    python3 play.py decks/red.txt decks/auras.txt --ada ai --ben ai --no-view
+
+The first run unpacks the card data into `runtime/`, which takes up to a minute. It should end by naming a winner. If it says the class file version is wrong, an older Java is being used. Set `JAVA` to the full path of the Java 21 `java`.
+
+### IntelliJ IDEA
+
+Only needed to change the code. Run the check above first, so that `runtime/` exists.
+
+1. Use IntelliJ IDEA 2023.2 or newer. Older versions do not support Java 21.
+2. Open the folder.
+3. In File, Project Structure, SDKs, add your Java 21 and name it `21`. On a Mac with Homebrew its home is `/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`, or the same under `/usr/local` on Intel. If an SDK named `21` already exists, check that it really points to Java 21.
+
+## Running it
+
+On a Mac, double-click `magic-table.command`. Anywhere else:
 
     python3 app.py
 
-That opens the same menu. To skip it:
+It opens a page in your browser with a menu. Pick a deck and a pilot for Ada and Ben, and press Start. Leave the Terminal window open while you play. The Mac file also starts LM Studio's server if it can.
+
+If you downloaded a ZIP instead of cloning, macOS may block the file the first time. Right-click it and choose Open.
+
+To skip the menu:
 
     python3 play.py decks/red.txt decks/red.txt --ada ai --ben ai
 
-If the wrong Java is found, set `JAVA` to the full path of the right one. Linux is tested. Windows is not.
+`practice-run.command` plays one game with `gemma-3-4b`. To use another model, run `./practice-run.command MODEL` in Terminal.
 
 ## Choosing the pilots
 
@@ -101,8 +140,6 @@ Decks are text files in `decks/`, with one `count card name` per line and 60 car
 - Games are single games. There is no sideboarding.
 
 ## Changing the code
-
-The folder opens in IntelliJ IDEA. Run one game first, so that `runtime/` exists.
 
 Changes start from a spec. `INTENT.md` says what the project is for, `docs/ARCHITECTURE.md` how it works, and `specs/README.md` how a spec becomes code. Coding agents follow `AGENT_PROTOCOL.md`.
 
