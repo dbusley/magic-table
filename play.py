@@ -1,0 +1,483 @@
+#!/usr/bin/env python3
+"""Play Magic games between any two of: a local model, Forge's built-in AI, or you.
+
+  python3 play.py decks/control_lantern.txt decks/reanimator.txt --ada local --ben ai --games 5
+
+--ada / --ben   who pilots each deck (Ada has the first deck, Ben the second):
+                  local         the model loaded in LM Studio or Ollama
+                  local:NAME    a specific local model
+                  ai            Forge's built-in AI
+                  me            you, typing move numbers
+--games N       how many games (default 1). Who goes first is random.
+--url URL       model server, if not LM Studio (:1234) or Ollama (:11434) on this computer
+--context N     context size to ask Ollama for (default 16384). In LM Studio, set it when loading the model.
+--max-tokens N  longest reply per decision (default 3000; raise it for models that think a lot)
+--votes N       ask N times per decision and take the most common answer (default 1; try 5 for small models)
+--plain         turn off the help given to the model (combat arithmetic and basic guardrails)
+--compare       play each game twice, once plain and once with help and voting, and compare the records
+--show          print each decision as it happens (never the opponent's, if you are playing)
+--no-view       don't open the browser viewer (games are still recorded for viewer.py)
+No Claude usage. Everything stays on this computer, unless --url points somewhere else."""
+import argparse, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import runtime, viewer
+
+H = os.path.dirname(os.path.abspath(__file__))
+SYSTEM = """You are a strong Magic: The Gathering player in a best-of-one game. You see the board, your hand, the rules text of the cards involved, and a numbered list of legal choices. Pick the choice that gives the best chance to win.
+
+Habits that win games:
+- Play a land every turn if you can, usually before casting spells. Use your mana each turn when it is worth it.
+- Read the rules text given. Do not rely on memory for what a card does.
+- Hold counterspells and instant-speed removal for threats that matter. Do not waste them on tokens or small creatures unless you are dying.
+- Before attacking, compare your attackers with their untapped creatures, and check you survive the attack back. Attack when it is good for you, and always when it is lethal.
+- Before ending a turn, check for a land drop, a useful spell or a good attack you have missed.
+- On the opponent's turn, usually do nothing unless acting now is clearly better than later.
+
+Reading the board: (T) means tapped. "sick" creatures cannot attack yet. "2/3" is power/toughness. Numbers after = are how many copies. A type in <> is the creature type chosen for that land.
+
+Reply with only this JSON:
+{"reason": "under 30 words", "choice": [number], "plan": "under 25 words, what you intend next"}
+"choice" is a list of numbers from the menu, which starts at 1. Use [] only when the question allows choosing zero."""
+
+
+class Lost(Exception):
+    """The model server went away; the game is void rather than played badly."""
+
+
+# ---------- talking to the model ----------
+def fetch(req, timeout):
+    """Open a URL. A model on this computer is always called directly, never through a proxy from the settings."""
+    host = urllib.parse.urlparse(req if isinstance(req, str) else req.full_url).hostname or ''
+    if host == 'localhost' or host == '::1' or host.startswith('127.'): return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def clean(s):
+    """One line of plain text: control characters from a model must not reach the terminal."""
+    return re.sub(r'[\x00-\x1f\x7f-\x9f]+', ' ', str(s or '')).strip()
+
+
+class Model:
+    def __init__(self, url, name, context, max_tokens):
+        self.context, self.max_tokens = context, max_tokens
+        found = None
+        for u in [url] if url else ['http://127.0.0.1:1234', 'http://127.0.0.1:11434']:
+            u = re.sub(r'/v1/?$', '', u.rstrip('/'))
+            try: ids = [m['id'] for m in self._get(u + '/v1/models').get('data') or []]
+            except Exception: continue
+            ids = [i for i in ids if 'embed' not in i.lower()]
+            hit = [i for i in ids if name and name.lower() in i.lower()]
+            if ids and (hit or not name): found = (u, hit[0] if hit else ids[0]); break
+            print(f'  {u} is running, but ' + (f'has no model matching "{name}". It has: {", ".join(ids)}' if ids else 'has no model loaded.'))
+        if not found:
+            sys.exit('No local model found. Start the server in LM Studio (Developer tab, Start Server) with a model loaded,\nor run Ollama with a model pulled, then try again. Use --url if it runs somewhere else.')
+        self.url, self.name = found
+        try: self._get(self.url + '/api/version'); self.ollama = True
+        except Exception: self.ollama = False
+
+    @staticmethod
+    def _get(u):
+        with fetch(u, 5) as r: d = json.loads(r.read())
+        if not isinstance(d, dict) or 'error' in d: raise ValueError('not available')
+        return d
+
+    @staticmethod
+    def available(url=None):
+        """Names of the local models that can be used right now."""
+        r = []
+        for u in [url] if url else ['http://127.0.0.1:1234', 'http://127.0.0.1:11434']:
+            try: r += [m['id'] for m in Model._get(re.sub(r'/v1/?$', '', u.rstrip('/')) + '/v1/models').get('data') or [] if 'embed' not in m['id'].lower()]
+            except Exception: continue
+        return list(dict.fromkeys(r))
+
+    def warm(self):
+        """LM Studio loads models on demand, but with a small context. Ask for a big enough one if we can."""
+        if self.ollama: return
+        try: m = next(x for x in self._get(self.url + '/api/v0/models')['data'] if x['id'] == self.name)
+        except Exception: return
+        if m.get('state') == 'loaded' and (m.get('loaded_context_length') or self.context) >= 12000: return
+        lms = shutil.which('lms') or os.path.expanduser('~/.lmstudio/bin/lms')
+        if not os.access(lms, os.X_OK) or self.name.startswith('-'): return
+        try:
+            if m.get('state') == 'loaded': subprocess.run([lms, 'unload', self.name], timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run([lms, 'load', self.name, '--context-length', str(self.context), '-y'], timeout=300, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError): pass
+
+    def ask(self, messages, temp=0.3):
+        if self.ollama:  # the native call is the only one that lets us set the context size
+            u, body = self.url + '/api/chat', {'model': self.name, 'messages': messages, 'stream': False, 'options': {'num_ctx': self.context, 'num_predict': self.max_tokens, 'temperature': temp}}
+        else:
+            u, body = self.url + '/v1/chat/completions', {'model': self.name, 'messages': messages, 'stream': False, 'max_tokens': self.max_tokens, 'temperature': temp}
+        err = ''
+        for wait in (0, 5, 20):
+            time.sleep(wait)
+            try:
+                q = urllib.request.Request(u, json.dumps(body).encode(), {'Content-Type': 'application/json'})
+                with fetch(q, 900) as r: d = json.loads(r.read())
+                m = d['message'] if self.ollama else d['choices'][0]['message']
+                return m.get('content') or ''
+            except urllib.error.HTTPError as e: err = f'HTTP {e.code}: {e.read()[:300].decode(errors="replace")}'
+            except Exception as e: err = str(e)
+        raise Lost(f'the model server stopped answering ({err})')
+
+
+def read_choice(text):
+    """Pull the picks and plan out of a reply, tolerating chatter around the JSON. None if there is no answer."""
+    text = re.sub(r'(?s)<think>.*?(</think>|$)', '', text).strip()
+    for m in reversed(list(re.finditer(r'(?s)\{[^{}]*\}', text))):
+        try: d = json.loads(m[0])
+        except ValueError: continue
+        c = d.get('choice')
+        if isinstance(c, (int, str)): c = [c]
+        try: return [int(x) for x in c], clean(d.get('plan')), clean(d.get('reason'))
+        except (TypeError, ValueError): continue
+    m = re.search(r'"?choice"?\s*[:=]\s*(\[[\d,\s]*\]|\d+)', text) or re.fullmatch(r'\W*(\d+)\W*', text)
+    return ([int(x) for x in re.findall(r'\d+', m[1])], '', '') if m else None
+
+
+# ---------- one seat ----------
+class Seat:
+    def __init__(self, port, key, name, model, show, coach=True, votes=1):
+        self.port, self.key, self.name, self.model, self.show, self.coach, self.votes = port, key, name, model, show, coach and model is not None, votes
+        self.plan, self.events, self.state, self.cards, self.seen = '', [], '', {}, {}
+        self.facts, self.lethal, self.win = [], set(), None; self.n = dict(decisions=0, asked=0, bad=0, fallback=0, helped=0); self.t = 0.0; self.log = []; self.d = 'D0'; self.deck = []; self.rec = None
+
+    def send(self, *cmds):
+        while True:
+            s = socket.create_connection(('127.0.0.1', self.port), timeout=600)
+            s.sendall(('\n'.join([self.key, *([self.d, *cmds] if cmds else [])]) + '\n\x04\n').encode()); b = b''
+            while True:
+                x = s.recv(65536)
+                if not x: break
+                b += x
+            s.close(); t = b.decode(errors='replace'); m = re.findall(r'>>> DECISION (D\d+)', t)
+            if m: self.d = m[-1]
+            if t.startswith('(still waiting'): cmds = (); continue
+            return t
+
+    def card(self, name):
+        """Rules text of a card, looked up once."""
+        if name not in self.cards:
+            t = self.send('card ' + name); m = [l for l in t.split('\n') if ' | ' in l and not l.startswith('  ')]
+            self.cards[name] = m[0].strip() if m else ''
+        return self.cards[name]
+
+    def parse(self, t):
+        """Split a server printout into events, board and the question being asked."""
+        lines = [l for l in t.split('\n') if not l.startswith('>>>')]
+        self.events += [l[4:] if l.startswith('  | ') else l.strip() for l in lines if l.startswith('  | ') or 'REVEALED' in l]
+        self.events = self.events[-30:]
+        heads = [i for i, l in enumerate(lines) if l.startswith('== Turn') or l.startswith('? ')]
+        if not heads: return None
+        for i, l in enumerate(lines):
+            if l.startswith('== Turn'):
+                j = i + 1
+                while j < len(lines) and re.match(r'  \S', lines[j]) and not lines[j].startswith('  | ') and not lines[j].startswith('  > '): j += 1
+                self.state = '\n'.join(lines[i:j])
+        h = heads[-1]; opts = [m[1] for m in (re.match(r'    #\d+ (.*)$', l) for l in lines[h:]) if m]
+        if lines[h].startswith('== Turn'): return dict(kind='act', q='', opts=opts, lo=1, hi=1)
+        title = lines[h][2:]; m = re.search(r'\[choose (\d+)(?:\.\.(\d+))?\]\s*$', title)
+        lo = int(m[1]) if m else 1; hi = int(m[2] or m[1]) if m else 1
+        return dict(kind='pick' if opts else 'name', q=re.sub(r'\s*\[choose [\d.]+\]\s*$', '', title), opts=opts, lo=lo, hi=hi, harm='  HARMFUL' in lines, good='  HELPFUL' in lines, burn=next(([int(x) for x in l.split()[1:]] for l in lines if l.startswith('  BURN ')), None))
+
+    def x_for(self, card):
+        """The largest X we can pay for."""
+        f = (card.split(' | ') + ['', ''])[1]; mine = next((l for l in self.state.split('\n') if l.startswith('  MINE')), '')
+        have = sum(int(n) for l, n in re.findall(r'([^{},]+)=(\d+)', mine.split('}')[0]) if '(T)' not in l) + int((re.search(r'pool (\d+)', self.state) or [0, 0])[1])
+        fixed = sum(int(z) if z.isdigit() else 1 for z in re.findall(r'\{([^{}]+)\}', f) if z != 'X'); return max(0, (have - fixed) // max(1, f.count('{X}')))
+
+    def names_in_play(self):
+        """Every card name mentioned on the board, in hand, on the stack or in graveyards."""
+        s, r = self.state, []
+        known = set(self.deck) | {k for k in self.seen}
+        for n in sorted(known, key=len, reverse=True):
+            if n in s or any(n in e for e in self.events[-8:]): r.append(n)
+        return r
+
+    def notice(self):
+        """Learn the names of opponent cards from the public record."""
+        for l in self.state.split('\n'):
+            if l.startswith(('  THEIRS', '  THEIR GY')):
+                for x in re.findall(r'[{,] ?([^{}=]+?)(?:<[^>]*>)?(?:\(T\))?=\d+', l): self.seen.setdefault(x.strip(), 1)
+                for x in re.findall(r'(?:\||;|\],? ?|id\d+,?) ?([A-Z][^|\[\]{}=]*?) (?:-?\d+/-?\d+|loyalty \d+|\[)', l): self.seen.setdefault(x.strip(), 1)
+            if l.startswith('  STACK: ') and ' by ' in l: self.seen.setdefault(l[9:].split(' by ')[0], 1)
+
+    def menu(self, p):
+        """Numbered (label, command) pairs. The model only ever picks numbers."""
+        if p['kind'] == 'act':
+            phase = re.search(r'\((MINE|THEIRS)\) (\w+)', self.state); mine = phase and phase[1] == 'MINE'; step = phase[2] if phase else ''
+            stack = [l for l in self.state.split('\n') if l.startswith('  STACK: ')]; m, dup = [], set()
+            for o in p['opts']:
+                plain = re.sub(r'\s+id\d+$', '', o)
+                if plain in dup: continue
+                dup.add(plain); m.append((plain, o))
+            if stack: m.append(('do not respond, let it resolve', 'ok'))
+            elif mine and step == 'MAIN1': m += [('done here, go to combat (you can still cast spells after combat)', 'next'), ('end the turn now without attacking', 'turn')]
+            elif mine and step == 'MAIN2': m.append(('end the turn', 'turn'))
+            elif mine: m.append(('continue without playing anything', 'pass'))
+            else: m += [('do nothing now', 'pass'), ('do nothing for the rest of their turn unless they cast something', 'next')]
+            return m
+        if p['kind'] == 'pick' and p['q'].startswith('X for '):  # only offer X values we can pay for
+            top = self.x_for(self.card(p['q'][6:].strip()))
+            return [(f'X = {o}', f'#{i}') for i, o in enumerate(p['opts']) if int(o) <= top]
+        if p['kind'] == 'pick': return [(o, f'#{i}') for i, o in enumerate(p['opts'])]
+        if 'creature' in p['q'].lower() and 'name' not in p['q'].lower():  # a creature type: offer the types in our own deck
+            c = {}
+            for n in self.deck:
+                t = self.card(n).split(' | '); t = next((x for x in t if 'Creature' in x), '')
+                for x in re.split(r'\s+', t.split(' - ')[-1].strip()) if ' - ' in t else []: c[x] = c.get(x, 0) + self.count.get(n, 1)
+            return [(x, x) for x in sorted(c, key=c.get, reverse=True)[:12]] or [('Human', 'Human')]
+        r = [x for x in self.seen if 'Token' not in x] + self.deck
+        return [(x, x) for x in dict.fromkeys(r)][:40]
+
+    def study(self, p):
+        """Ask the table for combat arithmetic when a fight is possible."""
+        self.facts, self.lethal, self.win = [], set(), None
+        if not self.coach or not (p['kind'] == 'act' or p['q'].startswith(('ATTACK', 'BLOCKS'))): return
+        for l in self.send('facts').split('\n'):
+            if l.startswith('  FACT '): self.facts.append(l[7:])
+            if l.startswith('  LETHAL'): self.lethal = set(l.split()[1:])
+            if l.startswith('  WINCAST ') and not self.win: self.win = l[10:].strip()
+
+    def guard(self, p, m):
+        """Remove choices that are almost never right. Returns the shorter menu."""
+        if not self.coach: return m
+        if p['q'].startswith('KEEP?') and len(m) == 2:  # sensible hands are kept, hopeless ones are not
+            rest = p['q'].split('|', 1)[-1].strip().rstrip(',') + ','; hand = []
+            for n in sorted(self.deck, key=len, reverse=True):
+                k = rest.count(n + ','); hand += [n] * k; rest = rest.replace(n + ',', '')
+            land = sum(' | Land' in self.card(n) or 'Land |' in self.card(n) or 'Land -' in self.card(n) for n in hand); size = 7 - int((re.search(r'bottom (\d+)', p['q']) or [0, 0])[1])
+            if hand: self.n['helped'] += 1; return [x for x in m if x[0] == ('yes' if 2 <= land <= 5 or size <= 5 and land else 'no')] or m
+        full = m; mine = '(MINE)' in self.state.split('\n')[0]
+        if p['kind'] == 'act' and mine and 'STACK:' not in self.state:
+            land = [x for x in m if x[0].startswith('play ')]
+            if self.lethal and 'MAIN1' in self.state.split('\n')[0]: m = [x for x in m if x[1] == 'next']          # go and win
+            elif land: m = land                                                                                    # always make the land drop, and make it first
+            else: m = [x for x in m if x[1] != 'turn' or 'MAIN1' not in self.state.split('\n')[0]]                  # never skip the attack step by accident
+        elif p['q'].startswith('ATTACK'):
+            m = [x for x in m if not re.search(r' 0/\d+ ', x[0].split(' -> ')[0] + ' ')]
+            if self.lethal: m = [x for x in m if x[0].endswith('-> player') and any(re.search(rf'{i}\b', x[0]) for i in self.lethal)]
+        elif p['q'].startswith('X for ') and len(m) > 1: m = m[1:]                                                  # X = 0 wastes the card
+        elif p['q'].startswith('TARGET') and (p['harm'] or p['good']):
+            own = lambda x: '[mine' in x[0] or x[0].strip() == self.name
+            keep = [x for x in m if own(x) != p['harm']]                                                           # hurt theirs, help ours
+            if len(keep) >= max(1, p['lo']): m = keep
+        if p['kind'] == 'act':  # an X spell for X = 0 wastes the card
+            m = [x for x in m if not (x[0].startswith('cast ') and '{X}' in x[0] and self.x_for(self.card(re.match(r'cast (.+?) \{', x[0])[1])) < 1)]
+        if p['kind'] == 'act' and self.win and not self.lethal: m = [x for x in full if x[1].strip() == self.win] or m          # burn them out
+        if p['q'].startswith('TARGET') and p.get('burn') and p['burn'][0] + p['burn'][1] >= p['burn'][2]:
+            m = [x for x in full if x[0].strip() == ('Ben' if self.name == 'Ada' else 'Ada')] or m
+        if not m: m = full
+        if len(m) < len(full): self.n['helped'] += 1
+        return m
+
+    def fallback(self, p, m):
+        """The safest legal answer when the model cannot give one."""
+        if p['kind'] == 'act': return [next((i for i, x in enumerate(m) if x[1] in ('ok', 'next', 'pass', 'turn')), len(m) - 1)]
+        return list(range(min(p['lo'], len(m))))
+
+    def automatic(self, p, m):
+        """Answers that need no thought, to save time."""
+        if p['kind'] == 'act' and not p['opts']: return [0]
+        if p['kind'] == 'act' and self.coach and len(m) == 1: return [0]
+        if self.coach and p['q'].startswith('KEEP?') and len(m) == 1: return [0]
+        if self.coach and self.lethal and p['q'].startswith('ATTACK'): return list(range(len(m)))
+        if p['kind'] != 'act' and p['lo'] == p['hi'] and len(m) <= p['lo']: return list(range(len(m)))
+        return None
+
+    def prompt(self, p, m):
+        x = [f'Your deck: {self.decktext}']
+        rules = [c for c in (self.card(n) for n in self.names_in_play()) if c]
+        if rules: x.append('Rules text (name | cost | type | power/toughness | text):\n' + '\n'.join(rules))
+        if self.events: x.append('Recent events, oldest first:\n' + '\n'.join(self.events[-18:]))
+        x.append('Board (MINE is yours, THEIRS is the opponent\'s):\n' + self.state)
+        if self.facts: x.append('Worked out for you (exact, but ignores tricks they may hold):\n' + '\n'.join(self.facts))
+        if self.plan: x.append('Your plan from last time: ' + self.plan)
+        if p['kind'] == 'act': q = 'What do you do now? Choose exactly one.'
+        else: q = f"{self.name}, decide: {p['q']}\nChoose " + (f"exactly {p['lo']}." if p['lo'] == p['hi'] else f"from {p['lo']} to {p['hi']}" + (' (use [] for none).' if p['lo'] == 0 else '.'))
+        x.append(q + '\n' + '\n'.join(f'{i}. {l}' for i, (l, _) in enumerate(m, 1)))
+        return '\n\n'.join(x)
+
+    @staticmethod
+    def zero(p, c):
+        """Menus are numbered from 1 for the pilot. 0 means none where none is allowed."""
+        return [] if p['lo'] == 0 and c == [0] else [i - 1 for i in c]
+
+    def check(self, p, m, c):
+        c = list(dict.fromkeys(c)); lo, hi = min(p['lo'], len(m)), min(p['hi'], len(m))
+        if any(i < 0 or i >= len(m) for i in c): return f'{[i + 1 for i in c]} is not on the menu. Use numbers from 1 to {len(m)}.'
+        if not lo <= len(c) <= hi: return f'You chose {len(c)} options, but must choose ' + (f'exactly {lo}.' if lo == hi else f'{lo} to {hi}.')
+        if p['q'].startswith('ATTACK'):
+            ids = [re.sub(r' -> .*', '', m[i][0]) for i in c]
+            if len(set(ids)) < len(ids): return 'Each creature can attack only one target.'
+        if p['q'].startswith('BLOCKS') and c:
+            pairs = [m[i][0].split(' blocks ', 1) for i in c]; who = [x[0] for x in pairs]
+            if len(set(who)) < len(who): return 'Each creature can block only one attacker.'
+            for _, a in pairs:
+                need = re.search(r'\(needs (\d+) blockers\)', a)
+                if need and sum(x[1] == a for x in pairs) < int(need[1]): return f"{a.split(' id')[0]} can only be blocked by {need[1]} creatures together. Pick {need[1]} for it, or do not block it."
+        return None
+
+    def decide(self, p, m):
+        a = self.automatic(p, m)
+        if a is not None: return a, 'automatic'
+        text = self.prompt(p, m)
+        if self.model is None:  # a person
+            print('\n' + '\n'.join(self.events[-10:]) + '\n\n' + self.state); self.events = []
+            print('\n' + (p['q'] or 'Your move') + (f"  (choose {p['lo']} to {p['hi']}, separated by spaces; blank for none)" if p['kind'] != 'act' else '  (or: card NAME)'))
+            for i, (l, _) in enumerate(m, 1): print(f'  {i}. {l}')
+            while True:
+                s = input('> ').strip()
+                if s.lower().startswith('card '): print(self.card(s[5:].strip()) or 'no such card'); continue
+                if re.search(r'[^\d\s,]', s): print('Type the numbers of your choices.'); continue
+                c = self.zero(p, [int(z) for z in re.findall(r'\d+', s)]); e = self.check(p, m, c)
+                if e: print(e); continue
+                return c, 'you'
+        base = [{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': text}]; msgs = base; tally = {}; votes = max(1, self.votes); good = 0
+        for k in range(votes + 2):
+            self.n['asked'] += 1; t0 = time.time(); reply = self.model.ask(msgs, 0.3 if votes == 1 else 0.8); self.t += time.time() - t0
+            r = read_choice(reply); r = r and (self.zero(p, r[0]), *r[1:]); e = 'No JSON answer found.' if r is None else self.check(p, m, r[0])
+            if e:
+                self.n['bad'] += 1; self.log.append(f'   bad reply ({e}): {reply[-300:]!r}')
+                msgs = base + [{'role': 'assistant', 'content': reply[-500:] or '(empty)'}, {'role': 'user', 'content': e + ' Reply again with only the JSON.'}]; continue
+            msgs = base; good += 1; key = tuple(sorted(set(r[0]))); v = tally.setdefault(key, [0, r]); v[0] += 1
+            ranked = sorted((x[0] for x in tally.values()), reverse=True) + [0]
+            if good >= votes or ranked[0] > ranked[1] + votes - good: break  # nobody can catch up
+        if tally:
+            key, (n, r) = max(tally.items(), key=lambda x: x[1][0]); self.plan = r[1][:300]
+            return list(key), (f'{n} of {good} votes: ' if votes > 1 else '') + r[2][:300]
+        self.n['fallback'] += 1
+        return self.fallback(p, m), 'FALLBACK: no usable answer'
+
+    def cavern(self, label):
+        """If this creature can be paid for with Cavern of Souls, return the tap that makes it uncounterable."""
+        c = re.match(r'cast (.+?) \{(.*)\}$', label); types = re.findall(r'Cavern of Souls<([^>]+)>=', next((l for l in self.state.split('\n') if l.startswith('  MINE')), ''))
+        if not c or not types: return None
+        ty = next((x for x in self.card(c[1]).split(' | ') if 'Creature' in x), '')
+        if not any(re.search(r'\b' + re.escape(t) + r'\b', ty) for t in types): return None
+        src = {}
+        for n, col, i in re.findall(r'tap ([^;]+?) for (\w)\s+id(\d+)', self.send('mana')): src.setdefault((i, n), set()).add(col)
+        cav = [k for k in src if k[1].startswith('Cavern')]; rest = lambda k: [v for q, v in src.items() if q != k]
+        if not cav: return None
+        cost = c[2].split(',')[0]; pips = [set(re.findall('[WUBRG]', x)) for x in re.findall(r'\{([^{}]*)\}', cost) if re.search('[WUBRG]', x)]; gen = sum(int(x) for x in re.findall(r'\{(\d+)\}', cost))
+        def pays(pp, ls, g): return len(ls) >= g if not pp else any(pays(pp[1:], ls[:i] + ls[i+1:], g) for i, l in enumerate(ls) if l & pp[0])
+        for i, x in enumerate(pips):
+            if pays(pips[:i] + pips[i+1:], rest(cav[0]), gen): return f'tap id{cav[0][0]} for {sorted(x & src[cav[0]] or x)[0]}'
+        if gen and pays(pips, rest(cav[0]), gen - 1): return f'tap id{cav[0][0]} for ' + (sorted(src[cav[0]] - {'C'}) or ['U'])[0]
+        return None
+
+    def play(self):
+        t = self.send(); out = []; tries = {}
+        first = self.send('deck'); d = re.findall(r'^(\d+) ([^|\n]+?) \|', first, re.M)
+        self.deck = [n for _, n in d]; self.count = {n: int(k) for k, n in d}; self.decktext = ', '.join(f'{k} {n}' for k, n in d)
+        for l in first.split('\n'):
+            m = re.match(r'\d+ (([^|]+?) \|.*)$', l)
+            if m: self.cards[m[2]] = m[1]
+        while 'THE GAME IS OVER' not in t and 'GAME OVER' not in t and 'GAME CRASHED' not in t:
+            p = self.parse(t)
+            if p is None: t = self.send('view'); continue
+            self.notice(); self.study(p); m = self.guard(p, self.menu(p)); turn = (re.search(r'== Turn (\d+)', self.state) or [0, '0'])[1]
+            if p['kind'] == 'act':  # stop endless repeats of the same action
+                m = [x for x in m if tries.get((turn, x[1]), 0) < 3 or x[1] in ('ok', 'pass', 'next', 'turn')]
+            if self.facts and self.show and p['kind'] != 'act': print('   ' + self.facts[0], flush=True)
+            c, why = self.decide(p, m); self.n['decisions'] += 1; what = '; '.join(m[i][0] for i in c) or 'none'
+            line = f"T{turn} {self.name}: {(p['q'][:60] + ' -> ') if p['q'] else ''}{what}  [{why}]"; self.log.append(line)
+            if self.show and why != 'automatic': print(line, flush=True)
+            if self.rec and why not in ('automatic', 'you') or self.rec and (self.lethal or self.win): self.rec.say(who=self.name, q='' if p['kind'] == 'act' else p['q'][:140], pick=re.sub(r' id\d+| ?\[(?:mine|theirs)[^\]]*\]+| loyalty 0| \(Hand\)', '', what).replace('{{', '{').replace('}}', '}').replace('CARDNAME', 'this')[:200], why=why if why != 'automatic' else 'Guaranteed win, taken automatically.')
+            if p['kind'] == 'act':
+                cmd = m[c[0]][1]; tries[(turn, cmd)] = tries.get((turn, cmd), 0) + 1
+                tap = self.cavern(m[c[0]][0]) if cmd.startswith('cast ') else None
+                if tap: self.log.append('   paying with Cavern of Souls: ' + tap)
+                t = self.send(tap, cmd) if tap else self.send(cmd)
+                if cmd == 'pass' and 'use ok' in t: t = self.send('ok')
+            else:
+                t = self.send(';'.join(m[i][1] for i in c) or 'none')
+            err = [l for l in t.split('\n') if l.startswith('!!')]
+            if err:
+                self.log.append('   table said: ' + err[0]); k = (turn, 'err', p['q']); tries[k] = tries.get(k, 0) + 1
+                if p['kind'] == 'act': tries[(turn, cmd)] = 99  # the engine refused it, so stop offering it this turn
+                if tries[k] > 1 and p['q'].startswith('BLOCKS'): t = self.send('none')
+                if tries[k] > 12: raise RuntimeError('stuck: ' + err[0])
+
+
+# ---------- running games ----------
+def one_game(a, k, models, show, label=''):
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
+    out = os.path.join(H, 'games', time.strftime('%Y%m%d-%H%M%S') + f'-{k}-{port}'); os.makedirs(out)
+    cmd = runtime.command(out, port, '-Dlinger=5')
+    who = [('Ada', a.ada, a.deck_a), ('Ben', a.ben, a.deck_b)]; keys = ['AI' if w == 'ai' else secrets.token_hex(8) for _, w, _ in who]
+    try: proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=open(out + '/out.txt', 'w'), stderr=open(out + '/err.txt', 'w'))
+    except FileNotFoundError: sys.exit('Java was not found. Install it with: brew install openjdk@21')
+    seats, fail, rec, admin = [], [], None, secrets.token_hex(8)
+    try:
+        proc.stdin.write((''.join(f'{n} {key} {os.path.abspath(d)}\n' for (n, _, d), key in zip(who, keys)) + admin + '\n').encode()); proc.stdin.close()
+        while 'ready' not in open(out + '/out.txt').read():
+            if proc.poll() is not None: sys.exit('The table did not start:\n' + open(out + '/err.txt').read()[-1500:])
+            time.sleep(.3)
+        nice = viewer.title; what = lambda w: {'ai': "Forge's AI", 'me': 'you'}.get(w) or (models[w].name if w in models else w)
+        meta = dict(label=f"{nice(a.deck_a)} vs {nice(a.deck_b)}" + (f', {label}' if label else ''), decks=[nice(a.deck_a), nice(a.deck_b)], pilots=[what(a.ada), what(a.ben)], result='')
+        rec = viewer.Recorder(show, port, admin, out, meta, hide=[n for n, w, _ in who if w != 'me'] if 'me' in (a.ada, a.ben) else None); rec.start()
+        def run(x):
+            try: x.play()
+            except (ConnectionError, socket.timeout) as e:
+                if not os.path.exists(out + '/result.txt'): fail.append(f'{x.name}: lost the table ({e})')
+            except Exception as e: fail.append(f'{x.name}: {e}')
+        for (n, w, _), key in zip(who, keys):
+            if key != 'AI': seats.append(Seat(port, key, n, models.get(w), a.show and (w == 'me' or 'me' not in (a.ada, a.ben)), not a.plain, a.votes))
+        th = [threading.Thread(target=run, args=(x,), daemon=True) for x in seats]
+        for x in seats: x.rec = rec
+        for x in th: x.start()
+        while not os.path.exists(out + '/result.txt') and not fail and proc.poll() is None and not show.stop: time.sleep(.5)
+        if show.stop: fail.append('stopped')
+        time.sleep(1)
+    finally:
+        res = open(out + '/result.txt').read() if os.path.exists(out + '/result.txt') else ''; m = re.search(r'Winner: (\w+) on turn (\d+)', res)
+        if rec: rec.finish(f'{m[1]} wins on turn {m[2]}' if m else 'Game not finished')
+        proc.kill()
+        for x in seats: open(f'{out}/decisions-{x.name}.txt', 'w').write('\n'.join(x.log) + '\n')
+    res = open(out + '/result.txt').read() if os.path.exists(out + '/result.txt') else ''
+    m = re.search(r'GAME OVER\. Winner: (\w+) on turn (\d+)(.*)', res)
+    r = dict(label=rec.meta['label'] if rec else '', game=k, winner=m[1] if m else 'void', turns=int(m[2]) if m else 0, detail=(m[3].strip(' |') if m else '; '.join(fail) or res[:200] or 'the table stopped'), folder=os.path.basename(out), seats={x.name: dict(x.n, model=x.model.name if x.model else 'you', seconds=round(x.t)) for x in seats})
+    json.dump(r, open(out + '/summary.json', 'w'), indent=1); return r
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('deck_a'); p.add_argument('deck_b'); p.add_argument('--ada', default='local'); p.add_argument('--ben', default='ai'); p.add_argument('--games', type=int, default=1)
+    p.add_argument('--url'); p.add_argument('--context', type=int, default=16384); p.add_argument('--max-tokens', type=int, default=3000); p.add_argument('--votes', type=int, default=1); p.add_argument('--plain', action='store_true'); p.add_argument('--compare', action='store_true'); p.add_argument('--no-view', action='store_true'); p.add_argument('--show', action='store_true'); a = p.parse_args()
+    for d in (a.deck_a, a.deck_b):
+        if not os.path.isfile(d): sys.exit(f'No such deck file: {d}')
+    runtime.ready(); models = {}
+    for w in {a.ada, a.ben}:
+        if w.split(':')[0] == 'local': models[w] = Model(a.url, w.partition(':')[2], a.context, a.max_tokens); print(f'{w}: {models[w].name} at {models[w].url}')
+        elif w not in ('ai', 'me'): sys.exit(f'Unknown pilot "{w}": use local, local:NAME, ai or me.')
+    if a.ada == a.ben == 'me': sys.exit('Only one seat can be you.')
+    show = viewer.Show(); srv = None if a.no_view else viewer.serve(show)
+    if a.compare and 'local' not in (a.ada + a.ben): sys.exit('--compare needs a local model in one of the seats.')
+    sets = [('plain', True, 1), ('with help', False, a.votes if a.votes > 1 else 5)] if a.compare else [('', a.plain, a.votes)]
+    wins = {n: {'Ada': 0, 'Ben': 0, 'draw': 0, 'void': 0} for n, _, _ in sets}; stop = False; short = lambda d: os.path.basename(d).rsplit('.', 1)[0]
+
+    def report():
+        for n, _, _ in sets:
+            w = wins[n]; t = w['Ada'] + w['Ben']
+            print((f'{n:10s} ' if n else '') + f"Ada, {short(a.deck_a)} ({a.ada}): {w['Ada']}   Ben, {short(a.deck_b)} ({a.ben}): {w['Ben']}" + (f"   draws: {w['draw']}" if w['draw'] else '') + (f"   not counted: {w['void']}" if w['void'] else ''))
+            if t > 1:
+                q, z = w['Ada'] / t, 1.96; c = (q + z*z/(2*t)) / (1 + z*z/t); d = z * ((q*(1-q)/t + z*z/(4*t*t)) ** .5) / (1 + z*z/t)
+                print(f"{'':10s} Ada won {q:.0%}. With {t} games, the true rate could be anywhere from {max(0, c-d):.0%} to {min(1, c+d):.0%}.")
+    try:
+        for k in range(1, a.games + 1):
+            for n, plain, votes in sets:
+                a.plain, a.votes = plain, votes; t0 = time.time(); r = one_game(a, k, models, show, n); wins[n][r['winner']] = wins[n].get(r['winner'], 0) + 1
+                print(f"Game {k}" + (f' ({n})' if n else '') + ': ' + (f"{r['winner']} won on turn {r['turns']} ({r['detail']})" if r['winner'] not in ('void', 'draw') else f"{r['winner']}: {r['detail']}") + f", {(time.time() - t0) / 60:.1f} min", flush=True)
+                for x, q in r['seats'].items():
+                    if q['asked']: print(f"   {x}: {q['decisions']} decisions, {q['asked']} model calls averaging {q['seconds'] / q['asked']:.1f}s, {q['bad']} unusable replies, {q['fallback']} moves made for it", flush=True)
+                show.record = '   '.join((f'{q}: ' if q else '') + f"Ada {w['Ada']}, Ben {w['Ben']}" for q, w in wins.items())
+                if r['winner'] == 'void' and 'server stopped' in r['detail']: print('Stopping: the model server is not answering.'); stop = True; break
+            if stop: break
+    except KeyboardInterrupt: print('\nStopped early.')
+    print(); report(); print(f'Logs: {H}/games')
+    if srv and sys.stdin.isatty():
+        try: input('The viewer stays open so you can replay the games. Press Enter to finish. ')
+        except (EOFError, KeyboardInterrupt): pass
+
+
+if __name__ == '__main__': main()

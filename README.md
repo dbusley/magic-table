@@ -1,0 +1,121 @@
+# Magic Table
+
+Watch two pilots play Magic: The Gathering against each other on your own computer. A pilot can be a small AI model running locally, the computer player built into [Forge](https://github.com/Card-Forge/forge), a Claude agent, or you.
+
+Forge is an open-source rules engine. It deals the cards and enforces the rules. Each pilot sees only its own hand and public information, and picks from a list of legal moves.
+
+![The viewer, showing a game in progress](docs/viewer.png)
+
+*The pilot in this picture is a test stand-in, so ignore its reasoning.*
+
+**This is unofficial fan work.** It is not affiliated with, endorsed by or sponsored by Wizards of the Coast. Magic: The Gathering, its card names and its card text belong to Wizards of the Coast. This project does not connect to MTG Arena or any other online game, and it cannot play there for you.
+
+## Quick start on a Mac
+
+1. Install Java 21: `brew install openjdk@21`
+2. For a local model, install [LM Studio](https://lmstudio.ai) and download one. You can skip this and watch Forge's AI play itself.
+3. Clone this repository and double-click `magic-table.command`.
+
+It starts LM Studio's server if it can, then opens a page in your browser with a menu. Pick a deck and a pilot for Ada and Ben, and press Start. Leave the Terminal window open while you play.
+
+The first run unpacks the card data into `runtime/`. That takes up to a minute. If you downloaded a ZIP instead of cloning, macOS may block the file the first time. Right-click it and choose Open.
+
+`practice-run.command` skips the menu and plays one game with `gemma-3-4b`. To use another model, run `./practice-run.command MODEL` in Terminal.
+
+## Quick start anywhere else
+
+You need Java 21 or newer and Python 3.9 or newer. There are no Python packages to install.
+
+    python3 app.py
+
+That opens the same menu. To skip it:
+
+    python3 play.py decks/red.txt decks/red.txt --ada ai --ben ai
+
+If the wrong Java is found, set `JAVA` to the full path of the right one. Linux is tested. Windows is not.
+
+## Choosing the pilots
+
+The menu covers most of this. The command line does more, such as letting you play a seat yourself. Ada plays the first deck and Ben plays the second.
+
+    python3 play.py DECK_A DECK_B --ada PILOT --ben PILOT
+
+| Pilot | What it is |
+| --- | --- |
+| `local` | whatever model is loaded in LM Studio or Ollama |
+| `local:NAME` | a particular local model |
+| `ai` | Forge's own AI |
+| `me` | you, typing move numbers |
+
+Useful options: `--games 5` plays several games, `--show` prints each decision, and `--no-view` keeps the browser closed. Run `python3 play.py -h` for the rest.
+
+**LM Studio:** load the model with a context length of at least 16,000 and start the server in the Developer tab.
+
+**Ollama:** have it running with a model pulled. The context size is set for you.
+
+### Two Claude agents
+
+This way uses [Claude Code](https://claude.com/claude-code). Open it in this folder and ask:
+
+> Open a table with decks/control_lantern.txt and decks/reanimator.txt, then start two agents, one per seat, each briefed with PILOT.md and only its own key.
+
+Behind the scenes, `table.py` starts a game and prints one private key per seat. Each agent plays through `seat.py` with its key. The agents run on your Claude plan. Everything else here is local.
+
+## The viewer
+
+It shows the board, both hands, the stack, the game log and what the models said they were thinking. You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.
+
+If you play a seat yourself, your opponent's hand and thoughts stay hidden until the game is over.
+
+## Help for small models
+
+Small models are bad at arithmetic and easy to distract. So by default the table helps them:
+
+- It works out the combat math and puts it in the prompt.
+- It takes obvious mistakes off the menu. For example, removal is never aimed at the model's own side.
+- It always plays a land when it can, keeps sensible opening hands, and takes a guaranteed win, including burn plus an attack.
+- It taps Cavern of Souls when that makes a creature uncounterable.
+- With `--votes 5` it asks five times and takes the most common answer.
+
+`--plain` turns off the first three. The model gets extra tries if its answer cannot be used. After that, a safe legal move is made for it. The summary counts those moves. More than a few percent means the model is too small, or its context is.
+
+## Does the help work?
+
+The mirror test gives both sides the same deck, so 50% means the model plays as well as Forge's AI. Each round is played once plain and once with help.
+
+    python3 play.py decks/red.txt decks/red.txt --ada local --ben ai --compare --games 20
+
+On a Mac you can double-click `mirror-test.command`. Expect it to run for hours. Twenty games is still a small sample, so the summary prints the range the true win rate could fall in.
+
+## Decks
+
+Decks are text files in `decks/`, with one `count card name` per line and 60 cards in total. Names must match Forge's. The card data is a copy from December 2026, so newer cards are missing.
+
+## Limitations
+
+- Small local models play badly. The help stops the worst mistakes, but it does not make them good. Expect them to lose to Forge's AI much of the time.
+- Forge's AI is a decent opponent, not an expert.
+- Secrecy between two agents on one computer rests on their keys. The key is typed on the command line of `seat.py`, so an agent that went looking could find the other one in the process list. `PILOT.md` tells them not to. Nothing stops them.
+- Anyone logged in to the same computer could open the viewer while a game is running. It is not reachable from other computers.
+- Some rare choices are still made by Forge's AI on the pilot's behalf.
+- Games are single games. There is no sideboarding.
+
+## Changing the code
+
+The folder opens in IntelliJ IDEA. Run one game first, so that `runtime/` exists.
+
+After editing `src/Duel.java` or `src/forge/ai/ClaudeController.java`:
+
+    javac --release 21 -d runtime/app -cp "runtime/app:runtime/lib/*" src/forge/ai/ClaudeController.java src/Duel.java
+
+To rebuild `runtime.zip` itself from Forge's source, see `THIRD-PARTY.md`. If you change the controller, update it in `src/forge-changes.patch` too.
+
+Tests need neither Java nor a network:
+
+    python3 -m unittest discover tests
+
+## Credits and licence
+
+The engine and card data are the work of the [Forge](https://github.com/Card-Forge/forge) team and its contributors. This project adds the pilots, the viewer and a small patch.
+
+The code is licensed under GPL-3.0, the same as Forge. See `LICENSE`. The licences of everything else in `runtime.zip` are listed in `THIRD-PARTY.md`.

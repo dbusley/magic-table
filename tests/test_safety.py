@@ -1,0 +1,88 @@
+"""Unpacking, the viewer's locks, and what a person playing is allowed to see. No network beyond this computer, no Java."""
+import contextlib, http.client, io, os, re, sys, tempfile, unittest, warnings, zipfile
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
+import runtime, viewer
+
+
+def archive(folder, entries, name='a.zip'):
+    p = os.path.join(folder, name)
+    with warnings.catch_warnings(), zipfile.ZipFile(p, 'w') as z:
+        warnings.simplefilter('ignore')
+        for e in entries: z.writestr(e, 'x')
+    return p
+
+
+class Unpacking(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory(prefix='with space '); self.addCleanup(t.cleanup); self.d = t.name; self.t = os.path.join(self.d, 'runtime')
+        q = contextlib.redirect_stderr(io.StringIO()); q.__enter__(); self.addCleanup(q.__exit__, None, None, None)
+
+    def test_unpacks_once_and_again_when_changed(self):
+        runtime.unpack(archive(self.d, ['app/one']), self.t); keep = os.path.join(self.t, 'app', 'mine'); open(keep, 'w').close()
+        runtime.unpack(os.path.join(self.d, 'a.zip'), self.t); self.assertTrue(os.path.exists(keep))
+        runtime.unpack(archive(self.d, ['app/two']), self.t); self.assertEqual(os.listdir(os.path.join(self.t, 'app')), ['two'])
+        self.assertEqual(sorted(os.listdir(self.d)), ['a.zip', 'runtime'])
+
+    def test_refuses_unsafe_names(self):
+        link = zipfile.ZipInfo('link'); link.create_system = 3; link.external_attr = 0o120777 << 16
+        for bad in ('../evil', '/evil', 'a/../../evil', 'a//b', 'C:/evil', 'a\\..\\evil', './a', link):
+            with self.assertRaises(ValueError, msg=str(bad)): runtime.unpack(archive(self.d, ['app/ok', bad]), self.t)
+            self.assertEqual(os.listdir(self.d), ['a.zip'])
+
+    def test_refuses_duplicates(self):
+        with self.assertRaises(ValueError): runtime.unpack(archive(self.d, ['app/A', 'app/a']), self.t)
+
+    def test_shipped_archive_is_safe(self):
+        with zipfile.ZipFile(os.path.join(ROOT, 'runtime.zip')) as z: names = {i.filename for i in runtime.check(z)}
+        self.assertIn('app/Duel.class', names); self.assertIn('LICENSE', names)
+
+
+class Viewer(unittest.TestCase):
+    def setUp(self):
+        with contextlib.redirect_stdout(io.StringIO()): self.s = viewer.serve(viewer.Show(), False)
+        self.addCleanup(self.s.server_close); self.addCleanup(self.s.shutdown)
+
+    def get(self, path, **h):
+        c = http.client.HTTPConnection('127.0.0.1', self.s.server_port, timeout=5); c.request('GET', path, headers={k.replace('_', '-'): v for k, v in h.items()}); r = c.getresponse(); r.text = r.read().decode(); c.close(); return r
+
+    def test_this_computer_only(self): self.assertEqual(self.s.server_address[0], '127.0.0.1')
+    def test_other_host_names_refused(self):
+        self.assertEqual(self.get('/').status, 200); self.assertEqual(self.get('/', Host='evil.example').status, 403)
+    def test_other_sites_refused(self): self.assertEqual(self.get('/game?id=live', Sec_Fetch_Site='cross-site').status, 403)
+    def test_no_files_outside(self):
+        for p in ('/../play.py', '/play.py', '/%2e%2e/play.py'): self.assertEqual(self.get(p).status, 404, p)
+        for g in ('../..', '..%2f..%2fdecks', '/etc', '%00'): self.assertEqual(self.get('/game?id=' + g).text, '{"id": "", "frames": [], "feed": [], "cards": {}, "live": false}', g)
+    def test_script_is_pinned(self):
+        r = self.get('/'); self.assertRegex(r.getheader('Content-Security-Policy'), r"script-src 'sha256-"); self.assertIsNone(r.getheader('Access-Control-Allow-Origin'))
+    def test_page_never_builds_html_from_text(self):
+        with open(os.path.join(ROOT, 'viewer.html'), encoding='utf-8') as f: self.assertIsNone(re.search(r'innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function', f.read()))
+
+
+class Hidden(unittest.TestCase):
+    def test_a_person_does_not_see_the_opponents_thoughts(self):
+        w = viewer.Show(); r = viewer.Recorder(w, 0, 'k', 'games/x', {}, hide=['Ben']); r.say(who='Ben', pick='yes', why='secret'); r.say(who='Ada', pick='no', why='mine')
+        self.assertEqual([x['who'] for x in w.fetch('live', 0, 0)['feed']], ['Ada']); self.assertEqual(len(r.feed), 2)
+
+
+class Sources(unittest.TestCase):
+    def test_patch_holds_the_same_controller(self):
+        with open(os.path.join(ROOT, 'src', 'forge-changes.patch'), encoding='utf-8') as f: p = f.read()
+        part = next(x for x in p.split('diff --git ') if 'ClaudeController.java b/' in x.split('\n')[0]); body = part.split('\n@@', 1)[1].split('\n')[1:]
+        with open(os.path.join(ROOT, 'src', 'forge', 'ai', 'ClaudeController.java'), encoding='utf-8') as f: self.assertEqual([l[1:] for l in body if l.startswith('+')], f.read().rstrip('\n').split('\n'))
+
+
+class Menu(unittest.TestCase):
+    """The launch menu accepts only what it offered."""
+    def ask(self, **change):
+        import app
+        from unittest import mock
+        with mock.patch.object(app.play.Model, 'available', staticmethod(lambda url=None: ['tiny'])), mock.patch.object(app.Launcher, 'work', lambda self, a: self.got.append(a)):
+            l = app.Launcher(viewer.Show()); l.got = []; e = l.start(dict(dict(deck_a='red', deck_b='auras', ada='local:tiny', ben='ai', games=1, votes=5, help=True), **change))
+            if l.thread: l.thread.join()
+        return e, l.got
+    def test_good_request_starts(self):
+        e, got = self.ask(); self.assertEqual(e, ''); self.assertEqual((got[0].ada, got[0].votes, got[0].plain), ('local:tiny', 5, False))
+    def test_bad_requests_do_not(self):
+        for c in (dict(deck_a='../LICENSE'), dict(ada='local:other'), dict(ben='me'), dict(games=0), dict(games='1'), dict(games=True), dict(votes=99)): e, got = self.ask(**c); self.assertTrue(e, c); self.assertEqual(got, [], c)
+
+if __name__ == '__main__': unittest.main()

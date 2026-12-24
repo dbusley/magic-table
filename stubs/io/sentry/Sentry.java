@@ -1,0 +1,1 @@
+package io.sentry; public class Sentry { public static void addBreadcrumb(Breadcrumb b){} public static void setExtra(String k,String v){} public static void removeExtra(String k){} public static void captureMessage(String m){} }

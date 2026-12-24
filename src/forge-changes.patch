@@ -1,0 +1,450 @@
+diff --git a/forge-ai/src/main/java/forge/ai/AiController.java b/forge-ai/src/main/java/forge/ai/AiController.java
+index 8c7fe009..ac75b473 100644
+--- a/forge-ai/src/main/java/forge/ai/AiController.java
++++ b/forge-ai/src/main/java/forge/ai/AiController.java
+@@ -1409,6 +1409,7 @@ public class AiController {
+     }
+ 
+     public CardCollection getCardsToDiscard(final int min, final int max, final CardCollection validCards, final SpellAbility sa) {
++        if (player.getController() instanceof ClaudeController cc) { return cc.askDiscard(min, max, validCards, sa); }
+         if (validCards.size() > min) {
+             // the High Tide loop keeps its Stroke of Genius, High Tide, untap spells and counterspells
+             final CardCollection tideSafe = LoopRunner.withoutTideKeys(player, validCards);
+diff --git a/forge-ai/src/main/java/forge/ai/AiCostDecision.java b/forge-ai/src/main/java/forge/ai/AiCostDecision.java
+index bc71c7f9..eb0417ee 100644
+--- a/forge-ai/src/main/java/forge/ai/AiCostDecision.java
++++ b/forge-ai/src/main/java/forge/ai/AiCostDecision.java
+@@ -455,6 +455,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+                 cost.getType().split(";"), player, source, ability);
+         typeList = CardLists.filter(typeList, CardPredicates.canReceiveCounters(cost.getCounter()));
+ 
++        if (ClaudeController.paying && player.getController() instanceof ClaudeController cc && !typeList.isEmpty()) return PaymentDecision.card(cc.chooseCounterCard(typeList));
+         Card card;
+         if (cost.getType().equals("Creature.YouCtrl")) {
+             card = ComputerUtilCard.getWorstCreatureAI(typeList);
+diff --git a/forge-ai/src/main/java/forge/ai/ClaudeController.java b/forge-ai/src/main/java/forge/ai/ClaudeController.java
+new file mode 100644
+--- /dev/null
++++ b/forge-ai/src/main/java/forge/ai/ClaudeController.java
+@@ -0,0 +1,376 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package forge.ai;
++
++import forge.LobbyPlayer;
++import forge.card.mana.ManaCost;
++import forge.game.*;
++import forge.game.ability.ApiType;
++import forge.game.card.*;
++import forge.game.combat.*;
++import forge.game.cost.*;
++import forge.game.keyword.*;
++import forge.game.phase.*;
++import forge.game.player.*;
++import forge.game.replacement.*;
++import forge.game.spellability.*;
++import forge.game.trigger.*;
++import forge.game.zone.*;
++import forge.util.collect.*;
++import org.apache.commons.lang3.tuple.ImmutablePair;
++import java.io.*;
++import java.nio.file.*;
++import java.util.*;
++import java.util.function.*;
++
++/** A seat whose decisions come from a private text channel; anything not covered falls back to the AI and is reported. */
++public class ClaudeController extends PlayerControllerAi {
++    /** One seat's private channel. */
++    public static class Seat {
++        public final String name, key; public final StringBuilder buf = new StringBuilder(), all = new StringBuilder(); public final Deque<String> in = new ArrayDeque<>();
++        public boolean waiting = false, over = false; public int calls = 0, prompts = 0, rejected = 0; String last = ""; boolean fresh = false; public long since = System.currentTimeMillis(), think = 0;
++        public Seat(String n, String k) { name = n; key = k; }
++        synchronized void print(String x) { buf.append(x).append('\n'); all.append(x).append('\n'); }
++        public synchronized void finish(String x) { print(x); over = true; notifyAll(); }
++        public synchronized String request(List<String> cmds, long ms) throws InterruptedException {
++            calls++;
++            if (over) { String b = buf.toString(); buf.setLength(0); return b + "THE GAME IS OVER.\n"; }
++            if (!cmds.isEmpty()) { String tk = cmds.get(0); if (!waiting || !tk.equalsIgnoreCase("D" + prompts)) { rejected++; return "REJECTED, nothing was sent: that is not the current decision number" + (waiting ? ". Read the state below, then answer with its number.\n" + last : ". Call with no command to wait for your next decision.\n"); } if (cmds.size() < 2) return "REJECTED: no command after the decision number.\n"; in.addAll(cmds.subList(1, cmds.size())); fresh = true; waiting = false; notifyAll(); }
++            long end = System.currentTimeMillis() + ms;
++            while (!waiting && !over) { long l = end - System.currentTimeMillis(); if (l <= 0) return "(still waiting for the opponent; call again with no command)\n"; wait(l); }
++            String b = buf.toString(); buf.setLength(0); if (!b.isEmpty()) last = b; return over ? b : (b.isEmpty() ? last : b) + ">>> DECISION D" + prompts + "\n";
++        }
++        synchronized String take() {
++            try { if (in.isEmpty()) { waiting = true; prompts++; since = System.currentTimeMillis(); notifyAll(); while (in.isEmpty()) wait(); think += System.currentTimeMillis() - since; } } catch (InterruptedException e) { throw new RuntimeException(e); }
++            String x = in.poll().trim(); all.append("  > ").append(x).append('\n'); return x;
++        }
++    }
++    static final boolean FUZZ = Boolean.getBoolean("fuzz"); static final Random RND = new Random();
++    public final Seat seat; int batchTurn = -1, logSeen = 0;
++    class Out { void println(Object o) { seat.print(String.valueOf(o)); } }
++    final Out out = new Out();
++    public ClaudeController(Game g, Player p, LobbyPlayer lp, Seat st) { super(g, p, lp); seat = st; }
++
++    String next() {
++        if (seat.in.isEmpty()) batchTurn = getGame().getPhaseHandler().getTurn();
++        int now = getGame().getPhaseHandler().getTurn(); synchronized (seat) { if (!seat.in.isEmpty() && batchTurn != now) { out.println("!! dropped queued commands: the turn moved on"); seat.in.clear(); batchTurn = now; } }
++        while (true) {
++            String x = seat.take(); String l = x.toLowerCase();
++            if (x.isEmpty()) continue;
++            if (l.equals("view")) { state(); continue; }
++            if (l.equals("facts")) { try { facts(); } catch (RuntimeException e) { out.println("  FACT-ERROR " + e); } continue; }
++            if (l.equals("deck")) { TreeMap<String,Integer> d = new TreeMap<>(); for (Card c : player.getAllCards()) if (c.getOwner() == player && !c.isToken()) d.merge(c.getName(), 1, Integer::sum); for (String k : d.keySet()) { forge.card.ICardFace f = forge.StaticData.instance().getCommonCards().getFaceByName(k); out.println(d.get(k) + " " + k + (f == null ? "" : " | " + f.getManaCost() + " | " + f.getType() + (f.getPower() == null ? "" : " | " + f.getPower() + "/" + f.getToughness()) + " | " + f.getOracleText())); } continue; }
++            if (l.startsWith("card ")) { forge.card.ICardFace f = forge.StaticData.instance().getCommonCards().getFaceByName(x.substring(5).trim()); out.println(f == null ? "no such card" : f.getName() + " | " + f.getManaCost() + " | " + f.getType() + (f.getPower() == null ? "" : " | " + f.getPower() + "/" + f.getToughness()) + " | " + f.getOracleText()); continue; }
++            return x;
++        }
++    }
++    void err(String m) { out.println("!! " + m + (seat.in.isEmpty() ? "" : " (dropping queued: " + seat.in + ")")); seat.in.clear(); }
++
++    static int match(String s, List<String> opts) {
++        s = s.trim();
++        if (s.startsWith("#")) { try { int i = Integer.parseInt(s.substring(1)); return i >= 0 && i < opts.size() ? i : -1; } catch (Exception e) { return -1; } }
++        String l = s.toLowerCase();
++        for (int i = 0; i < opts.size(); i++) if (opts.get(i).toLowerCase().equals(l)) return i;
++        for (int i = 0; i < opts.size(); i++) if (opts.get(i).toLowerCase().contains(l)) return i;
++        return -1;
++    }
++
++    List<Integer> ask(String title, List<String> opts, int min, int max) {
++        while (true) {
++            printLog();
++            out.println("? " + title + "  [choose " + min + (max != min ? ".." + max : "") + "]");
++            if (opts.size() > 45) out.println("    (" + opts.size() + " options; type the name)"); else for (int i = 0; i < opts.size(); i++) out.println("    #" + i + " " + opts.get(i));
++            if (FUZZ) { List<Integer> z = new ArrayList<>(); for (int i = 0; i < opts.size(); i++) z.add(i); Collections.shuffle(z, RND); int hi = Math.min(max, opts.size()); return new ArrayList<>(z.subList(0, min + (hi > min ? RND.nextInt(hi - min + 1) : 0))); }
++            String s = next();
++            if (s.equalsIgnoreCase("pass") && (title.startsWith("ATTACK") || title.startsWith("BLOCKS"))) continue;
++            List<Integer> r = new ArrayList<>();
++            boolean ok = true;
++            if (!s.equalsIgnoreCase("none")) {
++                List<String> rest = new ArrayList<>(opts);
++                for (String part : s.split(";")) {
++                    int k = match(part, rest);
++                    if (k < 0) { ok = false; err("no option matches '" + part.trim() + "'"); break; }
++                    r.add(k); if (!part.trim().startsWith("#")) rest.set(k, "\u0000");
++                }
++            }
++            if (ok && r.size() >= min && r.size() <= max) return r;
++            if (ok) err("need " + min + ".." + max + " choices");
++        }
++    }
++    boolean yesNo(String q) { return ask(q, List.of("yes", "no"), 1, 1).get(0) == 0; }
++    <T> List<T> pick(String title, Iterable<T> from, int min, int max) {
++        List<T> l = new ArrayList<>(); for (T t : from) l.add(t);
++        List<String> n = new ArrayList<>(); for (T t : l) n.add(desc(t));
++        List<T> r = new ArrayList<>();
++        if (l.isEmpty() || max <= 0) return r;
++        if (l.size() == 1 && min >= 1) { String nx = seat.in.peek(); if (nx != null && nx.trim().length() > 1 && !nx.matches("(?i)\\s*(cast|play|tap|activate|pass|turn|yes|no|none|flip|mana)\\b.*") && match(nx.trim(), n) >= 0) out.println("  > " + seat.in.poll().trim() + " (only choice)"); return new ArrayList<>(l); }
++        for (int i : ask(title, n, Math.min(min, l.size()), Math.min(max, l.size()))) r.add(l.get(i));
++        return r;
++    }
++    String desc(Object o) {
++        if (o instanceof Card c) {
++            StringBuilder b = new StringBuilder(c.getName());
++            if (c.isCreature()) b.append(" ").append(c.getNetPower()).append("/").append(c.getNetToughness()).append(c.getDamage() > 0 ? " (dmg " + c.getDamage() + ")" : "");
++            if (c.isPlaneswalker()) b.append(" loyalty ").append(c.getCurrentLoyalty());
++            if (c.isInZone(ZoneType.Battlefield)) { b.append(c.getController() == player ? " [mine" : " [theirs"); if (c.isTapped()) b.append(",tapped"); if (c.isCreature() && c.hasSickness()) b.append(",sick"); if (!c.getCounters().isEmpty()) b.append(",").append(c.getCounters()); b.append("]"); }
++            else if (c.getZone() != null) b.append(" (").append(c.getZone().getZoneType()).append(")");
++            return b.append(" id").append(c.getId()).toString();
++        }
++        if (o instanceof SpellAbility s) return s.getHostCard().getName() + ": " + s;
++        return String.valueOf(o);
++    }
++    String src(SpellAbility sa) { return sa == null || sa.getHostCard() == null ? "" : sa.getHostCard().getName() + ": "; }
++
++    void printLog() {
++        List<GameLogEntry> l = getGame().getGameLog().getLogEntries(null);
++        int n = l.size();
++        for (int i = n - 1 - logSeen; i >= 0; i--) {
++            String s = l.get(i).toString();
++            if (!s.matches("(?s)(Phase|Mana|Resolve Stack|Replacement Effect|Damage|Game Outcome|Match Result|Player Control):?.*|.* didn.t block .*")) out.println("  | " + s);
++        }
++        logSeen = n;
++    }
++    // ---- combat arithmetic from public information, for pilots that ask for it
++    static int hit(Card c) { int d = Math.max(0, c.getNetCombatDamage()); return c.hasDoubleStrike() ? 2 * d : d; }
++    static boolean beats(Card a, Card b) { return a.getNetCombatDamage() > 0 && !b.hasKeyword(forge.game.keyword.Keyword.INDESTRUCTIBLE) && (a.hasKeyword(forge.game.keyword.Keyword.DEATHTOUCH) || hit(a) >= b.getLethalDamage()); }
++    static boolean early(Card c) { return c.hasFirstStrike() || c.hasDoubleStrike(); }
++    static boolean kills(Card a, Card b) { return beats(a, b) && !(early(b) && !early(a) && beats(b, a)); }
++    static String clash(Card a, Card b) { boolean k = kills(a, b), d = kills(b, a); return k && d ? "both die" : k ? b.getName() + " dies" : d ? a.getName() + " dies" : "nothing dies"; }
++    static boolean augment(int i, List<Card> at, List<Card> bl, int[] of, boolean[] seen) { for (int j = 0; j < bl.size(); j++) if (!seen[j] && CombatUtil.canBlock(at.get(i), bl.get(j))) { seen[j] = true; if (of[j] < 0 || augment(of[j], at, bl, of, seen)) { of[j] = i; return true; } } return false; }
++    private List<SpellAbility> offered = List.of(); private List<String> offeredNames = List.of();
++    /** Damage this spell or ability would do to the opponent's face, or 0. */
++    static int burn(SpellAbility a, Player o) { try { return a != null && a.getApi() == forge.game.ability.ApiType.DealDamage && a.usesTargeting() && a.canTarget(o) && !a.costHasManaX() ? forge.game.ability.AbilityUtils.calculateAmount(a.getHostCard(), a.getParam("NumDmg"), a) : 0; } catch (RuntimeException e) { return 0; } }
++    /** Damage an all-out attack is sure to do this turn, whatever they block. Zero once attackers can no longer be declared. */
++    int sureAttack(Player o) {
++        PhaseHandler ph = getGame().getPhaseHandler(); if (ph.getPlayerTurn() != player || ph.getPhase() != PhaseType.MAIN1) return 0;
++        List<Card> at = new ArrayList<>(), bl = new ArrayList<>(); for (Card c : player.getCreaturesInPlay()) if (CombatUtil.canAttack(c, o) && hit(c) > 0) at.add(c); for (Card c : o.getCreaturesInPlay()) if (CombatUtil.canBlock(c)) bl.add(c);
++        at.sort((x, y) -> hit(y) - hit(x)); int[] of = new int[bl.size()]; Arrays.fill(of, -1); int sure = 0; for (int i = 0; i < at.size(); i++) if (!augment(i, at, bl, of, new boolean[bl.size()])) sure += hit(at.get(i)); return sure;
++    }
++    void facts() {
++        Player foe = getGame().getPlayers().stream().filter(p -> p != player).findFirst().get(); int sure = sureAttack(foe);
++        for (int i = 0; i < offered.size(); i++) { int d = burn(offered.get(i), foe); if (d > 0 && d + sure >= foe.getLife()) { out.println("  FACT " + offered.get(i).getHostCard().getName() + " aimed at the opponent does " + d + (sure > 0 ? " and your attack does at least " + sure : "") + ". They have " + foe.getLife() + " life. THAT WINS THE GAME unless they have a trick."); out.println("  WINCAST " + offeredNames.get(i)); } }
++        Game g = getGame(); Player o = g.getPlayers().stream().filter(p -> p != player).findFirst().get(); boolean mine = g.getPhaseHandler().getPlayerTurn() == player; Combat cb = g.getCombat();
++        List<Card> theirs = new ArrayList<>(o.getCreaturesInPlay());
++        if (mine && g.getPhaseHandler().getPhase() != PhaseType.MAIN2) {
++            List<Card> at = new ArrayList<>(), bl = new ArrayList<>(); for (Card c : player.getCreaturesInPlay()) if (CombatUtil.canAttack(c, o) && hit(c) > 0) at.add(c); for (Card c : theirs) if (CombatUtil.canBlock(c)) bl.add(c);
++            at.sort((x, y) -> hit(y) - hit(x)); int total = 0, stopped = 0; for (Card c : at) total += hit(c);
++            int[] of = new int[bl.size()]; Arrays.fill(of, -1); for (int i = 0; i < at.size(); i++) if (augment(i, at, bl, of, new boolean[bl.size()])) stopped += hit(at.get(i));
++            if (!at.isEmpty()) {
++                out.println("  FACT Attacking with everything deals " + total + " if nothing blocks, and at least " + (total - stopped) + " even against their best blocks. They have " + o.getLife() + " life.");
++                if (total - stopped >= o.getLife()) { out.println("  FACT Attacking with everything WINS THE GAME unless they have a trick."); StringBuilder b = new StringBuilder("  LETHAL"); for (Card c : at) b.append(" id").append(c.getId()); out.println(b); }
++                for (Card a : at) { List<String> q = new ArrayList<>(); for (Card b : bl) if (CombatUtil.canBlock(a, b)) q.add("blocked by " + b.getName() + " " + b.getNetPower() + "/" + b.getNetToughness() + ": " + clash(a, b)); out.println("  FACT " + a.getName() + " " + a.getNetPower() + "/" + a.getNetToughness() + " id" + a.getId() + " attacking: " + (q.isEmpty() ? "nothing they have can block it" : String.join("; ", new LinkedHashSet<>(q)))); }
++            }
++            int back = 0; for (Card c : theirs) if (!c.hasKeyword(forge.game.keyword.Keyword.DEFENDER)) back += hit(c);
++            if (back > 0) out.println("  FACT Their creatures on the board can hit back for up to " + back + " next turn. You have " + player.getLife() + " life" + (back >= player.getLife() ? ", so you need to keep blockers or win now." : "."));
++        } else if (cb != null && !cb.getAttackers().isEmpty()) {
++            int in = 0; List<Card> at = new ArrayList<>(); for (Card a : cb.getAttackers()) { at.add(a); if (cb.getDefenderByAttacker(a) == player) in += hit(a); }
++            out.println("  FACT If you block nothing you take " + in + " and go to " + (player.getLife() - in) + (in >= player.getLife() ? ". THAT KILLS YOU, so you must block or respond." : "."));
++            for (Card a : at) for (Card b : player.getCreaturesInPlay()) if (CombatUtil.canBlock(a, b, cb) && CombatUtil.getMinNumBlockersForAttacker(a, player) <= player.getCreaturesInPlay().stream().filter(x -> CombatUtil.canBlock(a, x, cb)).count()) out.println("  FACT Your " + b.getName() + " " + b.getNetPower() + "/" + b.getNetToughness() + " id" + b.getId() + " blocking " + a.getName() + " " + a.getNetPower() + "/" + a.getNetToughness() + " id" + a.getId() + ": " + clash(b, a) + ", saves you " + hit(a));
++        }
++    }
++    static String intent(SpellAbility a) {
++        String api = String.valueOf(a.getApi()), n = a.getParamOrDefault("NumAtt", "") + a.getParamOrDefault("NumDef", "");
++        if (Set.of("DealDamage", "Destroy", "Counter", "Tap", "GainControl").contains(api) || (api.equals("ChangeZone") && a.getParamOrDefault("Origin", "").equals("Battlefield")) || (api.equals("Pump") && n.contains("-")) || a.hasParam("IsCurse")) return "  HARMFUL";
++        if ((api.equals("Pump") && n.contains("+")) || (api.equals("PutCounter") && a.getParamOrDefault("CounterType", "").equals("P1P1"))) return "  HELPFUL";
++        return null;
++    }
++
++    void state() {
++        printLog();
++        Game g = getGame(); PhaseHandler ph = g.getPhaseHandler();
++        Player o = g.getPlayers().stream().filter(p -> p != player).findFirst().get();
++        out.println("== Turn " + ph.getTurn() + " (" + (ph.getPlayerTurn() == player ? "MINE" : "THEIRS") + ") " + ph.getPhase() + " | me " + player.getLife() + " life, lib " + player.getCardsIn(ZoneType.Library).size() + " | them " + o.getLife() + " life, hand " + o.getCardsIn(ZoneType.Hand).size() + " | pool " + player.getManaPool().totalMana());
++        for (Player p : List.of(o, player)) {
++            Map<String,Integer> lands = new TreeMap<>(); StringBuilder other = new StringBuilder();
++            for (Card c : p.getCardsIn(ZoneType.Battlefield)) { if (c.isLand() && !c.isCreature()) lands.merge(c.getName() + (c.hasChosenType() ? "<" + c.getChosenType() + ">" : "") + (c.isTapped() ? "(T)" : ""), 1, Integer::sum); else other.append(" | ").append(desc(c)); }
++            out.println("  " + (p == player ? "MINE " : "THEIRS ") + lands + other);
++        }
++        Map<String,Integer> gy = new TreeMap<>(), og = new TreeMap<>(); for (Card c : player.getCardsIn(ZoneType.Graveyard)) gy.merge(c.getName(), 1, Integer::sum); for (Card c : o.getCardsIn(ZoneType.Graveyard)) og.merge(c.getName(), 1, Integer::sum);
++        out.println("  MY GY " + gy + "\n  THEIR GY " + og);
++        StringBuilder h = new StringBuilder(); for (Card c : player.getCardsIn(ZoneType.Hand)) h.append(c.getName()).append(", ");
++        out.println("  MY HAND: " + h);
++        for (SpellAbilityStackInstance si : g.getStack()) out.println("  STACK: " + si.getSpellAbility().getHostCard().getName() + " by " + si.getActivatingPlayer() + " - " + si.getStackDescription());
++    }
++
++    // ---- priority
++    @Override public String chooseCardName(SpellAbility sa, java.util.List<forge.card.ICardFace> faces, String m) { return pick(src(sa) + "NAME", faces.stream().map(x -> x.getName()).toList(), 1, 1).get(0); }
++    @Override public String chooseCardName(SpellAbility sa, Predicate<forge.card.ICardFace> cpp, String valid, String m) { while (true) { printLog(); out.println("? NAME a card for " + src(sa) + valid); String s = FUZZ ? (RND.nextBoolean() ? "Bringer of the Last Gift" : "Cavern of Souls") : next(); forge.card.ICardFace c = forge.StaticData.instance().getCommonCards().getFaceByName(s); if (c != null && cpp.test(c)) return c.getName(); err("not a legal name: " + s); } }
++    private boolean flip = false, untilMine = false;
++    @Override public List<SpellAbility> orderSimultaneousSa(List<SpellAbility> l) { List<SpellAbility> r = new ArrayList<>(super.orderSimultaneousSa(l)); if (flip && r.size() > 1) { Collections.reverse(r); flip = false; } return r; }
++    private boolean showMana = false; private int skipTurn = -1; private Object nextPh = null; private int nextTurn = -1;
++    @Override
++    public List<SpellAbility> chooseSpellAbilityToPlay() {
++        Game g = getGame(); PhaseHandler ph = g.getPhaseHandler(); PhaseType p = ph.getPhase(); boolean mine = ph.getPlayerTurn() == player;
++        boolean floating = player.getManaPool().totalMana() > 0;
++        if (!g.getStack().isEmpty() && g.getStack().peekAbility().getActivatingPlayer() == player && !floating) return null;
++        List<SpellAbility> real = new ArrayList<>(), mana = new ArrayList<>(); List<String> manaCol = new ArrayList<>(); pending = null;
++        for (Card c : ComputerUtilAbility.getAvailableLandsToPlay(g, player) == null ? new CardCollection() : ComputerUtilAbility.getAvailableLandsToPlay(g, player))
++            for (SpellAbility sa : c.getAllPossibleAbilities(player, true)) if (sa.isLandAbility()) { sa.setActivatingPlayer(player); real.add(sa); }
++        optSeen = false; optHosts.clear();
++        CardCollection av = ComputerUtilAbility.getAvailableCards(g, player);
++        for (SpellAbility sa : ComputerUtilAbility.getOriginalAndAltCostAbilities(ComputerUtilAbility.getSpellAbilities(av, player), player)) {
++            if (sa.isLandAbility() || sa.isManaAbility()) continue;
++            sa.setActivatingPlayer(player);
++            try { if (sa.canPlay() && targetsExist(sa) && ComputerUtilCost.canPayCost(sa, player, false)) real.add(sa); } catch (RuntimeException e) { out.println("(skipped " + sa.getHostCard() + ": " + e + ")"); }
++        }
++        if (optSeen) { skipOpt = true; try { for (SpellAbility sa : ComputerUtilAbility.getOriginalAndAltCostAbilities(ComputerUtilAbility.getSpellAbilities(av, player), player)) {
++            if (sa.isLandAbility() || sa.isManaAbility() || !optHosts.contains(sa.getHostCard().getId())) continue;
++            sa.setActivatingPlayer(player);
++            if (sa.canPlay() && targetsExist(sa) && ComputerUtilCost.canPayCost(sa, player, false)) real.add(sa);
++        } } finally { skipOpt = false; } }
++        for (Card c : player.getCardsIn(ZoneType.Battlefield)) for (SpellAbility m : c.getManaAbilities()) { m.setActivatingPlayer(player); if (m.canPlay()) { String op = m.getManaPart().getOrigProduced(); if (op.equals("Any")) op = "Combo W U B R G"; if (op.startsWith("Combo")) for (String x : op.substring(6).split(" ")) { mana.add(m); manaCol.add(x); } else { mana.add(m); manaCol.add(op); } } }
++        real.sort(Comparator.comparingInt((SpellAbility x) -> !x.isSpell() && !x.isLandAbility() && x.getHostCard().isTapped() ? 1 : 0));
++        boolean stop;
++        if (floating) stop = true;
++        else if (real.isEmpty()) stop = mine && g.getStack().isEmpty() && (p == PhaseType.MAIN1 || p == PhaseType.MAIN2);
++        else if (!g.getStack().isEmpty()) stop = true;
++        else if (mine) stop = p == PhaseType.MAIN1 || p == PhaseType.MAIN2 || (p == PhaseType.COMBAT_DECLARE_ATTACKERS && g.getCombat() != null && !g.getCombat().getAttackers().isEmpty());
++        else { boolean atk = g.getCombat() != null && !g.getCombat().getAttackers().isEmpty(); stop = (atk && !untilMine && (p == PhaseType.COMBAT_DECLARE_ATTACKERS || p == PhaseType.COMBAT_DECLARE_BLOCKERS)) || (p == PhaseType.END_OF_TURN && !untilMine); }
++        if (mine) untilMine = false;
++        if (!stop || (mine && (skipTurn == ph.getTurn() || (nextTurn == ph.getTurn() && nextPh == ph.getPhase())) && !floating && g.getStack().isEmpty())) return null;
++        while (true) {
++            state();
++            List<SpellAbility> all = new ArrayList<>(real); all.addAll(mana);
++            List<String> n = new ArrayList<>();
++            for (SpellAbility sa : real) n.add((sa.isLandAbility() ? "play " : sa.isSpell() ? "cast " : "activate ") + sa.getHostCard().getName() + (sa.isLandAbility() ? "" : " {" + (sa.getPayCosts() == null ? "" : sa.getPayCosts().toSimpleString()) + "}") + " " + (sa.isSpell() || sa.isLandAbility() ? "" : sa.toString()) + " id" + sa.getHostCard().getId());
++            offered = real; offeredNames = n;
++            for (int q = 0; q < mana.size(); q++) n.add("tap " + mana.get(q).getHostCard().getName() + " for " + manaCol.get(q) + " id" + mana.get(q).getHostCard().getId());
++            for (int i = 0; i < real.size(); i++) out.println("    #" + i + " " + n.get(i));
++            if (showMana && !mana.isEmpty()) { StringBuilder b = new StringBuilder("    mana:"); for (int i = real.size(); i < n.size(); i++) b.append(" #").append(i).append(" ").append(n.get(i)).append(";"); out.println(b); }
++            if (FUZZ) { int t = real.size(); if (RND.nextInt(4) == 0 || t == 0) { return null; } return new ArrayList<>(List.of(real.get(RND.nextInt(t)))); }
++            String s = next();
++            if (s.equalsIgnoreCase("mana")) { showMana = true; continue; } showMana = false;
++            if ((s.equalsIgnoreCase("pass") || s.equalsIgnoreCase("turn") || s.equalsIgnoreCase("next")) && batchTurn != ph.getTurn()) { err("ignored stale " + s); batchTurn = ph.getTurn(); continue; }
++            if (mine && (s.equalsIgnoreCase("next") || s.equalsIgnoreCase("turn")) && !g.getStack().isEmpty()) { err("something is on the stack, use pass"); continue; }
++            if (s.equalsIgnoreCase("next")) { if (mine) { nextPh = ph.getPhase(); nextTurn = ph.getTurn(); } untilMine = !mine; return null; }
++            if (s.equalsIgnoreCase("flip")) { flip = true; continue; }
++            if (s.equalsIgnoreCase("ok")) { skipTurn = -1; return null; }
++            if (s.equalsIgnoreCase("pass") && !g.getStack().isEmpty() && g.getStack().peekAbility().getActivatingPlayer() != player) { err("opponent acted: use ok to let it resolve"); continue; }
++            if (s.equalsIgnoreCase("pass")) { skipTurn = -1; return null; }
++            if (s.equalsIgnoreCase("turn")) { skipTurn = ph.getTurn(); return null; }
++            java.util.regex.Matcher tm = java.util.regex.Pattern.compile("(?i)tap id(\\d+)(?: for)? (\\w)").matcher(s);
++            if (tm.matches()) { for (String z : n) if (z.startsWith("tap ") && z.endsWith("for " + tm.group(2).toUpperCase() + " id" + tm.group(1))) s = z; }
++            int k = match(s, n);
++            if (k >= real.size() && !s.startsWith("#") && !s.toLowerCase().startsWith("tap ")) k = -1;
++            if (k < 0) { err("no option matches '" + s + "'"); continue; }
++            if (k >= real.size()) { pending = manaCol.get(k - real.size()); all.get(k).getManaPart().setExpressChoice(pending); }
++            return new ArrayList<>(List.of(all.get(k)));
++        }
++    }
++    private boolean skipOpt = false, optSeen = false; private final Set<Integer> optHosts = new HashSet<>(); static boolean paying = false;
++    @Override public List<OptionalCostValue> chooseOptionalCosts(SpellAbility sa, List<OptionalCostValue> l) { if (skipOpt) return new ArrayList<>(); List<OptionalCostValue> r = super.chooseOptionalCosts(sa, l); if (!r.isEmpty()) { optSeen = true; optHosts.add(sa.getHostCard().getId()); } return r; }
++    Card chooseCounterCard(CardCollection l) { return pick("PUT -1/-1 COUNTER on (cost)", l, 1, 1).get(0); }
++    private String pending = null;
++    @Override public byte chooseColor(String m, SpellAbility sa, forge.card.ColorSet c) { if (pending != null) return forge.card.MagicColor.fromName(pending); return super.chooseColor(m, sa, c); }
++    boolean targetsExist(SpellAbility sa) {
++        for (SpellAbility a = sa; a != null; a = a.getSubAbility()) if (a.usesTargeting() && a.getMinTargets() > 0 && candidates(a).isEmpty()) return false;
++        return true;
++    }
++    List<GameObject> candidates(SpellAbility a) {
++        List<GameObject> r = new ArrayList<>();
++        for (GameEntity e : a.getTargetRestrictions().getAllCandidates(a)) if (a.getApi() != ApiType.Counter) r.add(e);
++        if (a.getApi() == ApiType.Counter) for (SpellAbilityStackInstance si : getGame().getStack()) if (si.getSpellAbility() != a && a.canTargetSpellAbility(si.getSpellAbility())) r.add(si.getSpellAbility());
++        return r;
++    }
++    boolean askTargets(SpellAbility root) {
++        for (SpellAbility a = root; a != null; a = a.getSubAbility()) {
++            if (!a.usesTargeting()) continue;
++            a.resetTargets();
++            List<GameObject> c = candidates(a);
++            int min = a.getMinTargets(), max = Math.min(a.getMaxTargets(), c.size());
++            if (c.isEmpty()) { if (min > 0) return false; continue; }
++            if (max <= 0) continue;
++            if (min == 0 && a.getApi() == ApiType.Tap && c.stream().noneMatch(x -> x instanceof Card k && k.getController() != player)) continue;
++            if (intent(a) != null) out.println(intent(a));
++            Player foe = getGame().getPlayers().stream().filter(p -> p != player).findFirst().get(); if (burn(a, foe) > 0) out.println("  BURN " + burn(a, foe) + " " + sureAttack(foe) + " " + foe.getLife());
++            for (GameObject o : pick("TARGET for " + src(a) + a.getDescription(), c, min, max)) a.getTargets().add(o);
++        }
++        return true;
++    }
++    @Override
++    public boolean playChosenSpellAbility(SpellAbility sa) {
++        if (sa.isLandAbility()) { if (sa.canPlay()) sa.resolve(); return true; }
++        if (sa.costHasManaX()) sa.setXManaCostPaid(Integer.parseInt(ask("X for " + sa.getHostCard().getName(), List.of("0","1","2","3","4","5","6","7","8","9","10"), 1, 1).get(0).toString()));
++        paying = true; boolean ok; try { ok = playWithRollback(sa, a -> askTargets(a)); } finally { paying = false; }
++        if (!ok) err("engine could not play " + sa.getHostCard());
++        return true;
++    }
++    @Override protected boolean triggerTargets(SpellAbility sa, boolean mandatory) { return askTargets(sa instanceof WrappedAbility w ? w.getWrappedAbility() : sa); }
++    @Override public boolean chooseTargetsFor(SpellAbility sa) { return askTargets(sa); }
++    @Override public boolean confirmTrigger(WrappedAbility w) { return w.isMandatory() || yesNo("Use trigger? " + src(w) + w.getDescription()); }
++    @Override public boolean confirmAction(SpellAbility sa, PlayerActionConfirmMode m, String msg, List<String> o, Card c, Map<String, Object> pa) { if (msg != null && msg.startsWith("Do you want to play")) return true; return yesNo(src(sa) + msg); }
++    @Override public boolean confirmReplacementEffect(ReplacementEffect re, SpellAbility e, GameEntity a, String q) { if (q != null && q.contains("Superior Spider-Man")) { if (getGame().getPlayers().stream().allMatch(p -> CardLists.filter(p.getCardsIn(ZoneType.Graveyard), CardPredicates.CREATURES).isEmpty())) return false; q = "copy a creature with Spider-Man"; } return yesNo("Apply? " + q); }
++    @Override public boolean payCostToPreventEffect(Cost cost, SpellAbility sa, boolean paid, FCollectionView<Player> payers) {
++        if (!ComputerUtilCost.canPayCost(cost, sa, player, true)) return false;
++        if (!yesNo("Pay " + cost + " for " + src(sa) + "?")) return false;
++        return new CostPayment(cost, sa).payComputerCosts(new AiCostDecision(player, sa, true));
++    }
++    @Override public List<AbilitySub> chooseModeForAbility(SpellAbility sa, List<AbilitySub> possible, int min, int num, boolean rep) {
++        List<AbilitySub> ok = new ArrayList<>(); for (AbilitySub s : possible) if (targetsExist(s)) ok.add(s);
++        List<String> n = new ArrayList<>(); for (AbilitySub s : ok) n.add(s.getDescription());
++        List<AbilitySub> r = new ArrayList<>(); for (int i : ask("MODE for " + src(sa), n, min, num)) r.add(ok.get(i)); return r;
++    }
++    @Override public String chooseSomeType(String kind, SpellAbility sa, Collection<String> valid, boolean opt) { List<String> l = new ArrayList<>(valid); return l.get(ask(src(sa) + "choose " + kind, l, 1, 1).get(0)); }
++    @Override public int chooseNumber(SpellAbility sa, String t, int min, int max) { List<String> l = new ArrayList<>(); for (int i = min; i <= max; i++) l.add("" + i); return min + ask(src(sa) + t, l, 1, 1).get(0); }
++    @Override public int chooseNumber(SpellAbility sa, String t, int min, int max, Map<String, Object> p) { return chooseNumber(sa, t, min, max); }
++
++    // ---- cards
++    @Override public void reveal(CardCollectionView cards, ZoneType zone, Player owner, String m, boolean s) { if (owner != player && !cards.isEmpty()) out.println("  REVEALED (their " + zone + "): " + cards); super.reveal(cards, zone, owner, m, s); }
++    public CardCollection askDiscard(int min, int max, CardCollection valid, SpellAbility sa) { return new CardCollection(pick("DISCARD " + src(sa), valid, min, max)); }
++    @Override public CardCollection chooseCardsToDiscardFrom(Player p, SpellAbility sa, CardCollection valid, int min, int max, forge.game.player.DelayedReveal dr) {
++        if (p != player) { StringBuilder b = new StringBuilder(); for (Card c : p.getCardsIn(ZoneType.Hand)) b.append(c.getName()).append(", "); out.println("  THEIR HAND REVEALED: " + b); }
++        return new CardCollection(pick("DISCARD from " + p + " - " + src(sa), valid, min, max)); }
++    @Override public CardCollectionView chooseCardsToDiscardUnlessType(int num, CardCollectionView hand, String[] u, SpellAbility sa) {
++        while (true) { List<Card> r = pick("DISCARD " + num + ", or 1 of type " + String.join("/", u), hand, 1, num);
++            if (r.size() == num || r.size() >= hand.size() || r.get(0).isValid(u, player, sa.getHostCard(), sa)) return new CardCollection(r); err("illegal discard"); } }
++    @Override public CardCollectionView chooseCardsToDiscardToMaximumHandSize(int n) { return new CardCollection(pick("DISCARD to hand size", player.getCardsIn(ZoneType.Hand), n, n)); }
++    @Override public CardCollectionView chooseCardsForEffect(CardCollectionView l, SpellAbility sa, String t, int min, int max, boolean opt, Map<String, Object> p) { return new CardCollection(pick(src(sa) + t, l, opt ? 0 : min, max)); }
++    @Override public <T extends GameEntity> T chooseSingleEntityForEffect(FCollectionView<T> l, forge.game.player.DelayedReveal dr, SpellAbility sa, String t, boolean opt, Player tp, Map<String, Object> p) {
++        if (dr != null) reveal(dr); List<T> r = pick(src(sa) + t, l, opt ? 0 : 1, 1); return r.isEmpty() ? null : r.get(0); }
++    @Override public <T extends GameEntity> List<T> chooseEntitiesForEffect(FCollectionView<T> l, int min, int max, forge.game.player.DelayedReveal dr, SpellAbility sa, String t, Player tp, Map<String, Object> p) {
++        if (dr != null) reveal(dr); return pick(src(sa) + t, l, min, max); }
++    @Override public SpellAbility chooseSingleSpellForEffect(List<SpellAbility> l, SpellAbility sa, String t, Map<String, Object> p) { return l.size() == 1 ? l.get(0) : pick(src(sa) + t, l, 1, 1).get(0); }
++    @Override public Card chooseSingleCardForZoneChange(ZoneType d, List<ZoneType> o, SpellAbility sa, CardCollection l, forge.game.player.DelayedReveal dr, String t, boolean opt, Player dec) {
++        List<Card> r = pick(src(sa) + t, l, opt ? 0 : 1, 1); return r.isEmpty() ? null : r.get(0); }
++    @Override public CardCollectionView choosePermanentsToSacrifice(SpellAbility sa, int min, int max, CardCollectionView v, String m) { return new CardCollection(pick("SACRIFICE " + src(sa) + m, v, min, max)); }
++    @Override public ImmutablePair<CardCollection, CardCollection> arrangeForScry(CardCollection top) { return split(top, "BOTTOM (rest stays on top)"); }
++    @Override public ImmutablePair<CardCollection, CardCollection> arrangeForSurveil(CardCollection top) { return split(top, "GRAVEYARD (rest stays on top)"); }
++    ImmutablePair<CardCollection, CardCollection> split(CardCollection top, String w) { CardCollection b = new CardCollection(pick("Put into " + w, top, 0, top.size())), t = new CardCollection(top); t.removeAll(b); return ImmutablePair.of(t, b); }
++    @Override public boolean playSaFromPlayEffect(SpellAbility sa) {
++        List<OptionalCostValue> o = forge.game.GameActionUtil.getOptionalCostValues(sa);
++        if (!o.isEmpty()) { SpellAbility w = forge.game.GameActionUtil.addOptionalCosts(sa, o); w.setActivatingPlayer(player); if (ComputerUtilCost.canPayCost(w, player, true) && yesNo("Pay optional cost " + o + " for " + sa.getHostCard() + "?")) sa = w; }
++        if (!askTargets(sa)) return false; paying = true; try { return ComputerUtil.playStack(sa, player, getGame()); } finally { paying = false; } }
++
++    // ---- mulligan and combat
++    @Override public boolean mulliganKeepHand(Player first, int ret) {
++        StringBuilder h = new StringBuilder(); for (Card c : player.getCardsIn(ZoneType.Hand)) h.append(c.getName()).append(", ");
++        return yesNo("KEEP? " + (first == player ? "(on the play) " : "(on the draw) ") + "bottom " + ret + " | " + h); }
++    @Override public CardCollectionView tuckCardsViaMulligan(CardCollectionView hand, int n) { return n == 0 ? CardCollection.EMPTY : new CardCollection(pick("BOTTOM after mulligan", hand, n, n)); }
++    @Override public void declareAttackers(Player attacker, Combat combat) {
++        while (true) {
++            List<Card> cs = new ArrayList<>(); List<GameEntity> ds = new ArrayList<>(); List<String> n = new ArrayList<>();
++            for (Card c : player.getCreaturesInPlay()) for (GameEntity d : combat.getDefenders()) if (CombatUtil.canAttack(c, d)) { cs.add(c); ds.add(d); n.add(desc(c) + " -> " + (d instanceof Card x ? desc(x) : "player")); }
++            if (cs.isEmpty()) return;
++            state(); combat.clearAttackers();
++            for (int i : ask("ATTACK with", n, 0, cs.size())) if (!combat.isAttacking(cs.get(i))) combat.addAttacker(cs.get(i), ds.get(i));
++            if (CombatUtil.validateAttackers(combat)) return; err("illegal attack"); combat.clearAttackers();
++        } }
++    @Override public void declareBlockers(Player defender, Combat combat) {
++        while (true) {
++            List<Card> bs = new ArrayList<>(), as = new ArrayList<>(); List<String> n = new ArrayList<>();
++            for (Card b : player.getCreaturesInPlay()) for (Card a : combat.getAttackers()) if (CombatUtil.canBlock(a, b, combat)) {
++                int need = CombatUtil.getMinNumBlockersForAttacker(a, player); long can = player.getCreaturesInPlay().stream().filter(x -> CombatUtil.canBlock(a, x, combat)).count(); if (need > can) continue; // e.g. menace and we have one blocker
++                bs.add(b); as.add(a); n.add(desc(b) + " blocks " + desc(a) + (need > 1 ? " (needs " + need + " blockers)" : "")); }
++            if (bs.isEmpty()) return;
++            state(); out.println("  ATTACKERS: " + combat.getAttackers().stream().map(a -> desc(a) + " -> " + combat.getDefenderByAttacker(a)).toList());
++            List<Integer> r = ask("BLOCKS", n, 0, bs.size());
++            for (int i : r) combat.addBlocker(as.get(i), bs.get(i));
++            String v = CombatUtil.validateBlocks(combat, defender);
++            if (v == null) return; err("illegal block: " + v); for (int i : r) combat.undoBlockingAssignment(bs.get(i));
++        } }
++
++    public static class Lobby extends LobbyPlayerAi {
++        final Seat st; boolean made = false;
++        public Lobby(Seat s) { super(s.name, null); st = s; }
++        @Override public Player createIngamePlayer(Game g, int id) { if (made) return super.createIngamePlayer(g, id); made = true; Player p = new Player(getName(), g, id); p.setFirstController(new ClaudeController(g, p, this, st)); return p; }
++    }
++}
+diff --git a/forge-ai/src/main/java/forge/ai/ComputerUtilCost.java b/forge-ai/src/main/java/forge/ai/ComputerUtilCost.java
+index 45e3480b..90f3fcd3 100644
+--- a/forge-ai/src/main/java/forge/ai/ComputerUtilCost.java
++++ b/forge-ai/src/main/java/forge/ai/ComputerUtilCost.java
+@@ -776,7 +776,7 @@ public class ComputerUtilCost {
+             }
+ 
+             // Try not to lose Planeswalker if not threatened
+-            if (sa.isPwAbility()) {
++            if (sa.isPwAbility() && !(payer.getController() instanceof ClaudeController)) {
+                 for (final CostPart part : cost.getCostParts()) {
+                     if (part instanceof CostRemoveCounter) {
+                         if (part.convertAmount() != null && part.convertAmount() == sa.getHostCard().getCurrentLoyalty()) {
+@@ -982,7 +982,7 @@ public class ComputerUtilCost {
+             }
+         }
+ 
+-        int x = ObjectUtils.getIfNull(val, 0);
++        int x = (val == null ? 0 : val);
+         root.setXManaCostPaid(x);
+         return x;
+     }
+diff --git a/forge-ai/src/main/java/forge/ai/PlayerControllerAi.java b/forge-ai/src/main/java/forge/ai/PlayerControllerAi.java
+index b74e748f..ea1619d1 100644
+--- a/forge-ai/src/main/java/forge/ai/PlayerControllerAi.java
++++ b/forge-ai/src/main/java/forge/ai/PlayerControllerAi.java
+@@ -1661,7 +1661,8 @@ public class PlayerControllerAi extends PlayerController {
+         }
+     }
+ 
+-    private boolean prepareSingleSa(final Card host, SpellAbility sa, boolean isMandatory) {
++    protected boolean triggerTargets(SpellAbility sa, boolean mandatory) { return brains.doTrigger(sa, mandatory); }
++    protected boolean prepareSingleSa(final Card host, SpellAbility sa, boolean isMandatory) {
+         if (sa.getApi() == ApiType.Charm) {
+             if (!CharmEffect.makeChoices(sa)) {
+                 return false;
+@@ -1690,7 +1691,7 @@ public class PlayerControllerAi extends PlayerController {
+             sa.clearTargets();
+             return targetingPlayer.getController().chooseTargetsFor(sa);
+         }
+-        return brains.doTrigger(sa, isMandatory);
++        return triggerTargets(sa, isMandatory);
+     }
+ 
+     @Override

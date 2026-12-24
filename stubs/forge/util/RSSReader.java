@@ -1,0 +1,1 @@
+package forge.util; public class RSSReader { public static String getCommitLog(String a, java.util.Date b, java.util.Date c){return "";} public static String getLatestReleaseTag(String a){return "";} }
