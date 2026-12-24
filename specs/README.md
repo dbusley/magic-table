@@ -50,6 +50,7 @@ Each spec's status is in its frontmatter.
 | --- |
 | [000-baseline](000-baseline.md) |
 | [001-benchmark-records](001-benchmark-records.md) |
+| [002-java-package](002-java-package.md) |
 
 ## What has been measured
 
