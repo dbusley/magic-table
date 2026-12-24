@@ -97,7 +97,7 @@ A game that is stopped or stuck may lack the files Java writes: `result.txt`, `g
 3. `ClaudeController` parses and prints text that `play.py` parses again. A change to one breaks the other quietly.
 4. Forge's AI still makes some choices for a pilot: the order of simultaneous triggers, optional costs such as kicker, and how costs are paid unless the pilot taps first. The seat is not told.
 5. A game cannot be run again from its seed. `result.txt` records it, but nothing sets it. Even if something did, games with Forge's AI could diverge, because its search is limited by time.
-6. The code is dense, `ClaudeController` most of all. Split it only behind a spec.
+6. `viewer.html` is dense. `ClaudeController` is long and does many jobs. Split it only behind a spec.
 7. **Hidden information can leak.** A seat that chooses the opponent's discard is shown their whole hand, even when the card reveals only part of it (`chooseCardsToDiscardFrom` in `ClaudeController`). Found by reading the code, not reproduced.
 8. `make smoke` exits 0 when the game is void. Read its output.
 9. No test checks that a person playing cannot see the opponent's hand in the viewer. Only the feed is tested.

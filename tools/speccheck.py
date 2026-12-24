@@ -1,90 +1,153 @@
 #!/usr/bin/env python3
 """Check that the specs are well formed and that finished ones are backed by real tests.   python3 tools/speccheck.py [FOLDER]"""
+
 import ast, glob, os, re, sys
 
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LISTS, TEXT = ('depends_on', 'produces', 'touches'), ('id', 'title', 'status')
 STATUS = ('draft', 'approved', 'implemented', 'superseded')
-HEADINGS = ['1. Purpose', '2. Non-goals', '3. Interfaces', '4. Behavior', '5. Acceptance criteria', '6. Context files', '7. Open questions']
+HEADINGS = [
+    '1. Purpose',
+    '2. Non-goals',
+    '3. Interfaces',
+    '4. Behavior',
+    '5. Acceptance criteria',
+    '6. Context files',
+    '7. Open questions',
+]
 
 
 def frontmatter(text):
     """The small part of YAML the specs use: strings, whole numbers and lists of strings."""
     m = re.match(r'---\n(.*?)\n---\n', text, re.S)
-    if not m: raise ValueError('no frontmatter')
+    if not m:
+        raise ValueError('no frontmatter')
     d, key = {}, None
     for l in m[1].split('\n'):
-        if not l.strip() or l.lstrip().startswith('#'): continue
+        if not l.strip() or l.lstrip().startswith('#'):
+            continue
         item, pair = re.fullmatch(r'\s+-\s+"?(.*?)"?\s*', l), re.fullmatch(r'(\w+):\s*(.*?)\s*', l)
-        if item and isinstance(d.get(key), list): d[key].append(item[1])
+        if item and isinstance(d.get(key), list):
+            d[key].append(item[1])
         elif pair:
             key, v = pair[1], pair[2]
-            if key in d: raise ValueError(f'{key} appears twice')
+            if key in d:
+                raise ValueError(f'{key} appears twice')
             d[key] = [] if v in ('', '[]') else int(v) if v.isdigit() else v.strip('"')
-        else: raise ValueError(f'cannot read this line: {l.strip()}')
-    return d, text[m.end():]
+        else:
+            raise ValueError(f'cannot read this line: {l.strip()}')
+    return d, text[m.end() :]
 
 
 def has_test(root, name):
     """Is there a test called path::Class.method?"""
     m = re.fullmatch(r'(tests/[\w/]+\.py)::(\w+)\.(test\w+)', name)
-    if not m: return False
+    if not m:
+        return False
     try:
-        with open(os.path.join(root, m[1]), encoding='utf-8') as f: tree = ast.parse(f.read())
-    except (OSError, SyntaxError): return False
-    return any(isinstance(c, ast.ClassDef) and c.name == m[2] and any(isinstance(x, ast.FunctionDef) and x.name == m[3] for x in c.body) for c in tree.body)
+        with open(os.path.join(root, m[1]), encoding='utf-8') as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError):
+        return False
+    return any(
+        isinstance(c, ast.ClassDef)
+        and c.name == m[2]
+        and any(isinstance(x, ast.FunctionDef) and x.name == m[3] for x in c.body)
+        for c in tree.body
+    )
 
 
 def check(root):
     """Every problem found, as text."""
     bad, specs = [], {}
     for p in sorted(glob.glob(os.path.join(root, 'specs', '[0-9]*.md'))):
-        name = os.path.basename(p)[:-3]; say = lambda x, n=name: bad.append(f'{n}: {x}')
+        name = os.path.basename(p)[:-3]
+        say = lambda x, n=name: bad.append(f'{n}: {x}')
         try:
-            with open(p, encoding='utf-8') as f: d, body = frontmatter(f.read())
-        except ValueError as e: say(e); continue
-        gaps = [k for k in TEXT if not isinstance(d.get(k), str)] + [k for k in LISTS if not isinstance(d.get(k), list)] + ([] if isinstance(d.get('version'), int) and d['version'] > 0 else ['version'])
-        if gaps: say('missing or wrong in the frontmatter: ' + ', '.join(gaps)); continue
+            with open(p, encoding='utf-8') as f:
+                d, body = frontmatter(f.read())
+        except ValueError as e:
+            say(e)
+            continue
+        gaps = (
+            [k for k in TEXT if not isinstance(d.get(k), str)]
+            + [k for k in LISTS if not isinstance(d.get(k), list)]
+            + ([] if isinstance(d.get('version'), int) and d['version'] > 0 else ['version'])
+        )
+        if gaps:
+            say('missing or wrong in the frontmatter: ' + ', '.join(gaps))
+            continue
         specs[name] = d
-        if d['id'] != name or not re.fullmatch(r'\d{3}-[a-z0-9-]+', name): say('id must match the file name, NNN-kebab-name')
-        if d['status'] not in STATUS: say(f"unknown status {d['status']!r}"); continue
-        if (d['status'] == 'superseded') != bool(d.get('superseded_by')): say('superseded_by goes with status superseded, and only with it')
-        if re.findall(r'(?m)^## (.*?)\s*$', body) != HEADINGS: say('the sections must be: ' + ', '.join(HEADINGS)); continue
+        if d['id'] != name or not re.fullmatch(r'\d{3}-[a-z0-9-]+', name):
+            say('id must match the file name, NNN-kebab-name')
+        if d['status'] not in STATUS:
+            say(f"unknown status {d['status']!r}")
+            continue
+        if (d['status'] == 'superseded') != bool(d.get('superseded_by')):
+            say('superseded_by goes with status superseded, and only with it')
+        if re.findall(r'(?m)^## (.*?)\s*$', body) != HEADINGS:
+            say('the sections must be: ' + ', '.join(HEADINGS))
+            continue
         part = {h: x for h, x in zip(HEADINGS, re.split(r'(?m)^## .*$', body)[1:])}
-        if d['status'] in ('approved', 'implemented') and part[HEADINGS[6]].strip().rstrip('.') != 'None': say('has open questions, so it cannot be ' + d['status'])
-        found = re.split(r'(?m)^- \*\*(AC-\d+)\*\*', part[HEADINGS[4]])[1:]; ids = found[::2]
-        if ids != [f'AC-{i + 1}' for i in range(len(ids))] or not ids: say('acceptance criteria must run AC-1, AC-2 and so on, with none missing')
+        if (
+            d['status'] in ('approved', 'implemented')
+            and part[HEADINGS[6]].strip().rstrip('.') != 'None'
+        ):
+            say('has open questions, so it cannot be ' + d['status'])
+        found = re.split(r'(?m)^- \*\*(AC-\d+)\*\*', part[HEADINGS[4]])[1:]
+        ids = found[::2]
+        if ids != [f'AC-{i + 1}' for i in range(len(ids))] or not ids:
+            say('acceptance criteria must run AC-1, AC-2 and so on, with none missing')
         for ac, x in zip(ids, found[1::2]):
             checks = re.findall(r'(?m)^\s+Check:\s*(.+?)\s*$', x)
-            if not checks: say(f'{ac} has no Check line')
+            if not checks:
+                say(f'{ac} has no Check line')
             for c in checks:
                 if c.startswith('manual:'):
-                    if len(c) < 20: say(f'{ac}: say what to do by hand')
-                elif d['status'] == 'implemented' and not has_test(root, c): say(f'{ac}: no such test: {c}')
+                    if len(c) < 20:
+                        say(f'{ac}: say what to do by hand')
+                elif d['status'] == 'implemented' and not has_test(root, c):
+                    say(f'{ac}: no such test: {c}')
         if d['status'] == 'implemented':
             for f in d['produces']:
-                if not os.path.exists(os.path.join(root, f)): say(f'{f} does not exist')
+                if not os.path.exists(os.path.join(root, f)):
+                    say(f'{f} does not exist')
     for n, d in specs.items():
         for x in d['depends_on']:
-            if x not in specs: bad.append(f'{n}: depends on {x}, which does not exist')
-            elif d['status'] in ('approved', 'implemented') and specs[x]['status'] not in ('implemented', 'superseded'): bad.append(f'{n}: is {d["status"]}, but {x} is not implemented')
+            if x not in specs:
+                bad.append(f'{n}: depends on {x}, which does not exist')
+            elif d['status'] in ('approved', 'implemented') and specs[x]['status'] not in (
+                'implemented',
+                'superseded',
+            ):
+                bad.append(f'{n}: is {d["status"]}, but {x} is not implemented')
         seen, todo = set(), list(d['depends_on'])
         while todo:
             x = todo.pop()
-            if x == n: bad.append(f'{n}: depends on itself'); break
-            if x not in seen: seen.add(x); todo += specs.get(x, {}).get('depends_on', [])
+            if x == n:
+                bad.append(f'{n}: depends on itself')
+                break
+            if x not in seen:
+                seen.add(x)
+                todo += specs.get(x, {}).get('depends_on', [])
     owner = {}
     for n, d in specs.items():
-        if d['status'] == 'superseded': continue
+        if d['status'] == 'superseded':
+            continue
         for f in d['produces']:
-            if f in owner: bad.append(f'{n}: {f} is already produced by {owner[f]}')
+            if f in owner:
+                bad.append(f'{n}: {f} is already produced by {owner[f]}')
             owner.setdefault(f, n)
     return bad, specs
 
 
 if __name__ == '__main__':
     problems, found = check(sys.argv[1] if len(sys.argv) > 1 else H)
-    for x in problems: print('spec: ' + x)
-    if not found and not problems: print('spec: no specs found'); sys.exit(1)
-    if problems: sys.exit(1)
+    for x in problems:
+        print('spec: ' + x)
+    if not found and not problems:
+        print('spec: no specs found')
+        sys.exit(1)
+    if problems:
+        sys.exit(1)
     print('specs: ' + ', '.join(f"{n} ({d['status']})" for n, d in found.items()))

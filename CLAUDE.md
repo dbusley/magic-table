@@ -45,4 +45,4 @@ Play a game, then read `games/*/decisions-Ada.txt`. It has every choice, the rea
 
 ## Style
 
-Match the code around you: compact, few comments, and comments that say why. Docs and user-facing text use short, plain sentences and no em dashes.
+Java is formatted with google-java-format, as set up in IntelliJ. Python is formatted with `ruff format --line-length 100 --config "format.quote-style='preserve'"`. Elsewhere, match the code around you. Few comments, and comments that say why. Docs and user-facing text use short, plain sentences and no em dashes.
