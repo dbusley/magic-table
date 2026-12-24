@@ -2,7 +2,7 @@
 id: "001-benchmark-records"
 title: "Save benchmark results"
 version: 3
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
 produces:
