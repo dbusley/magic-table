@@ -34,7 +34,7 @@ It gets its own spec, once this one is measured. It would tell the pilot, as hel
 - one or two lines of advice for each kind of deck, written by the owner
 - how many untapped lands the opponent has and what colors they make, as in spec 006
 
-It is tested on saved decisions first, and then in games.
+It fits principle 3 of `INTENT.md`, which allows short advice on how to play. So the advice is general, never says which option to pick, and leaves every option on the menu. It is tested on saved decisions first, and goes into games only if that test shows that it helps. Then it is measured in games.
 
 ## 2. Non-goals
 
@@ -315,4 +315,3 @@ Tests are in `tests/test_reading.py`. They need no `games/` folder.
 1. **Are these the right kinds?** `red` and `auras` aggro, `dimir` midrange, `azorius`, `control` and `control_lantern` control. The deck lists do not say, and every number depends on it. *Suggestion: yes.*
 2. **What is `reanimator`?** It fits none of the three well. *Suggestion: null, "none of the three". It then also tests whether the function stays unsure about a deck it has no word for. The other choice is midrange.*
 3. **Are the pass marks right?** The strictest is 5% of games with a sure and wrong answer. For `dimir` that is 3 games of 70. *Suggestion: keep them. They can change until the first measurement and not after it.*
-4. **Does the second half fit `INTENT.md`?** Principle 3 says help is "arithmetic and blocking obvious blunders, no more". Advice for each kind of deck is more than that. This spec is not affected. *Suggestion: decide before the second half is drafted, and change principle 3 if you want the advice.*
