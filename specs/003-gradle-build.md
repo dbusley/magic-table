@@ -2,7 +2,7 @@
 id: "003-gradle-build"
 title: "Build the Java side with Gradle"
 version: 2
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
 produces:
