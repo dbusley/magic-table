@@ -65,6 +65,7 @@ Each spec's status is in its frontmatter.
 | [012-clearer-questions](012-clearer-questions.md) |
 | [013-clearer-questions-in-games](013-clearer-questions-in-games.md) |
 | [014-no-void-games](014-no-void-games.md) |
+| [015-approve-and-drop](015-approve-and-drop.md) |
 
 005 is built. Build 008 next, from `main`, so its first saved files show the new prompts and the diff for 006 shows what it changed. Measure 005 before building 006, so each gets its own before and after.
 
