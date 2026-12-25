@@ -675,12 +675,14 @@ class NoVoid(unittest.TestCase):
                 self.assertEqual(self.left(s, APPLY), ['yes', 'no'])
                 # another question, and another answer, have their own counts
                 s = self.seat(coach)
+                other = APPLY.replace('with Spider-Man', 'twice')
                 self.answered(s, APPLY, 'yes', times=2)
-                self.answered(s, APPLY.replace('with Spider-Man', 'twice'), 'yes', times=2)
+                self.answered(s, other, 'yes', times=2)
                 self.answered(s, APPLY, 'no', times=2)
                 self.assertEqual(self.left(s, APPLY), ['yes', 'no'])
                 self.answered(s, APPLY, 'yes', times=1)
                 self.assertEqual(self.left(s, APPLY), ['no'])
+                self.assertEqual(self.left(s, other), ['yes', 'no'])  # still at 2
                 # an answer taken without asking the model counts too
                 s = self.seat(coach)
                 one = '? TARGET for Test  [choose 1]\n    #0 A\n>>> DECISION D7'
