@@ -453,7 +453,7 @@ WIN = 'GAME OVER. Winner: Ada on turn 5 | Ben lost'
 
 
 @contextlib.contextmanager
-def stand_in_games(*games, limits=()):
+def stand_in_games(*games, limits=(), naps=None):
     '''Run one_game without Java. games: FakeProcess arguments, one for each game.'''
     procs, todo, limit = [], list(games), list(limits)
 
@@ -463,6 +463,12 @@ def stand_in_games(*games, limits=()):
         return procs[-1]
 
     nap = time.sleep
+
+    def sleep(s):
+        if naps is not None:
+            naps.append(s)
+        nap(min(s, 0.01))
+
     with tempfile.TemporaryDirectory() as d, warnings.catch_warnings():
         warnings.simplefilter('ignore', ResourceWarning)
         with contextlib.ExitStack() as stack:
@@ -472,7 +478,7 @@ def stand_in_games(*games, limits=()):
                 mock.patch.object(play.runtime, 'command', lambda *a: ['stand-in']),
                 mock.patch.object(play.subprocess, 'Popen', popen),
                 mock.patch.object(play.viewer, 'Recorder', FakeRecorder),
-                mock.patch.object(play.time, 'sleep', lambda s: nap(min(s, 0.01))),
+                mock.patch.object(play.time, 'sleep', sleep),
                 mock.patch.object(play, 'minutes', lambda a: limit.pop(0)),
             ):
                 stack.enter_context(patch)
@@ -731,18 +737,20 @@ class NoVoid(unittest.TestCase):
             self.assertEqual(str(e.exception), '--minutes must be a whole number, 0 or more.')
             game.assert_not_called()
 
-    def play_one(self, **process):
+    def play_one(self, limit, naps=None, **process):
         a = self.args(ada='ai', deck_a='red.txt', deck_b='red.txt', plain=False, show=False)
-        with stand_in_games(process, limits=[0.002]) as procs:
+        with stand_in_games(process, limits=[limit], naps=naps) as procs:
             r = play.one_game(a, 1, {}, play.viewer.Show())
         self.assertTrue(procs[0].killed)
         return r
 
     def test_time_limit(self):
-        r = self.play_one()
+        r = self.play_one(0.002)
         self.assertEqual(r['winner'], 'void')
         self.assertTrue(r['detail'].startswith('time limit of 0.002 minutes'), r['detail'])
-        r = self.play_one(result=WIN, late=True)
+        naps = []  # a limit that is over on the first pass, when the result has just appeared
+        r = self.play_one(1e-9, naps, result=WIN, late=True)
+        self.assertNotIn(0.5, naps)  # the limit ended the wait, not the result
         self.assertEqual((r['winner'], r['turns'], r['detail']), ('Ada', 5, 'Ben lost'))
 
     def test_next_game_starts(self):
