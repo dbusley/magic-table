@@ -13,7 +13,7 @@ chosen: 1
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -50,7 +50,7 @@ chosen: 3
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -95,7 +95,7 @@ chosen: 2
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -134,7 +134,7 @@ chosen: 1
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -180,7 +180,7 @@ chosen: 4
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -239,7 +239,7 @@ chosen: 2
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -247,6 +247,9 @@ Test Boost | {G} | Instant | Sample rules text.
 Test Field | no cost | Basic Land - Forest | 
 Test Bear | {1}{G} | Creature - Bear | 2/2 | 
 Test Bolt | {R} | Instant | Sample rules text.
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Test Field | no cost | Basic Land - Forest | 
 Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
 
 Recent events, oldest first:
@@ -294,7 +297,7 @@ chosen: 3
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -302,6 +305,9 @@ Test Boost | {G} | Instant | Sample rules text.
 Test Field | no cost | Basic Land - Forest | 
 Test Bear | {1}{G} | Creature - Bear | 2/2 | 
 Test Bolt | {R} | Instant | Sample rules text.
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Test Field | no cost | Basic Land - Forest | 
 Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
 
 Recent events, oldest first:
@@ -350,7 +356,7 @@ chosen: 1
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -358,6 +364,9 @@ Test Boost | {G} | Instant | Sample rules text.
 Test Field | no cost | Basic Land - Forest | 
 Test Bear | {1}{G} | Creature - Bear | 2/2 | 
 Test Bolt | {R} | Instant | Sample rules text.
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Test Field | no cost | Basic Land - Forest | 
 Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
 
 Recent events, oldest first:
@@ -407,7 +416,7 @@ chosen: 2
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -415,6 +424,9 @@ Test Boost | {G} | Instant | Sample rules text.
 Test Field | no cost | Basic Land - Forest | 
 Test Bear | {1}{G} | Creature - Bear | 2/2 | 
 Test Bolt | {R} | Instant | Sample rules text.
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Test Field | no cost | Basic Land - Forest | 
 Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
 
 Recent events, oldest first:
@@ -464,7 +476,7 @@ chosen: 2
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -472,6 +484,9 @@ Test Boost | {G} | Instant | Sample rules text.
 Test Field | no cost | Basic Land - Forest | 
 Test Bear | {1}{G} | Creature - Bear | 2/2 | 
 Test Bolt | {R} | Instant | Sample rules text.
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Test Field | no cost | Basic Land - Forest | 
 Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
 
 Recent events, oldest first:
@@ -531,7 +546,7 @@ chosen: 1
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -539,6 +554,9 @@ Test Boost | {G} | Instant | Sample rules text.
 Test Field | no cost | Basic Land - Forest | 
 Test Bear | {1}{G} | Creature - Bear | 2/2 | 
 Test Bolt | {R} | Instant | Sample rules text.
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Test Field | no cost | Basic Land - Forest | 
 Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
 
 Recent events, oldest first:
@@ -598,7 +616,7 @@ chosen: 1 2
 prompt:
 Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Cavern of Souls | no cost | Land | Sample rules text.
 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
 Test Blast | {X}{R} | Sorcery | Sample rules text.
@@ -606,6 +624,9 @@ Test Boost | {G} | Instant | Sample rules text.
 Test Field | no cost | Basic Land - Forest | 
 Test Bear | {1}{G} | Creature - Bear | 2/2 | 
 Test Bolt | {R} | Instant | Sample rules text.
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Test Field | no cost | Basic Land - Forest | 
 Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
 
 Recent events, oldest first:

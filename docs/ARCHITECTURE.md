@@ -33,7 +33,7 @@ flowchart LR
 | `src/forge-changes.patch` | Every change to Forge, including the controller, against one pinned commit. |
 | `tools/build_runtime.py` | Rebuilds `runtime.zip` from Forge's source. |
 | `tools/prompts.py` | Replays the transcripts in `tests/prompts/` through `Seat` and compares every menu and prompt with a committed file (spec 008). |
-| `tools/formats.py` | Asks a local model some of those saved decisions as today's prompt puts them and with the question changed (targets in full, a plainer question, rules text split by owner), and counts blunders. Plays no game (spec 012). |
+| `tools/formats.py` | Asks a local model some of those saved decisions in several formats and counts blunders. Plays no game (spec 012). The three wordings it tested are now in `play.py` (spec 013), so every format sends the game's own prompt and a run compares nothing until a later spec adds a wording. |
 | `tools/finish.py` | `make finish`, once the owner has merged a spec's pull request: marks the spec implemented and deletes its branch and worktree (spec 010). |
 | `.github/workflows/verify.yml` | Runs `make verify` on GitHub, on Python 3.9 and 3.13, for pull requests and pushes to `main`. |
 | `.claude/skills/review-spec/SKILL.md` | `/review-spec`: a new agent compares a built branch with its spec and changes nothing. |
@@ -60,6 +60,7 @@ parse -> study -> menu -> guard -> fresh -> automatic? -> prompt -> model (votes
 - **menu** turns the question into numbered choices. The model never writes a command.
 - **guard** removes choices that are nearly always wrong. `--plain` skips both `study` and `guard`, and only those. The menu still drops duplicate actions and X values that cannot be paid for, an action tried three times in a turn is taken off, `fresh` takes off an answer a model has given three times to the same question while the board and game log stood still, Cavern of Souls is tapped, and forced choices are answered.
 - `--compare` plays each round plain, then with help. Both use `--votes` votes (default 1), so help is the only difference.
+- **Wordings** (spec 013), plain and with help. For damage to exactly one target, `menu` ends with `order`, which puts the opponent's side first, also for a person. `prompt` writes each target in full (`spell`) and asks who takes the damage (`ask_who`), but never above an option it cannot spell out. The labels in the state, log and files do not change. In every prompt, `rules` splits the rules text into your cards and cards the opponent has shown. `notice` keeps those names in `shown`: only from the opponent's side of the board, the opponent's graveyard and the opponent's spells on the stack.
 - **prompt** calls the players "you" and "opponent" (`Seat.you`). Only the text sent to the model changes. The state, menu labels, commands and files keep the table's words, so `menu`, `guard`, `x_for` and `cavern` read those.
 - **automatic** answers when one choice is left, or the win is certain.
 - **check** rejects impossible picks, including a discard of N cards or 1 of a type that the table would refuse. The model gets two extra tries, then `fallback` makes a safe legal move, and the summary counts it.
