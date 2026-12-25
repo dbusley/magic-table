@@ -51,6 +51,10 @@ Each spec's status is in its frontmatter.
 | [000-baseline](000-baseline.md) |
 | [001-benchmark-records](001-benchmark-records.md) |
 | [002-java-package](002-java-package.md) |
+| [003-gradle-build](003-gradle-build.md) |
+| [004-hand-leak](004-hand-leak.md) |
+
+Build 004 first, then 003, then 002. Only 002 rebuilds `runtime.zip`, once for all three. Do not push `main` between the first merge and the last: until then the source and the archive do not match.
 
 ## What has been measured
 
@@ -61,13 +65,13 @@ Each spec's status is in its frontmatter.
 
 Not specs yet. In the order that seems most useful.
 
-1. **Hand leak.** A seat choosing the opponent's discard is shown their whole hand. Fix: print only the cards in the `DelayedReveal` argument. After the fix, check that Duress still shows the whole hand. Debt 7 in `docs/ARCHITECTURE.md`.
-2. **Hidden-hand viewer test.** Check that a person's view blanks the opponent's hand and leaves its cards out of the card text. Debt 9.
-3. **`make smoke` exit code.** Fail when the game is void. Debt 8.
-4. **Java scenario tests.** Set up a board, ask for `facts`, check the answer. Pays off debt 2, and the items on play below lean on that math.
-5. **Wins that need two spells.** Today only one burn spell plus the attack is checked.
-6. **Stale archive check.** Fail when `runtime.zip` is older than the Java source.
-7. **Shorter prompts for small models.** They mix up who is who and quote cards that are not in play.
-8. **Shortlist from Forge.** Forge's AI proposes three moves and the model picks. A separate, labelled mode, never the default.
-9. **Play a seat in the browser.** Today a person needs the command line.
-10. **What voting is worth.** Compare 1 vote with several, with help on in both arms. `--compare` only measures help.
+1. **Hidden-hand viewer test.** Check that a person's view blanks the opponent's hand and leaves its cards out of the card text. Debt 9.
+2. **`make smoke` exit code.** Fail when the game is void. Debt 8.
+3. **Java scenario tests.** Set up a board, ask for `facts`, check the answer. Pays off debt 2, and the items on play below lean on that math.
+4. **Wins that need two spells.** Today only one burn spell plus the attack is checked.
+5. **Stale archive check.** Fail when `runtime.zip` is older than the Java source.
+6. **Shorter prompts for small models.** They mix up who is who and quote cards that are not in play.
+7. **Shortlist from Forge.** Forge's AI proposes three moves and the model picks. A separate, labelled mode, never the default.
+8. **Play a seat in the browser.** Today a person needs the command line.
+9. **What voting is worth.** Compare 1 vote with several, with help on in both arms. `--compare` only measures help.
+10. **Reveals that come with a choice.** When a choice brings its own `DelayedReveal`, other than a discard, the seat is not shown those cards, so it knows less than it should. Found by reading the code, not reproduced.
