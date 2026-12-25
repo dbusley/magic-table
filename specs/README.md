@@ -59,6 +59,7 @@ Each spec's status is in its frontmatter.
 | [008-saved-prompts](008-saved-prompts.md) |
 | [009-name-the-pick](009-name-the-pick.md) |
 | [010-pull-request-checks](010-pull-request-checks.md) |
+| [011-lost-connection](011-lost-connection.md) |
 
 005 is built. Build 008 next, from `main`, so its first saved files show the new prompts and the diff for 006 shows what it changed. Measure 005 before building 006, so each gets its own before and after.
 
@@ -123,3 +124,5 @@ Not specs yet. In the order that seems most useful.
 21. **Deck builder in the browser.** First version: paste a deck in Arena's format, check it against the format's rules with Forge's card data, edit it, save it, start a game with it, and copy it back out in Arena's format. Later: card search, and a link to item 19 so its suggested swaps can be applied and tested. Step Q of `docs/java-move.md`, after starting a game from the browser.
 22. **Matchup grid.** Play aggro, midrange and control against each other from both seats, and report it as one table, so a change is judged across all of them and not on one matchup.
 23. **Read the opponent.** Compare the cards the opponent has shown with a library of known decks. Tell the pilot the likely type and how sure it is, with a short written plan for that type. It never uses the opponent's real list. It counts as help. Test it on saved games first: by which turn is it right?
+24. **Stop endless loops.** If the pilot gives the same answer to the same question several times in a row and the board has not changed, take that option off the menu. The loop can alternate between two questions, so "in a row" must count each question separately. Also give each game a time limit, after which it is void and the next game starts. Seen in `games/20261224-204918-4-60297`: Superior Spider-Man copied Superior Spider-Man 315 times.
+25. **Save sacrifice abilities.** The pilot uses Fanatical Firebrand almost as soon as it can. In the first 41 games of the run that started on the evening of 2026-12-24, it sacrificed 18 of the 19 it cast with help, and 22 of 22 without. Add one line of advice when a creature's ability costs the creature itself: it can be used at any time, also in response to removal, and is usually best saved until the creature would die, or until the damage wins the game or kills something. Advice only: the option stays on the menu. It counts as help. Test it on saved decisions first.
