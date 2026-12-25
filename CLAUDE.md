@@ -20,6 +20,8 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
     make runtime     # rebuild runtime.zip, fetching Forge. Needed before committing Java changes.
     make runtime FORGE=/path/to/forge    # the same, from your own checkout
     make finish SPEC=NNN    # only after the owner merged the spec's pull request: mark it implemented, delete its branch and worktree.
+    make approve SPEC=NNN   # approve a draft on main, commit and push. Only the owner runs it.
+    make drop SPEC=NNN BECAUSE='...'    # drop a draft on main with the reason, commit and push. Only the owner runs it.
     python3 app.py   # the browser menu
 
 ## Rules that are easy to break

@@ -88,6 +88,33 @@ class Rules(unittest.TestCase):
         self.assertIn(f'> 10. {rules["10"]}\n', spec)
         self.assertIn(f'> 7. {steps["7"]}\n', spec)
 
+    def test_who_may_approve(self):
+        rules = dict(re.findall(r'(?m)^(\d+)\. (.*)$', read('AGENT_PROTOCOL.md')))
+        self.assertEqual(
+            rules.get('11'),
+            '**Never run `make approve` or `make drop`.** Only the owner runs them, because '
+            "approving and dropping a spec are the owner's decisions. Do not set `dropped` by "
+            'hand either.',
+        )
+        loop = read('specs', 'README.md').split('## The loop\n')[1].split('\n## ')[0]
+        steps = dict(re.findall(r'(?m)^(\d+)\. (.*)$', loop))
+        self.assertEqual(
+            steps['2'],
+            '**Approve or drop.** The owner reads the draft once it is on `main`. To approve it, '
+            'the owner settles every open question, commits and pushes that, and runs '
+            '`make approve SPEC=NNN`. For a spec that will not be built, the owner runs '
+            "`make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never "
+            'runs them. *Human gate.*',
+        )
+        # the spec quotes both, and must say the same
+        spec = read('specs', '015-approve-and-drop.md')
+        self.assertIn(f'> 11. {rules["11"]}\n', spec)
+        self.assertIn(f'> 2. {steps["2"]}\n', spec)
+        for command in ('make approve', 'make drop'):
+            line = re.search(rf'(?m)^ +{command} .*$', read('CLAUDE.md'))
+            self.assertIsNotNone(line, command)
+            self.assertIn('Only the owner runs it', line[0])
+
 
 if __name__ == '__main__':
     unittest.main()
