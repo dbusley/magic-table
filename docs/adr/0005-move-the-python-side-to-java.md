@@ -1,7 +1,7 @@
 # ADR 0005: Move the Python side to Java 21 and Spring Boot
 
-Date: 2026-12-24
-Status: proposed
+Date: 2026-12-25
+Status: accepted
 
 ## Context
 
@@ -52,9 +52,9 @@ Harder:
 
 We would change our minds if Java cannot produce the same prompts, or if the app takes long enough to start that opening a game no longer feels quick.
 
-## Proposed changes to the rules
+## Changes to the rules
 
-Nothing below is in force. The owner makes these edits when accepting this ADR.
+In force since this ADR was accepted.
 
 `INTENT.md`, principle 6, becomes:
 

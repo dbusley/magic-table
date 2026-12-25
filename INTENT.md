@@ -29,7 +29,7 @@ The work is on the first half: making small models play better, and measuring ev
 3. **Help must be honest.** Guardrails are listed, can be turned off, and are measured with and without. If the help is doing the playing, say so. Help is arithmetic and blocking obvious blunders, no more. A shortlist from Forge's AI may come later as a separate, labelled mode, never the default. `--plain` turns off the combat math and the guardrails, but not everything: the menu still drops duplicate actions, repeats that go nowhere and X values that cannot be paid for, forced choices are still answered, and Cavern of Souls is still tapped.
 4. **A void game beats a fake one.** When a model server dies or a seat gets stuck, throw the game out rather than play on badly.
 5. **Local and free by default.** No accounts, no telemetry, nothing leaves the computer unless you point it at another server or use Claude agents as pilots. Their side of the game goes to Anthropic.
-6. **Few parts.** Python standard library, one Java patch, one web page. Gradle builds the Java, and players never need it.
+6. **Few parts.** Java 21, one Spring Boot app, one process per game, one web page. No database, accounts or cloud. Every other library needs an approved spec. Python only checks and builds the repository. Players need neither Python nor Gradle.
 
 ## Not trying to do
 
