@@ -2,7 +2,7 @@
 id: "009-name-the-pick"
 title: "Test answer formats on saved prompts"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "005-you-and-opponent"
