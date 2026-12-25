@@ -116,11 +116,11 @@ A decision counts only if the model was asked and gave a usable answer, as in 01
 
 **`own_side`** includes damage from an ability, such as Fanatical Firebrand's, as in 012. **With help it is always `0 of 0`**, because help takes the model's own side off the menu for damage whenever there is another target. That shows what the help does, not that the model learned to aim.
 
-**`ended` counts turns, not decisions.** 012 counts a chance for each decision with both `turn` and a creature on the menu. In a game that does not compare the arms: with help, `turn` is not on the menu before combat, so the same turn has fewer such decisions. On last night's games, 012's chances give 94 of 1003 plain and 44 of 152 with help, and help looks three times worse. By turns it is 94 of 597 and 44 of 663. The blunders are the same ones either way. So these numbers cannot be compared with the table in 012.
+**`ended` counts turns, not decisions.** 012 counts a chance for each decision with both `turn` and a creature on the menu. In a game that does not compare the arms: with help, `turn` is not on the menu before combat, so the same turn has fewer such decisions. On last night's games, 012's chances give 94 of 1003 plain and 44 of 152 with help, and help looks three times worse. By turns it is 94 of 597 and 44 of 663. The blunders are the same ones either way. So these numbers cannot be compared with the table in 012. Counting turns is the owner's decision.
 
 A creature is castable if the engine offered it and it was on the pilot's menu. A creature in hand that costs too much is not a chance. Holding a creature can be right, for example to keep mana for a counterspell, so for a deck like `control` this count says less than for `red`.
 
-**`wasted` is counted only with help.** Rule F7 of 018 needs the damage of a full attack, which comes from the table's `facts`, and a plain game never asks for them. Working it out in another way would be a second definition of the same blunder. So it is `null` for a plain arm.
+**`wasted` is counted only with help.** Rule F7 of 018 needs the damage of a full attack, which comes from the table's `facts`, and a plain game never asks for them. Taking the power of all the model's creatures instead comes close: last night it gives 34 of 39 plain, and with help it moves 2 of the 35 cases out of `waste`. But that would be a second definition of the same blunder. So it is `null` for a plain arm. That is the owner's decision.
 
 **`wasted` is counted only where 018's rules know the cards.** They are written for Fanatical Firebrand and the burn of the red deck. It is `null` if the deck
 
@@ -157,11 +157,13 @@ It prints a block for each combination of label in `summary.json`, seat, model, 
 
 ### Old files
 
-A benchmark file without `blunders` lists exactly as today. So does an arm whose field is `null` or broken. Last night's record in `benchmarks/` stays as it is. Its counts go into `specs/README.md`, below the results, with the command that made them.
+A benchmark file without `blunders` lists exactly as today. So does an arm whose field is `null` or broken. Last night's record in `benchmarks/` stays as it is, because it does not say which games it came from. That is the owner's decision. Its counts go into `specs/README.md`, below the results, with the command that made them.
 
 ### Other files
 
 `Makefile` gets the new file in `SOURCES`. `README.md` says in a few words what the second line means and how to count saved games. `docs/ARCHITECTURE.md` describes the script and the field.
+
+**All three counts wait for spec 018**, although only `wasted` needs its `judge`. That is the owner's decision: games played until then can be counted afterwards.
 
 Expect about 170 lines of code.
 
@@ -214,7 +216,4 @@ Tests are in `tests/test_blunders.py` unless said otherwise. They use transcript
 
 ## 7. Open questions
 
-1. **Should `wasted` stay uncounted in plain games?** An estimate is possible: take the power of all the model's creatures as the attack, which is the most it could be. Last night that gives 34 of 39 plain. With help it moves 2 of 35 cases out of `waste`, so it is close but not the same rule. Suggestion: leave it uncounted, because it would be a second definition.
-2. **Should `ended` count turns, although 012 counts decisions?** With decisions, help looks three times worse only because it hides one option. Suggestion: count turns.
-3. **Should all three counts wait for spec 018?** `wasted` needs its `judge`, and 018 is still a draft. The other two could come first as a spec of their own. Suggestion: wait. Games played until then can be counted afterwards.
-4. **Should last night's counts be written into its file in `benchmarks/`?** The file does not say which games it came from, so a person would have to match them. Suggestion: no, only into `specs/README.md`.
+None
