@@ -90,7 +90,7 @@ Not specs yet. In the order that seems most useful.
 1. **Hidden-hand viewer test.** Check that a person's view blanks the opponent's hand and leaves its cards out of the card text. Debt 9.
 2. **`make smoke` exit code.** Fail when the game is void. Debt 8.
 3. **Java scenario tests.** Drafted as spec 016. Set up a board, ask for `facts`, check the answer. Pays off debt 2, and the items on play below lean on that math.
-4. **Wins that need two spells.** Today only one burn spell plus the attack is checked.
+4. **Wins that need more than one spell.** Drafted as spec 026. Today only one burn spell or damage ability plus the attack is checked. In the saved games of the red deck the pilot missed such a win in 0 of 238 games with help and in 1 of 188 plain ones, which it won anyway.
 5. **Stale archive check.** Fail when `runtime.zip` is older than the Java source.
 6. **Shorter prompts for small models.** They quote cards that are not in play.
 7. **Shortlist from Forge.** Forge's AI proposes three moves and the model picks. A separate, labelled mode, never the default.
