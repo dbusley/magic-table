@@ -1,0 +1,1468 @@
+=== 1
+menu:
+1. yes => #0
+asked: no, 1
+chosen: 1
+
+=== 2
+menu:
+1. play Mountain => play Mountain  id37
+2. play Rockface Village => play Rockface Village  id47
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 7 cards
+Turn: Turn 1 (you)
+
+Board:
+== Turn 1 (YOUR TURN) MAIN1 | you 20 life, lib 53 | opponent 20 life, hand 7 | pool 0
+  OPPONENT {}
+  YOU {}
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Mountain, Lightning Strike, Mountain, Rockface Village, Fanatical Firebrand, Fanatical Firebrand, Fanatical Firebrand, 
+
+Your plan from last time: plan 1
+
+What do you do now? Choose exactly one.
+1. play Mountain
+2. play Rockface Village
+
+=== 3
+menu:
+1. cast Fanatical Firebrand {{R}} => cast Fanatical Firebrand {{R}}  id12
+2. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Rockface Village (47)
+
+Board:
+== Turn 1 (YOUR TURN) MAIN1 | you 20 life, lib 53 | opponent 20 life, hand 7 | pool 0
+  OPPONENT {}
+  YOU {Rockface Village=1}
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Mountain, Lightning Strike, Mountain, Fanatical Firebrand, Fanatical Firebrand, Fanatical Firebrand, 
+
+Your plan from last time: plan 2
+
+What do you do now? Choose exactly one.
+1. cast Fanatical Firebrand {{R}}
+2. done here, go to combat (you can still cast spells after combat)
+
+=== 4
+menu:
+1. cast Fanatical Firebrand {{R}} => cast Fanatical Firebrand {{R}}  id12
+2. end the turn => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Rockface Village (47)
+
+Board:
+== Turn 1 (YOUR TURN) MAIN2 | you 20 life, lib 53 | opponent 20 life, hand 7 | pool 0
+  OPPONENT {}
+  YOU {Rockface Village=1}
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Mountain, Lightning Strike, Mountain, Fanatical Firebrand, Fanatical Firebrand, Fanatical Firebrand, 
+
+Your plan from last time: plan 3
+
+What do you do now? Choose exactly one.
+1. cast Fanatical Firebrand {{R}}
+2. end the turn
+
+=== 5
+menu:
+1. activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. => activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. id12
+2. end the turn => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Rockface Village (47)
+Add To Stack: you cast Fanatical Firebrand
+
+Board:
+== Turn 1 (YOUR TURN) MAIN2 | you 20 life, lib 53 | opponent 20 life, hand 7 | pool 0
+  OPPONENT {}
+  YOU {Rockface Village(T)=1} | Fanatical Firebrand 1/1 [yours] id12
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Mountain, Lightning Strike, Mountain, Fanatical Firebrand, Fanatical Firebrand, 
+
+Your plan from last time: plan 4
+
+What do you do now? Choose exactly one.
+1. activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+2. end the turn
+
+=== 6
+menu:
+1. Ben => #1
+asked: no, 1
+chosen: 1
+
+=== 7
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 8
+menu:
+1. play Mountain => play Mountain  id37
+asked: no, 1
+chosen: 1
+
+=== 9
+menu:
+1. cast Lightning Strike {{1}{R}} => cast Lightning Strike {{1}{R}}  id20
+2. cast Fanatical Firebrand {{R}} => cast Fanatical Firebrand {{R}}  id13
+3. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Rockface Village (47)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (12) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 20 > 19
+Turn: Turn 2 (opponent)
+Land: opponent played Mountain (93)
+Turn: Turn 3 (you)
+Land: you played Mountain (37)
+
+Board:
+== Turn 3 (YOUR TURN) MAIN1 | you 20 life, lib 52 | opponent 19 life, hand 7 | pool 0
+  OPPONENT {Mountain=1}
+  YOU {Mountain=1, Rockface Village=1}
+  YOUR GY {Fanatical Firebrand=1}
+  OPPONENT GY {}
+  YOUR HAND: Lightning Strike, Mountain, Fanatical Firebrand, Fanatical Firebrand, Chandra, Torch of Defiance, 
+
+Your plan from last time: plan 8
+
+What do you do now? Choose exactly one.
+1. cast Lightning Strike {{1}{R}}
+2. cast Fanatical Firebrand {{R}}
+3. done here, go to combat (you can still cast spells after combat)
+
+=== 10
+menu:
+1. cast Fanatical Firebrand {{R}} => cast Fanatical Firebrand {{R}}  id11
+2. activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. => activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. id13
+3. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Rockface Village (47)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (12) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 20 > 19
+Turn: Turn 2 (opponent)
+Land: opponent played Mountain (93)
+Turn: Turn 3 (you)
+Land: you played Mountain (37)
+Add To Stack: you cast Fanatical Firebrand
+
+Board:
+== Turn 3 (YOUR TURN) MAIN1 | you 20 life, lib 52 | opponent 19 life, hand 7 | pool 0
+  OPPONENT {Mountain=1}
+  YOU {Mountain(T)=1, Rockface Village=1} | Fanatical Firebrand 1/1 [yours] id13
+  YOUR GY {Fanatical Firebrand=1}
+  OPPONENT GY {}
+  YOUR HAND: Lightning Strike, Mountain, Fanatical Firebrand, Chandra, Torch of Defiance, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Attacking with everything deals 1 if nothing blocks, and at least 1 even against their best blocks. They have 19 life.
+Fanatical Firebrand 1/1 id13 attacking: nothing they have can block it
+
+Your plan from last time: plan 9
+
+What do you do now? Choose exactly one.
+1. cast Fanatical Firebrand {{R}}
+2. activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+3. done here, go to combat (you can still cast spells after combat)
+
+=== 11
+menu:
+1. Ben => #1
+asked: no, 1
+chosen: 1
+
+=== 12
+menu:
+1. cast Fanatical Firebrand {{R}} => cast Fanatical Firebrand {{R}}  id11
+2. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Rockface Village (47)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (12) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 20 > 19
+Turn: Turn 2 (opponent)
+Land: opponent played Mountain (93)
+Turn: Turn 3 (you)
+Land: you played Mountain (37)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (13) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 19 > 18
+
+Board:
+== Turn 3 (YOUR TURN) MAIN1 | you 20 life, lib 52 | opponent 18 life, hand 7 | pool 0
+  OPPONENT {Mountain=1}
+  YOU {Mountain(T)=1, Rockface Village=1}
+  YOUR GY {Fanatical Firebrand=2}
+  OPPONENT GY {}
+  YOUR HAND: Lightning Strike, Mountain, Fanatical Firebrand, Chandra, Torch of Defiance, 
+
+Your plan from last time: plan 11
+
+What do you do now? Choose exactly one.
+1. cast Fanatical Firebrand {{R}}
+2. done here, go to combat (you can still cast spells after combat)
+
+=== 13
+menu:
+1. cast Fanatical Firebrand {{R}} => cast Fanatical Firebrand {{R}}  id11
+2. end the turn => turn
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Rockface Village (47)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (12) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 20 > 19
+Turn: Turn 2 (opponent)
+Land: opponent played Mountain (93)
+Turn: Turn 3 (you)
+Land: you played Mountain (37)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (13) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 19 > 18
+
+Board:
+== Turn 3 (YOUR TURN) MAIN2 | you 20 life, lib 52 | opponent 18 life, hand 7 | pool 0
+  OPPONENT {Mountain=1}
+  YOU {Mountain(T)=1, Rockface Village=1}
+  YOUR GY {Fanatical Firebrand=2}
+  OPPONENT GY {}
+  YOUR HAND: Lightning Strike, Mountain, Fanatical Firebrand, Chandra, Torch of Defiance, 
+
+Your plan from last time: plan 12
+
+What do you do now? Choose exactly one.
+1. cast Fanatical Firebrand {{R}}
+2. end the turn
+
+=== 14
+menu:
+1. play Mountain => play Mountain  id22
+asked: no, 1
+chosen: 1
+
+=== 15
+menu:
+1. cast Lightning Strike {{1}{R}} => cast Lightning Strike {{1}{R}}  id20
+2. cast Fanatical Firebrand {{R}} => cast Fanatical Firebrand {{R}}  id11
+3. cast Emberheart Challenger {{1}{R}} => cast Emberheart Challenger {{1}{R}}  id8
+4. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Land: you played Rockface Village (47)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (12) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 20 > 19
+Turn: Turn 2 (opponent)
+Land: opponent played Mountain (93)
+Turn: Turn 3 (you)
+Land: you played Mountain (37)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (13) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 19 > 18
+Turn: Turn 4 (opponent)
+Land: opponent played Mountain (97)
+Add To Stack: opponent cast Tomik, Izzet Sparkmage
+Turn: Turn 5 (you)
+Land: you played Mountain (22)
+
+Board:
+== Turn 5 (YOUR TURN) MAIN1 | you 20 life, lib 51 | opponent 18 life, hand 6 | pool 0
+  OPPONENT {Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [opponent's,sick] id120
+  YOU {Mountain=2, Rockface Village=1}
+  YOUR GY {Fanatical Firebrand=2}
+  OPPONENT GY {}
+  YOUR HAND: Lightning Strike, Fanatical Firebrand, Chandra, Torch of Defiance, Emberheart Challenger, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Their creatures on the board can hit back for up to 1 next turn. You have 20 life.
+
+Your plan from last time: plan 14
+
+What do you do now? Choose exactly one.
+1. cast Lightning Strike {{1}{R}}
+2. cast Fanatical Firebrand {{R}}
+3. cast Emberheart Challenger {{1}{R}}
+4. done here, go to combat (you can still cast spells after combat)
+
+=== 16
+menu:
+1. cast Lightning Strike {{1}{R}} => cast Lightning Strike {{1}{R}}  id20
+2. cast Emberheart Challenger {{1}{R}} => cast Emberheart Challenger {{1}{R}}  id8
+3. activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. => activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. id11
+4. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 3
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (12) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 20 > 19
+Turn: Turn 2 (opponent)
+Land: opponent played Mountain (93)
+Turn: Turn 3 (you)
+Land: you played Mountain (37)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (13) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 19 > 18
+Turn: Turn 4 (opponent)
+Land: opponent played Mountain (97)
+Add To Stack: opponent cast Tomik, Izzet Sparkmage
+Turn: Turn 5 (you)
+Land: you played Mountain (22)
+Add To Stack: you cast Fanatical Firebrand
+
+Board:
+== Turn 5 (YOUR TURN) MAIN1 | you 20 life, lib 51 | opponent 18 life, hand 6 | pool 0
+  OPPONENT {Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [opponent's,sick] id120
+  YOU {Mountain=1, Mountain(T)=1, Rockface Village=1} | Fanatical Firebrand 1/1 [yours] id11
+  YOUR GY {Fanatical Firebrand=2}
+  OPPONENT GY {}
+  YOUR HAND: Lightning Strike, Chandra, Torch of Defiance, Emberheart Challenger, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 18 life.
+Fanatical Firebrand 1/1 id11 attacking: blocked by Tomik, Izzet Sparkmage 1/2: Fanatical Firebrand dies
+Their creatures on the board can hit back for up to 1 next turn. You have 20 life.
+
+Your plan from last time: plan 15
+
+What do you do now? Choose exactly one.
+1. cast Lightning Strike {{1}{R}}
+2. cast Emberheart Challenger {{1}{R}}
+3. activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+4. done here, go to combat (you can still cast spells after combat)
+
+=== 17
+menu:
+1. Ben => #1
+2. Tomik, Izzet Sparkmage 1/2 [theirs,sick] id120 => #3
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (12) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 20 > 19
+Turn: Turn 2 (opponent)
+Land: opponent played Mountain (93)
+Turn: Turn 3 (you)
+Land: you played Mountain (37)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (13) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 19 > 18
+Turn: Turn 4 (opponent)
+Land: opponent played Mountain (97)
+Add To Stack: opponent cast Tomik, Izzet Sparkmage
+Turn: Turn 5 (you)
+Land: you played Mountain (22)
+Add To Stack: you cast Fanatical Firebrand
+
+Board:
+== Turn 5 (YOUR TURN) MAIN1 | you 20 life, lib 51 | opponent 18 life, hand 6 | pool 0
+  OPPONENT {Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [opponent's,sick] id120
+  YOU {Mountain=1, Mountain(T)=1, Rockface Village=1} | Fanatical Firebrand 1/1 [yours] id11
+  YOUR GY {Fanatical Firebrand=2}
+  OPPONENT GY {}
+  YOUR HAND: Lightning Strike, Chandra, Torch of Defiance, Emberheart Challenger, 
+
+Your plan from last time: plan 16
+
+You decide: TARGET for Fanatical Firebrand: {T}, Sacrifice CARDNAME: It deals 1 damage to any target.
+Choose exactly 1.
+1. opponent
+2. Tomik, Izzet Sparkmage 1/2 [opponent's,sick] id120
+
+=== 18
+menu:
+1. cast Lightning Strike {{1}{R}} => cast Lightning Strike {{1}{R}}  id20
+2. cast Emberheart Challenger {{1}{R}} => cast Emberheart Challenger {{1}{R}}  id8
+3. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 3
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Life: Life: opponent 20 > 19
+Turn: Turn 2 (opponent)
+Land: opponent played Mountain (93)
+Turn: Turn 3 (you)
+Land: you played Mountain (37)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (13) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 19 > 18
+Turn: Turn 4 (opponent)
+Land: opponent played Mountain (97)
+Add To Stack: opponent cast Tomik, Izzet Sparkmage
+Turn: Turn 5 (you)
+Land: you played Mountain (22)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (11) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 18 > 17
+
+Board:
+== Turn 5 (YOUR TURN) MAIN1 | you 20 life, lib 51 | opponent 17 life, hand 6 | pool 0
+  OPPONENT {Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [opponent's,sick] id120
+  YOU {Mountain=1, Mountain(T)=1, Rockface Village=1}
+  YOUR GY {Fanatical Firebrand=3}
+  OPPONENT GY {}
+  YOUR HAND: Lightning Strike, Chandra, Torch of Defiance, Emberheart Challenger, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Their creatures on the board can hit back for up to 1 next turn. You have 20 life.
+
+Your plan from last time: plan 17
+
+What do you do now? Choose exactly one.
+1. cast Lightning Strike {{1}{R}}
+2. cast Emberheart Challenger {{1}{R}}
+3. done here, go to combat (you can still cast spells after combat)
+
+=== 19
+menu:
+1. cast Lightning Strike {{1}{R}} => cast Lightning Strike {{1}{R}}  id20
+2. cast Emberheart Challenger {{1}{R}} => cast Emberheart Challenger {{1}{R}}  id8
+3. end the turn => turn
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Life: Life: opponent 20 > 19
+Turn: Turn 2 (opponent)
+Land: opponent played Mountain (93)
+Turn: Turn 3 (you)
+Land: you played Mountain (37)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (13) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 19 > 18
+Turn: Turn 4 (opponent)
+Land: opponent played Mountain (97)
+Add To Stack: opponent cast Tomik, Izzet Sparkmage
+Turn: Turn 5 (you)
+Land: you played Mountain (22)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (11) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 18 > 17
+
+Board:
+== Turn 5 (YOUR TURN) MAIN2 | you 20 life, lib 51 | opponent 17 life, hand 6 | pool 0
+  OPPONENT {Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [opponent's,sick] id120
+  YOU {Mountain=1, Mountain(T)=1, Rockface Village=1}
+  YOUR GY {Fanatical Firebrand=3}
+  OPPONENT GY {}
+  YOUR HAND: Lightning Strike, Chandra, Torch of Defiance, Emberheart Challenger, 
+
+Your plan from last time: plan 18
+
+What do you do now? Choose exactly one.
+1. cast Lightning Strike {{1}{R}}
+2. cast Emberheart Challenger {{1}{R}}
+3. end the turn
+
+=== 20
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 21
+menu:
+1. cast Lightning Strike {{1}{R}} => cast Lightning Strike {{1}{R}}  id20
+2. cast Plasma Bolt {{R}} => cast Plasma Bolt {{R}}  id46
+3. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Turn: Turn 4 (opponent)
+Land: opponent played Mountain (97)
+Add To Stack: opponent cast Tomik, Izzet Sparkmage
+Turn: Turn 5 (you)
+Land: you played Mountain (22)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (11) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 18 > 17
+Add To Stack: you cast Emberheart Challenger
+Turn: Turn 6 (opponent)
+Land: opponent played Mountain (86)
+Add To Stack: opponent cast Lightning Strike targeting [Emberheart Challenger (8)]
+Add To Stack: opponent triggered Tomik, Izzet Sparkmage
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Combat: opponent assigned Tomik, Izzet Sparkmage (120) to attack you.
+Life: Life: you 20 > 18
+Turn: Turn 7 (you)
+
+Board:
+== Turn 7 (YOUR TURN) MAIN1 | you 18 life, lib 50 | opponent 17 life, hand 5 | pool 0
+  OPPONENT {Mountain=1, Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [opponent's,tapped] id120
+  YOU {Mountain=2, Rockface Village=1}
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3}
+  OPPONENT GY {Lightning Strike=1}
+  YOUR HAND: Lightning Strike, Chandra, Torch of Defiance, Plasma Bolt, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Their creatures on the board can hit back for up to 1 next turn. You have 18 life.
+
+Your plan from last time: plan 20
+
+What do you do now? Choose exactly one.
+1. cast Lightning Strike {{1}{R}}
+2. cast Plasma Bolt {{R}}
+3. done here, go to combat (you can still cast spells after combat)
+
+=== 22
+menu:
+1. Ben => #1
+2. Tomik, Izzet Sparkmage 1/2 [theirs,tapped] id120 => #2
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Turn: Turn 4 (opponent)
+Land: opponent played Mountain (97)
+Add To Stack: opponent cast Tomik, Izzet Sparkmage
+Turn: Turn 5 (you)
+Land: you played Mountain (22)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (11) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 18 > 17
+Add To Stack: you cast Emberheart Challenger
+Turn: Turn 6 (opponent)
+Land: opponent played Mountain (86)
+Add To Stack: opponent cast Lightning Strike targeting [Emberheart Challenger (8)]
+Add To Stack: opponent triggered Tomik, Izzet Sparkmage
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Combat: opponent assigned Tomik, Izzet Sparkmage (120) to attack you.
+Life: Life: you 20 > 18
+Turn: Turn 7 (you)
+
+Board:
+== Turn 7 (YOUR TURN) MAIN1 | you 18 life, lib 50 | opponent 17 life, hand 5 | pool 0
+  OPPONENT {Mountain=1, Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [opponent's,tapped] id120
+  YOU {Mountain=2, Rockface Village=1}
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3}
+  OPPONENT GY {Lightning Strike=1}
+  YOUR HAND: Lightning Strike, Chandra, Torch of Defiance, Plasma Bolt, 
+
+Your plan from last time: plan 21
+
+You decide: TARGET for Plasma Bolt: CARDNAME deals 2 damage to any target. Void — CARDNAME deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Choose exactly 1.
+1. opponent
+2. Tomik, Izzet Sparkmage 1/2 [opponent's,tapped] id120
+
+=== 23
+menu:
+1. cast Lightning Strike {{1}{R}} => cast Lightning Strike {{1}{R}}  id20
+2. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent cast Tomik, Izzet Sparkmage
+Turn: Turn 5 (you)
+Land: you played Mountain (22)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (11) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 18 > 17
+Add To Stack: you cast Emberheart Challenger
+Turn: Turn 6 (opponent)
+Land: opponent played Mountain (86)
+Add To Stack: opponent cast Lightning Strike targeting [Emberheart Challenger (8)]
+Add To Stack: opponent triggered Tomik, Izzet Sparkmage
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Combat: opponent assigned Tomik, Izzet Sparkmage (120) to attack you.
+Life: Life: you 20 > 18
+Turn: Turn 7 (you)
+Add To Stack: you cast Plasma Bolt targeting [Tomik, Izzet Sparkmage (120)]
+Zone Change: Tomik, Izzet Sparkmage (120) was put into Graveyard from Battlefield.
+
+Board:
+== Turn 7 (YOUR TURN) MAIN1 | you 18 life, lib 50 | opponent 17 life, hand 5 | pool 0
+  OPPONENT {Mountain=1, Mountain(T)=2}
+  YOU {Mountain=1, Mountain(T)=1, Rockface Village=1}
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3, Plasma Bolt=1}
+  OPPONENT GY {Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  YOUR HAND: Lightning Strike, Chandra, Torch of Defiance, 
+
+Your plan from last time: plan 22
+
+What do you do now? Choose exactly one.
+1. cast Lightning Strike {{1}{R}}
+2. done here, go to combat (you can still cast spells after combat)
+
+=== 24
+menu:
+1. cast Lightning Strike {{1}{R}} => cast Lightning Strike {{1}{R}}  id20
+2. end the turn => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent cast Tomik, Izzet Sparkmage
+Turn: Turn 5 (you)
+Land: you played Mountain (22)
+Add To Stack: you cast Fanatical Firebrand
+Zone Change: Fanatical Firebrand (11) was put into Graveyard from Battlefield.
+Add To Stack: you activated Fanatical Firebrand targeting [opponent]
+Life: Life: opponent 18 > 17
+Add To Stack: you cast Emberheart Challenger
+Turn: Turn 6 (opponent)
+Land: opponent played Mountain (86)
+Add To Stack: opponent cast Lightning Strike targeting [Emberheart Challenger (8)]
+Add To Stack: opponent triggered Tomik, Izzet Sparkmage
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Combat: opponent assigned Tomik, Izzet Sparkmage (120) to attack you.
+Life: Life: you 20 > 18
+Turn: Turn 7 (you)
+Add To Stack: you cast Plasma Bolt targeting [Tomik, Izzet Sparkmage (120)]
+Zone Change: Tomik, Izzet Sparkmage (120) was put into Graveyard from Battlefield.
+
+Board:
+== Turn 7 (YOUR TURN) MAIN2 | you 18 life, lib 50 | opponent 17 life, hand 5 | pool 0
+  OPPONENT {Mountain=1, Mountain(T)=2}
+  YOU {Mountain=1, Mountain(T)=1, Rockface Village=1}
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3, Plasma Bolt=1}
+  OPPONENT GY {Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  YOUR HAND: Lightning Strike, Chandra, Torch of Defiance, 
+
+Your plan from last time: plan 23
+
+What do you do now? Choose exactly one.
+1. cast Lightning Strike {{1}{R}}
+2. end the turn
+
+=== 25
+menu:
+1. Ben => #1
+asked: no, 1
+chosen: 1
+
+=== 26
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 27
+menu:
+1. cast Stingcaster Mage {{1}{R}} => cast Stingcaster Mage {{1}{R}}  id55
+2. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent cast Lightning Strike targeting [Emberheart Challenger (8)]
+Add To Stack: opponent triggered Tomik, Izzet Sparkmage
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Combat: opponent assigned Tomik, Izzet Sparkmage (120) to attack you.
+Life: Life: you 20 > 18
+Turn: Turn 7 (you)
+Add To Stack: you cast Plasma Bolt targeting [Tomik, Izzet Sparkmage (120)]
+Zone Change: Tomik, Izzet Sparkmage (120) was put into Graveyard from Battlefield.
+Add To Stack: you cast Lightning Strike targeting [opponent]
+Life: Life: opponent 17 > 14
+Add To Stack: opponent cast Burst Lightning targeting [you]
+Life: Life: you 18 > 16
+Turn: Turn 8 (opponent)
+Add To Stack: opponent cast Tersa Lightshatter
+Add To Stack: opponent triggered Tersa Lightshatter
+Combat: opponent assigned Tersa Lightshatter (117) to attack you.
+Life: Life: you 16 > 13
+Turn: Turn 9 (you)
+
+Board:
+== Turn 9 (YOUR TURN) MAIN1 | you 13 life, lib 49 | opponent 14 life, hand 4 | pool 0
+  OPPONENT {Mountain(T)=3} | Tersa Lightshatter 3/3 [opponent's,tapped] id117
+  YOU {Mountain=2, Rockface Village=1}
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  OPPONENT GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  YOUR HAND: Chandra, Torch of Defiance, Stingcaster Mage, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Their creatures on the board can hit back for up to 3 next turn. You have 13 life.
+
+Your plan from last time: plan 26
+
+What do you do now? Choose exactly one.
+1. cast Stingcaster Mage {{1}{R}}
+2. done here, go to combat (you can still cast spells after combat)
+
+=== 28
+menu:
+1. cast Stingcaster Mage {{1}{R}} => cast Stingcaster Mage {{1}{R}}  id55
+2. end the turn => turn
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent cast Lightning Strike targeting [Emberheart Challenger (8)]
+Add To Stack: opponent triggered Tomik, Izzet Sparkmage
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Combat: opponent assigned Tomik, Izzet Sparkmage (120) to attack you.
+Life: Life: you 20 > 18
+Turn: Turn 7 (you)
+Add To Stack: you cast Plasma Bolt targeting [Tomik, Izzet Sparkmage (120)]
+Zone Change: Tomik, Izzet Sparkmage (120) was put into Graveyard from Battlefield.
+Add To Stack: you cast Lightning Strike targeting [opponent]
+Life: Life: opponent 17 > 14
+Add To Stack: opponent cast Burst Lightning targeting [you]
+Life: Life: you 18 > 16
+Turn: Turn 8 (opponent)
+Add To Stack: opponent cast Tersa Lightshatter
+Add To Stack: opponent triggered Tersa Lightshatter
+Combat: opponent assigned Tersa Lightshatter (117) to attack you.
+Life: Life: you 16 > 13
+Turn: Turn 9 (you)
+
+Board:
+== Turn 9 (YOUR TURN) MAIN2 | you 13 life, lib 49 | opponent 14 life, hand 4 | pool 0
+  OPPONENT {Mountain(T)=3} | Tersa Lightshatter 3/3 [opponent's,tapped] id117
+  YOU {Mountain=2, Rockface Village=1}
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  OPPONENT GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  YOUR HAND: Chandra, Torch of Defiance, Stingcaster Mage, 
+
+Your plan from last time: plan 27
+
+What do you do now? Choose exactly one.
+1. cast Stingcaster Mage {{1}{R}}
+2. end the turn
+
+=== 29
+menu:
+1. cast Stingcaster Mage {{1}{R}} => cast Stingcaster Mage {{1}{R}}  id55
+2. cast Hired Claw {{R}} => cast Hired Claw {{R}}  id18
+3. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Turn: Turn 7 (you)
+Add To Stack: you cast Plasma Bolt targeting [Tomik, Izzet Sparkmage (120)]
+Zone Change: Tomik, Izzet Sparkmage (120) was put into Graveyard from Battlefield.
+Add To Stack: you cast Lightning Strike targeting [opponent]
+Life: Life: opponent 17 > 14
+Add To Stack: opponent cast Burst Lightning targeting [you]
+Life: Life: you 18 > 16
+Turn: Turn 8 (opponent)
+Add To Stack: opponent cast Tersa Lightshatter
+Add To Stack: opponent triggered Tersa Lightshatter
+Combat: opponent assigned Tersa Lightshatter (117) to attack you.
+Life: Life: you 16 > 13
+Turn: Turn 9 (you)
+Turn: Turn 10 (opponent)
+Land: opponent played Mountain (84)
+Combat: opponent assigned Tersa Lightshatter (117) to attack you.
+Life: Life: you 13 > 10
+Turn: Turn 11 (you)
+
+Board:
+== Turn 11 (YOUR TURN) MAIN1 | you 10 life, lib 48 | opponent 14 life, hand 4 | pool 0
+  OPPONENT {Mountain=4} | Tersa Lightshatter 3/3 [opponent's,tapped] id117
+  YOU {Mountain=2, Rockface Village=1}
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  OPPONENT GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  YOUR HAND: Chandra, Torch of Defiance, Stingcaster Mage, Hired Claw, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Their creatures on the board can hit back for up to 3 next turn. You have 10 life.
+
+Your plan from last time: plan 28
+
+What do you do now? Choose exactly one.
+1. cast Stingcaster Mage {{1}{R}}
+2. cast Hired Claw {{R}}
+3. done here, go to combat (you can still cast spells after combat)
+
+=== 30
+menu:
+1. Plasma Bolt (Graveyard) id46 => #0
+2. Lightning Strike (Graveyard) id20 => #1
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: you cast Plasma Bolt targeting [Tomik, Izzet Sparkmage (120)]
+Zone Change: Tomik, Izzet Sparkmage (120) was put into Graveyard from Battlefield.
+Add To Stack: you cast Lightning Strike targeting [opponent]
+Life: Life: opponent 17 > 14
+Add To Stack: opponent cast Burst Lightning targeting [you]
+Life: Life: you 18 > 16
+Turn: Turn 8 (opponent)
+Add To Stack: opponent cast Tersa Lightshatter
+Add To Stack: opponent triggered Tersa Lightshatter
+Combat: opponent assigned Tersa Lightshatter (117) to attack you.
+Life: Life: you 16 > 13
+Turn: Turn 9 (you)
+Turn: Turn 10 (opponent)
+Land: opponent played Mountain (84)
+Combat: opponent assigned Tersa Lightshatter (117) to attack you.
+Life: Life: you 13 > 10
+Turn: Turn 11 (you)
+Add To Stack: you cast Stingcaster Mage
+
+Board:
+== Turn 11 (YOUR TURN) MAIN1 | you 10 life, lib 48 | opponent 14 life, hand 4 | pool 0
+  OPPONENT {Mountain=4} | Tersa Lightshatter 3/3 [opponent's,tapped] id117
+  YOU {Mountain=2, Rockface Village=1}
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  OPPONENT GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  YOUR HAND: Chandra, Torch of Defiance, Stingcaster Mage, Hired Claw, 
+
+Your plan from last time: plan 29
+
+You decide: TARGET for Stingcaster Mage:
+Choose exactly 1.
+1. Plasma Bolt (Graveyard) id46
+2. Lightning Strike (Graveyard) id20
+
+=== 31
+menu:
+1. cast Hired Claw {{R}} => cast Hired Claw {{R}}  id18
+2. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Zone Change: Tomik, Izzet Sparkmage (120) was put into Graveyard from Battlefield.
+Add To Stack: you cast Lightning Strike targeting [opponent]
+Life: Life: opponent 17 > 14
+Add To Stack: opponent cast Burst Lightning targeting [you]
+Life: Life: you 18 > 16
+Turn: Turn 8 (opponent)
+Add To Stack: opponent cast Tersa Lightshatter
+Add To Stack: opponent triggered Tersa Lightshatter
+Combat: opponent assigned Tersa Lightshatter (117) to attack you.
+Life: Life: you 16 > 13
+Turn: Turn 9 (you)
+Turn: Turn 10 (opponent)
+Land: opponent played Mountain (84)
+Combat: opponent assigned Tersa Lightshatter (117) to attack you.
+Life: Life: you 13 > 10
+Turn: Turn 11 (you)
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Plasma Bolt (46)]
+
+Board:
+== Turn 11 (YOUR TURN) MAIN1 | you 10 life, lib 48 | opponent 14 life, hand 4 | pool 0
+  OPPONENT {Mountain=4} | Tersa Lightshatter 3/3 [opponent's,tapped] id117
+  YOU {Mountain(T)=2, Rockface Village=1} | Stingcaster Mage 2/1 [yours] id55
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  OPPONENT GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  YOUR HAND: Chandra, Torch of Defiance, Hired Claw, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Attacking with everything deals 2 if nothing blocks, and at least 2 even against their best blocks. They have 14 life.
+Stingcaster Mage 2/1 id55 attacking: nothing they have can block it
+Their creatures on the board can hit back for up to 3 next turn. You have 10 life.
+
+Your plan from last time: plan 30
+
+What do you do now? Choose exactly one.
+1. cast Hired Claw {{R}}
+2. done here, go to combat (you can still cast spells after combat)
+
+=== 32
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+asked: no, 1
+chosen: 1
+
+=== 33
+menu:
+1. Stingcaster Mage 2/1 [mine] id55 -> player => #0
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: you cast Lightning Strike targeting [opponent]
+Life: Life: opponent 17 > 14
+Add To Stack: opponent cast Burst Lightning targeting [you]
+Life: Life: you 18 > 16
+Turn: Turn 8 (opponent)
+Add To Stack: opponent cast Tersa Lightshatter
+Add To Stack: opponent triggered Tersa Lightshatter
+Combat: opponent assigned Tersa Lightshatter (117) to attack you.
+Life: Life: you 16 > 13
+Turn: Turn 9 (you)
+Turn: Turn 10 (opponent)
+Land: opponent played Mountain (84)
+Combat: opponent assigned Tersa Lightshatter (117) to attack you.
+Life: Life: you 13 > 10
+Turn: Turn 11 (you)
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Plasma Bolt (46)]
+Add To Stack: you cast Hired Claw
+
+Board:
+== Turn 11 (YOUR TURN) COMBAT_DECLARE_ATTACKERS | you 10 life, lib 48 | opponent 14 life, hand 4 | pool 0
+  OPPONENT {Mountain=4} | Tersa Lightshatter 3/3 [opponent's,tapped] id117
+  YOU {Mountain(T)=2, Rockface Village(T)=1} | Stingcaster Mage 2/1 [yours] id55 | Hired Claw 1/2 [yours,sick] id18
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  OPPONENT GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  YOUR HAND: Chandra, Torch of Defiance, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Attacking with everything deals 2 if nothing blocks, and at least 2 even against their best blocks. They have 14 life.
+Stingcaster Mage 2/1 id55 attacking: nothing they have can block it
+Their creatures on the board can hit back for up to 3 next turn. You have 10 life.
+
+Your plan from last time: plan 32
+
+You decide: ATTACK with
+Choose from 0 to 1 (use [] for none).
+1. Stingcaster Mage 2/1 [yours] id55 -> opponent
+
+=== 34
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 35
+menu:
+1. Hired Claw 1/2 [mine,sick] id18 blocks Tersa Lightshatter 3/3 [theirs,tapped] id117 => #0
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Nova Hellkite | {3}{R}{R} | Creature - Dragon | 4/5 | Flying, haste\nWhen this creature enters, it deals 1 damage to target creature an opponent controls.\nWarp {2}{R} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Life: Life: you 16 > 13
+Turn: Turn 9 (you)
+Turn: Turn 10 (opponent)
+Land: opponent played Mountain (84)
+Combat: opponent assigned Tersa Lightshatter (117) to attack you.
+Life: Life: you 13 > 10
+Turn: Turn 11 (you)
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Plasma Bolt (46)]
+Add To Stack: you cast Hired Claw
+Combat: you assigned Stingcaster Mage (55) to attack opponent.
+Life: Life: opponent 14 > 12
+Turn: Turn 12 (opponent)
+Add To Stack: opponent cast Nova Hellkite
+Add To Stack: opponent triggered Nova Hellkite targeting [Stingcaster Mage (55)]
+Zone Change: Stingcaster Mage (55) was put into Graveyard from Battlefield.
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Nova Hellkite (104) and Tersa Lightshatter (117) to attack you.
+
+Board:
+== Turn 12 (OPPONENT'S TURN) COMBAT_DECLARE_BLOCKERS | you 10 life, lib 48 | opponent 12 life, hand 3 | pool 0
+  OPPONENT {Mountain(T)=4} | Tersa Lightshatter 3/3 [opponent's,tapped] id117 | Nova Hellkite 4/5 [opponent's,tapped] id104 | Hired Claw 1/2 [opponent's,sick] id76
+  YOU {Mountain(T)=2, Rockface Village(T)=1} | Hired Claw 1/2 [yours,sick] id18
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1, Stingcaster Mage=1}
+  OPPONENT GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  YOUR HAND: Chandra, Torch of Defiance, 
+  ATTACKERS: [Nova Hellkite 4/5 [opponent's,tapped] id104 -> you, Tersa Lightshatter 3/3 [opponent's,tapped] id117 -> you]
+
+Worked out for you (exact, but ignores tricks they may hold):
+If you block nothing you take 7 and go to 3.
+Your Hired Claw 1/2 id18 blocking Tersa Lightshatter 3/3 id117: Hired Claw dies, saves you 3
+
+Your plan from last time: plan 34
+
+You decide: BLOCKS
+Choose from 0 to 1 (use [] for none).
+1. Hired Claw 1/2 [yours,sick] id18 blocks Tersa Lightshatter 3/3 [opponent's,tapped] id117
+
+=== 36
+menu:
+1. play Mountain => play Mountain  id24
+asked: no, 1
+chosen: 1
+
+=== 37
+menu:
+1. cast Chandra, Torch of Defiance {{2}{R}{R}} => cast Chandra, Torch of Defiance {{2}{R}{R}}  id5
+2. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Nova Hellkite | {3}{R}{R} | Creature - Dragon | 4/5 | Flying, haste\nWhen this creature enters, it deals 1 damage to target creature an opponent controls.\nWarp {2}{R} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Turn: Turn 11 (you)
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Plasma Bolt (46)]
+Add To Stack: you cast Hired Claw
+Combat: you assigned Stingcaster Mage (55) to attack opponent.
+Life: Life: opponent 14 > 12
+Turn: Turn 12 (opponent)
+Add To Stack: opponent cast Nova Hellkite
+Add To Stack: opponent triggered Nova Hellkite targeting [Stingcaster Mage (55)]
+Zone Change: Stingcaster Mage (55) was put into Graveyard from Battlefield.
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Nova Hellkite (104) and Tersa Lightshatter (117) to attack you.
+Life: Life: you 10 > 6
+Zone Change: Hired Claw (18) was put into Graveyard from Battlefield.
+Add To Stack: opponent triggered Nova Hellkite
+Zone Change: Nova Hellkite (104) was put into Exile from Battlefield.
+Turn: Turn 13 (you)
+Land: you played Mountain (24)
+
+Board:
+== Turn 13 (YOUR TURN) MAIN1 | you 6 life, lib 47 | opponent 12 life, hand 3 | pool 0
+  OPPONENT {Mountain(T)=4} | Tersa Lightshatter 3/3 [opponent's,tapped] id117 | Hired Claw 1/2 [opponent's,sick] id76
+  YOU {Mountain=3, Rockface Village=1}
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3, Hired Claw=1, Lightning Strike=1, Plasma Bolt=1, Stingcaster Mage=1}
+  OPPONENT GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  YOUR HAND: Chandra, Torch of Defiance, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Their creatures on the board can hit back for up to 4 next turn. You have 6 life.
+
+Your plan from last time: plan 36
+
+What do you do now? Choose exactly one.
+1. cast Chandra, Torch of Defiance {{2}{R}{R}}
+2. done here, go to combat (you can still cast spells after combat)
+
+=== 38
+menu:
+1. activate Chandra, Torch of Defiance {+1} +1: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent. => activate Chandra, Torch of Defiance {+1} +1: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.    id5
+2. activate Chandra, Torch of Defiance {+1} +1: Add {R}{R}. => activate Chandra, Torch of Defiance {+1} +1: Add {R}{R}. id5
+3. activate Chandra, Torch of Defiance {-3} -3: Chandra, Torch of Defiance deals 4 damage to target creature. => activate Chandra, Torch of Defiance {-3} -3: Chandra, Torch of Defiance deals 4 damage to target creature. id5
+4. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Nova Hellkite | {3}{R}{R} | Creature - Dragon | 4/5 | Flying, haste\nWhen this creature enters, it deals 1 damage to target creature an opponent controls.\nWarp {2}{R} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Plasma Bolt (46)]
+Add To Stack: you cast Hired Claw
+Combat: you assigned Stingcaster Mage (55) to attack opponent.
+Life: Life: opponent 14 > 12
+Turn: Turn 12 (opponent)
+Add To Stack: opponent cast Nova Hellkite
+Add To Stack: opponent triggered Nova Hellkite targeting [Stingcaster Mage (55)]
+Zone Change: Stingcaster Mage (55) was put into Graveyard from Battlefield.
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Nova Hellkite (104) and Tersa Lightshatter (117) to attack you.
+Life: Life: you 10 > 6
+Zone Change: Hired Claw (18) was put into Graveyard from Battlefield.
+Add To Stack: opponent triggered Nova Hellkite
+Zone Change: Nova Hellkite (104) was put into Exile from Battlefield.
+Turn: Turn 13 (you)
+Land: you played Mountain (24)
+Add To Stack: you cast Chandra, Torch of Defiance
+
+Board:
+== Turn 13 (YOUR TURN) MAIN1 | you 6 life, lib 47 | opponent 12 life, hand 3 | pool 0
+  OPPONENT {Mountain(T)=4} | Tersa Lightshatter 3/3 [opponent's,tapped] id117 | Hired Claw 1/2 [opponent's,sick] id76
+  YOU {Mountain(T)=3, Rockface Village(T)=1} | Chandra, Torch of Defiance loyalty 4 [yours,[LOYALTY x 4]] id5
+  YOUR GY {Emberheart Challenger=1, Fanatical Firebrand=3, Hired Claw=1, Lightning Strike=1, Plasma Bolt=1, Stingcaster Mage=1}
+  OPPONENT GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  YOUR HAND: 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Their creatures on the board can hit back for up to 4 next turn. You have 6 life.
+
+Your plan from last time: plan 37
+
+What do you do now? Choose exactly one.
+1. activate Chandra, Torch of Defiance {+1} +1: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.
+2. activate Chandra, Torch of Defiance {+1} +1: Add {R}{R}.
+3. activate Chandra, Torch of Defiance {-3} -3: Chandra, Torch of Defiance deals 4 damage to target creature.
+4. done here, go to combat (you can still cast spells after combat)
+
+=== 39
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+asked: no, 1
+chosen: 1
+
+=== 40
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== end
+decisions: 40
+helped: 26

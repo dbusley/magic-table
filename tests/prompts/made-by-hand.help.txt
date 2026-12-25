@@ -1,0 +1,677 @@
+=== 1
+menu:
+1. yes => #0
+asked: no, 1
+chosen: 1
+
+=== 2
+menu:
+1. play Cavern of Souls => play Cavern of Souls  id9
+2. play Test Field => play Test Field  id8
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+
+Board:
+== Turn 1 (YOUR TURN) MAIN1 | you 20 life, lib 52 | opponent 20 life, hand 7 | pool 0
+  OPPONENT {}
+  YOU {}
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Cavern of Souls, Test Field, Test Field, Test Bear, Test Wizard, Test Bolt, Test Blast, Test Boost, 
+
+Your plan from last time: plan 1
+
+What do you do now? Choose exactly one.
+1. play Cavern of Souls
+2. play Test Field
+
+=== 3
+menu:
+1. Bear => Bear
+2. Human => Human
+3. Wizard => Wizard
+asked: yes
+chosen: 3
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+
+Board:
+== Turn 1 (YOUR TURN) MAIN1 | you 20 life, lib 52 | opponent 20 life, hand 7 | pool 0
+  OPPONENT {}
+  YOU {}
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Cavern of Souls, Test Field, Test Field, Test Bear, Test Wizard, Test Bolt, Test Blast, Test Boost, 
+
+Your plan from last time: plan 2
+
+You decide: Cavern of Souls: choose Creature
+Choose exactly 1.
+1. Bear
+2. Human
+3. Wizard
+
+=== 4
+menu:
+1. play Test Field => play Test Field  id8
+asked: no, 1
+chosen: 1
+
+=== 5
+menu:
+1. cast Test Bear {{1}{G}} => cast Test Bear {{1}{G}}  id2
+2. cast Test Wizard {{1}{U}} => cast Test Wizard {{1}{U}}  id4
+3. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Cavern of Souls (9)
+Land: you played Test Field (8)
+
+Board:
+== Turn 1 (YOUR TURN) MAIN1 | you 20 life, lib 52 | opponent 20 life, hand 7 | pool 0
+  OPPONENT {}
+  YOU {Cavern of Souls<Wizard>=1, Test Field=1}
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Test Field, Test Bear, Test Wizard, Test Bolt, Test Blast, Test Boost, 
+
+Your plan from last time: plan 4
+
+What do you do now? Choose exactly one.
+1. cast Test Bear {{1}{G}}
+2. cast Test Wizard {{1}{U}}
+3. done here, go to combat (you can still cast spells after combat)
+
+=== 6
+menu:
+1. yes => #0
+2. no => #1
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Cavern of Souls (9)
+Land: you played Test Field (8)
+Add To Stack: you cast Test Wizard
+Zone Change: Test Wizard (4) was put into Battlefield from Stack.
+
+Board:
+== Turn 1 (YOUR TURN) MAIN1 | you 20 life, lib 52 | opponent 20 life, hand 7 | pool 1
+  OPPONENT {}
+  YOU {Cavern of Souls<Wizard>(T)=1, Test Field=1}
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Test Field, Test Bear, Test Wizard, Test Bolt, Test Blast, Test Boost, 
+
+Your plan from last time: plan 5
+
+You decide: Use trigger? Test Wizard: When Test Wizard enters, sample rules text.
+Choose exactly 1.
+1. yes
+2. no
+
+=== 7
+menu:
+1. Cavern of Souls => Cavern of Souls
+2. Test Bear => Test Bear
+3. Test Blast => Test Blast
+4. Test Bolt => Test Bolt
+5. Test Boost => Test Boost
+6. Test Field => Test Field
+7. Test Wizard => Test Wizard
+asked: yes
+chosen: 4
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Cavern of Souls (9)
+Land: you played Test Field (8)
+Add To Stack: you cast Test Wizard
+Zone Change: Test Wizard (4) was put into Battlefield from Stack.
+Add To Stack: you triggered Test Wizard
+
+Board:
+== Turn 1 (YOUR TURN) MAIN1 | you 20 life, lib 52 | opponent 20 life, hand 7 | pool 1
+  OPPONENT {}
+  YOU {Cavern of Souls<Wizard>(T)=1, Test Field=1}
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Test Field, Test Bear, Test Wizard, Test Bolt, Test Blast, Test Boost, 
+
+Your plan from last time: plan 6
+
+You decide: NAME a card for Test Wizard: Card
+Choose exactly 1.
+1. Cavern of Souls
+2. Test Bear
+3. Test Blast
+4. Test Bolt
+5. Test Boost
+6. Test Field
+7. Test Wizard
+
+=== 8
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+asked: no, 1
+chosen: 1
+
+=== 9
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 10
+menu:
+1. cast Test Boost {{G}} => cast Test Boost {{G}}  id7
+2. do not respond, let it resolve => ok
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Cavern of Souls (9)
+Land: you played Test Field (8)
+Add To Stack: you cast Test Wizard
+Zone Change: Test Wizard (4) was put into Battlefield from Stack.
+Add To Stack: you triggered Test Wizard
+Turn: Turn 2 (opponent)
+Land: opponent played Test Field (21)
+Add To Stack: opponent cast Test Ogre
+
+Board:
+== Turn 2 (OPPONENT'S TURN) MAIN1 | you 20 life, lib 52 | opponent 20 life, hand 4 | pool 0
+  OPPONENT {Test Field=3}
+  YOU {Cavern of Souls<Wizard>=1, Test Field=1} | Test Wizard 1/3 [yours] id4
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Test Field, Test Bear, Test Bolt, Test Blast, Test Boost, 
+  STACK: Test Ogre by opponent - Test Ogre - Creature 3 / 3
+
+Your plan from last time: plan 9
+
+What do you do now? Choose exactly one.
+1. cast Test Boost {{G}}
+2. do not respond, let it resolve
+
+=== 11
+menu:
+1. play Test Field => play Test Field  id10
+asked: no, 1
+chosen: 1
+
+=== 12
+menu:
+1. cast Test Bear {{1}{G}} => cast Test Bear {{1}{G}}  id2
+2. cast Test Bolt {{R}} => cast Test Bolt {{R}}  id6
+3. cast Test Boost {{G}} => cast Test Boost {{G}}  id7
+4. cast Test Blast {{X}{R}} => cast Test Blast {{X}{R}}  id5
+5. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 3
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Cavern of Souls (9)
+Land: you played Test Field (8)
+Add To Stack: you cast Test Wizard
+Zone Change: Test Wizard (4) was put into Battlefield from Stack.
+Add To Stack: you triggered Test Wizard
+Turn: Turn 2 (opponent)
+Land: opponent played Test Field (21)
+Add To Stack: opponent cast Test Ogre
+Zone Change: Test Ogre (20) was put into Battlefield from Stack.
+Turn: Turn 3 (you)
+Land: you played Test Field (10)
+
+Board:
+== Turn 3 (YOUR TURN) MAIN1 | you 20 life, lib 51 | opponent 20 life, hand 4 | pool 0
+  OPPONENT {Test Field(T)=3} | Test Ogre 3/3 [opponent's] id20
+  YOU {Cavern of Souls<Wizard>=1, Test Field=2} | Test Wizard 1/3 [yours] id4
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Test Bear, Test Bolt, Test Blast, Test Boost, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 20 life.
+Test Wizard 1/3 id4 attacking: blocked by Test Ogre 3/3: nothing dies
+Their creatures on the board can hit back for up to 3 next turn. You have 20 life.
+
+Your plan from last time: plan 11
+
+What do you do now? Choose exactly one.
+1. cast Test Bear {{1}{G}}
+2. cast Test Bolt {{R}}
+3. cast Test Boost {{G}}
+4. cast Test Blast {{X}{R}}
+5. done here, go to combat (you can still cast spells after combat)
+
+=== 13
+menu:
+1. Sample mode that helps. => #0
+2. Sample mode that draws. => #1
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Cavern of Souls (9)
+Land: you played Test Field (8)
+Add To Stack: you cast Test Wizard
+Zone Change: Test Wizard (4) was put into Battlefield from Stack.
+Add To Stack: you triggered Test Wizard
+Turn: Turn 2 (opponent)
+Land: opponent played Test Field (21)
+Add To Stack: opponent cast Test Ogre
+Zone Change: Test Ogre (20) was put into Battlefield from Stack.
+Turn: Turn 3 (you)
+Land: you played Test Field (10)
+
+Board:
+== Turn 3 (YOUR TURN) MAIN1 | you 20 life, lib 51 | opponent 20 life, hand 4 | pool 0
+  OPPONENT {Test Field(T)=3} | Test Ogre 3/3 [opponent's] id20
+  YOU {Cavern of Souls<Wizard>=1, Test Field=2} | Test Wizard 1/3 [yours] id4
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Test Bear, Test Bolt, Test Blast, Test Boost, 
+
+Your plan from last time: plan 12
+
+You decide: MODE for Test Boost:
+Choose exactly 1.
+1. Sample mode that helps.
+2. Sample mode that draws.
+
+=== 14
+menu:
+1. Test Wizard 1/3 [mine] id4 => #0
+asked: no, 1
+chosen: 1
+
+=== 15
+menu:
+1. cast Test Bear {{1}{G}} => cast Test Bear {{1}{G}}  id2
+2. cast Test Bolt {{R}} => cast Test Bolt {{R}}  id6
+3. cast Test Blast {{X}{R}} => cast Test Blast {{X}{R}}  id5
+4. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Cavern of Souls (9)
+Land: you played Test Field (8)
+Add To Stack: you cast Test Wizard
+Zone Change: Test Wizard (4) was put into Battlefield from Stack.
+Add To Stack: you triggered Test Wizard
+Turn: Turn 2 (opponent)
+Land: opponent played Test Field (21)
+Add To Stack: opponent cast Test Ogre
+Zone Change: Test Ogre (20) was put into Battlefield from Stack.
+Turn: Turn 3 (you)
+Land: you played Test Field (10)
+Add To Stack: you cast Test Boost targeting [Test Wizard (4)]
+
+Board:
+== Turn 3 (YOUR TURN) MAIN1 | you 20 life, lib 51 | opponent 20 life, hand 4 | pool 0
+  OPPONENT {Test Field(T)=3} | Test Ogre 3/3 [opponent's] id20
+  YOU {Cavern of Souls<Wizard>=1, Test Field=1, Test Field(T)=1} | Test Wizard 1/3 [yours] id4
+  YOUR GY {Test Boost=1}
+  OPPONENT GY {}
+  YOUR HAND: Test Bear, Test Bolt, Test Blast, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 20 life.
+Test Wizard 1/3 id4 attacking: blocked by Test Ogre 3/3: nothing dies
+Their creatures on the board can hit back for up to 3 next turn. You have 20 life.
+
+Your plan from last time: plan 14
+
+What do you do now? Choose exactly one.
+1. cast Test Bear {{1}{G}}
+2. cast Test Bolt {{R}}
+3. cast Test Blast {{X}{R}}
+4. done here, go to combat (you can still cast spells after combat)
+
+=== 16
+menu:
+1. cast Test Bear {{1}{G}} => cast Test Bear {{1}{G}}  id2
+2. cast Test Blast {{X}{R}} => cast Test Blast {{X}{R}}  id5
+3. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Cavern of Souls (9)
+Land: you played Test Field (8)
+Add To Stack: you cast Test Wizard
+Zone Change: Test Wizard (4) was put into Battlefield from Stack.
+Add To Stack: you triggered Test Wizard
+Turn: Turn 2 (opponent)
+Land: opponent played Test Field (21)
+Add To Stack: opponent cast Test Ogre
+Zone Change: Test Ogre (20) was put into Battlefield from Stack.
+Turn: Turn 3 (you)
+Land: you played Test Field (10)
+Add To Stack: you cast Test Boost targeting [Test Wizard (4)]
+
+Board:
+== Turn 3 (YOUR TURN) MAIN1 | you 20 life, lib 51 | opponent 20 life, hand 4 | pool 0
+  OPPONENT {Test Field(T)=3} | Test Ogre 3/3 [opponent's] id20
+  YOU {Cavern of Souls<Wizard>=1, Test Field=1, Test Field(T)=1} | Test Wizard 1/3 [yours] id4
+  YOUR GY {Test Boost=1}
+  OPPONENT GY {}
+  YOUR HAND: Test Bear, Test Bolt, Test Blast, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 20 life.
+Test Wizard 1/3 id4 attacking: blocked by Test Ogre 3/3: nothing dies
+Their creatures on the board can hit back for up to 3 next turn. You have 20 life.
+
+Your plan from last time: plan 15
+
+What do you do now? Choose exactly one.
+1. cast Test Bear {{1}{G}}
+2. cast Test Blast {{X}{R}}
+3. done here, go to combat (you can still cast spells after combat)
+
+=== 17
+menu:
+1. X = 1 => #1
+asked: no, 1
+chosen: 1
+
+=== 18
+menu:
+1. Test Ogre 3/3 [theirs] id20 => #1
+asked: no, 1
+chosen: 1
+
+=== 19
+menu:
+1. cast Test Bear {{1}{G}} => cast Test Bear {{1}{G}}  id2
+2. done here, go to combat (you can still cast spells after combat) => next
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Cavern of Souls (9)
+Land: you played Test Field (8)
+Add To Stack: you cast Test Wizard
+Zone Change: Test Wizard (4) was put into Battlefield from Stack.
+Add To Stack: you triggered Test Wizard
+Turn: Turn 2 (opponent)
+Land: opponent played Test Field (21)
+Add To Stack: opponent cast Test Ogre
+Zone Change: Test Ogre (20) was put into Battlefield from Stack.
+Turn: Turn 3 (you)
+Land: you played Test Field (10)
+Add To Stack: you cast Test Boost targeting [Test Wizard (4)]
+Add To Stack: you cast Test Blast targeting [Test Ogre (20)]
+
+Board:
+== Turn 3 (YOUR TURN) MAIN1 | you 20 life, lib 51 | opponent 20 life, hand 4 | pool 0
+  OPPONENT {Test Field(T)=3} | Test Ogre 3/3 [opponent's] id20
+  YOU {Cavern of Souls<Wizard>(T)=1, Test Field(T)=1, Test Field=1} | Test Wizard 1/3 [yours] id4
+  YOUR GY {Test Blast=1, Test Boost=1}
+  OPPONENT GY {}
+  YOUR HAND: Test Bear, Test Bolt, 
+
+Worked out for you (exact, but ignores tricks they may hold):
+Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 20 life.
+Test Wizard 1/3 id4 attacking: blocked by Test Ogre 3/3: nothing dies
+Their creatures on the board can hit back for up to 3 next turn. You have 20 life.
+
+Your plan from last time: plan 18
+
+What do you do now? Choose exactly one.
+1. cast Test Bear {{1}{G}}
+2. done here, go to combat (you can still cast spells after combat)
+
+=== 20
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+asked: no, 1
+chosen: 1
+
+=== 21
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 22
+menu:
+1. Test Wizard 1/3 [mine] id4 blocks Test Ogre 3/3 [theirs,tapped] id20 (needs 2 blockers) => #0
+2. Test Bear 2/2 [mine] id2 blocks Test Ogre 3/3 [theirs,tapped] id20 (needs 2 blockers) => #1
+asked: yes
+chosen: 1 2
+prompt:
+Your deck: 4 Cavern of Souls, 4 Test Bear, 2 Test Blast, 4 Test Bolt, 2 Test Boost, 8 Test Field, 4 Test Wizard
+
+Rules text (name | cost | type | power/toughness | text):
+Cavern of Souls | no cost | Land | Sample rules text.
+Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+Test Blast | {X}{R} | Sorcery | Sample rules text.
+Test Boost | {G} | Instant | Sample rules text.
+Test Field | no cost | Basic Land - Forest | 
+Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+Test Bolt | {R} | Instant | Sample rules text.
+Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
+
+Recent events, oldest first:
+Mulligan: you have kept a hand of 7 cards
+Turn: Turn 1 (you)
+Land: you played Cavern of Souls (9)
+Land: you played Test Field (8)
+Add To Stack: you cast Test Wizard
+Zone Change: Test Wizard (4) was put into Battlefield from Stack.
+Add To Stack: you triggered Test Wizard
+Turn: Turn 2 (opponent)
+Land: opponent played Test Field (21)
+Add To Stack: opponent cast Test Ogre
+Zone Change: Test Ogre (20) was put into Battlefield from Stack.
+Turn: Turn 3 (you)
+Land: you played Test Field (10)
+Add To Stack: you cast Test Boost targeting [Test Wizard (4)]
+Add To Stack: you cast Test Blast targeting [Test Ogre (20)]
+Add To Stack: you cast Test Bear
+Turn: Turn 4 (opponent)
+Combat: opponent assigned Test Ogre (20) to attack you.
+
+Board:
+== Turn 4 (OPPONENT'S TURN) COMBAT_DECLARE_BLOCKERS | you 20 life, lib 51 | opponent 20 life, hand 5 | pool 0
+  OPPONENT {Test Field=3} | Test Ogre 3/3 [opponent's,tapped] id20
+  YOU {Cavern of Souls<Wizard>=1, Test Field=2} | Test Wizard 1/3 [yours] id4 | Test Bear 2/2 [yours] id2
+  YOUR GY {Test Blast=1, Test Boost=1}
+  OPPONENT GY {}
+  YOUR HAND: Test Bolt, 
+  ATTACKERS: [Test Ogre 3/3 [opponent's,tapped] id20 -> you]
+
+Worked out for you (exact, but ignores tricks they may hold):
+If you block nothing you take 3 and go to 17.
+
+Your plan from last time: plan 21
+
+You decide: BLOCKS
+Choose from 0 to 2 (use [] for none).
+1. Test Wizard 1/3 [yours] id4 blocks Test Ogre 3/3 [opponent's,tapped] id20 (needs 2 blockers)
+2. Test Bear 2/2 [yours] id2 blocks Test Ogre 3/3 [opponent's,tapped] id20 (needs 2 blockers)
+
+=== 23
+menu:
+1. cast Test Bolt {{R}} => cast Test Bolt {{R}}  id6
+asked: no, 1
+chosen: 1
+
+=== 24
+menu:
+1. Ben => #1
+asked: no, 1
+chosen: 1
+
+=== 25
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+asked: no, 1
+chosen: 1
+
+=== 26
+menu:
+1. Test Wizard 1/3 [mine] id4 -> player => #0
+2. Test Bear 2/2 [mine] id2 -> player => #1
+asked: no, 1 2
+chosen: 1 2
+
+=== end
+decisions: 26
+helped: 17

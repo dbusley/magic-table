@@ -1,0 +1,1843 @@
+=== 1
+menu:
+1. yes => #0
+2. no => #1
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Board:
+
+
+You decide: KEEP? (on the play) bottom 0 | Tersa Lightshatter, Mountain, Burst Lightning, Mountain, Mountain, Soulstone Sanctuary, Stingcaster Mage,
+Choose exactly 1.
+1. yes
+2. no
+
+=== 2
+menu:
+1. play Mountain => play Mountain  id31
+2. play Soulstone Sanctuary => play Soulstone Sanctuary  id50
+3. done here, go to combat (you can still cast spells after combat) => next
+4. end the turn now without attacking => turn
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: opponent has mulliganed down to 6 cards.
+Mulligan: opponent has mulliganed down to 5 cards.
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 5 cards
+Turn: Turn 1 (you)
+
+Board:
+== Turn 1 (YOUR TURN) MAIN1 | you 20 life, lib 53 | opponent 20 life, hand 5 | pool 0
+  OPPONENT {}
+  YOU {}
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Tersa Lightshatter, Mountain, Burst Lightning, Mountain, Mountain, Soulstone Sanctuary, Stingcaster Mage, 
+
+Your plan from last time: plan 1
+
+What do you do now? Choose exactly one.
+1. play Mountain
+2. play Soulstone Sanctuary
+3. done here, go to combat (you can still cast spells after combat)
+4. end the turn now without attacking
+
+=== 3
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+2. end the turn now without attacking => turn
+asked: no, 1
+chosen: 1
+
+=== 4
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 5
+menu:
+1. play Mountain => play Mountain  id31
+2. done here, go to combat (you can still cast spells after combat) => next
+3. end the turn now without attacking => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: opponent has mulliganed down to 6 cards.
+Mulligan: opponent has mulliganed down to 5 cards.
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 5 cards
+Turn: Turn 1 (you)
+Land: you played Soulstone Sanctuary (50)
+Turn: Turn 2 (opponent)
+Land: opponent played Rockface Village (108)
+Add To Stack: opponent cast Fanatical Firebrand
+Combat: opponent assigned Fanatical Firebrand (73) to attack you.
+Life: Life: you 20 > 19
+Turn: Turn 3 (you)
+
+Board:
+== Turn 3 (YOUR TURN) MAIN1 | you 19 life, lib 52 | opponent 20 life, hand 4 | pool 0
+  OPPONENT {Rockface Village(T)=1} | Fanatical Firebrand 1/1 [opponent's,tapped] id73
+  YOU {Soulstone Sanctuary=1}
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Tersa Lightshatter, Mountain, Burst Lightning, Mountain, Mountain, Stingcaster Mage, Tomik, Izzet Sparkmage, 
+
+Your plan from last time: plan 4
+
+What do you do now? Choose exactly one.
+1. play Mountain
+2. done here, go to combat (you can still cast spells after combat)
+3. end the turn now without attacking
+
+=== 6
+menu:
+1. cast Burst Lightning {{R}} => cast Burst Lightning {{R}}  id3
+2. cast Stingcaster Mage {{1}{R}} => cast Stingcaster Mage {{1}{R}}  id55
+3. cast Tomik, Izzet Sparkmage {{1}{R}} => cast Tomik, Izzet Sparkmage {{1}{R}}  id60
+4. done here, go to combat (you can still cast spells after combat) => next
+5. end the turn now without attacking => turn
+asked: yes
+chosen: 3
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: opponent has mulliganed down to 6 cards.
+Mulligan: opponent has mulliganed down to 5 cards.
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 5 cards
+Turn: Turn 1 (you)
+Land: you played Soulstone Sanctuary (50)
+Turn: Turn 2 (opponent)
+Land: opponent played Rockface Village (108)
+Add To Stack: opponent cast Fanatical Firebrand
+Combat: opponent assigned Fanatical Firebrand (73) to attack you.
+Life: Life: you 20 > 19
+Turn: Turn 3 (you)
+Land: you played Mountain (31)
+
+Board:
+== Turn 3 (YOUR TURN) MAIN1 | you 19 life, lib 52 | opponent 20 life, hand 4 | pool 0
+  OPPONENT {Rockface Village(T)=1} | Fanatical Firebrand 1/1 [opponent's,tapped] id73
+  YOU {Mountain=1, Soulstone Sanctuary=1}
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Tersa Lightshatter, Burst Lightning, Mountain, Mountain, Stingcaster Mage, Tomik, Izzet Sparkmage, 
+
+Your plan from last time: plan 5
+
+What do you do now? Choose exactly one.
+1. cast Burst Lightning {{R}}
+2. cast Stingcaster Mage {{1}{R}}
+3. cast Tomik, Izzet Sparkmage {{1}{R}}
+4. done here, go to combat (you can still cast spells after combat)
+5. end the turn now without attacking
+
+=== 7
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+2. end the turn now without attacking => turn
+asked: no, 1
+chosen: 1
+
+=== 8
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 9
+menu:
+1. Tomik, Izzet Sparkmage 1/2 [mine,sick] id60 blocks Emberheart Challenger 2/2 [theirs,tapped] id68 => #0
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: opponent has mulliganed down to 6 cards.
+Mulligan: opponent has mulliganed down to 5 cards.
+Mulligan: you have kept a hand of 7 cards
+Mulligan: opponent has kept a hand of 5 cards
+Turn: Turn 1 (you)
+Land: you played Soulstone Sanctuary (50)
+Turn: Turn 2 (opponent)
+Land: opponent played Rockface Village (108)
+Add To Stack: opponent cast Fanatical Firebrand
+Combat: opponent assigned Fanatical Firebrand (73) to attack you.
+Life: Life: you 20 > 19
+Turn: Turn 3 (you)
+Land: you played Mountain (31)
+Add To Stack: you cast Tomik, Izzet Sparkmage
+Turn: Turn 4 (opponent)
+Land: opponent played Soulstone Sanctuary (111)
+Add To Stack: opponent cast Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) to attack you.
+
+Board:
+== Turn 4 (OPPONENT'S TURN) COMBAT_DECLARE_BLOCKERS | you 19 life, lib 52 | opponent 20 life, hand 3 | pool 0
+  OPPONENT {Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Fanatical Firebrand 1/1 [opponent's] id73 | Emberheart Challenger 2/2 [opponent's,tapped] id68
+  YOU {Mountain(T)=1, Soulstone Sanctuary(T)=1} | Tomik, Izzet Sparkmage 1/2 [yours,sick] id60
+  YOUR GY {}
+  OPPONENT GY {}
+  YOUR HAND: Tersa Lightshatter, Burst Lightning, Mountain, Mountain, Stingcaster Mage, 
+  ATTACKERS: [Emberheart Challenger 2/2 [opponent's,tapped] id68 -> you]
+
+Your plan from last time: plan 8
+
+You decide: BLOCKS
+Choose from 0 to 1 (use [] for none).
+1. Tomik, Izzet Sparkmage 1/2 [yours,sick] id60 blocks Emberheart Challenger 2/2 [opponent's,tapped] id68
+
+=== 10
+menu:
+1. play Mountain => play Mountain  id32
+2. cast Burst Lightning {{R}} => cast Burst Lightning {{R}}  id3
+3. cast Stingcaster Mage {{1}{R}} => cast Stingcaster Mage {{1}{R}}  id55
+4. cast Emberheart Challenger {{1}{R}} => cast Emberheart Challenger {{1}{R}}  id8
+5. done here, go to combat (you can still cast spells after combat) => next
+6. end the turn now without attacking => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Mulligan: opponent has kept a hand of 5 cards
+Turn: Turn 1 (you)
+Land: you played Soulstone Sanctuary (50)
+Turn: Turn 2 (opponent)
+Land: opponent played Rockface Village (108)
+Add To Stack: opponent cast Fanatical Firebrand
+Combat: opponent assigned Fanatical Firebrand (73) to attack you.
+Life: Life: you 20 > 19
+Turn: Turn 3 (you)
+Land: you played Mountain (31)
+Add To Stack: you cast Tomik, Izzet Sparkmage
+Turn: Turn 4 (opponent)
+Land: opponent played Soulstone Sanctuary (111)
+Add To Stack: opponent cast Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) to attack you.
+Combat: you assigned Tomik, Izzet Sparkmage (60) to block Emberheart Challenger (68).
+Zone Change: Tomik, Izzet Sparkmage (60) was put into Graveyard from Battlefield.
+Turn: Turn 5 (you)
+
+Board:
+== Turn 5 (YOUR TURN) MAIN1 | you 19 life, lib 51 | opponent 20 life, hand 3 | pool 0
+  OPPONENT {Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Fanatical Firebrand 1/1 [opponent's] id73 | Emberheart Challenger 2/2 [opponent's,tapped] id68
+  YOU {Mountain=1, Soulstone Sanctuary=1}
+  YOUR GY {Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {}
+  YOUR HAND: Tersa Lightshatter, Burst Lightning, Mountain, Mountain, Stingcaster Mage, Emberheart Challenger, 
+
+Your plan from last time: plan 9
+
+What do you do now? Choose exactly one.
+1. play Mountain
+2. cast Burst Lightning {{R}}
+3. cast Stingcaster Mage {{1}{R}}
+4. cast Emberheart Challenger {{1}{R}}
+5. done here, go to combat (you can still cast spells after combat)
+6. end the turn now without attacking
+
+=== 11
+menu:
+1. cast Tersa Lightshatter {{2}{R}} => cast Tersa Lightshatter {{2}{R}}  id57
+2. cast Burst Lightning {{R}} => cast Burst Lightning {{R}}  id3
+3. cast Stingcaster Mage {{1}{R}} => cast Stingcaster Mage {{1}{R}}  id55
+4. cast Emberheart Challenger {{1}{R}} => cast Emberheart Challenger {{1}{R}}  id8
+5. done here, go to combat (you can still cast spells after combat) => next
+6. end the turn now without attacking => turn
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Turn: Turn 1 (you)
+Land: you played Soulstone Sanctuary (50)
+Turn: Turn 2 (opponent)
+Land: opponent played Rockface Village (108)
+Add To Stack: opponent cast Fanatical Firebrand
+Combat: opponent assigned Fanatical Firebrand (73) to attack you.
+Life: Life: you 20 > 19
+Turn: Turn 3 (you)
+Land: you played Mountain (31)
+Add To Stack: you cast Tomik, Izzet Sparkmage
+Turn: Turn 4 (opponent)
+Land: opponent played Soulstone Sanctuary (111)
+Add To Stack: opponent cast Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) to attack you.
+Combat: you assigned Tomik, Izzet Sparkmage (60) to block Emberheart Challenger (68).
+Zone Change: Tomik, Izzet Sparkmage (60) was put into Graveyard from Battlefield.
+Turn: Turn 5 (you)
+Land: you played Mountain (32)
+
+Board:
+== Turn 5 (YOUR TURN) MAIN1 | you 19 life, lib 51 | opponent 20 life, hand 3 | pool 0
+  OPPONENT {Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Fanatical Firebrand 1/1 [opponent's] id73 | Emberheart Challenger 2/2 [opponent's,tapped] id68
+  YOU {Mountain=2, Soulstone Sanctuary=1}
+  YOUR GY {Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {}
+  YOUR HAND: Tersa Lightshatter, Burst Lightning, Mountain, Stingcaster Mage, Emberheart Challenger, 
+
+Your plan from last time: plan 10
+
+What do you do now? Choose exactly one.
+1. cast Tersa Lightshatter {{2}{R}}
+2. cast Burst Lightning {{R}}
+3. cast Stingcaster Mage {{1}{R}}
+4. cast Emberheart Challenger {{1}{R}}
+5. done here, go to combat (you can still cast spells after combat)
+6. end the turn now without attacking
+
+=== 12
+menu:
+1. Ada => #0
+2. Ben => #1
+3. Fanatical Firebrand 1/1 [theirs] id73 => #2
+4. Emberheart Challenger 2/2 [theirs,tapped] id68 => #3
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Turn: Turn 1 (you)
+Land: you played Soulstone Sanctuary (50)
+Turn: Turn 2 (opponent)
+Land: opponent played Rockface Village (108)
+Add To Stack: opponent cast Fanatical Firebrand
+Combat: opponent assigned Fanatical Firebrand (73) to attack you.
+Life: Life: you 20 > 19
+Turn: Turn 3 (you)
+Land: you played Mountain (31)
+Add To Stack: you cast Tomik, Izzet Sparkmage
+Turn: Turn 4 (opponent)
+Land: opponent played Soulstone Sanctuary (111)
+Add To Stack: opponent cast Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) to attack you.
+Combat: you assigned Tomik, Izzet Sparkmage (60) to block Emberheart Challenger (68).
+Zone Change: Tomik, Izzet Sparkmage (60) was put into Graveyard from Battlefield.
+Turn: Turn 5 (you)
+Land: you played Mountain (32)
+
+Board:
+== Turn 5 (YOUR TURN) MAIN1 | you 19 life, lib 51 | opponent 20 life, hand 3 | pool 0
+  OPPONENT {Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Fanatical Firebrand 1/1 [opponent's] id73 | Emberheart Challenger 2/2 [opponent's,tapped] id68
+  YOU {Mountain=2, Soulstone Sanctuary=1}
+  YOUR GY {Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {}
+  YOUR HAND: Tersa Lightshatter, Burst Lightning, Mountain, Stingcaster Mage, Emberheart Challenger, 
+
+Your plan from last time: plan 11
+
+You decide: TARGET for Burst Lightning: CARDNAME deals 2 damage to any target. If CARDNAME was kicked, it deals 4 damage instead.
+Choose exactly 1.
+1. you
+2. opponent
+3. Fanatical Firebrand 1/1 [opponent's] id73
+4. Emberheart Challenger 2/2 [opponent's,tapped] id68
+
+=== 13
+menu:
+1. cast Stingcaster Mage {{1}{R}} => cast Stingcaster Mage {{1}{R}}  id55
+2. cast Emberheart Challenger {{1}{R}} => cast Emberheart Challenger {{1}{R}}  id8
+3. done here, go to combat (you can still cast spells after combat) => next
+4. end the turn now without attacking => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Turn: Turn 2 (opponent)
+Land: opponent played Rockface Village (108)
+Add To Stack: opponent cast Fanatical Firebrand
+Combat: opponent assigned Fanatical Firebrand (73) to attack you.
+Life: Life: you 20 > 19
+Turn: Turn 3 (you)
+Land: you played Mountain (31)
+Add To Stack: you cast Tomik, Izzet Sparkmage
+Turn: Turn 4 (opponent)
+Land: opponent played Soulstone Sanctuary (111)
+Add To Stack: opponent cast Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) to attack you.
+Combat: you assigned Tomik, Izzet Sparkmage (60) to block Emberheart Challenger (68).
+Zone Change: Tomik, Izzet Sparkmage (60) was put into Graveyard from Battlefield.
+Turn: Turn 5 (you)
+Land: you played Mountain (32)
+Add To Stack: you cast Burst Lightning targeting [opponent]
+Life: Life: opponent 20 > 18
+
+Board:
+== Turn 5 (YOUR TURN) MAIN1 | you 19 life, lib 51 | opponent 18 life, hand 3 | pool 0
+  OPPONENT {Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Fanatical Firebrand 1/1 [opponent's] id73 | Emberheart Challenger 2/2 [opponent's,tapped] id68
+  YOU {Mountain=1, Mountain(T)=1, Soulstone Sanctuary=1}
+  YOUR GY {Burst Lightning=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {}
+  YOUR HAND: Tersa Lightshatter, Mountain, Stingcaster Mage, Emberheart Challenger, 
+
+Your plan from last time: plan 12
+
+What do you do now? Choose exactly one.
+1. cast Stingcaster Mage {{1}{R}}
+2. cast Emberheart Challenger {{1}{R}}
+3. done here, go to combat (you can still cast spells after combat)
+4. end the turn now without attacking
+
+=== 14
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+2. end the turn now without attacking => turn
+asked: no, 1
+chosen: 1
+
+=== 15
+menu:
+1. Stingcaster Mage 2/1 [mine] id55 -> player => #0
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent cast Fanatical Firebrand
+Combat: opponent assigned Fanatical Firebrand (73) to attack you.
+Life: Life: you 20 > 19
+Turn: Turn 3 (you)
+Land: you played Mountain (31)
+Add To Stack: you cast Tomik, Izzet Sparkmage
+Turn: Turn 4 (opponent)
+Land: opponent played Soulstone Sanctuary (111)
+Add To Stack: opponent cast Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) to attack you.
+Combat: you assigned Tomik, Izzet Sparkmage (60) to block Emberheart Challenger (68).
+Zone Change: Tomik, Izzet Sparkmage (60) was put into Graveyard from Battlefield.
+Turn: Turn 5 (you)
+Land: you played Mountain (32)
+Add To Stack: you cast Burst Lightning targeting [opponent]
+Life: Life: opponent 20 > 18
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Burst Lightning (3)]
+
+Board:
+== Turn 5 (YOUR TURN) COMBAT_DECLARE_ATTACKERS | you 19 life, lib 51 | opponent 18 life, hand 3 | pool 0
+  OPPONENT {Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Fanatical Firebrand 1/1 [opponent's] id73 | Emberheart Challenger 2/2 [opponent's,tapped] id68
+  YOU {Mountain(T)=2, Soulstone Sanctuary(T)=1} | Stingcaster Mage 2/1 [yours] id55
+  YOUR GY {Burst Lightning=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {}
+  YOUR HAND: Tersa Lightshatter, Mountain, Emberheart Challenger, 
+
+Your plan from last time: plan 14
+
+You decide: ATTACK with
+Choose from 0 to 1 (use [] for none).
+1. Stingcaster Mage 2/1 [yours] id55 -> opponent
+
+=== 16
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 17
+menu:
+1. play Mountain => play Mountain  id35
+2. cast Tersa Lightshatter {{2}{R}} => cast Tersa Lightshatter {{2}{R}}  id57
+3. cast Emberheart Challenger {{1}{R}} => cast Emberheart Challenger {{1}{R}}  id8
+4. cast Hired Claw {{R}} => cast Hired Claw {{R}}  id18
+5. done here, go to combat (you can still cast spells after combat) => next
+6. end the turn now without attacking => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Turn: Turn 5 (you)
+Land: you played Mountain (32)
+Add To Stack: you cast Burst Lightning targeting [opponent]
+Life: Life: opponent 20 > 18
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Burst Lightning (3)]
+Combat: you assigned Stingcaster Mage (55) to attack opponent.
+Life: Life: opponent 18 > 16
+Zone Change: Fanatical Firebrand (73) was put into Graveyard from Battlefield.
+Add To Stack: opponent activated Fanatical Firebrand targeting [Stingcaster Mage (55)]
+Zone Change: Stingcaster Mage (55) was put into Graveyard from Battlefield.
+Turn: Turn 6 (opponent)
+Land: opponent played Mountain (94)
+Add To Stack: opponent cast Emberheart Challenger
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 19 > 15
+Turn: Turn 7 (you)
+
+Board:
+== Turn 7 (YOUR TURN) MAIN1 | you 15 life, lib 50 | opponent 16 life, hand 1 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Emberheart Challenger 2/2 [opponent's,tapped] id68 | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's,sick] id77
+  YOU {Mountain=2, Soulstone Sanctuary=1}
+  YOUR GY {Burst Lightning=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Fanatical Firebrand=1}
+  YOUR HAND: Tersa Lightshatter, Mountain, Emberheart Challenger, Hired Claw, 
+
+Your plan from last time: plan 16
+
+What do you do now? Choose exactly one.
+1. play Mountain
+2. cast Tersa Lightshatter {{2}{R}}
+3. cast Emberheart Challenger {{1}{R}}
+4. cast Hired Claw {{R}}
+5. done here, go to combat (you can still cast spells after combat)
+6. end the turn now without attacking
+
+=== 18
+menu:
+1. cast Tersa Lightshatter {{2}{R}} => cast Tersa Lightshatter {{2}{R}}  id57
+2. cast Emberheart Challenger {{1}{R}} => cast Emberheart Challenger {{1}{R}}  id8
+3. cast Hired Claw {{R}} => cast Hired Claw {{R}}  id18
+4. done here, go to combat (you can still cast spells after combat) => next
+5. end the turn now without attacking => turn
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Land: you played Mountain (32)
+Add To Stack: you cast Burst Lightning targeting [opponent]
+Life: Life: opponent 20 > 18
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Burst Lightning (3)]
+Combat: you assigned Stingcaster Mage (55) to attack opponent.
+Life: Life: opponent 18 > 16
+Zone Change: Fanatical Firebrand (73) was put into Graveyard from Battlefield.
+Add To Stack: opponent activated Fanatical Firebrand targeting [Stingcaster Mage (55)]
+Zone Change: Stingcaster Mage (55) was put into Graveyard from Battlefield.
+Turn: Turn 6 (opponent)
+Land: opponent played Mountain (94)
+Add To Stack: opponent cast Emberheart Challenger
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 19 > 15
+Turn: Turn 7 (you)
+Land: you played Mountain (35)
+
+Board:
+== Turn 7 (YOUR TURN) MAIN1 | you 15 life, lib 50 | opponent 16 life, hand 1 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Emberheart Challenger 2/2 [opponent's,tapped] id68 | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's,sick] id77
+  YOU {Mountain=3, Soulstone Sanctuary=1}
+  YOUR GY {Burst Lightning=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Fanatical Firebrand=1}
+  YOUR HAND: Tersa Lightshatter, Emberheart Challenger, Hired Claw, 
+
+Your plan from last time: plan 17
+
+What do you do now? Choose exactly one.
+1. cast Tersa Lightshatter {{2}{R}}
+2. cast Emberheart Challenger {{1}{R}}
+3. cast Hired Claw {{R}}
+4. done here, go to combat (you can still cast spells after combat)
+5. end the turn now without attacking
+
+=== 19
+menu:
+1. cast Hired Claw {{R}} => cast Hired Claw {{R}}  id18
+2. done here, go to combat (you can still cast spells after combat) => next
+3. end the turn now without attacking => turn
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: you cast Burst Lightning targeting [opponent]
+Life: Life: opponent 20 > 18
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Burst Lightning (3)]
+Combat: you assigned Stingcaster Mage (55) to attack opponent.
+Life: Life: opponent 18 > 16
+Zone Change: Fanatical Firebrand (73) was put into Graveyard from Battlefield.
+Add To Stack: opponent activated Fanatical Firebrand targeting [Stingcaster Mage (55)]
+Zone Change: Stingcaster Mage (55) was put into Graveyard from Battlefield.
+Turn: Turn 6 (opponent)
+Land: opponent played Mountain (94)
+Add To Stack: opponent cast Emberheart Challenger
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 19 > 15
+Turn: Turn 7 (you)
+Land: you played Mountain (35)
+Add To Stack: you cast Emberheart Challenger
+
+Board:
+== Turn 7 (YOUR TURN) MAIN1 | you 15 life, lib 50 | opponent 16 life, hand 1 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Emberheart Challenger 2/2 [opponent's,tapped] id68 | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's,sick] id77
+  YOU {Mountain=1, Mountain(T)=2, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [yours] id8
+  YOUR GY {Burst Lightning=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Fanatical Firebrand=1}
+  YOUR HAND: Tersa Lightshatter, Hired Claw, 
+
+Your plan from last time: plan 18
+
+What do you do now? Choose exactly one.
+1. cast Hired Claw {{R}}
+2. done here, go to combat (you can still cast spells after combat)
+3. end the turn now without attacking
+
+=== 20
+menu:
+1. Emberheart Challenger 2/2 [mine] id8 -> player => #0
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: you cast Burst Lightning targeting [opponent]
+Life: Life: opponent 20 > 18
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Burst Lightning (3)]
+Combat: you assigned Stingcaster Mage (55) to attack opponent.
+Life: Life: opponent 18 > 16
+Zone Change: Fanatical Firebrand (73) was put into Graveyard from Battlefield.
+Add To Stack: opponent activated Fanatical Firebrand targeting [Stingcaster Mage (55)]
+Zone Change: Stingcaster Mage (55) was put into Graveyard from Battlefield.
+Turn: Turn 6 (opponent)
+Land: opponent played Mountain (94)
+Add To Stack: opponent cast Emberheart Challenger
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 19 > 15
+Turn: Turn 7 (you)
+Land: you played Mountain (35)
+Add To Stack: you cast Emberheart Challenger
+
+Board:
+== Turn 7 (YOUR TURN) COMBAT_DECLARE_ATTACKERS | you 15 life, lib 50 | opponent 16 life, hand 1 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Emberheart Challenger 2/2 [opponent's,tapped] id68 | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's,sick] id77
+  YOU {Mountain=1, Mountain(T)=2, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [yours] id8
+  YOUR GY {Burst Lightning=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Fanatical Firebrand=1}
+  YOUR HAND: Tersa Lightshatter, Hired Claw, 
+
+Your plan from last time: plan 19
+
+You decide: ATTACK with
+Choose from 0 to 1 (use [] for none).
+1. Emberheart Challenger 2/2 [yours] id8 -> opponent
+
+=== 21
+menu:
+1. cast Hired Claw {{R}} => cast Hired Claw {{R}}  id18
+2. end the turn => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Burst Lightning (3)]
+Combat: you assigned Stingcaster Mage (55) to attack opponent.
+Life: Life: opponent 18 > 16
+Zone Change: Fanatical Firebrand (73) was put into Graveyard from Battlefield.
+Add To Stack: opponent activated Fanatical Firebrand targeting [Stingcaster Mage (55)]
+Zone Change: Stingcaster Mage (55) was put into Graveyard from Battlefield.
+Turn: Turn 6 (opponent)
+Land: opponent played Mountain (94)
+Add To Stack: opponent cast Emberheart Challenger
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 19 > 15
+Turn: Turn 7 (you)
+Land: you played Mountain (35)
+Add To Stack: you cast Emberheart Challenger
+Combat: you assigned Emberheart Challenger (8) to attack opponent.
+Life: Life: opponent 16 > 14
+
+Board:
+== Turn 7 (YOUR TURN) MAIN2 | you 15 life, lib 50 | opponent 14 life, hand 1 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Emberheart Challenger 2/2 [opponent's,tapped] id68 | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's,sick] id77
+  YOU {Mountain=1, Mountain(T)=2, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [yours,tapped] id8
+  YOUR GY {Burst Lightning=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Fanatical Firebrand=1}
+  YOUR HAND: Tersa Lightshatter, Hired Claw, 
+
+Your plan from last time: plan 20
+
+What do you do now? Choose exactly one.
+1. cast Hired Claw {{R}}
+2. end the turn
+
+=== 22
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 23
+menu:
+1. Hired Claw 1/2 [mine,sick] id18 blocks Emberheart Challenger 3/2 [theirs,tapped] id68 => #0
+2. Hired Claw 1/2 [mine,sick] id18 blocks Emberheart Challenger 2/2 [theirs,tapped] id69 => #1
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Turn: Turn 6 (opponent)
+Land: opponent played Mountain (94)
+Add To Stack: opponent cast Emberheart Challenger
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 19 > 15
+Turn: Turn 7 (you)
+Land: you played Mountain (35)
+Add To Stack: you cast Emberheart Challenger
+Combat: you assigned Emberheart Challenger (8) to attack opponent.
+Life: Life: opponent 16 > 14
+Add To Stack: you cast Hired Claw
+Turn: Turn 8 (opponent)
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Land: opponent played Rockface Village (107)
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+
+Board:
+== Turn 8 (OPPONENT'S TURN) COMBAT_DECLARE_BLOCKERS | you 15 life, lib 50 | opponent 14 life, hand 1 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village(T)=2, Soulstone Sanctuary=1} | Emberheart Challenger 3/2 [opponent's,tapped] id68 | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's] id77 | Hired Claw 1/2 [opponent's,sick] id75
+  YOU {Mountain(T)=3, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [yours,tapped] id8 | Hired Claw 1/2 [yours,sick] id18
+  YOUR GY {Burst Lightning=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Fanatical Firebrand=1}
+  YOUR HAND: Tersa Lightshatter, 
+  ATTACKERS: [Emberheart Challenger 3/2 [opponent's,tapped] id68 -> you, Emberheart Challenger 2/2 [opponent's,tapped] id69 -> you]
+
+Your plan from last time: plan 22
+
+You decide: BLOCKS
+Choose from 0 to 2 (use [] for none).
+1. Hired Claw 1/2 [yours,sick] id18 blocks Emberheart Challenger 3/2 [opponent's,tapped] id68
+2. Hired Claw 1/2 [yours,sick] id18 blocks Emberheart Challenger 2/2 [opponent's,tapped] id69
+
+=== 24
+menu:
+1. play Mountain => play Mountain  id28
+2. cast Tersa Lightshatter {{2}{R}} => cast Tersa Lightshatter {{2}{R}}  id57
+3. done here, go to combat (you can still cast spells after combat) => next
+4. end the turn now without attacking => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 19 > 15
+Turn: Turn 7 (you)
+Land: you played Mountain (35)
+Add To Stack: you cast Emberheart Challenger
+Combat: you assigned Emberheart Challenger (8) to attack opponent.
+Life: Life: opponent 16 > 14
+Add To Stack: you cast Hired Claw
+Turn: Turn 8 (opponent)
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Land: opponent played Rockface Village (107)
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 15 > 13
+Zone Change: Hired Claw (18) was put into Graveyard from Battlefield.
+Turn: Turn 9 (you)
+
+Board:
+== Turn 9 (YOUR TURN) MAIN1 | you 13 life, lib 49 | opponent 14 life, hand 1 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village(T)=2, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [opponent's,tapped] id68 | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's] id77 | Hired Claw 1/2 [opponent's,sick] id75
+  YOU {Mountain=3, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [yours] id8
+  YOUR GY {Burst Lightning=1, Hired Claw=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Fanatical Firebrand=1}
+  YOUR HAND: Tersa Lightshatter, Mountain, 
+
+Your plan from last time: plan 23
+
+What do you do now? Choose exactly one.
+1. play Mountain
+2. cast Tersa Lightshatter {{2}{R}}
+3. done here, go to combat (you can still cast spells after combat)
+4. end the turn now without attacking
+
+=== 25
+menu:
+1. cast Tersa Lightshatter {{2}{R}} => cast Tersa Lightshatter {{2}{R}}  id57
+2. activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. => activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+3. done here, go to combat (you can still cast spells after combat) => next
+4. end the turn now without attacking => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 19 > 15
+Turn: Turn 7 (you)
+Land: you played Mountain (35)
+Add To Stack: you cast Emberheart Challenger
+Combat: you assigned Emberheart Challenger (8) to attack opponent.
+Life: Life: opponent 16 > 14
+Add To Stack: you cast Hired Claw
+Turn: Turn 8 (opponent)
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Land: opponent played Rockface Village (107)
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 15 > 13
+Zone Change: Hired Claw (18) was put into Graveyard from Battlefield.
+Turn: Turn 9 (you)
+Land: you played Mountain (28)
+
+Board:
+== Turn 9 (YOUR TURN) MAIN1 | you 13 life, lib 49 | opponent 14 life, hand 1 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village(T)=2, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [opponent's,tapped] id68 | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's] id77 | Hired Claw 1/2 [opponent's,sick] id75
+  YOU {Mountain=4, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [yours] id8
+  YOUR GY {Burst Lightning=1, Hired Claw=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Fanatical Firebrand=1}
+  YOUR HAND: Tersa Lightshatter, 
+
+Your plan from last time: plan 24
+
+What do you do now? Choose exactly one.
+1. cast Tersa Lightshatter {{2}{R}}
+2. activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+3. done here, go to combat (you can still cast spells after combat)
+4. end the turn now without attacking
+
+=== 26
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+2. end the turn now without attacking => turn
+asked: no, 1
+chosen: 1
+
+=== 27
+menu:
+1. Emberheart Challenger 2/2 [mine] id8 -> player => #0
+2. Tersa Lightshatter 3/3 [mine] id57 -> player => #1
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Turn: Turn 7 (you)
+Land: you played Mountain (35)
+Add To Stack: you cast Emberheart Challenger
+Combat: you assigned Emberheart Challenger (8) to attack opponent.
+Life: Life: opponent 16 > 14
+Add To Stack: you cast Hired Claw
+Turn: Turn 8 (opponent)
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Land: opponent played Rockface Village (107)
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 15 > 13
+Zone Change: Hired Claw (18) was put into Graveyard from Battlefield.
+Turn: Turn 9 (you)
+Land: you played Mountain (28)
+Add To Stack: you cast Tersa Lightshatter
+Add To Stack: you triggered Tersa Lightshatter
+
+Board:
+== Turn 9 (YOUR TURN) COMBAT_DECLARE_ATTACKERS | you 13 life, lib 49 | opponent 14 life, hand 1 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village(T)=2, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [opponent's,tapped] id68 | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's] id77 | Hired Claw 1/2 [opponent's,sick] id75
+  YOU {Mountain=1, Mountain(T)=3, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [yours] id8 | Tersa Lightshatter 3/3 [yours] id57
+  YOUR GY {Burst Lightning=1, Hired Claw=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Fanatical Firebrand=1}
+  YOUR HAND: 
+
+Your plan from last time: plan 26
+
+You decide: ATTACK with
+Choose from 0 to 2 (use [] for none).
+1. Emberheart Challenger 2/2 [yours] id8 -> opponent
+2. Tersa Lightshatter 3/3 [yours] id57 -> opponent
+
+=== 28
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 29
+menu:
+1. Emberheart Challenger 2/2 [mine] id8 blocks Emberheart Challenger 3/2 [theirs,tapped] id68 => #0
+2. Emberheart Challenger 2/2 [mine] id8 blocks Emberheart Challenger 2/2 [theirs,tapped] id69 => #1
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Turn: Turn 8 (opponent)
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Land: opponent played Rockface Village (107)
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 15 > 13
+Zone Change: Hired Claw (18) was put into Graveyard from Battlefield.
+Turn: Turn 9 (you)
+Land: you played Mountain (28)
+Add To Stack: you cast Tersa Lightshatter
+Add To Stack: you triggered Tersa Lightshatter
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Life: Life: opponent 14 > 11
+Turn: Turn 10 (opponent)
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+
+Board:
+== Turn 10 (OPPONENT'S TURN) COMBAT_DECLARE_BLOCKERS | you 13 life, lib 49 | opponent 11 life, hand 2 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village=1, Rockface Village(T)=1, Soulstone Sanctuary=1} | Emberheart Challenger 3/2 [opponent's,tapped] id68 | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's] id77 | Hired Claw 1/2 [opponent's] id75
+  YOU {Mountain=1, Mountain(T)=3, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [yours] id8 | Tersa Lightshatter 3/3 [yours,tapped] id57
+  YOUR GY {Burst Lightning=1, Hired Claw=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Fanatical Firebrand=1}
+  YOUR HAND: 
+  ATTACKERS: [Emberheart Challenger 3/2 [opponent's,tapped] id68 -> you, Emberheart Challenger 2/2 [opponent's,tapped] id69 -> you]
+
+Your plan from last time: plan 28
+
+You decide: BLOCKS
+Choose from 0 to 2 (use [] for none).
+1. Emberheart Challenger 2/2 [yours] id8 blocks Emberheart Challenger 3/2 [opponent's,tapped] id68
+2. Emberheart Challenger 2/2 [yours] id8 blocks Emberheart Challenger 2/2 [opponent's,tapped] id69
+
+=== 30
+menu:
+1. cast Stingcaster Mage {{1}{R}} => cast Stingcaster Mage {{1}{R}}  id53
+2. activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. => activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+3. done here, go to combat (you can still cast spells after combat) => next
+4. end the turn now without attacking => turn
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent cast Hired Claw
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 15 > 13
+Zone Change: Hired Claw (18) was put into Graveyard from Battlefield.
+Turn: Turn 9 (you)
+Land: you played Mountain (28)
+Add To Stack: you cast Tersa Lightshatter
+Add To Stack: you triggered Tersa Lightshatter
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Life: Life: opponent 14 > 11
+Turn: Turn 10 (opponent)
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 13 > 11
+Zone Change: Emberheart Challenger (68) was put into Graveyard from Battlefield.
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Turn: Turn 11 (you)
+
+Board:
+== Turn 11 (YOUR TURN) MAIN1 | you 11 life, lib 48 | opponent 11 life, hand 2 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village=1, Rockface Village(T)=1, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's] id77 | Hired Claw 1/2 [opponent's] id75
+  YOU {Mountain=4, Soulstone Sanctuary=1} | Tersa Lightshatter 3/3 [yours] id57
+  YOUR GY {Burst Lightning=1, Emberheart Challenger=1, Hired Claw=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Emberheart Challenger=1, Fanatical Firebrand=1}
+  YOUR HAND: Stingcaster Mage, 
+
+Your plan from last time: plan 29
+
+What do you do now? Choose exactly one.
+1. cast Stingcaster Mage {{1}{R}}
+2. activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+3. done here, go to combat (you can still cast spells after combat)
+4. end the turn now without attacking
+
+=== 31
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+2. end the turn now without attacking => turn
+asked: no, 1
+chosen: 1
+
+=== 32
+menu:
+1. Soulstone Sanctuary 3/3 [mine] id50 -> player => #0
+2. Tersa Lightshatter 3/3 [mine] id57 -> player => #1
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 15 > 13
+Zone Change: Hired Claw (18) was put into Graveyard from Battlefield.
+Turn: Turn 9 (you)
+Land: you played Mountain (28)
+Add To Stack: you cast Tersa Lightshatter
+Add To Stack: you triggered Tersa Lightshatter
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Life: Life: opponent 14 > 11
+Turn: Turn 10 (opponent)
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 13 > 11
+Zone Change: Emberheart Challenger (68) was put into Graveyard from Battlefield.
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Turn: Turn 11 (you)
+Add To Stack: you activated Soulstone Sanctuary
+
+Board:
+== Turn 11 (YOUR TURN) COMBAT_DECLARE_ATTACKERS | you 11 life, lib 48 | opponent 11 life, hand 2 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village=1, Rockface Village(T)=1, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [opponent's,tapped] id69 | Hired Claw 1/2 [opponent's] id77 | Hired Claw 1/2 [opponent's] id75
+  YOU {Mountain(T)=4} | Soulstone Sanctuary 3/3 [yours] id50 | Tersa Lightshatter 3/3 [yours] id57
+  YOUR GY {Burst Lightning=1, Emberheart Challenger=1, Hired Claw=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Emberheart Challenger=1, Fanatical Firebrand=1}
+  YOUR HAND: Stingcaster Mage, 
+
+Your plan from last time: plan 31
+
+You decide: ATTACK with
+Choose from 0 to 2 (use [] for none).
+1. Soulstone Sanctuary 3/3 [yours] id50 -> opponent
+2. Tersa Lightshatter 3/3 [yours] id57 -> opponent
+
+=== 33
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 34
+menu:
+1. play Mountain => play Mountain  id36
+2. cast Stingcaster Mage {{1}{R}} => cast Stingcaster Mage {{1}{R}}  id53
+3. activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. => activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+4. done here, go to combat (you can still cast spells after combat) => next
+5. end the turn now without attacking => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Land: you played Mountain (28)
+Add To Stack: you cast Tersa Lightshatter
+Add To Stack: you triggered Tersa Lightshatter
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Life: Life: opponent 14 > 11
+Turn: Turn 10 (opponent)
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 13 > 11
+Zone Change: Emberheart Challenger (68) was put into Graveyard from Battlefield.
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Turn: Turn 11 (you)
+Add To Stack: you activated Soulstone Sanctuary
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Life: Life: opponent 11 > 8
+Turn: Turn 12 (opponent)
+Turn: Turn 13 (you)
+
+Board:
+== Turn 13 (YOUR TURN) MAIN1 | you 11 life, lib 47 | opponent 8 life, hand 3 | pool 0
+  OPPONENT {Mountain=1, Rockface Village=2, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [opponent's] id69 | Hired Claw 1/2 [opponent's] id77 | Hired Claw 1/2 [opponent's] id75
+  YOU {Mountain=4} | Soulstone Sanctuary 3/3 [yours] id50 | Tersa Lightshatter 3/3 [yours] id57
+  YOUR GY {Burst Lightning=1, Emberheart Challenger=1, Hired Claw=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Emberheart Challenger=1, Fanatical Firebrand=1}
+  YOUR HAND: Stingcaster Mage, Mountain, 
+
+Your plan from last time: plan 33
+
+What do you do now? Choose exactly one.
+1. play Mountain
+2. cast Stingcaster Mage {{1}{R}}
+3. activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+4. done here, go to combat (you can still cast spells after combat)
+5. end the turn now without attacking
+
+=== 35
+menu:
+1. cast Stingcaster Mage {{1}{R}} => cast Stingcaster Mage {{1}{R}}  id53
+2. activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. => activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+3. done here, go to combat (you can still cast spells after combat) => next
+4. end the turn now without attacking => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: you cast Tersa Lightshatter
+Add To Stack: you triggered Tersa Lightshatter
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Life: Life: opponent 14 > 11
+Turn: Turn 10 (opponent)
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 13 > 11
+Zone Change: Emberheart Challenger (68) was put into Graveyard from Battlefield.
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Turn: Turn 11 (you)
+Add To Stack: you activated Soulstone Sanctuary
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Life: Life: opponent 11 > 8
+Turn: Turn 12 (opponent)
+Turn: Turn 13 (you)
+Land: you played Mountain (36)
+
+Board:
+== Turn 13 (YOUR TURN) MAIN1 | you 11 life, lib 47 | opponent 8 life, hand 3 | pool 0
+  OPPONENT {Mountain=1, Rockface Village=2, Soulstone Sanctuary=1} | Emberheart Challenger 2/2 [opponent's] id69 | Hired Claw 1/2 [opponent's] id77 | Hired Claw 1/2 [opponent's] id75
+  YOU {Mountain=5} | Soulstone Sanctuary 3/3 [yours] id50 | Tersa Lightshatter 3/3 [yours] id57
+  YOUR GY {Burst Lightning=1, Emberheart Challenger=1, Hired Claw=1, Stingcaster Mage=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Emberheart Challenger=1, Fanatical Firebrand=1}
+  YOUR HAND: Stingcaster Mage, 
+
+Your plan from last time: plan 34
+
+What do you do now? Choose exactly one.
+1. cast Stingcaster Mage {{1}{R}}
+2. activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+3. done here, go to combat (you can still cast spells after combat)
+4. end the turn now without attacking
+
+=== 36
+menu:
+1. cast Burst Lightning {{R}} => cast Burst Lightning {{R}}  id3
+2. done here, go to combat (you can still cast spells after combat) => next
+3. end the turn now without attacking => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 13 > 11
+Zone Change: Emberheart Challenger (68) was put into Graveyard from Battlefield.
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Turn: Turn 11 (you)
+Add To Stack: you activated Soulstone Sanctuary
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Life: Life: opponent 11 > 8
+Turn: Turn 12 (opponent)
+Turn: Turn 13 (you)
+Land: you played Mountain (36)
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Burst Lightning (3)]
+Add To Stack: opponent cast Burst Lightning targeting [Stingcaster Mage (53)]
+Add To Stack: opponent triggered Emberheart Challenger
+Zone Change: Stingcaster Mage (53) was put into Graveyard from Battlefield.
+
+Board:
+== Turn 13 (YOUR TURN) MAIN1 | you 11 life, lib 47 | opponent 8 life, hand 2 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village=2, Soulstone Sanctuary=1} | Emberheart Challenger 3/3 [opponent's] id69 | Hired Claw 1/2 [opponent's] id77 | Hired Claw 1/2 [opponent's] id75
+  YOU {Mountain=3, Mountain(T)=2} | Soulstone Sanctuary 3/3 [yours] id50 | Tersa Lightshatter 3/3 [yours] id57
+  YOUR GY {Burst Lightning=1, Emberheart Challenger=1, Hired Claw=1, Stingcaster Mage=2, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1}
+  YOUR HAND: 
+
+Your plan from last time: plan 35
+
+What do you do now? Choose exactly one.
+1. cast Burst Lightning {{R}}
+2. done here, go to combat (you can still cast spells after combat)
+3. end the turn now without attacking
+
+=== 37
+menu:
+1. Ada => #0
+2. Ben => #1
+3. Soulstone Sanctuary 3/3 [mine] id50 => #2
+4. Tersa Lightshatter 3/3 [mine] id57 => #3
+5. Emberheart Challenger 3/3 [theirs] id69 => #4
+6. Hired Claw 1/2 [theirs] id77 => #5
+7. Hired Claw 1/2 [theirs] id75 => #6
+asked: yes
+chosen: 6
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent activated Rockface Village targeting [Emberheart Challenger (68)]
+Add To Stack: opponent triggered Emberheart Challenger
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 13 > 11
+Zone Change: Emberheart Challenger (68) was put into Graveyard from Battlefield.
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Turn: Turn 11 (you)
+Add To Stack: you activated Soulstone Sanctuary
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Life: Life: opponent 11 > 8
+Turn: Turn 12 (opponent)
+Turn: Turn 13 (you)
+Land: you played Mountain (36)
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Burst Lightning (3)]
+Add To Stack: opponent cast Burst Lightning targeting [Stingcaster Mage (53)]
+Add To Stack: opponent triggered Emberheart Challenger
+Zone Change: Stingcaster Mage (53) was put into Graveyard from Battlefield.
+
+Board:
+== Turn 13 (YOUR TURN) MAIN1 | you 11 life, lib 47 | opponent 8 life, hand 2 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village=2, Soulstone Sanctuary=1} | Emberheart Challenger 3/3 [opponent's] id69 | Hired Claw 1/2 [opponent's] id77 | Hired Claw 1/2 [opponent's] id75
+  YOU {Mountain=3, Mountain(T)=2} | Soulstone Sanctuary 3/3 [yours] id50 | Tersa Lightshatter 3/3 [yours] id57
+  YOUR GY {Burst Lightning=1, Emberheart Challenger=1, Hired Claw=1, Stingcaster Mage=2, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1}
+  YOUR HAND: 
+
+Your plan from last time: plan 36
+
+You decide: TARGET for Burst Lightning: CARDNAME deals 2 damage to any target. If CARDNAME was kicked, it deals 4 damage instead.
+Choose exactly 1.
+1. you
+2. opponent
+3. Soulstone Sanctuary 3/3 [yours] id50
+4. Tersa Lightshatter 3/3 [yours] id57
+5. Emberheart Challenger 3/3 [opponent's] id69
+6. Hired Claw 1/2 [opponent's] id77
+7. Hired Claw 1/2 [opponent's] id75
+
+=== 38
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+2. end the turn now without attacking => turn
+asked: no, 1
+chosen: 1
+
+=== 39
+menu:
+1. Soulstone Sanctuary 3/3 [mine] id50 -> player => #0
+2. Tersa Lightshatter 3/3 [mine] id57 -> player => #1
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Combat: opponent assigned Emberheart Challenger (68) and Emberheart Challenger (69) to attack you.
+Life: Life: you 13 > 11
+Zone Change: Emberheart Challenger (68) was put into Graveyard from Battlefield.
+Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+Turn: Turn 11 (you)
+Add To Stack: you activated Soulstone Sanctuary
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Life: Life: opponent 11 > 8
+Turn: Turn 12 (opponent)
+Turn: Turn 13 (you)
+Land: you played Mountain (36)
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Burst Lightning (3)]
+Add To Stack: opponent cast Burst Lightning targeting [Stingcaster Mage (53)]
+Add To Stack: opponent triggered Emberheart Challenger
+Zone Change: Stingcaster Mage (53) was put into Graveyard from Battlefield.
+Add To Stack: you cast Burst Lightning targeting [Hired Claw (77)]
+Zone Change: Hired Claw (77) was put into Graveyard from Battlefield.
+
+Board:
+== Turn 13 (YOUR TURN) COMBAT_DECLARE_ATTACKERS | you 11 life, lib 47 | opponent 8 life, hand 2 | pool 0
+  OPPONENT {Mountain(T)=1, Rockface Village=2, Soulstone Sanctuary=1} | Emberheart Challenger 3/3 [opponent's] id69 | Hired Claw 1/2 [opponent's] id75
+  YOU {Mountain=2, Mountain(T)=3} | Soulstone Sanctuary 3/3 [yours] id50 | Tersa Lightshatter 3/3 [yours] id57
+  YOUR GY {Emberheart Challenger=1, Hired Claw=1, Stingcaster Mage=2, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Hired Claw=1}
+  YOUR HAND: 
+
+Your plan from last time: plan 38
+
+You decide: ATTACK with
+Choose from 0 to 2 (use [] for none).
+1. Soulstone Sanctuary 3/3 [yours] id50 -> opponent
+2. Tersa Lightshatter 3/3 [yours] id57 -> opponent
+
+=== 40
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 41
+menu:
+1. Soulstone Sanctuary 3/3 [mine] id50 blocks Soulstone Sanctuary 3/3 [theirs] id111 => #0
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Land: you played Mountain (36)
+Add To Stack: you cast Stingcaster Mage
+Add To Stack: you triggered Stingcaster Mage targeting [Burst Lightning (3)]
+Add To Stack: opponent cast Burst Lightning targeting [Stingcaster Mage (53)]
+Add To Stack: opponent triggered Emberheart Challenger
+Zone Change: Stingcaster Mage (53) was put into Graveyard from Battlefield.
+Add To Stack: you cast Burst Lightning targeting [Hired Claw (77)]
+Zone Change: Hired Claw (77) was put into Graveyard from Battlefield.
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Combat: opponent assigned Emberheart Challenger (69) to block Tersa Lightshatter (57).
+Zone Change: Tersa Lightshatter (57) was put into Graveyard from Battlefield.
+Zone Change: Emberheart Challenger (69) was put into Graveyard from Battlefield.
+Turn: Turn 14 (opponent)
+Land: opponent played Mountain (98)
+Add To Stack: opponent activated Soulstone Sanctuary
+Combat: opponent assigned Soulstone Sanctuary (111) to attack you.
+Add To Stack: opponent triggered Hired Claw targeting [you]
+Life: Life: you 11 > 10
+
+Board:
+== Turn 14 (OPPONENT'S TURN) COMBAT_DECLARE_BLOCKERS | you 10 life, lib 47 | opponent 8 life, hand 2 | pool 0
+  OPPONENT {Mountain(T)=2, Rockface Village(T)=2} | Soulstone Sanctuary 3/3 [opponent's] id111 | Hired Claw 1/2 [opponent's] id75
+  YOU {Mountain=2, Mountain(T)=3} | Soulstone Sanctuary 3/3 [yours] id50
+  YOUR GY {Emberheart Challenger=1, Hired Claw=1, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Burst Lightning=1, Emberheart Challenger=2, Fanatical Firebrand=1, Hired Claw=1}
+  YOUR HAND: 
+  ATTACKERS: [Soulstone Sanctuary 3/3 [opponent's] id111 -> you]
+
+Your plan from last time: plan 40
+
+You decide: BLOCKS
+Choose from 0 to 1 (use [] for none).
+1. Soulstone Sanctuary 3/3 [yours] id50 blocks Soulstone Sanctuary 3/3 [opponent's] id111
+
+=== 42
+menu:
+1. play Mountain => play Mountain  id30
+2. done here, go to combat (you can still cast spells after combat) => next
+3. end the turn now without attacking => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent triggered Emberheart Challenger
+Zone Change: Stingcaster Mage (53) was put into Graveyard from Battlefield.
+Add To Stack: you cast Burst Lightning targeting [Hired Claw (77)]
+Zone Change: Hired Claw (77) was put into Graveyard from Battlefield.
+Combat: you assigned Tersa Lightshatter (57) to attack opponent.
+Combat: opponent assigned Emberheart Challenger (69) to block Tersa Lightshatter (57).
+Zone Change: Tersa Lightshatter (57) was put into Graveyard from Battlefield.
+Zone Change: Emberheart Challenger (69) was put into Graveyard from Battlefield.
+Turn: Turn 14 (opponent)
+Land: opponent played Mountain (98)
+Add To Stack: opponent activated Soulstone Sanctuary
+Combat: opponent assigned Soulstone Sanctuary (111) to attack you.
+Add To Stack: opponent triggered Hired Claw targeting [you]
+Life: Life: you 11 > 10
+Combat: you assigned Soulstone Sanctuary (50) to block Soulstone Sanctuary (111).
+Zone Change: Soulstone Sanctuary (111) was put into Graveyard from Battlefield.
+Zone Change: Soulstone Sanctuary (50) was put into Graveyard from Battlefield.
+Turn: Turn 15 (you)
+
+Board:
+== Turn 15 (YOUR TURN) MAIN1 | you 10 life, lib 46 | opponent 8 life, hand 2 | pool 0
+  OPPONENT {Mountain(T)=2, Rockface Village(T)=2} | Hired Claw 1/2 [opponent's] id75
+  YOU {Mountain=5}
+  YOUR GY {Emberheart Challenger=1, Hired Claw=1, Soulstone Sanctuary=1, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Burst Lightning=1, Emberheart Challenger=2, Fanatical Firebrand=1, Hired Claw=1, Soulstone Sanctuary=1}
+  YOUR HAND: Mountain, 
+
+Your plan from last time: plan 41
+
+What do you do now? Choose exactly one.
+1. play Mountain
+2. done here, go to combat (you can still cast spells after combat)
+3. end the turn now without attacking
+
+=== 43
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+2. end the turn now without attacking => turn
+asked: no, 1
+chosen: 1
+
+=== 44
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== 45
+menu:
+1. cast Plasma Bolt {{R}} => cast Plasma Bolt {{R}}  id46
+2. done here, go to combat (you can still cast spells after combat) => next
+3. end the turn now without attacking => turn
+asked: yes
+chosen: 1
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent activated Soulstone Sanctuary
+Combat: opponent assigned Soulstone Sanctuary (111) to attack you.
+Add To Stack: opponent triggered Hired Claw targeting [you]
+Life: Life: you 11 > 10
+Combat: you assigned Soulstone Sanctuary (50) to block Soulstone Sanctuary (111).
+Zone Change: Soulstone Sanctuary (111) was put into Graveyard from Battlefield.
+Zone Change: Soulstone Sanctuary (50) was put into Graveyard from Battlefield.
+Turn: Turn 15 (you)
+Land: you played Mountain (30)
+Turn: Turn 16 (opponent)
+Land: opponent played Mountain (93)
+Add To Stack: opponent activated Rockface Village targeting [Hired Claw (75)]
+Add To Stack: opponent activated Rockface Village targeting [Hired Claw (75)]
+Combat: opponent assigned Hired Claw (75) to attack you.
+Add To Stack: opponent triggered Hired Claw targeting [you]
+Life: Life: you 10 > 9
+Life: Life: you 9 > 6
+Turn: Turn 17 (you)
+
+Board:
+== Turn 17 (YOUR TURN) MAIN1 | you 6 life, lib 45 | opponent 8 life, hand 2 | pool 0
+  OPPONENT {Mountain=1, Mountain(T)=2, Rockface Village(T)=2} | Hired Claw 1/2 [opponent's,tapped] id75
+  YOU {Mountain=6}
+  YOUR GY {Emberheart Challenger=1, Hired Claw=1, Soulstone Sanctuary=1, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Burst Lightning=1, Emberheart Challenger=2, Fanatical Firebrand=1, Hired Claw=1, Soulstone Sanctuary=1}
+  YOUR HAND: Plasma Bolt, 
+
+Your plan from last time: plan 44
+
+What do you do now? Choose exactly one.
+1. cast Plasma Bolt {{R}}
+2. done here, go to combat (you can still cast spells after combat)
+3. end the turn now without attacking
+
+=== 46
+menu:
+1. Ada => #0
+2. Ben => #1
+3. Hired Claw 1/2 [theirs,tapped] id75 => #2
+asked: yes
+chosen: 2
+prompt:
+Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
+
+Rules text (name | cost | type | power/toughness | text):
+Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Recent events, oldest first:
+Add To Stack: opponent activated Soulstone Sanctuary
+Combat: opponent assigned Soulstone Sanctuary (111) to attack you.
+Add To Stack: opponent triggered Hired Claw targeting [you]
+Life: Life: you 11 > 10
+Combat: you assigned Soulstone Sanctuary (50) to block Soulstone Sanctuary (111).
+Zone Change: Soulstone Sanctuary (111) was put into Graveyard from Battlefield.
+Zone Change: Soulstone Sanctuary (50) was put into Graveyard from Battlefield.
+Turn: Turn 15 (you)
+Land: you played Mountain (30)
+Turn: Turn 16 (opponent)
+Land: opponent played Mountain (93)
+Add To Stack: opponent activated Rockface Village targeting [Hired Claw (75)]
+Add To Stack: opponent activated Rockface Village targeting [Hired Claw (75)]
+Combat: opponent assigned Hired Claw (75) to attack you.
+Add To Stack: opponent triggered Hired Claw targeting [you]
+Life: Life: you 10 > 9
+Life: Life: you 9 > 6
+Turn: Turn 17 (you)
+
+Board:
+== Turn 17 (YOUR TURN) MAIN1 | you 6 life, lib 45 | opponent 8 life, hand 2 | pool 0
+  OPPONENT {Mountain=1, Mountain(T)=2, Rockface Village(T)=2} | Hired Claw 1/2 [opponent's,tapped] id75
+  YOU {Mountain=6}
+  YOUR GY {Emberheart Challenger=1, Hired Claw=1, Soulstone Sanctuary=1, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  OPPONENT GY {Burst Lightning=1, Emberheart Challenger=2, Fanatical Firebrand=1, Hired Claw=1, Soulstone Sanctuary=1}
+  YOUR HAND: Plasma Bolt, 
+
+Your plan from last time: plan 45
+
+You decide: TARGET for Plasma Bolt: CARDNAME deals 2 damage to any target. Void — CARDNAME deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+Choose exactly 1.
+1. you
+2. opponent
+3. Hired Claw 1/2 [opponent's,tapped] id75
+
+=== 47
+menu:
+1. done here, go to combat (you can still cast spells after combat) => next
+2. end the turn now without attacking => turn
+asked: no, 1
+chosen: 1
+
+=== 48
+menu:
+1. end the turn => turn
+asked: no, 1
+chosen: 1
+
+=== end
+decisions: 48
+helped: 0

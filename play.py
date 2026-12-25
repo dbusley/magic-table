@@ -329,7 +329,7 @@ class Seat:
         """Every card name mentioned on the board, in hand, on the stack or in graveyards."""
         s, r = self.state, []
         known = set(self.deck) | {k for k in self.seen}
-        for n in sorted(known, key=len, reverse=True):
+        for n in sorted(known, key=lambda n: (-len(n), n)):
             if n in s or any(n in e for e in self.events[-8:]):
                 r.append(n)
         return r

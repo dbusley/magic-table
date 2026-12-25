@@ -1,0 +1,1370 @@
+? KEEP? (on the draw) bottom 0 | Emberheart Challenger, Soulstone Sanctuary, Nova Hellkite, Nova Hellkite, Tomik, Izzet Sparkmage, Mountain, Mountain,   [choose 1]
+    #0 yes
+    #1 no
+  > deck
+4 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+2 Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+4 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+4 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+4 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+3 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+19 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+4 Nova Hellkite | {3}{R}{R} | Creature - Dragon | 4/5 | Flying, haste\nWhen this creature enters, it deals 1 damage to target creature an opponent controls.\nWarp {2}{R} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)
+2 Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+2 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+3 Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+4 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+3 Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+2 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+  > #0
+  | Mulligan: Ben has kept a hand of 7 cards
+  | Mulligan: Ada has kept a hand of 7 cards
+  | Turn: Turn 1 (Ben)
+  | Land: Ben played Restless Reef (94)
+  | Turn: Turn 2 (Ada)
+== Turn 2 (MINE) MAIN1 | me 20 life, lib 52 | them 20 life, hand 6 | pool 0
+  THEIRS {Restless Reef(T)=1}
+  MINE {}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Emberheart Challenger, Soulstone Sanctuary, Nova Hellkite, Nova Hellkite, Tomik, Izzet Sparkmage, Mountain, Mountain, Rockface Village, 
+    #0 play Soulstone Sanctuary  id51
+    #1 play Mountain  id38
+    #2 play Mountain  id26
+    #3 play Rockface Village  id48
+  > facts
+  > card Restless Reef
+Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
+  > play Soulstone Sanctuary  id51
+  | Land: Ada played Soulstone Sanctuary (51)
+== Turn 2 (MINE) MAIN1 | me 20 life, lib 52 | them 20 life, hand 6 | pool 0
+  THEIRS {Restless Reef(T)=1}
+  MINE {Soulstone Sanctuary=1}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Emberheart Challenger, Nova Hellkite, Nova Hellkite, Tomik, Izzet Sparkmage, Mountain, Mountain, Rockface Village, 
+  > facts
+  > next
+== Turn 2 (MINE) MAIN2 | me 20 life, lib 52 | them 20 life, hand 6 | pool 0
+  THEIRS {Restless Reef(T)=1}
+  MINE {Soulstone Sanctuary=1}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Emberheart Challenger, Nova Hellkite, Nova Hellkite, Tomik, Izzet Sparkmage, Mountain, Mountain, Rockface Village, 
+  > facts
+  > turn
+  | Turn: Turn 3 (Ben)
+  | Land: Ben played Shipwreck Marsh (99)
+  | Turn: Turn 4 (Ada)
+== Turn 4 (MINE) MAIN1 | me 20 life, lib 51 | them 20 life, hand 6 | pool 0
+  THEIRS {Restless Reef=1, Shipwreck Marsh(T)=1}
+  MINE {Soulstone Sanctuary=1}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Emberheart Challenger, Nova Hellkite, Nova Hellkite, Tomik, Izzet Sparkmage, Mountain, Mountain, Rockface Village, Mountain, 
+    #0 play Mountain  id38
+    #1 play Mountain  id26
+    #2 play Rockface Village  id48
+    #3 play Mountain  id22
+  > facts
+  > card Shipwreck Marsh
+Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
+  > play Rockface Village  id48
+  | Land: Ada played Rockface Village (48)
+== Turn 4 (MINE) MAIN1 | me 20 life, lib 51 | them 20 life, hand 6 | pool 0
+  THEIRS {Restless Reef=1, Shipwreck Marsh(T)=1}
+  MINE {Rockface Village=1, Soulstone Sanctuary=1}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Emberheart Challenger, Nova Hellkite, Nova Hellkite, Tomik, Izzet Sparkmage, Mountain, Mountain, Mountain, 
+    #0 cast Emberheart Challenger {{1}{R}}  id8
+    #1 cast Tomik, Izzet Sparkmage {{1}{R}}  id59
+  > facts
+  > cast Emberheart Challenger {{1}{R}}  id8
+  | Add To Stack: Ada cast Emberheart Challenger
+== Turn 4 (MINE) MAIN1 | me 20 life, lib 51 | them 20 life, hand 6 | pool 0
+  THEIRS {Restless Reef=1, Shipwreck Marsh(T)=1}
+  MINE {Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Emberheart Challenger 2/2 [mine] id8
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Nova Hellkite, Nova Hellkite, Tomik, Izzet Sparkmage, Mountain, Mountain, Mountain, 
+  > facts
+  FACT Attacking with everything deals 2 if nothing blocks, and at least 2 even against their best blocks. They have 20 life.
+  FACT Emberheart Challenger 2/2 id8 attacking: nothing they have can block it
+  > next
+  | Add To Stack: Ben cast Requiting Hex targeting [Emberheart Challenger (8)]
+  | Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+== Turn 4 (MINE) MAIN2 | me 20 life, lib 51 | them 20 life, hand 5 | pool 0
+  THEIRS {Restless Reef(T)=1, Shipwreck Marsh(T)=1}
+  MINE {Rockface Village(T)=1, Soulstone Sanctuary(T)=1}
+  MY GY {Emberheart Challenger=1}
+  THEIR GY {Requiting Hex=1}
+  MY HAND: Nova Hellkite, Nova Hellkite, Tomik, Izzet Sparkmage, Mountain, Mountain, Mountain, 
+  > facts
+  > turn
+  | Turn: Turn 5 (Ben)
+  | Land: Ben played Petrified Hamlet (87)
+  | Add To Stack: Ben triggered Petrified Hamlet
+  | Add To Stack: Ben cast Wan Shi Tong, Librarian
+  | Add To Stack: Ben triggered Wan Shi Tong, Librarian
+  | Turn: Turn 6 (Ada)
+== Turn 6 (MINE) MAIN1 | me 20 life, lib 50 | them 20 life, hand 4 | pool 0
+  THEIRS {Petrified Hamlet(T)=1, Restless Reef(T)=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 [theirs,sick,[P1P1]] id116
+  MINE {Rockface Village=1, Soulstone Sanctuary=1}
+  MY GY {Emberheart Challenger=1}
+  THEIR GY {Requiting Hex=1}
+  MY HAND: Nova Hellkite, Nova Hellkite, Tomik, Izzet Sparkmage, Mountain, Mountain, Mountain, Mountain, 
+    #0 play Mountain  id38
+    #1 play Mountain  id26
+    #2 play Mountain  id22
+    #3 play Mountain  id33
+    #4 cast Tomik, Izzet Sparkmage {{1}{R}}  id59
+  > facts
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 20 life.
+  > play Mountain  id38
+  | Land: Ada played Mountain (38)
+== Turn 6 (MINE) MAIN1 | me 20 life, lib 50 | them 20 life, hand 4 | pool 0
+  THEIRS {Petrified Hamlet(T)=1, Restless Reef(T)=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 [theirs,sick,[P1P1]] id116
+  MINE {Mountain=1, Rockface Village=1, Soulstone Sanctuary=1}
+  MY GY {Emberheart Challenger=1}
+  THEIR GY {Requiting Hex=1}
+  MY HAND: Nova Hellkite, Nova Hellkite, Tomik, Izzet Sparkmage, Mountain, Mountain, Mountain, 
+    #0 cast Nova Hellkite {{2}{R}}  id44
+    #1 cast Nova Hellkite {{2}{R}}  id41
+    #2 cast Tomik, Izzet Sparkmage {{1}{R}}  id59
+  > facts
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 20 life.
+  > card Wan Shi Tong, Librarian
+Wan Shi Tong, Librarian | {X}{U}{U} | Legendary Creature - Bird Spirit | 1/1 | Flash\nFlying, vigilance\nWhen Wan Shi Tong enters, put X +1/+1 counters on him. Then draw half X cards, rounded down.\nWhenever an opponent searches their library, put a +1/+1 counter on Wan Shi Tong and draw a card.
+  > card Petrified Hamlet
+Petrified Hamlet | no cost | Land | When this land enters, choose a land card name.\nActivated abilities of sources with the chosen name can't be activated unless they're mana abilities.\nLands with the chosen name have "{T}: Add {C}."\n{T}: Add {C}.
+  > card Requiting Hex
+Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
+  > cast Tomik, Izzet Sparkmage {{1}{R}}  id59
+  | Add To Stack: Ada cast Tomik, Izzet Sparkmage
+== Turn 6 (MINE) MAIN1 | me 20 life, lib 50 | them 20 life, hand 4 | pool 0
+  THEIRS {Petrified Hamlet(T)=1, Restless Reef(T)=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 [theirs,sick,[P1P1]] id116
+  MINE {Mountain(T)=1, Rockface Village=1, Soulstone Sanctuary(T)=1} | Tomik, Izzet Sparkmage 1/2 [mine,sick] id59
+  MY GY {Emberheart Challenger=1}
+  THEIR GY {Requiting Hex=1}
+  MY HAND: Nova Hellkite, Nova Hellkite, Mountain, Mountain, Mountain, 
+  > facts
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 20 life.
+  > next
+== Turn 6 (MINE) MAIN2 | me 20 life, lib 50 | them 20 life, hand 4 | pool 0
+  THEIRS {Petrified Hamlet(T)=1, Restless Reef(T)=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 [theirs,sick,[P1P1]] id116
+  MINE {Mountain(T)=1, Rockface Village=1, Soulstone Sanctuary(T)=1} | Tomik, Izzet Sparkmage 1/2 [mine,sick] id59
+  MY GY {Emberheart Challenger=1}
+  THEIR GY {Requiting Hex=1}
+  MY HAND: Nova Hellkite, Nova Hellkite, Mountain, Mountain, Mountain, 
+  > facts
+  > turn
+  | Turn: Turn 7 (Ben)
+  | Land: Ben played Island (82)
+  | Life: Life: Ben 20 > 17
+  | Add To Stack: Ben cast Bitter Triumph targeting [Tomik, Izzet Sparkmage (59)]
+  | Zone Change: Tomik, Izzet Sparkmage (59) was put into Graveyard from Battlefield.
+  | Combat: Ben assigned Wan Shi Tong, Librarian (116) to attack Ada.
+  | Life: Life: Ada 20 > 18
+  | Turn: Turn 8 (Ada)
+== Turn 8 (MINE) MAIN1 | me 18 life, lib 49 | them 17 life, hand 3 | pool 0
+  THEIRS {Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 [theirs,[P1P1]] id116
+  MINE {Mountain=1, Rockface Village=1, Soulstone Sanctuary=1}
+  MY GY {Emberheart Challenger=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Requiting Hex=1}
+  MY HAND: Nova Hellkite, Nova Hellkite, Mountain, Mountain, Mountain, Fanatical Firebrand, 
+    #0 play Mountain  id26
+    #1 play Mountain  id22
+    #2 play Mountain  id33
+    #3 cast Nova Hellkite {{2}{R}}  id44
+    #4 cast Nova Hellkite {{2}{R}}  id41
+    #5 cast Fanatical Firebrand {{R}}  id14
+  > facts
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 18 life.
+  > play Mountain  id26
+  | Land: Ada played Mountain (26)
+== Turn 8 (MINE) MAIN1 | me 18 life, lib 49 | them 17 life, hand 3 | pool 0
+  THEIRS {Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 [theirs,[P1P1]] id116
+  MINE {Mountain=2, Rockface Village=1, Soulstone Sanctuary=1}
+  MY GY {Emberheart Challenger=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Requiting Hex=1}
+  MY HAND: Nova Hellkite, Nova Hellkite, Mountain, Mountain, Fanatical Firebrand, 
+    #0 cast Nova Hellkite {{2}{R}}  id44
+    #1 cast Nova Hellkite {{2}{R}}  id41
+    #2 cast Fanatical Firebrand {{R}}  id14
+  > facts
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 18 life.
+  > card Bitter Triumph
+Bitter Triumph | {1}{B} | Instant | As an additional cost to cast this spell, discard a card or pay 3 life.\nDestroy target creature or planeswalker.
+  > card Island
+Island | no cost | Basic Land - Island | ({T}: Add {U}.)
+  > cast Nova Hellkite {{2}{R}}  id44
+  HARMFUL
+  | Add To Stack: Ada cast Nova Hellkite
+  | Add To Stack: Ada triggered Nova Hellkite targeting [Wan Shi Tong, Librarian (116)]
+== Turn 8 (MINE) MAIN1 | me 18 life, lib 49 | them 17 life, hand 3 | pool 0
+  THEIRS {Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 (dmg 1) [theirs,[P1P1]] id116
+  MINE {Mountain(T)=2, Rockface Village=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine] id44
+  MY GY {Emberheart Challenger=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Requiting Hex=1}
+  MY HAND: Nova Hellkite, Mountain, Mountain, Fanatical Firebrand, 
+    #0 cast Fanatical Firebrand {{R}}  id14
+  > facts
+  FACT Attacking with everything deals 4 if nothing blocks, and at least 0 even against their best blocks. They have 17 life.
+  FACT Nova Hellkite 4/5 id44 attacking: blocked by Wan Shi Tong, Librarian 2/2: Wan Shi Tong, Librarian dies
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 18 life.
+  > cast Fanatical Firebrand {{R}}  id14
+  | Add To Stack: Ada cast Fanatical Firebrand
+== Turn 8 (MINE) MAIN1 | me 18 life, lib 49 | them 17 life, hand 3 | pool 0
+  THEIRS {Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 (dmg 1) [theirs,[P1P1]] id116
+  MINE {Mountain(T)=2, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine] id44 | Fanatical Firebrand 1/1 [mine] id14
+  MY GY {Emberheart Challenger=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Requiting Hex=1}
+  MY HAND: Nova Hellkite, Mountain, Mountain, 
+    #0 activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. id14
+  > facts
+  FACT Attacking with everything deals 5 if nothing blocks, and at least 1 even against their best blocks. They have 17 life.
+  FACT Nova Hellkite 4/5 id44 attacking: blocked by Wan Shi Tong, Librarian 2/2: Wan Shi Tong, Librarian dies
+  FACT Fanatical Firebrand 1/1 id14 attacking: blocked by Wan Shi Tong, Librarian 2/2: both die
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 18 life.
+  > activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. id14
+  HARMFUL
+  BURN 1 1 17
+? TARGET for Fanatical Firebrand: {T}, Sacrifice CARDNAME: It deals 1 damage to any target.  [choose 1]
+    #0 Ada
+    #1 Ben
+    #2 Nova Hellkite 4/5 [mine] id44
+    #3 Fanatical Firebrand 1/1 [mine] id14
+    #4 Wan Shi Tong, Librarian 2/2 (dmg 1) [theirs,[P1P1]] id116
+  > #1
+  | Zone Change: Fanatical Firebrand (14) was put into Graveyard from Battlefield.
+  | Add To Stack: Ada activated Fanatical Firebrand targeting [Ben]
+  | Life: Life: Ben 17 > 16
+== Turn 8 (MINE) MAIN1 | me 18 life, lib 49 | them 16 life, hand 3 | pool 0
+  THEIRS {Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 (dmg 1) [theirs,[P1P1]] id116
+  MINE {Mountain(T)=2, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine] id44
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Requiting Hex=1}
+  MY HAND: Nova Hellkite, Mountain, Mountain, 
+  > facts
+  FACT Attacking with everything deals 4 if nothing blocks, and at least 0 even against their best blocks. They have 16 life.
+  FACT Nova Hellkite 4/5 id44 attacking: blocked by Wan Shi Tong, Librarian 2/2: Wan Shi Tong, Librarian dies
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 18 life.
+  > next
+== Turn 8 (MINE) COMBAT_DECLARE_ATTACKERS | me 18 life, lib 49 | them 16 life, hand 3 | pool 0
+  THEIRS {Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 (dmg 1) [theirs,[P1P1]] id116
+  MINE {Mountain(T)=2, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine] id44
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Requiting Hex=1}
+  MY HAND: Nova Hellkite, Mountain, Mountain, 
+? ATTACK with  [choose 0..1]
+    #0 Nova Hellkite 4/5 [mine] id44 -> player
+  > facts
+  FACT Attacking with everything deals 4 if nothing blocks, and at least 0 even against their best blocks. They have 16 life.
+  FACT Nova Hellkite 4/5 id44 attacking: blocked by Wan Shi Tong, Librarian 2/2: Wan Shi Tong, Librarian dies
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 18 life.
+  > #0
+  | Combat: Ada assigned Nova Hellkite (44) to attack Ben.
+  | Life: Life: Ben 16 > 12
+== Turn 8 (MINE) MAIN2 | me 18 life, lib 49 | them 12 life, hand 3 | pool 0
+  THEIRS {Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 (dmg 1) [theirs,[P1P1]] id116
+  MINE {Mountain(T)=2, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine,tapped] id44
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Requiting Hex=1}
+  MY HAND: Nova Hellkite, Mountain, Mountain, 
+  > facts
+  > turn
+  | Add To Stack: Ada triggered Nova Hellkite
+  | Zone Change: Nova Hellkite (44) was put into Exile from Battlefield.
+  | Turn: Turn 9 (Ben)
+  | Land: Ben played Demolition Field (77)
+  | Add To Stack: Ben cast Consult the Star Charts
+  | Combat: Ben assigned Wan Shi Tong, Librarian (116) to attack Ada.
+  | Life: Life: Ada 18 > 16
+  | Turn: Turn 10 (Ada)
+== Turn 10 (MINE) MAIN1 | me 16 life, lib 48 | them 12 life, hand 4 | pool 0
+  THEIRS {Demolition Field(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 [theirs,[P1P1]] id116
+  MINE {Mountain=2, Rockface Village=1, Soulstone Sanctuary=1}
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Consult the Star Charts=1, Requiting Hex=1}
+  MY HAND: Nova Hellkite, Mountain, Mountain, Soulstone Sanctuary, 
+    #0 play Mountain  id22
+    #1 play Mountain  id33
+    #2 play Soulstone Sanctuary  id49
+    #3 cast Nova Hellkite {{2}{R}}  id41
+  > facts
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 16 life.
+  > card Consult the Star Charts
+Consult the Star Charts | {1}{U} | Instant | Kicker {1}{U} (You may pay an additional {1}{U} as you cast this spell.)\nLook at the top X cards of your library, where X is the number of lands you control. Put one of those cards into your hand. If this spell was kicked, put two of those cards into your hand instead. Put the rest on the bottom of your library in a random order.
+  > card Demolition Field
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
+  > play Mountain  id22
+  | Land: Ada played Mountain (22)
+== Turn 10 (MINE) MAIN1 | me 16 life, lib 48 | them 12 life, hand 4 | pool 0
+  THEIRS {Demolition Field(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 [theirs,[P1P1]] id116
+  MINE {Mountain=3, Rockface Village=1, Soulstone Sanctuary=1}
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Consult the Star Charts=1, Requiting Hex=1}
+  MY HAND: Nova Hellkite, Mountain, Soulstone Sanctuary, 
+    #0 cast Nova Hellkite {{3}{R}{R}}  id41
+    #1 cast Nova Hellkite {{2}{R}}  id41
+    #2 cast Nova Hellkite {{3}{R}{R}}  id44
+    #3 cast Nova Hellkite {{3}{R}{R}}  id44
+    #4 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id51
+  > facts
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 16 life.
+  > cast Nova Hellkite {{3}{R}{R}}  id41
+  HARMFUL
+  | Add To Stack: Ada cast Nova Hellkite
+  | Add To Stack: Ada triggered Nova Hellkite targeting [Wan Shi Tong, Librarian (116)]
+== Turn 10 (MINE) MAIN1 | me 16 life, lib 48 | them 12 life, hand 4 | pool 0
+  THEIRS {Demolition Field(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 (dmg 1) [theirs,[P1P1]] id116
+  MINE {Mountain(T)=3, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine] id41
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Consult the Star Charts=1, Requiting Hex=1}
+  MY HAND: Mountain, Soulstone Sanctuary, 
+  > facts
+  FACT Attacking with everything deals 4 if nothing blocks, and at least 0 even against their best blocks. They have 12 life.
+  FACT Nova Hellkite 4/5 id41 attacking: blocked by Wan Shi Tong, Librarian 2/2: Wan Shi Tong, Librarian dies
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 16 life.
+  > next
+== Turn 10 (MINE) COMBAT_DECLARE_ATTACKERS | me 16 life, lib 48 | them 12 life, hand 4 | pool 0
+  THEIRS {Demolition Field(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 (dmg 1) [theirs,[P1P1]] id116
+  MINE {Mountain(T)=3, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine] id41
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Consult the Star Charts=1, Requiting Hex=1}
+  MY HAND: Mountain, Soulstone Sanctuary, 
+? ATTACK with  [choose 0..1]
+    #0 Nova Hellkite 4/5 [mine] id41 -> player
+  > facts
+  FACT Attacking with everything deals 4 if nothing blocks, and at least 0 even against their best blocks. They have 12 life.
+  FACT Nova Hellkite 4/5 id41 attacking: blocked by Wan Shi Tong, Librarian 2/2: Wan Shi Tong, Librarian dies
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 16 life.
+  > #0
+  | Combat: Ada assigned Nova Hellkite (41) to attack Ben.
+  | Life: Life: Ben 12 > 8
+== Turn 10 (MINE) MAIN2 | me 16 life, lib 48 | them 8 life, hand 4 | pool 0
+  THEIRS {Demolition Field(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1} | Wan Shi Tong, Librarian 2/2 (dmg 1) [theirs,[P1P1]] id116
+  MINE {Mountain(T)=3, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine,tapped] id41
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Consult the Star Charts=1, Requiting Hex=1}
+  MY HAND: Mountain, Soulstone Sanctuary, 
+  > facts
+  > turn
+  | Turn: Turn 11 (Ben)
+  | Land: Ben played Watery Grave (119)
+  | Add To Stack: Ben cast Seasoned Cryomancer
+  | Add To Stack: Ben triggered Seasoned Cryomancer
+  | Discard: Ben discards Shipwreck Marsh (100).
+  | Discard: Ben discards Consult the Star Charts (67).
+  | Add To Stack: Ben triggered Seasoned Cryomancer targeting [Nova Hellkite (41)]
+  | Combat: Ben assigned Wan Shi Tong, Librarian (116) to attack Ada.
+  | Life: Life: Ada 16 > 14
+  | Turn: Turn 12 (Ada)
+== Turn 12 (MINE) MAIN1 | me 14 life, lib 47 | them 8 life, hand 3 | pool 0
+  THEIRS {Demolition Field=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Watery Grave(T)=1} | Wan Shi Tong, Librarian 2/2 [theirs,[P1P1]] id116 | Seasoned Cryomancer 2/2 [theirs,sick] id96
+  MINE {Mountain=3, Rockface Village=1, Soulstone Sanctuary=1} | Nova Hellkite 4/5 [mine,tapped] id41
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Consult the Star Charts=2, Requiting Hex=1, Shipwreck Marsh=1}
+  MY HAND: Mountain, Soulstone Sanctuary, Plasma Bolt, 
+    #0 play Mountain  id33
+    #1 play Soulstone Sanctuary  id49
+    #2 cast Plasma Bolt {{R}}  id45
+    #3 cast Nova Hellkite {{3}{R}{R}}  id44
+    #4 cast Nova Hellkite {{3}{R}{R}}  id44
+    #5 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id51
+  > facts
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 14 life.
+  > card Seasoned Cryomancer
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+  > card Watery Grave
+Watery Grave | no cost | Land - Island Swamp | ({T}: Add {U} or {B}.)\nAs Watery Grave enters, you may pay 2 life. If you don't, it enters tapped.
+  > play Mountain  id33
+  | Land: Ada played Mountain (33)
+== Turn 12 (MINE) MAIN1 | me 14 life, lib 47 | them 8 life, hand 3 | pool 0
+  THEIRS {Demolition Field=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Watery Grave(T)=1} | Wan Shi Tong, Librarian 2/2 [theirs,[P1P1]] id116 | Seasoned Cryomancer 2/2 [theirs,sick] id96
+  MINE {Mountain=4, Rockface Village=1, Soulstone Sanctuary=1} | Nova Hellkite 4/5 [mine,tapped] id41
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Consult the Star Charts=2, Requiting Hex=1, Shipwreck Marsh=1}
+  MY HAND: Soulstone Sanctuary, Plasma Bolt, 
+    #0 cast Plasma Bolt {{R}}  id45
+    #1 cast Nova Hellkite {{3}{R}{R}}  id44
+    #2 cast Nova Hellkite {{3}{R}{R}}  id44
+    #3 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id51
+  > facts
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 14 life.
+  > cast Nova Hellkite {{3}{R}{R}}  id44
+  HARMFUL
+  | Add To Stack: Ada cast Nova Hellkite
+? TARGET for Nova Hellkite:   [choose 1]
+    #0 Wan Shi Tong, Librarian 2/2 [theirs,[P1P1]] id116
+    #1 Seasoned Cryomancer 2/2 [theirs,sick] id96
+  > #0
+  | Add To Stack: Ada triggered Nova Hellkite targeting [Wan Shi Tong, Librarian (116)]
+== Turn 12 (MINE) MAIN1 | me 14 life, lib 47 | them 8 life, hand 3 | pool 0
+  THEIRS {Demolition Field=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Watery Grave(T)=1} | Wan Shi Tong, Librarian 2/2 (dmg 1) [theirs,[P1P1]] id116 | Seasoned Cryomancer 2/2 [theirs,sick] id96
+  MINE {Mountain(T)=4, Rockface Village=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine,tapped] id41 | Nova Hellkite 4/5 [mine] id44
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Consult the Star Charts=2, Requiting Hex=1, Shipwreck Marsh=1}
+  MY HAND: Soulstone Sanctuary, Plasma Bolt, 
+  > facts
+  FACT Attacking with everything deals 4 if nothing blocks, and at least 0 even against their best blocks. They have 8 life.
+  FACT Nova Hellkite 4/5 id44 attacking: blocked by Wan Shi Tong, Librarian 2/2: Wan Shi Tong, Librarian dies
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 14 life.
+  > next
+== Turn 12 (MINE) COMBAT_DECLARE_ATTACKERS | me 14 life, lib 47 | them 8 life, hand 3 | pool 0
+  THEIRS {Demolition Field=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Watery Grave(T)=1} | Wan Shi Tong, Librarian 2/2 (dmg 1) [theirs,[P1P1]] id116 | Seasoned Cryomancer 2/2 [theirs,sick] id96
+  MINE {Mountain(T)=4, Rockface Village=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine,tapped] id41 | Nova Hellkite 4/5 [mine] id44
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Consult the Star Charts=2, Requiting Hex=1, Shipwreck Marsh=1}
+  MY HAND: Soulstone Sanctuary, Plasma Bolt, 
+? ATTACK with  [choose 0..1]
+    #0 Nova Hellkite 4/5 [mine] id44 -> player
+  > facts
+  FACT Attacking with everything deals 4 if nothing blocks, and at least 0 even against their best blocks. They have 8 life.
+  FACT Nova Hellkite 4/5 id44 attacking: blocked by Wan Shi Tong, Librarian 2/2: Wan Shi Tong, Librarian dies
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 14 life.
+  > #0
+  | Combat: Ada assigned Nova Hellkite (44) to attack Ben.
+  | Combat: Ben assigned Wan Shi Tong, Librarian (116) to block Nova Hellkite (44).
+  | Zone Change: Wan Shi Tong, Librarian (116) was put into Graveyard from Battlefield.
+== Turn 12 (MINE) MAIN2 | me 14 life, lib 47 | them 8 life, hand 3 | pool 0
+  THEIRS {Demolition Field=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 2/2 [theirs,sick] id96
+  MINE {Mountain(T)=4, Rockface Village=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine,tapped] id41 | Nova Hellkite 4/5 (dmg 2) [mine,tapped] id44
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Consult the Star Charts=2, Requiting Hex=1, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Soulstone Sanctuary, Plasma Bolt, 
+  > facts
+  > turn
+  | Turn: Turn 13 (Ben)
+  | Add To Stack: Ben cast Break Under Pressure targeting [Ada]
+? SACRIFICE Break Under Pressure: creature or planeswalker they control with the highest mana value among creatures and planeswalkers they control  [choose 1]
+    #0 Nova Hellkite 4/5 [mine,tapped] id41
+    #1 Nova Hellkite 4/5 [mine,tapped] id44
+  > #0
+  | Zone Change: Nova Hellkite (41) was put into Graveyard from Battlefield.
+  | Life: Life: Ben 8 > 10
+  | Add To Stack: Ben cast Consult the Star Charts
+  | Combat: Ben assigned Seasoned Cryomancer (96) to attack Ada.
+  | Life: Life: Ada 14 > 12
+  | Turn: Turn 14 (Ada)
+== Turn 14 (MINE) MAIN1 | me 12 life, lib 46 | them 10 life, hand 3 | pool 0
+  THEIRS {Demolition Field(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 2/2 [theirs,tapped] id96
+  MINE {Mountain=4, Rockface Village=1, Soulstone Sanctuary=1} | Nova Hellkite 4/5 [mine] id44
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Requiting Hex=1, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Soulstone Sanctuary, Plasma Bolt, Tersa Lightshatter, 
+    #0 play Soulstone Sanctuary  id49
+    #1 cast Plasma Bolt {{R}}  id45
+    #2 cast Tersa Lightshatter {{2}{R}}  id56
+    #3 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id51
+  > facts
+  FACT Attacking with everything deals 4 if nothing blocks, and at least 4 even against their best blocks. They have 10 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 12 life.
+  > play Soulstone Sanctuary  id49
+  | Land: Ada played Soulstone Sanctuary (49)
+== Turn 14 (MINE) MAIN1 | me 12 life, lib 46 | them 10 life, hand 3 | pool 0
+  THEIRS {Demolition Field(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 2/2 [theirs,tapped] id96
+  MINE {Mountain=4, Rockface Village=1, Soulstone Sanctuary=2} | Nova Hellkite 4/5 [mine] id44
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Requiting Hex=1, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Plasma Bolt, Tersa Lightshatter, 
+    #0 cast Plasma Bolt {{R}}  id45
+    #1 cast Tersa Lightshatter {{2}{R}}  id56
+    #2 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id51
+    #3 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id49
+  > facts
+  FACT Attacking with everything deals 4 if nothing blocks, and at least 4 even against their best blocks. They have 10 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 12 life.
+  > card Break Under Pressure
+Break Under Pressure | {2}{B} | Instant | Target opponent sacrifices a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control. You gain 2 life.
+  > activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id51
+  | Add To Stack: Ada activated Soulstone Sanctuary
+== Turn 14 (MINE) MAIN1 | me 12 life, lib 46 | them 10 life, hand 3 | pool 0
+  THEIRS {Demolition Field(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 2/2 [theirs,tapped] id96
+  MINE {Mountain(T)=4, Rockface Village=1, Soulstone Sanctuary=1} | Soulstone Sanctuary 3/3 [mine] id51 | Nova Hellkite 4/5 [mine] id44
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Requiting Hex=1, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Plasma Bolt, Tersa Lightshatter, 
+    #0 cast Tersa Lightshatter {{2}{R}}  id56
+  > facts
+  FACT Attacking with everything deals 7 if nothing blocks, and at least 7 even against their best blocks. They have 10 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Soulstone Sanctuary 3/3 id51 attacking: nothing they have can block it
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 12 life.
+  > cast Tersa Lightshatter {{2}{R}}  id56
+  | Add To Stack: Ada cast Tersa Lightshatter
+  | Add To Stack: Ben cast Requiting Hex targeting [Soulstone Sanctuary (51)]
+  | Zone Change: Soulstone Sanctuary (51) was put into Graveyard from Battlefield.
+  | Life: Life: Ben 10 > 12
+  | Add To Stack: Ada triggered Tersa Lightshatter
+? DISCARD from Ada - Tersa Lightshatter:   [choose 0..1]
+    #0 Plasma Bolt (Hand) id45
+  > #0
+  | Discard: Ada discards Plasma Bolt (45).
+== Turn 14 (MINE) MAIN1 | me 12 life, lib 45 | them 12 life, hand 2 | pool 0
+  THEIRS {Demolition Field(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=1, Shipwreck Marsh(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,tapped,[M1M1]] id96
+  MINE {Mountain(T)=4, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine] id44 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Mountain, 
+  > facts
+  FACT Attacking with everything deals 7 if nothing blocks, and at least 7 even against their best blocks. They have 12 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Tersa Lightshatter 3/3 id56 attacking: nothing they have can block it
+  FACT Their creatures on the board can hit back for up to 1 next turn. You have 12 life.
+  > next
+== Turn 14 (MINE) COMBAT_DECLARE_ATTACKERS | me 12 life, lib 45 | them 12 life, hand 2 | pool 0
+  THEIRS {Demolition Field(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=1, Shipwreck Marsh(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,tapped,[M1M1]] id96
+  MINE {Mountain(T)=4, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine] id44 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Mountain, 
+? ATTACK with  [choose 0..2]
+    #0 Nova Hellkite 4/5 [mine] id44 -> player
+    #1 Tersa Lightshatter 3/3 [mine] id56 -> player
+  > facts
+  FACT Attacking with everything deals 7 if nothing blocks, and at least 7 even against their best blocks. They have 12 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Tersa Lightshatter 3/3 id56 attacking: nothing they have can block it
+  FACT Their creatures on the board can hit back for up to 1 next turn. You have 12 life.
+  > #1
+  | Combat: Ada assigned Tersa Lightshatter (56) to attack Ben.
+  | Life: Life: Ben 12 > 9
+== Turn 14 (MINE) MAIN2 | me 12 life, lib 45 | them 9 life, hand 2 | pool 0
+  THEIRS {Demolition Field(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=1, Shipwreck Marsh(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,tapped,[M1M1]] id96
+  MINE {Mountain(T)=4, Rockface Village(T)=1, Soulstone Sanctuary(T)=1} | Nova Hellkite 4/5 [mine] id44 | Tersa Lightshatter 3/3 [mine,tapped] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Mountain, 
+  > facts
+  > turn
+  | Turn: Turn 15 (Ben)
+  | Land: Ben played Gloomlake Verge (80)
+  | Zone Change: Demolition Field (77) was put into Graveyard from Battlefield.
+  | Add To Stack: Ben activated Demolition Field targeting [Rockface Village (48)]
+  | Zone Change: Rockface Village (48) was put into Graveyard from Battlefield.
+? Demolition Field: Select a card from your library  [choose 0..1]
+    #0 Mountain (Library) id23
+    #1 Mountain (Library) id24
+    #2 Mountain (Library) id25
+    #3 Mountain (Library) id28
+    #4 Mountain (Library) id29
+    #5 Mountain (Library) id30
+    #6 Mountain (Library) id31
+    #7 Mountain (Library) id32
+    #8 Mountain (Library) id34
+    #9 Mountain (Library) id35
+    #10 Mountain (Library) id36
+    #11 Mountain (Library) id37
+    #12 Mountain (Library) id39
+    #13 Mountain (Library) id40
+  > #0
+  | Add To Stack: Ben cast The Theorist, Jace Beleren
+  | Add To Stack: Ben activated The Theorist, Jace Beleren
+  | Turn: Turn 16 (Ada)
+  | Add To Stack: Ben triggered The Theorist, Jace Beleren
+== Turn 16 (MINE) DRAW | me 12 life, lib 43 | them 9 life, hand 1 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112 | Illusion Token 1/1 [theirs,sick] id124
+  MINE {Mountain=5, Soulstone Sanctuary=1} | Nova Hellkite 4/5 [mine] id44 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Mountain, Mountain, 
+  STACK: The Theorist, Jace Beleren by Ben - At the beginning of each opponent's draw step, you draw a card. [Phase: Ada]
+    #0 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id49
+  > facts
+  FACT Attacking with everything deals 7 if nothing blocks, and at least 4 even against their best blocks. They have 9 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 12 life.
+  > card The Theorist, Jace Beleren
+The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+  > card Gloomlake Verge
+Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
+  > card Illusion Token
+no such card
+  > card Swamp
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+  > activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id49
+  | Add To Stack: Ada activated Soulstone Sanctuary
+== Turn 16 (MINE) MAIN1 | me 12 life, lib 43 | them 9 life, hand 2 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112 | Illusion Token 1/1 [theirs,sick] id124
+  MINE {Mountain=1, Mountain(T)=4} | Nova Hellkite 4/5 [mine] id44 | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Mountain, Mountain, 
+    #0 play Mountain  id27
+    #1 play Mountain  id31
+  > facts
+  FACT Attacking with everything deals 10 if nothing blocks, and at least 4 even against their best blocks. They have 9 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 12 life.
+  > play Mountain  id27
+  | Land: Ada played Mountain (27)
+== Turn 16 (MINE) MAIN1 | me 12 life, lib 43 | them 9 life, hand 2 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112 | Illusion Token 1/1 [theirs,sick] id124
+  MINE {Mountain=2, Mountain(T)=4} | Nova Hellkite 4/5 [mine] id44 | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Mountain, 
+  > facts
+  FACT Attacking with everything deals 10 if nothing blocks, and at least 4 even against their best blocks. They have 9 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 12 life.
+  > next
+== Turn 16 (MINE) COMBAT_DECLARE_ATTACKERS | me 12 life, lib 43 | them 9 life, hand 2 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112 | Illusion Token 1/1 [theirs,sick] id124
+  MINE {Mountain=2, Mountain(T)=4} | Nova Hellkite 4/5 [mine] id44 | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Mountain, 
+? ATTACK with  [choose 0..6]
+    #0 Nova Hellkite 4/5 [mine] id44 -> player
+    #1 Nova Hellkite 4/5 [mine] id44 -> The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112
+    #2 Soulstone Sanctuary 3/3 [mine] id49 -> player
+    #3 Soulstone Sanctuary 3/3 [mine] id49 -> The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112
+    #4 Tersa Lightshatter 3/3 [mine] id56 -> player
+    #5 Tersa Lightshatter 3/3 [mine] id56 -> The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112
+  > facts
+  FACT Attacking with everything deals 10 if nothing blocks, and at least 4 even against their best blocks. They have 9 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 2 next turn. You have 12 life.
+  > #0
+  | Combat: Ada assigned Nova Hellkite (44) to attack Ben.
+  | Life: Life: Ben 9 > 5
+== Turn 16 (MINE) MAIN2 | me 12 life, lib 43 | them 5 life, hand 2 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112 | Illusion Token 1/1 [theirs,sick] id124
+  MINE {Mountain=2, Mountain(T)=4} | Nova Hellkite 4/5 [mine,tapped] id44 | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Mountain, 
+  > facts
+  > turn
+  | Turn: Turn 17 (Ben)
+  | Land: Ben played Watery Grave (118)
+  | Add To Stack: Ben activated The Theorist, Jace Beleren
+  | Turn: Turn 18 (Ada)
+  | Add To Stack: Ben triggered The Theorist, Jace Beleren
+== Turn 18 (MINE) DRAW | me 12 life, lib 42 | them 5 life, hand 2 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet=1, Restless Reef=1, Shipwreck Marsh=1, Swamp=1, Watery Grave=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs,sick] id147
+  MINE {Mountain=6} | Nova Hellkite 4/5 [mine] id44 | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Mountain, Soulstone Sanctuary, 
+  STACK: The Theorist, Jace Beleren by Ben - At the beginning of each opponent's draw step, you draw a card. [Phase: Ada]
+    #0 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id49
+  > facts
+  FACT Attacking with everything deals 10 if nothing blocks, and at least 4 even against their best blocks. They have 5 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 12 life.
+  > activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id49
+  | Add To Stack: Ada activated Soulstone Sanctuary
+== Turn 18 (MINE) MAIN1 | me 12 life, lib 42 | them 5 life, hand 3 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet=1, Restless Reef=1, Shipwreck Marsh=1, Swamp=1, Watery Grave=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs,sick] id147
+  MINE {Mountain=2, Mountain(T)=4} | Nova Hellkite 4/5 [mine] id44 | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Mountain, Soulstone Sanctuary, 
+    #0 play Mountain  id31
+    #1 play Soulstone Sanctuary  id50
+  > facts
+  FACT Attacking with everything deals 10 if nothing blocks, and at least 4 even against their best blocks. They have 5 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 12 life.
+  > play Mountain  id31
+  | Land: Ada played Mountain (31)
+== Turn 18 (MINE) MAIN1 | me 12 life, lib 42 | them 5 life, hand 3 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet=1, Restless Reef=1, Shipwreck Marsh=1, Swamp=1, Watery Grave=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs,sick] id147
+  MINE {Mountain=3, Mountain(T)=4} | Nova Hellkite 4/5 [mine] id44 | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Soulstone Sanctuary, 
+  > facts
+  FACT Attacking with everything deals 10 if nothing blocks, and at least 4 even against their best blocks. They have 5 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 12 life.
+  > next
+== Turn 18 (MINE) COMBAT_DECLARE_ATTACKERS | me 12 life, lib 42 | them 5 life, hand 3 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet=1, Restless Reef=1, Shipwreck Marsh=1, Swamp=1, Watery Grave=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs,sick] id147
+  MINE {Mountain=3, Mountain(T)=4} | Nova Hellkite 4/5 [mine] id44 | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Soulstone Sanctuary, 
+? ATTACK with  [choose 0..6]
+    #0 Nova Hellkite 4/5 [mine] id44 -> player
+    #1 Nova Hellkite 4/5 [mine] id44 -> The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112
+    #2 Soulstone Sanctuary 3/3 [mine] id49 -> player
+    #3 Soulstone Sanctuary 3/3 [mine] id49 -> The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112
+    #4 Tersa Lightshatter 3/3 [mine] id56 -> player
+    #5 Tersa Lightshatter 3/3 [mine] id56 -> The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112
+  > facts
+  FACT Attacking with everything deals 10 if nothing blocks, and at least 4 even against their best blocks. They have 5 life.
+  FACT Nova Hellkite 4/5 id44 attacking: nothing they have can block it
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 12 life.
+  > #1
+  | Combat: Ada assigned Nova Hellkite (44) to attack The Theorist, Jace Beleren (112).
+== Turn 18 (MINE) MAIN2 | me 12 life, lib 42 | them 5 life, hand 3 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet=1, Restless Reef=1, Shipwreck Marsh=1, Swamp=1, Watery Grave=1, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 1 [theirs,[LOYALTY]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs,sick] id147
+  MINE {Mountain=3, Mountain(T)=4} | Nova Hellkite 4/5 [mine,tapped] id44 | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Soulstone Sanctuary, 
+  > facts
+  > turn
+  | Turn: Turn 19 (Ben)
+  | Land: Ben played Watery Grave (117)
+  | Add To Stack: Ben cast Shoot the Sheriff targeting [Nova Hellkite (44)]
+  | Zone Change: Nova Hellkite (44) was put into Graveyard from Battlefield.
+  | Add To Stack: Ben activated The Theorist, Jace Beleren
+  | Turn: Turn 20 (Ada)
+  | Add To Stack: Ben triggered The Theorist, Jace Beleren
+== Turn 20 (MINE) DRAW | me 12 life, lib 41 | them 5 life, hand 2 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 2 [theirs,[LOYALTY x 2]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs,sick] id151
+  MINE {Mountain=7} | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Soulstone Sanctuary, Chandra, Torch of Defiance, 
+  STACK: The Theorist, Jace Beleren by Ben - At the beginning of each opponent's draw step, you draw a card. [Phase: Ada]
+    #0 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id49
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 12 life.
+  > card Shoot the Sheriff
+Shoot the Sheriff | {1}{B} | Instant | Destroy target non-outlaw creature. (Assassins, Mercenaries, Pirates, Rogues, and Warlocks are outlaws. Everyone else is fair game.)
+  > activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id49
+  | Add To Stack: Ada activated Soulstone Sanctuary
+== Turn 20 (MINE) MAIN1 | me 12 life, lib 41 | them 5 life, hand 3 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 2 [theirs,[LOYALTY x 2]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs,sick] id151
+  MINE {Mountain=3, Mountain(T)=4} | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Soulstone Sanctuary, Chandra, Torch of Defiance, 
+    #0 play Soulstone Sanctuary  id50
+    #1 cast Chandra, Torch of Defiance {{2}{R}{R}}  id6
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 12 life.
+  > play Soulstone Sanctuary  id50
+  | Land: Ada played Soulstone Sanctuary (50)
+== Turn 20 (MINE) MAIN1 | me 12 life, lib 41 | them 5 life, hand 3 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 2 [theirs,[LOYALTY x 2]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs,sick] id151
+  MINE {Mountain=3, Mountain(T)=4, Soulstone Sanctuary=1} | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+    #0 cast Chandra, Torch of Defiance {{2}{R}{R}}  id6
+    #1 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id49
+    #2 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 12 life.
+  > activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id49
+  | Add To Stack: Ada activated Soulstone Sanctuary
+== Turn 20 (MINE) MAIN1 | me 12 life, lib 41 | them 5 life, hand 3 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 2 [theirs,[LOYALTY x 2]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs,sick] id151
+  MINE {Mountain(T)=7, Soulstone Sanctuary(T)=1} | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 12 life.
+  > next
+== Turn 20 (MINE) COMBAT_DECLARE_ATTACKERS | me 12 life, lib 41 | them 5 life, hand 3 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 2 [theirs,[LOYALTY x 2]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs,sick] id151
+  MINE {Mountain(T)=7, Soulstone Sanctuary(T)=1} | Soulstone Sanctuary 3/3 [mine] id49 | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+? ATTACK with  [choose 0..4]
+    #0 Soulstone Sanctuary 3/3 [mine] id49 -> player
+    #1 Soulstone Sanctuary 3/3 [mine] id49 -> The Theorist, Jace Beleren loyalty 2 [theirs,[LOYALTY x 2]] id112
+    #2 Tersa Lightshatter 3/3 [mine] id56 -> player
+    #3 Tersa Lightshatter 3/3 [mine] id56 -> The Theorist, Jace Beleren loyalty 2 [theirs,[LOYALTY x 2]] id112
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Soulstone Sanctuary 3/3 id49 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 12 life.
+  > #0
+  | Combat: Ada assigned Soulstone Sanctuary (49) to attack Ben.
+  | Add To Stack: Ben activated Restless Reef
+  | Combat: Ben assigned Restless Reef (94) to block Soulstone Sanctuary (49).
+  | Zone Change: Soulstone Sanctuary (49) was put into Graveyard from Battlefield.
+== Turn 20 (MINE) MAIN2 | me 12 life, lib 41 | them 5 life, hand 3 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave=1, Watery Grave(T)=2} | Restless Reef 4/4 (dmg 3) [theirs] id94 | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 2 [theirs,[LOYALTY x 2]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs,sick] id151
+  MINE {Mountain(T)=7, Soulstone Sanctuary(T)=1} | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=2, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  > facts
+  > turn
+  | Turn: Turn 21 (Ben)
+  | Add To Stack: Ben activated The Theorist, Jace Beleren
+  | Land: Ben played Restless Reef (95)
+  | Turn: Turn 22 (Ada)
+  | Add To Stack: Ben triggered The Theorist, Jace Beleren
+== Turn 22 (MINE) DRAW | me 12 life, lib 40 | them 5 life, hand 3 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet=1, Restless Reef=1, Restless Reef(T)=1, Shipwreck Marsh=1, Swamp=1, Watery Grave=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 3 [theirs,[LOYALTY x 3]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs,sick] id154
+  MINE {Mountain=7, Soulstone Sanctuary=1} | Tersa Lightshatter 3/3 [mine] id56
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=2, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, Mountain, 
+  STACK: The Theorist, Jace Beleren by Ben - At the beginning of each opponent's draw step, you draw a card. [Phase: Ada]
+    #0 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+  > facts
+  FACT Attacking with everything deals 3 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 12 life.
+  > activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+  | Add To Stack: Ada activated Soulstone Sanctuary
+== Turn 22 (MINE) MAIN1 | me 12 life, lib 40 | them 5 life, hand 4 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet=1, Restless Reef=1, Restless Reef(T)=1, Shipwreck Marsh=1, Swamp=1, Watery Grave=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 3 [theirs,[LOYALTY x 3]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs,sick] id154
+  MINE {Mountain=3, Mountain(T)=4} | Tersa Lightshatter 3/3 [mine] id56 | Soulstone Sanctuary 3/3 [mine] id50
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=2, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, Mountain, 
+    #0 play Mountain  id24
+    #1 cast Chandra, Torch of Defiance {{2}{R}{R}}  id6
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Soulstone Sanctuary 3/3 id50 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 12 life.
+  > play Mountain  id24
+  | Land: Ada played Mountain (24)
+== Turn 22 (MINE) MAIN1 | me 12 life, lib 40 | them 5 life, hand 4 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet=1, Restless Reef=1, Restless Reef(T)=1, Shipwreck Marsh=1, Swamp=1, Watery Grave=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 3 [theirs,[LOYALTY x 3]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs,sick] id154
+  MINE {Mountain=4, Mountain(T)=4} | Tersa Lightshatter 3/3 [mine] id56 | Soulstone Sanctuary 3/3 [mine] id50
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=2, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+    #0 cast Chandra, Torch of Defiance {{2}{R}{R}}  id6
+    #1 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Soulstone Sanctuary 3/3 id50 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 12 life.
+  > activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+  | Add To Stack: Ada activated Soulstone Sanctuary
+== Turn 22 (MINE) MAIN1 | me 12 life, lib 40 | them 5 life, hand 4 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet=1, Restless Reef=1, Restless Reef(T)=1, Shipwreck Marsh=1, Swamp=1, Watery Grave=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 3 [theirs,[LOYALTY x 3]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs,sick] id154
+  MINE {Mountain(T)=8} | Tersa Lightshatter 3/3 [mine] id56 | Soulstone Sanctuary 3/3 [mine] id50
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=2, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Soulstone Sanctuary 3/3 id50 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 12 life.
+  > next
+== Turn 22 (MINE) COMBAT_DECLARE_ATTACKERS | me 12 life, lib 40 | them 5 life, hand 4 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet=1, Restless Reef=1, Restless Reef(T)=1, Shipwreck Marsh=1, Swamp=1, Watery Grave=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 3 [theirs,[LOYALTY x 3]] id112 | Illusion Token 1/1 [theirs] id124 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs,sick] id154
+  MINE {Mountain(T)=8} | Tersa Lightshatter 3/3 [mine] id56 | Soulstone Sanctuary 3/3 [mine] id50
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=2, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+? ATTACK with  [choose 0..4]
+    #0 Tersa Lightshatter 3/3 [mine] id56 -> player
+    #1 Tersa Lightshatter 3/3 [mine] id56 -> The Theorist, Jace Beleren loyalty 3 [theirs,[LOYALTY x 3]] id112
+    #2 Soulstone Sanctuary 3/3 [mine] id50 -> player
+    #3 Soulstone Sanctuary 3/3 [mine] id50 -> The Theorist, Jace Beleren loyalty 3 [theirs,[LOYALTY x 3]] id112
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Soulstone Sanctuary 3/3 id50 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 12 life.
+  > #1
+  | Combat: Ada assigned Tersa Lightshatter (56) to attack The Theorist, Jace Beleren (112).
+  | Add To Stack: Ada triggered Tersa Lightshatter
+  | Combat: Ben assigned Illusion Token (124) to block Tersa Lightshatter (56).
+  | Zone Change: Illusion Token (124) was put into Graveyard from Battlefield.
+== Turn 22 (MINE) MAIN2 | me 12 life, lib 40 | them 5 life, hand 4 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet=1, Restless Reef=1, Restless Reef(T)=1, Shipwreck Marsh=1, Swamp=1, Watery Grave=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 3 [theirs,[LOYALTY x 3]] id112 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs,sick] id154
+  MINE {Mountain(T)=8} | Tersa Lightshatter 3/3 (dmg 1) [mine,tapped] id56 | Soulstone Sanctuary 3/3 [mine] id50
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=2, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  > facts
+  > turn
+  | Turn: Turn 23 (Ben)
+  | Add To Stack: Ben activated The Theorist, Jace Beleren
+  | Add To Stack: Ben cast Soul-Guide Lantern
+  | Add To Stack: Ben triggered Soul-Guide Lantern targeting [Nova Hellkite (44)]
+  | Zone Change: Soul-Guide Lantern (104) was put into Graveyard from Battlefield.
+  | Add To Stack: Ben activated Soul-Guide Lantern
+  | Turn: Turn 24 (Ada)
+  | Add To Stack: Ben triggered The Theorist, Jace Beleren
+== Turn 24 (MINE) DRAW | me 12 life, lib 39 | them 5 life, hand 5 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh=1, Swamp(T)=1, Watery Grave=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs,sick] id166
+  MINE {Mountain=8} | Tersa Lightshatter 3/3 [mine] id56 | Soulstone Sanctuary 3/3 [mine] id50
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, Rockface Village, 
+  STACK: The Theorist, Jace Beleren by Ben - At the beginning of each opponent's draw step, you draw a card. [Phase: Ada]
+    #0 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Soulstone Sanctuary 3/3 id50 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 12 life.
+  > card Soul-Guide Lantern
+Soul-Guide Lantern | {1} | Artifact | When Soul-Guide Lantern enters, exile target card from a graveyard.\n{T}, Sacrifice Soul-Guide Lantern: Exile each opponent's graveyard.\n{1}, {T}, Sacrifice Soul-Guide Lantern: Draw a card.
+  > activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+  | Add To Stack: Ada activated Soulstone Sanctuary
+== Turn 24 (MINE) DRAW | me 12 life, lib 39 | them 5 life, hand 5 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh=1, Swamp(T)=1, Watery Grave=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs,sick] id166
+  MINE {Mountain=4, Mountain(T)=4} | Tersa Lightshatter 3/3 [mine] id56 | Soulstone Sanctuary 3/3 [mine] id50
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, Rockface Village, 
+  STACK: The Theorist, Jace Beleren by Ben - At the beginning of each opponent's draw step, you draw a card. [Phase: Ada]
+    #0 activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Soulstone Sanctuary 3/3 id50 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 12 life.
+  > activate Soulstone Sanctuary {{4}} {4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land. id50
+  | Add To Stack: Ada activated Soulstone Sanctuary
+== Turn 24 (MINE) MAIN1 | me 12 life, lib 39 | them 5 life, hand 6 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh=1, Swamp(T)=1, Watery Grave=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs,sick] id166
+  MINE {Mountain(T)=8} | Tersa Lightshatter 3/3 [mine] id56 | Soulstone Sanctuary 3/3 [mine] id50
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, Rockface Village, 
+    #0 play Rockface Village  id47
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Soulstone Sanctuary 3/3 id50 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 12 life.
+  > play Rockface Village  id47
+  | Land: Ada played Rockface Village (47)
+== Turn 24 (MINE) MAIN1 | me 12 life, lib 39 | them 5 life, hand 6 | pool 0
+  THEIRS {Gloomlake Verge=1, Island=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh=1, Swamp(T)=1, Watery Grave=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs,sick] id166
+  MINE {Mountain(T)=8, Rockface Village=1} | Tersa Lightshatter 3/3 [mine] id56 | Soulstone Sanctuary 3/3 [mine] id50
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=1, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  > facts
+  FACT Attacking with everything deals 6 if nothing blocks, and at least 0 even against their best blocks. They have 5 life.
+  FACT Tersa Lightshatter 3/3 id56 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Soulstone Sanctuary 3/3 id50 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 12 life.
+  > next
+  | Add To Stack: Ben cast Break Under Pressure targeting [Ada]
+  | Zone Change: Tersa Lightshatter (56) was put into Graveyard from Battlefield.
+  | Life: Life: Ben 5 > 7
+== Turn 24 (MINE) COMBAT_DECLARE_ATTACKERS | me 12 life, lib 39 | them 7 life, hand 5 | pool 0
+  THEIRS {Gloomlake Verge=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112 | Illusion Token 1/1 [theirs] id147 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs,sick] id166
+  MINE {Mountain(T)=8, Rockface Village=1} | Soulstone Sanctuary 3/3 [mine] id50
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+? ATTACK with  [choose 0..2]
+    #0 Soulstone Sanctuary 3/3 [mine] id50 -> player
+    #1 Soulstone Sanctuary 3/3 [mine] id50 -> The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112
+  > facts
+  FACT Attacking with everything deals 3 if nothing blocks, and at least 0 even against their best blocks. They have 7 life.
+  FACT Soulstone Sanctuary 3/3 id50 attacking: blocked by Seasoned Cryomancer 1/1: Seasoned Cryomancer dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 12 life.
+  > #0
+  | Combat: Ada assigned Soulstone Sanctuary (50) to attack Ben.
+  | Combat: Ben assigned Illusion Token (147) to block Soulstone Sanctuary (50).
+  | Zone Change: Illusion Token (147) was put into Graveyard from Battlefield.
+== Turn 24 (MINE) MAIN2 | me 12 life, lib 39 | them 7 life, hand 5 | pool 0
+  THEIRS {Gloomlake Verge=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 4 [theirs,[LOYALTY x 4]] id112 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs,sick] id166
+  MINE {Mountain(T)=8, Rockface Village=1} | Soulstone Sanctuary 3/3 (dmg 1) [mine] id50
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=1, Nova Hellkite=1, Plasma Bolt=1, Rockface Village=1, Soulstone Sanctuary=1, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  > facts
+  > turn
+  | Turn: Turn 25 (Ben)
+  | Add To Stack: Ben activated The Theorist, Jace Beleren
+  | Add To Stack: Ben activated Restless Reef
+  | Add To Stack: Ben activated Restless Reef
+  | Combat: Ben assigned Restless Reef (94) and Restless Reef (95) to attack Ada.
+  | Add To Stack: Ben triggered Restless Reef targeting [Ada]
+  | Add To Stack: Ben triggered Restless Reef targeting [Ada]
+  | Zone Change: Ada milled Nova Hellkite (43), Burst Lightning (4), Plasma Bolt (46) and Mountain (32).
+  | Zone Change: Ada milled Mountain (34), Stingcaster Mage (54), Stingcaster Mage (52) and Nova Hellkite (42).
+== Turn 25 (THEIRS) COMBAT_DECLARE_BLOCKERS | me 12 life, lib 31 | them 7 life, hand 6 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=3} | Restless Reef 4/4 [theirs,tapped] id94 | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Restless Reef 4/4 [theirs,tapped] id95 | Illusion Token 1/1 [theirs] id166 | Illusion Token 1/1 [theirs,sick] id169
+  MINE {Mountain(T)=8, Rockface Village=1} | Soulstone Sanctuary 3/3 [mine] id50
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=1, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  ATTACKERS: [Restless Reef 4/4 [theirs,tapped] id94 -> Ada, Restless Reef 4/4 [theirs,tapped] id95 -> Ada]
+? BLOCKS  [choose 0..2]
+    #0 Soulstone Sanctuary 3/3 [mine] id50 blocks Restless Reef 4/4 [theirs,tapped] id94
+    #1 Soulstone Sanctuary 3/3 [mine] id50 blocks Restless Reef 4/4 [theirs,tapped] id95
+  > facts
+  FACT If you block nothing you take 8 and go to 4.
+  FACT Your Soulstone Sanctuary 3/3 id50 blocking Restless Reef 4/4 id94: Soulstone Sanctuary dies, saves you 4
+  FACT Your Soulstone Sanctuary 3/3 id50 blocking Restless Reef 4/4 id95: Soulstone Sanctuary dies, saves you 4
+  > #0
+  | Life: Life: Ada 12 > 8
+  | Zone Change: Soulstone Sanctuary (50) was put into Graveyard from Battlefield.
+  | Turn: Turn 26 (Ada)
+  | Add To Stack: Ben triggered The Theorist, Jace Beleren
+== Turn 26 (MINE) MAIN1 | me 8 life, lib 30 | them 7 life, hand 7 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs] id166 | Illusion Token 1/1 [theirs,sick] id169
+  MINE {Mountain=8, Rockface Village=1}
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, Mountain, 
+    #0 play Mountain  id29
+    #1 cast Chandra, Torch of Defiance {{2}{R}{R}}  id6
+  > facts
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 8 life.
+  > play Mountain  id29
+  | Land: Ada played Mountain (29)
+== Turn 26 (MINE) MAIN1 | me 8 life, lib 30 | them 7 life, hand 7 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs] id166 | Illusion Token 1/1 [theirs,sick] id169
+  MINE {Mountain=9, Rockface Village=1}
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+    #0 cast Chandra, Torch of Defiance {{2}{R}{R}}  id6
+  > facts
+  FACT Their creatures on the board can hit back for up to 5 next turn. You have 8 life.
+  > next
+== Turn 26 (MINE) MAIN2 | me 8 life, lib 30 | them 7 life, hand 7 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs] id166 | Illusion Token 1/1 [theirs,sick] id169
+  MINE {Mountain=9, Rockface Village=1}
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: Chandra, Torch of Defiance, 
+    #0 cast Chandra, Torch of Defiance {{2}{R}{R}}  id6
+  > facts
+  > cast Chandra, Torch of Defiance {{2}{R}{R}}  id6
+  | Add To Stack: Ada cast Chandra, Torch of Defiance
+== Turn 26 (MINE) MAIN2 | me 8 life, lib 30 | them 7 life, hand 7 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs] id166 | Illusion Token 1/1 [theirs,sick] id169
+  MINE {Mountain=5, Mountain(T)=4, Rockface Village=1} | Chandra, Torch of Defiance loyalty 4 [mine,[LOYALTY x 4]] id6
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: 
+    #0 activate Chandra, Torch of Defiance {+1} +1: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.    id6
+    #1 activate Chandra, Torch of Defiance {+1} +1: Add {R}{R}. id6
+    #2 activate Chandra, Torch of Defiance {-3} -3: Chandra, Torch of Defiance deals 4 damage to target creature. id6
+  > facts
+  > activate Chandra, Torch of Defiance {+1} +1: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.    id6
+  | Add To Stack: Ada activated Chandra, Torch of Defiance
+  | Add To Stack: Ada cast Hired Claw
+== Turn 26 (MINE) MAIN2 | me 8 life, lib 29 | them 7 life, hand 7 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs] id166 | Illusion Token 1/1 [theirs,sick] id169
+  MINE {Mountain=4, Mountain(T)=5, Rockface Village=1} | Chandra, Torch of Defiance loyalty 5 [mine,[LOYALTY x 5]] id6 | Hired Claw 1/2 [mine,sick] id15
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: 
+    #0 activate Rockface Village {{T}, {R}} {R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery. id47
+  > facts
+  > activate Rockface Village {{T}, {R}} {R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery. id47
+  HELPFUL
+  | Add To Stack: Ada activated Rockface Village targeting [Hired Claw (15)]
+== Turn 26 (MINE) MAIN2 | me 8 life, lib 29 | them 7 life, hand 7 | pool 0
+  THEIRS {Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=3} | Seasoned Cryomancer 1/1 [theirs,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs] id151 | Illusion Token 1/1 [theirs] id154 | Illusion Token 1/1 [theirs] id166 | Illusion Token 1/1 [theirs,sick] id169
+  MINE {Mountain=3, Mountain(T)=6, Rockface Village(T)=1} | Chandra, Torch of Defiance loyalty 5 [mine,[LOYALTY x 5]] id6 | Hired Claw 2/2 [mine] id15
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Wan Shi Tong, Librarian=1}
+  MY HAND: 
+  > facts
+  > turn
+  | Turn: Turn 27 (Ben)
+  | Land: Ben played Gloomlake Verge (81)
+  | Add To Stack: Ben cast Three Steps Ahead
+  | Discard: Ben discards Watery Grave (120).
+  | Add To Stack: Ben triggered Seasoned Cryomancer
+  | Discard: Ben discards Swamp (108).
+  | Discard: Ben discards Petrified Hamlet (86).
+  | Combat: Ben assigned Seasoned Cryomancer (96), Illusion Token (169), Illusion Token (154), Illusion Token (166) and Illusion Token (151) to attack Chandra, Torch of Defiance (6).
+== Turn 27 (THEIRS) COMBAT_DECLARE_BLOCKERS | me 8 life, lib 29 | them 7 life, hand 7 | pool 0
+  THEIRS {Gloomlake Verge=1, Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | Seasoned Cryomancer 1/1 [theirs,tapped,[M1M1]] id96 | The Theorist, Jace Beleren loyalty 5 [theirs,[LOYALTY x 5]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,sick] id172
+  MINE {Mountain=3, Mountain(T)=6, Rockface Village(T)=1} | Chandra, Torch of Defiance loyalty 5 [mine,[LOYALTY x 5]] id6 | Hired Claw 1/2 [mine,sick] id15
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+  ATTACKERS: [Seasoned Cryomancer 1/1 [theirs,tapped,[M1M1]] id96 -> Chandra, Torch of Defiance (6), Illusion Token 1/1 [theirs,tapped] id151 -> Chandra, Torch of Defiance (6), Illusion Token 1/1 [theirs,tapped] id154 -> Chandra, Torch of Defiance (6), Illusion Token 1/1 [theirs,tapped] id166 -> Chandra, Torch of Defiance (6), Illusion Token 1/1 [theirs,tapped] id169 -> Chandra, Torch of Defiance (6)]
+? BLOCKS  [choose 0..5]
+    #0 Hired Claw 1/2 [mine,sick] id15 blocks Seasoned Cryomancer 1/1 [theirs,tapped,[M1M1]] id96
+    #1 Hired Claw 1/2 [mine,sick] id15 blocks Illusion Token 1/1 [theirs,tapped] id151
+    #2 Hired Claw 1/2 [mine,sick] id15 blocks Illusion Token 1/1 [theirs,tapped] id154
+    #3 Hired Claw 1/2 [mine,sick] id15 blocks Illusion Token 1/1 [theirs,tapped] id166
+    #4 Hired Claw 1/2 [mine,sick] id15 blocks Illusion Token 1/1 [theirs,tapped] id169
+  > facts
+  FACT If you block nothing you take 0 and go to 8.
+  FACT Your Hired Claw 1/2 id15 blocking Seasoned Cryomancer 1/1 id96: Seasoned Cryomancer dies, saves you 1
+  FACT Your Hired Claw 1/2 id15 blocking Illusion Token 1/1 id151: Illusion Token dies, saves you 1
+  FACT Your Hired Claw 1/2 id15 blocking Illusion Token 1/1 id154: Illusion Token dies, saves you 1
+  FACT Your Hired Claw 1/2 id15 blocking Illusion Token 1/1 id166: Illusion Token dies, saves you 1
+  FACT Your Hired Claw 1/2 id15 blocking Illusion Token 1/1 id169: Illusion Token dies, saves you 1
+  > card Three Steps Ahead
+Three Steps Ahead | {U} | Instant | Spree (Choose one or more additional costs.)\n+ {1}{U} — Counter target spell.\n+ {3} — Create a token that's a copy of target artifact or creature you control.\n+ {2} — Draw two cards, then discard a card.
+  > #0
+  | Zone Change: Seasoned Cryomancer (96) was put into Graveyard from Battlefield.
+  | Add To Stack: Ben activated The Theorist, Jace Beleren
+  | Turn: Turn 28 (Ada)
+  | Add To Stack: Ben triggered The Theorist, Jace Beleren
+== Turn 28 (MINE) MAIN1 | me 8 life, lib 28 | them 7 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge=1, Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | The Theorist, Jace Beleren loyalty 6 [theirs,[LOYALTY x 6]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,sick] id172 | Illusion Token 1/1 [theirs,sick] id183
+  MINE {Mountain=9, Rockface Village=1} | Chandra, Torch of Defiance loyalty 1 [mine,[LOYALTY]] id6 | Hired Claw 1/2 [mine] id15
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: Mountain, 
+    #0 play Mountain  id39
+    #1 activate Rockface Village {{T}, {R}} {R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery. id47
+    #2 activate Chandra, Torch of Defiance {+1} +1: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.    id6
+    #3 activate Chandra, Torch of Defiance {+1} +1: Add {R}{R}. id6
+  > facts
+  FACT Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 7 life.
+  FACT Hired Claw 1/2 id15 attacking: blocked by Seasoned Cryomancer 2/2: Hired Claw dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 7 next turn. You have 8 life.
+  > play Mountain  id39
+  | Land: Ada played Mountain (39)
+== Turn 28 (MINE) MAIN1 | me 8 life, lib 28 | them 7 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge=1, Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | The Theorist, Jace Beleren loyalty 6 [theirs,[LOYALTY x 6]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,sick] id172 | Illusion Token 1/1 [theirs,sick] id183
+  MINE {Mountain=10, Rockface Village=1} | Chandra, Torch of Defiance loyalty 1 [mine,[LOYALTY]] id6 | Hired Claw 1/2 [mine] id15
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+    #0 activate Rockface Village {{T}, {R}} {R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery. id47
+    #1 activate Chandra, Torch of Defiance {+1} +1: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.    id6
+    #2 activate Chandra, Torch of Defiance {+1} +1: Add {R}{R}. id6
+  > facts
+  FACT Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 7 life.
+  FACT Hired Claw 1/2 id15 attacking: blocked by Seasoned Cryomancer 2/2: Hired Claw dies; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 7 next turn. You have 8 life.
+  > activate Rockface Village {{T}, {R}} {R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery. id47
+  HELPFUL
+  | Add To Stack: Ada activated Rockface Village targeting [Hired Claw (15)]
+== Turn 28 (MINE) MAIN1 | me 8 life, lib 28 | them 7 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge=1, Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | The Theorist, Jace Beleren loyalty 6 [theirs,[LOYALTY x 6]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,sick] id172 | Illusion Token 1/1 [theirs,sick] id183
+  MINE {Mountain=9, Mountain(T)=1, Rockface Village(T)=1} | Chandra, Torch of Defiance loyalty 1 [mine,[LOYALTY]] id6 | Hired Claw 2/2 [mine] id15
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+    #0 activate Chandra, Torch of Defiance {+1} +1: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.    id6
+    #1 activate Chandra, Torch of Defiance {+1} +1: Add {R}{R}. id6
+  > facts
+  FACT Attacking with everything deals 2 if nothing blocks, and at least 0 even against their best blocks. They have 7 life.
+  FACT Hired Claw 2/2 id15 attacking: blocked by Seasoned Cryomancer 2/2: both die; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 7 next turn. You have 8 life.
+  > next
+== Turn 28 (MINE) COMBAT_DECLARE_ATTACKERS | me 8 life, lib 28 | them 7 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge=1, Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | The Theorist, Jace Beleren loyalty 6 [theirs,[LOYALTY x 6]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,sick] id172 | Illusion Token 1/1 [theirs,sick] id183
+  MINE {Mountain=9, Mountain(T)=1, Rockface Village(T)=1} | Chandra, Torch of Defiance loyalty 1 [mine,[LOYALTY]] id6 | Hired Claw 2/2 [mine] id15
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+? ATTACK with  [choose 0..2]
+    #0 Hired Claw 2/2 [mine] id15 -> player
+    #1 Hired Claw 2/2 [mine] id15 -> The Theorist, Jace Beleren loyalty 6 [theirs,[LOYALTY x 6]] id112
+  > facts
+  FACT Attacking with everything deals 2 if nothing blocks, and at least 0 even against their best blocks. They have 7 life.
+  FACT Hired Claw 2/2 id15 attacking: blocked by Seasoned Cryomancer 2/2: both die; blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 7 next turn. You have 8 life.
+  > #0
+  HARMFUL
+  BURN 1 0 7
+  | Combat: Ada assigned Hired Claw (15) to attack Ben.
+  | Add To Stack: Ada triggered Hired Claw targeting [Ben]
+  | Add To Stack: Ben activated Restless Reef
+  | Life: Life: Ben 7 > 6
+== Turn 28 (MINE) COMBAT_DECLARE_ATTACKERS | me 8 life, lib 28 | them 6 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge(T)=2, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=3} | Restless Reef 4/4 [theirs] id94 | The Theorist, Jace Beleren loyalty 6 [theirs,[LOYALTY x 6]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,sick] id172 | Illusion Token 1/1 [theirs,sick] id183
+  MINE {Mountain=9, Mountain(T)=1, Rockface Village(T)=1} | Chandra, Torch of Defiance loyalty 1 [mine,[LOYALTY]] id6 | Hired Claw 2/2 [mine,tapped] id15
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+    #0 activate Hired Claw {{1}{R}} {1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn. id15
+  > facts
+  FACT Their creatures on the board can hit back for up to 11 next turn. You have 8 life, so you need to keep blockers or win now.
+  > activate Hired Claw {{1}{R}} {1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn. id15
+  | Add To Stack: Ada activated Hired Claw
+  | Combat: Ben assigned Restless Reef (94) to block Hired Claw (15).
+  | Zone Change: Hired Claw (15) was put into Graveyard from Battlefield.
+== Turn 28 (MINE) MAIN2 | me 8 life, lib 28 | them 6 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge(T)=2, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=3} | Restless Reef 4/4 (dmg 3) [theirs] id94 | The Theorist, Jace Beleren loyalty 6 [theirs,[LOYALTY x 6]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,sick] id172 | Illusion Token 1/1 [theirs,sick] id183
+  MINE {Mountain=7, Mountain(T)=3, Rockface Village(T)=1} | Chandra, Torch of Defiance loyalty 1 [mine,[LOYALTY]] id6
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Hired Claw=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+    #0 activate Chandra, Torch of Defiance {+1} +1: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.    id6
+    #1 activate Chandra, Torch of Defiance {+1} +1: Add {R}{R}. id6
+  > facts
+  > activate Chandra, Torch of Defiance {+1} +1: Add {R}{R}. id6
+  | Add To Stack: Ada activated Chandra, Torch of Defiance
+== Turn 28 (MINE) MAIN2 | me 8 life, lib 28 | them 6 life, hand 8 | pool 2
+  THEIRS {Gloomlake Verge(T)=2, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef(T)=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave(T)=3} | Restless Reef 4/4 (dmg 3) [theirs] id94 | The Theorist, Jace Beleren loyalty 6 [theirs,[LOYALTY x 6]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,sick] id172 | Illusion Token 1/1 [theirs,sick] id183
+  MINE {Mountain=7, Mountain(T)=3, Rockface Village(T)=1} | Chandra, Torch of Defiance loyalty 2 [mine,[LOYALTY x 2]] id6
+  MY GY {Burst Lightning=1, Emberheart Challenger=1, Fanatical Firebrand=1, Hired Claw=1, Mountain=2, Nova Hellkite=3, Plasma Bolt=2, Rockface Village=1, Soulstone Sanctuary=2, Stingcaster Mage=2, Tersa Lightshatter=1, Tomik, Izzet Sparkmage=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=1, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+  > facts
+  > turn
+  | Turn: Turn 29 (Ben)
+  | Combat: Ben assigned Illusion Token (169), Seasoned Cryomancer (172), Illusion Token (166) and Illusion Token (183) to attack Ada.
+Ben assigned Illusion Token (154) and Illusion Token (151) to attack Chandra, Torch of Defiance (6).
+  | Life: Life: Ada 8 > 3
+  | Zone Change: Chandra, Torch of Defiance (6) was put into Graveyard from Battlefield.
+  | Add To Stack: Ben activated The Theorist, Jace Beleren
+  | Add To Stack: Ben cast Soul-Guide Lantern
+  | Add To Stack: Ben triggered Soul-Guide Lantern targeting [Nova Hellkite (42)]
+  | Zone Change: Soul-Guide Lantern (103) was put into Graveyard from Battlefield.
+  | Add To Stack: Ben activated Soul-Guide Lantern
+  | Discard: Ben discards Countersculpt (71).
+  | Turn: Turn 30 (Ada)
+  | Add To Stack: Ben triggered The Theorist, Jace Beleren
+== Turn 30 (MINE) MAIN1 | me 3 life, lib 27 | them 6 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge=2, Island=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh=1, Swamp=1, Watery Grave=3} | The Theorist, Jace Beleren loyalty 7 [theirs,[LOYALTY x 7]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,tapped] id172 | Illusion Token 1/1 [theirs,tapped] id183 | Illusion Token 1/1 [theirs,sick] id194
+  MINE {Mountain=10, Rockface Village=1}
+  MY GY {}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Countersculpt=1, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=2, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: Emberheart Challenger, 
+    #0 cast Emberheart Challenger {{1}{R}}  id10
+  > facts
+  FACT Their creatures on the board can hit back for up to 8 next turn. You have 3 life, so you need to keep blockers or win now.
+  > card Countersculpt
+Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
+  > cast Emberheart Challenger {{1}{R}}  id10
+  | Add To Stack: Ada cast Emberheart Challenger
+== Turn 30 (MINE) MAIN1 | me 3 life, lib 27 | them 6 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge=2, Island=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh=1, Swamp=1, Watery Grave=3} | The Theorist, Jace Beleren loyalty 7 [theirs,[LOYALTY x 7]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,tapped] id172 | Illusion Token 1/1 [theirs,tapped] id183 | Illusion Token 1/1 [theirs,sick] id194
+  MINE {Mountain=8, Mountain(T)=2, Rockface Village=1} | Emberheart Challenger 2/2 [mine] id10
+  MY GY {}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Countersculpt=1, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=2, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+    #0 activate Rockface Village {{T}, {R}} {R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery. id47
+  > facts
+  FACT Attacking with everything deals 2 if nothing blocks, and at least 0 even against their best blocks. They have 6 life.
+  FACT Emberheart Challenger 2/2 id10 attacking: blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 8 next turn. You have 3 life, so you need to keep blockers or win now.
+  > activate Rockface Village {{T}, {R}} {R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery. id47
+  HELPFUL
+  | Add To Stack: Ada activated Rockface Village targeting [Emberheart Challenger (10)]
+  | Add To Stack: Ada triggered Emberheart Challenger
+== Turn 30 (MINE) MAIN1 | me 3 life, lib 26 | them 6 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge=2, Island=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh=1, Swamp=1, Watery Grave=3} | The Theorist, Jace Beleren loyalty 7 [theirs,[LOYALTY x 7]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,tapped] id172 | Illusion Token 1/1 [theirs,tapped] id183 | Illusion Token 1/1 [theirs,sick] id194
+  MINE {Mountain=7, Mountain(T)=3, Rockface Village(T)=1} | Emberheart Challenger 3/2 [mine] id10
+  MY GY {}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Countersculpt=1, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=2, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+    #0 cast Emberheart Challenger {{1}{R}}  id7
+    #1 cast Emberheart Challenger {{1}{R}}  id7
+  > facts
+  FACT Attacking with everything deals 3 if nothing blocks, and at least 0 even against their best blocks. They have 6 life.
+  FACT Emberheart Challenger 3/2 id10 attacking: blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 8 next turn. You have 3 life, so you need to keep blockers or win now.
+  > cast Emberheart Challenger {{1}{R}}  id7
+  | Add To Stack: Ada cast Emberheart Challenger
+== Turn 30 (MINE) MAIN1 | me 3 life, lib 26 | them 6 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge=2, Island=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh=1, Swamp=1, Watery Grave=3} | The Theorist, Jace Beleren loyalty 7 [theirs,[LOYALTY x 7]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,tapped] id172 | Illusion Token 1/1 [theirs,tapped] id183 | Illusion Token 1/1 [theirs,sick] id194
+  MINE {Mountain=5, Mountain(T)=5, Rockface Village(T)=1} | Emberheart Challenger 3/2 [mine] id10 | Emberheart Challenger 2/2 [mine] id7
+  MY GY {}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Countersculpt=1, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=2, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+  > facts
+  FACT Attacking with everything deals 5 if nothing blocks, and at least 2 even against their best blocks. They have 6 life.
+  FACT Emberheart Challenger 3/2 id10 attacking: blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Emberheart Challenger 2/2 id7 attacking: blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 8 next turn. You have 3 life, so you need to keep blockers or win now.
+  > next
+== Turn 30 (MINE) COMBAT_DECLARE_ATTACKERS | me 3 life, lib 26 | them 6 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge=2, Island=1, Petrified Hamlet(T)=1, Restless Reef=2, Shipwreck Marsh=1, Swamp=1, Watery Grave=3} | The Theorist, Jace Beleren loyalty 7 [theirs,[LOYALTY x 7]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,tapped] id172 | Illusion Token 1/1 [theirs,tapped] id183 | Illusion Token 1/1 [theirs,sick] id194
+  MINE {Mountain=5, Mountain(T)=5, Rockface Village(T)=1} | Emberheart Challenger 3/2 [mine] id10 | Emberheart Challenger 2/2 [mine] id7
+  MY GY {}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Countersculpt=1, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=2, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+? ATTACK with  [choose 0..4]
+    #0 Emberheart Challenger 3/2 [mine] id10 -> player
+    #1 Emberheart Challenger 3/2 [mine] id10 -> The Theorist, Jace Beleren loyalty 7 [theirs,[LOYALTY x 7]] id112
+    #2 Emberheart Challenger 2/2 [mine] id7 -> player
+    #3 Emberheart Challenger 2/2 [mine] id7 -> The Theorist, Jace Beleren loyalty 7 [theirs,[LOYALTY x 7]] id112
+  > facts
+  FACT Attacking with everything deals 5 if nothing blocks, and at least 2 even against their best blocks. They have 6 life.
+  FACT Emberheart Challenger 3/2 id10 attacking: blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Emberheart Challenger 2/2 id7 attacking: blocked by Illusion Token 1/1: Illusion Token dies
+  FACT Their creatures on the board can hit back for up to 8 next turn. You have 3 life, so you need to keep blockers or win now.
+  > #0
+  | Combat: Ada assigned Emberheart Challenger (10) to attack Ben.
+  | Add To Stack: Ben activated Restless Reef
+  | Combat: Ben assigned Restless Reef (94) to block Emberheart Challenger (10).
+  | Zone Change: Emberheart Challenger (10) was put into Graveyard from Battlefield.
+== Turn 30 (MINE) MAIN2 | me 3 life, lib 26 | them 6 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge=2, Island(T)=1, Petrified Hamlet(T)=1, Restless Reef=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Watery Grave=2, Watery Grave(T)=1} | Restless Reef 4/4 (dmg 3) [theirs] id94 | The Theorist, Jace Beleren loyalty 7 [theirs,[LOYALTY x 7]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,tapped] id172 | Illusion Token 1/1 [theirs,tapped] id183 | Illusion Token 1/1 [theirs,sick] id194
+  MINE {Mountain=5, Mountain(T)=5, Rockface Village(T)=1} | Emberheart Challenger 2/2 [mine] id7
+  MY GY {Emberheart Challenger=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Countersculpt=1, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=2, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+  > facts
+  > turn
+  | Turn: Turn 31 (Ben)
+  | Land: Ben played Theorist's Sanctum (113)
+  | Add To Stack: Ben activated Restless Reef
+  | Add To Stack: Ben activated Restless Reef
+  | Combat: Ben assigned Illusion Token (194), Illusion Token (166), Illusion Token (151), Illusion Token (183), Illusion Token (169), Illusion Token (154), Seasoned Cryomancer (172), Restless Reef (94) and Restless Reef (95) to attack Ada.
+  | Add To Stack: Ben triggered Restless Reef targeting [Ada]
+  | Add To Stack: Ben triggered Restless Reef targeting [Ada]
+  | Zone Change: Ada milled Mountain (36), Hired Claw (16), Tersa Lightshatter (57) and Chandra, Torch of Defiance (5).
+  | Zone Change: Ada milled Mountain (30), Mountain (25), Lightning Strike (21) and Burst Lightning (2).
+== Turn 31 (THEIRS) COMBAT_DECLARE_BLOCKERS | me 3 life, lib 18 | them 6 life, hand 8 | pool 0
+  THEIRS {Gloomlake Verge=1, Gloomlake Verge(T)=1, Island(T)=1, Petrified Hamlet(T)=1, Shipwreck Marsh(T)=1, Swamp(T)=1, Theorist's Sanctum=1, Watery Grave(T)=3} | Restless Reef 4/4 [theirs,tapped] id94 | The Theorist, Jace Beleren loyalty 7 [theirs,[LOYALTY x 7]] id112 | Illusion Token 1/1 [theirs,tapped] id151 | Illusion Token 1/1 [theirs,tapped] id154 | Restless Reef 4/4 [theirs,tapped] id95 | Illusion Token 1/1 [theirs,tapped] id166 | Illusion Token 1/1 [theirs,tapped] id169 | Seasoned Cryomancer 2/2 [theirs,tapped] id172 | Illusion Token 1/1 [theirs,tapped] id183 | Illusion Token 1/1 [theirs,tapped] id194
+  MINE {Mountain=5, Mountain(T)=5, Rockface Village(T)=1} | Emberheart Challenger 2/2 [mine] id7
+  MY GY {Burst Lightning=1, Chandra, Torch of Defiance=1, Emberheart Challenger=1, Hired Claw=1, Lightning Strike=1, Mountain=3, Tersa Lightshatter=1}
+  THEIR GY {Bitter Triumph=1, Break Under Pressure=2, Consult the Star Charts=3, Countersculpt=1, Demolition Field=1, Petrified Hamlet=1, Requiting Hex=2, Seasoned Cryomancer=1, Shipwreck Marsh=1, Shoot the Sheriff=1, Soul-Guide Lantern=2, Swamp=1, Three Steps Ahead=1, Wan Shi Tong, Librarian=1, Watery Grave=1}
+  MY HAND: 
+  ATTACKERS: [Restless Reef 4/4 [theirs,tapped] id94 -> Ada, Restless Reef 4/4 [theirs,tapped] id95 -> Ada, Seasoned Cryomancer 2/2 [theirs,tapped] id172 -> Ada, Illusion Token 1/1 [theirs,tapped] id151 -> Ada, Illusion Token 1/1 [theirs,tapped] id154 -> Ada, Illusion Token 1/1 [theirs,tapped] id166 -> Ada, Illusion Token 1/1 [theirs,tapped] id169 -> Ada, Illusion Token 1/1 [theirs,tapped] id183 -> Ada, Illusion Token 1/1 [theirs,tapped] id194 -> Ada]
+? BLOCKS  [choose 0..9]
+    #0 Emberheart Challenger 2/2 [mine] id7 blocks Restless Reef 4/4 [theirs,tapped] id94
+    #1 Emberheart Challenger 2/2 [mine] id7 blocks Restless Reef 4/4 [theirs,tapped] id95
+    #2 Emberheart Challenger 2/2 [mine] id7 blocks Seasoned Cryomancer 2/2 [theirs,tapped] id172
+    #3 Emberheart Challenger 2/2 [mine] id7 blocks Illusion Token 1/1 [theirs,tapped] id151
+    #4 Emberheart Challenger 2/2 [mine] id7 blocks Illusion Token 1/1 [theirs,tapped] id154
+    #5 Emberheart Challenger 2/2 [mine] id7 blocks Illusion Token 1/1 [theirs,tapped] id166
+    #6 Emberheart Challenger 2/2 [mine] id7 blocks Illusion Token 1/1 [theirs,tapped] id169
+    #7 Emberheart Challenger 2/2 [mine] id7 blocks Illusion Token 1/1 [theirs,tapped] id183
+    #8 Emberheart Challenger 2/2 [mine] id7 blocks Illusion Token 1/1 [theirs,tapped] id194
+  > facts
+  FACT If you block nothing you take 16 and go to -13. THAT KILLS YOU, so you must block or respond.
+  FACT Your Emberheart Challenger 2/2 id7 blocking Restless Reef 4/4 id94: Emberheart Challenger dies, saves you 4
+  FACT Your Emberheart Challenger 2/2 id7 blocking Restless Reef 4/4 id95: Emberheart Challenger dies, saves you 4
+  FACT Your Emberheart Challenger 2/2 id7 blocking Seasoned Cryomancer 2/2 id172: both die, saves you 2
+  FACT Your Emberheart Challenger 2/2 id7 blocking Illusion Token 1/1 id151: Illusion Token dies, saves you 1
+  FACT Your Emberheart Challenger 2/2 id7 blocking Illusion Token 1/1 id154: Illusion Token dies, saves you 1
+  FACT Your Emberheart Challenger 2/2 id7 blocking Illusion Token 1/1 id166: Illusion Token dies, saves you 1
+  FACT Your Emberheart Challenger 2/2 id7 blocking Illusion Token 1/1 id169: Illusion Token dies, saves you 1
+  FACT Your Emberheart Challenger 2/2 id7 blocking Illusion Token 1/1 id183: Illusion Token dies, saves you 1
+  FACT Your Emberheart Challenger 2/2 id7 blocking Illusion Token 1/1 id194: Illusion Token dies, saves you 1
+  > card Theorist's Sanctum
+Theorist's Sanctum | no cost | Land - Island | ({T}: Add {U}.)\nAs this land enters, you may behold a Jace. If you don't, this land enters tapped. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\n{2}{U}, {T}: Empower Jace 2.
+  > #0
+GAME OVER. Winner: Ben on turn 31 | Ada life -9 | Ben life 6
