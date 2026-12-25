@@ -16,8 +16,9 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
 
     make verify      # the gate: compile, shell syntax, specs, tests. No Java or network needed. Seconds.
     make smoke       # one real AI-vs-AI game. Needs Java 21. About a minute. Exits 0 even if the game is void, so read the output.
-    make java        # recompile the two Java files into runtime/ and sync the patch
-    make runtime FORGE=/path/to/forge    # rebuild runtime.zip. Needed before committing Java changes.
+    make java        # recompile the two Java files into runtime/ and sync the patch. Needs JAVA_HOME at a JDK 21.
+    make runtime     # rebuild runtime.zip, fetching Forge. Needed before committing Java changes.
+    make runtime FORGE=/path/to/forge    # the same, from your own checkout
     python3 app.py   # the browser menu
 
 ## Rules that are easy to break

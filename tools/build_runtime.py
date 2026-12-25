@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Rebuild runtime.zip from source.
 
-  git clone https://github.com/Card-Forge/forge /path/to/forge
-  python3 tools/build_runtime.py /path/to/forge
+  make runtime                          # fetches Forge's source first
+  make runtime FORGE=/path/to/forge     # uses your own checkout
 
 Takes Forge at the commit below, applies src/forge-changes.patch, compiles it with the
 stubs in stubs/ and src/Duel.java, adds the card data and the jars, and packs the result.
-Needs git and a JDK 21 (javac). The jars come from runtime/lib, or from --lib FOLDER."""
+Needs git and a JDK 21 (javac). The jars come from build/lib, where ./gradlew libs puts
+them, or from --lib FOLDER."""
 
 import argparse, io, os, shutil, subprocess, sys, tarfile, tempfile, zipfile
 
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, H)
 COMMIT = '49801847bf95ebd80bab5fb749c935770ac73bbe'
 MODULES = ['forge-core', 'forge-game', 'forge-ai']
 DATA = ['ai', 'blockdata', 'cardsfolder', 'editions', 'setlookup', 'tokenscripts']
@@ -20,7 +20,13 @@ FILES = [
     'lists/TypeLists.txt',
     'lists/NonStackingKWList.txt',
 ]  # the other lists are image and deck links that this project does not use
-JARS = ['commons-lang3.jar', 'commons-math3.jar', 'commons-text.jar', 'guava.jar']
+JARS = [
+    'commons-lang3.jar',
+    'commons-math3.jar',
+    'commons-text.jar',
+    'failureaccess.jar',
+    'guava.jar',
+]
 REPLACED = 'forge-core/src/main/java/forge/util/RSSReader.java'  # stubs/ has a version that never goes online
 
 
@@ -73,15 +79,13 @@ def main():
     )
     p.add_argument('forge', help='a git checkout of Forge that has the commit')
     p.add_argument('--commit', default=COMMIT)
-    p.add_argument('--lib', help='folder with the four jars')
+    p.add_argument('--lib', default=os.path.join(H, 'build', 'lib'), help='folder with the jars')
     p.add_argument('--out', default=os.path.join(H, 'runtime.zip'))
     a = p.parse_args()
-    if a.lib:
-        lib = a.lib
-    else:
-        import runtime
-
-        lib = os.path.join(runtime.ready(), 'lib')
+    lib = a.lib
+    for j in JARS:
+        if not os.path.isfile(os.path.join(lib, j)):
+            sys.exit(f'No {j} in {lib}. Run ./gradlew libs first.')
     with tempfile.TemporaryDirectory() as w:
         src, new = os.path.join(w, 'src'), os.path.join(w, 'new')
         app = os.path.join(new, 'app')

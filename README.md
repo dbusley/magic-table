@@ -51,11 +51,12 @@ The first run unpacks the card data into `runtime/`, which takes up to a minute.
 
 ### IntelliJ IDEA
 
-Only needed to change the code. Run the check above first, so that `runtime/` exists.
+Only needed to change the code.
 
-1. Use IntelliJ IDEA 2023.2 or newer. Older versions do not support Java 21.
-2. Open the folder.
+1. Use a recent IntelliJ IDEA with its Gradle plugin.
+2. Open the folder. It loads the Gradle project.
 3. In File, Project Structure, SDKs, add your Java 21 and name it `21`. On a Mac with Homebrew its home is `/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`, or the same under `/usr/local` on Intel. If an SDK named `21` already exists, check that it really points to Java 21.
+4. Build once. This unpacks `runtime/` if it is missing. A build here does not change what a game runs. `make java` does.
 
 ## Running it
 
@@ -153,7 +154,13 @@ Changes start from a spec. `INTENT.md` says what the project is for, `docs/ARCHI
     make smoke     # one real game between two AI pilots
     make java      # after editing the Java source
 
-To rebuild `runtime.zip` from Forge's source, see `THIRD-PARTY.md`.
+`make java` uses Gradle, which comes with the repository. Set `JAVA_HOME` to a JDK 21 first, because Gradle may not find it by itself. With Homebrew:
+
+    export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
+
+The first build needs a network. Do not build during a game or a benchmark.
+
+To rebuild `runtime.zip` from Forge's source, run `make runtime`. See `THIRD-PARTY.md`.
 
 ## Credits and licence
 

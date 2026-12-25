@@ -1,7 +1,6 @@
 # make verify defines done. Cheapest checks first, and it stops at the first failure.
 PY ?= python3
 JAVA ?= java
-JAVAC ?= javac
 SOURCES = app.py play.py viewer.py runtime.py bench.py table.py seat.py tools/build_runtime.py tools/speccheck.py tools/sync_patch.py
 
 .PHONY: verify compile shell spec test smoke java runtime
@@ -25,11 +24,11 @@ smoke:
 	JAVA="$(JAVA)" $(PY) play.py decks/red.txt decks/auras.txt --ada ai --ben ai --no-view
 
 java:
-	@$(PY) -c "import runtime; runtime.ready()"
-	$(JAVAC) --release 21 -nowarn -d runtime/app -cp "runtime/app:runtime/lib/*" src/forge/ai/ClaudeController.java src/Duel.java
+	./gradlew installClasses
 	$(PY) tools/sync_patch.py
-	@echo "Before committing, rebuild the archive: make runtime FORGE=/path/to/forge"
+	@echo "Before committing, rebuild the archive: make runtime"
 
+# With FORGE=/path/to/forge that checkout is used, and nothing is fetched.
 runtime:
-	@test -n "$(FORGE)" || { echo "usage: make runtime FORGE=/path/to/forge"; exit 2; }
-	$(PY) tools/build_runtime.py "$(FORGE)"
+	./gradlew libs $(if $(FORGE),,fetchForge)
+	$(PY) tools/build_runtime.py "$(or $(FORGE),build/forge)"

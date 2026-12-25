@@ -1316,15 +1316,6 @@ index 45e3480b..90f3fcd3 100644
                  for (final CostPart part : cost.getCostParts()) {
                      if (part instanceof CostRemoveCounter) {
                          if (part.convertAmount() != null && part.convertAmount() == sa.getHostCard().getCurrentLoyalty()) {
-@@ -982,7 +982,7 @@ public class ComputerUtilCost {
-             }
-         }
- 
--        int x = ObjectUtils.getIfNull(val, 0);
-+        int x = (val == null ? 0 : val);
-         root.setXManaCostPaid(x);
-         return x;
-     }
 diff --git a/forge-ai/src/main/java/forge/ai/PlayerControllerAi.java b/forge-ai/src/main/java/forge/ai/PlayerControllerAi.java
 index b74e748f..ea1619d1 100644
 --- a/forge-ai/src/main/java/forge/ai/PlayerControllerAi.java

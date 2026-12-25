@@ -24,3 +24,14 @@ __pycache__/
 .idea/AugmentWebviewStateStore.xml
 .idea/copilot*
 .claude/settings.local.json
+# Gradle, and what IntelliJ writes when it imports from it
+/.gradle/
+/build/
+*.iml
+.idea/modules.xml
+.idea/modules/
+.idea/libraries/
+.idea/libraries-with-intellij-classes.xml
+.idea/compiler.xml
+.idea/jarRepositories.xml
+.idea/uiDesigner.xml

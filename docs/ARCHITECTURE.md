@@ -31,7 +31,8 @@ flowchart LR
 | `src/Duel.java` | Loads the card data, seats two players, serves the socket, answers `spectate`, writes the results. |
 | `src/forge/ai/ClaudeController.java` | A Forge player whose decisions come from its seat's channel. Anything it does not handle falls back to Forge's AI. |
 | `src/forge-changes.patch` | Every change to Forge, including the controller, against one pinned commit. |
-| `tools/build_runtime.py` | Rebuilds `runtime.zip` from a Forge checkout. |
+| `tools/build_runtime.py` | Rebuilds `runtime.zip` from Forge's source. |
+| `build.gradle.kts` | Compiles our Java, gets the jars from Maven Central and fetches Forge's source. Only for people who change the Java (ADR 0004). |
 
 ## One game
 

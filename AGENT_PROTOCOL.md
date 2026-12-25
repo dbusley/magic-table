@@ -7,7 +7,7 @@ Rules for any coding agent working in this repository. They are short on purpose
 3. **Stay inside the spec.** Change only the files it lists in `produces` and `touches`, plus tests. If something else has to change, stop and follow rule 8.
 4. **Build the interfaces as written.** Do not rename, add public names, or change types.
 5. **Every acceptance criterion gets a check.** Put the test's name in the spec's `Check:` line. Use `manual:` only when a test is not possible, and say what to do by hand.
-6. **Add no dependencies.** Python standard library and the four jars already in `runtime.zip`. Nothing else.
+6. **Add no dependencies.** Python uses the standard library only. Java uses the jars listed in `build.gradle.kts`, at those versions. Adding or upgrading one needs an approved spec. Gradle only builds the Java: playing and `make verify` must work without it.
 7. **`make verify` defines done.** Run it until it passes, at most five full attempts. Do not weaken a test or a check to get there.
 8. **When blocked, stop.** If the spec is unclear, contradicts itself or the code, or you are out of attempts, do not guess. Write `specs/blocked/SPEC-ID.md` with the exact sentence that is the problem, the ways it could be read, what you need to continue, and what you have already changed. Then tell the owner.
 9. **Report honestly.** Say what you tested with a real model, what with a stand-in, and what not at all. Never present a stand-in's win rate as a result.
