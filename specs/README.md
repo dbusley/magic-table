@@ -53,8 +53,12 @@ Each spec's status is in its frontmatter.
 | [002-java-package](002-java-package.md) |
 | [003-gradle-build](003-gradle-build.md) |
 | [004-hand-leak](004-hand-leak.md) |
+| [005-you-and-opponent](005-you-and-opponent.md) |
+| [006-no-wasted-turn](006-no-wasted-turn.md) |
 
 Build 004 first, then 003, then 002. Only 002 rebuilds `runtime.zip`, once for all three. Do not push `main` between the first merge and the last: until then the source and the archive do not match.
+
+Build and measure 005 first, then 006, so each gets its own before and after.
 
 ## What has been measured
 
