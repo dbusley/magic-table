@@ -27,6 +27,8 @@ touches:
 
 # Spec 026: Find wins that need more than one spell
 
+**Proposed to be dropped. Do not build this.** The owner agreed on 2026-12-25 that it will not be built, and only the owner drops a spec, so it stays a draft until then. The reason is the count in section 1: in 238 saved games with help the pilot never missed a win that needs two or more spells or abilities, and in 188 plain games it missed one, in a game that it won anyway. That does not pay for the code and another 30 MB `runtime.zip`. What the count did turn up goes into a smaller spec: Fanatical Firebrand counted twice, and the attack trigger of Hired Claw. Visible cards that make a "certain" win wrong are backlog item 31.
+
 ## 1. Purpose
 
 With help on, the pilot takes a win from the attack alone, or from one burn spell or damage ability plus the attack. This spec looks for a win this turn from any combination of them. It is backlog item 4 and serves `INTENT.md`: the engine does the arithmetic.
@@ -45,7 +47,7 @@ With help on, the pilot takes a win from the attack alone, or from one burn spel
 
 **Those 2 are a bug in today's help.** The table counts Fanatical Firebrand twice: 1 damage for its sacrifice, and 1 more as an attacker. In `games/20261224-220039-17-59710`, turn 14, and `games/20261225-054719-1-60519`, turn 18, it said "THAT WINS THE GAME", made the pilot sacrifice it, and the opponent was left with 1 life. The pilot won both games later. This spec fixes that too.
 
-**Damage that is not counted matters more.** Prowess, Tomik, Izzet Sparkmage and the attack trigger of Hired Claw would have given 11 more turns with a missed win, in 10 games, 4 of them lost. Hired Claw's trigger alone gives 9 of the 11, in 8 games, 3 of them lost. That is not in this spec. See the first open question.
+**Damage that is not counted matters more.** Prowess, Tomik, Izzet Sparkmage and the attack trigger of Hired Claw would have given 11 more turns with a missed win, in 10 games, 4 of them lost. Hired Claw's trigger alone gives 9 of the 11, in 8 games, 3 of them lost. That is not in this spec, but in the smaller one.
 
 ## 2. Non-goals
 
@@ -132,7 +134,7 @@ If several combinations win, the table takes the one with the fewest steps, then
 
 The line keeps "unless they have a trick". The pilot cannot see a counterspell, removal for an attacker, a surprise blocker, life gain or damage prevention in the opponent's hand. The win is taken anyway: help does not guess.
 
-Some things on the table are visible and still not counted, as today: a blocker with lifelink, a creature that can block two attackers, and permanents that prevent damage, gain life, punish spells or limit how many can be cast. With those on the table a win can be wrong. See the open questions.
+Some things on the table are visible and still not counted, as today: a blocker with lifelink, a creature that can block two attackers, and permanents that prevent damage, gain life, punish spells or limit how many can be cast. With those on the table a win can be wrong. That is backlog item 31.
 
 ### Finishing it
 
@@ -225,7 +227,4 @@ One transcript is added, `two-burns.txt`, written by hand with invented cards li
 
 ## 7. Open questions
 
-1. **Build this at all?** The count found 0 missed wins in 238 games with help. Suggestion: no. Drop this spec, and write a smaller one that fixes the Firebrand counted twice and adds Hired Claw's attack trigger to the sure attack. That trigger alone would have shown a win on 9 missed turns, in 8 games, 3 of them lost.
-2. **If it is built, fix the Firebrand first on its own?** It is a false "guaranteed win" in today's help, so it can be a bug fix with a test that fails first, without this spec. Suggestion: yes. Spec 016 is built, so it can have a Java test. Do it together with backlog item 30, so that `runtime.zip` is rebuilt once for both.
-3. **Visible cards that make a win wrong**, such as a blocker with lifelink. You asked for blockers as they are counted today, so this draft leaves it and says so. But then "certain" is not quite true with such a card on the table. Suggestion: leave it here and add a backlog item, because it is just as wrong for one spell or the attack alone. No deck in `decks/` that the pilot has met in a benchmark has such a blocker.
-4. **Spec 016 as a dependency.** You named only 013. Suggestion: keep 016 as well, because the mana and color rules need its Java tests. It is already implemented, so it holds nothing up.
+None
