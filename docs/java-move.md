@@ -14,6 +14,7 @@ First what a person needs to play in the browser, then the pilots.
 | **B. Java tests** | JUnit, `make verify` runs it, the spec checker knows Java tests. The first tests set up boards and check the combat math. | Pays debt 2 | Boards worked out by hand match `facts` |
 | **C. Viewer app** | The Spring app shows finished games from `games/` | Replays open without Python | Same answers as `viewer.py`, same refusals |
 | **D. Start a game** | Unpacks `runtime.zip`, starts the game's process, records it, shows it live. Forge's AI in both seats. | A full game with only Java | Python's viewer can open the replay, and the other way round |
+| **Q. Deck builder** | Backlog item 21, first version. Paste a deck in Arena's format, check it against the format's rules, edit it, save it, start a game with it, and copy it back out. | You can try your own deck without editing a file | A deck pasted from Arena is checked, saved and played, and the copied text gives the same deck when pasted again |
 | **M. Send objects too** | The game's process sends a `SeatView` next to the text: the public board, the seat's own hand, the question and the legal choices | The browser seat has something to read, and boards are saved in both forms | In random games (`--fuzz`), text written from the `SeatView` equals the printed text. Changing the cards in the opponent's hand changes nothing. |
 | **O. Browser seat** | A person plays one seat in the browser. Forge's AI has the other. Backlog items 8 and 12, and debt 9. Plan item 20, friends over a private network, together with this step. | You can play your own deck with only Java | A person finishes a game, and a test shows that the opponent's hand never reaches the browser |
 | **P. A model to play against** (optional) | The app starts Python's `Seat` for the other seat, over the text channel that is still there | You can play against a local model before the pilots are ported | A person finishes a game against a model |
@@ -41,6 +42,12 @@ B can be built at any time. Several steps are close to the limit of 300 lines. S
 - **It cannot run without `runtime.zip` changes.** M changes the Java, so the archive has to be rebuilt, at about 30 MB of git history each time. Finish M and whatever O needs from the game's process before rebuilding.
 
 **Is P cheap?** Yes, as long as the text channel stays, and it does until N. Python's `Seat` needs only a port, a key, a name and a model, so P is one small script that gets the key on stdin. It needs Python, so the menu offers it only where Python is found. A person playing does not see the model's reasons until the game ends, so P has to pass them back for the replay.
+
+## The deck builder
+
+- **Forge checks the deck, outside the app.** The app never has Forge on its classpath, so a separate Java process reads the card data and answers.
+- **The format lists are not in `runtime.zip` yet.** It has Forge's code for formats but not the files in `forge-gui/res/formats` that say which sets are legal and which cards are banned. `tools/build_runtime.py` has to include them, and the archive has to be rebuilt. The spec for Q decides whether to rebuild for this alone or to share the rebuild with M.
+- **Card search and swaps from item 19 come later**, each with its own spec.
 
 ## Proving it is the same
 
