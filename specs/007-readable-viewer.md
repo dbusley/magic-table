@@ -66,6 +66,7 @@ New ids in the page: `#acts` (the list, replaces `#feed`), `#phases` (the strip)
 - Each pilot with a reason has a bubble beside its avatar. It shows the reason, cut to two lines with an ellipsis.
 - **Which reason.** An entry belongs to the last frame taken before it, which is the board the pilot was looking at. At frame `at`, the bubble shows the pilot's newest entry that belongs to frame `at` or earlier, in the same turn as frame `at`. If there is none, there is no bubble. So it clears when the turn passes, whoever's turn it was.
 - This matters in replays. Now, an entry shows only once a later frame reaches its time, and by then the turn has often passed.
+- **Live games hold it a little longer.** A pilot's last choice often ends its turn, so in the saved games 35% of reasons would be gone within half a second. While the page follows a live game, a bubble stays for at least 4 seconds after it first shows, or until that pilot's next reason if that comes sooner. If the turn has passed by then, it clears. A reason that arrives in the same update as the next turn is still shown, for the same time. Reasons that were already there when the page opened are not held. Pausing, stepping or dragging ends the hold. Replays have no hold: they clear exactly with the turn. The hold is kept outside the pure block, so `thought` does not know about it.
 - An empty reason, or `you`, which is what a person's own move records, counts as no reason.
 - Forge's AI writes no feed entries, so it never has a bubble. No placeholder is shown.
 - The bubble must not push the board around when it is opened. The full text opens in `#tip`.
@@ -99,7 +100,7 @@ It replaces "What the pilots are thinking" and is called "What happened". Lines 
 
 ### 4.3 Labels
 
-One label for now, `hit own side`, on a spell, ability or trigger. It appears when all of these are true:
+One label for now, `hit own side`, on a spell, ability or trigger. It is the common blunder, and the log proves it. Others, such as destroying your own card or losing a second copy of a legendary card, are not part of this spec. It appears when all of these are true:
 
 - The line has a target, and that target is the acting player, or a card it controlled in the latest frame that shows the card on the battlefield.
 - A later `Damage:` line, before that player's next line for the same source, has that source dealing damage to that target.
@@ -133,7 +134,7 @@ A row between the two players, above the stack: Draw, Main 1, Attack, Block, Dam
 
 ### 4.6 Rules for all of it
 
-- **In time with the board.** Bubble, list, log and strip are all drawn for frame `at`, whether playing, stepping, dragging or live. Going back takes lines and labels away again.
+- **In time with the board.** Bubble, list, log and strip are all drawn for frame `at`, whether playing, stepping, dragging or live. The one exception is the live hold in 4.1. Going back takes lines and labels away again.
 - **Opening a reason.** Hover or focus shows the full text in `#tip`, next to the bubble or line. Click, Enter or Space keeps it open until the next click or Escape. The text is linked with `aria-describedby`.
 - **Redrawing keeps your place.** The live page redraws often. Existing nodes are reused, by `key` in the list, so focus, an open reason and the scroll position survive. If the open item is gone, `#tip` closes.
 - **Keyboard.** Everything clickable is a `<button>` or `<summary>` with the page's focus outline. The Left, Right and Space shortcuts work as now.
@@ -152,7 +153,7 @@ Expect about 200 to 250 lines. If it passes 300, stop and follow rule 8.
 
 ## 5. Acceptance criteria
 
-Tests go in a new file, `tests/test_viewer.py`. `Page` runs the pure block with Node, see open question 2. Its inputs are small frames and feeds written in the test.
+Tests go in a new file, `tests/test_viewer.py`. `Page` runs the pure block with `node`. Its inputs are small frames and feeds written in the test. Where Node is not installed, the `Page` tests are skipped with a message that says so, and those criteria are checked by hand. Playing and `make verify` still do not need Node. `Source` needs only Python.
 
 - **AC-1** A reason given between frames 3 and 4 shows at frame 3, also when frame 4 is a new turn, and is gone at frame 4.
   Check: tests/test_viewer.py::Page.test_thought_clears_with_the_turn
@@ -195,6 +196,8 @@ Tests go in a new file, `tests/test_viewer.py`. `Page` runs the pure block with 
   Check: manual: try 860, 600 and 360 px wide. Turn on Reduce motion and step through a turn: nothing slides or fades. In greyscale, the current phase and the label are still clear.
 - **AC-19** A person sees no trace of the opponent's reasoning.
   Check: manual: start a game with `--ada me --ben local` and play three turns. Ben has no bubble, and none of Ben's lines has a "why" mark.
+- **AC-20** In a live game a reason can be read after the turn passes. In a replay it clears with the turn.
+  Check: manual: watch a live game between two models. When a pilot's last choice ends its turn, its bubble stays about 4 seconds, or until its next reason. Pause during a hold: the bubble clears if the turn has passed. Then step through the finished game: each bubble is gone at the first step of the next turn.
 
 ## 6. Context files
 
@@ -215,6 +218,4 @@ A few real entries, for tests:
 
 ## 7. Open questions
 
-1. **In a live game, may the bubble stay a little after the turn passes?** As written, it clears at once. In the saved games 308 of 888 reasons (35%) would be gone within half a second, and 430 (48%) within two, because a pilot's last choice often ends its turn. Suggestion: live only, keep it for at least 4 seconds or until that pilot's next reason. Replays clear exactly with the turn.
-2. **May the tests use Node when it is installed?** The rules in this spec are JavaScript, and the repository can only test Python. Suggestion: yes. `Page` tests run with `node` and are skipped, with a message, where it is missing. Playing and `make verify` still do not need it. The cost is that a computer without Node does not check these rules. Without Node, those criteria become manual.
-3. **Is `hit own side` enough to start with?** Suggestion: yes. It is the common blunder, and the log proves it. Two others could follow: destroying your own card, and losing a second copy of a legendary card. Neither has been tried on the saved games.
+None
