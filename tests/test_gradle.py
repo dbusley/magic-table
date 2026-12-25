@@ -13,12 +13,29 @@ JARS = {
     'org.apache.commons:commons-text:1.11.0',
     'org.apache.commons:commons-math3:3.6.1',
 }
+TEST_LINES = [
+    'testImplementation(files("build/engine/app"))',
+    'testImplementation(platform("org.junit:junit-bom:6.1.3"))',
+    'testImplementation("org.junit.jupiter:junit-jupiter")',
+    'testRuntimeOnly("org.junit.platform:junit-platform-launcher")',
+]
 COORDINATES = r'\b((?:com|org|io|net)\.[\w.]+:[\w.-]+:\d[\w.-]*)'
 
 
 def read(*path):
     with open(os.path.join(ROOT, *path), encoding='utf-8') as f:
         return f.read()
+
+
+def shipped():
+    """The coordinates of the jars that go into the archive."""
+    return re.findall(r'(?m)^ +implementation\("' + COORDINATES[2:], read('build.gradle.kts'))
+
+
+def blocks(gradle):
+    """The top-level statements of the build file, without comments."""
+    text = re.sub(r'(?m)^\s*//.*\n', '', gradle)
+    return re.findall(r'(?m)^(?![\s})])(?:.*\{\n(?:(?:[ \t].*)?\n)*\}.*|.*)$', text)
 
 
 def dry_run(*args):
@@ -32,12 +49,19 @@ def dry_run(*args):
 class Build(unittest.TestCase):
     def test_jars_are_pinned_and_listed(self):
         gradle = read('build.gradle.kts')
-        self.assertEqual(set(re.findall(COORDINATES, gradle)), JARS)
+        self.assertEqual(sorted(shipped()), sorted(JARS))
+        self.assertEqual(set(re.findall(COORDINATES, gradle)), JARS | {'org.junit:junit-bom:6.1.3'})
         self.assertEqual(gradle.count('isTransitive = false'), len(JARS))
+        tests = re.findall(r'(?m)^ +(test[A-Z]\w*\(.*)$', gradle)
+        self.assertEqual(tests, TEST_LINES)
+        libs = [b for b in blocks(gradle) if 'tasks.register<Sync>("libs")' in b]
+        self.assertEqual(len(libs), 1)
+        self.assertIn('from(configurations.runtimeClasspath)\n', libs[0])
+        self.assertNotRegex(libs[0], r'(?i)test|junit')
         self.assertEqual(set(re.findall(COORDINATES, read('THIRD-PARTY.md'))), JARS)
 
     def test_archive_takes_the_same_jars(self):
-        names = [x.split(':')[1] + '.jar' for x in re.findall(COORDINATES, read('build.gradle.kts'))]
+        names = [x.split(':')[1] + '.jar' for x in shipped()]
         self.assertEqual(sorted(build_runtime.JARS), sorted(names))
 
     def test_wrapper_is_pinned(self):
@@ -48,7 +72,36 @@ class Build(unittest.TestCase):
             p.split('\n'),
         )
 
+    def test_tests_leave_runtime_alone(self):
+        found = blocks(read('build.gradle.kts'))
+
+        def block(start):
+            got = [b for b in found if b.startswith(start)]
+            self.assertEqual(len(got), 1, start)
+            return got[0]
+
+        unpack = block('val unpackRuntime')
+        install = block('tasks.register<Copy>("installClasses")')
+        compiled = block('tasks.compileJava')
+        self.assertIn('dependsOn(unpackEngine)', compiled)
+        self.assertNotIn('unpackRuntime', compiled)
+        self.assertIn('dependsOn(unpackRuntime)', install)
+        named = [b for b in found if re.search(r'\bunpackRuntime\b', b)]
+        self.assertEqual(named, [unpack, install])
+
+        folder = r'runtime\.ready|"runtime["/]'
+        uses = [b for b in found if re.search(folder, b) and not b.startswith('idea ')]
+        self.assertEqual(uses, [unpack, install])
+
+        engine = block('val unpackEngine')
+        self.assertEqual(
+            sorted(set(re.findall(r'\bruntime\b(?:\.\w+)?', engine))),
+            ['runtime', 'runtime.unpack', 'runtime.zip'],
+        )
+        self.assertNotRegex(engine, folder)
+
     def test_players_do_not_need_gradle(self):
+        self.assertIn('tools/java_tests.py', dry_run('verify'))
         self.assertNotRegex(dry_run('verify'), r'(?i)gradle|\bjavac?\b')
         for f in ('app.py', 'play.py', 'viewer.py', 'runtime.py', 'table.py', 'seat.py'):
             self.assertNotIn('gradle', read(f).lower(), f)

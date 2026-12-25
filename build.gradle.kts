@@ -1,7 +1,10 @@
-// Compiles our two classes against the engine in runtime/. Players never need this.
+// Compiles and tests our two classes against the engine in runtime.zip. Players never need this.
 
 import java.io.ByteArrayOutputStream
+import java.time.Duration
 import javax.inject.Inject
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
 
 plugins {
     java
@@ -17,28 +20,67 @@ dependencies {
     implementation("org.apache.commons:commons-text:1.11.0") { isTransitive = false }
     implementation("org.apache.commons:commons-math3:3.6.1") { isTransitive = false }
     // Forge's classes. Our own old copies are in there too, and the sources win over them.
-    compileOnly(files("runtime/app"))
+    compileOnly(files("build/engine/app"))
+    // Our sources come first on the tests' classpath, so the old copies are not what is tested.
+    testImplementation(files("build/engine/app"))
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 
 idea { module { excludeDirs.addAll(files("runtime", "games")) } }
 
-// runtime.py does the unpacking, so its checks and its stamp apply here too.
+// runtime.py does the unpacking, so its checks and its stamp apply here too. The build and the
+// tests have their own copy, so a running game is left alone.
+val engine = layout.buildDirectory.dir("engine")
+
+val unpackEngine = tasks.register<Exec>("unpackEngine") {
+    commandLine(
+        "python3",
+        "-c",
+        "import os, runtime; os.makedirs('build', exist_ok=True); " +
+            "runtime.unpack('runtime.zip', 'build/engine')",
+    )
+    workingDir = layout.projectDirectory.asFile
+}
+
 val unpackRuntime = tasks.register<Exec>("unpackRuntime") {
     commandLine("python3", "-c", "import runtime; runtime.ready()")
     workingDir = layout.projectDirectory.asFile
 }
 
 tasks.compileJava {
-    dependsOn(unpackRuntime)
+    dependsOn(unpackEngine)
     options.release = 21
     options.encoding = "UTF-8"
     options.isWarnings = false
 }
 
+tasks.compileTestJava {
+    options.release = 21
+    options.encoding = "UTF-8"
+}
+
+tasks.test {
+    dependsOn(unpackEngine)
+    useJUnitPlatform()
+    maxHeapSize = "1g"
+    timeout = Duration.ofSeconds(60)
+    inputs.file("runtime.zip")
+    // Duel reads these when it is loaded.
+    systemProperty("res", engine.get().dir("res").asFile.path)
+    systemProperty("empty", engine.get().dir("empty").asFile.path)
+    testLogging.quiet {
+        events(TestLogEvent.FAILED)
+        exceptionFormat = TestExceptionFormat.FULL
+    }
+}
+
 tasks.register<Copy>("installClasses") {
     description = "Copies our compiled classes over runtime/app."
+    dependsOn(unpackRuntime)
     from(tasks.compileJava.flatMap { it.destinationDirectory })
     into("runtime/app")
     doNotTrackState("runtime/app belongs to runtime.py")

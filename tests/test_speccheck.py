@@ -54,6 +54,7 @@ class Checker(unittest.TestCase):
             }
             files.update(more)
             for f, x in files.items():
+                os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True)
                 with open(os.path.join(d, f), 'w', encoding='utf-8') as h:
                     h.write(x)
             return speccheck.check(d)[0]
@@ -146,6 +147,47 @@ class Checker(unittest.TestCase):
         )
         draft = needs.replace('status: implemented', 'status: draft')
         self.assertEqual(self.run_on(draft, more=more), [])
+
+
+    def test_java_checks(self):
+        def found(java, path='src/test/java/p/CombatTest.java', method='adds'):
+            text = GOOD.replace('tests/test_x.py::T.test_ok', f'{path}::{method}')
+            bad = self.run_on(text, more={} if java is None else {path: java})
+            wrong = f'001-thing: AC-1: no such test: {path}::{method}'
+            self.assertIn(bad, ([], [wrong]))
+            return not bad
+
+        test = 'class CombatTest {\n  @Test\n  void adds() {}\n}\n'
+        self.assertTrue(found(test))
+        self.assertTrue(found(test, path='app/src/test/java/p/CombatTest.java'))
+        others = (
+            '@Test\n  @Timeout(value = 20, unit = TimeUnit.SECONDS)\n'
+            '  public void adds() throws Exception {',
+            '@DisplayName("a) {b;") @org.junit.jupiter.api.Test void adds() throws a.B, C {',
+            '@SuppressWarnings({"x", "y"})\n  @Test // why\n  void adds()\n  {',
+        )
+        for head in others:
+            with self.subTest(head=head):
+                self.assertTrue(found('class CombatTest {\n  ' + head + '}\n}\n'))
+
+        self.assertFalse(found(None))
+        self.assertFalse(found(test, method='subtracts'))
+        self.assertFalse(found(test, method='add'))
+        self.assertFalse(found(test, path='src/main/java/p/CombatTest.java'))
+        for java in (
+            'class CombatTest {\n  void adds() {}\n}\n',
+            'class CombatTest {\n  @Test void other() {}\n  void adds() {}\n}\n',
+            'class CombatTest {\n  @TestFactory void adds() {}\n}\n',
+            'class CombatTest {\n  // @Test void adds() {}\n}\n',
+            'class CombatTest {\n  /* \n  @Test void adds() {}\n  */\n}\n',
+            'class CombatTest {\n  String s = "@Test void adds() {}";\n}\n',
+            'class CombatTest {\n  String s = """\n  @Test void adds() {}\n  """;\n}\n',
+            '@Disabled\n' + test,
+            test.replace('}\n}\n', '}\n  @Test @Disabled("later") void other() {}\n}\n'),
+        ):
+            with self.subTest(java=java):
+                self.assertFalse(found(java))
+        self.assertTrue(found('// @Disabled\nclass X { String s = "@Disabled"; }\n' + test))
 
 
 class Patch(unittest.TestCase):
