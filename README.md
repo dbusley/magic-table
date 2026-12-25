@@ -53,7 +53,7 @@ The first run unpacks the card data into `runtime/`, which takes up to a minute.
 
 Only needed to change the code.
 
-1. Use a recent IntelliJ IDEA with its Gradle plugin.
+1. This was tested with IntelliJ IDEA 2026.3. Older versions may fail to sync with Gradle 9.
 2. Open the folder. It loads the Gradle project.
 3. In File, Project Structure, SDKs, add your Java 21 and name it `21`. On a Mac with Homebrew its home is `/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`, or the same under `/usr/local` on Intel. If an SDK named `21` already exists, check that it really points to Java 21.
 4. Build once. This unpacks `runtime/` if it is missing. A build here does not change what a game runs. `make java` does.

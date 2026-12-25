@@ -75,3 +75,4 @@ Not specs yet. In the order that seems most useful.
 8. **Play a seat in the browser.** Today a person needs the command line.
 9. **What voting is worth.** Compare 1 vote with several, with help on in both arms. `--compare` only measures help.
 10. **Reveals that come with a choice.** When a choice brings its own `DelayedReveal`, other than a discard, the seat is not shown those cards, so it knows less than it should. Found by reading the code, not reproduced.
+11. **Image keys are never set up.** `Duel` never calls `ImageKeys.initializeDirs`, so Forge's AI search can crash with a `NullPointerException` and fall back to simpler play. Seen in a red vs reanimator game.

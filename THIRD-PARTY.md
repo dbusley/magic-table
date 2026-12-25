@@ -16,7 +16,7 @@ This repository is licensed under GPL-3.0 (see `LICENSE`), because it contains a
 
 The jars are the ones on Maven Central, unmodified.
 
-The licence texts and notices are in `licenses/`, both here and inside `runtime.zip`. Guava's public suffix table is generated from the Public Suffix List (https://publicsuffix.org), which is under MPL-2.0 (https://www.mozilla.org/MPL/2.0/).
+The licence texts and notices are in `licenses/`, both here and inside `runtime.zip`. `Apache-2.0.txt` is the licence in the Guava, commons-lang3 and commons-text jars. Guava's jar has no notice, and the failureaccess jar has neither file. commons-math3 has its own licence and notice. Guava's public suffix table is generated from the Public Suffix List (https://publicsuffix.org), which is under MPL-2.0 (https://www.mozilla.org/MPL/2.0/).
 
 ## The stubs
 
