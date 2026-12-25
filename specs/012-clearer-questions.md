@@ -34,6 +34,30 @@ What the replies of 009 showed, and what each change is for:
 
 **This spec replaces 009.** The naming code and its tests go. The result of 009 is kept in its file.
 
+### Result
+
+Gemma 3 4B, 5 samples, 845 answers, run on 2026-12-25.
+
+| | `today` | `targets` | `question` | `owners` | `all` |
+| --- | --- | --- | --- | --- | --- |
+| Decisions | 45 | 17 | 17 | 45 | 45 |
+| Unusable replies | 0 of 225 (0%) | 0 of 85 (0%) | 2 of 87 (2%) | 0 of 225 (0%) | 1 of 226 (0%) |
+| No usable answer after three tries | 0 of 225 (0%) | 0 of 85 (0%) | 0 of 85 (0%) | 0 of 225 (0%) | 0 of 225 (0%) |
+| Damage at its own side | 42 of 85 (49%) | 15 of 85 (18%) | 66 of 85 (78%) | 39 of 85 (46%) | 7 of 85 (8%) |
+| Picked option 1 | 26 of 85 (31%) | 19 of 85 (22%) | 44 of 85 (52%) | 23 of 85 (27%) | 21 of 85 (25%) |
+| Wants to use a card only the opponent has | 1 of 95 (1%) | 2 of 40 (5%) | 1 of 40 (2%) | 4 of 95 (4%) | 1 of 95 (1%) |
+| Reason backs another card | 0 of 17 (0%) | - | - | 0 of 2 (0%) | 0 of 1 (0%) |
+| Ended the turn with a castable creature | 12 of 100 (12%) | - | - | 12 of 100 (12%) | 12 of 100 (12%) |
+| Longest prompt in characters | 11055 | 7016 | 6699 | 11161 | 11161 |
+| Seconds per decision | 2.6 | 1.8 | 1.6 | 2.7 | 1.7 |
+
+- **All three together did best**: 7 of 85 at her own side, against 42 today and 15 with `targets`, the best one alone.
+- **The new question alone made it worse.** With a menu that says "you", she answers "you". It works only with the targets spelled out.
+- **`owners` alone showed no clear gain.** Of the 9 replies counted as wanting the opponent's card, 2 really did: one in `owners` and one in `all`, both in `red-lantern 43`.
+- **Still unsolved: `red-mirror 11`.** In `targets` and in `all` she says the damage goes to the opponent and picks number 2, herself, in 5 of 5 answers each. That is 5 of the 7 misses in `all`.
+
+Spec 013 puts all three into games.
+
 ## 2. Non-goals
 
 - Any change to `play.py`, to a prompt in a real game, or to the files in `tests/prompts/`. That is spec 013.
