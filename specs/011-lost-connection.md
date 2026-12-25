@@ -137,4 +137,4 @@ Expect about 60 lines of code. `README.md` ("The viewer") gets two sentences on 
 
 ## 7. Open questions
 
-1. **Should a loaded replay also say that the server is gone?** Suggestion: no, as written in 4.1. It is complete without the server, and checking would need a new, cheap address to ask, because `/game` unpacks the whole replay each time.
+None
