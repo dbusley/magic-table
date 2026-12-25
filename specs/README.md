@@ -68,6 +68,8 @@ Each spec's status is in its frontmatter.
 | [014-no-void-games](014-no-void-games.md) |
 | [015-approve-and-drop](015-approve-and-drop.md) |
 | [016-java-tests](016-java-tests.md) |
+| [020-measuring-jobs](020-measuring-jobs.md) |
+| [021-job-queue](021-job-queue.md) |
 
 005 is built. Build 008 next, from `main`, so its first saved files show the new prompts and the diff for 006 shows what it changed. Measure 005 before building 006, so each gets its own before and after.
 
