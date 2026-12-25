@@ -47,31 +47,6 @@ Frontmatter is complete and valid. Names match. Dependencies exist, have no loop
 
 ## Specs
 
-Each spec's status is in its frontmatter.
-
-| ID |
-| --- |
-| [000-baseline](000-baseline.md) |
-| [001-benchmark-records](001-benchmark-records.md) |
-| [002-java-package](002-java-package.md) |
-| [003-gradle-build](003-gradle-build.md) |
-| [004-hand-leak](004-hand-leak.md) |
-| [005-you-and-opponent](005-you-and-opponent.md) |
-| [006-no-wasted-turn](006-no-wasted-turn.md) |
-| [007-readable-viewer](007-readable-viewer.md) |
-| [008-saved-prompts](008-saved-prompts.md) |
-| [009-name-the-pick](009-name-the-pick.md) |
-| [010-pull-request-checks](010-pull-request-checks.md) |
-| [011-lost-connection](011-lost-connection.md) |
-| [012-clearer-questions](012-clearer-questions.md) |
-| [013-clearer-questions-in-games](013-clearer-questions-in-games.md) |
-| [014-no-void-games](014-no-void-games.md) |
-| [015-approve-and-drop](015-approve-and-drop.md) |
-| [016-java-tests](016-java-tests.md) |
-| [017-playing-field](017-playing-field.md) |
-| [018-advice-on-saved-decisions](018-advice-on-saved-decisions.md) |
-| [023-colors-in-the-opening-hand](023-colors-in-the-opening-hand.md) |
-
 005 is built. Build 008 next, from `main`, so its first saved files show the new prompts and the diff for 006 shows what it changed. Measure 005 before building 006, so each gets its own before and after.
 
 ## What has been measured
