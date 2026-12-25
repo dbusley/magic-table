@@ -55,6 +55,7 @@ parse -> study -> menu -> guard -> automatic? -> prompt -> model (votes) -> chec
 - **menu** turns the question into numbered choices. The model never writes a command.
 - **guard** removes choices that are nearly always wrong. `--plain` skips both `study` and `guard`, and only those. The menu still drops duplicate actions and X values that cannot be paid for, an action tried three times in a turn is taken off, Cavern of Souls is tapped, and forced choices are answered.
 - `--compare` plays each round plain, then with help. Both use `--votes` votes (default 1), so help is the only difference.
+- **prompt** calls the players "you" and "opponent" (`Seat.you`). Only the text sent to the model changes. The state, menu labels, commands and files keep the table's words, so `menu`, `guard`, `x_for` and `cavern` read those.
 - **automatic** answers when one choice is left, or the win is certain.
 - **check** rejects impossible picks. The model gets two extra tries, then `fallback` makes a safe legal move, and the summary counts it.
 

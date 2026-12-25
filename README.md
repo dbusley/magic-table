@@ -135,6 +135,8 @@ The summary prints the range the true win rate could fall in. 20 games per arm i
 
 `--save` writes each run to a new file in `benchmarks/`. It needs a local model in one of the seats. `python3 bench.py` lists every saved run. Commit these files. Only quote a run that finished and was made from committed code: its line has no `+` after the commit and does not end in `unfinished`.
 
+The prompt has changed since some results were saved. It now calls the two players "you" and "opponent" instead of using their names. Do not compare plain results from before that change with plain results after it, or results with help from before with results with help after. The one exception is the before and after check of the change itself (spec 005).
+
 ## Decks
 
 Decks are text files in `decks/`, with one `count card name` per line and 60 cards in total. Names must match Forge's. The card data is a copy from December 2026, so newer cards are missing.

@@ -205,5 +205,151 @@ class Winning(unittest.TestCase):
         self.assertEqual(s.guard(p, m), [m[0], m[2]])
 
 
+# fixtures for spec 005, copied from recorded games; rules text shortened
+BLOCK = '''  | Add To Stack: Ben triggered Nova Hellkite targeting [Stingcaster Mage (55)]
+  | Combat: Ben assigned Nova Hellkite (104) and Tersa Lightshatter (117) to attack Ada.
+== Turn 12 (THEIRS) COMBAT_DECLARE_BLOCKERS | me 10 life, lib 48 | them 12 life, hand 3 | pool 0
+  THEIRS {Mountain(T)=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117 | Nova Hellkite 4/5 [theirs,tapped] id104 | Hired Claw 1/2 [theirs,sick] id76
+  MINE {Mountain(T)=2, Rockface Village(T)=1} | Hired Claw 1/2 [mine,sick] id18
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1, Stingcaster Mage=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  ATTACKERS: [Nova Hellkite 4/5 [theirs,tapped] id104 -> Ada, Tersa Lightshatter 3/3 [theirs,tapped] id117 -> Ada]
+? BLOCKS  [choose 0..1]
+    #0 Hired Claw 1/2 [mine,sick] id18 blocks Tersa Lightshatter 3/3 [theirs,tapped] id117
+>>> DECISION D12'''
+
+TARGET = '''? TARGET for Burst Lightning: CARDNAME deals 2 damage to any target. If CARDNAME was kicked, it deals 4 damage instead.  [choose 1]
+    #0 Ada
+    #1 Ben
+    #2 Hired Claw 1/2 [theirs,tapped] id75
+>>> DECISION D5'''
+
+STACK = '  STACK: Hired Claw by Ben - Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent. (Targeting: [[Ada]]) [Number Attackers: [Hired Claw (75)]]'
+
+
+class Fake:
+    """A stand-in model that records what it was sent and gives the replies it was told to."""
+
+    def __init__(self, *replies):
+        self.replies, self.sent = list(replies), []
+
+    def ask(self, messages, temp=0.3):
+        self.sent.append(messages)
+        return self.replies.pop(0)
+
+
+class Names(unittest.TestCase):
+    """The model reads "you" and "opponent". Everything else keeps the names."""
+
+    def table(self, printout=BLOCK, coach=True, name='Ada'):
+        s = seat(coach=coach, name=name)
+        s.decktext = '4 Test Bear'
+        p = s.parse(printout)
+        return s, p, s.menu(p)
+
+    def test_prompt_has_no_names(self):
+        for coach in (True, False):
+            s, p, m = self.table(coach=coach)
+            text = s.prompt(p, m)
+            for word in ('Ada', 'Ben', 'MINE', 'THEIRS', '[mine', '[theirs'):
+                self.assertNotIn(word, text)
+            self.assertIn("(OPPONENT'S TURN)", text)
+            self.assertIn('\nBoard:\n', text)
+            self.assertIn('\nYou decide: BLOCKS', text)
+        self.assertIn('The YOU line is your side', play.SYSTEM)
+
+    def test_every_replacement(self):
+        rows = [
+            ('Ada has 3 cards. Ada discards Shock.', 'you have 3 cards. you discard Shock.'),
+            ("Ada's Bear. Ben's Bear.", "your Bear. opponent's Bear."),
+            ('Ben attacks Ada. Benalish Adan', 'opponent attacks you. Benalish Adan'),
+            (
+                '== Turn 2 (MINE) MAIN1 | me 20 life, lib 50 | them 18 life, hand 5 | pool 0',
+                "== Turn 2 (YOUR TURN) MAIN1 | you 20 life, lib 50 | opponent 18 life, hand 5 | pool 0",
+            ),
+            ('== Turn 2 (THEIRS) MAIN1', "== Turn 2 (OPPONENT'S TURN) MAIN1"),
+            ('  MINE {}\n  THEIRS {}', '  YOU {}\n  OPPONENT {}'),
+            (
+                '  MY GY {}\n  THEIR GY {}\n  MY HAND: ',
+                '  YOUR GY {}\n  OPPONENT GY {}\n  YOUR HAND: ',
+            ),
+            ('X [mine,sick] Y [theirs]', "X [yours,sick] Y [opponent's]"),
+            ('Test Bear 2/2 id1 -> player', 'Test Bear 2/2 id1 -> opponent'),
+            ('REVEALED (their Hand, 1 of 2): Shock', "REVEALED (opponent's Hand, 1 of 2): Shock"),
+        ]
+        for before, after in rows:
+            self.assertEqual(seat().you(before), after)
+        self.assertEqual(
+            seat(name='Ben').you("Ben has Ada's card. Ada discards. Ben discards."),
+            "you have opponent's card. opponent discards. you discard.",
+        )
+        self.assertIn('(Targeting: [[you]])', seat().you(STACK))
+        self.assertIn('by opponent - ', seat().you(STACK))
+        self.assertEqual(seat().you(''), '')
+
+    def test_log_and_commands_keep_the_names(self):
+        s = seat()
+        s.model = Fake('{"choice": [2]}')
+        sent = []
+
+        def send(*cmds):
+            sent.append(cmds)
+            if cmds == ('deck',):
+                return '4 Test Bolt | {R} | Instant | Sample rules text.'
+            if cmds and cmds[0].startswith('card '):
+                return ''
+            return TARGET if not cmds else 'GAME OVER'
+
+        s.send = send
+        s.coach = False
+        s.play()
+        text = s.model.sent[0][1]['content']
+        self.assertIn('\n1. you\n2. opponent\n', text)
+        self.assertEqual(sent[-1], ('#1',))
+        self.assertIn('-> Ben  [', s.log[-1])
+
+    def test_nothing_else_changes(self):
+        s, p, m = self.table()
+        before = (s.state, list(s.events), list(m), dict(p, opts=list(p['opts'])))
+        s.prompt(p, m)
+        self.assertEqual((s.state, s.events, m, p), before)
+        self.assertEqual(s.n['helped'], 0)
+
+    def test_card_names_survive(self):
+        for where in ('deck', 'seen', 'cards'):
+            s = seat()
+            name = 'Ben-Ben, Akki Hermit'
+            if where == 'deck':
+                s.deck.append(name)
+            else:
+                getattr(s, where)[name] = ''
+            self.assertEqual(s.you(f'Ben cast {name}.'), f'opponent cast {name}.', where)
+
+    def test_retry_message(self):
+        s = seat()
+        s.decktext = '4 Test Bear'
+        blocker = 'A 1/1 [mine] id1 blocks C 3/3 [theirs,tapped] id3 (needs 2 blockers)'
+        m = [(blocker, '#0'), (blocker.replace('A 1/1 [mine] id1', 'B 1/1 [mine] id2'), '#1')]
+        s.model = Fake('{"choice": [1]}', '{"choice": []}')
+        s.decide(ask('BLOCKS', lo=0, hi=2, opts=[x for x, _ in m]), m)
+        retry = s.model.sent[1][-1]['content']
+        self.assertIn('2 creatures together', retry)
+        self.assertNotIn('[theirs', retry)
+
+    def test_rules_and_facts_unchanged(self):
+        s, p, m = self.table()
+        rule = 'Test Bolt | {R} | Instant | Ada, Ben, MINE and [theirs stay.'
+        fact = 'If you do not block, they deal 7.'
+        s.cards['Test Bolt'] = rule
+        s.events.append('Ben cast Test Bolt.')
+        s.facts = [fact]
+        s.decktext = '4 Ben Test Card'
+        s.plan = 'Hold up mana against Ben.'
+        text = s.prompt(p, m)
+        for kept in (rule, fact, 'Your deck: 4 Ben Test Card', s.plan):
+            self.assertIn(kept, text)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,7 +1,7 @@
 ---
 id: "000-baseline"
 title: "What Magic Table does today"
-version: 3
+version: 4
 status: implemented
 depends_on: []
 produces:
@@ -52,7 +52,7 @@ A model answers with JSON: `{"reason": string, "choice": [numbers from 1], "plan
 
 **Help**, unless `--plain`: combat arithmetic in the prompt, and guardrails. It keeps sensible opening hands, plays a land when it can, does not skip the attack step by accident, does not attack with 0 power, avoids aiming removal at its own side or help at the other, avoids casting an X spell for nothing, and takes a guaranteed win, including one burn spell plus the attack. A guardrail gives way when it would leave no legal choice.
 
-**Always on**, even with `--plain`: duplicate actions and X values that cannot be paid for are left off the menu, an action tried three times in a turn is taken off, forced choices are answered, and Cavern of Souls is tapped when that makes a creature uncounterable.
+**Always on**, even with `--plain`: duplicate actions and X values that cannot be paid for are left off the menu, an action tried three times in a turn is taken off, forced choices are answered, and Cavern of Souls is tapped when that makes a creature uncounterable. The model reads "you" and "opponent" in place of the players' names and sides. Card names are not changed, and logs, files and the viewer keep the names (spec 005).
 
 **Comparing.** `--compare` plays each round plain, then with help, both with `--votes` votes (default 1).
 

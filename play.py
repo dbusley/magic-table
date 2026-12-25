@@ -34,7 +34,7 @@ Habits that win games:
 - Before ending a turn, check for a land drop, a useful spell or a good attack you have missed.
 - On the opponent's turn, usually do nothing unless acting now is clearly better than later.
 
-Reading the board: (T) means tapped. "sick" creatures cannot attack yet. "2/3" is power/toughness. Numbers after = are how many copies. A type in <> is the creature type chosen for that land.
+Reading the board: "you" is the player you are playing and "opponent" is the other one. The YOU line is your side of the board, the OPPONENT line is theirs. In a card's rules text, "you" means the player who controls that card. (T) means tapped. "sick" creatures cannot attack yet. "2/3" is power/toughness. Numbers after = are how many copies. A type in <> is the creature type chosen for that land.
 
 Reply with only this JSON:
 {"reason": "under 30 words", "choice": [number], "plan": "under 25 words, what you intend next"}
@@ -514,6 +514,56 @@ class Seat:
             return list(range(len(m)))
         return None
 
+    def you(self, text):
+        """The text as this seat's model reads it: "you" and "opponent" in place of names and sides."""
+        foe = 'Ben' if self.name == 'Ada' else 'Ada'
+        # card names that hold a player's name are set aside, so nothing below touches them
+        cards = sorted(
+            (
+                n
+                for n in {*self.deck, *self.seen, *self.cards}
+                if re.search(r'\b(Ada|Ben)\b', n)
+            ),
+            key=len,
+            reverse=True,
+        )
+        for i, n in enumerate(cards):
+            text = text.replace(n, f'\x00{i}\x00')
+        text = re.sub(
+            r'(?m)^== Turn.*$',
+            lambda t: t[0]
+            .replace('(MINE)', '(YOUR TURN)')
+            .replace('(THEIRS)', "(OPPONENT'S TURN)")
+            .replace('| me ', '| you ')
+            .replace('| them ', '| opponent '),
+            text,
+        )
+        sides = {
+            'MINE {': 'YOU {',
+            'THEIRS {': 'OPPONENT {',
+            'MY GY': 'YOUR GY',
+            'THEIR GY': 'OPPONENT GY',
+            'MY HAND': 'YOUR HAND',
+        }
+        text = re.sub(
+            r'(?m)^  (MINE \{|THEIRS \{|MY GY|THEIR GY|MY HAND)', lambda t: '  ' + sides[t[1]], text
+        )
+        text = text.replace('[mine', '[yours').replace('[theirs', "[opponent's")
+        text = re.sub(r'(?m)-> player$', '-> opponent', text)
+        text = text.replace('REVEALED (their', "REVEALED (opponent's")
+        for old, new in (
+            (rf'{self.name} has', 'you have'),
+            (rf'{self.name} discards', 'you discard'),
+            (rf"{self.name}'s", 'your'),
+            (rf"{foe}'s", "opponent's"),
+            (self.name, 'you'),
+            (foe, 'opponent'),
+        ):
+            text = re.sub(rf'\b{old}\b', new, text)
+        for i, n in enumerate(cards):
+            text = text.replace(f'\x00{i}\x00', n)
+        return text
+
     def prompt(self, p, m):
         x = [f'Your deck: {self.decktext}']
         rules = [c for c in (self.card(n) for n in self.names_in_play()) if c]
@@ -522,8 +572,8 @@ class Seat:
                 'Rules text (name | cost | type | power/toughness | text):\n' + '\n'.join(rules)
             )
         if self.events:
-            x.append('Recent events, oldest first:\n' + '\n'.join(self.events[-18:]))
-        x.append('Board (MINE is yours, THEIRS is the opponent\'s):\n' + self.state)
+            x.append('Recent events, oldest first:\n' + self.you('\n'.join(self.events[-18:])))
+        x.append('Board:\n' + self.you(self.state))
         if self.facts:
             x.append(
                 'Worked out for you (exact, but ignores tricks they may hold):\n'
@@ -534,13 +584,13 @@ class Seat:
         if p['kind'] == 'act':
             q = 'What do you do now? Choose exactly one.'
         else:
-            q = f"{self.name}, decide: {p['q']}\nChoose " + (
+            q = f"You decide: {self.you(p['q'])}\nChoose " + (
                 f"exactly {p['lo']}."
                 if p['lo'] == p['hi']
                 else f"from {p['lo']} to {p['hi']}"
                 + (' (use [] for none).' if p['lo'] == 0 else '.')
             )
-        x.append(q + '\n' + '\n'.join(f'{i}. {l}' for i, (l, _) in enumerate(m, 1)))
+        x.append(q + '\n' + '\n'.join(f'{i}. {self.you(l)}' for i, (l, _) in enumerate(m, 1)))
         return '\n\n'.join(x)
 
     @staticmethod
@@ -623,7 +673,7 @@ class Seat:
                 self.log.append(f'   bad reply ({e}): {reply[-300:]!r}')
                 msgs = base + [
                     {'role': 'assistant', 'content': reply[-500:] or '(empty)'},
-                    {'role': 'user', 'content': e + ' Reply again with only the JSON.'},
+                    {'role': 'user', 'content': self.you(e) + ' Reply again with only the JSON.'},
                 ]
                 continue
             msgs = base
