@@ -8,6 +8,8 @@ depends_on:
 produces: []
 touches:
   - "tools/finish.py"
+  - "tools/speccheck.py"
+  - ".claude/skills/build-spec/SKILL.md"
   - ".claude/skills/new-spec/SKILL.md"
   - "CLAUDE.md"
   - "docs/ARCHITECTURE.md"
@@ -19,7 +21,7 @@ touches:
 
 ## 1. Purpose
 
-Before `make approve` works, the owner has to pull, merge the draft's branch, replace the open questions with `None`, commit and push. This spec makes `make approve SPEC=NNN` do all of that. It extends spec 015 and serves "Few parts" in `INTENT.md`: no new command and no new file.
+Before `make approve` works, the owner has to pull, merge the draft's branch, replace the open questions with `None`, commit and push. This spec makes `make approve SPEC=NNN` do all of that. It also lets the owner approve a spec whose dependencies are approved but not built yet, so that a chain of specs can be approved in one sitting. It extends spec 015 and serves "Few parts" in `INTENT.md`: no new command and no new file.
 
 ## 2. Non-goals
 
@@ -27,6 +29,7 @@ Before `make approve` works, the owner has to pull, merge the draft's branch, re
 - Answering a question differently from its suggestion. For that, have the draft changed first.
 - Solving a merge conflict, or choosing between two branches.
 - Looking for newer text of a spec that is already on `main`. The text on `main` counts.
+- A status of its own for a spec that waits, or a command that lists them.
 - Deleting the `docs/` branch or its worktree afterwards.
 - Checking that a draft's text fits its suggestions. The skill promises that. For drafts written before this spec, the owner checks it.
 
@@ -45,6 +48,20 @@ The command line, the `Makefile` and `approve(root: str, spec: str) -> int` stay
 
 `y` and `yes` mean yes, in capitals or not. Everything else means no, also an empty line and Ctrl-D.
 
+**When the spec has to wait**, the last line of a successful `approve` names every dependency that is not implemented yet, separated by commas:
+
+    022-approve-in-one-step is approved and waits for 013-clearer-questions-in-games (approved)
+
+**When a dependency stops it**, the refusal names each one that does, with its status:
+
+    approve: 022-approve-in-one-step cannot wait for 006-no-wasted-turn (draft)
+
+**`tools/speccheck.py`**: for an approved spec with a dependency that is neither approved nor implemented, the message is `022-approve-in-one-step: is approved, but 006-no-wasted-turn is draft`, with the real names and status. The message for an implemented spec stays as it is.
+
+**`.claude/skills/build-spec/SKILL.md`**, step 1 becomes:
+
+> 1. Open `specs/` and find it. If `status` is not `approved`, stop and say so. Do not approve it yourself. If a spec in its `depends_on` is not `implemented`, stop and name it: the spec has to wait.
+
 **`.claude/skills/new-spec/SKILL.md`**, steps 4 and 6 become:
 
 > 4. Put anything undecided under Open questions, as a numbered list. Give every question a suggestion in the same item: `1. **Question?** Why it matters. Suggestion: what to do.` Write the rest of the spec as if every suggestion were accepted, so that approving only has to replace the questions with `None`. Do not hide a guess in the text: if it was a choice, it is a question. If you cannot suggest an answer, ask the owner before you write.
@@ -55,7 +72,13 @@ The command line, the `Makefile` and `approve(root: str, spec: str) -> int` stay
 
 > 2. **Approve or drop.** The owner reads the draft and runs `make approve SPEC=NNN`. It takes the spec from `main`, or merges the `docs/` branch on GitHub that has it. If there are open questions, it asks once whether to accept their suggestions. To decide one differently, the owner has the draft changed first. For a spec that is on `main` and will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
 
-**`specs/015-approve-and-drop.md`** gets a higher version and says what is true after this spec: the quoted step 2, the non-goal about drafts that are not on `main`, checks 1, 3, 5 and 6 and the steps for `approve`, and AC-4 and AC-6. The line for `make approve` in `CLAUDE.md` and the row in `docs/ARCHITECTURE.md` name the merge and the question. `CLAUDE.md` still says that only the owner runs it.
+In the same file, the frontmatter table says:
+
+> | `depends_on` | Specs that must be `approved` or `implemented` before this one is approved, and `implemented` before it is built |
+
+"What `make spec` checks" says: "Dependencies exist and have no loops. Those of an approved spec are approved or implemented. Those of an implemented spec are implemented or superseded."
+
+**`specs/015-approve-and-drop.md`** gets a higher version and says what is true after this spec: the quoted step 2, the non-goal about drafts that are not on `main`, checks 1, 3, 5, 6 and 7 and the steps for `approve`, and AC-4, AC-5 and AC-6. The line for `make approve` in `CLAUDE.md` and the row in `docs/ARCHITECTURE.md` name the merge and the question. `CLAUDE.md` still says that only the owner runs it.
 
 ## 4. Behavior
 
@@ -67,7 +90,7 @@ Everything in spec 015 still holds for `approve`, unless this section says other
    - there is a conflict. Name the files, and say to merge `main` into the branch and push it;
    - two specs now have the same number;
    - a spec other than the named one is new and not a draft, or has another status than on `main`. Other drafts on the branch come along and stay drafts.
-4. **Check** that the spec is a draft and that everything in `depends_on` is `implemented`, as today, but on the merged text.
+4. **Check** that the spec is a draft and that everything in `depends_on` is `approved` or `implemented`, both on the merged text. A dependency that is a draft, dropped, superseded or missing stops it.
 5. **Settle the questions.** If the section says `None`, go on without asking. Otherwise refuse if there is text before the first question, or if a question has no suggestion, and name that question. Refuse if standard input or output is not a terminal. Then print the questions and ask once. On yes, the section becomes `None`. On no, stop with `approve: you said no. Nothing was changed`.
 6. **Verify and commit**, as today: one commit, `Approve spec NNN`, that changes only the spec file. It holds the new status and the settled section. The questions stay readable in the history.
 7. **Check again and push**, as today. GitHub's `main` must still be where step 1 found it, and the local `main` must not have moved. The merge and the approval arrive in one push, so never one without the other.
@@ -75,7 +98,17 @@ Everything in spec 015 still holds for `approve`, unless this section says other
 
 In the folder on `main`, the check for uncommitted changes covers every file that differs between the local `main` and what will be pushed, and not only the spec. Untracked files count too. They would stop step 8, when the push can no longer be undone. This check runs before the question and again before the push.
 
-**When something goes wrong** in steps 1 to 7, or the owner says no or presses Ctrl-C, the local `main`, GitHub's `main` and every folder are as they were, and the last line says why. Only git's own record of what is on GitHub may be newer.
+### A spec that waits
+
+It has `status: approved`, like any other approved spec. Nothing in the file says that it waits: that follows from the status of its dependencies. It may wait for a spec that waits itself. Once the last dependency is `implemented`, it can be built, and nobody has to approve it again.
+
+A spec still cannot be implemented before its dependencies. `make spec` fails for an implemented spec with a dependency that is a draft, approved or dropped, so `make finish` refuses it too, because it runs `make verify`. A superseded dependency stays allowed there, because 012 has one.
+
+**If a dependency is dropped or superseded later**, or goes back to draft, the waiting spec still says `approved`, but `make spec` fails and names both. `make drop` cannot cause this, because it only takes drafts. It takes an edit by hand, and the same commit must then set the waiting spec back to `draft` or change its `depends_on`. No command does that, because whether the spec still makes sense is the owner's decision. This is stricter than today for a superseded dependency of an approved spec. No spec is in that position now, and otherwise it would wait forever without a word.
+
+### When something goes wrong
+
+In steps 1 to 7, or the owner says no or presses Ctrl-C, the local `main`, GitHub's `main` and every folder are as they were, and the last line says why. Only git's own record of what is on GitHub may be newer.
 
 Two cases from spec 015 stay, because a push cannot be taken back: GitHub does not answer after a failed push, or step 8 fails after a good one. The message then says what to look at.
 
@@ -101,17 +134,30 @@ Tests use the throwaway repositories of spec 015. Questions are answered through
   Check: tests/test_finish.py::OneStep.test_failure_changes_nothing
 - **AC-9** An uncommitted or untracked file in the folder on `main` that the merge would change is refused before the question, and nothing changed.
   Check: tests/test_finish.py::OneStep.test_file_in_the_way
-- **AC-10** Steps 4 and 6 of the skill and step 2 of the loop are as quoted in section 3, spec 015 quotes the same step 2, and `specs/README.md` has no list of specs.
+- **AC-10** With one dependency approved and one implemented, `approve` works, and its last line names only the approved one. With all implemented, it does not speak of waiting.
+  Check: tests/test_finish.py::OneStep.test_waits
+- **AC-11** `approve` refuses when dependencies are a draft, dropped or superseded, names each of them with its status and not the approved one, and nothing changed.
+  Check: tests/test_finish.py::Decide.test_waiting_for
+- **AC-12** `make spec` passes for an approved spec that depends on an approved or implemented one. It fails, with the message in section 3, when that one is a draft, dropped or superseded.
+  Check: tests/test_speccheck.py::Checker.test_approved_may_wait
+- **AC-13** `make spec` fails for an implemented spec that depends on a draft, approved or dropped one, and passes for an implemented or superseded one.
+  Check: tests/test_speccheck.py::Checker.test_implemented_after_its_dependencies
+- **AC-14** `make finish` refuses a merged spec with a dependency that is only approved, and its status stays `approved`.
+  Check: tests/test_finish.py::OneStep.test_finish_waits
+- **AC-15** Step 1 of the build skill, steps 4 and 6 of the new-spec skill and step 2 of the loop are as quoted in section 3, spec 015 quotes the same step 2, and `specs/README.md` has no list of specs.
   Check: tests/test_reviews.py::Rules.test_who_may_approve
 
 ## 6. Context files
 
 - `tools/finish.py`: `_decide` is shared with `drop`, which must not change. `_check_folders` checks one file and wants both mains level. `_move_main` gets the old commit of the local `main`, which is no longer always the commit the work started from.
-- `tools/speccheck.py`: `_open_questions` decides what counts as `None`.
+- `tools/speccheck.py`: `_open_questions` decides what counts as `None`. The loop over `depends_on` in `check` has the rule for dependencies.
 - `tests/test_finish.py`: `Decide` has the helpers. Its `test_not_level` expects `approve` to refuse when the local `main` is behind. That part changes, and `drop` keeps it.
+- `tests/test_speccheck.py`: `test_dropped_and_others` expects the old message for an approved spec.
 - `tests/test_reviews.py`: `test_who_may_approve` compares step 2 with spec 015.
 
-Expect about 120 lines of code, all in `tools/finish.py`.
+Expect about 130 lines of code, nearly all in `tools/finish.py`. Spec 016 also changes `tools/speccheck.py`. Neither needs the other, and the second one to be built merges `main` first.
+
+The owner's watcher, which is not in this repository, already builds a spec only when everything in its `depends_on` is implemented. Checked on 2026-12-25.
 
 Tried on 2026-12-25: merging `docs/spec-019` into `main` conflicts in the list of specs in `specs/README.md`, because both added a row in the same place.
 
