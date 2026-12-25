@@ -13,12 +13,15 @@
 --context N     context size to ask Ollama for (default 16384). In LM Studio, set it when loading the model.
 --max-tokens N  longest reply per decision (default 3000; raise it for models that think a lot)
 --votes N       ask N times per decision and take the most common answer (default 1; try 5 for small models)
+--minutes N     time limit for each game, a whole number, 0 for none (default 30 for each vote; none if you play)
 --plain         turn off the help given to the model (combat arithmetic and basic guardrails)
 --compare       play each game twice, once plain and once with help, with the same --votes, and compare
 --save          write the results to a new file in benchmarks/ (needs a local model; list them with bench.py)
 --show          print each decision as it happens (never the opponent's, if you are playing)
 --no-view       don't open the browser viewer (games are still recorded for viewer.py)
 No Claude usage. Everything stays on this computer, unless --url points somewhere else."""
+
+from __future__ import annotations
 
 import argparse, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 import bench, runtime, viewer
@@ -39,6 +42,17 @@ Reading the board: "you" is the player you are playing and "opponent" is the oth
 Reply with only this JSON:
 {"reason": "under 30 words", "choice": [number], "plan": "under 25 words, what you intend next"}
 "choice" is a list of numbers from the menu, which starts at 1. Use [] only when the question allows choosing zero."""
+
+REPEATS = 3  # how often the same answer to the same question may lead nowhere
+_TYPES = set('Artifact Battle Creature Enchantment Instant Land Planeswalker Sorcery'.split())
+# what follows the card name on a menu
+_AFTER_NAME = (
+    r'(?: -?\d+/-?\d+(?: \(dmg \d+\))?| loyalty -?\d+)?(?: \[[^\]]*\]| \(\w+\))? id\d+$'
+)
+
+
+def _cards(n):
+    return f'{n} card' if n == 1 else f'{n} cards'
 
 
 class Lost(Exception):
@@ -238,6 +252,7 @@ class Seat:
         self.d = 'D0'
         self.deck = []
         self.rec = None
+        self._given = {}  # (question, labels picked) -> times given since the board changed
 
     def send(self, *cmds):
         while True:
@@ -272,6 +287,8 @@ class Seat:
     def parse(self, t):
         """Split a server printout into events, board and the question being asked."""
         lines = [l for l in t.split('\n') if not l.startswith('>>>')]
+        if any(l.startswith('  | ') for l in lines):  # something happened
+            self._given.clear()
         self.events += [
             l[4:] if l.startswith('  | ') else l.strip()
             for l in lines
@@ -291,7 +308,10 @@ class Seat:
                     and not lines[j].startswith('  > ')
                 ):
                     j += 1
-                self.state = '\n'.join(lines[i:j])
+                board = '\n'.join(lines[i:j])
+                if board != self.state:
+                    self._given.clear()
+                self.state = board
         h = heads[-1]
         opts = [m[1] for m in (re.match(r'    #\d+ (.*)$', l) for l in lines[h:]) if m]
         if lines[h].startswith('== Turn'):
@@ -312,6 +332,23 @@ class Seat:
                 ([int(x) for x in l.split()[1:]] for l in lines if l.startswith('  BURN ')), None
             ),
         )
+
+    def _has_type(self, name, types):
+        """Whether the type line of the card's rules text has one of these types."""
+        f = self.card(name).split(' | ')
+        return len(f) > 2 and not set(types).isdisjoint(f[2].split())
+
+    def unless(self, p: dict, m: list) -> tuple[int, str, list[int]] | None:
+        """For a discard of N cards or 1 of a type: how many cards, the type, and which options have it.
+        None for any other question."""
+        q = re.fullmatch(r'DISCARD (\d+), or 1 of type (\S+)', p['q'])
+        types = q[2].split('/') if q else []
+        if not q or not _TYPES.issuperset(types):
+            return None
+        have = [
+            i for i, (l, _) in enumerate(m) if self._has_type(re.sub(_AFTER_NAME, '', l), types)
+        ]
+        return min(int(q[1]), len(m)), q[2], have
 
     def x_for(self, card):
         """The largest X we can pay for."""
@@ -397,6 +434,9 @@ class Seat:
                     c[x] = c.get(x, 0) + self.count.get(n, 1)
             return [(x, x) for x in sorted(c, key=c.get, reverse=True)[:12]] or [('Human', 'Human')]
         r = [x for x in self.seen if 'Token' not in x] + self.deck
+        if p['q'].startswith('NAME a card') and p['q'].endswith(': Land'):
+            r = [x for x in r if self._has_type(x, ['Land'])]
+            r = r or ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']
         return [(x, x) for x in dict.fromkeys(r)][:40]
 
     def study(self, p):
@@ -489,6 +529,31 @@ class Seat:
             self.n['helped'] += 1
         return m
 
+    def fresh(self, p: dict, m: list) -> list:
+        """The menu without answers that have led nowhere REPEATS times."""
+        if p['kind'] == 'act' or self.model is None:
+            return m
+        worn = [a for (q, a), k in self._given.items() if q == p['q'] and k >= REPEATS]
+        if not worn:
+            return m
+        u = self.unless(p, m)
+        typed = {m[i][0] for i in u[2]} if u else set()
+        for answer in worn:
+            rest = [x for x in m if x[0] not in answer]
+            if u:  # without a card of the type, it takes N cards
+                need = 1 if any(x[0] in typed for x in rest) else u[0]
+            else:
+                need = max(1, min(p['lo'], len(m)))
+            if len(rest) < need:
+                continue
+            self.log += [
+                f'   off the menu, chosen {REPEATS} times and nothing changed: {l}'
+                for l, _ in m
+                if l in answer
+            ]
+            m = rest
+        return m
+
     def fallback(self, p, m):
         """The safest legal answer when the model cannot give one."""
         if p['kind'] == 'act':
@@ -498,7 +563,8 @@ class Seat:
                     len(m) - 1,
                 )
             ]
-        return list(range(min(p['lo'], len(m))))
+        u = self.unless(p, m)
+        return list(range(u[0] if u else min(p['lo'], len(m))))
 
     def automatic(self, p, m):
         """Answers that need no thought, to save time."""
@@ -581,8 +647,20 @@ class Seat:
             )
         if self.plan:
             x.append('Your plan from last time: ' + self.plan)
+        u = self.unless(p, m)
+        marks = {}
         if p['kind'] == 'act':
             q = 'What do you do now? Choose exactly one.'
+        elif u:
+            n, kind, have = u
+            marks = {i: f' ({kind}, enough alone)' for i in have}
+            if have:
+                q = f'Discard {_cards(n)}, or just 1 {kind} card.\nChoose ' + (
+                    f'from 1 to {n}.' if n > 1 else 'exactly 1.'
+                )
+            else:
+                short = f' You have no {kind} card, so 1 card is not enough.' if n > 1 else ''
+                q = f'Discard {_cards(n)}.{short}\nChoose exactly {n}.'
         else:
             q = f"You decide: {self.you(p['q'])}\nChoose " + (
                 f"exactly {p['lo']}."
@@ -590,7 +668,8 @@ class Seat:
                 else f"from {p['lo']} to {p['hi']}"
                 + (' (use [] for none).' if p['lo'] == 0 else '.')
             )
-        x.append(q + '\n' + '\n'.join(f'{i}. {self.you(l)}' for i, (l, _) in enumerate(m, 1)))
+        menu = (f'{i + 1}. {self.you(l)}{marks.get(i, "")}' for i, (l, _) in enumerate(m))
+        x.append(q + '\n' + '\n'.join(menu))
         return '\n\n'.join(x)
 
     @staticmethod
@@ -603,6 +682,18 @@ class Seat:
         lo, hi = min(p['lo'], len(m)), min(p['hi'], len(m))
         if any(i < 0 or i >= len(m) for i in c):
             return f'{[i + 1 for i in c]} is not on the menu. Use numbers from 1 to {len(m)}.'
+        u = self.unless(p, m)
+        if u:  # say what the table would refuse, before it is sent
+            n, kind, have = u
+            if len(c) == n or len(c) == 1 and c[0] in have:
+                return None
+            if have:
+                rule = f'Discard {_cards(n)}, or 1 {kind} card.'
+            else:
+                rule = f'Discard {_cards(n)}: you have no {kind} card.'
+            if have and len(c) == 1:
+                return f'{re.sub(_AFTER_NAME, "", m[c[0]][0])} is not a {kind} card. {rule}'
+            return f'You chose {_cards(len(c))}. {rule}'
         if not lo <= len(c) <= hi:
             return f'You chose {len(c)} options, but must choose ' + (
                 f'exactly {lo}.' if lo == hi else f'{lo} to {hi}.'
@@ -754,7 +845,7 @@ class Seat:
                 continue
             self.notice()
             self.study(p)
-            m = self.guard(p, self.menu(p))
+            m = self.fresh(p, self.guard(p, self.menu(p)))  # after guard, so it stays off
             turn = (re.search(r'== Turn (\d+)', self.state) or [0, '0'])[1]
             if p['kind'] == 'act':  # stop endless repeats of the same action
                 m = [
@@ -766,6 +857,9 @@ class Seat:
                 print('   ' + self.facts[0], flush=True)
             c, why = self.decide(p, m)
             self.n['decisions'] += 1
+            if p['kind'] != 'act':
+                k = (p['q'], tuple(sorted(m[i][0] for i in c)))
+                self._given[k] = self._given.get(k, 0) + 1
             what = '; '.join(m[i][0] for i in c) or 'none'
             line = f"T{turn} {self.name}: {(p['q'][:60] + ' -> ') if p['q'] else ''}{what}  [{why}]"
             self.log.append(line)
@@ -828,6 +922,13 @@ def _git():
         return commit, bool(git('status', '--porcelain', '--untracked-files=no'))
     except (OSError, subprocess.SubprocessError):
         return '', False
+
+
+def minutes(a) -> int:
+    """The time limit of a game in minutes, 0 for none. `a` has minutes (None for the default), votes, ada and ben."""
+    if a.minutes is not None:
+        return a.minutes
+    return 0 if 'me' in (a.ada, a.ben) else 30 * a.votes
 
 
 def one_game(a, k, models, show, label=''):
@@ -910,12 +1011,17 @@ def one_game(a, k, models, show, label=''):
             x.rec = rec
         for x in th:
             x.start()
+        limit = minutes(a)
+        end = time.monotonic() + limit * 60 if limit else None
         while (
             not os.path.exists(out + '/result.txt')
             and not fail
             and proc.poll() is None
             and not show.stop
         ):
+            if end and time.monotonic() >= end:
+                fail.insert(0, f'time limit of {limit} minutes')
+                break
             time.sleep(0.5)
         if show.stop:
             fail.append('stopped')
@@ -959,12 +1065,17 @@ def main():
     p.add_argument('--context', type=int, default=16384)
     p.add_argument('--max-tokens', type=int, default=3000)
     p.add_argument('--votes', type=int, default=1)
+    p.add_argument('--minutes')
     p.add_argument('--plain', action='store_true')
     p.add_argument('--compare', action='store_true')
     p.add_argument('--save', action='store_true')
     p.add_argument('--no-view', action='store_true')
     p.add_argument('--show', action='store_true')
     a = p.parse_args()
+    if a.minutes is not None:
+        if not re.fullmatch(r'\d+', a.minutes):
+            sys.exit('--minutes must be a whole number, 0 or more.')
+        a.minutes = int(a.minutes)
     for d in (a.deck_a, a.deck_b):
         if not os.path.isfile(d):
             sys.exit(f'No such deck file: {d}')
