@@ -3,7 +3,7 @@
 
 It is the owner's command. Spec 010 has the rules."""
 
-import glob, os, re, subprocess, sys
+import glob, os, re, signal, subprocess, sys
 
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(H, 'tools'))
@@ -29,6 +29,8 @@ def _git(root, *args):
         stderr=subprocess.PIPE,
         encoding='utf-8',
         errors='replace',
+        # While Ctrl-C is ignored, git also gets its own group: it would stop for it anyway.
+        start_new_session=signal.getsignal(signal.SIGINT) == signal.SIG_IGN,
     )
 
 
@@ -51,18 +53,44 @@ def _find(root, spec):
     return found[0]
 
 
+def _on_main(root):
+    return _git(root, 'symbolic-ref', '-q', 'HEAD').stdout.strip() == 'refs/heads/main'
+
+
+def _tip(root, branch):
+    """The commit of the branch, or '' when there is no such branch."""
+    ref = f'refs/heads/{branch}^{{commit}}'
+    return _git(root, 'rev-parse', '-q', '--verify', ref).stdout.strip()
+
+
 def _merged(root, tip):
     merges = _out(root, 'rev-list', '--merges', '--parents', 'refs/heads/main')
     return any(tip in line.split()[2:] for line in merges.splitlines())
 
 
 def _worktree(root, branch):
-    """The path of the branch's worktree and whether it is locked, or None."""
-    for block in _out(root, 'worktree', 'list', '--porcelain').split('\n\n'):
+    """The path of the branch's worktree, whether it is locked and whether it is the main folder."""
+    for i, block in enumerate(_out(root, 'worktree', 'list', '--porcelain').split('\n\n')):
         d = dict(line.partition(' ')[::2] for line in block.split('\n'))
         if d.get('branch') == 'refs/heads/' + branch:
-            return d['worktree'], 'locked' in d
+            return d['worktree'], 'locked' in d, i == 0
     return None
+
+
+def _under_way(root, branch):
+    """Is a worktree rebasing or bisecting the branch? Git then lists it as detached."""
+    common = os.path.join(root, _out(root, 'rev-parse', '--git-common-dir').strip())
+    ref = 'refs/heads/' + branch
+    marks = {'rebase-merge/head-name': ref, 'rebase-apply/head-name': ref, 'BISECT_START': branch}
+    for d in [common] + glob.glob(os.path.join(glob.escape(common), 'worktrees', '*')):
+        for mark, value in marks.items():
+            try:
+                with open(os.path.join(d, mark), encoding='utf-8', errors='replace') as f:
+                    if f.read().strip() == value:
+                        return True
+            except OSError:
+                pass
+    return False
 
 
 def _in_the_way(tree):
@@ -82,6 +110,26 @@ def _in_the_way(tree):
     return bad
 
 
+def _worktree_to_remove(root, branch):
+    """The branch's worktree or None. Refuses when the cleanup would fail or lose work."""
+    if _under_way(root, branch):
+        raise _Refusal(f'a rebase or bisect of {branch} is under way. Finish or abort it')
+    tree = _worktree(root, branch)
+    if not tree:
+        return None
+    path, locked, main_folder = tree
+    if main_folder:
+        raise _Refusal(f'the main folder {path} has {branch} checked out. Switch it away first')
+    if locked:
+        raise _Refusal(f'the worktree {path} is locked')
+    # A folder that was deleted by hand has nothing to lose.
+    if os.path.isdir(path):
+        bad = _in_the_way(path)
+        if bad:
+            raise _Refusal(f'the worktree {path} still has: {", ".join(bad)}')
+    return path
+
+
 def _mark(root, rel, nnn):
     """Set the status, run the gate and commit. On failure the spec file is put back."""
     path = os.path.join(root, rel)
@@ -93,7 +141,8 @@ def _mark(root, rel, nnn):
     if n != 1:
         raise _Refusal(f'cannot find the status line in {rel}')
     others = _out(root, 'status', '--porcelain', '--untracked-files=normal')
-    start = _out(root, 'rev-parse', 'HEAD')
+    start = _out(root, 'rev-parse', 'HEAD').strip()
+    message = f'Mark spec {nnn} implemented'
     try:
         with open(path, 'wb') as f:
             f.write((new + text[len(head) :]).encode('utf-8'))
@@ -105,26 +154,57 @@ def _mark(root, rel, nnn):
         env = {k: v for k, v in os.environ.items() if k not in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL')}
         if subprocess.call(['make', 'verify'], cwd=root, env=env):
             raise _Refusal('make verify failed')
-        r = _git(root, 'commit', '-q', '-m', f'Mark spec {nnn} implemented', '--', rel)
+        if not _on_main(root):
+            raise _Refusal('the checkout is no longer on main')
+        r = _git(root, 'commit', '-q', '-m', message, '--', rel)
         if r.returncode:
             sys.stderr.write(r.stdout + r.stderr)
             sys.stderr.flush()
             raise _Refusal('the commit failed')
     except BaseException as e:
         why = 'stopped' if isinstance(e, KeyboardInterrupt) else str(e)
-        if _out(root, 'rev-parse', 'HEAD') != start:
+        # Others may have committed meanwhile. Only our own commit counts.
+        if message in _out(root, 'log', '--format=%s', f'{start}..HEAD', '--', rel).splitlines():
             raise _Refusal(f'{why} after the commit, which stays. Run it again to finish')
         with open(path, 'wb') as f:
             f.write(before)
         _git(root, 'reset', '-q', 'HEAD', '--', rel)
         raise _Refusal(f'{why}. {rel} is as it was, and nothing was deleted')
-    _say(f'Committed: Mark spec {nnn} implemented')
+    _say(f'Committed: {message}')
+
+
+def _clean_up(root, branch, tip):
+    """Remove the worktree and the branch, if they are still as they were checked."""
+    try:
+        if _tip(root, branch) != tip:
+            raise _Refusal(f'{branch} has changed since it was checked')
+        tree = _worktree_to_remove(root, branch)
+    except _Refusal as e:
+        raise _Refusal(
+            f'{e}. The commit stays, and nothing was deleted. Left: {branch} and its worktree'
+        )
+    if tree:
+        r = _git(root, 'worktree', 'remove', tree)
+        if r.returncode:
+            raise _Refusal(
+                f'could not remove the worktree {tree}: {r.stderr.strip()}. '
+                f'The commit stays. Left: that worktree and {branch}. Run it again'
+            )
+        _say(f'Removed the worktree {tree}')
+    # -D, because -d compares with the upstream branch. The merge into main was checked above.
+    r = _git(root, 'branch', '-q', '-D', branch)
+    if r.returncode:
+        raise _Refusal(
+            f'could not delete {branch}: {r.stderr.strip()}. '
+            'The commit stays. Left: that branch. Run it again'
+        )
+    _say(f'Deleted the branch {branch}')
 
 
 def _finish(root, spec):
     name = _find(root, spec)
     nnn, rel, branch = name.split('-')[0], f'specs/{name}.md', f'spec/{name}'
-    if _git(root, 'symbolic-ref', '-q', 'HEAD').stdout.strip() != 'refs/heads/main':
+    if not _on_main(root):
         raise _Refusal('this checkout is not on main')
     try:
         with open(os.path.join(root, rel), encoding='utf-8') as f:
@@ -136,47 +216,30 @@ def _finish(root, spec):
     if _out(root, 'status', '--porcelain', '--untracked-files=all', '--', rel):
         raise _Refusal(f'{rel} has uncommitted changes')
 
-    found = _git(root, 'rev-parse', '-q', '--verify', f'refs/heads/{branch}^{{commit}}')
-    if found.returncode:
+    tip = _tip(root, branch)
+    if not tip:
         if status == 'implemented':
             _say(f'Spec {nnn} is implemented and {branch} is gone: nothing to do.')
             return 0
         raise _Refusal(f'there is no branch {branch} on this computer')
-    if not _merged(root, found.stdout.strip()):
+    if not _merged(root, tip):
         raise _Refusal(
             f'{branch} is not merged into main. Run git pull first. '
             'A squash or a rebase cannot be recognised'
         )
-    tree = _worktree(root, branch)
-    if tree and tree[1]:
-        raise _Refusal(f'the worktree {tree[0]} is locked')
-    # A folder that was deleted by hand has nothing to lose.
-    if tree and os.path.isdir(tree[0]):
-        bad = _in_the_way(tree[0])
-        if bad:
-            raise _Refusal(f'the worktree {tree[0]} still has: {", ".join(bad)}')
+    _worktree_to_remove(root, branch)
 
     if status == 'approved':
         _mark(root, rel, nnn)
     else:
         _say(f'{rel} already says implemented.')
 
-    if tree:
-        r = _git(root, 'worktree', 'remove', tree[0])
-        if r.returncode:
-            raise _Refusal(
-                f'could not remove the worktree {tree[0]}: {r.stderr.strip()}. '
-                f'The commit stays. Left: that worktree and {branch}. Run it again'
-            )
-        _say(f'Removed the worktree {tree[0]}')
-    # -D, because -d compares with the upstream branch. The merge into main was checked above.
-    r = _git(root, 'branch', '-q', '-D', branch)
-    if r.returncode:
-        raise _Refusal(
-            f'could not delete {branch}: {r.stderr.strip()}. '
-            'The commit stays. Left: that branch. Run it again'
-        )
-    _say(f'Deleted the branch {branch}')
+    # A cleanup step that has started must finish: half a worktree would block every later run.
+    before = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        _clean_up(root, branch, tip)
+    finally:
+        signal.signal(signal.SIGINT, before)
 
     _say('Left for you: git push origin main')
     _say(f'And if the branch is still on GitHub: git push origin --delete {branch}')

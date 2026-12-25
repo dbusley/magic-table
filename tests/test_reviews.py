@@ -27,7 +27,7 @@ class Workflow(unittest.TestCase):
         )
         self.assertIn("        python: ['3.9', '3.13']\n", self.text)
         self.assertIn('python-version: ${{ matrix.python }}\n', self.text)
-        runs = re.findall(r'(?m)^\s+- run: (.*)$', self.text)
+        runs = re.findall(r'(?m)^\s+(?:- )?run:\s*(.*)$', self.text)
         self.assertEqual(runs, ['node --version', 'make verify'])
         self.assertNotRegex(self.text, r'(?m)^\s+(- )?(if|continue-on-error|exclude|include):')
 

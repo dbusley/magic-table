@@ -9,6 +9,7 @@ BRANCH = f'spec/{ID}'
 MAKEFILE = f"""verify:
 \t@grep -m1 '^status:' {SPEC}
 \t@test ! -e ../fail
+\t@if test -e ../during; then sh ../during; fi
 \t@if test -e ../slow; then touch ../started; sleep 30; fi
 """
 
@@ -97,10 +98,42 @@ class Finish(unittest.TestCase):
         self.write(path, '#!/bin/sh\n' + script + '\n')
         os.chmod(path, 0o755)
 
-    def finish(self, spec='007'):
-        r = subprocess.run(
-            [sys.executable, os.path.join(self.repo, 'tools', 'finish.py'), spec],
+    def wrap_git(self, when, script):
+        """A git on the PATH that first runs a script for some commands."""
+        path = os.path.join(self.base, 'bin', 'git')
+        case = f'case "$*" in *"{when}"*) {script} ;; esac'
+        self.write(path, f'#!/bin/sh\n{case}\nexec "{shutil.which("git")}" "$@"\n')
+        os.chmod(path, 0o755)
+        self.env['PATH'] = os.path.dirname(path) + os.pathsep + os.environ['PATH']
+
+    def interrupted(self, marker):
+        """Run finish and press Ctrl-C once the marker file is there, as from a terminal."""
+        start = (
+            'import runpy, signal, sys; signal.signal(signal.SIGINT, signal.default_int_handler); '
+            'sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")'
+        )
+        p = subprocess.Popen(
+            [sys.executable, '-c', start, os.path.join(self.repo, 'tools', 'finish.py'), '007'],
             cwd=self.repo,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+        )
+        for _ in range(600):
+            if os.path.exists(os.path.join(self.base, marker)):
+                break
+            time.sleep(0.05)
+        self.assertTrue(os.path.exists(os.path.join(self.base, marker)))
+        os.killpg(p.pid, signal.SIGINT)
+        out = p.communicate(timeout=60)[0]
+        return p.returncode, out
+
+    def finish(self, spec='007', at=None):
+        r = subprocess.run(
+            [sys.executable, os.path.join(at or self.repo, 'tools', 'finish.py'), spec],
+            cwd=at or self.repo,
             env=self.env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -182,28 +215,96 @@ class Finish(unittest.TestCase):
         self.assert_failed_cleanly(before, *self.finish())
         os.remove(os.path.join(self.repo, '.git', 'hooks', 'pre-commit'))
 
-        # Ctrl-C while make verify runs. It reaches the whole group, as from a terminal.
+        # Ctrl-C while make verify runs.
         self.write('slow', '', at=self.base)
-        start = (
-            'import runpy, signal, sys; signal.signal(signal.SIGINT, signal.default_int_handler); '
-            'sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")'
-        )
-        p = subprocess.Popen(
-            [sys.executable, '-c', start, os.path.join(self.repo, 'tools', 'finish.py'), '007'],
-            cwd=self.repo,
-            env=self.env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            start_new_session=True,
-        )
-        for _ in range(600):
-            if os.path.exists(os.path.join(self.base, 'started')):
-                break
-            time.sleep(0.05)
-        os.killpg(p.pid, signal.SIGINT)
-        out = p.communicate(timeout=60)[0]
-        self.assert_failed_cleanly(before, p.returncode, out)
+        self.assert_failed_cleanly(before, *self.interrupted('started'))
+
+    def test_commit_by_another_during_verify(self):
+        self.build()
+        self.write('during', 'git commit -q --allow-empty -m other; exit 1\n', at=self.base)
+        code, out = self.finish()
+        self.assertEqual(code, 1, out)
+        self.assertIn('as it was', out.splitlines()[-1])
+        self.assertEqual(self.read(SPEC), spec_text('approved'))
+        self.assertEqual(self.git('status', '--porcelain'), '')
+        self.assertEqual(self.git('log', '-1', '--format=%s').strip(), 'other')
+        self.assertIn(BRANCH, self.branches())
+
+    def test_switched_away_during_verify(self):
+        self.build()
+        main = self.git('rev-parse', 'main')
+        self.write('during', 'git switch -q -c elsewhere\n', at=self.base)
+        code, out = self.finish()
+        self.assertEqual(code, 1, out)
+        self.assertIn('main', out.splitlines()[-1])
+        self.assertEqual(self.read(SPEC), spec_text('approved'))
+        self.assertEqual(self.git('status', '--porcelain'), '')
+        self.assertEqual(self.git('rev-parse', 'main', 'elsewhere'), main * 2)
+        self.assertTrue(os.path.isdir(self.tree))
+
+    def test_new_work_during_verify(self):
+        for what, script, word in (
+            ('commit', 'git -C ../tree commit -q --allow-empty -m late', 'changed'),
+            ('games', 'mkdir ../tree/games && touch ../tree/games/g', 'games/'),
+        ):
+            with self.subTest(what):
+                if what == 'games':
+                    self.doCleanups()
+                    self.setUp()
+                self.build()
+                self.write('during', script + '\n', at=self.base)
+                code, out = self.finish()
+                self.assertEqual(code, 1, out)
+                last = out.splitlines()[-1]
+                self.assertTrue(last.startswith('finish: '), out)
+                for w in (word, 'nothing was deleted', BRANCH):
+                    self.assertIn(w, last)
+                self.assertEqual(self.read(SPEC), spec_text('implemented'))
+                self.assertEqual(self.git('status', '--porcelain'), '')
+                self.assertIn(BRANCH, self.branches())
+                self.assertTrue(os.path.isdir(self.tree))
+
+    def test_interrupt_during_cleanup(self):
+        for when in ('worktree remove', 'branch -q -D'):
+            with self.subTest(when):
+                if when != 'worktree remove':
+                    self.doCleanups()
+                    self.setUp()
+                self.build()
+                self.wrap_git(when, f'touch "{self.base}/cleaning"; sleep 1')
+                code, out = self.interrupted('cleaning')
+                self.assertEqual(code, 0, out)
+                self.assertNotIn('Traceback', out)
+                self.assert_finished()
+
+    def test_branch_in_use(self):
+        """Refused before anything changes: git could not delete the branch at the end."""
+        for what in ('rebase', 'bisect'):
+            with self.subTest(what):
+                if what == 'bisect':
+                    self.doCleanups()
+                    self.setUp()
+                self.build()
+                if what == 'rebase':
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        self.git('rebase', '--exec', 'false', 'HEAD~1', at=self.tree)
+                else:
+                    self.git('bisect', 'start', at=self.tree)
+                    self.git('switch', '-q', '--detach', at=self.tree)
+                self.refused('007', 'rebase or bisect', BRANCH)
+
+    def test_branch_in_the_main_folder(self):
+        # main is in a linked worktree, and git cannot remove the main folder.
+        self.build(tree=False)
+        self.git('switch', '-q', BRANCH)
+        self.git('worktree', 'add', '-q', self.tree, 'main')
+        head = self.git('rev-parse', 'main')
+        code, out = self.finish(at=self.tree)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(len(out.splitlines()), 1, out)
+        self.assertIn('main folder', out)
+        self.assertEqual(self.git('rev-parse', 'main'), head)
+        self.assertEqual(self.git('status', '--porcelain', at=self.tree), '')
 
     def test_refuses(self):
         self.build()
@@ -231,6 +332,14 @@ class Finish(unittest.TestCase):
         self.git('branch', BRANCH)
         self.refused('007', 'not merged', 'git pull', 'squash', 'rebase')
         self.git('branch', '-q', '-D', BRANCH)
+        # An empty branch at a commit that a merge has as its first parent only.
+        self.git('switch', '-q', '-c', 'other')
+        self.git('commit', '-q', '--allow-empty', '-m', 'other')
+        self.git('switch', '-q', 'main')
+        self.git('merge', '-q', '--no-ff', '-m', 'merge other', 'other')
+        self.git('branch', BRANCH, 'HEAD^1')
+        self.refused('007', 'not merged')
+        self.git('branch', '-q', '-D', BRANCH, 'other')
         self.build(merge=False)
         self.refused('007', 'not merged', 'git pull')
         self.git('merge', '-q', '--squash', BRANCH)
@@ -258,17 +367,16 @@ class Finish(unittest.TestCase):
         self.assert_finished()
 
     def test_run_again(self):
-        # The worktree cannot be removed: something appears in it after the checks.
+        # The worktree cannot be removed.
         self.build()
-        self.hook('post-commit', f'touch "{self.tree}/late.txt"')
+        self.wrap_git('worktree remove', 'exit 1')
         code, out = self.finish()
         self.assertEqual(code, 1, out)
         self.assertTrue(out.splitlines()[-1].startswith('finish: '), out)
         self.assertIn(BRANCH, out.splitlines()[-1])
         self.assertIn(BRANCH, self.branches())
         self.assertTrue(os.path.isdir(self.tree))
-        os.remove(os.path.join(self.repo, '.git', 'hooks', 'post-commit'))
-        os.remove(os.path.join(self.tree, 'late.txt'))
+        self.wrap_git('nothing like this', ':')
         # Now the branch cannot be deleted: git finds its lock taken.
         lock = os.path.join(self.repo, '.git', 'refs', 'heads', BRANCH + '.lock')
         self.write(lock, '')
