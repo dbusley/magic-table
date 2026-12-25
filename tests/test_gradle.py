@@ -89,7 +89,8 @@ class Build(unittest.TestCase):
         named = [b for b in found if re.search(r'\bunpackRuntime\b', b)]
         self.assertEqual(named, [unpack, install])
 
-        folder = r'runtime\.ready|"runtime["/]'
+        # runtime as a whole part of a quoted path, so not runtime.zip or the module's name.
+        folder = r'runtime\.ready|(?<=["\'/])runtime(?=["\'/])'
         uses = [b for b in found if re.search(folder, b) and not b.startswith('idea ')]
         self.assertEqual(uses, [unpack, install])
 

@@ -7,6 +7,26 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import java_tests
 
+# Runs the script as make does, on a computer where no JDK can be found, wherever it really is: no
+# java on the PATH, no folder matches a pattern and no release file opens. Starting anything exits 97.
+NO_JDK = '''
+import builtins, glob, os, runpy, shutil, subprocess, sys
+
+def opened(file, *a, _open=builtins.open, **k):
+    if os.path.basename(str(file)) == 'release':
+        raise FileNotFoundError(file)
+    return _open(file, *a, **k)
+
+def started(*a, **k):
+    raise SystemExit(97)
+
+os.environ.pop('JAVA_HOME', None)
+builtins.open, subprocess.Popen = opened, started
+glob.glob = lambda *a, **k: []
+shutil.which = lambda *a, **k: None
+runpy.run_path(sys.argv[1], run_name='__main__')
+'''
+
 HELP = [
     'Install a JDK 21, set JAVA_HOME to it and run make verify again.',
     'On a Mac with Homebrew:',
@@ -120,6 +140,14 @@ class Jdk(unittest.TestCase):
             lines, ['java: make verify needs a JDK 21, and no Java was found.'] + HELP
         )
 
+    def test_script_exits_with_the_code(self):
+        script = os.path.join(ROOT, 'tools', 'java_tests.py')
+        r = subprocess.run(
+            [sys.executable, '-c', NO_JDK, script], stdout=subprocess.PIPE, text=True
+        )
+        self.assertEqual(r.stdout.splitlines()[0:1], [java_tests.missing([]).splitlines()[0]])
+        self.assertEqual(r.returncode, 1)
+
     def test_runs_gradle(self):
         jdk = self.java('j21', '21.0.2')
         for gradle, code in ((0, 0), (1, 1), (-9, 1)):
@@ -134,17 +162,22 @@ class Jdk(unittest.TestCase):
 
 
 class Gate(unittest.TestCase):
-    def verify(self, *args):
-        """make verify with echo in place of Python, so each step only says what it would run."""
+    def make_verify(self, *args):
+        """make verify with something in place of Python, so no step does its real work."""
         outer = ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL')
         env = {k: v for k, v in os.environ.items() if k not in outer}
-        r = subprocess.run(
-            ['make', 'verify', 'PY=echo', *args],
+        return subprocess.run(
+            ['make', 'verify', *args],
             cwd=ROOT,
             env=env,
             stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
         )
+
+    def verify(self, *args):
+        """The lines it prints when each step only says what it would run."""
+        r = self.make_verify('PY=echo', *args)
         self.assertEqual(r.returncode, 0)
         return r.stdout.splitlines()
 
@@ -157,6 +190,15 @@ class Gate(unittest.TestCase):
             r'^verify: all good, but it took \d+ s\. The limit is 30 s, '
             r'except for the first run in a folder\.$',
         )
+
+    def test_java_failure_fails_the_gate(self):
+        with tempfile.TemporaryDirectory() as d:
+            stand_in = os.path.join(d, 'python')
+            write(stand_in, 'echo "$1"\n[ "$1" != tools/java_tests.py ]\n')
+            r = self.make_verify(f'PY=sh {stand_in}')
+        self.assertIn('tools/java_tests.py', r.stdout.splitlines())
+        self.assertNotEqual(r.returncode, 0)
+        self.assertNotIn('all good', r.stdout)
 
 
 if __name__ == '__main__':

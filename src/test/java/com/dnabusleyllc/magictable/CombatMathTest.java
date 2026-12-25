@@ -57,7 +57,8 @@ class CombatMathTest {
   @Test
   void oneBlockerStopsTheBiggestAttacker() {
     Board b = new Board();
-    Card giant = b.yours("Hill Giant"), bears = b.yours("Grizzly Bears");
+    // The smaller one first, so the answer is right only if facts puts the biggest first.
+    Card bears = b.yours("Grizzly Bears"), giant = b.yours("Hill Giant");
     b.theirs("Grizzly Bears");
     assertEquals(
         List.of(
