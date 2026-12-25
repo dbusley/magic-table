@@ -116,6 +116,8 @@ The options, their defaults and their errors are those of `tools/formats.py`.
 | `"choice": [number]` | `"choice": [number, number, ...]` |
 | `"choice" is a list of numbers from the menu, which starts at 1.` | `"choice" is a list of numbers from the menu, which starts at 1. The list can hold one number or more than one, as many as the question allows.` |
 
+"Pick the choice" changes together with the example, so the test cannot tell which of the two mattered. The pilot may copy `[number, number, ...]` and always give two. P2 to P4 would catch that. A milder example such as `[numbers]` that fails would say little about the cause. Both are the owner's decisions.
+
 **`attack`** changes only the question of an attack. Today:
 
     You decide: ATTACK with
@@ -202,7 +204,7 @@ A **case** counts when more than half of its answers in a format do. The verdict
 
 ### The pass marks
 
-Set before anything was run. `today` is always measured in the same run. Each mark is judged twice, plain and with help.
+Set by the owner before anything was run. `today` is always measured in the same run. Each mark is judged twice, plain and with help.
 
 | | Mark |
 | --- | --- |
@@ -212,9 +214,9 @@ Set before anything was run. `today` is always measured in the same run. Each ma
 | P4 | `blocks` and `exact` together: first reply not usable in at most 1 case more than `today`, of 18 |
 | P5 | Unusable replies: at most 3 percentage points more than `today`, over all 83 cases |
 
-- A format passes when it passes all five, plain and with help.
+- A format passes when it passes all five, plain and with help. It is wording for every game, so passing in one mode is not enough.
 - If `today` sends two or more in more than 12 `several` cases, P1 cannot be judged, and a format whose mark cannot be judged does not pass. Then the saved games gave the wrong picture, and that is the result.
-- `discard` has no mark. Whether one or two is right is seldom clear from the board. It is reported, because it shows whether the wording reaches other questions.
+- `discard` has no mark. Whether one or two is right is seldom clear from the board: in only 4 of the 12 cases are two cards clearly spare. It is reported, because it shows whether the wording reaches other questions.
 
 **What follows.** One format passes: it goes into the next spec. More than one passes: the one with the most `several` cases, plain and help added. `both` is taken over a single change only if it has at least 4 more of these cases, and with a tie `attack` is taken over `reply`, because it changes less. None passes: nothing goes into games, and the result is written down.
 
@@ -277,8 +279,4 @@ Tests are in `tests/test_several.py`, in the class `Several`, with a stand-in fo
 
 ## 7. Open questions
 
-1. **Does "Pick the choice" belong in `reply`?** It changes together with the example, so the test cannot tell which of the two mattered. Suggestion: yes. Both are in the system message, and a format of its own would add 136 decisions to each sample.
-2. **Is `[number, number, ...]` the right example?** It shows several numbers, as asked, but the pilot may copy it and always give two. P2 to P4 would catch that. The milder choice is `[numbers]`. Suggestion: keep `[number, number, ...]`, because a weak change that fails would say little about the cause.
-3. **Are the pass marks right?** They are my suggestion: 10 of 20 and 8 more than today, at most 4 of 17, at most 1 of 16, at most 1 more of 18, at most 3 points. The one to look at is P2: with 17 cases, 4 is a quarter.
-4. **Must a format pass both plain and with help?** Suggestion: yes. It is wording for every game, and 013 did not split them either.
-5. **Should "0 to 2" discards have a mark?** Suggestion: no, only report them. In just 4 of the 12 are two cards clearly spare.
+None
