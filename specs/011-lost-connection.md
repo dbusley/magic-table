@@ -2,7 +2,7 @@
 id: "011-lost-connection"
 title: "Say when the viewer loses its server, and when a set ends"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "007-readable-viewer"
