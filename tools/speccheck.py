@@ -5,7 +5,7 @@ import ast, glob, os, re, sys
 
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LISTS, TEXT = ('depends_on', 'produces', 'touches'), ('id', 'title', 'status')
-STATUS = ('draft', 'approved', 'implemented', 'superseded')
+STATUS = ('draft', 'approved', 'implemented', 'superseded', 'dropped')
 HEADINGS = [
     '1. Purpose',
     '2. Non-goals',
@@ -37,6 +37,12 @@ def frontmatter(text):
         else:
             raise ValueError(f'cannot read this line: {l.strip()}')
     return d, text[m.end() :]
+
+
+def _open_questions(body):
+    """Is anything but None under the open questions?"""
+    parts = re.split(r'(?m)^## (.*?)\s*$', body)
+    return dict(zip(parts[1::2], parts[2::2])).get(HEADINGS[6], '').strip().rstrip('.') != 'None'
 
 
 def has_test(root, name):
@@ -85,14 +91,15 @@ def check(root):
             continue
         if (d['status'] == 'superseded') != bool(d.get('superseded_by')):
             say('superseded_by goes with status superseded, and only with it')
+        why = d.get('dropped_because')
+        given = isinstance(why, (str, int)) and str(why).strip() != ''
+        if not given if d['status'] == 'dropped' else 'dropped_because' in d:
+            say('dropped_because goes with status dropped, and only with it')
         if re.findall(r'(?m)^## (.*?)\s*$', body) != HEADINGS:
             say('the sections must be: ' + ', '.join(HEADINGS))
             continue
         part = {h: x for h, x in zip(HEADINGS, re.split(r'(?m)^## .*$', body)[1:])}
-        if (
-            d['status'] in ('approved', 'implemented')
-            and part[HEADINGS[6]].strip().rstrip('.') != 'None'
-        ):
+        if d['status'] in ('approved', 'implemented') and _open_questions(body):
             say('has open questions, so it cannot be ' + d['status'])
         found = re.split(r'(?m)^- \*\*(AC-\d+)\*\*', part[HEADINGS[4]])[1:]
         ids = found[::2]
@@ -132,7 +139,7 @@ def check(root):
                 todo += specs.get(x, {}).get('depends_on', [])
     owner = {}
     for n, d in specs.items():
-        if d['status'] == 'superseded':
+        if d['status'] in ('superseded', 'dropped'):
             continue
         for f in d['produces']:
             if f in owner:

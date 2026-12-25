@@ -5,7 +5,7 @@ Specs say what the code must do. If a spec and the code disagree, one of them ha
 ## The loop
 
 1. **Write** a spec from `TEMPLATE.md` with `status: draft`. In Claude Code: `/new-spec`.
-2. **Approve.** The owner reads it, settles every open question, and sets `status: approved`. *Human gate.*
+2. **Approve or drop.** The owner reads the draft once it is on `main`. To approve it, the owner settles every open question, commits and pushes that, and runs `make approve SPEC=NNN`. For a spec that will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
 3. **Build** it on a branch `spec/ID`, following `AGENT_PROTOCOL.md`. In Claude Code: `/build-spec ID`.
 4. **Open a pull request**, when the owner asks for one. GitHub runs `make verify` on Python 3.9 and 3.13. Any manual checks are done.
 5. **Review.** `/review-spec ID` compares the branch with the spec and reports. It fixes nothing.
@@ -21,11 +21,12 @@ If the work stalls, the agent leaves a note in `specs/blocked/` and stops. Keep 
 | `id` | Same as the file name, `NNN-kebab-name`. Never reused or renumbered. |
 | `title` | For people. |
 | `version` | Starts at 1. Goes up when Interfaces, Behavior or Acceptance criteria change. |
-| `status` | `draft`, `approved`, `implemented` or `superseded` |
+| `status` | `draft`, `approved`, `implemented`, `superseded` or `dropped` |
 | `depends_on` | Specs that must be `implemented` before this one is approved |
 | `produces` | Files this spec creates |
 | `touches` | Existing files it may change |
-| `superseded_by` | Only when superseded. Specs are never deleted. |
+| `superseded_by` | Only when superseded. Superseded and dropped specs are never deleted. |
+| `dropped_because` | Only when dropped: why it will not be built. Directly under `status`. |
 
 ## Size
 
@@ -42,7 +43,7 @@ Use `Check: manual: what to do and what to see` when a test is not possible. Whi
 
 ## What `make spec` checks
 
-Frontmatter is complete and valid. Names match. Dependencies exist, have no loops, and are implemented before approval. Approved specs have no open questions. Every criterion has a check. Implemented specs have their files and their tests.
+Frontmatter is complete and valid. Names match. Dependencies exist, have no loops, and are implemented before approval. Approved specs have no open questions. A dropped spec has `dropped_because`, and no other spec does. Every criterion has a check. Implemented specs have their files and their tests.
 
 ## Specs
 
@@ -124,7 +125,7 @@ Not specs yet. In the order that seems most useful.
 14. **Brawl, then two-player Commander.** A commander in the deck file, starting life, the command zone and its extra cost in the prompt and the viewer, and commander damage. Check how much longer a 100-card singleton deck makes the prompt.
 15. **Four-player Commander.** Needs more than one opponent in the prompt, the help, the controller and the viewer. After item 14.
 16. **Move the Python side to Java and Spring Boot.** Planned in `docs/java-move.md`, with the decision in `docs/adr/0005-move-the-python-side-to-java.md`. The first step is spec 008. Item 3 is step B of that plan. Items 1, 8 and 12 are in step O, before the pilots move.
-17. **Name the pick.** Dropped. The model was to answer with the move as well as its number. Spec 009 tried it on saved prompts, and it made things worse: damage at its own side went from 45 of 85 answers to 73 of 85. Spelling out the targets instead brought it down to 21 of 85, and to 15 of 84 with the opponent listed first. Specs 012 and 013 follow that up.
+17. **Name the pick.** Superseded. The model was to answer with the move as well as its number. Spec 009 tried it on saved prompts, and it made things worse: damage at its own side went from 45 of 85 answers to 73 of 85. Spelling out the targets instead brought it down to 21 of 85, and to 15 of 84 with the opponent listed first. Specs 012 and 013 follow that up.
 18. **Blunder counts in each benchmark.** Damage at its own side, turns ended with a castable creature, and picks that don't match the reason.
 19. **Deck suggestions.** After a batch of games, report how often each card is drawn, cast and stuck in hand, and the win rate when it is drawn. Suggest swaps and test them against the same decks. List cards the pilot never plays separately, because that is about the pilot and not the card.
 20. **Play friends over a private network.** A setting lets the server answer other computers. It is off by default. Each seat gets its own secret link, and the server only ever sends that seat's view. No accounts and no public site. Plan it with the browser seat, item 8 and step O of `docs/java-move.md`. It changes the rule that servers listen on 127.0.0.1 only, so it needs a new ADR.

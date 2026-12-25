@@ -112,6 +112,41 @@ class Checker(unittest.TestCase):
             [],
         )
 
+    def test_dropped(self):
+        dropped = (
+            GOOD.replace('status: implemented', 'status: dropped\ndropped_because: "No use."')
+            .replace('test_ok', 'test_later')
+            .replace('\nNone\n', '\n1. Which?\n')
+        )
+        self.assertEqual(self.run_on(dropped), [])
+        wrong = 'dropped_because goes with status dropped, and only with it'
+        for why in ('', 'dropped_because:\n', 'dropped_because: ""\n', 'dropped_because: "  "\n'):
+            with self.subTest(why=why):
+                bad = self.run_on(dropped.replace('dropped_because: "No use."\n', why))
+                self.assertEqual(bad, ['001-thing: ' + wrong])
+        for why in ('dropped_because: "No use."', 'dropped_because: ""'):
+            with self.subTest(draft=why):
+                self.broken('status: implemented', 'status: draft\n' + why, wrong)
+
+    def test_dropped_and_others(self):
+        other = GOOD.replace('001-thing', '002-other').replace('status: implemented', 'status: dropped')
+        other = other.replace('depends_on: []', 'dropped_because: "No use."\ndepends_on: []')
+        more = {'specs/002-other.md': other}
+        needs = GOOD.replace('depends_on: []', 'depends_on:\n  - "002-other"')
+        # Both specs produce thing.py, and one of them is dropped.
+        self.assertEqual(self.run_on(more=more), [])
+        approved = needs.replace('status: implemented', 'status: approved')
+        self.assertEqual(
+            self.run_on(approved, more=more),
+            ['001-thing: is approved, but 002-other is not implemented'],
+        )
+        self.assertEqual(
+            self.run_on(needs, more=more),
+            ['001-thing: is implemented, but 002-other is not implemented'],
+        )
+        draft = needs.replace('status: implemented', 'status: draft')
+        self.assertEqual(self.run_on(draft, more=more), [])
+
 
 class Patch(unittest.TestCase):
     def test_controller_section_is_replaced(self):
