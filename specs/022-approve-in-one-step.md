@@ -2,7 +2,7 @@
 id: "022-approve-in-one-step"
 title: "Approve a spec in one step"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "015-approve-and-drop"
 produces: []
