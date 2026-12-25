@@ -2,7 +2,7 @@
 id: "008-saved-prompts"
 title: "Replay saved games and compare every prompt"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
 produces:
