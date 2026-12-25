@@ -625,8 +625,10 @@ class Decide(Repo):
                     self.git('switch', '-q', '-c', 'other')
                     self.git('worktree', 'add', '-q', self.tree, 'main')
                 at = self.repo if where == 'here' else self.tree
-                self.write('staged.py', 'staged\n', at=at)
-                self.git('add', 'staged.py', at=at)
+                # An autostash would bring code.py back with nothing staged.
+                self.git('config', 'merge.autoStash', 'true')
+                self.write('code.py', 'staged\n', at=at)
+                self.git('add', 'code.py', at=at)
                 self.write('code.py', 'unstaged\n', at=at)
                 self.write('untracked.txt', 'untracked\n', at=at)
                 before, main = self.folder(at), self.mains()[0]
@@ -756,9 +758,10 @@ class Decide(Repo):
         self.failed(before, code, out)
         os.remove(refuse)
 
-        # Ctrl-C while make verify runs.
+        # Ctrl-C while make verify runs, and again while the temporary worktree is removed.
         self.write('slow', '', at=self.base)
-        self.failed(before, *self.interrupted('started', args=('approve', '007')))
+        self.wrap_git('worktree remove', f'touch "{self.base}/removing"; sleep 1')
+        self.failed(before, *self.interrupted('started', 'removing', args=('approve', '007')))
 
     def test_changes_during_verify(self):
         """The checks are made again before the push, because make verify takes a while."""
@@ -782,6 +785,20 @@ class Decide(Repo):
                 self.assertNotIn('Approve', self.there('log', '--format=%s', 'main'))
                 self.assertEqual(self.left(), [])
                 self.git('checkout', '-q', SPEC)
+
+    def test_push_is_not_forced(self):
+        """Somebody pushes after the last check. Their commit stays on GitHub."""
+        clone = os.path.join(self.base, 'clone')
+        self.git('clone', '-q', '-b', 'main', self.github, clone)
+        self.git('commit', '-q', '--allow-empty', '-m', 'other', at=clone)
+        theirs = self.git('rev-parse', 'HEAD', at=clone).strip()
+        self.wrap_git(' push ', f'"{shutil.which("git")}" -C "{clone}" push -q')
+        before = self.state()
+        code, out = self.approve()
+        self.assertEqual(code, 1, out)
+        self.assertIn('push failed', out.splitlines()[-1])
+        here = before[0][0]
+        self.assertEqual(self.state(), ((here, theirs), *before[1:]))
 
     def test_push_in_doubt(self):
         real = shutil.which('git')
