@@ -2,7 +2,7 @@
 id: "010-pull-request-checks"
 title: "Checks and reviews on pull requests"
 version: 2
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
 produces:
