@@ -27,7 +27,7 @@ First what a person needs to play in the browser, then the pilots.
 | **L. Remove the Python app** | Deletes the seven Python files a player runs, and their tests once each has a Java twin. Our two classes leave `runtime.zip`. | One language, and rare rebuilds | `make verify` passes without them |
 | **N. Drop the text** | Pilots read the `SeatView`. The app writes the text for prompts and for Claude agents. | Pays debt 3 | The same saved prompts match |
 
-**Specs 005 and 006** are built and measured in Python after A and before E. They can go on beside B to P, which hold no pilot code.
+**Spec 005** is built, and the saved prompts of A start with it. **Spec 006** is built and measured in Python after A and before E. It can go on beside B to P, which hold no pilot code.
 
 **Python's pilot is frozen when E starts**, and not before. Backlog items that change prompts or help (4, 6 and 7) go in before E or after J. In between they would have to be built twice.
 
@@ -44,7 +44,7 @@ B can be built at any time. Several steps are close to the limit of 300 lines. S
 
 ## Proving it is the same
 
-**Same prompts.** Step A turns transcripts from `games/` into committed files, with the prompt and menu Python makes for each decision. Java reads the same transcripts and has to write the same files. Specs 005 and 006 write the files again, on purpose, and the version after both is what Java must match.
+**Same prompts.** Step A turns transcripts from `games/` into committed files, with the prompt and menu Python makes for each decision. Java reads the same transcripts and has to write the same files. The first files already show the prompts of spec 005. Spec 006 writes them again, on purpose, and the version after it is what Java must match.
 
 Python does not yet agree with itself. `names_in_play` sorts a set by length, so cards whose names are equally long come out in a different order each time the program starts. Replaying one saved game in two Python processes gave different prompts at 47 of its 52 decisions. The lines were the same and only their order changed. Step A fixes that first.
 

@@ -58,7 +58,7 @@ Each spec's status is in its frontmatter.
 | [007-readable-viewer](007-readable-viewer.md) |
 | [008-saved-prompts](008-saved-prompts.md) |
 
-Build 008 first, so the diffs for 005 and 006 show what they did to the prompts. Then build and measure 005, then 006, so each gets its own before and after.
+005 is built. Build 008 next, from `main`, so its first saved files show the new prompts and the diff for 006 shows what it changed. Measure 005 before building 006, so each gets its own before and after.
 
 ## What has been measured
 
