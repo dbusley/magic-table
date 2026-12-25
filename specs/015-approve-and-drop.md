@@ -2,7 +2,7 @@
 id: "015-approve-and-drop"
 title: "Commands to approve or drop a spec"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "010-pull-request-checks"
