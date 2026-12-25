@@ -1,9 +1,9 @@
 # make verify defines done. Cheapest checks first, and it stops at the first failure.
 PY ?= python3
 JAVA ?= java
-SOURCES = app.py play.py viewer.py runtime.py bench.py table.py seat.py tools/build_runtime.py tools/formats.py tools/prompts.py tools/speccheck.py tools/sync_patch.py
+SOURCES = app.py play.py viewer.py runtime.py bench.py table.py seat.py tools/build_runtime.py tools/finish.py tools/formats.py tools/prompts.py tools/speccheck.py tools/sync_patch.py
 
-.PHONY: verify compile shell spec test smoke java runtime
+.PHONY: verify compile shell spec test smoke java runtime finish
 
 verify: compile shell spec test
 	@echo "verify: all good"
@@ -19,6 +19,9 @@ spec:
 
 test:
 	@$(PY) -m unittest discover -s tests
+
+finish:
+	@$(PY) tools/finish.py "$(SPEC)"
 
 smoke:
 	JAVA="$(JAVA)" $(PY) play.py decks/red.txt decks/auras.txt --ada ai --ben ai --no-view

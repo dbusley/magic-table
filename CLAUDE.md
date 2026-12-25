@@ -19,6 +19,7 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
     make java        # recompile the two Java files into runtime/ and sync the patch. Needs JAVA_HOME at a JDK 21.
     make runtime     # rebuild runtime.zip, fetching Forge. Needed before committing Java changes.
     make runtime FORGE=/path/to/forge    # the same, from your own checkout
+    make finish SPEC=NNN    # the owner's, never an agent's. After a merge: mark the spec implemented, delete its branch and worktree.
     python3 app.py   # the browser menu
 
 ## Rules that are easy to break
