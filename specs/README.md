@@ -55,15 +55,26 @@ Each spec's status is in its frontmatter.
 | [004-hand-leak](004-hand-leak.md) |
 | [005-you-and-opponent](005-you-and-opponent.md) |
 | [006-no-wasted-turn](006-no-wasted-turn.md) |
-
-Build 004 first, then 003, then 002. Only 002 rebuilds `runtime.zip`, once for all three. Do not push `main` between the first merge and the last: until then the source and the archive do not match.
+| [007-readable-viewer](007-readable-viewer.md) |
 
 Build and measure 005 first, then 006, so each gets its own before and after.
 
 ## What has been measured
 
-- Gemma 3 4B plays full games at about 2 seconds a call. In its last mono-red mirror, with help, it lost with Forge's AI at 2 life after missing a win. `WINCAST` was added because of that game.
-- `mirror-test.command` has not been run with a real model, so nobody knows how much the help is worth. Run it once spec 001 is built, with a model around 14B and then with Gemma.
+From the records in `benchmarks/`. `python3 bench.py` lists them.
+
+**Red mirror, Gemma 3 4B against Forge's AI.** 20 rounds, 1 vote, commit 2767508, 2026-12-25 UTC.
+
+| | Won-lost | Win rate | 95% range | Unusable replies |
+| --- | --- | --- | --- | --- |
+| Plain | 0-20 | 0% | 0% to 16% | 10 of 389 calls |
+| With help | 3-17 | 15% | 5% to 36% | 8 of 385 calls |
+
+No game was void or drawn, and no move had to be made for the model. A call took about 2 seconds. The ranges overlap, and 20 games per arm is only a quick look, so this does not show that the help wins more games. That takes at least 100 per arm.
+
+`mirror-test.command` plays the same match but does not save its results. To save them, load the model with at least 16,384 tokens of context and run:
+
+    python3 play.py decks/red.txt decks/red.txt --ada local:google/gemma-3-4b --ben ai --compare --games 20 --save
 
 ## Backlog
 
@@ -74,9 +85,11 @@ Not specs yet. In the order that seems most useful.
 3. **Java scenario tests.** Set up a board, ask for `facts`, check the answer. Pays off debt 2, and the items on play below lean on that math.
 4. **Wins that need two spells.** Today only one burn spell plus the attack is checked.
 5. **Stale archive check.** Fail when `runtime.zip` is older than the Java source.
-6. **Shorter prompts for small models.** They mix up who is who and quote cards that are not in play.
+6. **Shorter prompts for small models.** They quote cards that are not in play.
 7. **Shortlist from Forge.** Forge's AI proposes three moves and the model picks. A separate, labelled mode, never the default.
 8. **Play a seat in the browser.** Today a person needs the command line.
 9. **What voting is worth.** Compare 1 vote with several, with help on in both arms. `--compare` only measures help.
 10. **Reveals that come with a choice.** When a choice brings its own `DelayedReveal`, other than a discard, the seat is not shown those cards, so it knows less than it should. Found by reading the code, not reproduced.
 11. **Image keys are never set up.** `Duel` never calls `ImageKeys.initializeDirs`, so Forge's AI search can crash with a `NullPointerException` and fall back to simpler play. Seen in a red vs reanimator game.
+12. **Help off for people.** The guardrails also trim the menu of a person at a seat. They should only apply to models.
+13. **Say your move.** A person can type or dictate "tap Watery Grave and Island to cast Countersculpt targeting Burst Lightning". It is matched only against legal choices, confirms when unsure, and recognises speech on this computer only. Needs item 8, the browser seat, first.
