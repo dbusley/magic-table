@@ -7,7 +7,7 @@ Specs say what the code must do. If a spec and the code disagree, one of them ha
 1. **Write** a spec from `TEMPLATE.md` with `status: draft`. In Claude Code: `/new-spec`.
 2. **Approve or drop.** The owner reads the draft once it is on `main`. To approve it, the owner settles every open question, commits and pushes that, and runs `make approve SPEC=NNN`. For a spec that will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
 3. **Build** it on a branch `spec/ID`, following `AGENT_PROTOCOL.md`. In Claude Code: `/build-spec ID`.
-4. **Open a pull request**, when the owner asks for one. GitHub runs `make verify` on Python 3.9 and 3.13. Any manual checks are done.
+4. **Open a pull request**, when the owner asks for one. GitHub runs `make verify` on Python 3.9 and 3.13, with Java 21. Any manual checks are done.
 5. **Review.** `/review-spec ID` compares the branch with the spec and reports. It fixes nothing.
 6. **Merge.** The owner reads the diff and the report, and merges with a merge commit, not a squash or a rebase. Merging is the decision that the spec is implemented. *Human gate.*
 7. **Finish.** The owner, or an agent once the owner has merged the pull request, runs `git pull`, `make finish SPEC=NNN` and `git push origin main`. It sets `status: implemented` and deletes the local branch and its worktree. An agent first checks that `git log origin/main..main` shows only the status commit, and pushes nothing else.
@@ -38,6 +38,8 @@ Number them `AC-1`, `AC-2` and so on. Each one can be tested alone, and is follo
 
     - **AC-1** An empty hand is reported as empty.
       Check: tests/test_play.py::Menus.test_empty_hand
+
+A Java test is named by its file and method, such as `src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::doubleStrikeCountsTwice`. The method has `@Test` on it, and a file with `@Disabled` anywhere in it counts for nothing.
 
 Use `Check: manual: what to do and what to see` when a test is not possible. While a spec is a draft or approved, a check may name a test that does not exist yet. Once it is `implemented`, `make verify` fails if the test is missing.
 
@@ -89,7 +91,7 @@ Not specs yet. In the order that seems most useful.
 
 1. **Hidden-hand viewer test.** Check that a person's view blanks the opponent's hand and leaves its cards out of the card text. Debt 9.
 2. **`make smoke` exit code.** Fail when the game is void. Debt 8.
-3. **Java scenario tests.** Drafted as spec 016. Set up a board, ask for `facts`, check the answer. Pays off debt 2, and the items on play below lean on that math.
+3. **Java scenario tests.** Done in spec 016: tests set up a board, ask for `facts` and check the answer. The items on play below lean on that math.
 4. **Wins that need more than one spell.** Drafted as spec 026. Today only one burn spell or damage ability plus the attack is checked. In the saved games of the red deck the pilot missed such a win in 0 of 238 games with help and in 1 of 188 plain ones, which it won anyway.
 5. **Stale archive check.** Fail when `runtime.zip` is older than the Java source.
 6. **Shorter prompts for small models.** They quote cards that are not in play.

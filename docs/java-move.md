@@ -81,7 +81,7 @@ Each of these goes into the spec for its step.
 `make verify` stays the one gate, and stays in Python where it is Python now.
 
 - From step B it also runs the Java tests, last, because they are slowest. It then needs a JDK 21, and a network once to fetch libraries. A missing JDK is an error with instructions, never a skipped test.
-- Tests of the pilots and the viewer need no Forge. Tests of the combat math need Forge's classes and card data from `runtime/`. Both are part of `verify`. If loading the card data makes it slow, that spec decides what to do and says so.
+- Tests of the pilots and the viewer need no Forge. Tests of the combat math need Forge's classes and card data from `build/engine`, not `runtime/`. Both are part of `verify`. If loading the card data makes it slow, that spec decides what to do and says so.
 - `speccheck.py` accepts only `tests/*.py` as the place for a test. Step B teaches it names like `app/src/test/java/.../SeatTest.java::landDropComesFirst`.
 - `verify` must not write to `runtime/`, so that it cannot break a running game.
 - Step L also has to deal with two things that lean on the Python app. `build.gradle.kts` unpacks `runtime.zip` through `runtime.py`. And finished specs name Python files and tests that would be gone, which `speccheck.py` reports as errors, so those specs need new versions or successors.

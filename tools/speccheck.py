@@ -17,6 +17,14 @@ HEADINGS = [
 ]
 
 
+# Java's comments, text blocks, strings and characters.
+_JAVA_NOISE = re.compile(
+    r'//[^\n]*|/\*.*?\*/|"""(?:\\.|[^\\])*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S
+)
+# With arguments, which may hold brackets of their own, two deep.
+_ANNOTATION = r'@[\w.]+(?:\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?'
+
+
 def frontmatter(text):
     """The small part of YAML the specs use: strings, whole numbers and lists of strings."""
     m = re.match(r'---\n(.*?)\n---\n', text, re.S)
@@ -45,8 +53,32 @@ def _open_questions(body):
     return dict(zip(parts[1::2], parts[2::2])).get(HEADINGS[6], '').strip().rstrip('.') != 'None'
 
 
+def _has_java_test(root, path, method):
+    """Is there a JUnit test of this name in the file, and nothing that switches tests off?"""
+    try:
+        with open(os.path.join(root, path), encoding='utf-8') as f:
+            code = f.read()
+    except (OSError, UnicodeError):
+        return False
+    # One pass, so a // in quotes is not a comment and a quote in a comment opens nothing.
+    code = _JAVA_NOISE.sub(lambda m: '""' if m[0][0] in '"\'' else ' ', code)
+    if re.search(r'@(?:[\w.]*\.)?Disabled\b', code):
+        return False
+    test = (
+        rf'(?:\A|(?<=[{{}};]))\s*((?:(?:{_ANNOTATION}|public\b)\s*)*)'
+        rf'\bvoid\s+{method}\s*\(\s*\)\s*(?:throws\s+[\w.]+(?:\s*,\s*[\w.]+)*\s*)?\{{'
+    )
+    return any(
+        re.search(r'@(?:org\.junit\.jupiter\.api\.)?Test\b(?!\.)', m[1])
+        for m in re.finditer(test, code)
+    )
+
+
 def has_test(root, name):
-    """Is there a test called path::Class.method?"""
+    """Is there a test called path::Class.method, or in Java path::method?"""
+    java = re.fullmatch(r'((?:app/)?src/test/java/[\w/]+\.java)::(\w+)', name)
+    if java:
+        return _has_java_test(root, java[1], java[2])
     m = re.fullmatch(r'(tests/[\w/]+\.py)::(\w+)\.(test\w+)', name)
     if not m:
         return False

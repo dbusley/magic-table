@@ -14,7 +14,7 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
 
 ## Commands
 
-    make verify      # the gate: compile, shell syntax, specs, tests. No Java or network needed. Seconds.
+    make verify      # the gate: compile, shell syntax, specs, tests. Needs a JDK 21, and a network the first time. Never touches runtime/. Seconds.
     make smoke       # one real AI-vs-AI game. Needs Java 21. About a minute. Exits 0 even if the game is void, so read the output.
     make java        # recompile the two Java files into runtime/ and sync the patch. Needs JAVA_HOME at a JDK 21.
     make runtime     # rebuild runtime.zip, fetching Forge. Needed before committing Java changes.
