@@ -2,7 +2,7 @@
 id: "002-java-package"
 title: "Move our Java into com.dnabusleyllc.magictable"
 version: 3
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "003-gradle-build"
