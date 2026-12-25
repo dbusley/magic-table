@@ -2,7 +2,7 @@
 id: "007-readable-viewer"
 title: "Make the viewer easier to read"
 version: 2
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
 produces: []
