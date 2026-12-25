@@ -251,6 +251,4 @@ A few real entries, for tests:
 
 ## 7. Open questions
 
-1. **May the page scroll as a whole in a narrow window?** Today everything is squeezed into one screen, and at 360 px no card on the battlefield is in view. Then the phase bar stays put when a field scrolls, but not when you scroll the page down to "What happened". Suggestion: yes, as written in 4.7. The alternative is to hide the list behind a button.
-2. **Should equal counters be grouped, as in "15 +1/+1"?** It is not in the backlog item. Without it, the fullest boards do not fit even with small cards. Suggestion: yes.
-3. **Which end of a full field shows first?** Suggestion: the creatures, at the middle, so the lands are out of sight until you scroll. The alternative is the lands, nearest the player.
+None
