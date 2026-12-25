@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Mark a merged spec implemented, then delete its branch and worktree.   make finish SPEC=NNN
 
-It is the owner's command. Spec 010 has the rules."""
+Only for a spec whose pull request the owner has merged. It sees a merge, not who made it.
+Spec 010 has the rules."""
 
 import glob, os, re, signal, subprocess, sys
 

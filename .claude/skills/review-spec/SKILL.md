@@ -9,7 +9,7 @@ disallowed-tools: Edit, Write, NotebookEdit
 
 Review the branch built for the spec named in: $ARGUMENTS
 
-You did not build it. Read `CLAUDE.md` and `AGENT_PROTOCOL.md` first. Report what you find and change nothing. You may write only in your own temporary folder: not in the repository or its worktrees, also not with a shell command. Never switch branches, commit, push or post anything, and never run `make finish`.
+You did not build it. Read `CLAUDE.md` and `AGENT_PROTOCOL.md` first. Report what you find and change nothing. You may write only in your own temporary folder: not in the repository or its worktrees, also not with a shell command. Never switch branches, commit, push or post anything, and never run `make finish`: it is only for a spec whose pull request the owner has merged.
 
 1. Find the spec and the branch `spec/ID`. If either is missing, stop and say so. Read the spec **from the branch** (`git show spec/ID:specs/ID.md`), and say if it differs from the one on `main` in anything but `status`.
 2. Export the branch with `git archive` into a new temporary folder (`mktemp -d`), and run everything there.

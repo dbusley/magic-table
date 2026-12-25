@@ -1,7 +1,7 @@
 ---
 id: "010-pull-request-checks"
 title: "Checks and reviews on pull requests"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "000-baseline"
@@ -97,18 +97,18 @@ It prints one line per step. A refusal is one line that starts with `finish: `, 
 
 **`AGENT_PROTOCOL.md`**, two rules get a new text:
 
-> 2. **Never approve your own spec.** Only the owner changes `status` to `approved` or `implemented`. `make finish` sets `implemented`, so only the owner runs it. An agent does not run it, even when asked.
+> 2. **Never approve your own spec.** Only the owner changes `status` to `approved`. A spec is implemented when the owner merges its pull request: that is the owner's decision. After that, an agent may run `make finish` for that spec, which sets `implemented`. Check on GitHub first that the owner merged the pull request. Never run it for one that the owner has not merged.
 
-> 10. **Work on a branch** named `spec/SPEC-ID`. When the owner asks, push that branch and open a pull request against `main`. Name the spec in it, and give each criterion with how it was checked. Do not merge, push to `main`, or change the public repository in any other way unless the owner asks.
+> 10. **Work on a branch** named `spec/SPEC-ID`. When the owner asks, push that branch and open a pull request against `main`. Name the spec in it, and give each criterion with how it was checked. After `make finish`, you may push the one status commit it made to `main`, and nothing else with it. Do not merge, push anything else to `main`, or change the public repository in any other way unless the owner asks.
 
 **`specs/README.md`**, steps 4 and 5 of the loop become:
 
 > 4. **Open a pull request**, when the owner asks for one. GitHub runs `make verify` on Python 3.9 and 3.13. Any manual checks are done.
 > 5. **Review.** `/review-spec ID` compares the branch with the spec and reports. It fixes nothing.
-> 6. **Merge.** The owner reads the diff and the report, and merges with a merge commit, not a squash or a rebase. *Human gate.*
-> 7. **Finish.** The owner runs `git pull`, `make finish SPEC=NNN` and `git push`. It sets `status: implemented` and deletes the local branch and its worktree.
+> 6. **Merge.** The owner reads the diff and the report, and merges with a merge commit, not a squash or a rebase. Merging is the decision that the spec is implemented. *Human gate.*
+> 7. **Finish.** The owner, or an agent once the owner has merged the pull request, runs `git pull`, `make finish SPEC=NNN` and `git push origin main`. It sets `status: implemented` and deletes the local branch and its worktree. An agent first checks that `git log origin/main..main` shows only the status commit, and pushes nothing else.
 
-`CLAUDE.md` gets a line for `make finish` under Commands, marked as the owner's. `docs/ARCHITECTURE.md` names the new files where it lists the others.
+`CLAUDE.md` gets a line for `make finish` under Commands, which says it is only for a spec whose pull request the owner has merged. `docs/ARCHITECTURE.md` names the new files where it lists the others.
 
 ## 4. Behavior
 
@@ -134,20 +134,20 @@ Then, in this order:
 3. Commit the spec file alone. Whatever else is staged stays staged and is not in the commit.
 4. Remove the worktree, without `--force`.
 5. Delete the local branch.
-6. Print the two commands left for the owner: `git push origin main`, and `git push origin --delete spec/ID` if the branch is still on GitHub.
+6. Print the two commands that are left: `git push origin main`, and `git push origin --delete spec/ID` if the branch is still on GitHub. An agent may run the first. The second is the owner's, unless the owner asks.
 
 If step 1, 2 or 3 fails or is stopped with Ctrl-C, the spec file goes back to what it was, nothing is deleted, and the exit code is 1.
 
 If step 4 or 5 fails, the commit stays. The command says what is left. Running it again skips steps 1 to 3 and finishes the rest. If the spec is `implemented` and its branch is gone, it says there is nothing to do and exits with 0.
 
-The status commit goes straight to `main`, and the owner pushes it. It is not part of the pull request, because the spec would then say `implemented` before the merge. If `main` is protected later, the owner must be able to bypass the rule, or that push is refused.
+The owner's merge of the pull request is the decision that the spec is implemented. The command cannot see who merged, so an agent checks that on GitHub before it runs the command. The status commit goes straight to `main`, and the owner or that agent pushes it. It is not part of the pull request, because the spec would then say `implemented` before the merge. If `main` is protected later, whoever pushes must be able to bypass the rule, or that push is refused.
 
 ### `/review-spec`
 
 The skill tells the reviewer to:
 
 1. Find the spec and the branch `spec/ID`. If either is missing, stop and say so. Read the spec **from the branch**, and say if it differs from the one on `main` in anything but `status`.
-2. Export the branch with `git archive` into a new temporary folder, and run everything there. Never switch branches, commit, or write inside the repository or its worktrees.
+2. Export the branch with `git archive` into a new temporary folder, and run everything there. Never switch branches, commit, or write inside the repository or its worktrees, and never run `make finish`: the branch is not merged yet.
 3. Compare the files changed since the branch left `main` with `produces` and `touches`. Tests, `README.md`, `docs/ARCHITECTURE.md`, the spec itself and its note in `specs/blocked/` are allowed. List every other file, and every file in `produces` that is missing.
 4. Go through **every** criterion. Read the named test and say whether it would fail if the criterion were broken. A test that exists but proves something else counts as not met. List manual checks as still to do, unless the reviewer did them.
 5. Run `make verify` in the export.
@@ -189,6 +189,8 @@ The denied tools stop ordinary edits, but a shell command can still write. For t
   Check: manual: on a throwaway branch with an approved spec, change a file outside the spec, empty one named test, and add a bug. Run /review-spec. It must report all three, and "git status", "git branch" and "git worktree list" must print the same as before.
 - **AC-13** The review says so when there are no saved games.
   Check: manual: in a fresh clone without games/, review a branch that changes play.py. The report must have the sentence from section 4.
+- **AC-14** The rules let an agent run `make finish` and push its status commit only after the owner has merged the pull request, and the reviewer never runs it.
+  Check: tests/test_reviews.py::Rules.test_who_may_finish
 
 ## 6. Context files
 

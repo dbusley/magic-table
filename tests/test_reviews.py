@@ -61,5 +61,33 @@ class Skill(unittest.TestCase):
         )
 
 
+class Rules(unittest.TestCase):
+    def test_who_may_finish(self):
+        rules = dict(re.findall(r'(?m)^(\d+)\. (.*)$', read('AGENT_PROTOCOL.md')))
+        for said in (
+            'Only the owner changes `status` to `approved`.',
+            'After that, an agent may run `make finish` for that spec',
+            'Check on GitHub first that the owner merged the pull request.',
+            'Never run it for one that the owner has not merged.',
+        ):
+            self.assertIn(said, rules['2'])
+        self.assertIn('you may push the one status commit it made to `main`', rules['10'])
+        self.assertIn('Do not merge, push anything else to `main`', rules['10'])
+
+        loop = read('specs', 'README.md').split('## The loop\n')[1].split('\n## ')[0]
+        steps = dict(re.findall(r'(?m)^(\d+)\. (.*)$', loop))
+        self.assertIn('an agent once the owner has merged the pull request', steps['7'])
+        line = re.search(r'(?m)^ +make finish .*$', read('CLAUDE.md'))[0]
+        self.assertIn("only after the owner merged the spec's pull request", line)
+        skill = read('.claude', 'skills', 'review-spec', 'SKILL.md')
+        self.assertIn('never run `make finish`', skill)
+
+        # the spec quotes the rules, and both must say the same
+        spec = read('specs', '010-pull-request-checks.md')
+        self.assertIn(f'> 2. {rules["2"]}\n', spec)
+        self.assertIn(f'> 10. {rules["10"]}\n', spec)
+        self.assertIn(f'> 7. {steps["7"]}\n', spec)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -9,8 +9,8 @@ Specs say what the code must do. If a spec and the code disagree, one of them ha
 3. **Build** it on a branch `spec/ID`, following `AGENT_PROTOCOL.md`. In Claude Code: `/build-spec ID`.
 4. **Open a pull request**, when the owner asks for one. GitHub runs `make verify` on Python 3.9 and 3.13. Any manual checks are done.
 5. **Review.** `/review-spec ID` compares the branch with the spec and reports. It fixes nothing.
-6. **Merge.** The owner reads the diff and the report, and merges with a merge commit, not a squash or a rebase. *Human gate.*
-7. **Finish.** The owner runs `git pull`, `make finish SPEC=NNN` and `git push`. It sets `status: implemented` and deletes the local branch and its worktree.
+6. **Merge.** The owner reads the diff and the report, and merges with a merge commit, not a squash or a rebase. Merging is the decision that the spec is implemented. *Human gate.*
+7. **Finish.** The owner, or an agent once the owner has merged the pull request, runs `git pull`, `make finish SPEC=NNN` and `git push origin main`. It sets `status: implemented` and deletes the local branch and its worktree. An agent first checks that `git log origin/main..main` shows only the status commit, and pushes nothing else.
 
 If the work stalls, the agent leaves a note in `specs/blocked/` and stops. Keep those notes: they show where specs were unclear.
 
