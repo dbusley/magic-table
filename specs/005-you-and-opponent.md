@@ -2,7 +2,7 @@
 id: "005-you-and-opponent"
 title: "Tell the model who it is"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "001-benchmark-records"
