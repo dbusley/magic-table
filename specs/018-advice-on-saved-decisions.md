@@ -32,7 +32,7 @@ What the 100 games with help of the evening of 2026-12-24 show. They are `red` a
 | Attacks with one of the opponent's planeswalkers on the menu | 211, at least one attacker sent at one in 12 |
 | Of those, attacks that could kill The Theorist, Jace Beleren unblocked, with the opponent far from dead (`take` in section 4) | 10, sent at a planeswalker in 0 |
 
-**One of the two texts is more than `INTENT.md` allows today.** It says help is "arithmetic and blocking obvious blunders, no more". The planeswalker text is rules text and arithmetic. The sacrifice text says how to play a card. Testing it changes no game. So the test runs with `INTENT.md` as it is. That sentence changes only if `save` passes, before the spec that puts the text into games. That is the owner's decision.
+**What `INTENT.md` asks of the two texts.** Principle 3 allows help that is arithmetic, and short advice on how to play. The planeswalker text is rules text and arithmetic. The sacrifice text is advice, and it keeps to the rules for that: it is general, it never says which option to pick, and every option stays on the menu. Advice goes into games only after a test on saved decisions shows that it helps. This spec is that test.
 
 **It measures choices, not wins.** If a text passes, a later spec puts it into games and measures that.
 
