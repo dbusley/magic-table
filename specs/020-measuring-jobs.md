@@ -132,7 +132,7 @@ An arm without a mark has `-` in the last two columns.
 
 **Format test.** `judge` reads the lines of the chosen format. `own_side`, `theirs`, `strays` and `ended` are the fields of those lines, and `null` is left out. `no_answer` is true where `picks` is `null`.
 
-Several answers to one decision are not independent, so 85 answers to 17 decisions are not counted as 85. Each decision counts once, with its share of true answers. The shares are added up and go into `bench.interval` with the number of decisions. The formula also works for a number that is not whole.
+Several answers to one decision are not independent, so 85 answers to 17 decisions are not counted as 85. Each decision counts once, with its share of true answers. The shares are added up and go into `bench.interval` with the number of decisions. The formula also works for a number that is not whole. This is strict on purpose, and the owner's decision: counting all 85 answers would give 4% to 16% for the example below, which claims more than the test knows. So a format test only settles large differences.
 
 | Format | Decisions | Answers | Share | 95% range | Mark | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -198,4 +198,4 @@ Expect about 180 lines of code. `Makefile` gets the new file in `SOURCES`. `spec
 
 ## 7. Open questions
 
-1. **Is counting each decision once right for a format test?** It is strict: with 17 damage decisions, 8% has a range of 2% to 30%, so small gains never pass. Counting all 85 answers would give 4% to 16%, which claims more than the test knows. *Suggestion: count decisions, as written, and accept that a format test only settles large differences.*
+None

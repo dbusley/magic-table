@@ -81,7 +81,7 @@ It is a tool for the owner of the repository, like `make finish`. Someone who on
 
     Reviewed: ea8d519adcf1b5d14953303139c620fab3f1bcdd
 
-It says that a review of exactly that commit found nothing left to fix. GitHub's own approval cannot be used, because nobody can approve their own pull request.
+It says that a review of exactly that commit found nothing left to fix. GitHub's own approval cannot be used, because nobody can approve their own pull request. The watcher posts the mark from the owner's account after a clean review, so the script cannot tell the two apart. **That review is enough to start a job.** That is the owner's decision: the builder has already run the same code on this Mac, and only the owner merges.
 
 **The comment with a result**
 
@@ -131,7 +131,7 @@ A pull request has a job when all of this is true. Everything about the pull req
 - The owner's account has posted the review mark for this commit.
 - This pull request has had no job of this kind yet, or the owner ran `again`.
 
-A job has its turn **once for each pull request**, whatever comes out. A later commit does not start it again, not even the one that adds the benchmark file. If the code changed in a way that matters, the owner runs `again`.
+A job has its turn **once for each pull request**, whatever comes out. A later commit does not start it again, not even the one that adds the benchmark file. If the code changed in a way that matters, the owner runs `again`. That is the owner's decision, because otherwise adding the benchmark file would cost another night. The comment names the commit that was measured.
 
 ### 4.3 What must be right before it starts
 
@@ -150,7 +150,7 @@ If one is wrong, nothing starts, and the next round looks again. `status` and th
 
 - The commit is fetched and checked out with `git worktree add --detach` in `work/`. The main folder's files and branch are not touched.
 - The command of spec 020 runs there, with no input, and its output goes to the log. `caffeinate -i` keeps the Mac awake for that long. It cannot help on battery with the lid closed, and `README.md` says to leave the Mac plugged in and open.
-- A benchmark still running at 07:00, or a format test after 3 hours, is ended.
+- A benchmark still running at 07:00, or a format test after 3 hours, is ended. The night is 23:00 to 07:00, and ending a benchmark then loses its result but gives the Mac back. That is the owner's decision. `hours` keeps most jobs from getting there: 100 rounds took 4.5 hours, so such a job says `hours=5` and starts by 02:00 or waits for the next night.
 - To end a job, the script sends it an interrupt, as Ctrl+C does, so that it saves what it has. After 60 seconds it kills the job and everything the job started.
 - Afterwards the benchmark record or `--out` file is copied to `results/`, the games are moved to `games/` in the main folder, where the viewer finds them, and `work/` is removed.
 
@@ -289,6 +289,4 @@ Expect about 290 lines of code. That is close to the limit, so the builder stops
 
 ## 7. Open questions
 
-1. **Is a clean review by the watcher's reviewer enough to run the code, or do you want to look first?** The watcher posts the review mark from your account, so the script cannot tell you and the watcher apart. *Suggestion: the watcher's review is enough. The builder has already run the same code on this Mac, and only you merge. If you would rather decide yourself, leave point 3 of 4.8 out of `loop.md` and post the mark by hand.*
-2. **Is 23:00 to 07:00 your night, and should a benchmark that is not done by 07:00 be ended?** Ending it loses up to a night's work, but the Mac is yours again. `hours` keeps most jobs from getting there: the last run of 100 rounds took 4.5 hours, so the examples say `hours=5`, and such a job starts by 02:00 or waits for the next night. *Suggestion: yes to both.*
-3. **Should a new commit after a measurement start it again?** As written it does not, or adding the benchmark file would cost another night. The price is that you must run `again` after a real fix. *Suggestion: keep it as written. The comment names the commit it measured.*
+None
