@@ -2,7 +2,7 @@
 id: "012-clearer-questions"
 title: "Test clearer questions on saved prompts"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "005-you-and-opponent"
   - "008-saved-prompts"
