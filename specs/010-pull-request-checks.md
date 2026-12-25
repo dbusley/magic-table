@@ -2,7 +2,7 @@
 id: "010-pull-request-checks"
 title: "Checks and reviews on pull requests"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
 produces:
@@ -88,7 +88,6 @@ It prints one line per step. A refusal is one line that starts with `finish: `, 
 
     name: review-spec
     description: Review a built branch against its spec in Magic Table, without changing anything. Use when the owner asks for a review of a spec's branch.
-    disable-model-invocation: true
     context: fork
     agent: general-purpose
     background: false
