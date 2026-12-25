@@ -1035,6 +1035,8 @@ class Questions(unittest.TestCase):
 
         s = play.Seat(0, 'key', 'Ada', object(), False)
         s.state = board(theirs='', gy='Test Told=1', stack='  STACK: Taken by Test by Ben - x\n')
+        s.state = s.state.replace('MY GY {}', 'MY GY {Test Mine=1}')  # not the opponent's
+        self.assertIn('  MY GY {Test Mine=1}\n', s.state)
         s.notice()
         self.assertEqual(s.shown, {'Test Told', 'Taken by Test'})
 
