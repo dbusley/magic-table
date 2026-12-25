@@ -2,7 +2,7 @@
 id: "014-no-void-games"
 title: "Fix the questions and loops that void games"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "008-saved-prompts"
