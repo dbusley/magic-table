@@ -1,0 +1,474 @@
+? KEEP? (on the play) bottom 0 | Mountain, Lightning Strike, Mountain, Rockface Village, Fanatical Firebrand, Fanatical Firebrand, Fanatical Firebrand,   [choose 1]
+    #0 yes
+    #1 no
+  > deck
+4 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+2 Chandra, Torch of Defiance | {2}{R}{R} | Legendary Planeswalker - Chandra | [+1]: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.\n[+1]: Add {R}{R}.\n[-3]: Chandra, Torch of Defiance deals 4 damage to target creature.\n[-7]: You get an emblem with "Whenever you cast a spell, this emblem deals 5 damage to any target."
+4 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
+4 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+4 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+3 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+19 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+4 Nova Hellkite | {3}{R}{R} | Creature - Dragon | 4/5 | Flying, haste\nWhen this creature enters, it deals 1 damage to target creature an opponent controls.\nWarp {2}{R} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)
+2 Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+2 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+3 Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\n{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.
+4 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+3 Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
+2 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
+  > #0
+  | Mulligan: Ada has kept a hand of 7 cards
+  | Mulligan: Ben has kept a hand of 7 cards
+  | Turn: Turn 1 (Ada)
+== Turn 1 (MINE) MAIN1 | me 20 life, lib 53 | them 20 life, hand 7 | pool 0
+  THEIRS {}
+  MINE {}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Mountain, Lightning Strike, Mountain, Rockface Village, Fanatical Firebrand, Fanatical Firebrand, Fanatical Firebrand, 
+    #0 play Mountain  id37
+    #1 play Mountain  id22
+    #2 play Rockface Village  id47
+  > facts
+  > play Rockface Village  id47
+  | Land: Ada played Rockface Village (47)
+== Turn 1 (MINE) MAIN1 | me 20 life, lib 53 | them 20 life, hand 7 | pool 0
+  THEIRS {}
+  MINE {Rockface Village=1}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Mountain, Lightning Strike, Mountain, Fanatical Firebrand, Fanatical Firebrand, Fanatical Firebrand, 
+    #0 cast Fanatical Firebrand {{R}}  id12
+    #1 cast Fanatical Firebrand {{R}}  id13
+    #2 cast Fanatical Firebrand {{R}}  id11
+  > facts
+  > next
+== Turn 1 (MINE) MAIN2 | me 20 life, lib 53 | them 20 life, hand 7 | pool 0
+  THEIRS {}
+  MINE {Rockface Village=1}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Mountain, Lightning Strike, Mountain, Fanatical Firebrand, Fanatical Firebrand, Fanatical Firebrand, 
+    #0 cast Fanatical Firebrand {{R}}  id12
+    #1 cast Fanatical Firebrand {{R}}  id13
+    #2 cast Fanatical Firebrand {{R}}  id11
+  > facts
+  > cast Fanatical Firebrand {{R}}  id12
+  | Add To Stack: Ada cast Fanatical Firebrand
+== Turn 1 (MINE) MAIN2 | me 20 life, lib 53 | them 20 life, hand 7 | pool 0
+  THEIRS {}
+  MINE {Rockface Village(T)=1} | Fanatical Firebrand 1/1 [mine] id12
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Mountain, Lightning Strike, Mountain, Fanatical Firebrand, Fanatical Firebrand, 
+    #0 activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. id12
+  > facts
+  > activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. id12
+  HARMFUL
+  BURN 1 0 20
+? TARGET for Fanatical Firebrand: {T}, Sacrifice CARDNAME: It deals 1 damage to any target.  [choose 1]
+    #0 Ada
+    #1 Ben
+    #2 Fanatical Firebrand 1/1 [mine] id12
+  > #1
+  | Zone Change: Fanatical Firebrand (12) was put into Graveyard from Battlefield.
+  | Add To Stack: Ada activated Fanatical Firebrand targeting [Ben]
+  | Life: Life: Ben 20 > 19
+== Turn 1 (MINE) MAIN2 | me 20 life, lib 53 | them 19 life, hand 7 | pool 0
+  THEIRS {}
+  MINE {Rockface Village(T)=1}
+  MY GY {Fanatical Firebrand=1}
+  THEIR GY {}
+  MY HAND: Mountain, Lightning Strike, Mountain, Fanatical Firebrand, Fanatical Firebrand, 
+  > facts
+  > turn
+  | Turn: Turn 2 (Ben)
+  | Land: Ben played Mountain (93)
+  | Turn: Turn 3 (Ada)
+== Turn 3 (MINE) MAIN1 | me 20 life, lib 52 | them 19 life, hand 7 | pool 0
+  THEIRS {Mountain=1}
+  MINE {Rockface Village=1}
+  MY GY {Fanatical Firebrand=1}
+  THEIR GY {}
+  MY HAND: Mountain, Lightning Strike, Mountain, Fanatical Firebrand, Fanatical Firebrand, Chandra, Torch of Defiance, 
+    #0 play Mountain  id37
+    #1 play Mountain  id22
+    #2 cast Fanatical Firebrand {{R}}  id13
+    #3 cast Fanatical Firebrand {{R}}  id11
+  > facts
+  > play Mountain  id37
+  | Land: Ada played Mountain (37)
+== Turn 3 (MINE) MAIN1 | me 20 life, lib 52 | them 19 life, hand 7 | pool 0
+  THEIRS {Mountain=1}
+  MINE {Mountain=1, Rockface Village=1}
+  MY GY {Fanatical Firebrand=1}
+  THEIR GY {}
+  MY HAND: Lightning Strike, Mountain, Fanatical Firebrand, Fanatical Firebrand, Chandra, Torch of Defiance, 
+    #0 cast Lightning Strike {{1}{R}}  id20
+    #1 cast Fanatical Firebrand {{R}}  id13
+    #2 cast Fanatical Firebrand {{R}}  id11
+  > facts
+  > cast Fanatical Firebrand {{R}}  id13
+  | Add To Stack: Ada cast Fanatical Firebrand
+== Turn 3 (MINE) MAIN1 | me 20 life, lib 52 | them 19 life, hand 7 | pool 0
+  THEIRS {Mountain=1}
+  MINE {Mountain(T)=1, Rockface Village=1} | Fanatical Firebrand 1/1 [mine] id13
+  MY GY {Fanatical Firebrand=1}
+  THEIR GY {}
+  MY HAND: Lightning Strike, Mountain, Fanatical Firebrand, Chandra, Torch of Defiance, 
+    #0 cast Fanatical Firebrand {{R}}  id11
+    #1 activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. id13
+  > facts
+  FACT Attacking with everything deals 1 if nothing blocks, and at least 1 even against their best blocks. They have 19 life.
+  FACT Fanatical Firebrand 1/1 id13 attacking: nothing they have can block it
+  > activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. id13
+  HARMFUL
+  BURN 1 1 19
+? TARGET for Fanatical Firebrand: {T}, Sacrifice CARDNAME: It deals 1 damage to any target.  [choose 1]
+    #0 Ada
+    #1 Ben
+    #2 Fanatical Firebrand 1/1 [mine] id13
+  > #1
+  | Zone Change: Fanatical Firebrand (13) was put into Graveyard from Battlefield.
+  | Add To Stack: Ada activated Fanatical Firebrand targeting [Ben]
+  | Life: Life: Ben 19 > 18
+== Turn 3 (MINE) MAIN1 | me 20 life, lib 52 | them 18 life, hand 7 | pool 0
+  THEIRS {Mountain=1}
+  MINE {Mountain(T)=1, Rockface Village=1}
+  MY GY {Fanatical Firebrand=2}
+  THEIR GY {}
+  MY HAND: Lightning Strike, Mountain, Fanatical Firebrand, Chandra, Torch of Defiance, 
+    #0 cast Fanatical Firebrand {{R}}  id11
+  > facts
+  > next
+== Turn 3 (MINE) MAIN2 | me 20 life, lib 52 | them 18 life, hand 7 | pool 0
+  THEIRS {Mountain=1}
+  MINE {Mountain(T)=1, Rockface Village=1}
+  MY GY {Fanatical Firebrand=2}
+  THEIR GY {}
+  MY HAND: Lightning Strike, Mountain, Fanatical Firebrand, Chandra, Torch of Defiance, 
+    #0 cast Fanatical Firebrand {{R}}  id11
+  > facts
+  > turn
+  | Turn: Turn 4 (Ben)
+  | Land: Ben played Mountain (97)
+  | Add To Stack: Ben cast Tomik, Izzet Sparkmage
+  | Turn: Turn 5 (Ada)
+== Turn 5 (MINE) MAIN1 | me 20 life, lib 51 | them 18 life, hand 6 | pool 0
+  THEIRS {Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [theirs,sick] id120
+  MINE {Mountain=1, Rockface Village=1}
+  MY GY {Fanatical Firebrand=2}
+  THEIR GY {}
+  MY HAND: Lightning Strike, Mountain, Fanatical Firebrand, Chandra, Torch of Defiance, Emberheart Challenger, 
+    #0 play Mountain  id22
+    #1 cast Lightning Strike {{1}{R}}  id20
+    #2 cast Fanatical Firebrand {{R}}  id11
+    #3 cast Emberheart Challenger {{1}{R}}  id8
+  > facts
+  FACT Their creatures on the board can hit back for up to 1 next turn. You have 20 life.
+  > play Mountain  id22
+  | Land: Ada played Mountain (22)
+== Turn 5 (MINE) MAIN1 | me 20 life, lib 51 | them 18 life, hand 6 | pool 0
+  THEIRS {Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [theirs,sick] id120
+  MINE {Mountain=2, Rockface Village=1}
+  MY GY {Fanatical Firebrand=2}
+  THEIR GY {}
+  MY HAND: Lightning Strike, Fanatical Firebrand, Chandra, Torch of Defiance, Emberheart Challenger, 
+    #0 cast Lightning Strike {{1}{R}}  id20
+    #1 cast Fanatical Firebrand {{R}}  id11
+    #2 cast Emberheart Challenger {{1}{R}}  id8
+  > facts
+  FACT Their creatures on the board can hit back for up to 1 next turn. You have 20 life.
+  > cast Fanatical Firebrand {{R}}  id11
+  | Add To Stack: Ada cast Fanatical Firebrand
+== Turn 5 (MINE) MAIN1 | me 20 life, lib 51 | them 18 life, hand 6 | pool 0
+  THEIRS {Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [theirs,sick] id120
+  MINE {Mountain=1, Mountain(T)=1, Rockface Village=1} | Fanatical Firebrand 1/1 [mine] id11
+  MY GY {Fanatical Firebrand=2}
+  THEIR GY {}
+  MY HAND: Lightning Strike, Chandra, Torch of Defiance, Emberheart Challenger, 
+    #0 cast Lightning Strike {{1}{R}}  id20
+    #1 cast Emberheart Challenger {{1}{R}}  id8
+    #2 activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. id11
+  > facts
+  FACT Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 18 life.
+  FACT Fanatical Firebrand 1/1 id11 attacking: blocked by Tomik, Izzet Sparkmage 1/2: Fanatical Firebrand dies
+  FACT Their creatures on the board can hit back for up to 1 next turn. You have 20 life.
+  > activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target. id11
+  HARMFUL
+  BURN 1 0 18
+? TARGET for Fanatical Firebrand: {T}, Sacrifice CARDNAME: It deals 1 damage to any target.  [choose 1]
+    #0 Ada
+    #1 Ben
+    #2 Fanatical Firebrand 1/1 [mine] id11
+    #3 Tomik, Izzet Sparkmage 1/2 [theirs,sick] id120
+  > #1
+  | Zone Change: Fanatical Firebrand (11) was put into Graveyard from Battlefield.
+  | Add To Stack: Ada activated Fanatical Firebrand targeting [Ben]
+  | Life: Life: Ben 18 > 17
+== Turn 5 (MINE) MAIN1 | me 20 life, lib 51 | them 17 life, hand 6 | pool 0
+  THEIRS {Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [theirs,sick] id120
+  MINE {Mountain=1, Mountain(T)=1, Rockface Village=1}
+  MY GY {Fanatical Firebrand=3}
+  THEIR GY {}
+  MY HAND: Lightning Strike, Chandra, Torch of Defiance, Emberheart Challenger, 
+    #0 cast Lightning Strike {{1}{R}}  id20
+    #1 cast Emberheart Challenger {{1}{R}}  id8
+  > facts
+  FACT Their creatures on the board can hit back for up to 1 next turn. You have 20 life.
+  > next
+== Turn 5 (MINE) MAIN2 | me 20 life, lib 51 | them 17 life, hand 6 | pool 0
+  THEIRS {Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [theirs,sick] id120
+  MINE {Mountain=1, Mountain(T)=1, Rockface Village=1}
+  MY GY {Fanatical Firebrand=3}
+  THEIR GY {}
+  MY HAND: Lightning Strike, Chandra, Torch of Defiance, Emberheart Challenger, 
+    #0 cast Lightning Strike {{1}{R}}  id20
+    #1 cast Emberheart Challenger {{1}{R}}  id8
+  > facts
+  > cast Emberheart Challenger {{1}{R}}  id8
+  | Add To Stack: Ada cast Emberheart Challenger
+== Turn 5 (MINE) MAIN2 | me 20 life, lib 51 | them 17 life, hand 6 | pool 0
+  THEIRS {Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [theirs,sick] id120
+  MINE {Mountain(T)=2, Rockface Village(T)=1} | Emberheart Challenger 2/2 [mine] id8
+  MY GY {Fanatical Firebrand=3}
+  THEIR GY {}
+  MY HAND: Lightning Strike, Chandra, Torch of Defiance, 
+  > facts
+  > turn
+  | Turn: Turn 6 (Ben)
+  | Land: Ben played Mountain (86)
+  | Add To Stack: Ben cast Lightning Strike targeting [Emberheart Challenger (8)]
+  | Add To Stack: Ben triggered Tomik, Izzet Sparkmage
+  | Zone Change: Emberheart Challenger (8) was put into Graveyard from Battlefield.
+  | Combat: Ben assigned Tomik, Izzet Sparkmage (120) to attack Ada.
+  | Life: Life: Ada 20 > 18
+  | Turn: Turn 7 (Ada)
+== Turn 7 (MINE) MAIN1 | me 18 life, lib 50 | them 17 life, hand 5 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=2} | Tomik, Izzet Sparkmage 1/2 [theirs,tapped] id120
+  MINE {Mountain=2, Rockface Village=1}
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3}
+  THEIR GY {Lightning Strike=1}
+  MY HAND: Lightning Strike, Chandra, Torch of Defiance, Plasma Bolt, 
+    #0 cast Lightning Strike {{1}{R}}  id20
+    #1 cast Plasma Bolt {{R}}  id46
+  > facts
+  FACT Their creatures on the board can hit back for up to 1 next turn. You have 18 life.
+  > cast Plasma Bolt {{R}}  id46
+  HARMFUL
+  BURN 2 0 17
+? TARGET for Plasma Bolt: CARDNAME deals 2 damage to any target. Void — CARDNAME deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.  [choose 1]
+    #0 Ada
+    #1 Ben
+    #2 Tomik, Izzet Sparkmage 1/2 [theirs,tapped] id120
+  > #2
+  | Add To Stack: Ada cast Plasma Bolt targeting [Tomik, Izzet Sparkmage (120)]
+  | Zone Change: Tomik, Izzet Sparkmage (120) was put into Graveyard from Battlefield.
+== Turn 7 (MINE) MAIN1 | me 18 life, lib 50 | them 17 life, hand 5 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=2}
+  MINE {Mountain=1, Mountain(T)=1, Rockface Village=1}
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Plasma Bolt=1}
+  THEIR GY {Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Lightning Strike, Chandra, Torch of Defiance, 
+    #0 cast Lightning Strike {{1}{R}}  id20
+  > facts
+  > next
+== Turn 7 (MINE) MAIN2 | me 18 life, lib 50 | them 17 life, hand 5 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=2}
+  MINE {Mountain=1, Mountain(T)=1, Rockface Village=1}
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Plasma Bolt=1}
+  THEIR GY {Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Lightning Strike, Chandra, Torch of Defiance, 
+    #0 cast Lightning Strike {{1}{R}}  id20
+  > facts
+  > cast Lightning Strike {{1}{R}}  id20
+  HARMFUL
+  BURN 3 0 17
+? TARGET for Lightning Strike: CARDNAME deals 3 damage to any target.  [choose 1]
+    #0 Ada
+    #1 Ben
+  > #1
+  | Add To Stack: Ada cast Lightning Strike targeting [Ben]
+  | Life: Life: Ben 17 > 14
+== Turn 7 (MINE) MAIN2 | me 18 life, lib 50 | them 14 life, hand 5 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=2}
+  MINE {Mountain(T)=2, Rockface Village(T)=1}
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  THEIR GY {Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  > facts
+  > turn
+  | Add To Stack: Ben cast Burst Lightning targeting [Ada]
+  | Life: Life: Ada 18 > 16
+  | Turn: Turn 8 (Ben)
+  | Add To Stack: Ben cast Tersa Lightshatter
+  | Add To Stack: Ben triggered Tersa Lightshatter
+  | Combat: Ben assigned Tersa Lightshatter (117) to attack Ada.
+  | Life: Life: Ada 16 > 13
+  | Turn: Turn 9 (Ada)
+== Turn 9 (MINE) MAIN1 | me 13 life, lib 49 | them 14 life, hand 4 | pool 0
+  THEIRS {Mountain(T)=3} | Tersa Lightshatter 3/3 [theirs,tapped] id117
+  MINE {Mountain=2, Rockface Village=1}
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, Stingcaster Mage, 
+    #0 cast Stingcaster Mage {{1}{R}}  id55
+  > facts
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 13 life.
+  > next
+== Turn 9 (MINE) MAIN2 | me 13 life, lib 49 | them 14 life, hand 4 | pool 0
+  THEIRS {Mountain(T)=3} | Tersa Lightshatter 3/3 [theirs,tapped] id117
+  MINE {Mountain=2, Rockface Village=1}
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, Stingcaster Mage, 
+    #0 cast Stingcaster Mage {{1}{R}}  id55
+  > facts
+  > turn
+  | Turn: Turn 10 (Ben)
+  | Land: Ben played Mountain (84)
+  | Combat: Ben assigned Tersa Lightshatter (117) to attack Ada.
+  | Life: Life: Ada 13 > 10
+  | Turn: Turn 11 (Ada)
+== Turn 11 (MINE) MAIN1 | me 10 life, lib 48 | them 14 life, hand 4 | pool 0
+  THEIRS {Mountain=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117
+  MINE {Mountain=2, Rockface Village=1}
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, Stingcaster Mage, Hired Claw, 
+    #0 cast Stingcaster Mage {{1}{R}}  id55
+    #1 cast Hired Claw {{R}}  id18
+  > facts
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 10 life.
+  > cast Stingcaster Mage {{1}{R}}  id55
+  | Add To Stack: Ada cast Stingcaster Mage
+? TARGET for Stingcaster Mage:   [choose 1]
+    #0 Plasma Bolt (Graveyard) id46
+    #1 Lightning Strike (Graveyard) id20
+  > #0
+  | Add To Stack: Ada triggered Stingcaster Mage targeting [Plasma Bolt (46)]
+== Turn 11 (MINE) MAIN1 | me 10 life, lib 48 | them 14 life, hand 4 | pool 0
+  THEIRS {Mountain=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117
+  MINE {Mountain(T)=2, Rockface Village=1} | Stingcaster Mage 2/1 [mine] id55
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, Hired Claw, 
+    #0 cast Hired Claw {{R}}  id18
+  > facts
+  FACT Attacking with everything deals 2 if nothing blocks, and at least 2 even against their best blocks. They have 14 life.
+  FACT Stingcaster Mage 2/1 id55 attacking: nothing they have can block it
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 10 life.
+  > cast Hired Claw {{R}}  id18
+  | Add To Stack: Ada cast Hired Claw
+== Turn 11 (MINE) MAIN1 | me 10 life, lib 48 | them 14 life, hand 4 | pool 0
+  THEIRS {Mountain=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117
+  MINE {Mountain(T)=2, Rockface Village(T)=1} | Stingcaster Mage 2/1 [mine] id55 | Hired Claw 1/2 [mine,sick] id18
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  > facts
+  FACT Attacking with everything deals 2 if nothing blocks, and at least 2 even against their best blocks. They have 14 life.
+  FACT Stingcaster Mage 2/1 id55 attacking: nothing they have can block it
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 10 life.
+  > next
+== Turn 11 (MINE) COMBAT_DECLARE_ATTACKERS | me 10 life, lib 48 | them 14 life, hand 4 | pool 0
+  THEIRS {Mountain=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117
+  MINE {Mountain(T)=2, Rockface Village(T)=1} | Stingcaster Mage 2/1 [mine] id55 | Hired Claw 1/2 [mine,sick] id18
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, 
+? ATTACK with  [choose 0..1]
+    #0 Stingcaster Mage 2/1 [mine] id55 -> player
+  > facts
+  FACT Attacking with everything deals 2 if nothing blocks, and at least 2 even against their best blocks. They have 14 life.
+  FACT Stingcaster Mage 2/1 id55 attacking: nothing they have can block it
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 10 life.
+  > #0
+  | Combat: Ada assigned Stingcaster Mage (55) to attack Ben.
+  | Life: Life: Ben 14 > 12
+== Turn 11 (MINE) MAIN2 | me 10 life, lib 48 | them 12 life, hand 4 | pool 0
+  THEIRS {Mountain=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117
+  MINE {Mountain(T)=2, Rockface Village(T)=1} | Stingcaster Mage 2/1 [mine,tapped] id55 | Hired Claw 1/2 [mine,sick] id18
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  > facts
+  > turn
+  | Turn: Turn 12 (Ben)
+  | Add To Stack: Ben cast Nova Hellkite
+  | Add To Stack: Ben triggered Nova Hellkite targeting [Stingcaster Mage (55)]
+  | Zone Change: Stingcaster Mage (55) was put into Graveyard from Battlefield.
+  | Add To Stack: Ben cast Hired Claw
+  | Combat: Ben assigned Nova Hellkite (104) and Tersa Lightshatter (117) to attack Ada.
+== Turn 12 (THEIRS) COMBAT_DECLARE_BLOCKERS | me 10 life, lib 48 | them 12 life, hand 3 | pool 0
+  THEIRS {Mountain(T)=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117 | Nova Hellkite 4/5 [theirs,tapped] id104 | Hired Claw 1/2 [theirs,sick] id76
+  MINE {Mountain(T)=2, Rockface Village(T)=1} | Hired Claw 1/2 [mine,sick] id18
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Lightning Strike=1, Plasma Bolt=1, Stingcaster Mage=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, 
+  ATTACKERS: [Nova Hellkite 4/5 [theirs,tapped] id104 -> Ada, Tersa Lightshatter 3/3 [theirs,tapped] id117 -> Ada]
+? BLOCKS  [choose 0..1]
+    #0 Hired Claw 1/2 [mine,sick] id18 blocks Tersa Lightshatter 3/3 [theirs,tapped] id117
+  > facts
+  FACT If you block nothing you take 7 and go to 3.
+  FACT Your Hired Claw 1/2 id18 blocking Tersa Lightshatter 3/3 id117: Hired Claw dies, saves you 3
+  > #0
+  | Life: Life: Ada 10 > 6
+  | Zone Change: Hired Claw (18) was put into Graveyard from Battlefield.
+  | Add To Stack: Ben triggered Nova Hellkite
+  | Zone Change: Nova Hellkite (104) was put into Exile from Battlefield.
+  | Turn: Turn 13 (Ada)
+== Turn 13 (MINE) MAIN1 | me 6 life, lib 47 | them 12 life, hand 3 | pool 0
+  THEIRS {Mountain(T)=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117 | Hired Claw 1/2 [theirs,sick] id76
+  MINE {Mountain=2, Rockface Village=1}
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Hired Claw=1, Lightning Strike=1, Plasma Bolt=1, Stingcaster Mage=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, Mountain, 
+    #0 play Mountain  id24
+  > facts
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 6 life.
+  > play Mountain  id24
+  | Land: Ada played Mountain (24)
+== Turn 13 (MINE) MAIN1 | me 6 life, lib 47 | them 12 life, hand 3 | pool 0
+  THEIRS {Mountain(T)=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117 | Hired Claw 1/2 [theirs,sick] id76
+  MINE {Mountain=3, Rockface Village=1}
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Hired Claw=1, Lightning Strike=1, Plasma Bolt=1, Stingcaster Mage=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: Chandra, Torch of Defiance, 
+    #0 cast Chandra, Torch of Defiance {{2}{R}{R}}  id5
+  > facts
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 6 life.
+  > cast Chandra, Torch of Defiance {{2}{R}{R}}  id5
+  | Add To Stack: Ada cast Chandra, Torch of Defiance
+== Turn 13 (MINE) MAIN1 | me 6 life, lib 47 | them 12 life, hand 3 | pool 0
+  THEIRS {Mountain(T)=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117 | Hired Claw 1/2 [theirs,sick] id76
+  MINE {Mountain(T)=3, Rockface Village(T)=1} | Chandra, Torch of Defiance loyalty 4 [mine,[LOYALTY x 4]] id5
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Hired Claw=1, Lightning Strike=1, Plasma Bolt=1, Stingcaster Mage=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: 
+    #0 activate Chandra, Torch of Defiance {+1} +1: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.    id5
+    #1 activate Chandra, Torch of Defiance {+1} +1: Add {R}{R}. id5
+    #2 activate Chandra, Torch of Defiance {-3} -3: Chandra, Torch of Defiance deals 4 damage to target creature. id5
+  > facts
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 6 life.
+  > activate Chandra, Torch of Defiance {+1} +1: Exile the top card of your library. You may cast that card. If you don't, Chandra, Torch of Defiance deals 2 damage to each opponent.    id5
+  | Add To Stack: Ada activated Chandra, Torch of Defiance
+  | Life: Life: Ben 12 > 10
+== Turn 13 (MINE) MAIN1 | me 6 life, lib 46 | them 10 life, hand 3 | pool 0
+  THEIRS {Mountain(T)=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117 | Hired Claw 1/2 [theirs,sick] id76
+  MINE {Mountain(T)=3, Rockface Village(T)=1} | Chandra, Torch of Defiance loyalty 5 [mine,[LOYALTY x 5]] id5
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Hired Claw=1, Lightning Strike=1, Plasma Bolt=1, Stingcaster Mage=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: 
+  > facts
+  FACT Their creatures on the board can hit back for up to 4 next turn. You have 6 life.
+  > next
+== Turn 13 (MINE) MAIN2 | me 6 life, lib 46 | them 10 life, hand 3 | pool 0
+  THEIRS {Mountain(T)=4} | Tersa Lightshatter 3/3 [theirs,tapped] id117 | Hired Claw 1/2 [theirs,sick] id76
+  MINE {Mountain(T)=3, Rockface Village(T)=1} | Chandra, Torch of Defiance loyalty 5 [mine,[LOYALTY x 5]] id5
+  MY GY {Emberheart Challenger=1, Fanatical Firebrand=3, Hired Claw=1, Lightning Strike=1, Plasma Bolt=1, Stingcaster Mage=1}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Tomik, Izzet Sparkmage=1}
+  MY HAND: 
+  > facts
+  > turn
+GAME OVER. Winner: Ben on turn 14 | Ada life -3 | Ben life 10

@@ -1,0 +1,377 @@
+? KEEP? (on the play) bottom 0 | Blackmail, Blackmail, Blackmail, Blackmail, Swamp, Blackmail, Swamp,   [choose 1]
+    #0 yes
+    #1 no
+  > deck
+36 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+24 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+  > #0
+  | Mulligan: Ben has mulliganed down to 6 cards.
+  | Mulligan: Ada has kept a hand of 7 cards
+  | Mulligan: Ben has kept a hand of 6 cards
+  | Turn: Turn 1 (Ada)
+== Turn 1 (MINE) MAIN1 | me 20 life, lib 53 | them 20 life, hand 6 | pool 0
+  THEIRS {}
+  MINE {}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Blackmail, Blackmail, Blackmail, Blackmail, Swamp, Blackmail, Swamp, 
+    #0 play Swamp  id56
+    #1 play Swamp  id42
+  > play Swamp  id56
+  | Land: Ada played Swamp (56)
+== Turn 1 (MINE) MAIN1 | me 20 life, lib 53 | them 20 life, hand 6 | pool 0
+  THEIRS {}
+  MINE {Swamp=1}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Blackmail, Blackmail, Blackmail, Blackmail, Blackmail, Swamp, 
+    #0 cast Blackmail {{B}}  id1
+    #1 cast Blackmail {{B}}  id31
+    #2 cast Blackmail {{B}}  id26
+    #3 cast Blackmail {{B}}  id11
+    #4 cast Blackmail {{B}}  id30
+  > cast Blackmail {{B}}  id1
+? TARGET for Blackmail: Target player reveals three cards from their hand and you choose one of them. That player discards that card.  [choose 1]
+    #0 Ada
+    #1 Ben
+  > #1
+  REVEALED (their Hand, 3 of 6): Mountain, Mountain, Mountain
+  | Add To Stack: Ada cast Blackmail targeting [Ben]
+? DISCARD from Ben - Blackmail:   [choose 1]
+    #0 Mountain (Hand) id98
+    #1 Mountain (Hand) id88
+    #2 Mountain (Hand) id95
+  > #0
+  | Discard: Ben discards Mountain (98).
+== Turn 1 (MINE) MAIN1 | me 20 life, lib 53 | them 20 life, hand 5 | pool 0
+  THEIRS {}
+  MINE {Swamp(T)=1}
+  MY GY {Blackmail=1}
+  THEIR GY {Mountain=1}
+  MY HAND: Blackmail, Blackmail, Blackmail, Blackmail, Swamp, 
+  > next
+== Turn 1 (MINE) MAIN2 | me 20 life, lib 53 | them 20 life, hand 5 | pool 0
+  THEIRS {}
+  MINE {Swamp(T)=1}
+  MY GY {Blackmail=1}
+  THEIR GY {Mountain=1}
+  MY HAND: Blackmail, Blackmail, Blackmail, Blackmail, Swamp, 
+  > turn
+  | Turn: Turn 2 (Ben)
+  | Land: Ben played Mountain (88)
+  | Add To Stack: Ben cast Fanatical Firebrand
+  | Combat: Ben assigned Fanatical Firebrand (74) to attack Ada.
+  | Life: Life: Ada 20 > 19
+  | Turn: Turn 3 (Ada)
+== Turn 3 (MINE) MAIN1 | me 19 life, lib 52 | them 20 life, hand 4 | pool 0
+  THEIRS {Mountain(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74
+  MINE {Swamp=1}
+  MY GY {Blackmail=1}
+  THEIR GY {Mountain=1}
+  MY HAND: Blackmail, Blackmail, Blackmail, Blackmail, Swamp, Blackmail, 
+    #0 play Swamp  id42
+    #1 cast Blackmail {{B}}  id31
+    #2 cast Blackmail {{B}}  id26
+    #3 cast Blackmail {{B}}  id11
+    #4 cast Blackmail {{B}}  id30
+    #5 cast Blackmail {{B}}  id27
+  > card Fanatical Firebrand
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+  > card Mountain
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+  > play Swamp  id42
+  | Land: Ada played Swamp (42)
+== Turn 3 (MINE) MAIN1 | me 19 life, lib 52 | them 20 life, hand 4 | pool 0
+  THEIRS {Mountain(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74
+  MINE {Swamp=2}
+  MY GY {Blackmail=1}
+  THEIR GY {Mountain=1}
+  MY HAND: Blackmail, Blackmail, Blackmail, Blackmail, Blackmail, 
+    #0 cast Blackmail {{B}}  id31
+    #1 cast Blackmail {{B}}  id26
+    #2 cast Blackmail {{B}}  id11
+    #3 cast Blackmail {{B}}  id30
+    #4 cast Blackmail {{B}}  id27
+  > cast Blackmail {{B}}  id31
+? TARGET for Blackmail: Target player reveals three cards from their hand and you choose one of them. That player discards that card.  [choose 1]
+    #0 Ada
+    #1 Ben
+  > #1
+  REVEALED (their Hand, 3 of 4): Mountain, Mountain, Burst Lightning
+  | Add To Stack: Ada cast Blackmail targeting [Ben]
+? DISCARD from Ben - Blackmail:   [choose 1]
+    #0 Mountain (Hand) id95
+    #1 Mountain (Hand) id89
+    #2 Burst Lightning (Hand) id64
+  > #0
+  | Discard: Ben discards Mountain (95).
+== Turn 3 (MINE) MAIN1 | me 19 life, lib 52 | them 20 life, hand 3 | pool 0
+  THEIRS {Mountain(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74
+  MINE {Swamp=1, Swamp(T)=1}
+  MY GY {Blackmail=2}
+  THEIR GY {Mountain=2}
+  MY HAND: Blackmail, Blackmail, Blackmail, Blackmail, 
+    #0 cast Blackmail {{B}}  id26
+    #1 cast Blackmail {{B}}  id11
+    #2 cast Blackmail {{B}}  id30
+    #3 cast Blackmail {{B}}  id27
+  > cast Blackmail {{B}}  id26
+? TARGET for Blackmail: Target player reveals three cards from their hand and you choose one of them. That player discards that card.  [choose 1]
+    #0 Ada
+    #1 Ben
+  > #1
+  REVEALED (their Hand, 3 of 3): Mountain, Burst Lightning, Hired Claw
+  | Add To Stack: Ada cast Blackmail targeting [Ben]
+? DISCARD from Ben - Blackmail:   [choose 1]
+    #0 Mountain (Hand) id89
+    #1 Burst Lightning (Hand) id64
+    #2 Hired Claw 1/2 (Hand) id76
+  > #0
+  | Discard: Ben discards Mountain (89).
+== Turn 3 (MINE) MAIN1 | me 19 life, lib 52 | them 20 life, hand 2 | pool 0
+  THEIRS {Mountain(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74
+  MINE {Swamp(T)=2}
+  MY GY {Blackmail=3}
+  THEIR GY {Mountain=3}
+  MY HAND: Blackmail, Blackmail, Blackmail, 
+  > next
+== Turn 3 (MINE) MAIN2 | me 19 life, lib 52 | them 20 life, hand 2 | pool 0
+  THEIRS {Mountain(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74
+  MINE {Swamp(T)=2}
+  MY GY {Blackmail=3}
+  THEIR GY {Mountain=3}
+  MY HAND: Blackmail, Blackmail, Blackmail, 
+  > turn
+  | Turn: Turn 4 (Ben)
+  | Land: Ben played Mountain (93)
+  | Add To Stack: Ben cast Hired Claw
+  | Combat: Ben assigned Fanatical Firebrand (74) to attack Ada.
+  | Life: Life: Ada 19 > 18
+  | Turn: Turn 5 (Ada)
+== Turn 5 (MINE) MAIN1 | me 18 life, lib 51 | them 20 life, hand 1 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,sick] id76
+  MINE {Swamp=2}
+  MY GY {Blackmail=3}
+  THEIR GY {Mountain=3}
+  MY HAND: Blackmail, Blackmail, Blackmail, Blackmail, 
+    #0 cast Blackmail {{B}}  id11
+    #1 cast Blackmail {{B}}  id30
+    #2 cast Blackmail {{B}}  id27
+    #3 cast Blackmail {{B}}  id3
+  > card Hired Claw
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+  > cast Blackmail {{B}}  id11
+? TARGET for Blackmail: Target player reveals three cards from their hand and you choose one of them. That player discards that card.  [choose 1]
+    #0 Ada
+    #1 Ben
+  > #1
+  REVEALED (their Hand, 1 of 1): Burst Lightning
+  | Add To Stack: Ada cast Blackmail targeting [Ben]
+  | Discard: Ben discards Burst Lightning (64).
+== Turn 5 (MINE) MAIN1 | me 18 life, lib 51 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,sick] id76
+  MINE {Swamp=1, Swamp(T)=1}
+  MY GY {Blackmail=4}
+  THEIR GY {Burst Lightning=1, Mountain=3}
+  MY HAND: Blackmail, Blackmail, Blackmail, 
+    #0 cast Blackmail {{B}}  id30
+    #1 cast Blackmail {{B}}  id27
+    #2 cast Blackmail {{B}}  id3
+  > card Burst Lightning
+Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+  > cast Blackmail {{B}}  id30
+? TARGET for Blackmail: Target player reveals three cards from their hand and you choose one of them. That player discards that card.  [choose 1]
+    #0 Ada
+    #1 Ben
+  > #1
+  | Add To Stack: Ada cast Blackmail targeting [Ben]
+== Turn 5 (MINE) MAIN1 | me 18 life, lib 51 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,sick] id76
+  MINE {Swamp(T)=2}
+  MY GY {Blackmail=5}
+  THEIR GY {Burst Lightning=1, Mountain=3}
+  MY HAND: Blackmail, Blackmail, 
+  > next
+== Turn 5 (MINE) MAIN2 | me 18 life, lib 51 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,sick] id76
+  MINE {Swamp(T)=2}
+  MY GY {Blackmail=5}
+  THEIR GY {Burst Lightning=1, Mountain=3}
+  MY HAND: Blackmail, Blackmail, 
+  > turn
+  | Turn: Turn 6 (Ben)
+  | Land: Ben played Rockface Village (107)
+  | Add To Stack: Ben activated Rockface Village targeting [Hired Claw (76)]
+  | Combat: Ben assigned Hired Claw (76) and Fanatical Firebrand (74) to attack Ada.
+  | Add To Stack: Ben triggered Hired Claw targeting [Ada]
+  | Life: Life: Ada 18 > 17
+  | Life: Life: Ada 17 > 14
+  | Turn: Turn 7 (Ada)
+== Turn 7 (MINE) MAIN1 | me 14 life, lib 50 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=2}
+  MY GY {Blackmail=5}
+  THEIR GY {Burst Lightning=1, Mountain=3}
+  MY HAND: Blackmail, Blackmail, Blackmail, 
+    #0 cast Blackmail {{B}}  id27
+    #1 cast Blackmail {{B}}  id3
+    #2 cast Blackmail {{B}}  id23
+  > card Rockface Village
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+  > cast Blackmail {{B}}  id27
+? TARGET for Blackmail: Target player reveals three cards from their hand and you choose one of them. That player discards that card.  [choose 1]
+    #0 Ada
+    #1 Ben
+  > #1
+  | Add To Stack: Ada cast Blackmail targeting [Ben]
+== Turn 7 (MINE) MAIN1 | me 14 life, lib 50 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=1, Swamp(T)=1}
+  MY GY {Blackmail=6}
+  THEIR GY {Burst Lightning=1, Mountain=3}
+  MY HAND: Blackmail, Blackmail, 
+    #0 cast Blackmail {{B}}  id3
+    #1 cast Blackmail {{B}}  id23
+  > cast Blackmail {{B}}  id3
+? TARGET for Blackmail: Target player reveals three cards from their hand and you choose one of them. That player discards that card.  [choose 1]
+    #0 Ada
+    #1 Ben
+  > #1
+  | Add To Stack: Ada cast Blackmail targeting [Ben]
+== Turn 7 (MINE) MAIN1 | me 14 life, lib 50 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp(T)=2}
+  MY GY {Blackmail=7}
+  THEIR GY {Burst Lightning=1, Mountain=3}
+  MY HAND: Blackmail, 
+  > next
+== Turn 7 (MINE) MAIN2 | me 14 life, lib 50 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp(T)=2}
+  MY GY {Blackmail=7}
+  THEIR GY {Burst Lightning=1, Mountain=3}
+  MY HAND: Blackmail, 
+  > turn
+  | Turn: Turn 8 (Ben)
+  | Add To Stack: Ben activated Rockface Village targeting [Hired Claw (76)]
+  | Combat: Ben assigned Hired Claw (76) and Fanatical Firebrand (74) to attack Ada.
+  | Add To Stack: Ben triggered Hired Claw targeting [Ada]
+  | Life: Life: Ada 14 > 13
+  | Life: Life: Ada 13 > 10
+  | Turn: Turn 9 (Ada)
+== Turn 9 (MINE) MAIN1 | me 10 life, lib 49 | them 20 life, hand 1 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=2}
+  MY GY {Blackmail=7}
+  THEIR GY {Burst Lightning=1, Mountain=3}
+  MY HAND: Blackmail, Swamp, 
+    #0 play Swamp  id59
+    #1 cast Blackmail {{B}}  id23
+  > play Swamp  id59
+  | Land: Ada played Swamp (59)
+== Turn 9 (MINE) MAIN1 | me 10 life, lib 49 | them 20 life, hand 1 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=3}
+  MY GY {Blackmail=7}
+  THEIR GY {Burst Lightning=1, Mountain=3}
+  MY HAND: Blackmail, 
+    #0 cast Blackmail {{B}}  id23
+  > cast Blackmail {{B}}  id23
+? TARGET for Blackmail: Target player reveals three cards from their hand and you choose one of them. That player discards that card.  [choose 1]
+    #0 Ada
+    #1 Ben
+  > #1
+  REVEALED (their Hand, 1 of 1): Plasma Bolt
+  | Add To Stack: Ada cast Blackmail targeting [Ben]
+  | Discard: Ben discards Plasma Bolt (105).
+== Turn 9 (MINE) MAIN1 | me 10 life, lib 49 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=2, Swamp(T)=1}
+  MY GY {Blackmail=8}
+  THEIR GY {Burst Lightning=1, Mountain=3, Plasma Bolt=1}
+  MY HAND: 
+  > next
+== Turn 9 (MINE) MAIN2 | me 10 life, lib 49 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=2, Swamp(T)=1}
+  MY GY {Blackmail=8}
+  THEIR GY {Burst Lightning=1, Mountain=3, Plasma Bolt=1}
+  MY HAND: 
+  > turn
+  | Turn: Turn 10 (Ben)
+  | Add To Stack: Ben activated Rockface Village targeting [Hired Claw (76)]
+  | Combat: Ben assigned Hired Claw (76) and Fanatical Firebrand (74) to attack Ada.
+  | Add To Stack: Ben triggered Hired Claw targeting [Ada]
+  | Life: Life: Ada 10 > 9
+  | Life: Life: Ada 9 > 6
+  | Turn: Turn 11 (Ada)
+== Turn 11 (MINE) MAIN1 | me 6 life, lib 48 | them 20 life, hand 1 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=3}
+  MY GY {Blackmail=8}
+  THEIR GY {Burst Lightning=1, Mountain=3, Plasma Bolt=1}
+  MY HAND: Blackmail, 
+    #0 cast Blackmail {{B}}  id18
+  > card Plasma Bolt
+Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
+  > cast Blackmail {{B}}  id18
+? TARGET for Blackmail: Target player reveals three cards from their hand and you choose one of them. That player discards that card.  [choose 1]
+    #0 Ada
+    #1 Ben
+  > #1
+  REVEALED (their Hand, 1 of 1): Lightning Strike
+  | Add To Stack: Ada cast Blackmail targeting [Ben]
+  | Discard: Ben discards Lightning Strike (80).
+== Turn 11 (MINE) MAIN1 | me 6 life, lib 48 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=2, Swamp(T)=1}
+  MY GY {Blackmail=9}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Mountain=3, Plasma Bolt=1}
+  MY HAND: 
+  > next
+== Turn 11 (MINE) MAIN2 | me 6 life, lib 48 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=2, Swamp(T)=1}
+  MY GY {Blackmail=9}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Mountain=3, Plasma Bolt=1}
+  MY HAND: 
+  > turn
+  | Turn: Turn 12 (Ben)
+  | Add To Stack: Ben activated Rockface Village targeting [Hired Claw (76)]
+  | Combat: Ben assigned Hired Claw (76) and Fanatical Firebrand (74) to attack Ada.
+  | Add To Stack: Ben triggered Hired Claw targeting [Ada]
+  | Life: Life: Ada 6 > 5
+  | Life: Life: Ada 5 > 2
+  | Turn: Turn 13 (Ada)
+== Turn 13 (MINE) MAIN1 | me 2 life, lib 47 | them 20 life, hand 1 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=3}
+  MY GY {Blackmail=9}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Mountain=3, Plasma Bolt=1}
+  MY HAND: Blackmail, 
+    #0 cast Blackmail {{B}}  id7
+  > card Lightning Strike
+Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
+  > cast Blackmail {{B}}  id7
+? TARGET for Blackmail: Target player reveals three cards from their hand and you choose one of them. That player discards that card.  [choose 1]
+    #0 Ada
+    #1 Ben
+  > #1
+  REVEALED (their Hand, 1 of 1): Nova Hellkite
+  | Add To Stack: Ada cast Blackmail targeting [Ben]
+  | Discard: Ben discards Nova Hellkite (102).
+== Turn 13 (MINE) MAIN1 | me 2 life, lib 47 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=2, Swamp(T)=1}
+  MY GY {Blackmail=10}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Mountain=3, Nova Hellkite=1, Plasma Bolt=1}
+  MY HAND: 
+  > next
+== Turn 13 (MINE) MAIN2 | me 2 life, lib 47 | them 20 life, hand 0 | pool 0
+  THEIRS {Mountain=1, Mountain(T)=1, Rockface Village(T)=1} | Fanatical Firebrand 1/1 [theirs,tapped] id74 | Hired Claw 1/2 [theirs,tapped] id76
+  MINE {Swamp=2, Swamp(T)=1}
+  MY GY {Blackmail=10}
+  THEIR GY {Burst Lightning=1, Lightning Strike=1, Mountain=3, Nova Hellkite=1, Plasma Bolt=1}
+  MY HAND: 
+  > turn
+GAME OVER. Winner: Ben on turn 14 | Ada life 0 | Ben life 20

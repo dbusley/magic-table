@@ -27,7 +27,8 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
 - **Servers bind to 127.0.0.1 only.** `viewer.html` runs under a CSP that pins its one script by hash. Build page content with `textContent`, never from HTML strings: model output is untrusted. POSTs need the `X-Magic-Table` header.
 - **Python 3.9 to 3.13, standard library only.** Shell scripts must run on macOS bash 3.2.
 - **A Java change touches four things:** the source, `runtime/`, `src/forge-changes.patch`, and `runtime.zip`. `make java` does the first three. A test compares source and patch. **Nothing catches a stale `runtime.zip`**, so rebuild it yourself.
-- **Never commit** `runtime/`, `games/`, keys, or paths from your own computer. The repository is public.
+- **Never commit** `runtime/`, `games/`, keys, or paths from your own computer. The repository is public. The one place for a copied transcript from `games/` is `tests/prompts/`.
+- **Saved prompts** must not change unless an approved spec changes prompts, menus or help. See `tests/prompts/README.md`.
 
 ## Traps
 

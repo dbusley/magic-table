@@ -1,0 +1,307 @@
+? KEEP? (on the play) bottom 0 | Cavern of Souls, Test Field, Test Bear, Test Wizard, Test Bolt, Test Blast, Test Boost,   [choose 1]
+    #0 yes
+    #1 no
+  > deck
+4 Cavern of Souls | no cost | Land | Sample rules text.
+4 Test Bear | {1}{G} | Creature - Bear | 2/2 | 
+2 Test Blast | {X}{R} | Sorcery | Sample rules text.
+4 Test Bolt | {R} | Instant | Sample rules text.
+2 Test Boost | {G} | Instant | Sample rules text.
+8 Test Field | no cost | Basic Land - Forest | 
+4 Test Wizard | {1}{U} | Creature - Human Wizard | 1/3 | 
+  > #0
+  | Mulligan: Ada has kept a hand of 7 cards
+  | Turn: Turn 1 (Ada)
+== Turn 1 (MINE) MAIN1 | me 20 life, lib 52 | them 20 life, hand 7 | pool 0
+  THEIRS {}
+  MINE {}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Cavern of Souls, Test Field, Test Field, Test Bear, Test Wizard, Test Bolt, Test Blast, Test Boost, 
+    #0 play Cavern of Souls  id9
+    #1 play Test Field  id8
+  > facts
+  > play Cavern of Souls  id9
+? Cavern of Souls: choose Creature  [choose 1]
+    (46 options; type the name)
+  > Wizard
+  | Land: Ada played Cavern of Souls (9)
+== Turn 1 (MINE) MAIN1 | me 20 life, lib 52 | them 20 life, hand 7 | pool 0
+  THEIRS {}
+  MINE {Cavern of Souls<Wizard>=1}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Test Field, Test Field, Test Bear, Test Wizard, Test Bolt, Test Blast, Test Boost, 
+    #0 play Test Field  id8
+  > facts
+  > play Test Field  id8
+  | Land: Ada played Test Field (8)
+== Turn 1 (MINE) MAIN1 | me 20 life, lib 52 | them 20 life, hand 7 | pool 0
+  THEIRS {}
+  MINE {Cavern of Souls<Wizard>=1, Test Field=1}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Test Field, Test Bear, Test Wizard, Test Bolt, Test Blast, Test Boost, 
+    #0 cast Test Bear {{1}{G}}  id2
+    #1 cast Test Wizard {{1}{U}}  id4
+  > facts
+  > mana
+== Turn 1 (MINE) MAIN1 | me 20 life, lib 52 | them 20 life, hand 7 | pool 0
+  THEIRS {}
+  MINE {Cavern of Souls<Wizard>=1, Test Field=1}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Test Field, Test Bear, Test Wizard, Test Bolt, Test Blast, Test Boost, 
+    #0 cast Test Bear {{1}{G}}  id2
+    #1 cast Test Wizard {{1}{U}}  id4
+    mana: #2 tap Cavern of Souls for C id9; #3 tap Cavern of Souls for U id9; #4 tap Cavern of Souls for W id9; #5 tap Test Field for G id8;
+  > tap id9 for U
+== Turn 1 (MINE) MAIN1 | me 20 life, lib 52 | them 20 life, hand 7 | pool 1
+  THEIRS {}
+  MINE {Cavern of Souls<Wizard>(T)=1, Test Field=1}
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Test Field, Test Bear, Test Wizard, Test Bolt, Test Blast, Test Boost, 
+    #0 cast Test Bear {{1}{G}}  id2
+    #1 cast Test Wizard {{1}{U}}  id4
+  > cast Test Wizard {{1}{U}}  id4
+  | Add To Stack: Ada cast Test Wizard
+  | Zone Change: Test Wizard (4) was put into Battlefield from Stack.
+? Use trigger? Test Wizard: When Test Wizard enters, sample rules text.  [choose 1]
+    #0 yes
+    #1 no
+  > #0
+  | Add To Stack: Ada triggered Test Wizard
+? NAME a card for Test Wizard: Card
+  > Test Bolt
+== Turn 1 (MINE) MAIN1 | me 20 life, lib 52 | them 20 life, hand 7 | pool 0
+  THEIRS {}
+  MINE {Cavern of Souls<Wizard>(T)=1, Test Field(T)=1} | Test Wizard 1/3 [mine,sick] id4
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Test Field, Test Bear, Test Bolt, Test Blast, Test Boost, 
+  > card Test Ogre
+Test Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace
+  > facts
+  > next
+== Turn 1 (MINE) MAIN2 | me 20 life, lib 52 | them 20 life, hand 7 | pool 0
+  THEIRS {}
+  MINE {Cavern of Souls<Wizard>(T)=1, Test Field(T)=1} | Test Wizard 1/3 [mine,sick] id4
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Test Field, Test Bear, Test Bolt, Test Blast, Test Boost, 
+  > facts
+  > turn
+  | Turn: Turn 2 (Ben)
+  | Land: Ben played Test Field (21)
+  | Add To Stack: Ben cast Test Ogre
+== Turn 2 (THEIRS) MAIN1 | me 20 life, lib 52 | them 20 life, hand 4 | pool 0
+  THEIRS {Test Field=3}
+  MINE {Cavern of Souls<Wizard>=1, Test Field=1} | Test Wizard 1/3 [mine] id4
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Test Field, Test Bear, Test Bolt, Test Blast, Test Boost, 
+  STACK: Test Ogre by Ben - Test Ogre - Creature 3 / 3
+    #0 cast Test Boost {{G}}  id7
+  > facts
+  > ok
+  | Zone Change: Test Ogre (20) was put into Battlefield from Stack.
+  | Turn: Turn 3 (Ada)
+== Turn 3 (MINE) MAIN1 | me 20 life, lib 51 | them 20 life, hand 4 | pool 0
+  THEIRS {Test Field(T)=3} | Test Ogre 3/3 [theirs] id20
+  MINE {Cavern of Souls<Wizard>=1, Test Field=1} | Test Wizard 1/3 [mine] id4
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Test Field, Test Bear, Test Bolt, Test Blast, Test Boost, 
+    #0 play Test Field  id10
+    #1 cast Test Bear {{1}{G}}  id2
+    #2 cast Test Boost {{G}}  id7
+  > facts
+  FACT Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 20 life.
+  FACT Test Wizard 1/3 id4 attacking: blocked by Test Ogre 3/3: nothing dies
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 20 life.
+  > play Test Field  id10
+  | Land: Ada played Test Field (10)
+== Turn 3 (MINE) MAIN1 | me 20 life, lib 51 | them 20 life, hand 4 | pool 0
+  THEIRS {Test Field(T)=3} | Test Ogre 3/3 [theirs] id20
+  MINE {Cavern of Souls<Wizard>=1, Test Field=2} | Test Wizard 1/3 [mine] id4
+  MY GY {}
+  THEIR GY {}
+  MY HAND: Test Bear, Test Bolt, Test Blast, Test Boost, 
+    #0 cast Test Bear {{1}{G}}  id2
+    #1 cast Test Bolt {{R}}  id6
+    #2 cast Test Boost {{G}}  id7
+    #3 cast Test Blast {{X}{R}}  id5
+  > facts
+  FACT Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 20 life.
+  FACT Test Wizard 1/3 id4 attacking: blocked by Test Ogre 3/3: nothing dies
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 20 life.
+  > cast Test Boost {{G}}  id7
+? MODE for Test Boost:   [choose 1]
+    #0 Sample mode that helps.
+    #1 Sample mode that draws.
+  > #0
+  HELPFUL
+? TARGET for Test Boost: Sample rules text.  [choose 1]
+    #0 Test Wizard 1/3 [mine] id4
+    #1 Test Ogre 3/3 [theirs] id20
+  > #0
+  | Add To Stack: Ada cast Test Boost targeting [Test Wizard (4)]
+== Turn 3 (MINE) MAIN1 | me 20 life, lib 51 | them 20 life, hand 4 | pool 0
+  THEIRS {Test Field(T)=3} | Test Ogre 3/3 [theirs] id20
+  MINE {Cavern of Souls<Wizard>=1, Test Field=1, Test Field(T)=1} | Test Wizard 1/3 [mine] id4
+  MY GY {Test Boost=1}
+  THEIR GY {}
+  MY HAND: Test Bear, Test Bolt, Test Blast, 
+    #0 cast Test Bear {{1}{G}}  id2
+    #1 cast Test Bolt {{R}}  id6
+    #2 cast Test Blast {{X}{R}}  id5
+  > facts
+  FACT Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 20 life.
+  FACT Test Wizard 1/3 id4 attacking: blocked by Test Ogre 3/3: nothing dies
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 20 life.
+  > cast Test Bolt {{R}}  id6
+!! engine could not play Test Bolt
+== Turn 3 (MINE) MAIN1 | me 20 life, lib 51 | them 20 life, hand 4 | pool 0
+  THEIRS {Test Field(T)=3} | Test Ogre 3/3 [theirs] id20
+  MINE {Cavern of Souls<Wizard>=1, Test Field=1, Test Field(T)=1} | Test Wizard 1/3 [mine] id4
+  MY GY {Test Boost=1}
+  THEIR GY {}
+  MY HAND: Test Bear, Test Bolt, Test Blast, 
+    #0 cast Test Bear {{1}{G}}  id2
+    #1 cast Test Bolt {{R}}  id6
+    #2 cast Test Blast {{X}{R}}  id5
+  > facts
+  FACT Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 20 life.
+  FACT Test Wizard 1/3 id4 attacking: blocked by Test Ogre 3/3: nothing dies
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 20 life.
+  > cast Test Blast {{X}{R}}  id5
+? X for Test Blast  [choose 1]
+    #0 0
+    #1 1
+    #2 2
+    #3 3
+    #4 4
+    #5 5
+    #6 6
+    #7 7
+    #8 8
+    #9 9
+    #10 10
+  > #1
+  HARMFUL
+? TARGET for Test Blast: CARDNAME deals X damage to target creature.  [choose 1]
+    #0 Test Wizard 1/3 [mine] id4
+    #1 Test Ogre 3/3 [theirs] id20
+  > #1
+  | Add To Stack: Ada cast Test Blast targeting [Test Ogre (20)]
+== Turn 3 (MINE) MAIN1 | me 20 life, lib 51 | them 20 life, hand 4 | pool 0
+  THEIRS {Test Field(T)=3} | Test Ogre 3/3 [theirs] id20
+  MINE {Cavern of Souls<Wizard>(T)=1, Test Field(T)=1, Test Field=1} | Test Wizard 1/3 [mine] id4
+  MY GY {Test Blast=1, Test Boost=1}
+  THEIR GY {}
+  MY HAND: Test Bear, Test Bolt, 
+    #0 cast Test Bear {{1}{G}}  id2
+    #1 cast Test Bolt {{R}}  id6
+  > facts
+  FACT Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 20 life.
+  FACT Test Wizard 1/3 id4 attacking: blocked by Test Ogre 3/3: nothing dies
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 20 life.
+  > cast Test Bear {{1}{G}}  id2
+  | Add To Stack: Ada cast Test Bear
+== Turn 3 (MINE) MAIN1 | me 20 life, lib 51 | them 20 life, hand 4 | pool 0
+  THEIRS {Test Field(T)=3} | Test Ogre 3/3 [theirs] id20
+  MINE {Cavern of Souls<Wizard>(T)=1, Test Field(T)=2} | Test Wizard 1/3 [mine] id4 | Test Bear 2/2 [mine,sick] id2
+  MY GY {Test Blast=1, Test Boost=1}
+  THEIR GY {}
+  MY HAND: Test Bolt, 
+  > facts
+  FACT Attacking with everything deals 1 if nothing blocks, and at least 0 even against their best blocks. They have 20 life.
+  FACT Test Wizard 1/3 id4 attacking: blocked by Test Ogre 3/3: nothing dies
+  FACT Their creatures on the board can hit back for up to 3 next turn. You have 20 life.
+  > next
+== Turn 3 (MINE) MAIN2 | me 20 life, lib 51 | them 20 life, hand 4 | pool 0
+  THEIRS {Test Field(T)=3} | Test Ogre 3/3 [theirs] id20
+  MINE {Cavern of Souls<Wizard>(T)=1, Test Field(T)=2} | Test Wizard 1/3 [mine] id4 | Test Bear 2/2 [mine,sick] id2
+  MY GY {Test Blast=1, Test Boost=1}
+  THEIR GY {}
+  MY HAND: Test Bolt, 
+  > facts
+  > turn
+  | Turn: Turn 4 (Ben)
+  | Combat: Ben assigned Test Ogre (20) to attack Ada.
+== Turn 4 (THEIRS) COMBAT_DECLARE_BLOCKERS | me 20 life, lib 51 | them 20 life, hand 5 | pool 0
+  THEIRS {Test Field=3} | Test Ogre 3/3 [theirs,tapped] id20
+  MINE {Cavern of Souls<Wizard>=1, Test Field=2} | Test Wizard 1/3 [mine] id4 | Test Bear 2/2 [mine] id2
+  MY GY {Test Blast=1, Test Boost=1}
+  THEIR GY {}
+  MY HAND: Test Bolt, 
+  ATTACKERS: [Test Ogre 3/3 [theirs,tapped] id20 -> Ada]
+? BLOCKS  [choose 0..2]
+    #0 Test Wizard 1/3 [mine] id4 blocks Test Ogre 3/3 [theirs,tapped] id20 (needs 2 blockers)
+    #1 Test Bear 2/2 [mine] id2 blocks Test Ogre 3/3 [theirs,tapped] id20 (needs 2 blockers)
+  > facts
+  FACT If you block nothing you take 3 and go to 17.
+  > #0;#1
+  | Combat: Ada assigned Test Wizard (4) and Test Bear (2) to block Test Ogre (20).
+  | Zone Change: Test Ogre (20) was put into Graveyard from Battlefield.
+  | Life: Life: Ben 20 > 4
+  | Turn: Turn 5 (Ada)
+== Turn 5 (MINE) MAIN1 | me 20 life, lib 50 | them 4 life, hand 5 | pool 0
+  THEIRS {Test Field=3}
+  MINE {Cavern of Souls<Wizard>=1, Test Field=2} | Test Wizard 1/3 [mine] id4 | Test Bear 2/2 [mine] id2
+  MY GY {Test Blast=1, Test Boost=1}
+  THEIR GY {Test Ogre=1}
+  MY HAND: Test Bolt, Test Bolt, 
+    #0 cast Test Bolt {{R}}  id6
+    #1 cast Test Bolt {{R}}  id11
+  > facts
+  FACT Test Bolt aimed at the opponent does 2 and your attack does at least 3. They have 4 life. THAT WINS THE GAME unless they have a trick.
+  WINCAST cast Test Bolt {{R}}  id6
+  FACT Attacking with everything deals 3 if nothing blocks, and at least 3 even against their best blocks. They have 4 life.
+  FACT Test Wizard 1/3 id4 attacking: nothing they have can block it
+  FACT Test Bear 2/2 id2 attacking: nothing they have can block it
+  > cast Test Bolt {{R}}  id6
+  HARMFUL
+  BURN 2 3 4
+? TARGET for Test Bolt: CARDNAME deals 2 damage to any target.  [choose 1]
+    #0 Ada
+    #1 Ben
+    #2 Test Wizard 1/3 [mine] id4
+    #3 Test Bear 2/2 [mine] id2
+  > #1
+  | Add To Stack: Ada cast Test Bolt targeting [Ben]
+  | Life: Life: Ben 4 > 2
+== Turn 5 (MINE) MAIN1 | me 20 life, lib 50 | them 2 life, hand 5 | pool 0
+  THEIRS {Test Field=3}
+  MINE {Cavern of Souls<Wizard>=1, Test Field=1, Test Field(T)=1} | Test Wizard 1/3 [mine] id4 | Test Bear 2/2 [mine] id2
+  MY GY {Test Blast=1, Test Bolt=1, Test Boost=1}
+  THEIR GY {Test Ogre=1}
+  MY HAND: Test Bolt, 
+    #0 cast Test Bolt {{R}}  id11
+  > facts
+  FACT Test Bolt aimed at the opponent does 2 and your attack does at least 3. They have 2 life. THAT WINS THE GAME unless they have a trick.
+  WINCAST cast Test Bolt {{R}}  id11
+  FACT Attacking with everything deals 3 if nothing blocks, and at least 3 even against their best blocks. They have 2 life.
+  FACT Attacking with everything WINS THE GAME unless they have a trick.
+  LETHAL id4 id2
+  FACT Test Wizard 1/3 id4 attacking: nothing they have can block it
+  FACT Test Bear 2/2 id2 attacking: nothing they have can block it
+  > next
+== Turn 5 (MINE) MAIN1 | me 20 life, lib 50 | them 2 life, hand 5 | pool 0
+  THEIRS {Test Field=3}
+  MINE {Cavern of Souls<Wizard>=1, Test Field=1, Test Field(T)=1} | Test Wizard 1/3 [mine] id4 | Test Bear 2/2 [mine] id2
+  MY GY {Test Blast=1, Test Bolt=1, Test Boost=1}
+  THEIR GY {Test Ogre=1}
+  MY HAND: Test Bolt, 
+? ATTACK with  [choose 0..2]
+    #0 Test Wizard 1/3 [mine] id4 -> player
+    #1 Test Bear 2/2 [mine] id2 -> player
+  > facts
+  FACT Attacking with everything WINS THE GAME unless they have a trick.
+  LETHAL id4 id2
+  FACT Test Wizard 1/3 id4 attacking: nothing they have can block it
+  FACT Test Bear 2/2 id2 attacking: nothing they have can block it
+  > #0;#1
+  | Combat: Ada assigned Test Wizard (4) and Test Bear (2) to attack Ben.
+GAME OVER. Winner: Ada on turn 5 | Ada life 20 | Ben life -1

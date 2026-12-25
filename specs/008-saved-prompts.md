@@ -2,7 +2,7 @@
 id: "008-saved-prompts"
 title: "Replay saved games and compare every prompt"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
 produces:
@@ -28,7 +28,7 @@ touches:
 
 ## 1. Purpose
 
-Nothing shows what a change to `play.py` does to the prompts. This spec replays saved games through the pilot and compares every menu and prompt with a committed file. It is useful at once, because specs 005 and 006 change the prompts and the diff will show exactly how. It is also the first step of the move to Java (`docs/java-move.md`): the Java pilot has to write the same files.
+Nothing shows what a change to `play.py` does to the prompts. This spec replays saved games through the pilot and compares every menu and prompt with a committed file. It is useful at once, because spec 006 changes the prompts and the diff will show exactly how. It is also the first step of the move to Java (`docs/java-move.md`): the Java pilot has to write the same files.
 
 It fixes one thing on the way. `Seat.names_in_play` sorts a set by length only, so cards with equally long names change places each time Python starts. One saved game, replayed in two Python processes, gave different prompts at 47 of its 52 decisions. The lines were the same and only their order changed.
 
@@ -166,7 +166,7 @@ Tests go in `tests/test_prompts.py`, in a class `Prompts`.
 - `tests/test_play.py`: the invented cards, and `Cavern.MANA`.
 - `docs/java-move.md`: what the files are for later.
 
-Build it before spec 005, so that the diffs for 005 and 006 show what they changed. Do not build it in a folder where games are running.
+Build it from `main` with spec 005 in it, so that the first saved files show the new prompts. The diff for spec 006 then shows what it changed. Do not build it in a folder where games are running.
 
 ## 7. Open questions
 
