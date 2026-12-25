@@ -2,7 +2,7 @@
 id: "016-java-tests"
 title: "Test the combat math in Java"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "003-gradle-build"
