@@ -66,6 +66,7 @@ Each spec's status is in its frontmatter.
 | [013-clearer-questions-in-games](013-clearer-questions-in-games.md) |
 | [014-no-void-games](014-no-void-games.md) |
 | [015-approve-and-drop](015-approve-and-drop.md) |
+| [016-java-tests](016-java-tests.md) |
 
 005 is built. Build 008 next, from `main`, so its first saved files show the new prompts and the diff for 006 shows what it changed. Measure 005 before building 006, so each gets its own before and after.
 
@@ -109,7 +110,7 @@ Not specs yet. In the order that seems most useful.
 
 1. **Hidden-hand viewer test.** Check that a person's view blanks the opponent's hand and leaves its cards out of the card text. Debt 9.
 2. **`make smoke` exit code.** Fail when the game is void. Debt 8.
-3. **Java scenario tests.** Set up a board, ask for `facts`, check the answer. Pays off debt 2, and the items on play below lean on that math.
+3. **Java scenario tests.** Drafted as spec 016. Set up a board, ask for `facts`, check the answer. Pays off debt 2, and the items on play below lean on that math.
 4. **Wins that need two spells.** Today only one burn spell plus the attack is checked.
 5. **Stale archive check.** Fail when `runtime.zip` is older than the Java source.
 6. **Shorter prompts for small models.** They quote cards that are not in play.
@@ -122,7 +123,7 @@ Not specs yet. In the order that seems most useful.
 13. **Say your move.** A person can type or dictate "tap Watery Grave and Island to cast Countersculpt targeting Burst Lightning". It is matched only against legal choices, confirms when unsure, and recognises speech on this computer only. Needs item 8, the browser seat, first.
 14. **Brawl, then two-player Commander.** A commander in the deck file, starting life, the command zone and its extra cost in the prompt and the viewer, and commander damage. Check how much longer a 100-card singleton deck makes the prompt.
 15. **Four-player Commander.** Needs more than one opponent in the prompt, the help, the controller and the viewer. After item 14.
-16. **Move the Python side to Java and Spring Boot.** Planned in `docs/java-move.md`, with the decision proposed in `docs/adr/0005-move-the-python-side-to-java.md`. The first step is spec 008. Item 3 is step B of that plan. Items 1, 8 and 12 are in step O, before the pilots move.
+16. **Move the Python side to Java and Spring Boot.** Planned in `docs/java-move.md`, with the decision in `docs/adr/0005-move-the-python-side-to-java.md`. The first step is spec 008. Item 3 is step B of that plan. Items 1, 8 and 12 are in step O, before the pilots move.
 17. **Name the pick.** Dropped. The model was to answer with the move as well as its number. Spec 009 tried it on saved prompts, and it made things worse: damage at its own side went from 45 of 85 answers to 73 of 85. Spelling out the targets instead brought it down to 21 of 85, and to 15 of 84 with the opponent listed first. Specs 012 and 013 follow that up.
 18. **Blunder counts in each benchmark.** Damage at its own side, turns ended with a castable creature, and picks that don't match the reason.
 19. **Deck suggestions.** After a batch of games, report how often each card is drawn, cast and stuck in hand, and the win rate when it is drawn. Suggest swaps and test them against the same decks. List cards the pilot never plays separately, because that is about the pilot and not the card.
