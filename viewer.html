@@ -62,8 +62,10 @@ let turn=0,active='',open=[];
 for(let i=0;i<=at&&i<frames.length;i++){const f=frames[i],players=f.players.map(p=>p.name);let j=0;
 for(const p of f.players)for(const c of p.bf)owner[c.i]=p.name;
 const add=(who,text,why,n)=>{const a={key:i+':'+n,turn,active,who,text,why,label:''};out.push(a);return a};
+// made since the previous frame, or in the line's own turn. Times are rounded: at the same time, the choice came before the frame
+const current=x=>{let k=i-1;if(k<0||x.at>frames[k].at)return true;while(k>0&&frames[k].at>=x.at)k--;return frames[k].turn==turn};
 // the earliest unused entry of this player that fits, made by the time of this frame
-const take=(who,fits)=>{const k=feed.findIndex((x,k)=>!used.has(k)&&x.who==who&&x.at<=f.at+.301&&fits(x));if(k<0)return'';used.add(k);return reason(feed[k])};
+const take=(who,fits)=>{const k=feed.findIndex((x,k)=>!used.has(k)&&x.who==who&&x.at<=f.at+.301&&current(x)&&fits(x));if(k<0)return'';used.add(k);return reason(feed[k])};
 const chose=pick=>x=>!x.q&&(x.pick==pick||x.pick.startsWith(pick+' {')||x.pick.startsWith(pick+' ('));
 const asked=(q,list)=>x=>x.q.startsWith(q)&&(list==null||x.pick.split('; ').some(s=>{const n=s.replace(/( -?\d+\/-?\d+| -> | blocks | loyalty | \().*$/,'');return n&&list.includes(n)}));
 if(i&&f.nlog-frames[i-1].nlog>40)add('','Some moves here may be missing','',-1);

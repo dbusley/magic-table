@@ -1,7 +1,7 @@
 ---
 id: "007-readable-viewer"
 title: "Make the viewer easier to read"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "000-baseline"
@@ -94,6 +94,7 @@ It replaces "What the pilots are thinking" and is called "What happened". Lines 
 - **No rules text.** Forge names a spell on the stack by its text, as in `targeting [Lightning Strike deals 3 damage to any target.]`. A target with no id that is not a player becomes the longest name in `cards` that it starts with, or `a spell` if none fits.
 - Routine choices such as "done here, go to combat", "end the turn" and "do not respond" get no line. Their reasons appear only in the bubble.
 - **Reasons.** Go through the lines in play order. A cast, activation, land, attack, block, discard or mulligan takes the earliest unused entry by the same player, for the same kind of choice and the same card where the entry names one, whose time is at most 0.3 seconds after the line's frame. An unused `TARGET for X` entry of that player joins the line for X in the same way, on a new line of the same reason. An entry that fits nothing is not shown in the list.
+- **Only its own turn.** A line only takes an entry from its own turn, which is the turn the line is listed under. An entry counts if the frame it belongs to has that turn, or if it was made between the previous frame and the line's frame. Older unused entries are dropped, never saved for a later line. Times are rounded to 0.1 seconds, so for this rule an entry with the same time as a frame was made before that frame.
 - A line with a reason is a button with a small "why" mark. A line without one is plain text. In a game with a person nothing marks that the opponent has a hidden reason.
 - **Gaps.** The table sends only its 40 newest log lines at a time. When `nlog` grows by more than 40 between two frames, the list shows `Some moves here may be missing` at that point, with `who`, `why` and `label` empty. This happened in 21 of the 53 games. Fixing the cause needs Java and is not part of this.
 - A log line in a form not listed here is left out of the list. It never causes an error.
@@ -198,6 +199,8 @@ Tests go in a new file, `tests/test_viewer.py`. `Page` runs the pure block with 
   Check: manual: start a game with `--ada me --ben local` and play three turns. Ben has no bubble, and none of Ben's lines has a "why" mark.
 - **AC-20** In a live game a reason can be read after the turn passes. In a replay it clears with the turn.
   Check: manual: watch a live game between two models. When a pilot's last choice ends its turn, its bubble stays about 4 seconds, or until its next reason. Pause during a hold: the bubble clears if the turn has passed. Then step through the finished game: each bubble is gone at the first step of the next turn.
+- **AC-21** A line never takes a reason from an earlier turn, and an old unused entry is not saved for a later line. An entry made just before the line's frame still counts when the turn has passed in between.
+  Check: tests/test_viewer.py::Page.test_reason_from_its_own_turn
 
 ## 6. Context files
 

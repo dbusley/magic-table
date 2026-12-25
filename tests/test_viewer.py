@@ -200,6 +200,36 @@ class Page(unittest.TestCase):
             ['m1', 'm2', 'act', 'land', 'swing', 'chump', 'pitch'],
         )
 
+    def test_reason_from_its_own_turn(self):
+        cast = 'Add To Stack: Ada cast Bolt targeting [Ben]'
+        q = 'TARGET for Bolt: 2 damage to any target.'
+
+        def whys(at, turns=(14, 16, 16, 16)):
+            """The line is in the last frame, at 3 seconds. An old target entry is made at `at`."""
+            frames = [frame(i, turn=t) for i, t in enumerate(turns)]
+            frames[-1]['log'] = [cast]
+            feed = [
+                said('Ada', 'Ben', 'old', at, q=q),
+                said('Ada', 'cast Bolt {R}', 'cast', 2.5),
+                said('Ada', 'Ben', 'new', 2.9, q=q),
+            ]
+            got = self.call('actions', frames, feed, {}, len(frames) - 1)
+            return got[0]['why'].split('\n')
+
+        self.assertEqual(whys(0.5), ['cast', 'new'])
+        # at the time of the first frame of turn 16, it was made before that frame
+        self.assertEqual(whys(1), ['cast', 'new'])
+        # the same turn, so it still counts
+        self.assertEqual(whys(1.5), ['cast', 'old'])
+        # made just before the line's frame, though the turn passed in between
+        self.assertEqual(whys(2.2, (14, 14, 14, 16)), ['cast', 'old'])
+        # a dropped entry is not saved for a later line
+        frames = [frame(0, turn=14), frame(1, turn=16), frame(2, [cast], turn=16)]
+        frames.append(frame(3, [cast], turn=18))
+        feed = [said('Ada', 'Ben', 'old', 0.5, q=q)]
+        got = self.call('actions', frames, feed, {}, 3)
+        self.assertEqual([a['why'] for a in got], ['', ''])
+
     def test_own_side_label(self):
         bf = dict(Ada=[dict(i=5, n='Mine', pt='1/1')], Ben=[dict(i=6, n='Theirs', pt='1/1')])
 
