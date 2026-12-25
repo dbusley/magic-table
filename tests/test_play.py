@@ -416,13 +416,18 @@ class Picker:
 class FakeProcess:
     '''A stand-in for the table's Java process. It runs until it is killed.'''
 
-    def __init__(self, stdout, result='', late=False):
+    def __init__(self, stdout, result='', late=False, slow=False):
         self.out, self.result, self.late, self.killed = stdout.name, result, late, False
         self.stdin = io.BytesIO()
-        stdout.write('ready\n')
         stdout.close()
+        if not slow:
+            self.load()
         if result and not late:
             self.finish()
+
+    def load(self):
+        with open(self.out, 'w') as f:
+            f.write('ready\n')
 
     def finish(self):
         folder = os.path.dirname(self.out)
@@ -580,17 +585,18 @@ class NoVoid(unittest.TestCase):
         for coach in (True, False):
             with self.subTest(coach=coach):
                 s = self.seat(coach)
-                s.seen = {'Bitter Triumph': 1}
+                s.cards['Test Field'] = CARDS['Test Field']  # seen, and not in its deck
+                s.seen = {'Bitter Triumph': 1, 'Test Field': 1}
                 p, m = self.question(s, NAME_LAND)
-                self.assertEqual([x[1] for x in m], ['Swamp', 'Multiversal Passage'])
+                self.assertEqual([x[1] for x in m], ['Test Field', 'Swamp', 'Multiversal Passage'])
                 for i in range(len(m)):
                     s.model = Fake('{"choice": [%d]}' % (i + 1))
                     s.send = table = Table(NAME_LAND)
-                    s.seen = {'Bitter Triumph': 1}
+                    s.seen = {'Bitter Triumph': 1, 'Test Field': 1}
                     s.play()
                     self.assertEqual(table.sent, [m[i][1]])
                 self.assertEqual(
-                    s.check(p, m, [2]), '[3] is not on the menu. Use numbers from 1 to 2.'
+                    s.check(p, m, [3]), '[4] is not on the menu. Use numbers from 1 to 3.'
                 )
 
     def test_name_edges(self):
@@ -675,6 +681,12 @@ class NoVoid(unittest.TestCase):
                 self.assertEqual(self.left(s, APPLY), ['yes', 'no'])
                 self.answered(s, APPLY, 'yes', times=1)
                 self.assertEqual(self.left(s, APPLY), ['no'])
+                # an answer taken without asking the model counts too
+                s = self.seat(coach)
+                one = '? TARGET for Test  [choose 1]\n    #0 A\n>>> DECISION D7'
+                self.answered(s, one)
+                self.assertTrue(s.log[-1].endswith('A  [automatic]'), s.log[-1])
+                self.assertEqual(self.left(s, one.replace('#0 A', '#0 A\n    #1 B')), ['B'])
 
     def test_never_an_empty_menu(self):
         two = '''? TARGET for Test  [choose 2]
@@ -700,6 +712,24 @@ class NoVoid(unittest.TestCase):
                 s = self.seat(coach)
                 self.answered(s, none)  # an empty answer
                 self.assertEqual(self.left(s, none), ['A', 'B', 'C'])
+
+                only = '? TARGET for Test  [choose 0..1]\n    #0 A\n>>> DECISION D6'
+                s = self.seat(coach)
+                self.answered(s, only, 'A')
+                self.assertEqual(self.left(s, only), ['A'])
+
+        # help first leaves only their card. It then stays: 'fresh' must not run before
+        # help and take it off, which would leave the pilot's own card as the only target.
+        harm = '''? TARGET for Test  [choose 1]
+  HARMFUL
+    #0 A [mine] id1
+    #1 B [theirs] id2
+>>> DECISION D7'''
+        s = self.seat(True)
+        self.answered(s, harm)
+        s.send = table = Table(harm)
+        s.play()
+        self.assertEqual(table.sent, ['#1'])
 
         s = self.seat(True)
         s.model = None
@@ -736,6 +766,17 @@ class NoVoid(unittest.TestCase):
                     self.main('--minutes', bad)
             self.assertEqual(str(e.exception), '--minutes must be a whole number, 0 or more.')
             game.assert_not_called()
+        for options, want in ((['--minutes', '7'], 7), (['--minutes', '0'], 0), ([], None)):
+            got = []
+
+            def one_game(a, *rest):
+                got.append(a.minutes)
+                return dict(winner='void', turns=0, detail='x', seats={})
+
+            with mock.patch.object(play, 'one_game', one_game):
+                with mock.patch.object(play.runtime, 'ready', lambda: None):
+                    self.main(*options)
+            self.assertEqual(got, [want], options)
 
     def play_one(self, limit, naps=None, **process):
         a = self.args(ada='ai', deck_a='red.txt', deck_b='red.txt', plain=False, show=False)
@@ -752,6 +793,30 @@ class NoVoid(unittest.TestCase):
         r = self.play_one(1e-9, naps, result=WIN, late=True)
         self.assertNotIn(0.5, naps)  # the limit ended the wait, not the result
         self.assertEqual((r['winner'], r['turns'], r['detail']), ('Ada', 5, 'Ben lost'))
+
+        # a fake clock: the table takes 40 minutes to load, then each look is a minute later
+        clock, looks = [0], []
+
+        def sleep(seconds):
+            if seconds == 0.3:  # waiting for the table
+                clock[0] += 40 * 60
+                procs[0].load()
+            elif seconds == 0.5:  # waiting for the game
+                clock[0] += 60
+                self.assertLess(len(looks), 100, 'the game was never stopped')
+
+        def poll():
+            looks.append(clock[0])
+
+        a = self.args(ada='ai', deck_a='red.txt', deck_b='red.txt', plain=False, show=False)
+        with stand_in_games(dict(slow=True), limits=[30]) as procs:
+            with mock.patch.object(play.time, 'sleep', sleep):
+                with mock.patch.object(play.time, 'monotonic', lambda: clock[0]):
+                    with mock.patch.object(FakeProcess, 'poll', lambda self: poll()):
+                        r = play.one_game(a, 1, {}, play.viewer.Show())
+        self.assertEqual(r['detail'], 'time limit of 30 minutes')
+        # one look while loading, then one a minute from 0 to 30: still running at 29
+        self.assertEqual(looks[1:], [40 * 60 + 60 * m for m in range(31)])
 
     def test_next_game_starts(self):
         with stand_in_games({}, dict(result=WIN), limits=[0.002, 30]) as procs:
