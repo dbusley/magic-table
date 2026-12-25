@@ -42,7 +42,9 @@ This is step C of `docs/java-move.md`: the first piece of the Spring Boot app fr
 
 `docs/java-move.md` also wants this step to show games that another program is playing. That does not fit the limit of 300 lines and five code files, which finished games alone fill. It is also more than `viewer.py` does: run alone, it shows only finished games.
 
-It is not only a matter of size. The frames of a running game are in the memory of the Python program that started it, and `replay.json.gz` is written when the game ends. Only that program has the referee key, and only it knows whether a person is playing and which hand to hide. So the program has to pass on what may be shown, and that needs a design of its own. It becomes step C2, with its own spec. See question 1.
+It is not only a matter of size. The frames of a running game are in the memory of the Python program that started it, and `replay.json.gz` is written when the game ends. Only that program has the referee key, and only it knows whether a person is playing and which hand to hide. So the program has to pass on what may be shown.
+
+It becomes step C2, with its own spec, after step D. From D on, the app shows the games it starts itself, so C2 only matters for games started with `play.py`. The program that records will write what may be shown into the game's folder while it plays, with the opponent's hand already removed.
 
 ## 2. Non-goals
 
@@ -167,7 +169,7 @@ In cases 1 to 4 the message goes to stderr, and the app ends with exit code 1. N
 
 A refusal by one of these checks has a short plain text as its body. It never repeats anything from the request, and never shows an exception.
 
-**The headers are set before the checks, by a Tomcat valve on the engine.** A filter is too late: Tomcat refuses a malformed request before any filter runs. In a trial, those answers had none of our headers with a filter and all of them with a valve. ADR 0005, part 5, says that one filter does the checks and sets the headers. The filter still does the checks. The new ADR 0006 records that the headers come from a valve, because only that reaches the ADR's own goal, "error pages included". See question 4.
+**The headers are set before the checks, by a Tomcat valve on the engine.** A filter is too late: Tomcat refuses a malformed request before any filter runs. In a trial, those answers had none of our headers with a filter and all of them with a valve. ADR 0005, part 5, says that one filter does the checks and sets the headers. The filter still does the checks. The new ADR 0006 records that the headers come from a valve, because only that reaches the ADR's own goal, "error pages included". The builder writes ADR 0006 with only that change. The owner agreed to it, and approving this spec accepts it. ADR 0005 stays as it is.
 
 `TRACE` has to be allowed in Tomcat's connector, so that it reaches our check and gets 501.
 
@@ -187,9 +189,9 @@ These are the only differences. The comparison in AC-1 allows them and nothing e
 
 | | `viewer.py` | This app |
 | --- | --- | --- |
-| Security headers on refusals and errors | None. It sends them only with 200. | All six. See question 2. |
+| Security headers on refusals and errors | None. It sends them only with 200. | All six |
 | The text of a refusal, and its `Content-Type` | A small HTML page from Python, `text/html;charset=utf-8` | A short plain text, `text/plain;charset=utf-8`. Where Tomcat refuses by itself, its own small HTML page. |
-| Requests that Tomcat finds malformed, such as `/../play.py`, `/%2e%2e/play.py`, a path with `%2f` or `\|`, no `Host`, `Host: a_b`, two `Host` lines, `Content-Length: x`, a `#`, or a query with a raw `\|`, `"`, `{`, `[`, `\` or `é` | 403 or 404, or 200 where it does not look at that part | 400, or 414 for a very long address. See question 3. |
+| Requests that Tomcat finds malformed, such as `/../play.py`, `/%2e%2e/play.py`, a path with `%2f` or `\|`, no `Host`, `Host: a_b`, two `Host` lines, `Content-Length: x`, a `#`, or a query with a raw `\|`, `"`, `{`, `[`, `\` or `é` | 403 or 404, or 200 where it does not look at that part | 400, or 414 for a very long address |
 | `//games`, `/games;x=1` | 200 | 404 |
 | `Host: 127.0.0.1:x`, or a full `http://` address of another host in the request line | 200 | 400 |
 | `from` or `feed` with more than 4300 digits | Drops the connection on newer Pythons, an empty list on 3.9 | An empty list, or 414 |
@@ -200,6 +202,11 @@ These are the only differences. The comparison in AC-1 allows them and nothing e
 | `Server`, `Date`, `Connection`, `Content-Length`, `Transfer-Encoding`, the HTTP version, the space in `text/html; charset=utf-8`, the spaces in JSON | | May differ |
 
 The page never sends any of the requests in rows 3 to 6. None of them is answered with more than `viewer.py` gives.
+
+Two of these are the owner's decisions:
+
+- **`viewer.py` keeps sending no security headers with its refusals.** They hold no game data, `viewer.py` goes away in step L, and the change would be a sixth code file.
+- **400 or 414 is fine where Tomcat refuses a malformed request.** The app is stricter, never looser, and its refusal has all the headers. Exactly the same answers would need our own code in front of Tomcat's reading of requests.
 
 ### From then on
 
@@ -294,7 +301,4 @@ The tests start the app inside JUnit, on a temporary folder with copies of `view
 
 ## 7. Open questions
 
-1. **When does step C2, live games from another program, get built, and how?** Suggestion: after step D. From D on, the app shows the games it starts itself, so C2 only matters for games started with `play.py`. The program that records would write what may be shown into the game's folder while it plays, with the opponent's hand already removed.
-2. **Should `viewer.py` also send the security headers with its refusals?** It does not today, so "the same headers, also on error pages" is only true of the new app. Suggestion: leave `viewer.py` as it is. Its refusals hold no game data, it goes away in step L, and it would be a sixth code file.
-3. **Is 400 or 414 fine where Tomcat refuses a malformed request that `viewer.py` answers with 403, 404 or sometimes 200?** Suggestion: yes. The app is stricter, never looser, its refusal has all the headers, and the page never sends such a request: it encodes the `id`. Exactly the same answers would need our own code in front of Tomcat's reading of requests.
-4. **Does ADR 0005 get a small correction, in a new ADR 0006?** ADR 0005 names a filter for the headers, and a filter misses Tomcat's own refusals. Suggestion: yes. The builder writes ADR 0006 with only that change, and approving this spec accepts it. ADR 0005 stays as it is.
+None
