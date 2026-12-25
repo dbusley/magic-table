@@ -63,6 +63,13 @@ class Replies(unittest.TestCase):
         )
 
 
+    def test_partial_reveal_is_remembered(self):
+        s = seat()
+        line = 'REVEALED (their Hand, 3 of 7): Shock, Mountain, Lava Spike'
+        s.parse(f'  {line}\n? DISCARD from Ben  [choose 1..1]\n    #0 Shock\n>>> DECISION D4')
+        self.assertEqual(s.events, [line])
+
+
 class Menus(unittest.TestCase):
     def test_parse_prompt(self):
         p = seat().parse(

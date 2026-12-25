@@ -26,7 +26,7 @@ diff --git a/forge-ai/src/main/java/forge/ai/ClaudeController.java b/forge-ai/sr
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/forge/ai/ClaudeController.java
-@@ -0,0 +1,1269 @@
+@@ -0,0 +1,1276 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package forge.ai;
 +
@@ -1068,10 +1068,17 @@ new file mode 100644
 +      int min,
 +      int max,
 +      forge.game.player.DelayedReveal dr) {
-+    if (p != player) {
-+      StringBuilder b = new StringBuilder();
-+      for (Card c : p.getCardsIn(ZoneType.Hand)) b.append(c.getName()).append(", ");
-+      out.println("  THEIR HAND REVEALED: " + b);
++    // only what the card reveals: the rest of their hand stays hidden
++    if (p != player && dr != null) {
++      List<String> names = new ArrayList<>();
++      for (CardView c : dr.getCards()) names.add(c.getName());
++      out.println(
++          "  REVEALED (their Hand, "
++              + names.size()
++              + " of "
++              + p.getCardsIn(ZoneType.Hand).size()
++              + "): "
++              + String.join(", ", names));
 +    }
 +    return new CardCollection(pick("DISCARD from " + p + " - " + src(sa), valid, min, max));
 +  }

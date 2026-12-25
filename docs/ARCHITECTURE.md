@@ -90,7 +90,7 @@ A game that is stopped or stuck may lack the files Java writes: `result.txt`, `g
 
 ## Trust boundaries
 
-- **Between seats:** the key. `play.py` keeps both in one process, so models cannot cross. Two Claude agents using `seat.py` could find each other's key in the process list. We ask them not to and count their calls. One known hole: see debt 7.
+- **Between seats:** the key. `play.py` keeps both in one process, so models cannot cross. Two Claude agents using `seat.py` could find each other's key in the process list. We ask them not to and count their calls.
 - **Model output** is untrusted text. It is stripped of control characters, shown with `textContent`, and can only choose numbers.
 - **Other web pages:** Host, Origin and fetch-site checks, a custom header on POST, and a strict CSP.
 - **`runtime.zip`** is checked for unsafe names, duplicates and size before anything is written.
@@ -103,7 +103,9 @@ A game that is stopped or stuck may lack the files Java writes: `result.txt`, `g
 4. Forge's AI still makes some choices for a pilot: the order of simultaneous triggers, optional costs such as kicker, and how costs are paid unless the pilot taps first. The seat is not told.
 5. A game cannot be run again from its seed. `result.txt` records it, but nothing sets it. Even if something did, games with Forge's AI could diverge, because its search is limited by time.
 6. `viewer.html` is dense. `ClaudeController` is long and does many jobs. Split it only behind a spec.
-7. **Hidden information can leak.** A seat that chooses the opponent's discard is shown their whole hand, even when the card reveals only part of it (`chooseCardsToDiscardFrom` in `ClaudeController`). Found by reading the code, not reproduced.
+
+<!-- Debt 7 is paid. This comment keeps the numbers below from shifting. -->
+
 8. `make smoke` exits 0 when the game is void. Read its output.
 9. No test checks that a person playing cannot see the opponent's hand in the viewer. Only the feed is tested.
 10. Only the app asks LM Studio for a big enough context. `play.py` never calls `Model.warm`, so `--context` only works with Ollama there.

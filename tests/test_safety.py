@@ -125,6 +125,20 @@ class Hidden(unittest.TestCase):
         self.assertEqual(len(r.feed), 2)
 
 
+    def test_controller_reads_only_its_own_hand(self):
+        with open(
+            os.path.join(ROOT, 'src', 'forge', 'ai', 'ClaudeController.java'), encoding='utf-8'
+        ) as f:
+            src = f.read()
+        reads = re.findall(
+            r'([\w()]*)\s*\.getCardsIn\(\s*ZoneType\.Hand\s*\)(\s*\.size\(\))?', src
+        )
+        # a hand reached any other way would slip past the check below
+        self.assertEqual(len(reads), src.count('ZoneType.Hand'))
+        for who, size in reads:
+            self.assertTrue(who == 'player' or size, f'{who} reads the cards in another hand')
+
+
 class Sources(unittest.TestCase):
     def test_patch_holds_the_same_controller(self):
         with open(os.path.join(ROOT, 'src', 'forge-changes.patch'), encoding='utf-8') as f:
