@@ -106,8 +106,8 @@ class Finish(unittest.TestCase):
         os.chmod(path, 0o755)
         self.env['PATH'] = os.path.dirname(path) + os.pathsep + os.environ['PATH']
 
-    def interrupted(self, marker):
-        """Run finish and press Ctrl-C once the marker file is there, as from a terminal."""
+    def interrupted(self, *markers):
+        """Run finish and press Ctrl-C as each marker file appears, as from a terminal."""
         start = (
             'import runpy, signal, sys; signal.signal(signal.SIGINT, signal.default_int_handler); '
             'sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")'
@@ -121,12 +121,13 @@ class Finish(unittest.TestCase):
             text=True,
             start_new_session=True,
         )
-        for _ in range(600):
-            if os.path.exists(os.path.join(self.base, marker)):
-                break
-            time.sleep(0.05)
-        self.assertTrue(os.path.exists(os.path.join(self.base, marker)))
-        os.killpg(p.pid, signal.SIGINT)
+        for marker in markers:
+            for _ in range(600):
+                if os.path.exists(os.path.join(self.base, marker)):
+                    break
+                time.sleep(0.05)
+            self.assertTrue(os.path.exists(os.path.join(self.base, marker)))
+            os.killpg(p.pid, signal.SIGINT)
         out = p.communicate(timeout=60)[0]
         return p.returncode, out
 
@@ -181,6 +182,8 @@ class Finish(unittest.TestCase):
                     self.doCleanups()
                     self.setUp()
                 self.build(tree=tree)
+                asked = os.path.join(self.base, 'removal')
+                self.wrap_git('worktree remove', f'echo "$*" > "{asked}"')
                 code, out = self.finish(spec)
                 self.assertEqual(code, 0, out)
                 self.assertIn('status: implemented', out)  # the output of make verify
@@ -189,6 +192,9 @@ class Finish(unittest.TestCase):
                 self.assertNotIn('uncommitted', out)
                 self.assertEqual(self.git('status', '--porcelain'), '')
                 self.assert_finished()
+                if tree:  # without --force
+                    with open(asked, encoding='utf-8') as f:
+                        self.assertEqual(f.read(), f'-C {self.repo} worktree remove {self.tree}\n')
 
     def test_staged_files_stay(self):
         self.build()
@@ -218,6 +224,34 @@ class Finish(unittest.TestCase):
         # Ctrl-C while make verify runs.
         self.write('slow', '', at=self.base)
         self.assert_failed_cleanly(before, *self.interrupted('started'))
+
+    def test_second_interrupt_while_restoring(self):
+        self.build()
+        before = self.state()
+        self.write('slow', '', at=self.base)
+        self.wrap_git('log --format', f'touch "{self.base}/restoring"; sleep 1')
+        code, out = self.interrupted('started', 'restoring')
+        self.assertNotIn('Traceback', out)
+        self.assert_failed_cleanly(before, code, out)
+
+    def test_spec_edited_during_verify(self):
+        for result in (0, 1):
+            with self.subTest(verify_exit=result):
+                if result:
+                    self.doCleanups()
+                    self.setUp()
+                self.build()
+                head = self.git('rev-parse', 'HEAD')
+                self.write('during', f'echo edit >> {SPEC}; exit {result}\n', at=self.base)
+                code, out = self.finish()
+                self.assertEqual(code, 1, out)
+                last = out.splitlines()[-1]
+                self.assertTrue(last.startswith('finish: '), out)
+                self.assertIn('may still say implemented', last)
+                self.assertEqual(self.read(SPEC), spec_text('implemented') + 'edit\n')
+                self.assertEqual(self.git('rev-parse', 'HEAD'), head)
+                self.assertIn(BRANCH, self.branches())
+                self.assertTrue(os.path.isdir(self.tree))
 
     def test_commit_by_another_during_verify(self):
         self.build()

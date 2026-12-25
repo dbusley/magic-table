@@ -130,11 +130,19 @@ def _worktree_to_remove(root, branch):
     return path
 
 
+def _read(path):
+    """The bytes of a file, or None when it is gone."""
+    try:
+        with open(path, 'rb') as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
 def _mark(root, rel, nnn):
     """Set the status, run the gate and commit. On failure the spec file is put back."""
     path = os.path.join(root, rel)
-    with open(path, 'rb') as f:
-        before = f.read()
+    before = _read(path)
     text = before.decode('utf-8')
     head = re.match(r'---\n.*?\n---\n', text, re.S)[0]
     new, n = re.subn(r'(?m)^(status:[ \t]*"?)approved\b', r'\g<1>implemented', head)
@@ -143,9 +151,12 @@ def _mark(root, rel, nnn):
     others = _out(root, 'status', '--porcelain', '--untracked-files=normal')
     start = _out(root, 'rev-parse', 'HEAD').strip()
     message = f'Mark spec {nnn} implemented'
+    after, written = (new + text[len(head) :]).encode('utf-8'), None
+    handler = signal.getsignal(signal.SIGINT)
     try:
         with open(path, 'wb') as f:
-            f.write((new + text[len(head) :]).encode('utf-8'))
+            f.write(after)
+        written = after
         _say(f'{rel}: status is now implemented')
         if others:
             _say('Other files have uncommitted changes, so make verify includes them.')
@@ -156,20 +167,31 @@ def _mark(root, rel, nnn):
             raise _Refusal('make verify failed')
         if not _on_main(root):
             raise _Refusal('the checkout is no longer on main')
+        if _read(path) != written:
+            raise _Refusal('stopped before the commit')
         r = _git(root, 'commit', '-q', '-m', message, '--', rel)
         if r.returncode:
             sys.stderr.write(r.stdout + r.stderr)
             sys.stderr.flush()
             raise _Refusal('the commit failed')
     except BaseException as e:
+        # A second Ctrl-C must not stop the restoring.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         why = 'stopped' if isinstance(e, KeyboardInterrupt) else str(e)
         # Others may have committed meanwhile. Only our own commit counts.
         if message in _out(root, 'log', '--format=%s', f'{start}..HEAD', '--', rel).splitlines():
             raise _Refusal(f'{why} after the commit, which stays. Run it again to finish')
+        if written and _read(path) != written:
+            raise _Refusal(
+                f'{why}. {rel} was changed while this ran, so it was left alone, and its status '
+                'line may still say implemented. Nothing was committed or deleted'
+            )
         with open(path, 'wb') as f:
             f.write(before)
         _git(root, 'reset', '-q', 'HEAD', '--', rel)
         raise _Refusal(f'{why}. {rel} is as it was, and nothing was deleted')
+    finally:
+        signal.signal(signal.SIGINT, handler)
     _say(f'Committed: {message}')
 
 
