@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Mark a merged spec implemented, then delete its branch and worktree.   make finish SPEC=NNN
+"""The steps of a spec that change its status.
 
+make finish SPEC=NNN marks a merged spec implemented, then deletes its branch and worktree.
 Only for a spec whose pull request the owner has merged. It sees a merge, not who made it.
-Spec 010 has the rules."""
+Spec 010 has the rules.
 
-import glob, os, re, signal, subprocess, sys
+make approve SPEC=NNN and make drop SPEC=NNN BECAUSE='...' set a draft's status on main,
+commit and push. Only for the owner. Spec 015 has the rules."""
+
+import glob, os, re, shutil, signal, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(H, 'tools'))
-from speccheck import frontmatter
+from speccheck import _open_questions, frontmatter
 
 # Ignored files that can be made again. Git deletes every ignored file with a worktree.
 _REMAKEABLE = {'__pycache__', '.DS_Store', '.gradle', '.ruff_cache', 'build', 'runtime'}
@@ -46,6 +50,11 @@ def _find(root, spec):
     if not spec:
         raise _Refusal('say which spec: make finish SPEC=NNN')
     names = [os.path.basename(p)[:-3] for p in glob.glob(os.path.join(root, 'specs', '[0-9]*.md'))]
+    return _match(names, spec)
+
+
+def _match(names, spec):
+    """The one spec that SPEC means."""
     found = sorted(n for n in names if spec in (n, n.split('-')[0]))
     if not found:
         raise _Refusal(f'no spec called {spec} in specs/')
@@ -269,6 +278,228 @@ def _finish(root, spec):
     return 0
 
 
+def _spec_at(root, commit, name):
+    """The frontmatter and body of a spec, as they are in a commit."""
+    try:
+        return frontmatter(_out(root, 'show', f'{commit}:specs/{name}.md'))
+    except ValueError as e:
+        raise _Refusal(f'specs/{name}.md: {e}')
+
+
+def _folder_on_main(root):
+    """The folder that has main checked out, or None."""
+    tree = _worktree(root, 'main')
+    # A folder that was deleted by hand is no folder. A locked one may only be out of reach.
+    if tree and (tree[1] or os.path.isdir(tree[0])):
+        return tree[0]
+    return None
+
+
+def _picking(folder):
+    """Is a cherry-pick under way? Between the commits of a series only its list says so."""
+    if _git(folder, 'rev-parse', '-q', '--verify', 'CHERRY_PICK_HEAD').returncode == 0:
+        return True
+    todo = os.path.join(folder, _out(folder, 'rev-parse', '--git-path', 'sequencer/todo').strip())
+    return (_read(todo) or b'').startswith(b'pick')
+
+
+def _remote_main(root):
+    """The commit of main on GitHub, '' when it has none, None when it does not answer."""
+    r = _git(root, 'ls-remote', 'origin', 'refs/heads/main')
+    if r.returncode:
+        return None
+    found = [line.split() for line in r.stdout.splitlines()]
+    return next((sha for sha, ref in found if ref == 'refs/heads/main'), '')
+
+
+def _check_folders(root, rel):
+    """Refuse when a folder is in the way, or main is not level. The folder on main, or None."""
+    tree = _folder_on_main(root)
+    for folder in dict.fromkeys(f for f in (root, tree) if f):
+        if _out(folder, 'status', '--porcelain', '--untracked-files=all', '--', rel):
+            raise _Refusal(f'{rel} has uncommitted changes in {folder}')
+    if tree:
+        if _git(tree, 'rev-parse', '-q', '--verify', 'MERGE_HEAD').returncode == 0:
+            raise _Refusal(f'a merge is under way in {tree}. Finish or abort it')
+        if _picking(tree):
+            raise _Refusal(f'a cherry-pick is under way in {tree}. Finish or abort it')
+    if _under_way(root, 'main'):
+        raise _Refusal('a rebase or bisect of main is under way. Finish or abort it')
+
+    here, there = _tip(root, 'main'), _remote_main(root)
+    if there is None:
+        raise _Refusal('GitHub cannot be reached: git ls-remote origin failed')
+    if not there:
+        raise _Refusal('there is no main on GitHub')
+    if here != there:
+        if _git(root, 'merge-base', '--is-ancestor', there, here).returncode == 0:
+            raise _Refusal('the local main is ahead of GitHub. Run git push origin main')
+        raise _Refusal('the local main and main on GitHub differ. Run git pull on main')
+    return tree
+
+
+def _commit(work, rel, base, status, because, message):
+    """Set the status in the temporary worktree, run the gate and commit. The new commit."""
+    path = os.path.join(work, rel)
+    text = _read(path).decode('utf-8')
+    head = re.match(r'---\n.*?\n---\n', text, re.S)[0]
+    reason = f'\ndropped_because: "{because}"' if because else ''
+    new, n = re.subn(
+        r'(?m)^(status:[ \t]*"?)draft\b(.*)$', lambda m: m[1] + status + m[2] + reason, head
+    )
+    if n != 1:
+        raise _Refusal(f'cannot find the status line in {rel}')
+    after = (new + text[len(head) :]).encode('utf-8')
+    with open(path, 'wb') as f:
+        f.write(after)
+    _say(f'{rel}: status is now {status}')
+    _say('Running make verify on main as it will be.')
+    # The outer make's flags, such as -i, must not let a failed check through.
+    ours = ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL', 'GNUMAKEFLAGS', 'BECAUSE')
+    env = {k: v for k, v in os.environ.items() if k not in ours}
+    if subprocess.call(['make', 'verify'], cwd=work, env=env):
+        raise _Refusal('make verify failed')
+    if _read(path) != after or _out(work, 'rev-parse', 'HEAD').strip() != base:
+        raise _Refusal(f'make verify changed {rel} or committed')
+    r = _git(work, 'commit', '-q', '-m', message, '--', rel)
+    if r.returncode:
+        sys.stderr.write(r.stdout + r.stderr)
+        sys.stderr.flush()
+        raise _Refusal('the commit failed')
+    _say(f'Committed: {message}')
+    return _out(work, 'rev-parse', 'HEAD').strip()
+
+
+def _push(root, new):
+    """Push the commit to main on GitHub. Ctrl-C is ignored once it has arrived."""
+    try:
+        r = _git(root, 'push', '-q', '--no-follow-tags', 'origin', f'{new}:refs/heads/main')
+        if not r.returncode:
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+            return
+        why = f'the push failed: {r.stderr.strip()}'
+    except KeyboardInterrupt:
+        why = 'the push was stopped'
+    try:
+        there = _remote_main(root)
+    except KeyboardInterrupt:
+        there = None
+    if there == new:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        return
+    if there is None:
+        raise _Refusal(
+            f'{why}. GitHub does not answer, so the push may have arrived. '
+            'Look at main on GitHub before trying again'
+        )
+    raise _Refusal(f'{why}. Nothing was changed')
+
+
+def _move_main(root, tree, new, old):
+    """Move the local main to what GitHub now has."""
+    if tree:
+        # A fast-forward leaves other work alone. An autostash would not.
+        r = _git(tree, 'merge', '-q', '--ff-only', '--no-autostash', new)
+    else:
+        r = _git(root, 'update-ref', 'refs/heads/main', new, old)
+    if r.returncode:
+        raise _Refusal(
+            'the change is on GitHub, but the local main could not be moved. '
+            f'Run git pull on main. git said: {r.stderr.strip()}'
+        )
+    _say('Moved the local main to the same commit.')
+
+
+def _remove_temporary(root, tmp, work):
+    before = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        r = _git(root, 'worktree', 'remove', '--force', work)
+        if r.returncode and os.path.exists(work):
+            _say(f'Could not remove the temporary worktree {work}: {" ".join(r.stderr.split())}')
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
+    finally:
+        signal.signal(signal.SIGINT, before)
+
+
+def _decide(root, verb, spec, because):
+    """approve and drop. because is None for approve."""
+    if not spec:
+        more = '' if because is None else " BECAUSE='...'"
+        raise _Refusal(f'say which spec: make {verb} SPEC=NNN{more}')
+    if because is not None:
+        because = ' '.join(because.split())
+        if not because:
+            raise _Refusal("say why: make drop SPEC=NNN BECAUSE='...'")
+        if '"' in because or '\\' in because:
+            raise _Refusal(
+                'the reason has a double quote or a backslash, '
+                'and the frontmatter has no escapes for them'
+            )
+    base = _tip(root, 'main')
+    if not base:
+        raise _Refusal('there is no local branch main')
+    files = _out(root, 'ls-tree', '--name-only', base, 'specs/').splitlines()
+    name = _match([f[6:-3] for f in files if re.fullmatch(r'specs/[0-9].*\.md', f)], spec)
+    nnn, rel = name.split('-')[0], f'specs/{name}.md'
+    d, body = _spec_at(root, base, name)
+    if d.get('status') != 'draft':
+        raise _Refusal(f'{rel} is {d.get("status")}, not draft')
+    _check_folders(root, rel)
+    if because is None:
+        if _open_questions(body):
+            raise _Refusal(f'{rel} has an open question. Settle it, commit and push first')
+        waiting = []
+        for other in d.get('depends_on', []):
+            there = f'specs/{other}.md' in files
+            status = _spec_at(root, base, other)[0].get('status') if there else 'missing'
+            if status != 'implemented':
+                waiting.append(f'{other} ({status})')
+        if waiting:
+            raise _Refusal(f'{name} is waiting for {", ".join(waiting)}')
+
+    status, message = ('approved', 'Approve') if because is None else ('dropped', 'Drop')
+    message = f'{message} spec {nnn}'
+    tmp = tempfile.mkdtemp(prefix='magic-table-')
+    work = os.path.join(tmp, 'main')
+    handler = signal.getsignal(signal.SIGINT)
+    try:
+        _out(root, 'worktree', 'add', '-q', '--detach', work, base)
+        new = _commit(work, rel, base, status, because, message)
+        # make verify took a while. Level with GitHub must still mean level with what we tested.
+        tree = _check_folders(root, rel)
+        if _tip(root, 'main') != base:
+            raise _Refusal('main moved while this ran. Run it again')
+        _push(root, new)
+        _say(f'Pushed "{message}" to main on GitHub ({new[:7]}).')
+        _move_main(root, tree, new, base)
+    finally:
+        _remove_temporary(root, tmp, work)
+        signal.signal(signal.SIGINT, handler)
+    return 0
+
+
+def _run(verb, root, spec, because=None):
+    try:
+        return _decide(root, verb, spec, because)
+    except (_Refusal, OSError) as e:
+        why = str(e)
+    except KeyboardInterrupt:
+        why = 'stopped. Nothing was changed'
+    _say(f'{verb}: ' + ' '.join(why.split()))
+    return 1
+
+
+def approve(root: str, spec: str) -> int:
+    """Set a draft to approved on main, commit and push. Only for the owner. The exit code."""
+    return _run('approve', root, spec)
+
+
+def drop(root: str, spec: str, because: str) -> int:
+    """Set a draft to dropped on main with the reason, commit and push. Only for the owner. The exit code."""
+    return _run('drop', root, spec, because)
+
+
 def finish(root: str, spec: str) -> int:
     """Mark a merged spec implemented, then delete its branch and worktree. The exit code."""
     try:
@@ -279,4 +510,9 @@ def finish(root: str, spec: str) -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(finish(H, sys.argv[1] if len(sys.argv) > 1 else ''))
+    args = sys.argv[1:]
+    if len(args) == 2 and args[0] == 'approve':
+        sys.exit(approve(H, args[1]))
+    if len(args) == 2 and args[0] == 'drop':
+        sys.exit(drop(H, args[1], os.environ.get('BECAUSE', '')))
+    sys.exit(finish(H, args[0] if args else ''))
