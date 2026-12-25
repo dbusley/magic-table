@@ -1,6 +1,6 @@
 """Finding a JDK 21, and the end of make verify. No Java. Run: python3 -m unittest discover tests"""
 
-import contextlib, io, os, subprocess, sys, tempfile, unittest
+import contextlib, io, os, re, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -190,6 +190,21 @@ class Gate(unittest.TestCase):
             r'^verify: all good, but it took \d+ s\. The limit is 30 s, '
             r'except for the first run in a folder\.$',
         )
+
+        # The clock has to be read when make starts, so one slow step shows in the last line. Two
+        # seconds, because a clock read twice at the end can already differ by one.
+        with tempfile.TemporaryDirectory() as d:
+            slow = os.path.join(d, 'python')
+            write(slow, '[ "$1" != tools/java_tests.py ] || sleep 2\n')
+            r = self.make_verify(f'PY=sh {slow}', 'LIMIT=1')
+        self.assertEqual(r.returncode, 0)
+        said = re.fullmatch(
+            r'verify: all good, but it took (\d+) s\. The limit is 1 s, '
+            r'except for the first run in a folder\.',
+            r.stdout.splitlines()[-1],
+        )
+        self.assertIsNotNone(said, r.stdout)
+        self.assertGreaterEqual(int(said[1]), 2)
 
     def test_java_failure_fails_the_gate(self):
         with tempfile.TemporaryDirectory() as d:
