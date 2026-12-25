@@ -1,7 +1,7 @@
 ---
 id: "000-baseline"
 title: "What Magic Table does today"
-version: 5
+version: 6
 status: implemented
 depends_on: []
 produces:
@@ -96,7 +96,16 @@ Help
 - **AC-13** `--plain` turns off the guardrails.
   Check: tests/test_play.py::Menus.test_plain_mode_keeps_everything
 - **AC-14** The engine's combat and burn math is right, and attackers that need two blockers are never offered to one.
-  Check: manual: play with `--show`, and compare the `FACT` lines in `games/*/seat1.txt` with the board. Automating this is first in the backlog.
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::oneBlockerStopsTheBiggestAttacker
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::flyerWinsPastGroundBlocker
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::doubleStrikeCountsTwice
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::firstStrikeKillsFirst
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::deathtouchKillsAnything
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::indestructibleSurvives
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::damageWithoutABlock
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::menaceNeedsTwoBlockers
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::burnPlusAttackWins
+  Check: manual: play with `--show`, and compare the `FACT` lines in `games/*/seat1.txt` with the board.
 
 Hidden information and safety
 
