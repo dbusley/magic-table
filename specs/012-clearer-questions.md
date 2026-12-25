@@ -136,7 +136,7 @@ The amount is the first number of the engine's `BURN` line. Within a row the ord
 - A name is on the model's list if it is in the model's own deck, or if the opponent has not shown it, such as a copy only the model has.
 - So a name both have, as in a mirror, is on both lists, and no name of today's list is lost.
 
-**What the opponent has shown** is a card that was, at this decision or an earlier one of the same game, on the opponent's side of the board, in the opponent's graveyard, or on the stack and put there by the opponent. `Seat.seen` cannot be used, because it also takes the model's own cards from the stack. No other source counts: the opponent's hand, library and deck list are never read, and names from a `REVEALED` line are not added. **If a card is on neither public place, it is not on the opponent's list, whatever else mentions it.**
+**What the opponent has shown** is a card that was, at this decision or an earlier one of the same game, on the opponent's side of the board, in the opponent's graveyard, or on the stack and put there by the opponent. `Seat.seen` cannot be used, because it also takes the model's own cards from the stack. No other source counts: the opponent's hand, library and deck list are never read, and names from a `REVEALED` line are not added. **If a card has been in none of these places, it is not on the opponent's list, whatever else mentions it.**
 
 **Asking again.** As in `Seat.decide`: at most three replies at temperature 0.3, and a new try only after an unusable reply, with the message `Seat.decide` sends.
 

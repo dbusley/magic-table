@@ -2,7 +2,8 @@
 id: "009-name-the-pick"
 title: "Test answer formats on saved prompts"
 version: 1
-status: implemented
+status: superseded
+superseded_by: "012-clearer-questions"
 depends_on:
   - "000-baseline"
   - "005-you-and-opponent"

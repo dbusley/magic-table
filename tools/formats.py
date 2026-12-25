@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ask a local model saved decisions in several answer formats, and count replies that contradict themselves.
+"""Ask a local model saved decisions with the question put in several ways, and count blunders.
 
   python3 tools/formats.py --model google/gemma-3-4b --out /tmp/formats.jsonl
 
@@ -10,7 +10,7 @@
 
 Load the model with 16,384 tokens of context first. Do not run this next to a benchmark: both would
 share the model, and both would report wrong times. No game is played and nothing is saved to
-benchmarks/. Spec 009 has the formats and the rules for counting."""
+benchmarks/. Spec 012 has the formats and the rules for counting."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, H)
 import play, prompts
 
-FORMATS = ('today', 'named', 'targets', 'words')
+FORMATS = ('today', 'targets', 'question', 'owners', 'all')
 SAMPLE = {
     'red-short': (6, 8, 10, 13),
     'red-mirror': (3, 6, 8, 11, 14, 15, 17, 22, 25, 28, 35),
@@ -30,18 +30,11 @@ SAMPLE = {
 }
 
 _TRIES = 3
-_JSON = 'Reply with only this JSON:'
-_NAMED = (
-    _JSON
-    + """
-{"reason": "under 30 words", "move": ["the text of your choice"], "choice": [number], "plan": "under 25 words, what you intend next"}
-"move" is a list with the text of each choice, copied from the menu. "choice" is a list of their numbers, in the same order. The menu starts at 1. Use [] for both only when the question allows choosing zero."""
-)
-_CLOSING = """This measures whether answers are consistent, not whether the play is good.
+_CLOSING = """This counts blunders. It does not show whether the play is good.
 Several samples of one decision are not independent, so small differences mean nothing.
-named and targets differ only in the damage decisions. Any other gap between them is chance.
-words was asked only the damage decisions. Compare it only on the two damage rows."""
-# only for its rules on legal picks, which need no table
+targets and question were asked only the damage decisions. Compare them on the two damage rows.
+all and owners differ only in the damage decisions. Any other gap between them is chance."""
+# only for its rules on legal picks and its words, which need no table
 _SEAT = play.Seat(0, '', 'Ada', object(), False, False)
 
 
@@ -55,38 +48,143 @@ class Case:
     prompts: dict
     creature: bool
     damage: bool
+    theirs: set
     _own: set  # commands that hit the model's own side
 
 
-def _case(name, seat, p, m):
+def _foe(seat):
+    return 'Ben' if seat.name == 'Ada' else 'Ada'
+
+
+def _harm(p):
+    """Damage to exactly one target. With several the amount may be divided."""
+    return bool(
+        p['q'].startswith('TARGET') and p.get('harm') and p.get('burn') and p['lo'] == p['hi'] == 1
+    )
+
+
+def _side(seat, p, label):
+    """The row of spec 012's table, for a label as the table writes it or as `spell` does."""
+    text = f'deal {p["burn"][0]} damage to '
+    if label.startswith(text):
+        rest = label.removeprefix(text)
+        starts = ('your opponent', "the opponent's ", 'yourself', 'your own ')
+        return next(i for i, x in enumerate(starts) if rest.startswith(x))
+    if label.strip() == _foe(seat):
+        return 0
+    if label.strip() == seat.name:
+        return 2
+    if '[mine' in label:
+        return 3
+    return 1 if '[theirs' in label else None
+
+
+def order(seat, p: dict, m: list) -> list:
+    """A damage menu with the opponent's side first. Any other menu as it is."""
+    if not _harm(p):
+        return m
+    # anything that is on neither side stays at the end
+    row = lambda option: _side(seat, p, option[0])
+    return sorted(m, key=lambda option: 4 if row(option) is None else row(option))
+
+
+def spell(seat, p: dict, label: str) -> str:
+    """A damage target in full. Any other label as it is."""
+    if not _harm(p) or label.startswith(f'deal {p["burn"][0]} damage to '):
+        return label
+    side = _side(seat, p, label)
+    if side is None:
+        return label
+    whom = ('your opponent', "the opponent's " + label, 'yourself', 'your own ' + label)[side]
+    return f'deal {p["burn"][0]} damage to {whom}'
+
+
+def ask_who(seat, p: dict) -> str | None:
+    """The question for a damage target. None if today's question stays."""
+    source = re.match(r'TARGET for (.+?): ', p['q'])
+    if not _harm(p) or not source:
+        return None
+    card = seat.card(source[1])
+    if not card:
+        return None
+    kind = (card.split(' | ') + ['', ''])[2]
+    verb = 'cast' if 'Instant' in kind or 'Sorcery' in kind else 'used'
+    return f'You already {verb} {source[1]}. Who takes the {p["burn"][0]} damage?'
+
+
+def _ruled(seat):
+    """(name, rules text) of the cards today's prompt quotes."""
+    return [(n, c) for n, c in ((n, seat.card(n)) for n in seat.names_in_play()) if c]
+
+
+def rules(seat, shown: set) -> str:
+    """The rules text in two lists. `shown` holds the names the opponent has shown."""
+    ruled = _ruled(seat)
+    lists = (
+        ('your cards', [c for n, c in ruled if n in seat.deck or n not in shown]),
+        ('cards your opponent has shown', [c for n, c in ruled if n in shown]),
+    )
+    return '\n\n'.join(
+        f'Rules text of {whose} (name | cost | type | power/toughness | text):\n' + '\n'.join(cards)
+        for whose, cards in lists
+        if cards
+    )
+
+
+def _shown(seat):
+    """The names the opponent shows now: on its side, in its graveyard, or cast by it."""
+    public = []
+    for line in seat.state.split('\n'):
+        caster = re.match(r'  STACK: .+? by (Ada|Ben) - ', line)
+        if line.startswith(('  THEIRS', '  THEIR GY')) or caster and caster[1] == _foe(seat):
+            public.append(line)
+    # the pilot's own reading of these lines, on a seat that has seen nothing else
+    reader = play.Seat(0, '', seat.name, object(), False, False)
+    reader.state = '\n'.join(public)
+    reader.notice()
+    return set(reader.seen)
+
+
+def _case(name, seat, p, m, shown):
     """Build a case from a seat that is at this decision, with an empty plan."""
     own = {cmd for label, cmd in m if '[mine' in label or label.strip() == seat.name}
-    damage = bool(
-        p['q'].startswith('TARGET') and p.get('harm') and p.get('burn') and 0 < len(own) < len(m)
-    )
+    damage = _harm(p) and 0 < len(own) < len(m)
     spells = [x[1] for x in (re.match(r'cast (.+?) \{', label) for label, _ in m) if x]
     creature = any(cmd == 'turn' for _, cmd in m) and any(
         'Creature' in (seat.card(n).split(' | ') + ['', ''])[2] for n in spells
     )
-    menus = {'today': m, 'named': m, 'targets': m}
+    lists = rules(seat, shown)
+
+    def owned(prompt):
+        parts = prompt.split('\n\n')
+        return '\n\n'.join(lists if x.startswith('Rules text (') else x for x in parts)
+
+    today = seat.prompt(p, m)
+    menus = {'today': m, 'owners': m, 'all': m}
+    asked = {'today': today, 'owners': owned(today), 'all': owned(today)}
     if damage:
-        rows = []
-        for label, cmd in m:
-            player = '[' not in label
-            if cmd in own:
-                rank, whom = (2, 'yourself') if player else (3, 'your own ' + label)
-            else:
-                rank, whom = (0, 'your opponent') if player else (1, "the opponent's " + label)
-            rows.append((rank, (f'deal {p["burn"][0]} damage to {whom}', cmd)))
-        menus['words'] = [option for _, option in rows]
-        menus['targets'] = [option for _, option in sorted(rows, key=lambda r: r[0])]
+        full = [(spell(seat, p, label), cmd) for label, cmd in order(seat, p, m)]
+        spelled = seat.prompt(p, full)
+        who = ask_who(seat, p)
+
+        def reworded(prompt):
+            if not who:
+                return prompt
+            before, _, after = prompt.rpartition(f'You decide: {seat.you(p["q"])}\n')
+            return f'{before}{who}\n{after}'
+
+        menus.update(targets=full, question=m, all=full)
+        asked.update(targets=spelled, question=reworded(today), all=owned(reworded(spelled)))
     return Case(
         name=name,
         question=p,
-        menus={f: [(seat.you(label), cmd) for label, cmd in x] for f, x in menus.items()},
-        prompts={f: seat.prompt(p, x) for f, x in menus.items()},
+        menus={
+            f: [(seat.you(label), cmd) for label, cmd in menus[f]] for f in FORMATS if f in menus
+        },
+        prompts={f: asked[f] for f in FORMATS if f in asked},
         creature=creature,
         damage=damage,
+        theirs={n for n, _ in _ruled(seat) if n in shown and n not in seat.deck},
         _own=own,
     )
 
@@ -97,13 +195,17 @@ class _Collect(prompts.Replay):
     def __init__(self, text, name, wanted):
         super().__init__(text, False)
         self.name, self.wanted, self.found = name, wanted, {}
+        self.shown = set()  # what the opponent has shown in this game so far
 
     def decide(self, p, m):
         number = len(self.parts) + 1
         self.seat.plan = ''  # the replay's plan is a placeholder
+        self.shown |= _shown(self.seat)
         if number in self.wanted and self.seat.automatic(p, m) is None:
             # a copy, because the replay may add to the menu
-            self.found[number] = _case(f'{self.name} {number}', self.seat, p, list(m))
+            self.found[number] = _case(
+                f'{self.name} {number}', self.seat, p, list(m), self.shown
+            )
         return super().decide(p, m)
 
 
@@ -124,51 +226,6 @@ def cases(folder: str) -> list[Case]:
                 raise ValueError(f'{name} {number} is not a decision the model is asked')
             result.append(found[number])
     return result
-
-
-def system(fmt: str) -> str:
-    """The system message for a format."""
-    return play.SYSTEM if fmt == 'today' else play.SYSTEM.partition(_JSON)[0] + _NAMED
-
-
-def read_named(text: str) -> tuple[list[int], list[str], str] | None:
-    """Numbers, moves and reason from a reply in any format but today. None if there is no answer."""
-    text = re.sub(r'(?s)<think>.*?(</think>|$)', '', text)
-    listed = lambda x: [x] if isinstance(x, (int, float, str)) else x
-    for start in reversed([m.start() for m in re.finditer(r'\{', text)]):
-        try:
-            d = json.JSONDecoder().raw_decode(text, start)[0]
-            numbers = [int(x) for x in listed(d.get('choice'))]
-        except (TypeError, ValueError, OverflowError, RecursionError):
-            continue
-        moves = listed(d.get('move'))
-        if not isinstance(moves, list) or not all(isinstance(x, (int, float, str)) for x in moves):
-            moves = []
-        return numbers, [play.clean(str(x)) for x in moves], play.clean(d.get('reason'))
-    return None
-
-
-def _words(text):
-    """What is compared of a move or a label."""
-    text = re.sub(r'^\s*\d+[.):]\s*', '', text.lower())
-    text = re.sub(r'\bid\d+\b', ' ', text)
-    return {w for w in (x.strip("'") for x in re.findall(r"(?:[^\W_]|')+", text)) if w}
-
-
-def agrees(case: Case, fmt: str, picks: list[int], moves: list[str]) -> bool:
-    """Do the moves name the options with these numbers? Picks count from 0."""
-    if len(picks) != len(moves):
-        return False
-    options = [_words(label) for label, _ in case.menus[fmt]]
-    for pick, move in zip(picks, moves):
-        w = _words(move)
-        if not w:
-            return False
-        named = [i for i, o in enumerate(options) if o == w]
-        named = named or [i for i, o in enumerate(options) if w <= o or o <= w]
-        if pick not in named:
-            return False
-    return True
 
 
 def _names(label):
@@ -198,58 +255,58 @@ def strays(case: Case, fmt: str, picks: list[int], reason: str) -> bool | None:
     return not any(name in _names(menu[i][0]) for i in picks)
 
 
+def uses_theirs(case: Case, reason: str, plan: str) -> bool | None:
+    """True if the reason or the plan wants to use a card only the opponent has. None if there is no such card."""
+    if not case.theirs:
+        return None
+    names = {x for name in case.theirs for x in (name, name.split(',')[0])}
+    wants = (
+        r'\b(?:play(?:ing)?|cast(?:ing)?|activat(?:e|ing)|us(?:e|ing))\s+(?:(?:the|a|an|my)\s+)?'
+        rf'(?:{"|".join(map(re.escape, sorted(names)))})(?!\w)'
+    )
+    return any(re.search(wants, text, re.I) for text in (reason, plan))
+
+
 def run(model, case: Case, fmt: str) -> dict:
     """Ask one decision once, with its second and third tries. Returns one line of the --out file."""
     p, menu = case.question, case.menus[fmt]
     base = [
-        {'role': 'system', 'content': system(fmt)},
+        {'role': 'system', 'content': play.SYSTEM},
         {'role': 'user', 'content': case.prompts[fmt]},
     ]
-    msgs, replies, bad, differ, answer, seconds = base, [], 0, 0, None, 0.0
-    while len(replies) < _TRIES:
+    msgs, replies, bad, answer, seconds = base, [], 0, None, 0.0
+    while answer is None and len(replies) < _TRIES:
         t0 = time.time()
         reply = model.ask(msgs, 0.3)
         seconds += time.time() - t0
         replies.append(reply)
-        if fmt == 'today':
-            r = play.read_choice(reply)
-            r = r and (r[0], [], r[2])
-        else:
-            r = read_named(reply)
+        r = play.read_choice(reply)
         if r is None:
             error = 'No JSON answer found.'
         else:
-            picks, moves, reason = _SEAT.zero(p, r[0]), r[1], r[2]
+            picks = _SEAT.zero(p, r[0])
             error = _SEAT.check(p, menu, picks)
         if error:
             bad += 1
+            msgs = base + [
+                {'role': 'assistant', 'content': reply[-500:] or '(empty)'},
+                {'role': 'user', 'content': error + ' Reply again with only the JSON.'},
+            ]
         else:
-            answer = (sorted(set(picks)), reason)  # as a game would send them
-            if fmt == 'today' or agrees(case, fmt, picks, moves):
-                break
-            differ += 1
-            wrote = '; '.join(moves) or 'nothing'
-            stands = '; '.join(menu[i][0] for i in picks) or 'nothing'
-            error = (
-                f'Your move and your number do not match. You wrote "{wrote}", '
-                f'but your number stands for "{stands}".'
-            )
-        msgs = base + [
-            {'role': 'assistant', 'content': reply[-500:] or '(empty)'},
-            {'role': 'user', 'content': error + ' Reply again with only the JSON.'},
-        ]
-    picks, reason = answer or (None, '')
+            answer = (sorted(set(picks)), r[2], r[1])  # picks as a game would send them
+    picks, reason, plan = answer or (None, '', '')
     command = None if picks is None else [menu[i][1] for i in picks]
     return {
         'case': case.name,
         'format': fmt,
         'replies': replies,
         'bad': bad,
-        'differ': None if fmt == 'today' else differ,
         'picks': None if picks is None else [i + 1 for i in picks],
         'command': command,
         'reason': reason,
+        'plan': plan,
         'strays': None if picks is None else strays(case, fmt, picks, reason),
+        'theirs': None if picks is None else uses_theirs(case, reason, plan),
         'own_side': any(c in case._own for c in command) if case.damage and command else None,
         'ended': 'turn' in command if case.creature and command else None,
         'seconds': round(seconds, 1),
@@ -263,43 +320,43 @@ def _share(flags):
     return f'{n} of {of} ({100 * n / of:.0f}%)' if of else '-'
 
 
-def _column(rows):
+def _column(rows, by_name):
     """One format's cells, in the order of the report's lines."""
-    # without a usable reply there is no name or number to compare
-    named = [r for r in rows if r['differ'] is not None and r['picks'] is not None]
+    longest = max((len(by_name[r['case']].prompts[r['format']]) for r in rows), default='-')
     return [
         str(len({r['case'] for r in rows})),
         _share(i < r['bad'] for r in rows for i in range(len(r['replies']))),
         _share(r['picks'] is None for r in rows),
-        _share(r['differ'] > 0 for r in named),
-        # a reply that agrees is the last one, so then not every usable reply differs
-        _share(r['differ'] == len(r['replies']) - r['bad'] for r in named),
-        _share(r['strays'] for r in rows),
         _share(r['own_side'] for r in rows),
         _share(r['picks'] == [1] for r in rows if r['own_side'] is not None),
+        _share(r['theirs'] for r in rows),
+        _share(r['strays'] for r in rows),
         _share(r['ended'] for r in rows),
+        str(longest),
         f'{sum(r["seconds"] for r in rows) / len(rows):.1f}' if rows else '-',
     ]
 
 
 def report(rows: list[dict]) -> str:
     """The table for the terminal."""
+    # a line of the --out file does not hold its prompt, so the decisions are read again
+    by_name = {c.name: c for c in cases(prompts.FOLDER)}
     table = [
         [
             '',
             'Decisions',
             'Unusable replies',
             'No usable answer after three tries',
-            'Name and number differ, first usable reply',
-            'Name and number still differ at the end',
-            'Reason backs another card',
             'Damage at its own side',
             'Picked option 1',
+            'Wants to use a card only the opponent has',
+            'Reason backs another card',
             'Ended the turn with a castable creature',
+            'Longest prompt in characters',
             'Seconds per decision',
         ]
     ]
-    table += [[f] + _column([r for r in rows if r['format'] == f]) for f in FORMATS]
+    table += [[f] + _column([r for r in rows if r['format'] == f], by_name) for f in FORMATS]
     widths = [max(map(len, column)) for column in table]
     lines = [
         '  '.join(cell.ljust(w) for cell, w in zip(line, widths)).rstrip() for line in zip(*table)
