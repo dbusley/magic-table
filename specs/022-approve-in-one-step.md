@@ -68,7 +68,7 @@ The command line, the `Makefile` and `approve(root: str, spec: str) -> int` stay
 
 > 6. Run `make verify`, commit, and show the owner the open questions with their suggestions. If the owner decides one differently, change the whole text to fit and remove the question. Only the owner approves.
 
-**`specs/README.md`**: the list of specs under "Specs" goes away, with the sentence above it. The paragraph below it stays. Step 2 of the loop becomes:
+**`specs/README.md`**: the list of specs under "Specs" is gone, with the sentence above it. That was done on the branch of this draft, because every draft added a row at the end and the next branch then conflicted. The folder shows the same names. Do not bring it back. Step 2 of the loop becomes:
 
 > 2. **Approve or drop.** The owner reads the draft and runs `make approve SPEC=NNN`. It takes the spec from `main`, or merges the `docs/` branch on GitHub that has it. If there are open questions, it asks once whether to accept their suggestions. To decide one differently, the owner has the draft changed first. For a spec that is on `main` and will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
 
@@ -84,14 +84,14 @@ In the same file, the frontmatter table says:
 
 Everything in spec 015 still holds for `approve`, unless this section says otherwise. All work happens in the temporary worktree, so the local `main` moves only after the push.
 
-1. **Pull.** Fetch `main` and the `docs/` branches from GitHub, and forget the ones that were deleted there. Start the temporary worktree from GitHub's `main`. The local `main` may be behind: it catches up in step 8. If it has commits that GitHub does not, refuse as today. The folder can be on any branch and have unfinished work, as today.
+1. **Pull.** Fetch `main` and the `docs/` branches from GitHub, and forget the ones that were deleted there. Start the temporary worktree from GitHub's `main`. The local `main` may be behind: it catches up in step 8. If it has commits that GitHub does not, refuse as today. The folder does not have to be clean: it can be on any branch and have unfinished work, as today. Only files that the merge would change must be clean, as described below.
 2. **Find the spec.** If it is on `main`, use that. Otherwise look for it on the fetched `docs/` branches. Refuse if none has it, or if more than one does, and name those branches. A branch that is only on this computer does not count, and the refusal says to push it.
 3. **Merge that branch**, always with a merge commit, and print the branch and the files that the merge changes. Refuse if:
    - there is a conflict. Name the files, and say to merge `main` into the branch and push it;
    - two specs now have the same number;
    - a spec other than the named one is new and not a draft, or has another status than on `main`. Other drafts on the branch come along and stay drafts.
 4. **Check** that the spec is a draft and that everything in `depends_on` is `approved` or `implemented`, both on the merged text. A dependency that is a draft, dropped, superseded or missing stops it.
-5. **Settle the questions.** If the section says `None`, go on without asking. Otherwise refuse if there is text before the first question, or if a question has no suggestion, and name that question. Refuse if standard input or output is not a terminal. Then print the questions and ask once. On yes, the section becomes `None`. On no, stop with `approve: you said no. Nothing was changed`.
+5. **Settle the questions.** If the section says `None`, go on without asking, also without a terminal: there is nothing to answer, and rule 11 already forbids agents to run the command. Otherwise refuse if there is text before the first question, or if a question has no suggestion, and name that question. Refuse if standard input or output is not a terminal. Then print the questions and ask once. On yes, the section becomes `None`. On no, stop with `approve: you said no. Nothing was changed`.
 6. **Verify and commit**, as today: one commit, `Approve spec NNN`, that changes only the spec file. It holds the new status and the settled section. The questions stay readable in the history.
 7. **Check again and push**, as today. GitHub's `main` must still be where step 1 found it, and the local `main` must not have moved. The merge and the approval arrive in one push, so never one without the other.
 8. **Move the local `main`** to the pushed commit, as today.
@@ -163,6 +163,4 @@ Tried on 2026-12-25: merging `docs/spec-019` into `main` conflicts in the list o
 
 ## 7. Open questions
 
-1. **May the list of specs in `specs/README.md` go?** Every draft adds a row at the end of it, so after one draft is approved, the next branch conflicts, and `make approve` stops. The list has only names, which the folder shows too. Branches that already added a row still conflict once. Suggestion: yes, remove it.
-2. **Does "a clean main" mean that your folder must be clean too?** Spec 015 promises that `make approve` works from any branch with unfinished work. Suggestion: no, keep that promise. The work starts from a fresh copy of GitHub's `main`, and only files that the merge would change must be clean.
-3. **Should it also stop without a terminal when there are no questions?** Then no script or agent could approve anything by accident, but you could not run it from a script either. Suggestion: no. There is nothing to answer, and rule 11 already forbids agents to run it.
+None
