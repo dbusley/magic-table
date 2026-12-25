@@ -1,0 +1,202 @@
+---
+id: "027-count-the-attack-right"
+title: "Count the sure attack right"
+version: 1
+status: draft
+depends_on:
+  - "013-clearer-questions-in-games"
+  - "016-java-tests"
+produces: []
+touches:
+  - "src/main/java/com/dnabusleyllc/magictable/ClaudeController.java"
+  - "src/forge-changes.patch"
+  - "runtime.zip"
+  - "src/test/java/com/dnabusleyllc/magictable/Board.java"
+  - "src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java"
+  - "README.md"
+  - "docs/ARCHITECTURE.md"
+  - "specs/000-baseline.md"
+  - "specs/README.md"
+---
+
+# Spec 027: Count the sure attack right
+
+## 1. Purpose
+
+With help on, the table works out what an attack is sure to do, and the pilot takes a win that follows from it without asking the model. That sum is wrong in three ways. This spec fixes them together, so that `runtime.zip` is rebuilt once. It serves `INTENT.md`: the engine does the arithmetic, so the arithmetic has to be right.
+
+| | What is wrong today | In the saved games of the red deck |
+| --- | --- | --- |
+| **Fanatical Firebrand** | It counts twice: 1 damage for its sacrifice, and 1 more as an attacker. So the table announces wins that are not there. | 2 false wins. The pilot sacrificed it, and the opponent was left with 1 life. It won both games later. |
+| **Hired Claw** | The damage of its attack trigger is not counted, so wins are missed. | 9 turns with a missed win in 8 games, 3 of them lost |
+| **Menace** | One creature is thought to block an attacker with menace, so wins are missed. This is backlog item 30. | None. No card with menace came up. |
+
+**How it was counted.** On 2026-12-25 a throwaway script read the 426 finished games in which Gemma 3 4B played the red deck: 238 with help and 188 plain. Of the 9 turns, 6 were in 5 games with help, 2 of them lost. The other 3 were in 3 plain games, 1 of them lost, where this help would be off. A turn counts as missed if the game did not end in it. The script used the rules of section 4. Its sure attack, without the trigger, was the same as the table's in all 2,320 decisions in the pilot's own first main phase, with an empty stack, where the table printed one. In all 275 attacks with Hired Claw in those games, the trigger went off.
+
+The false wins are in `games/20261224-220039-17-59710`, turn 14, and `games/20261225-054719-1-60519`, turn 18.
+
+**This will not show in a win rate.** With help, it would have changed a turn in 7 of the 238 games: 5 with Hired Claw and 2 with the Firebrand. Nobody may claim that it wins games.
+
+## 2. Non-goals
+
+- Any other trigger, prowess, or cards that add damage, such as Tomik, Izzet Sparkmage. Without them a win can be missed, but not invented.
+- Wins that need more than one spell or ability (spec 026).
+- Blockers with lifelink and other visible cards that make a sure win wrong. That is backlog item 31, which comes with spec 026.
+- Changing `play.py`, a prompt's layout or a menu.
+- Changing what `facts` says about blocking on the opponent's turn. It already knows menace there.
+- A benchmark.
+
+## 3. Interfaces
+
+### `ClaudeController.java`
+
+    /** As sureAttack(Player), when this spell or ability is used first. */
+    int sureAttack(Player o, SpellAbility first)
+
+    /** The damage of the attackers that the best blocks can stop. */
+    static int stopped(List<Card> at, List<Card> bl, Player o)
+
+    /** One Hired Claw or a card like it for each attack trigger that is sure to hit o if these attack. */
+    List<Card> sureTriggers(List<Card> at, Player o)
+
+`sureAttack(Player)` stays. `facts` and both forms of `sureAttack` use `stopped` and `sureTriggers`, so there is one way to count.
+
+### What the table prints
+
+The lines `LETHAL`, `WINCAST` and `BURN` keep their form. Two `FACT` lines can look different:
+
+    FACT Attacking with everything deals 2 if nothing blocks, and at least 1 even against their best blocks. They have 9 life. That counts 1 damage from attack triggers (Hired Claw).
+    FACT Boggart Brute 3/2 id7 attacking: only 2 or more of these together can block it: Grizzly Bears 2/2, Hill Giant 3/3
+
+- The last sentence of the first line is there only if a trigger is counted. Both numbers include it. With two of them it ends in `2 damage from attack triggers (Hired Claw, Hired Claw).`
+- The second form is only for an attacker that needs more than one blocker. The number is how many it needs. It lists every creature that may block it, in the order of today's line. If there are fewer of them than it needs, the line ends in `nothing they have can block it`, as today.
+
+### `Board.java`
+
+    /** Picks this action while the pilot has priority, and returns the BURN line of its target question. */
+    String burnLine(String action)
+
+`Board` may also get small setters for a tapped creature. It stays a helper without tests.
+
+## 4. Behavior
+
+### Fanatical Firebrand
+
+When a spell or ability is counted together with the attack, its own card does not attack if the cost taps or sacrifices that card. This goes for the `WINCAST` sum and for the second number of the `BURN` line. Such a card also gives no attack trigger.
+
+- It goes for every card with such a cost, not only for Fanatical Firebrand.
+- A win from the attack alone still counts it as an attacker.
+- With another spell, such as Lightning Bolt, it still attacks and counts.
+
+### Hired Claw
+
+The damage of a trigger is added to the attack, and blockers cannot stop it. **A trigger that could fail is never counted.** It counts only if all of this holds:
+
+1. Its card is on the battlefield under the pilot's control. It may be tapped or just have arrived: any attacking Lizard sets the trigger off.
+2. It goes off when attackers are declared (`AttackersDeclared`). Its only condition is which creatures attack (`ValidAttackers`), and at least one creature in the counted attack fits.
+3. All it does is deal a fixed number of damage to a target opponent (`DealDamage`, `ValidTgts$ Opponent`), and it can target this opponent now. So it does not count if the opponent has hexproof.
+4. Apart from `TriggerZones$ Battlefield`, `Execute$` and the description, it has no other parameter: nothing optional, no further condition, no limit for each turn and no second effect. A parameter that the code does not know means that it does not count.
+
+Three more rules:
+
+- **An attacker that might be tapped for mana first does not set off a trigger.** When a spell or ability that costs mana is used before the attack, a creature with a mana ability does not set off the trigger in the sum. The engine chooses how to pay, and it could tap an animated Soulstone Sanctuary, which is a Lizard too.
+- **No trigger counts together with a spell or ability that could use up another creature.** That is one with convoke, or with a cost that has any part other than mana, `{T}`, loyalty or sacrificing itself. It could take the only Lizard.
+- It counts only while attackers can still be declared. Once they are, the trigger has gone off or it never will.
+
+Each trigger counts for itself, so two Hired Claws give 2 damage. When the table says `LETHAL`, the pilot attacks with everything that was counted, so the trigger goes off. With one opponent there is one target, and the engine does not ask.
+
+The opponent can still remove the only Lizard before the attack. That is a trick, and the line already says "unless they have a trick".
+
+### Menace
+
+An attacker needs as many blockers as the engine says (`getMinNumBlockersForAttacker`), so 2 with menace. `stopped` finds the blocks that stop the most damage:
+
+- Each creature blocks one attacker, as today.
+- An attacker is stopped only if as many creatures as it needs block it, and each of them can.
+- The answer has to be the best one. Taking the biggest attacker first is not enough: two creatures may stop more by blocking two small attackers than one big one with menace.
+- If more than 8 attackers need more than one blocker, the others are counted as if one were enough. That can only make the sure attack smaller.
+
+If no attacker needs more than one blocker, every answer is the same as today.
+
+### When something goes wrong
+
+If the sum fails, `facts` prints `FACT-ERROR`, as today. The pilot then has no sure win and gets its usual menu.
+
+### Plain games and saved prompts
+
+Plain games never ask for `facts`, so nothing changes for them. In their transcripts the second number of a `BURN` line can be different. They do not read it.
+
+**No saved prompt changes.** They are replayed from what the table printed then. If one changes, that is a bug.
+
+### Order of work
+
+- The tests of AC-1 to AC-8 are written first, in a commit of their own, and the pull request shows how those that have to fail do fail on today's code. The code changes come after that. Section 5 says what today's code gives.
+- `runtime.zip` is rebuilt **once**, with `make runtime`, in the last commit that changes Java. It is about 30 MB, and each rebuild adds that to the repository. If a review changes the Java again, tell the owner before rebuilding.
+- This spec changes how the pilot plays with help. It waits for 013 because the benchmark of 013 must run first.
+
+### Other files
+
+- `README.md` and `specs/000-baseline.md` say that the guaranteed win counts Hired Claw's attack trigger. The baseline's AC-14 also names the new tests, and its version goes up by one.
+- `docs/ARCHITECTURE.md`: debt 2 no longer names menace when you attack, or the `BURN` line.
+- `specs/README.md`: backlog item 30 is done.
+
+## 5. Acceptance criteria
+
+"You" is the seat that asks for `facts`. It is your first main phase, your creatures can attack unless a criterion says otherwise, and the opponent has only what is named. "Today" is what the code gives before this spec.
+
+**Fanatical Firebrand**
+
+- **AC-1** Fanatical Firebrand and Hill Giant at 5 life: no `WINCAST`. Today there is one, with "at least 4". At 4 life `facts` prints `LETHAL` with both ids, as today.
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::sacrificedCreatureDoesNotAttack
+- **AC-2** On the same board at 5 life, using the Firebrand's ability gives `BURN 1 3 5`. Today it is `BURN 1 4 5`.
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::burnLineLeavesOutTheSacrifice
+
+**Hired Claw**
+
+- **AC-3** Hired Claw 1/2 against Grizzly Bears: 2 if nothing blocks and at least 1, with the sentence about the trigger. At 1 life there is `LETHAL`. Today it is 1 and at least 0, without `LETHAL`. A tapped Hired Claw next to an attacking one, against no creatures, gives at least 3. Today it is 1.
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::attackTriggerCounts
+- **AC-4** Hired Claw, a Mountain and Lightning Bolt in hand against Grizzly Bears: `WINCAST` at 4 life, and none at 5. Today there is none at 4.
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::burnPlusTriggerWins
+- **AC-5** The trigger is not counted on the first three boards, nor together with the spell or ability on the last two. Each has Grizzly Bears on the opponent's side, and `facts` says at least 0 for the first three:
+  - Hired Claw, and the opponent has Leyline of Sanctity.
+  - A tapped Hired Claw and Goblin Piker, which is not a Lizard.
+  - Raging Regisaur, whose trigger can have any target.
+  - A tapped Hired Claw, Maskwood Nexus, Iron Myr, a Mountain and Lightning Bolt in hand, at 4 life: no `WINCAST`, because the Myr could be tapped to pay.
+  - Hired Claw and Goblin Bombardment, at 2 life: no `WINCAST`, because Hired Claw could be the creature that is sacrificed.
+
+  On the last two, the attack alone does count the trigger: at least 1. That part fails today, and the rest passes today and must still pass.
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::triggerThatCouldFailIsNotCounted
+
+**Menace**
+
+- **AC-6** Boggart Brute 3/2 against one Grizzly Bears: at least 3, nothing can block it, and at 3 life there is `LETHAL`. Today it is at least 0.
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::oneCreatureCannotBlockMenace
+- **AC-7** Boggart Brute against Grizzly Bears and Hill Giant: at least 0, and the line about the Brute is the second one in section 3. Today that line gives a result for each blocker alone.
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::twoCreaturesCanBlockMenace
+- **AC-8** Boggart Brute and two Grizzly Bears against two Grizzly Bears: 7 if nothing blocks, and at least 3. Today it is at least 2, and blocking the biggest attacker first would give 4.
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::bestBlocksWithMenace
+
+**The rest**
+
+- **AC-9** The boards of spec 016 give the same answers, and their tests are not changed.
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::oneBlockerStopsTheBiggestAttacker
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::flyerWinsPastGroundBlocker
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::burnPlusAttackWins
+- **AC-10** The saved prompts match, and no file in `tests/prompts/` is changed.
+  Check: tests/test_prompts.py::Prompts.test_saved_prompts
+- **AC-11** The published patch holds the same controller as the source.
+  Check: tests/test_safety.py::Sources.test_patch_holds_the_same_controller
+- **AC-12** The shipped archive has the new code, and it was rebuilt once.
+  Check: manual: clone the branch into a new folder, so that `runtime/` is unpacked from the new `runtime.zip`. Play red against red there with a local model and help until a `seat1.txt` has `from attack triggers (Hired Claw`. That should take a few games. `git log --oneline origin/main..HEAD -- runtime.zip` shows one commit.
+
+## 6. Context files
+
+- `ClaudeController.java`: `burn`, `sureAttack`, `augment` and `facts`, and `askTargets`, which prints `BURN`.
+- `play.py`: `study`, `guard` and `automatic` in `Seat`, which read these lines. They do not change.
+- `CombatMathTest.java` and `Board.java`: how a board is set up, and `factsWithSpells` for spells in hand.
+- `specs/016-java-tests.md`: where the tests find the engine.
+- `hired_claw.txt` and `fanatical_firebrand.txt` under `res/cardsfolder/` in the unpacked engine: how Forge writes a trigger and a cost.
+
+## 7. Open questions
+
+1. **Attackers that are used up by the burn in other ways.** If the engine taps an attacking Soulstone Sanctuary to pay for a burn spell, or a cost sacrifices or taps another creature, convoke included, that attacker is still counted, as today. That is the Firebrand mistake in another form, and it can announce a false win. This draft only keeps it away from Hired Claw's trigger. Suggestion: fix it here too, because it is the same sum and needs no second rebuild. A creature that can make mana would not count as an attacker when the spell costs mana, and if a cost can tap or sacrifice other creatures, convoke included, the attack would not count at all. The price is that some real wins with an animated Sanctuary are no longer seen before the burn is cast.
