@@ -79,7 +79,7 @@ It fits principle 3 of `INTENT.md`, which allows short advice on how to play. So
 
 `kind` is `None` when `sure` is below `LIKELY`. An answer is **likely** from `LIKELY` and **sure** from `SURE`.
 
-**`decks/kinds.json`**, one entry for each deck in the library. The file is the owner's to edit.
+**`decks/kinds.json`**, one entry for each deck in the library. The file is the owner's to edit. The owner has settled these kinds. `reanimator` is null, "none of the three", because it fits none of them well. It also tests whether the function stays unsure about a deck it has no word for.
 
     {"auras": "aggro", "azorius": "control", "control": "control", "control_lantern": "control",
      "dimir": "midrange", "reanimator": null, "red": "aggro"}
@@ -227,7 +227,7 @@ For a deck of kind `None`, "not sure yet" is right on every turn, and any kind i
 
 ### The pass marks
 
-They are set here, before anything is measured. They hold for each deck with at least 20 saved games: `red`, `control_lantern` and `dimir`. All three must pass.
+They are set here, before anything is measured, and the owner has agreed to them. They can change until the first measurement and not after it. They hold for each deck with at least 20 saved games: `red`, `control_lantern` and `dimir`. All three must pass.
 
 | | `read`, full library | `read`, deck left out | `by_cards` |
 | --- | --- | --- | --- |
@@ -312,6 +312,4 @@ Tests are in `tests/test_reading.py`. They need no `games/` folder.
 
 ## 7. Open questions
 
-1. **Are these the right kinds?** `red` and `auras` aggro, `dimir` midrange, `azorius`, `control` and `control_lantern` control. The deck lists do not say, and every number depends on it. *Suggestion: yes.*
-2. **What is `reanimator`?** It fits none of the three well. *Suggestion: null, "none of the three". It then also tests whether the function stays unsure about a deck it has no word for. The other choice is midrange.*
-3. **Are the pass marks right?** The strictest is 5% of games with a sure and wrong answer. For `dimir` that is 3 games of 70. *Suggestion: keep them. They can change until the first measurement and not after it.*
+None
