@@ -33,6 +33,7 @@ flowchart LR
 | `src/forge-changes.patch` | Every change to Forge, including the controller, against one pinned commit. |
 | `tools/build_runtime.py` | Rebuilds `runtime.zip` from Forge's source. |
 | `tools/prompts.py` | Replays the transcripts in `tests/prompts/` through `Seat` and compares every menu and prompt with a committed file (spec 008). |
+| `tools/formats.py` | Asks a local model some of those saved decisions in several answer formats and counts the replies that contradict themselves. Plays no game (spec 009). |
 | `build.gradle.kts` | Compiles our Java, gets the jars from Maven Central and fetches Forge's source. Only for people who change the Java (ADR 0004). |
 
 ## One game
