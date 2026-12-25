@@ -58,6 +58,7 @@ Each spec's status is in its frontmatter.
 | [007-readable-viewer](007-readable-viewer.md) |
 | [008-saved-prompts](008-saved-prompts.md) |
 | [009-name-the-pick](009-name-the-pick.md) |
+| [010-pull-request-checks](010-pull-request-checks.md) |
 
 005 is built. Build 008 next, from `main`, so its first saved files show the new prompts and the diff for 006 shows what it changed. Measure 005 before building 006, so each gets its own before and after.
 
