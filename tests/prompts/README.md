@@ -18,6 +18,8 @@ Only write them again for a change whose approved spec changes prompts, menus or
 
 Every `.txt` file is a transcript, except `system.txt` and names that end in `.plain.txt` or `.help.txt`. `made-by-hand.txt` was written by hand, with invented cards, for the kinds of question no saved game has. The others are copies of real games.
 
+`advice.json` is not a transcript, and `tools/prompts.py` does not read it. It holds 50 single decisions with help, taken from 41 games of the evening of 2026-12-24, with only what their prompts are made from. Spec 018 has its format and what it is for.
+
 A transcript holds only what one seat was shown. It may not hold paths, web addresses or keys.
 
 ## Replay rules
