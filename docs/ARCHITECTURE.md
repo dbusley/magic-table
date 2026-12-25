@@ -47,22 +47,22 @@ flowchart LR
 4. `Seat` reads it, narrows it, asks its model, and sends back a command.
 5. At the end `Duel` writes its files, `play.py` writes the decisions and summary, and the recorder writes the replay.
 
-If a model server stops answering, a seat gets stuck, or someone presses Stop, the game is recorded as `void`. It is never finished by a stand-in.
+If a model server stops answering, a seat gets stuck, someone presses Stop, or the game runs over its time limit (`--minutes`), the game is recorded as `void`. It is never finished by a stand-in.
 
 ## How a seat decides
 
 ```
-parse -> study -> menu -> guard -> automatic? -> prompt -> model (votes) -> check -> send
+parse -> study -> menu -> guard -> fresh -> automatic? -> prompt -> model (votes) -> check -> send
 ```
 
 - **parse** splits the printout into events, board and question.
 - **study** asks the table for `facts`: combat arithmetic from public information, a guaranteed attack (`LETHAL`), and a spell that wins with that attack (`WINCAST`).
 - **menu** turns the question into numbered choices. The model never writes a command.
-- **guard** removes choices that are nearly always wrong. `--plain` skips both `study` and `guard`, and only those. The menu still drops duplicate actions and X values that cannot be paid for, an action tried three times in a turn is taken off, Cavern of Souls is tapped, and forced choices are answered.
+- **guard** removes choices that are nearly always wrong. `--plain` skips both `study` and `guard`, and only those. The menu still drops duplicate actions and X values that cannot be paid for, an action tried three times in a turn is taken off, `fresh` takes off an answer a model has given three times to the same question while the board and game log stood still, Cavern of Souls is tapped, and forced choices are answered.
 - `--compare` plays each round plain, then with help. Both use `--votes` votes (default 1), so help is the only difference.
 - **prompt** calls the players "you" and "opponent" (`Seat.you`). Only the text sent to the model changes. The state, menu labels, commands and files keep the table's words, so `menu`, `guard`, `x_for` and `cavern` read those.
 - **automatic** answers when one choice is left, or the win is certain.
-- **check** rejects impossible picks. The model gets two extra tries, then `fallback` makes a safe legal move, and the summary counts it.
+- **check** rejects impossible picks, including a discard of N cards or 1 of a type that the table would refuse. The model gets two extra tries, then `fallback` makes a safe legal move, and the summary counts it.
 
 ## The table protocol
 
