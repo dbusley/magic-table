@@ -178,7 +178,12 @@ class Formats(unittest.TestCase):
         for label, _ in once:
             self.assertEqual(formats.spell(s, p, label), label)
         # nothing changes where the amount may be divided, or nothing is harmed
-        for other in ({**p, 'hi': 2}, {**p, 'harm': False}, {**p, 'burn': None}):
+        for other in (
+            {**p, 'hi': 2},
+            {**p, 'lo': 0, 'hi': 1},
+            {**p, 'harm': False},
+            {**p, 'burn': None},
+        ):
             self.assertEqual(formats.order(s, other, raw), raw)
             spelled = [formats.spell(s, other, label) for label, _ in raw]
             self.assertEqual(spelled, [label for label, _ in raw])
@@ -203,6 +208,7 @@ class Formats(unittest.TestCase):
         card = 'Burst Lightning | {R} | Instant | text'
         self.assertIsNotNone(formats.ask_who(seat([card]), p))
         self.assertIsNone(formats.ask_who(seat([card]), {**p, 'hi': 2}))
+        self.assertIsNone(formats.ask_who(seat([card]), {**p, 'lo': 0, 'hi': 1}))
         s = seat()
         s.cards['Burst Lightning'] = ''
         self.assertIsNone(formats.ask_who(s, p))
@@ -211,6 +217,35 @@ class Formats(unittest.TestCase):
             formats.ask_who(sorcery, p),
             'You already cast Burst Lightning. Who takes the 2 damage?',
         )
+        # only the type line says what is a spell, not the card's text
+        text = 'Instant and Sorcery spells you cast cost {1} less.'
+        creature = seat([f'Burst Lightning | {{R}} | Creature - Goblin | 1/1 | {text}'])
+        self.assertEqual(
+            formats.ask_who(creature, p),
+            'You already used Burst Lightning. Who takes the 2 damage?',
+        )
+
+    def test_amount(self):
+        # the engine's BURN line says how much, not the card's text, which says 2 here
+        p = self.by['red-lantern 21'].question
+        self.assertIn('deals 2 damage', p['q'])
+        s = seat(['Burst Lightning | {R} | Instant | text'])
+        for amount in (4, 12):
+            q = {**p, 'burn': [amount, 0, 20]}
+            full = [(formats.spell(s, q, label), cmd) for label, cmd in (('Ada', '#0'), ('Ben', '#1'))]
+            self.assertEqual(
+                full,
+                [
+                    (f'deal {amount} damage to yourself', '#0'),
+                    (f'deal {amount} damage to your opponent', '#1'),
+                ],
+            )
+            self.assertEqual(formats.order(s, q, full), full[::-1])
+            self.assertEqual(formats.spell(s, q, full[0][0]), full[0][0])
+            self.assertEqual(
+                formats.ask_who(s, q),
+                f'You already cast Burst Lightning. Who takes the {amount} damage?',
+            )
 
     def test_owners(self):
         both = 0
@@ -286,6 +321,31 @@ class Formats(unittest.TestCase):
         lists = listed(formats.rules(s, shown))
         self.assertEqual(names(lists[THEIRS]), shown)
         self.assertEqual(names(lists[MINE]), {'Test Held', 'Test Mine', 'Test Told'})
+
+    def test_shown_earlier(self):
+        # the Ogre is on their side at decision 1, which is not sampled, and gone at decision 2
+        def board(step, theirs):
+            return (
+                f'== Turn 2 (MINE) {step} | me 20 life, lib 50 | them 20 life, hand 7 | pool 0\n'
+                f'  THEIRS {{}}{theirs}\n  MINE {{}}\n  MY GY {{}}\n  THEIR GY {{}}\n'
+                '  MY HAND: Test Bear, \n    #0 cast Test Bear {{1}{G}}  id2\n'
+            )
+
+        folder = self.folder()
+        with open(os.path.join(folder, 'gone.txt'), 'w', encoding='utf-8') as f:
+            f.write(
+                board('MAIN1', ' | Test Ogre 3/3 [theirs] id5')
+                + '  > deck\n4 Test Bear | {1}{G} | Creature - Bear | 2/2 | text\n'
+                + '  > next\n  | Zone Change: Test Ogre (5) was put into Exile from Battlefield.\n'
+                + board('MAIN2', '')
+                + '  > card Test Ogre\nTest Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace\n'
+                + '  > turn\nTHE GAME IS OVER\n'
+            )
+        with mock.patch.object(formats, 'SAMPLE', {'gone': (2,)}):
+            (c,) = formats.cases(folder)
+        self.assertNotIn('Test Ogre 3/3', c.prompts['today'])
+        self.assertEqual(names(listed(c.prompts['owners']).get(THEIRS, [])), {'Test Ogre'})
+        self.assertEqual(c.theirs, {'Test Ogre'})
 
     def test_all(self):
         self.assertEqual(sum(c.prompts['owners'] != c.prompts['today'] for c in self.cases), 45)
@@ -470,6 +530,18 @@ class Formats(unittest.TestCase):
                 'all and owners differ only in the damage decisions. Any other gap between them is chance.',
             ],
         )
+
+    def test_seconds(self):
+        c = self.by['red-mirror 15']
+        # the clock at the start and end of each call: tries of 1 and 2 seconds, then one of 5
+        clock = mock.Mock(time=mock.Mock(side_effect=[0, 1, 10, 12, 20, 25]))
+        with mock.patch.object(formats, 'time', clock):
+            rows = [
+                formats.run(Stand('?', answer([1])), c, 'today'),
+                formats.run(Stand(answer([1])), c, 'today'),
+            ]
+        self.assertEqual([r['seconds'] for r in rows], [3.0, 5.0])
+        self.assertRegex(formats.report(rows), r'Seconds per decision +4\.0 ')
 
     def test_order(self):
         out = os.path.join(self.folder(), 'out.jsonl')
