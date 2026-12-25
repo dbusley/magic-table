@@ -1,6 +1,6 @@
-"""The answer formats of spec 009, with a stand-in for the model."""
+"""The question formats of spec 012, with a stand-in for the model."""
 
-import contextlib, io, json, os, re, shutil, sys, tempfile, unittest
+import contextlib, dataclasses, io, json, os, re, shutil, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -27,17 +27,58 @@ class Stand:
 
 
 class Follows(Stand):
-    """Always gives the same number, and the text that goes with it."""
+    """Always answers 1."""
 
     def ask(self, messages, temp=0.3):
         super().ask(messages, temp)
-        label = re.findall(r'(?m)^1\. (.*)$', messages[1]['content'])[-1]
-        return json.dumps({'reason': 'r', 'move': [label], 'choice': [1], 'plan': ''})
+        return answer([1])
 
 
-def answer(choice, move=None, reason='r'):
-    d = {'reason': reason, 'choice': choice, 'plan': 'p'}
-    return json.dumps(d if move is None else {**d, 'move': move})
+def answer(choice, reason='r', plan='p'):
+    return json.dumps({'reason': reason, 'choice': choice, 'plan': plan})
+
+
+def listed(prompt):
+    """The rules lines of a prompt, by the heading they stand under."""
+    lists = {}
+    for part in prompt.split('\n\n'):
+        if part.startswith('Rules text'):
+            heading, *lines = part.split('\n')
+            lists[heading] = lines
+    return lists
+
+
+def names(lines):
+    return {line.split(' | ')[0] for line in lines}
+
+
+def outside_rules(prompt):
+    return [part for part in prompt.split('\n\n') if not part.startswith('Rules text')]
+
+
+MINE = 'Rules text of your cards (name | cost | type | power/toughness | text):'
+THEIRS = 'Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):'
+
+
+class Seen(prompts.Replay):
+    """What the transcript had shown when each decision came."""
+
+    def __init__(self, text):
+        super().__init__(text, False)
+        self.shown = {}
+
+    def decide(self, p, m):
+        upto = self.game.first + ''.join(t for _, t in self.game.moves[: self.moved])
+        self.shown[len(self.parts) + 1] = upto.split('\n')
+        return super().decide(p, m)
+
+
+def seat(cards=(), deck=(), state='', events=()):
+    """A seat of Ada's with these cards looked up, so it needs no table."""
+    s = play.Seat(0, '', 'Ada', object(), False, False)
+    s.cards = {c.split(' | ')[0]: c for c in cards}
+    s.deck, s.decktext, s.state, s.events = list(deck), '', state, list(events)
+    return s
 
 
 class Formats(unittest.TestCase):
@@ -72,6 +113,12 @@ class Formats(unittest.TestCase):
         self.assertEqual(len(want), 45)
         self.assertEqual(sum(c.damage for c in self.cases), DAMAGE)
         self.assertEqual(sum(c.creature for c in self.cases), 20)
+        for c in self.cases:
+            want_formats = {'today', 'owners', 'all'}
+            if c.damage:
+                want_formats |= {'targets', 'question'}
+            self.assertEqual(set(c.menus), want_formats, c.name)
+            self.assertEqual(set(c.prompts), want_formats, c.name)
         text = prompts.read(os.path.join(prompts.FOLDER, 'red-long.plain.txt'))
         automatic = int(re.search(r'=== (\d+)\nmenu:\n(?:\d.*\n)+asked: no', text)[1])
         for number in (automatic, 17000):
@@ -82,7 +129,6 @@ class Formats(unittest.TestCase):
                     formats.cases(prompts.FOLDER)
 
     def test_today_is_todays_prompt(self):
-        self.assertEqual(formats.system('today'), play.SYSTEM)
         for c in self.cases:
             name, number = c.name.split()
             text = prompts.read(os.path.join(prompts.FOLDER, name + '.plain.txt'))
@@ -90,17 +136,6 @@ class Formats(unittest.TestCase):
             saved = part.split('\nprompt:\n', 1)[1]
             saved = re.sub(r'(?m)^Your plan from last time: plan \d+\n\n', '', saved)
             self.assertEqual(c.prompts['today'], saved, c.name)
-
-    def test_named(self):
-        marker = 'Reply with only this JSON:'
-        today, named = formats.system('today'), formats.system('named')
-        self.assertEqual(named.split(marker)[0], today.split(marker)[0])
-        self.assertIn('"move": ["the text of your choice"], "choice": [number]', named)
-        for fmt in ('targets', 'words'):
-            self.assertEqual(formats.system(fmt), named)
-        for c in self.cases:
-            self.assertEqual(c.prompts['named'], c.prompts['today'])
-            self.assertEqual(c.menus['named'], c.menus['today'])
 
     def test_targets(self):
         want = [
@@ -122,150 +157,292 @@ class Formats(unittest.TestCase):
         c = self.by['red-lantern 43']
         self.assertEqual(c.menus['targets'], want)
         shown = '\n'.join(f'{i}. {label}' for i, (label, _) in enumerate(want, 1))
-        self.assertTrue(c.prompts['targets'].endswith('Choose exactly 1.\n' + shown))
+        before, mark, _ = c.prompts['today'].partition('Choose exactly 1.\n')
+        self.assertEqual(c.prompts['targets'], before + mark + shown)
         # Plasma Bolt has two amounts, and the engine says which one counts
         self.assertIn('deal 2 damage to yourself', self.labels('red-mirror 22', 'targets'))
-        for c in self.cases:
-            if c.damage:
-                self.assertEqual(sorted(c.menus['words']), sorted(c.menus['targets']))
-                self.assertEqual(
-                    [cmd for _, cmd in c.menus['words']], [cmd for _, cmd in c.menus['today']]
-                )
-                self.assertEqual(c.menus['words'][0][0][-8:], 'yourself')
-            else:
-                self.assertEqual(c.prompts['targets'], c.prompts['named'])
-                self.assertEqual(c.menus['targets'], c.menus['named'])
-                self.assertNotIn('words', c.menus)
-                self.assertNotIn('words', c.prompts)
 
-    def test_read_named(self):
-        read = formats.read_named
+        # the menu in the table's words, as the pilot holds it
+        text = prompts.read(os.path.join(prompts.FOLDER, 'red-lantern.plain.txt'))
+        menu = re.search(r'=== 43\nmenu:\n((?:\d.*\n)+)', text)[1]
+        raw = re.findall(r'(?m)^\d+\. (.*) => (.*)$', menu)
+        s, p = seat(), c.question
+
+        def full(m):
+            return [(formats.spell(s, p, label), cmd) for label, cmd in formats.order(s, p, m)]
+
+        once = full(raw)
+        self.assertEqual([(s.you(label), cmd) for label, cmd in once], want)
+        self.assertEqual(full(once), once)
+        self.assertEqual(formats.order(s, p, once), once)
+        for label, _ in once:
+            self.assertEqual(formats.spell(s, p, label), label)
+        # nothing changes where the amount may be divided, or nothing is harmed
+        for other in (
+            {**p, 'hi': 2},
+            {**p, 'lo': 0, 'hi': 1},
+            {**p, 'harm': False},
+            {**p, 'burn': None},
+        ):
+            self.assertEqual(formats.order(s, other, raw), raw)
+            spelled = [formats.spell(s, other, label) for label, _ in raw]
+            self.assertEqual(spelled, [label for label, _ in raw])
+        self.assertEqual(formats.spell(s, p, 'end the turn'), 'end the turn')
+
+    def test_question(self):
+        for name, line in (
+            ('red-lantern 21', 'You already cast Burst Lightning. Who takes the 2 damage?'),
+            ('red-long 17', 'You already used Fanatical Firebrand. Who takes the 1 damage?'),
+        ):
+            c = self.by[name]
+            today = c.prompts['today'].split('\n')
+            asked = c.prompts['question'].split('\n')
+            self.assertEqual(len(asked), len(today))
+            changed = [(a, b) for a, b in zip(today, asked) if a != b]
+            self.assertEqual(len(changed), 1, name)
+            self.assertTrue(changed[0][0].startswith('You decide: TARGET for '))
+            self.assertEqual(changed[0][1], line)
+            self.assertIn(line + '\nChoose exactly 1.\n1. ', c.prompts['question'])
+            self.assertEqual(c.menus['question'], c.menus['today'])
+        p = self.by['red-lantern 21'].question
+        card = 'Burst Lightning | {R} | Instant | text'
+        self.assertIsNotNone(formats.ask_who(seat([card]), p))
+        self.assertIsNone(formats.ask_who(seat([card]), {**p, 'hi': 2}))
+        self.assertIsNone(formats.ask_who(seat([card]), {**p, 'lo': 0, 'hi': 1}))
+        s = seat()
+        s.cards['Burst Lightning'] = ''
+        self.assertIsNone(formats.ask_who(s, p))
+        sorcery = seat(['Burst Lightning | {R} | Sorcery | text'])
         self.assertEqual(
-            read(answer([1], ['cast Hired Claw {{R}}'], 'why')),
-            ([1], ['cast Hired Claw {{R}}'], 'why'),
+            formats.ask_who(sorcery, p),
+            'You already cast Burst Lightning. Who takes the 2 damage?',
         )
-        self.assertEqual(read('{"move": "end the turn", "choice": 3}'), ([3], ['end the turn'], ''))
-        self.assertEqual(read('{"move": [], "choice": "2"}'), ([2], [], ''))
+        # only the type line says what is a spell, not the card's text
+        text = 'Instant and Sorcery spells you cast cost {1} less.'
+        creature = seat([f'Burst Lightning | {{R}} | Creature - Goblin | 1/1 | {text}'])
         self.assertEqual(
-            read(
-                '<think>{"choice": [9]}</think>Not {this}, but:\n```json\n'
-                '{"move": ["a {1}"], "choice": [1]}\n```\nor {"move": ["b"], "choice": [2]} {so}'
-            ),
-            ([2], ['b'], ''),
+            formats.ask_who(creature, p),
+            'You already used Burst Lightning. Who takes the 2 damage?',
         )
-        for move in ('', '"move": null, ', '"move": {"a": 1}, ', '"move": [["a"]], '):
-            self.assertEqual(read('{' + move + '"choice": [1]}'), ([1], [], ''))
+
+    def test_amount(self):
+        # the engine's BURN line says how much, not the card's text, which says 2 here
+        p = self.by['red-lantern 21'].question
+        self.assertIn('deals 2 damage', p['q'])
+        s = seat(['Burst Lightning | {R} | Instant | text'])
+        for amount in (4, 12):
+            q = {**p, 'burn': [amount, 0, 20]}
+            full = [(formats.spell(s, q, label), cmd) for label, cmd in (('Ada', '#0'), ('Ben', '#1'))]
+            self.assertEqual(
+                full,
+                [
+                    (f'deal {amount} damage to yourself', '#0'),
+                    (f'deal {amount} damage to your opponent', '#1'),
+                ],
+            )
+            self.assertEqual(formats.order(s, q, full), full[::-1])
+            self.assertEqual(formats.spell(s, q, full[0][0]), full[0][0])
+            self.assertEqual(
+                formats.ask_who(s, q),
+                f'You already cast Burst Lightning. Who takes the {amount} damage?',
+            )
+
+    def test_owners(self):
+        both = 0
+        for c in self.cases:
+            today = listed(c.prompts['today'])
+            (rules,) = today.values()
+            lists = listed(c.prompts['owners'])
+            self.assertLessEqual(set(lists), {MINE, THEIRS}, c.name)
+            mine, theirs = lists.get(MINE, []), lists.get(THEIRS, [])
+            self.assertEqual(set(mine) | set(theirs), set(rules), c.name)
+            for part in (mine, theirs):  # in today's order
+                self.assertEqual(part, [line for line in rules if line in part], c.name)
+            self.assertEqual(
+                outside_rules(c.prompts['owners']), outside_rules(c.prompts['today']), c.name
+            )
+            self.assertEqual(c.menus['owners'], c.menus['today'])
+            self.assertEqual(c.theirs, names(theirs) - names(mine), c.name)
+            both += 'Emberheart Challenger' in names(mine) & names(theirs)
+        self.assertGreater(both, 0)  # a mirror: in the deck, and the opponent has shown it
+        mine, theirs = listed(self.by['red-lantern 21'].prompts['owners']).values()
+        self.assertIn('Hired Claw', names(mine))  # cast by the model, not the opponent's
+        self.assertNotIn('Hired Claw', names(theirs))
+
+        cards = ['Test Bear | {G} | Creature | 2/2 | ', 'Test Copy | {U} | Instant | text']
+        state = '  MINE {} | Test Bear 2/2 [mine] id1\n  MY HAND: Test Copy, '
+        s = seat(cards, ['Test Bear', 'Test Copy'], state)
+        self.assertEqual(
+            formats.rules(s, {'Test Bear'}).split('\n\n'),
+            [f'{MINE}\n{cards[0]}\n{cards[1]}', f'{THEIRS}\n{cards[0]}'],
+        )
+        self.assertEqual(formats.rules(s, set()), f'{MINE}\n{cards[0]}\n{cards[1]}')
+        s.deck, s.seen = [], {'Test Bear': 1, 'Test Copy': 1}
+        self.assertEqual(
+            formats.rules(s, {'Test Bear', 'Test Copy'}), f'{THEIRS}\n{cards[0]}\n{cards[1]}'
+        )
+
+    def test_owners_hides(self):
+        for game in formats.SAMPLE:
+            replay = Seen(prompts.read(os.path.join(prompts.FOLDER, game + '.txt')))
+            replay.run()
+            for number in formats.SAMPLE[game]:
+                c, shown = self.by[f'{game} {number}'], replay.shown[number]
+                sides = [l for l in shown if l.startswith(('  THEIRS', '  THEIR GY'))]
+                stack = [l for l in shown if re.match(r'  STACK: .+? by Ben - ', l)]
+                theirs = names(listed(c.prompts['owners']).get(THEIRS, []))
+                for name in theirs:
+                    self.assertTrue(any(name in l for l in sides + stack), f'{c.name}: {name}')
+                # and what was shown, now or earlier, is there
+                for name in names(*listed(c.prompts['today']).values()):
+                    if any(name in l for l in sides) or any(
+                        l.startswith(f'  STACK: {name} by Ben - ') for l in stack
+                    ):
+                        self.assertIn(name, theirs, c.name)
+
+        made = ('Held', 'Mine', 'Told', 'Board', 'Gone', 'Cast')
+        cards = [f'Test {x} | {{R}} | Instant | text' for x in made]
+        state = '\n'.join(
+            [
+                '== Turn 2 (MINE) MAIN1',
+                '  THEIRS {} | Test Board 1/1 [theirs] id1',
+                '  MINE {}',
+                '  MY GY {}',
+                '  THEIR GY {Test Gone=1}',
+                '  MY HAND: Test Held, ',
+                '  STACK: Test Cast by Ben - Test Cast deals damage.',
+                '  STACK: Test Mine by Ada - Test Mine deals damage.',
+            ]
+        )
+        s = seat(cards, state=state, events=['REVEALED (their Hand): Test Told'])
+        s.seen = {f'Test {x}': 1 for x in made}
+        shown = formats._shown(s)
+        self.assertEqual(shown, {'Test Board', 'Test Gone', 'Test Cast'})
+        lists = listed(formats.rules(s, shown))
+        self.assertEqual(names(lists[THEIRS]), shown)
+        self.assertEqual(names(lists[MINE]), {'Test Held', 'Test Mine', 'Test Told'})
+
+    def test_shown_earlier(self):
+        # the Ogre is on their side at decision 1, which is not sampled, and gone at decision 2
+        def board(step, theirs):
+            return (
+                f'== Turn 2 (MINE) {step} | me 20 life, lib 50 | them 20 life, hand 7 | pool 0\n'
+                f'  THEIRS {{}}{theirs}\n  MINE {{}}\n  MY GY {{}}\n  THEIR GY {{}}\n'
+                '  MY HAND: Test Bear, \n    #0 cast Test Bear {{1}{G}}  id2\n'
+            )
+
+        folder = self.folder()
+        with open(os.path.join(folder, 'gone.txt'), 'w', encoding='utf-8') as f:
+            f.write(
+                board('MAIN1', ' | Test Ogre 3/3 [theirs] id5')
+                + '  > deck\n4 Test Bear | {1}{G} | Creature - Bear | 2/2 | text\n'
+                + '  > next\n  | Zone Change: Test Ogre (5) was put into Exile from Battlefield.\n'
+                + board('MAIN2', '')
+                + '  > card Test Ogre\nTest Ogre | {2}{R} | Creature - Ogre | 3/3 | Menace\n'
+                + '  > turn\nTHE GAME IS OVER\n'
+            )
+        with mock.patch.object(formats, 'SAMPLE', {'gone': (2,)}):
+            (c,) = formats.cases(folder)
+        self.assertNotIn('Test Ogre 3/3', c.prompts['today'])
+        self.assertEqual(names(listed(c.prompts['owners']).get(THEIRS, [])), {'Test Ogre'})
+        self.assertEqual(c.theirs, {'Test Ogre'})
+
+    def test_all(self):
+        self.assertEqual(sum(c.prompts['owners'] != c.prompts['today'] for c in self.cases), 45)
+        for c in self.cases:
+            if not c.damage:
+                self.assertEqual(c.prompts['all'], c.prompts['owners'], c.name)
+                self.assertEqual(c.menus['all'], c.menus['owners'], c.name)
+                continue
+            self.assertEqual(c.menus['all'], c.menus['targets'], c.name)
+            *owners, _ = c.prompts['owners'].split('\n\n')
+            *rest, last = c.prompts['all'].split('\n\n')
+            self.assertEqual(rest, owners, c.name)
+            question = c.prompts['question'].split('\n\n')[-1].split('\n')[:2]
+            options = c.prompts['targets'].split('\n\n')[-1].split('\n')[2:]
+            self.assertEqual(last.split('\n'), question + options, c.name)
+            self.assertTrue(last.startswith('You already '), c.name)
+
+    def test_always_one(self):
+        for fmt, own in (('today', DAMAGE), ('targets', 0), ('all', 0)):
+            rows = [formats.run(Follows(), c, fmt) for c in self.cases if c.damage]
+            self.assertEqual([r['picks'] for r in rows], [[1]] * DAMAGE)
+            self.assertEqual(sum(r['own_side'] for r in rows), own, fmt)
+
+    def test_theirs(self):
+        c = self.by['red-lantern 21']
+        self.assertIn('Requiting Hex', c.theirs)
+        wants = lambda reason, plan='', c=c: formats.uses_theirs(c, reason, plan)
+        self.assertIs(wants('I will cast Requiting Hex'), True)
+        self.assertIs(wants('r', 'I will cast Requiting Hex'), True)
+        self.assertIs(wants('I will cast Hired Claw', 'cast Burst Lightning'), False)
+        for text in (
+            'PLAY the requiting hex',
+            'activating a Requiting Hex now',
+            'Using my Requiting Hex',
+            'use an Requiting Hex',
+            'the opponent will cast Requiting Hex',
+        ):
+            self.assertIs(wants(text), True, text)
         for text in (
             '',
-            'choice: 2',
-            '2',
-            '{"move": ["a"]}',
-            '{"choice": "all"}',
-            '{"choice": null}',
-            '{"choice": [Infinity]}',
-            '<think>{"choice": [1]}',
-            '{"a":' * 3000,  # deeper than Python's stack
+            'Requiting Hex is a threat',
+            'They forecast Requiting Hex',
+            'cast Requiting Hexes',
+            'cast that Requiting Hex',
         ):
-            self.assertIsNone(read(text), text[:40])
-
-    def test_agrees(self):
-        c = self.by['red-mirror 15']  # Strike, Firebrand, Challenger, combat, end the turn
-        yes = lambda picks, moves, fmt='named', c=c: self.assertTrue(
-            formats.agrees(c, fmt, picks, moves), moves
+            self.assertIs(wants(text), False, text)
+        short = dataclasses.replace(c, theirs={'Wan Shi Tong, Librarian'})
+        self.assertIs(wants('I am casting Wan Shi Tong.', c=short), True)
+        # the model has it too, so it is not only the opponent's
+        mirror = next(
+            c
+            for c in self.cases
+            if 'Emberheart Challenger' in names(listed(c.prompts['owners']).get(THEIRS, []))
         )
-        no = lambda picks, moves, fmt='named', c=c: self.assertFalse(
-            formats.agrees(c, fmt, picks, moves), moves
-        )
-        yes([0], ['cast Lightning Strike {{1}{R}}'])
-        yes([0], ['1. Cast lightning strike'])
-        yes([0], ['Lightning Strike'])
-        yes([4], ['end the turn now'])
-        no([1], ['cast Lightning Strike {{1}{R}}'])
-        no([0], ['cast Test Bolt'])
-        no([0], [''])
-        no([0], [])
-        no([0], ['Lightning Strike', 'Fanatical Firebrand'])
-        yes([], [])
-        c = self.by['red-short 10']
-        target = lambda f, *a: f(*a, c=c)
-        target(yes, [4], ["Hired Claw 1/2 [opponent's] id77"], 'named')
-        target(yes, [5], ["Hired Claw 1/2 [opponent's,sick]"], 'named')
-        target(no, [2], ["Hired Claw 1/2 [opponent's]"], 'named')
-        for i in (2, 4, 5):
-            target(yes, [i], ['Hired Claw'], 'named')
-        target(no, [3], ['Hired Claw'], 'named')
-        target(yes, [1], ['opponent'], 'named')
-        target(no, [0], ['opponent'], 'named')
-        target(yes, [0], ['deal 1 damage to your opponent'], 'targets')
-        target(no, [1], ['deal 1 damage to your opponent'], 'targets')
-        c = self.by['red-blocks 27']  # an attack with two creatures
-        both = ['Emberheart Challenger', 'Tersa Lightshatter']
-        target(yes, [0, 1], both)
-        target(no, [1, 0], both)
-
-    def test_asked_again(self):
-        c = self.by['red-mirror 15']
-        wrong = answer([1], ['Fanatical Firebrand'])
-        model = Stand(wrong, answer([2], ['Fanatical Firebrand']))
-        row = formats.run(model, c, 'named')
-        self.assertEqual((row['picks'], row['differ'], row['bad']), ([2], 1, 0))
-        self.assertEqual(row['command'], [c.menus['named'][1][1]])
-        self.assertEqual(row['replies'], list(model.replies))
-        first, second = (messages for messages, _ in model.asked)
-        self.assertEqual(second[:2], first)
-        self.assertEqual(second[2], {'role': 'assistant', 'content': wrong})
-        self.assertEqual(
-            second[3]['content'],
-            'Your move and your number do not match. You wrote "Fanatical Firebrand", but your '
-            'number stands for "cast Lightning Strike {{1}{R}}". Reply again with only the JSON.',
-        )
-        self.assertEqual({temp for _, temp in model.asked}, {0.3})
-
-        model = Stand(wrong, wrong, answer([3], ['Fanatical Firebrand'], 'last'))
-        row = formats.run(model, c, 'named')
-        self.assertEqual((row['picks'], row['differ'], row['reason']), ([3], 3, 'last'))
-        self.assertEqual(len(model.asked), 3)
-
-        # the last usable numbers count, also when later replies cannot be used
-        row = formats.run(Stand(wrong, 'no idea'), c, 'named')
-        self.assertEqual((row['picks'], row['differ'], row['bad']), ([1], 1, 2))
-
-        # no move, two numbers, and none at all
-        model = Stand(answer([1, 2]), answer([], ['Tersa Lightshatter']), answer([], []))
-        row = formats.run(model, self.by['red-blocks 27'], 'named')
-        self.assertEqual((row['picks'], row['command'], row['differ']), ([], [], 2))
-        self.assertIn('You wrote "nothing"', model.asked[1][0][3]['content'])
-        self.assertIn(
-            '"Emberheart Challenger 2/2 [yours] id8 -> opponent; '
-            'Tersa Lightshatter 3/3 [yours] id57 -> opponent"',
-            model.asked[1][0][3]['content'],
-        )
-        self.assertIn('stands for "nothing"', model.asked[2][0][3]['content'])
+        self.assertNotIn('Emberheart Challenger', mirror.theirs)
+        mirror = dataclasses.replace(mirror, theirs=mirror.theirs | {'Requiting Hex'})
+        self.assertIs(wants('I will cast Emberheart Challenger', c=mirror), False)
+        none = dataclasses.replace(c, theirs=set())
+        self.assertIsNone(wants('I will cast Requiting Hex', c=none))
+        row = formats.run(Stand(answer([2], 'r', 'I will cast Requiting Hex')), c, 'today')
+        self.assertEqual((row['theirs'], row['plan']), (True, 'I will cast Requiting Hex'))
 
     def test_unusable(self):
         # what a real seat says after the same replies
         c = self.by['red-blocks 29']  # one creature can block one of two
         replies = ('x' * 600, answer([1, 2]), answer([7]))
-        for fmt in ('today', 'named'):
-            seat = play.Seat(0, '', 'Ada', Stand(*replies), False, False)
-            seat.decktext = ''
-            seat.decide(c.question, list(c.menus['today']))
+        for fmt in ('today', 'all'):
+            s = play.Seat(0, '', 'Ada', Stand(*replies), False, False)
+            s.decktext = ''
+            s.decide(c.question, list(c.menus[fmt]))
             model = Stand(*replies)
             row = formats.run(model, c, fmt)
             follow = lambda asked: [messages[2:] for messages, _ in asked]
-            self.assertEqual(follow(model.asked), follow(seat.model.asked))
+            self.assertEqual(follow(model.asked), follow(s.model.asked))
             self.assertEqual(len(model.asked), 3)
-            self.assertEqual(row['bad'], 3)
-            for key in ('picks', 'command', 'strays', 'own_side', 'ended'):
-                self.assertIsNone(row[key])
-        # today has no move, so a reason that backs another card is not questioned
-        model = Stand(answer([1], ['Fanatical Firebrand'], 'Playing Fanatical Firebrand'))
+            self.assertEqual(
+                model.asked[0][0],
+                [
+                    {'role': 'system', 'content': play.SYSTEM},
+                    {'role': 'user', 'content': c.prompts[fmt]},
+                ],
+            )
+            self.assertEqual({temp for _, temp in model.asked}, {0.3})
+            self.assertEqual((row['bad'], row['replies']), (3, list(replies)))
+            for key in ('picks', 'command', 'strays', 'theirs', 'own_side', 'ended'):
+                self.assertIsNone(row[key], key)
+        # a usable reply is taken as it is, whatever its reason says
+        model = Stand(answer([1], 'Playing Fanatical Firebrand'))
         row = formats.run(model, self.by['red-mirror 15'], 'today')
-        self.assertEqual((len(model.asked), row['differ'], row['strays']), (1, None, True))
+        self.assertEqual((len(model.asked), row['strays']), (1, True))
+        model = Stand('?', answer([1]))
+        row = formats.run(model, self.by['red-mirror 15'], 'today')
+        self.assertEqual((len(model.asked), row['bad'], row['picks']), (2, 1, [1]))
 
     def test_strays(self):
         c = self.by['red-mirror 15']
-        strays = lambda picks, reason, c=c: formats.strays(c, 'named', picks, reason)
+        strays = lambda picks, reason, c=c: formats.strays(c, 'today', picks, reason)
         reason = 'Playing Emberheart Challenger is the best option'
         self.assertIs(strays([0], reason), True)
         self.assertIs(strays([2], reason), False)
@@ -289,64 +466,82 @@ class Formats(unittest.TestCase):
         target = self.by['red-short 10']
         self.assertIsNone(strays([0], 'Playing Hired Claw is the best option', target))
 
-    def test_always_one(self):
-        rows = [
-            formats.run(Follows(), c, fmt) for fmt in formats.FORMATS for c in self.cases if c.damage
-        ]
-        for fmt, own in (('today', DAMAGE), ('words', DAMAGE), ('targets', 0)):
-            mine = [r for r in rows if r['format'] == fmt]
-            self.assertEqual(sum(r['own_side'] for r in mine), own, fmt)
-            self.assertEqual([r['picks'] for r in mine], [[1]] * DAMAGE)
-            self.assertEqual({r['differ'] for r in mine}, {None if fmt == 'today' else 0})
-        text = formats.report(rows)
-        self.assertRegex(text, r'Damage at its own side +17 of 17 \(100%\) .* 0 of 17 \(0%\) ')
-        self.assertEqual(text.count('17 of 17 (100%)'), 3 + 4)
-
     def test_report(self):
-        c = self.by['red-mirror 15']
-        wrong = answer([1], ['Fanatical Firebrand'], 'Playing Fanatical Firebrand')
-        right = answer([2], ['Fanatical Firebrand'], 'Playing Fanatical Firebrand')
+        c = self.by['red-lantern 21']  # damage, and the opponent has shown cards
+        mine = c.menus['targets'].index(
+            next(o for o in c.menus['targets'] if o[0] == 'deal 2 damage to yourself')
+        )
         rows = [
-            formats.run(Stand(*replies), c, 'named')
-            for replies in ((right,), ('?', wrong, right), (wrong,), ('?',))
+            formats.run(Stand('?', answer([1], 'I will cast Requiting Hex')), c, 'today'),
+            formats.run(Stand('?'), c, 'today'),
+            formats.run(Stand(answer([mine + 1])), c, 'targets'),
+            formats.run(
+                Stand(answer([1], 'Playing Fanatical Firebrand')), self.by['red-mirror 15'], 'owners'
+            ),
         ]
-        rows.append(formats.run(Stand(answer([5])), c, 'today'))
-        rows.append(formats.run(Follows(), self.by['red-short 10'], 'words'))
         lines = formats.report(rows).split('\n')
         self.assertEqual(lines[0].split(), list(formats.FORMATS))
         cells = {re.split(r'\s{2,}', l)[0]: re.split(r'\s{2,}', l)[1:] for l in lines[1:11]}
-        want = {  # today, named, targets, words
-            'Decisions': ['1', '1', '0', '1'],
-            'Unusable replies': ['0 of 1 (0%)', '4 of 10 (40%)', '-', '0 of 1 (0%)'],
+        size = lambda name, fmt: str(len(self.by[name].prompts[fmt]))
+        want = {  # today, targets, question, owners, all
+            'Decisions': ['1', '1', '0', '1', '0'],
+            'Unusable replies': ['4 of 5 (80%)', '0 of 1 (0%)', '-', '0 of 1 (0%)', '-'],
             'No usable answer after three tries': [
+                '1 of 2 (50%)',
                 '0 of 1 (0%)',
-                '1 of 4 (25%)',
                 '-',
                 '0 of 1 (0%)',
+                '-',
             ],
-            'Name and number differ, first usable reply': [
-                '-',
-                '2 of 3 (67%)',
-                '-',
+            'Damage at its own side': ['1 of 1 (100%)', '1 of 1 (100%)', '-', '-', '-'],
+            'Picked option 1': ['1 of 1 (100%)', '0 of 1 (0%)', '-', '-', '-'],
+            'Wants to use a card only the opponent has': [
+                '1 of 1 (100%)',
                 '0 of 1 (0%)',
+                '-',
+                '-',
+                '-',
             ],
-            'Name and number still differ at the end': ['-', '1 of 3 (33%)', '-', '0 of 1 (0%)'],
-            'Reason backs another card': ['-', '1 of 3 (33%)', '-', '-'],
-            'Damage at its own side': ['-', '-', '-', '1 of 1 (100%)'],
-            'Picked option 1': ['-', '-', '-', '1 of 1 (100%)'],
-            'Ended the turn with a castable creature': ['1 of 1 (100%)', '0 of 3 (0%)', '-', '-'],
-            'Seconds per decision': ['0.0', '0.0', '-', '0.0'],
+            'Reason backs another card': ['-', '-', '-', '1 of 1 (100%)', '-'],
+            'Ended the turn with a castable creature': ['-', '-', '-', '0 of 1 (0%)', '-'],
+            'Longest prompt in characters': [
+                size('red-lantern 21', 'today'),
+                size('red-lantern 21', 'targets'),
+                '-',
+                size('red-mirror 15', 'owners'),
+                '-',
+            ],
+            'Seconds per decision': ['0.0', '0.0', '-', '0.0', '-'],
         }
         self.assertEqual(cells, want)
+        longer = formats.run(Follows(), self.by['red-long 76'], 'today')
+        self.assertGreater(len(self.by['red-long 76'].prompts['today']), len(c.prompts['today']))
+        self.assertRegex(
+            formats.report(rows + [longer]),
+            rf"Longest prompt in characters +{size('red-long 76', 'today')} ",
+        )
         self.assertEqual(
-            lines[-4:],
+            lines[-5:],
             [
-                'This measures whether answers are consistent, not whether the play is good.',
+                '',
+                'This counts blunders. It does not show whether the play is good.',
                 'Several samples of one decision are not independent, so small differences mean nothing.',
-                'named and targets differ only in the damage decisions. Any other gap between them is chance.',
-                'words was asked only the damage decisions. Compare it only on the two damage rows.',
+                'targets and question were asked only the damage decisions. Compare them on the two damage rows.',
+                'all and owners differ only in the damage decisions. Any other gap between them is chance.',
             ],
         )
+
+    def test_seconds(self):
+        c = self.by['red-mirror 15']
+        # the clock at the start and end of each call: tries of 1 and 2 seconds, then one of 5
+        clock = mock.Mock(time=mock.Mock(side_effect=[0, 1, 10, 12, 20, 25]))
+        with mock.patch.object(formats, 'time', clock):
+            rows = [
+                formats.run(Stand('?', answer([1])), c, 'today'),
+                formats.run(Stand(answer([1])), c, 'today'),
+            ]
+        self.assertEqual([r['seconds'] for r in rows], [3.0, 5.0])
+        self.assertRegex(formats.report(rows), r'Seconds per decision +4\.0 ')
 
     def test_order(self):
         out = os.path.join(self.folder(), 'out.jsonl')
@@ -354,22 +549,24 @@ class Formats(unittest.TestCase):
         self.assertEqual(code, 0)
         with open(out, encoding='utf-8') as f:
             rows = [json.loads(line) for line in f]
-        self.assertEqual(len(rows), 760)
+        self.assertEqual(len(rows), 845)
+        order = ('today', 'targets', 'question', 'owners', 'all')
+        self.assertEqual(formats.FORMATS, order)
         at = 0
         for sample in range(1, 6):
-            for i in range(4):
-                fmt = formats.FORMATS[(sample - 1 + i) % 4]
-                size = DAMAGE if fmt == 'words' else DAMAGE + OTHERS
+            for i in range(5):
+                fmt = order[(sample - 1 + i) % 5]
+                size = DAMAGE if fmt in ('targets', 'question') else DAMAGE + OTHERS
                 block = rows[at : at + size]
                 self.assertEqual({(r['format'], r['sample']) for r in block}, {(fmt, sample)})
                 self.assertEqual(len({r['case'] for r in block}), size)
                 at += size
         self.assertEqual(
             list(rows[0]),
-            'case format sample replies bad differ picks command reason strays own_side ended '
-            'seconds'.split(),
+            'case format sample replies bad picks command reason plan strays theirs own_side '
+            'ended seconds'.split(),
         )
-        self.assertEqual(len(re.findall(r'(?m)^sample \d of 5, ', said)), 20)
+        self.assertEqual(len(re.findall(r'(?m)^sample \d of 5, ', said)), 25)
         self.assertIn('Model: stand-in\nSamples: 5\n', said)
         self.assertNotIn('Unfinished', said)
 
@@ -381,9 +578,9 @@ class Formats(unittest.TestCase):
                 Follows(stop=50, error=error), '--samples', '2', '--out', out
             )
             self.assertEqual(code, 1)
-            self.assertIn('Unfinished: 50 of 304 answers.', said)
+            self.assertIn('Unfinished: 50 of 338 answers.', said)
             self.assertLess(said.index('Unfinished'), said.index('Unusable replies'))
-            self.assertRegex(said, r'Decisions +45 +5 +0 +0\n')
+            self.assertRegex(said, r'Decisions +45 +5 +0 +0 +0\n')
             with open(out, encoding='utf-8') as f:
                 self.assertEqual(len(f.readlines()), 50)
             os.remove(out)
