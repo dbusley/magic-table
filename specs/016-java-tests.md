@@ -35,12 +35,13 @@ touches:
 
 The table works out combat for the pilots (`facts`), and no automated test checks it: debt 2 in `docs/ARCHITECTURE.md`. This spec adds Java tests that set up a board and compare `facts` with an answer worked out by hand. `make verify` runs them, on GitHub too, and specs can name them as checks. It is step B of `docs/java-move.md` and uses what ADR 0005 allows. It serves `INTENT.md`: the engine does the arithmetic, so the arithmetic has to be right.
 
-**What it waits for.** Spec 015 has to be implemented first. Both change `Makefile`, `tools/speccheck.py`, `CLAUDE.md`, `docs/ARCHITECTURE.md` and `specs/README.md`, and `make approve` and `make drop` run the gate that this spec changes. It does not wait for spec 014. That one changes `play.py`, which is not touched here. Both edit `README.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md` and `specs/000-baseline.md`, in different places, so whichever is merged second may have a small text conflict.
+**What it waits for.** Spec 015 has to be implemented first. Both change `Makefile`, `tools/speccheck.py`, `CLAUDE.md`, `docs/ARCHITECTURE.md` and `specs/README.md`, and `make approve` and `make drop` run the gate that this spec changes. Spec 014, which changed `play.py`, is already implemented.
 
 ## 2. Non-goals
 
 - Spring, a second Gradle project, or anything else from step C on.
 - Changes to `ClaudeController.java`, `Duel.java`, the patch or `runtime.zip`. If a board shows that `facts` is wrong, follow rule 8 of `AGENT_PROTOCOL.md`.
+- Fixing `facts` for menace when you attack. It says that one creature can block an attacker with menace. That is backlog item 30, and no test here covers it.
 - Finding out whether `runtime.zip` is older than the source (debt 1). Our two classes are tested from the source. Forge's classes, with our changes to them, come from `runtime.zip`.
 - Tests that play a whole game or call a model.
 - Downloading a JDK.
@@ -294,5 +295,4 @@ The code changes are in five files: `Makefile`, `build.gradle.kts`, `verify.yml`
 
 ## 7. Open questions
 
-1. **Should `make verify` fail when it takes longer than 30 seconds?** Suggestion: no, only say so, as written. The same gate took 11 seconds in one place and 21 in another on the same day, so a hard limit would sometimes fail good work.
-2. **`facts` ignores menace when you attack. When is that fixed?** With Boggart Brute 3/2 against a single Grizzly Bears, it says "at least 0" and that Grizzly Bears can block. One creature cannot block it, so the right answer is at least 3. A sure win can be missed this way. The fix changes the Java, so `runtime.zip` has to be rebuilt. Suggestion: leave it out of this spec, add it to the backlog, and fix it before step M rebuilds the archive.
+None
