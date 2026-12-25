@@ -40,8 +40,8 @@ The false wins are in `games/20261224-220039-17-59710`, turn 14, and `games/2026
 ## 2. Non-goals
 
 - Any other trigger, prowess, or cards that add damage, such as Tomik, Izzet Sparkmage. Without them a win can be missed, but not invented.
-- Wins that need more than one spell or ability (spec 026).
-- Blockers with lifelink and other visible cards that make a sure win wrong. That is backlog item 31, which comes with spec 026.
+- Wins that need more than one spell or ability (spec 026, dropped).
+- Blockers with lifelink and other visible cards that make a sure win wrong. That is backlog item 31.
 - Changing `play.py`, a prompt's layout or a menu.
 - Changing what `facts` says about blocking on the opponent's turn. It already knows menace there.
 - A benchmark.
