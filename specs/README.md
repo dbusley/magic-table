@@ -93,3 +93,5 @@ Not specs yet. In the order that seems most useful.
 11. **Image keys are never set up.** `Duel` never calls `ImageKeys.initializeDirs`, so Forge's AI search can crash with a `NullPointerException` and fall back to simpler play. Seen in a red vs reanimator game.
 12. **Help off for people.** The guardrails also trim the menu of a person at a seat. They should only apply to models.
 13. **Say your move.** A person can type or dictate "tap Watery Grave and Island to cast Countersculpt targeting Burst Lightning". It is matched only against legal choices, confirms when unsure, and recognises speech on this computer only. Needs item 8, the browser seat, first.
+14. **Brawl, then two-player Commander.** A commander in the deck file, starting life, the command zone and its extra cost in the prompt and the viewer, and commander damage. Check how much longer a 100-card singleton deck makes the prompt.
+15. **Four-player Commander.** Needs more than one opponent in the prompt, the help, the controller and the viewer. After item 14.
