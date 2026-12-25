@@ -2,7 +2,7 @@
 id: "020-measuring-jobs"
 title: "A spec names its measurement and its pass mark"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "001-benchmark-records"
