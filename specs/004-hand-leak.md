@@ -2,7 +2,7 @@
 id: "004-hand-leak"
 title: "Show only the cards a discard spell reveals"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
 produces: []
