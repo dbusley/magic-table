@@ -108,7 +108,7 @@ A spec still cannot be implemented before its dependencies. `make spec` fails fo
 
 ### When something goes wrong
 
-In steps 1 to 7, or the owner says no or presses Ctrl-C, the local `main`, GitHub's `main` and every folder are as they were, and the last line says why. Only git's own record of what is on GitHub may be newer.
+If a step from 1 to 7 fails, or the owner says no or presses Ctrl-C, the local `main`, GitHub's `main` and every folder are as they were, and the last line says why. Only git's own record of what is on GitHub may be newer.
 
 Two cases from spec 015 stay, because a push cannot be taken back: GitHub does not answer after a failed push, or step 8 fails after a good one. The message then says what to look at.
 
