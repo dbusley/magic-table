@@ -2,7 +2,8 @@
 id: "026-wins-with-more-than-one-spell"
 title: "Find wins that need more than one spell"
 version: 1
-status: draft
+status: dropped
+dropped_because: "Counted on 426 saved games of the red deck: the pilot missed one such win, in a plain game it won anyway."
 depends_on:
   - "013-clearer-questions-in-games"
   - "016-java-tests"
