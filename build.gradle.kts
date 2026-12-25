@@ -1,5 +1,6 @@
 // Compiles our two classes against the engine in runtime/. Players never need this.
 
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 
 plugins {
@@ -87,7 +88,7 @@ abstract class FetchForge : DefaultTask() {
                     environment("GIT_TERMINAL_PROMPT", "0")
                     environment("GIT_ASKPASS", "")
                     isIgnoreExitValue = true
-                    if (quiet) errorOutput = java.io.ByteArrayOutputStream()
+                    if (quiet) errorOutput = ByteArrayOutputStream()
                 }
                 .exitValue
         } catch (e: Exception) {
