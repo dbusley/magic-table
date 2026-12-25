@@ -49,7 +49,7 @@ Today the gate runs only when somebody remembers to run it, on one computer with
       contents: read
     jobs:
       verify:
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 10
         strategy:
           fail-fast: false
