@@ -56,12 +56,13 @@ Each spec's status is in its frontmatter.
 | [005-you-and-opponent](005-you-and-opponent.md) |
 | [006-no-wasted-turn](006-no-wasted-turn.md) |
 | [007-readable-viewer](007-readable-viewer.md) |
+| [008-saved-prompts](008-saved-prompts.md) |
 
-Build and measure 005 first, then 006, so each gets its own before and after.
+Build 008 first, so the diffs for 005 and 006 show what they did to the prompts. Then build and measure 005, then 006, so each gets its own before and after.
 
 ## What has been measured
 
-From the records in `benchmarks/`. `python3 bench.py` lists them.
+From the records in `benchmarks/`, unless a table says otherwise. `python3 bench.py` lists them.
 
 **Red mirror, Gemma 3 4B against Forge's AI.** 20 rounds, 1 vote, commit 2767508, 2026-12-25 UTC.
 
@@ -76,6 +77,23 @@ No game was void or drawn, and no move had to be made for the model. A call took
 
     python3 play.py decks/red.txt decks/red.txt --ada local:google/gemma-3-4b --ben ai --compare --games 20 --save
 
+**Control matchup: red against control with Lanterns.** Ada plays `red` and Forge's AI plays `control_lantern`. 1 vote, 2026-12-25 UTC. The model's rows are 20 rounds at commit fa7e50f.
+
+| Who plays red | Won-lost | Win rate | 95% range | Unusable replies |
+| --- | --- | --- | --- | --- |
+| Gemma 3 4B, plain | 2-18 | 10% | 3% to 30% | 36 of 751 calls |
+| Gemma 3 4B, with help | 6-14 | 30% | 15% to 52% | 39 of 565 calls |
+| Forge's AI (the yardstick) | 13-7 | 65% | 43% to 82% | none, it is not a model |
+
+**The yardstick** is how often Forge's AI wins with the same deck against the same opponent. In a mirror that is 50% by design. Here the decks differ, so 50% means nothing special, and the model should be compared with the last row. It is itself only 20 games, so it is a rough mark. As in the mirror, the ranges for plain and with help overlap, so this does not show that the help wins more games.
+
+No game was void or drawn, and no move had to be made for the model. About 5% of replies were unusable in the plain games and 7% with help, against 3% and 2% in the mirror. Nobody has looked into why.
+
+    python3 play.py decks/red.txt decks/control_lantern.txt --ada local:google/gemma-3-4b --ben ai --compare --games 20 --save
+    python3 play.py decks/red.txt decks/control_lantern.txt --ada ai --ben ai --games 20 --no-view
+
+`--save` needs a model in a seat, so the yardstick has no file in `benchmarks/`. It was counted from the summaries in `games/`, which are not committed.
+
 ## Backlog
 
 Not specs yet. In the order that seems most useful.
@@ -87,12 +105,12 @@ Not specs yet. In the order that seems most useful.
 5. **Stale archive check.** Fail when `runtime.zip` is older than the Java source.
 6. **Shorter prompts for small models.** They quote cards that are not in play.
 7. **Shortlist from Forge.** Forge's AI proposes three moves and the model picks. A separate, labelled mode, never the default.
-8. **Play a seat in the browser.** Today a person needs the command line.
+8. **Play a seat in the browser.** Today a person needs the command line. Step O of `docs/java-move.md`.
 9. **What voting is worth.** Compare 1 vote with several, with help on in both arms. `--compare` only measures help.
 10. **Reveals that come with a choice.** When a choice brings its own `DelayedReveal`, other than a discard, the seat is not shown those cards, so it knows less than it should. Found by reading the code, not reproduced.
 11. **Image keys are never set up.** `Duel` never calls `ImageKeys.initializeDirs`, so Forge's AI search can crash with a `NullPointerException` and fall back to simpler play. Seen in a red vs reanimator game.
-12. **Help off for people.** The guardrails also trim the menu of a person at a seat. They should only apply to models.
+12. **Help off for people.** `guard` already skips a person, but what is always on still trims their menu: duplicate actions, X values, an action tried three times, and forced choices. That should only apply to models. The browser seat does it right from the start (step O of `docs/java-move.md`).
 13. **Say your move.** A person can type or dictate "tap Watery Grave and Island to cast Countersculpt targeting Burst Lightning". It is matched only against legal choices, confirms when unsure, and recognises speech on this computer only. Needs item 8, the browser seat, first.
 14. **Brawl, then two-player Commander.** A commander in the deck file, starting life, the command zone and its extra cost in the prompt and the viewer, and commander damage. Check how much longer a 100-card singleton deck makes the prompt.
 15. **Four-player Commander.** Needs more than one opponent in the prompt, the help, the controller and the viewer. After item 14.
-16. **Move the Python side to Java and Spring Boot.** Pilots use the engine's objects instead of parsing printed text (debt 3), and the combat math gets unit tests (debt 2). Needs an ADR and a change to principle 6 in INTENT.md. Keep one process per game unless sharing is proven safe. Move one part at a time, and rerun a benchmark to show the pilots play the same. Do it before item 8.
+16. **Move the Python side to Java and Spring Boot.** Planned in `docs/java-move.md`, with the decision proposed in `docs/adr/0005-move-the-python-side-to-java.md`. The first step is spec 008. Item 3 is step B of that plan. Items 1, 8 and 12 are in step O, before the pilots move.
