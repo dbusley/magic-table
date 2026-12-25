@@ -39,7 +39,7 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
 - Models see menus numbered from 1. Inside `play.py` they are numbered from 0. `Seat.zero` converts.
 - The engine sometimes refuses a spell it offered, usually one with extra costs. The seat stops offering it for that turn.
 - Attackers with menace need two blockers, so the menu must not offer a single one.
-- Superior Spider-Man can copy another copy of himself forever if a pilot keeps saying yes. That overflows the stack.
+- Superior Spider-Man can copy another copy of himself forever if a pilot keeps saying yes. That overflows the stack. For a model, `Seat.fresh` takes `yes` off after three times with no change. A Claude agent at `seat.py` has no such guard.
 - LM Studio may load a model with a small context. Prompts reach about 14,000 characters. `Model.warm` asks for 16,384 tokens, but only `app.py` calls it. Running `play.py`, set the context when you load the model.
 
 ## Testing with a real model

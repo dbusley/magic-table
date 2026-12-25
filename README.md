@@ -85,7 +85,9 @@ The menu covers most of this. The command line does more, such as letting you pl
 | `ai` | Forge's own AI |
 | `me` | you, typing move numbers |
 
-Useful options: `--games 5` plays several games, `--show` prints each decision, and `--no-view` keeps the browser closed. Run `python3 play.py -h` for the rest.
+Useful options: `--games 5` plays several games, `--show` prints each decision, `--no-view` keeps the browser closed, and `--minutes 60` sets the time limit of a game. Run `python3 play.py -h` for the rest.
+
+**Time limit.** A game that runs too long is stopped. It is void and counts for nobody, and the next game starts. The limit is 30 minutes for each vote, so 150 minutes with 5 votes. If you play a seat there is none. `--minutes 0` turns it off. The longest finished game in 600 saved ones took 7.5 minutes, with 1 vote and Gemma 3 4B at about 2 seconds a call. If your model is more than four times slower, give a higher `--minutes`. Games that run out of time are the long ones, so leaving them out would distort a result.
 
 **LM Studio:** load the model with a context length of at least 16,000 and start the server in the Developer tab.
 
@@ -119,7 +121,7 @@ Small models are bad at arithmetic and easy to distract. So by default the table
 - It taps Cavern of Souls when that makes a creature uncounterable.
 - With `--votes 5` it asks five times and takes the most common answer.
 
-`--plain` turns off the first three. A few things stay on: duplicate actions, endless repeats and unpayable X values are left off the menu, forced choices are answered, and Cavern of Souls is tapped. The model gets extra tries if its answer cannot be used. After that, a safe legal move is made for it. The summary counts those moves. More than a few percent means the model is too small, or its context is.
+`--plain` turns off the first three. A few things stay on: duplicate actions, endless repeats and unpayable X values are left off the menu, forced choices are answered, and Cavern of Souls is tapped. An endless repeat is an action tried three times in a turn, or the same answer given three times to the same question while nothing in the game changes. The model gets extra tries if its answer cannot be used. After that, a safe legal move is made for it. The summary counts those moves. More than a few percent means the model is too small, or its context is.
 
 ## Does the help work?
 

@@ -225,6 +225,33 @@ class Menu(unittest.TestCase):
         self.assertEqual(e, '')
         self.assertEqual((got[0].ada, got[0].votes, got[0].plain), ('local:tiny', 5, False))
 
+    def test_time_limit(self):
+        import app
+
+        e, got = self.ask()
+        self.assertIsNone(got[0].minutes)
+        self.assertEqual(app.play.minutes(got[0]), 150)
+
+        # the set goes on after a game that ran out of time
+        played = []
+
+        def one_game(a, k, models, show, label=''):
+            played.append(k)
+            winner, detail = ('void', 'time limit of 150 minutes') if k == 1 else ('Ada', 'x')
+            return dict(winner=winner, turns=0, detail=detail)
+
+        got[0].games = 2
+        with (
+            mock.patch.object(app.play, 'one_game', one_game),
+            mock.patch.object(app.play, 'Model'),
+            mock.patch.object(app.runtime, 'ready'),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            l = app.Launcher(viewer.Show())
+            l.work(got[0])
+        self.assertEqual(played, [1, 2])
+        self.assertEqual(l.show.record, 'Ada 1, Ben 0')
+
     def test_bad_requests_do_not(self):
         for c in (
             dict(deck_a='../LICENSE'),

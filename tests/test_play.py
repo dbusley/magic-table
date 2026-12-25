@@ -1,6 +1,7 @@
 """Fast checks with no network and no Java. Run: python3 -m unittest discover tests"""
 
-import os, sys, unittest
+import contextlib, io, os, sys, tempfile, time, types, unittest, warnings
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import play
@@ -349,6 +350,408 @@ class Names(unittest.TestCase):
         text = s.prompt(p, m)
         for kept in (rule, fact, 'Your deck: 4 Ben Test Card', s.plan):
             self.assertIn(kept, text)
+
+
+# fixtures for spec 014: questions as the table prints them, rules text shortened
+DECK_014 = '''4 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+4 Requiting Hex | {B} | Instant | Sample rules text.
+2 Multiversal Passage | no cost | Land | Sample rules text.
+2 Stock Up | {2}{U} | Sorcery | Sample rules text.
+2 Bitter Triumph | {1}{B} | Instant | Sample rules text.
+4 Superior Spider-Man | {2}{U}{B} | Legendary Creature - Spider Human Hero | 4/4 | Sample rules text.
+4 Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | Sample rules text.
+'''
+HAND = [
+    'Swamp (Hand) id46',
+    'Requiting Hex (Hand) id22',
+    'Multiversal Passage (Hand) id30',
+    'Stock Up (Hand) id12',
+]
+CREATURE_HAND = ['Superior Spider-Man 4/4 (Hand) id42', 'Bitter Triumph (Hand) id2', HAND[0]]
+NAME_LAND = '? NAME a card for Petrified Hamlet: Land\n>>> DECISION D3'
+APPLY = '? Apply? copy a creature with Spider-Man  [choose 1]\n    #0 yes\n    #1 no\n>>> DECISION D4'
+COPY = '''? Superior Spider-Man: Choose a card   [choose 1]
+    #0 Seasoned Cryomancer 2/2 (Graveyard) id35
+    #1 Superior Spider-Man 4/4 (Graveyard) id43
+>>> DECISION D5'''
+
+
+def discard(opts, num=2, kind='Creature'):
+    lines = ''.join(f'    #{i} {o}\n' for i, o in enumerate(opts))
+    return f'? DISCARD {num}, or 1 of type {kind}  [choose 1..{num}]\n{lines}>>> DECISION D2'
+
+
+class Table:
+    '''A stand-in for the table: answer(command) gives the next printout.'''
+
+    def __init__(self, first, answer=lambda c: 'GAME OVER.'):
+        self.first, self.answer, self.sent = first, answer, []
+
+    def __call__(self, *cmds):
+        if not cmds:
+            return self.first
+        if cmds == ('deck',):
+            return DECK_014
+        if cmds[0].startswith('card ') or cmds[0] in ('facts', 'mana', 'view'):
+            return ''
+        self.sent.append(';'.join(cmds))
+        if len(self.sent) > 40:  # a loop must fail the test, not hang it
+            return 'GAME OVER.'
+        return self.answer(self.sent[-1])
+
+
+class Picker:
+    '''A stand-in model that always picks the same things: by menu label where it can.'''
+
+    def __init__(self, *wanted):
+        self.wanted, self.sent = wanted, []
+
+    def ask(self, messages, temp=0.3):
+        self.sent.append(messages)
+        menu = play.re.findall(r'(?m)^(\d+)\. (.*)$', messages[1]['content'])
+        picks = [int(i) for i, label in menu if label in self.wanted]
+        return '{"choice": %s}' % picks
+
+
+class FakeProcess:
+    '''A stand-in for the table's Java process. It runs until it is killed.'''
+
+    def __init__(self, stdout, result='', late=False):
+        self.out, self.result, self.late, self.killed = stdout.name, result, late, False
+        self.stdin = io.BytesIO()
+        stdout.write('ready\n')
+        stdout.close()
+        if result and not late:
+            self.finish()
+
+    def finish(self):
+        folder = os.path.dirname(self.out)
+        with open(os.path.join(folder, 'result.txt'), 'w') as f:
+            f.write(self.result)
+
+    def poll(self):
+        if self.late:  # the result appears just as the time runs out
+            self.finish()
+        return 0 if self.killed else None
+
+    def kill(self):
+        self.killed = True
+
+
+class FakeRecorder:
+    def __init__(self, show, port, admin, out, meta, hide=None):
+        self.meta = meta
+
+    def start(self):
+        pass
+
+    def finish(self, result):
+        pass
+
+
+WIN = 'GAME OVER. Winner: Ada on turn 5 | Ben lost'
+
+
+@contextlib.contextmanager
+def stand_in_games(*games, limits=()):
+    '''Run one_game without Java. games: FakeProcess arguments, one for each game.'''
+    procs, todo, limit = [], list(games), list(limits)
+
+    def popen(cmd, stdin, stdout, stderr):
+        stderr.close()
+        procs.append(FakeProcess(stdout, **todo.pop(0)))
+        return procs[-1]
+
+    nap = time.sleep
+    with tempfile.TemporaryDirectory() as d, warnings.catch_warnings():
+        warnings.simplefilter('ignore', ResourceWarning)
+        with contextlib.ExitStack() as stack:
+            for patch in (
+                mock.patch.object(play, 'H', d),
+                mock.patch.object(play.runtime, 'ready', lambda: None),
+                mock.patch.object(play.runtime, 'command', lambda *a: ['stand-in']),
+                mock.patch.object(play.subprocess, 'Popen', popen),
+                mock.patch.object(play.viewer, 'Recorder', FakeRecorder),
+                mock.patch.object(play.time, 'sleep', lambda s: nap(min(s, 0.01))),
+                mock.patch.object(play, 'minutes', lambda a: limit.pop(0)),
+            ):
+                stack.enter_context(patch)
+            yield procs
+
+
+class NoVoid(unittest.TestCase):
+    def seat(self, coach, model=None):
+        s = play.Seat(0, 'key', 'Ada', model or Picker(), False, coach)
+        for line in DECK_014.strip().split('\n'):
+            rules = line.split(' ', 1)[1]
+            s.cards[rules.split(' | ')[0]] = rules
+        s.deck = list(s.cards)
+        s.decktext = 'a deck'
+        s.send = lambda *c: ''
+        return s
+
+    def question(self, s, printout):
+        p = s.parse(printout)
+        return p, s.menu(p)
+
+    def test_discard_without_creature(self):
+        for coach in (True, False):
+            with self.subTest(coach=coach):
+                model = Fake('{"choice": [2]}', '{"choice": [1, 2]}')
+                s = self.seat(coach, model)
+                s.send = table = Table(discard(HAND))
+                s.play()
+                self.assertEqual(table.sent, ['#0;#1'])
+                text = model.sent[0][1]['content']
+                self.assertIn(
+                    'Discard 2 cards. You have no Creature card, so 1 card is not enough.\n'
+                    'Choose exactly 2.\n1. ',
+                    text,
+                )
+                self.assertNotIn('DISCARD', text)
+                self.assertNotIn('enough alone', text)
+                self.assertTrue(
+                    model.sent[1][-1]['content'].startswith(
+                        'You chose 1 card. Discard 2 cards: you have no Creature card.'
+                    )
+                )
+                self.assertEqual(s.n['bad'], 1)
+
+    def test_discard_with_creature(self):
+        for coach in (True, False):
+            with self.subTest(coach=coach):
+                s = self.seat(coach)
+                p, m = self.question(s, discard(CREATURE_HAND))
+                self.assertIsNone(s.check(p, m, [0]))
+                self.assertEqual(
+                    s.check(p, m, [1]),
+                    'Bitter Triumph is not a Creature card. Discard 2 cards, or 1 Creature card.',
+                )
+                for two in ([0, 1], [1, 2], [0, 2]):
+                    self.assertIsNone(s.check(p, m, two))
+                self.assertTrue(s.check(p, m, [0, 1, 2]))
+                self.assertTrue(s.check(p, m, []))
+                text = s.prompt(p, m)
+                self.assertIn(
+                    'Discard 2 cards, or just 1 Creature card.\nChoose from 1 to 2.\n'
+                    '1. Superior Spider-Man 4/4 (Hand) id42 (Creature, enough alone)\n'
+                    '2. Bitter Triumph (Hand) id2\n'
+                    '3. Swamp (Hand) id46',
+                    text,
+                )
+
+    def test_discard_never_loops(self):
+        for coach in (True, False):
+            with self.subTest(coach=coach):
+                model = Fake(*['{"choice": [2]}'] * 3)
+                s = self.seat(coach, model)
+                s.send = table = Table(discard(HAND))
+                s.play()
+                self.assertEqual(table.sent, ['#0;#1'])
+                self.assertEqual((s.n['fallback'], s.n['bad']), (1, 3))
+
+    def test_discard_edges(self):
+        for coach in (True, False):
+            with self.subTest(coach=coach):
+                s = self.seat(coach)
+                p, m = self.question(s, discard(HAND[:1]))
+                self.assertIsNone(s.check(p, m, [0]))
+                self.assertEqual(s.unless(p, m), (1, 'Creature', []))
+                self.assertIn('Discard 1 card.\nChoose exactly 1.', s.prompt(p, m))
+
+                p, m = self.question(s, discard(HAND, kind='Goblin'))
+                self.assertIsNone(s.unless(p, m))
+                self.assertIsNone(s.check(p, m, [1]))
+                self.assertEqual(s.fallback(p, m), [0])
+                self.assertIn('You decide: DISCARD 2, or 1 of type Goblin\nChoose from 1 to 2.', s.prompt(p, m))
+
+                p, m = self.question(s, discard(HAND, kind='Creature/Land'))
+                self.assertEqual(s.unless(p, m), (2, 'Creature/Land', [0, 2]))
+                p, m = self.question(s, APPLY)
+                self.assertIsNone(s.unless(p, m))
+
+    def test_name_a_land(self):
+        for coach in (True, False):
+            with self.subTest(coach=coach):
+                s = self.seat(coach)
+                s.seen = {'Bitter Triumph': 1}
+                p, m = self.question(s, NAME_LAND)
+                self.assertEqual([x[1] for x in m], ['Swamp', 'Multiversal Passage'])
+                for i in range(len(m)):
+                    s.model = Fake('{"choice": [%d]}' % (i + 1))
+                    s.send = table = Table(NAME_LAND)
+                    s.seen = {'Bitter Triumph': 1}
+                    s.play()
+                    self.assertEqual(table.sent, [m[i][1]])
+                self.assertEqual(
+                    s.check(p, m, [2]), '[3] is not on the menu. Use numbers from 1 to 2.'
+                )
+
+    def test_name_edges(self):
+        basics = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']
+        for coach in (True, False):
+            with self.subTest(coach=coach):
+                s = self.seat(coach)
+                for i in range(45):
+                    s.seen[f'Test Spell {i}'] = 1
+                    s.cards[f'Test Spell {i}'] = f'Test Spell {i} | {{R}} | Instant | x'
+                _, m = self.question(s, NAME_LAND)
+                self.assertEqual([x[0] for x in m], ['Swamp', 'Multiversal Passage'])
+                _, other = self.question(s, NAME_LAND.replace(': Land', ': Card'))
+                self.assertEqual([x[0] for x in other], [f'Test Spell {i}' for i in range(40)])
+                s.deck = ['Bitter Triumph']
+                _, m = self.question(s, NAME_LAND)
+                self.assertEqual(m, [(n, n) for n in basics])
+
+    def spider_man(self, s):
+        def answer(command):
+            if command == '#0':  # yes
+                return COPY
+            if command == '#1' and len(s.send.sent) % 2 == 0:  # the Spider-Man card
+                return APPLY
+            return 'GAME OVER.'
+
+        s.send = Table(APPLY, answer)
+        return s.send
+
+    def test_spider_man_loop(self):
+        for coach in (True, False):
+            with self.subTest(coach=coach):
+                model = Picker('yes', 'Superior Spider-Man 4/4 (Graveyard) id43')
+                s = self.seat(coach, model)
+                table = self.spider_man(s)
+                s.play()
+                self.assertEqual(table.sent, ['#0', '#1'] * 3 + ['#1'])
+                self.assertEqual(len(model.sent), 6)  # 'no' is taken without asking
+                self.assertEqual(
+                    s.log[-2:],
+                    [
+                        '   off the menu, chosen 3 times and nothing changed: yes',
+                        'T0 Ada: Apply? copy a creature with Spider-Man -> no  [automatic]',
+                    ],
+                )
+
+    def answered(self, s, printout, *picks, times=3):
+        '''The seat gives the same answer to the same question, through play().'''
+        for _ in range(times):
+            s.model = Picker(*picks)
+            s.send = Table(printout)
+            s.play()
+
+    def left(self, s, printout):
+        p, m = self.question(s, printout)
+        return [x[0] for x in s.fresh(p, s.guard(p, m))]
+
+    def test_counts_start_again(self):
+        board = MAIN1 + '\n' + APPLY
+        changes = (
+            MAIN1.replace('20 life', '19 life') + '\n' + APPLY,
+            '  | Life: Ada 20 > 18\n' + APPLY,
+        )
+        for coach in (True, False):
+            with self.subTest(coach=coach):
+                for changed in changes:
+                    s = self.seat(coach)
+                    s.parse(board)
+                    self.answered(s, APPLY, 'yes')
+                    self.assertEqual(self.left(s, board), ['no'])  # the same board again
+                    self.assertEqual(self.left(s, changed), ['yes', 'no'])
+                # a change between two rounds starts the count again
+                s = self.seat(coach)
+                for printout in (APPLY, APPLY, changes[1], APPLY):
+                    self.answered(s, printout, 'yes', times=1)
+                self.assertEqual(self.left(s, APPLY), ['yes', 'no'])
+                # another question, and another answer, have their own counts
+                s = self.seat(coach)
+                self.answered(s, APPLY, 'yes', times=2)
+                self.answered(s, APPLY.replace('with Spider-Man', 'twice'), 'yes', times=2)
+                self.answered(s, APPLY, 'no', times=2)
+                self.assertEqual(self.left(s, APPLY), ['yes', 'no'])
+                self.answered(s, APPLY, 'yes', times=1)
+                self.assertEqual(self.left(s, APPLY), ['no'])
+
+    def test_never_an_empty_menu(self):
+        two = '''? TARGET for Test  [choose 2]
+    #0 A
+    #1 B
+    #2 C
+>>> DECISION D6'''
+        for coach in (True, False):
+            with self.subTest(coach=coach):
+                s = self.seat(coach)
+                self.answered(s, APPLY, 'yes')
+                self.answered(s, APPLY, 'no')  # 'yes' is gone, so this is the only one left
+                self.assertEqual(self.left(s, APPLY), ['no'])
+
+                s = self.seat(coach)
+                self.answered(s, two, 'A', 'B')
+                self.assertEqual(self.left(s, two), ['A', 'B', 'C'])
+                any_two = two.replace('for Test  [choose 2]', 'for Other  [choose 0..2]')
+                self.answered(s, any_two, 'A')
+                self.assertEqual(self.left(s, any_two), ['B', 'C'])
+
+                none = two.replace('[choose 2]', '[choose 0..1]')
+                s = self.seat(coach)
+                self.answered(s, none)  # an empty answer
+                self.assertEqual(self.left(s, none), ['A', 'B', 'C'])
+
+        s = self.seat(True)
+        s.model = None
+        s.send = table = Table(APPLY, lambda c: APPLY if len(table.sent) < 5 else 'GAME OVER.')
+        with mock.patch('builtins.input', lambda p: '1'), contextlib.redirect_stdout(io.StringIO()):
+            s.play()
+        self.assertEqual(table.sent, ['#0'] * 5)
+        self.assertEqual(self.left(s, APPLY), ['yes', 'no'])
+
+    def args(self, **kw):
+        a = dict(minutes=None, votes=1, ada='local', ben='ai')
+        a.update(kw)
+        return types.SimpleNamespace(**a)
+
+    def main(self, *options):
+        decks = [os.path.join(os.path.dirname(play.__file__), 'decks', 'red.txt')] * 2
+        argv = ['play.py', *decks, '--ada', 'ai', '--no-view', *options]
+        out = io.StringIO()
+        with mock.patch.object(sys, 'argv', argv), contextlib.redirect_stdout(out):
+            with mock.patch.object(sys.stdin, 'isatty', lambda: False):
+                play.main()
+        return out.getvalue()
+
+    def test_minutes(self):
+        self.assertEqual(play.minutes(self.args()), 30)
+        self.assertEqual(play.minutes(self.args(votes=5)), 150)
+        self.assertEqual(play.minutes(self.args(ada='me')), 0)
+        self.assertEqual(play.minutes(self.args(ben='me', votes=5)), 0)
+        self.assertEqual(play.minutes(self.args(ada='me', minutes=7)), 7)
+        self.assertEqual(play.minutes(self.args(votes=5, minutes=0)), 0)
+        for bad in ('-1', '1.5', 'ten', ''):
+            with mock.patch.object(play, 'one_game') as game:
+                with self.assertRaises(SystemExit) as e:
+                    self.main('--minutes', bad)
+            self.assertEqual(str(e.exception), '--minutes must be a whole number, 0 or more.')
+            game.assert_not_called()
+
+    def play_one(self, **process):
+        a = self.args(ada='ai', deck_a='red.txt', deck_b='red.txt', plain=False, show=False)
+        with stand_in_games(process, limits=[0.002]) as procs:
+            r = play.one_game(a, 1, {}, play.viewer.Show())
+        self.assertTrue(procs[0].killed)
+        return r
+
+    def test_time_limit(self):
+        r = self.play_one()
+        self.assertEqual(r['winner'], 'void')
+        self.assertTrue(r['detail'].startswith('time limit of 0.002 minutes'), r['detail'])
+        r = self.play_one(result=WIN, late=True)
+        self.assertEqual((r['winner'], r['turns'], r['detail']), ('Ada', 5, 'Ben lost'))
+
+    def test_next_game_starts(self):
+        with stand_in_games({}, dict(result=WIN), limits=[0.002, 30]) as procs:
+            out = self.main('--games', '2')
+        self.assertEqual(len(procs), 2)
+        self.assertIn('Game 1: void: time limit of 0.002 minutes', out)
+        self.assertIn('Game 2: Ada won on turn 5', out)
+        self.assertRegex(out, r'\(ai\): 1 .*\(ai\): 0 +not counted: 1')
 
 
 if __name__ == '__main__':
