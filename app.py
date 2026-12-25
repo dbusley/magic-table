@@ -51,6 +51,7 @@ class Launcher:
             ben=q['ben'],
             games=games,
             votes=votes,
+            minutes=None,
             plain=q.get('help') is False,
             show=False,
             url=self.url,
