@@ -32,7 +32,7 @@ What the 100 games with help of the evening of 2026-12-24 show. They are `red` a
 | Attacks with one of the opponent's planeswalkers on the menu | 211, at least one attacker sent at one in 12 |
 | Of those, attacks that could kill The Theorist, Jace Beleren unblocked, with the opponent far from dead (`take` in section 4) | 10, sent at a planeswalker in 0 |
 
-**One of the two texts is more than `INTENT.md` allows today.** It says help is "arithmetic and blocking obvious blunders, no more". The planeswalker text is rules text and arithmetic. The sacrifice text says how to play a card. Testing it changes no game. Putting it in games needs a decision first: see the open questions.
+**One of the two texts is more than `INTENT.md` allows today.** It says help is "arithmetic and blocking obvious blunders, no more". The planeswalker text is rules text and arithmetic. The sacrifice text says how to play a card. Testing it changes no game. So the test runs with `INTENT.md` as it is. That sentence changes only if `save` passes, before the spec that puts the text into games. That is the owner's decision.
 
 **It measures choices, not wins.** If a text passes, a later spec puts it into games and measures that.
 
@@ -158,6 +158,8 @@ Each case gets its label from the board, the hand, the facts and the menu, never
 | F8 | Together with one burn spell in hand it kills something the spell alone does not | `unclear` |
 | F9 | Anything else | `waste` |
 
+**Trading a Firebrand for a 1/1 Illusion Token is a good use**, so it is `useful` under F3. 5 of the 10 `useful` cases are that trade. That is the owner's decision.
+
 F9 is a waste because the ability can be used at any time. The same damage is still there next turn, and until then the creature can attack or block.
 
 For F7 the burn is Lightning Strike 3, Burst Lightning 4 and Plasma Bolt 3 for each copy, and 2 once if Chandra, Torch of Defiance is in hand or on the model's side. For F8 a spell is Lightning Strike 3, Burst Lightning 2 or 4, or Nova Hellkite 1 against creatures only. Tomik adds 1 to each amount in both rules. Mana is not checked, which makes more cases unclear and none a waste.
@@ -203,7 +205,7 @@ A **case** counts when more than half of its answers in a format do. The verdict
 
 ### The pass mark
 
-Set before anything was run. `today` in this table is always measured on the same cases, in the same run.
+Set by the owner before anything was run. The sample is small, so a smaller gain could be chance. `today` in this table is always measured on the same cases, in the same run.
 
 | | Mark |
 | --- | --- |
@@ -274,6 +276,4 @@ Tests are in `tests/test_advice.py`, in the class `Advice`, with a stand-in for 
 
 ## 7. Open questions
 
-1. **May help give advice?** `INTENT.md` says help is arithmetic and blocking obvious blunders, no more. The `save` line is neither. Suggestion: approve the test without changing `INTENT.md`, once 013 is implemented. Change that sentence only if `save` passes, before the spec that puts it into games.
-2. **Is one Firebrand for a 1/1 Illusion Token a good use?** 5 of the 10 `useful` cases are that trade. Suggestion: yes, as backlog item 25 says "kills something". M2 lets 2 cases drop.
-3. **Are the pass marks right?** Half the wasted Firebrands, and 4 of the 10 Jaces. Suggestion: keep them. The sample is small, so a smaller gain could be chance.
+None

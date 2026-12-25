@@ -1,5 +1,5 @@
 ---
-id: "019-colors-in-the-opening-hand"
+id: "023-colors-in-the-opening-hand"
 title: "Check colors in the opening hand"
 version: 1
 status: draft
@@ -15,7 +15,7 @@ touches:
   - "specs/000-baseline.md"
 ---
 
-# Spec 019: Check colors in the opening hand
+# Spec 023: Check colors in the opening hand
 
 ## 1. Purpose
 
@@ -53,9 +53,9 @@ No new options, and no change to the protocol, the prompts or the saved files.
 | 5 cards or fewer, 1 land | meant to keep, but it mulligans | keep |
 | 5 cards or fewer, no land | mulligan | the same |
 
-**The number of cards** is the number of cards in the question, minus the number after `bottom`. Today `guard` takes 7 minus the number after `bottom`. But after a mulligan the table already shows the smaller hand and says `bottom 0`: it says so in all 721 saved questions. So `guard` takes every hand for 7 cards, and its rule for small hands never applies. The color check needs the right number, or it would send back small hands too, so this spec corrects it. With help, 4 saved hands of four or five cards with one land were sent back because of it.
+**The number of cards** is the number of cards in the question, minus the number after `bottom`. Today `guard` takes 7 minus the number after `bottom`. But after a mulligan the table already shows the smaller hand and says `bottom 0`: it says so in all 721 saved questions. So `guard` takes every hand for 7 cards, and its rule for small hands never applies. The color check needs the right number, or it would send back small hands too, so this spec corrects it, as the owner decided. With help, 4 saved hands of four or five cards with one land were sent back because of it.
 
-**A cheap card** is a card that is not a land and has a mana value of 3 or less, with X as 0. If the hand has none, `castable` is true and the hand is kept as today.
+**A cheap card** is a card that is not a land and has a mana value of 3 or less, with X as 0. If the hand has none, `castable` is true and the hand is kept as today: sending it back would be a rule about expensive cards, not about colors. It is 4 of the 554 hands. Both are the owner's decisions.
 
 **The colors of a card** are the colored symbols of its cost. Each needs a land of its own that makes that color. A symbol with two colors, such as `{U/B}`, needs one of them. `{1}`, `{X}` and `{C}` are ignored. A card without colored symbols can always be cast.
 
@@ -111,6 +111,4 @@ Tests are in `tests/test_play.py`, in a class `OpeningHands`, unless said otherw
 
 ## 7. Open questions
 
-1. **What is a cheap card?** Suggestion: a mana value of 3 or less.
-2. **Keep a hand with no cheap card at all?** Suggestion: yes, as today. Sending it back would be a rule about expensive cards, not about colors. It is 4 of the 554 hands.
-3. **Correct the hand size here too?** `guard` takes every hand for 7 cards, so its rule for small hands never applies. Suggestion: yes, in this spec. It is one line, and without it the color check would also send back hands of five cards or fewer.
+None
