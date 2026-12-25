@@ -5,8 +5,8 @@
   make runtime FORGE=/path/to/forge     # uses your own checkout
 
 Takes Forge at the commit below, applies src/forge-changes.patch, compiles it with the
-stubs in stubs/ and src/Duel.java, adds the card data and the jars, and packs the result.
-Needs git and a JDK 21 (javac). The jars come from build/lib, where ./gradlew libs puts
+stubs in stubs/ and our Java in src/main/java, adds the card data and the jars, and packs the
+result. Needs git and a JDK 21 (javac). The jars come from build/lib, where ./gradlew libs puts
 them, or from --lib FOLDER."""
 
 import argparse, io, os, shutil, subprocess, sys, tarfile, tempfile, zipfile
@@ -27,6 +27,7 @@ JARS = [
     'failureaccess.jar',
     'guava.jar',
 ]
+TABLE = 'src/main/java/com/dnabusleyllc/magictable/Duel.java'
 REPLACED = 'forge-core/src/main/java/forge/util/RSSReader.java'  # stubs/ has a version that never goes online
 
 
@@ -101,7 +102,7 @@ def main():
         files = (
             [f for m in MODULES for f in java_files(os.path.join(src, m, 'src', 'main', 'java'))]
             + java_files(os.path.join(H, 'stubs'))
-            + [os.path.join(H, 'src', 'Duel.java')]
+            + [os.path.join(H, *TABLE.split('/'))]
         )
         with open(os.path.join(w, 'files'), 'w', encoding='utf-8') as f:
             f.write('\n'.join('"' + x.replace('\\', '/') + '"' for x in files))

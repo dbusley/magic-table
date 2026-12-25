@@ -1,8 +1,16 @@
 diff --git a/forge-ai/src/main/java/forge/ai/AiController.java b/forge-ai/src/main/java/forge/ai/AiController.java
-index 8c7fe009..ac75b473 100644
+index 8c7fe009..18a0181f 100644
 --- a/forge-ai/src/main/java/forge/ai/AiController.java
 +++ b/forge-ai/src/main/java/forge/ai/AiController.java
-@@ -1409,6 +1409,7 @@ public class AiController {
+@@ -17,6 +17,7 @@
+  */
+ package forge.ai;
+ 
++import com.dnabusleyllc.magictable.ClaudeController;
+ import com.google.common.collect.Lists;
+ import com.google.common.collect.Sets;
+ 
+@@ -1409,6 +1410,7 @@ public class AiController {
      }
  
      public CardCollection getCardsToDiscard(final int min, final int max, final CardCollection validCards, final SpellAbility sa) {
@@ -11,10 +19,17 @@ index 8c7fe009..ac75b473 100644
              // the High Tide loop keeps its Stroke of Genius, High Tide, untap spells and counterspells
              final CardCollection tideSafe = LoopRunner.withoutTideKeys(player, validCards);
 diff --git a/forge-ai/src/main/java/forge/ai/AiCostDecision.java b/forge-ai/src/main/java/forge/ai/AiCostDecision.java
-index bc71c7f9..eb0417ee 100644
+index bc71c7f9..e40fc908 100644
 --- a/forge-ai/src/main/java/forge/ai/AiCostDecision.java
 +++ b/forge-ai/src/main/java/forge/ai/AiCostDecision.java
-@@ -455,6 +455,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+@@ -1,5 +1,6 @@
+ package forge.ai;
+ 
++import com.dnabusleyllc.magictable.ClaudeController;
+ import com.google.common.collect.Lists;
+ import com.google.common.collect.Multiset;
+ 
+@@ -455,6 +456,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
                  cost.getType().split(";"), player, source, ability);
          typeList = CardLists.filter(typeList, CardPredicates.canReceiveCounters(cost.getCounter()));
  
@@ -22,15 +37,16 @@ index bc71c7f9..eb0417ee 100644
          Card card;
          if (cost.getType().equals("Creature.YouCtrl")) {
              card = ComputerUtilCard.getWorstCreatureAI(typeList);
-diff --git a/forge-ai/src/main/java/forge/ai/ClaudeController.java b/forge-ai/src/main/java/forge/ai/ClaudeController.java
+diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
 new file mode 100644
 --- /dev/null
-+++ b/forge-ai/src/main/java/forge/ai/ClaudeController.java
-@@ -0,0 +1,1276 @@
++++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
+@@ -0,0 +1,1277 @@
 +// SPDX-License-Identifier: GPL-3.0-only
-+package forge.ai;
++package com.dnabusleyllc.magictable;
 +
 +import forge.LobbyPlayer;
++import forge.ai.*;
 +import forge.game.*;
 +import forge.game.ability.ApiType;
 +import forge.game.card.*;
@@ -874,7 +890,7 @@ new file mode 100644
 +
 +  private boolean skipOpt = false, optSeen = false;
 +  private final Set<Integer> optHosts = new HashSet<>();
-+  static boolean paying = false;
++  public static boolean paying = false;
 +
 +  @Override
 +  public List<OptionalCostValue> chooseOptionalCosts(SpellAbility sa, List<OptionalCostValue> l) {
@@ -887,7 +903,7 @@ new file mode 100644
 +    return r;
 +  }
 +
-+  Card chooseCounterCard(CardCollection l) {
++  public Card chooseCounterCard(CardCollection l) {
 +    return pick("PUT -1/-1 COUNTER on (cost)", l, 1, 1).get(0);
 +  }
 +
@@ -1304,10 +1320,17 @@ new file mode 100644
 +  }
 +}
 diff --git a/forge-ai/src/main/java/forge/ai/ComputerUtilCost.java b/forge-ai/src/main/java/forge/ai/ComputerUtilCost.java
-index 45e3480b..90f3fcd3 100644
+index 45e3480b..cc73dfb4 100644
 --- a/forge-ai/src/main/java/forge/ai/ComputerUtilCost.java
 +++ b/forge-ai/src/main/java/forge/ai/ComputerUtilCost.java
-@@ -776,7 +776,7 @@ public class ComputerUtilCost {
+@@ -1,5 +1,6 @@
+ package forge.ai;
+ 
++import com.dnabusleyllc.magictable.ClaudeController;
+ import java.util.Collection;
+ import java.util.List;
+ import java.util.Set;
+@@ -776,7 +777,7 @@ public class ComputerUtilCost {
              }
  
              // Try not to lose Planeswalker if not threatened

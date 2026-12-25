@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+package com.dnabusleyllc.magictable;
+
 import forge.*;
 import forge.ai.*;
 import forge.card.*;

@@ -1,10 +1,15 @@
 """Unpacking, the viewer's locks, and what a person playing is allowed to see. No network beyond this computer, no Java."""
 
 import contextlib, http.client, io, os, re, sys, tempfile, unittest, warnings, zipfile
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import runtime, viewer
+from tools import build_runtime
+
+JAVA = os.path.join(ROOT, 'src', 'main', 'java')
+CONTROLLER = os.path.join(JAVA, 'com', 'dnabusleyllc', 'magictable', 'ClaudeController.java')
 
 
 def archive(folder, entries, name='a.zip'):
@@ -61,8 +66,20 @@ class Unpacking(unittest.TestCase):
     def test_shipped_archive_is_safe(self):
         with zipfile.ZipFile(os.path.join(ROOT, 'runtime.zip')) as z:
             names = {i.filename for i in runtime.check(z)}
-        self.assertIn('app/Duel.class', names)
+        for c in ('Duel', 'ClaudeController'):
+            self.assertIn(f'app/com/dnabusleyllc/magictable/{c}.class', names)
+        self.assertNotIn('app/Duel.class', names)
+        self.assertNotIn('app/forge/ai/ClaudeController.class', names)
         self.assertIn('LICENSE', names)
+
+    def test_shipped_jars(self):
+        with zipfile.ZipFile(os.path.join(ROOT, 'runtime.zip')) as z:
+            names = set(z.namelist())
+        self.assertEqual(
+            sorted(n for n in names if n.startswith('lib/')),
+            ['lib/' + j for j in build_runtime.JARS],
+        )
+        self.assertNotIn('app/org/apache/commons/lang3/Strings.class', names)
 
 
 class Viewer(unittest.TestCase):
@@ -126,9 +143,7 @@ class Hidden(unittest.TestCase):
 
 
     def test_controller_reads_only_its_own_hand(self):
-        with open(
-            os.path.join(ROOT, 'src', 'forge', 'ai', 'ClaudeController.java'), encoding='utf-8'
-        ) as f:
+        with open(CONTROLLER, encoding='utf-8') as f:
             src = f.read()
         reads = re.findall(
             r'([\w()]*)\s*\.getCardsIn\(\s*ZoneType\.Hand\s*\)(\s*\.size\(\))?', src
@@ -140,16 +155,36 @@ class Hidden(unittest.TestCase):
 
 
 class Sources(unittest.TestCase):
+    def test_packages_match_folders(self):
+        files = [
+            os.path.join(d, f) for d, _, fs in os.walk(JAVA) for f in fs if f.endswith('.java')
+        ]
+        self.assertTrue(files)
+        for p in files:
+            with open(p, encoding='utf-8') as f:
+                declared = re.search(r'(?m)^package ([\w.]+);', f.read())
+            folder = os.path.relpath(os.path.dirname(p), JAVA).replace(os.sep, '.')
+            self.assertEqual(declared and declared[1], folder, p)
+
+    def test_main_class(self):
+        with tempfile.TemporaryDirectory() as r:
+            os.mkdir(os.path.join(r, 'lib'))
+            with mock.patch.object(runtime, 'ready', lambda: r):
+                self.assertEqual(
+                    runtime.command('out', 1)[-1], 'com.dnabusleyllc.magictable.Duel'
+                )
+
     def test_patch_holds_the_same_controller(self):
         with open(os.path.join(ROOT, 'src', 'forge-changes.patch'), encoding='utf-8') as f:
             p = f.read()
         part = next(
             x for x in p.split('diff --git ') if 'ClaudeController.java b/' in x.split('\n')[0]
         )
+        new = 'forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java'
+        self.assertEqual(part.split('\n')[0], f'a/{new} b/{new}')
+        self.assertIn(f'\n+++ b/{new}\n', part)
         body = part.split('\n@@', 1)[1].split('\n')[1:]
-        with open(
-            os.path.join(ROOT, 'src', 'forge', 'ai', 'ClaudeController.java'), encoding='utf-8'
-        ) as f:
+        with open(CONTROLLER, encoding='utf-8') as f:
             self.assertEqual(
                 [l[1:] for l in body if l.startswith('+')], f.read().rstrip('\n').split('\n')
             )
@@ -160,7 +195,6 @@ class Menu(unittest.TestCase):
 
     def ask(self, **change):
         import app
-        from unittest import mock
 
         with (
             mock.patch.object(app.play.Model, 'available', staticmethod(lambda url=None: ['tiny'])),

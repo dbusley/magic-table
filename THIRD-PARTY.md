@@ -5,7 +5,7 @@ This repository is licensed under GPL-3.0 (see `LICENSE`), because it contains a
 | Part | Version | Licence | Source |
 | --- | --- | --- | --- |
 | `app/forge/**`, the Forge engine (modules forge-core, forge-game, forge-ai), modified | commit `49801847bf95ebd80bab5fb749c935770ac73bbe` | GPL-3.0 | https://github.com/Card-Forge/forge/tree/49801847bf95ebd80bab5fb749c935770ac73bbe plus `src/forge-changes.patch` |
-| `app/Duel.class` and `app/forge/ai/ClaudeController*.class` | this repository | GPL-3.0 | `src/` |
+| `app/com/dnabusleyllc/magictable/**`, the table and the seat controller | this repository | GPL-3.0 | `src/main/java` and `src/forge-changes.patch` |
 | `app/io/sentry`, `app/org/tinylog`, `app/org/jgrapht`, `app/forge/util/RSSReader.class` | this repository | GPL-3.0 | `stubs/` |
 | `res/**`, card scripts and set lists from Forge, unmodified | same commit | GPL-3.0 as distributed by Forge; see the note on card text below | `forge-gui/res` in Forge |
 | `lib/guava.jar` | `com.google.guava:guava:32.0.1-jre` | Apache-2.0 | https://github.com/google/guava/tree/v32.0.1 |

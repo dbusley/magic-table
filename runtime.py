@@ -114,5 +114,5 @@ def command(out, port, *extra):
         *extra,
         '-cp',
         cp,
-        'Duel',
+        'com.dnabusleyllc.magictable.Duel',
     ]

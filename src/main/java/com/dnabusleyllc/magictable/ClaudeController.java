@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package forge.ai;
+package com.dnabusleyllc.magictable;
 
 import forge.LobbyPlayer;
+import forge.ai.*;
 import forge.game.*;
 import forge.game.ability.ApiType;
 import forge.game.card.*;
@@ -845,7 +846,7 @@ public class ClaudeController extends PlayerControllerAi {
 
   private boolean skipOpt = false, optSeen = false;
   private final Set<Integer> optHosts = new HashSet<>();
-  static boolean paying = false;
+  public static boolean paying = false;
 
   @Override
   public List<OptionalCostValue> chooseOptionalCosts(SpellAbility sa, List<OptionalCostValue> l) {
@@ -858,7 +859,7 @@ public class ClaudeController extends PlayerControllerAi {
     return r;
   }
 
-  Card chooseCounterCard(CardCollection l) {
+  public Card chooseCounterCard(CardCollection l) {
     return pick("PUT -1/-1 COUNTER on (cost)", l, 1, 1).get(0);
   }
 

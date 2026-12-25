@@ -124,7 +124,7 @@ class Patch(unittest.TestCase):
     def test_already_in_step(self):
         with open(ROOT + '/src/forge-changes.patch', encoding='utf-8') as f:
             p = f.read()
-        with open(ROOT + '/src/forge/ai/ClaudeController.java', encoding='utf-8') as f:
+        with open(ROOT + '/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java', encoding='utf-8') as f:
             self.assertEqual(sync_patch.sync(p, f.read()), p)
 
 

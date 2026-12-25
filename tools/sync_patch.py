@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Copy src/forge/ai/ClaudeController.java into src/forge-changes.patch, which must hold the same text."""
+"""Copy our ClaudeController.java into src/forge-changes.patch, which must hold the same text."""
 
 import os, re, sys
 
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SOURCE = 'src/main/java/com/dnabusleyllc/magictable/ClaudeController.java'
 
 
 def sync(patch, source):
@@ -27,9 +28,7 @@ if __name__ == '__main__':
     p = os.path.join(H, 'src', 'forge-changes.patch')
     with open(p, encoding='utf-8') as f:
         old = f.read()
-    with open(
-        os.path.join(H, 'src', 'forge', 'ai', 'ClaudeController.java'), encoding='utf-8'
-    ) as f:
+    with open(os.path.join(H, SOURCE), encoding='utf-8') as f:
         new = sync(old, f.read())
     if new == old:
         print('The patch is up to date.')

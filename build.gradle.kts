@@ -22,8 +22,6 @@ dependencies {
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 
-sourceSets.main { java.setSrcDirs(listOf("src")) }
-
 idea { module { excludeDirs.addAll(files("runtime", "games")) } }
 
 // runtime.py does the unpacking, so its checks and its stamp apply here too.

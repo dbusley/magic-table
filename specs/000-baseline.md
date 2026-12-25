@@ -12,8 +12,8 @@ produces:
   - "runtime.py"
   - "table.py"
   - "seat.py"
-  - "src/Duel.java"
-  - "src/forge/ai/ClaudeController.java"
+  - "src/main/java/com/dnabusleyllc/magictable/Duel.java"
+  - "src/main/java/com/dnabusleyllc/magictable/ClaudeController.java"
   - "src/forge-changes.patch"
   - "tools/build_runtime.py"
 touches: []
