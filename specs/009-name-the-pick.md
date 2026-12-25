@@ -31,6 +31,30 @@ What the logs of 2026-12-24 show (`games/20261224-1[5-9]*/decisions-Ada.txt`, pl
 | Targets for the red deck's damage cards where the pick was the model's own side | 84 of 307 (27%) |
 | Of those 84, the player itself, which is option 1 | 54 |
 
+### Result
+
+Gemma 3 4B, 5 samples, 760 answers, run on 2026-12-25.
+
+| | `today` | `named` | `targets` | `words` |
+| --- | --- | --- | --- | --- |
+| Decisions | 45 | 45 | 45 | 17 |
+| Unusable replies | 4 of 229 (2%) | 11 of 377 (3%) | 17 of 395 (4%) | 2 of 197 (1%) |
+| No usable answer after three tries | 0 of 225 (0%) | 2 of 225 (1%) | 3 of 225 (1%) | 0 of 85 (0%) |
+| Name and number differ, first usable reply | - | 74 of 223 (33%) | 85 of 222 (38%) | 57 of 85 (67%) |
+| Name and number still differ at the end | - | 61 of 223 (27%) | 66 of 222 (30%) | 51 of 85 (60%) |
+| Reason backs another card | 0 of 12 (0%) | 1 of 19 (5%) | 2 of 19 (11%) | - |
+| Damage at its own side | 45 of 85 (53%) | 73 of 85 (86%) | 15 of 84 (18%) | 21 of 85 (25%) |
+| Picked option 1 | 32 of 85 (38%) | 51 of 85 (60%) | 31 of 84 (37%) | 17 of 85 (20%) |
+| Ended the turn with a castable creature | 12 of 100 (12%) | 4 of 98 (4%) | 3 of 98 (3%) | - |
+| Seconds per decision | 3.0 | 4.1 | 4.2 | 4.3 |
+
+- **Naming the pick made it worse**, so the idea is dropped. Most mismatches named the card she had already cast, not the target.
+- **Spelling out the targets helped**, mostly through the words and less through the order.
+- 10 of the 15 misses in `targets` were two Plasma Bolt decisions, `red-mirror 22` and `red-blocks 46`, 5 of 5 each.
+- Some replies wanted to cast cards only the opponent has. The rules text is one list with no owners.
+
+Spec 012 follows this up. When it is built, it replaces this spec.
+
 ## 2. Non-goals
 
 - Any change to `play.py`, to a prompt in a real game, or to the files in `tests/prompts/`. The best format gets its own spec and a full benchmark.
