@@ -1,0 +1,344 @@
+"""The viewer page: its pure functions, run by node, and its markup."""
+
+import json, os, re, shutil, subprocess, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(ROOT, 'viewer.html'), encoding='utf-8') as f:
+    HTML = f.read()
+NODE = shutil.which('node')
+RUN = """
+const [name, args] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const f = {frameOf, thought, actions, phaseOf, nextPhase};
+process.stdout.write(JSON.stringify(f[name](...args)));
+"""
+
+
+def frame(at, log=(), turn=1, active='Ada', phase='MAIN1', bf=None, **more):
+    players = [dict(name=n, bf=(bf or {}).get(n, [])) for n in ('Ada', 'Ben')]
+    return dict(
+        more, at=at, turn=turn, active=active, phase=phase, players=players, stack=[], log=list(log)
+    )
+
+
+def said(who, pick, why, at, q=''):
+    return dict(who=who, q=q, pick=pick, why=why, at=at)
+
+
+def run(logs, feed=(), cards=(), **kw):
+    """Actions for one frame a second, each holding the given log entries."""
+    frames = [frame(i, l, **kw) for i, l in enumerate(logs)]
+    return Page.call(
+        'actions', frames, list(feed), {c: {} for c in cards}, max(len(frames) - 1, 0)
+    )
+
+
+@unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 007 by hand')
+class Page(unittest.TestCase):
+    @staticmethod
+    def call(name, *args):
+        block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
+        r = subprocess.run(
+            [NODE, '-e', block + RUN],
+            input=json.dumps([name, args]),
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            timeout=30,
+        )
+        if r.returncode:
+            raise AssertionError(r.stderr)
+        return json.loads(r.stdout)
+
+    def test_thought_clears_with_the_turn(self):
+        frames = [frame(i) for i in range(4)] + [frame(4, turn=2, active='Ben')]
+        feed = [said('Ada', 'end the turn', 'nothing left', 3.5)]
+        self.assertEqual(self.call('frameOf', frames, feed[0]), 3)
+        self.assertEqual(self.call('frameOf', frames, dict(at=-1)), 0)
+        self.assertEqual(self.call('thought', frames, feed, 2, 'Ada'), '')
+        self.assertEqual(self.call('thought', frames, feed, 3, 'Ada'), 'nothing left')
+        self.assertEqual(self.call('thought', frames, feed, 4, 'Ada'), '')
+
+    def test_thought_latest_per_pilot(self):
+        frames = [frame(0), frame(1), frame(2)]
+        feed = [
+            said('Ada', 'a', 'first', 0.1),
+            said('Ben', 'b', 'his own', 0.2),
+            said('Ada', 'c', 'second', 1.1),
+            said('Ada', 'd', '', 1.2),
+            said('Ada', 'e', 'you', 1.3),
+        ]
+        self.assertEqual(self.call('thought', frames, feed, 2, 'Ada'), 'second')
+        self.assertEqual(self.call('thought', frames, feed, 0, 'Ada'), 'first')
+        self.assertEqual(self.call('thought', frames, feed, 2, 'Ben'), 'his own')
+        for f in ([said('Ada', 'a', '', 0)], [said('Ada', 'a', 'you', 0)], []):
+            self.assertEqual(self.call('thought', frames, f, 2, 'Ada'), '')
+
+    def test_every_kind_of_line(self):
+        rows = [
+            ('Add To Stack: {p} cast X targeting [Y (12)]', '{p} cast X -> Y'),
+            ('Add To Stack: {p} cast X', '{p} cast X'),
+            ('Add To Stack: {p} activated X targeting [Y (12)]', '{p} used X -> Y'),
+            ('Add To Stack: {p} triggered X targeting [Y (12)]', "{p}'s X triggered -> Y"),
+            ('Land: {p} played X (24)', '{p} played X'),
+            (
+                'Combat: {p} assigned X (1) and Y (2) to attack {o}.',
+                '{p} attacked {o} with X and Y',
+            ),
+            ('Combat: {p} assigned X (1) to block Y (2).', '{p} blocked Y with X'),
+            ('Discard: {p} discards X (7).', '{p} discarded X'),
+            ('Mulligan: {p} has kept a hand of 7 cards', '{p} kept 7 cards'),
+            ('Mulligan: {p} has mulliganed down to 6 cards.', '{p} mulliganed to 6 cards'),
+        ]
+        logs, want = [], []
+        for p, o in (('Ada', 'Ben'), ('Ben', 'Ada')):
+            for line, text in rows:
+                logs.append(line.format(p=p, o=o))
+                want.append((p, text.format(p=p, o=o)))
+        got = run([logs])
+        self.assertEqual([(a['who'], a['text']) for a in got], want)
+        self.assertEqual([a['key'] for a in got[:3]], ['0:0', '0:1', '0:2'])
+        # one entry, several lines, and names with commas
+        got = run(
+            [
+                [
+                    "Combat: Ada didn't block Z (3).\nAda assigned Tomik, Izzet Sparkmage (6) and "
+                    'Y (4) to block Chandra, Torch of Defiance (9).'
+                ]
+            ]
+        )
+        self.assertEqual(
+            [a['text'] for a in got],
+            ['Ada blocked Chandra, Torch of Defiance with Tomik, Izzet Sparkmage and Y'],
+        )
+
+    def test_spell_and_target_are_one_line(self):
+        feed = [
+            said('Ada', 'cast Plasma Bolt {R}', 'kill it', 0.5),
+            said(
+                'Ada',
+                'Ben',
+                'go face',
+                0.9,
+                q='TARGET for Plasma Bolt: CARDNAME deals 2 damage to any target.',
+            ),
+        ]
+        got = run([[], ['Add To Stack: Ada cast Plasma Bolt targeting [Ben]']], feed)
+        self.assertEqual([a['text'] for a in got], ['Ada cast Plasma Bolt -> Ben'])
+        self.assertEqual(got[0]['why'], 'kill it\ngo face')
+
+    def test_no_rules_text(self):
+        cards = ['Lightning', 'Lightning Strike', 'Spell Snare']
+        got = run(
+            [
+                [
+                    'Add To Stack: Ben cast Spell Snare targeting '
+                    '[Lightning Strike deals 3 damage to any target.]',
+                    'Add To Stack: Ben cast Spell Snare targeting [Destroy target creature (2).]',
+                ]
+            ],
+            cards=cards,
+        )
+        self.assertEqual(
+            [a['text'] for a in got],
+            ['Ben cast Spell Snare -> Lightning Strike', 'Ben cast Spell Snare -> a spell'],
+        )
+
+    def test_left_out(self):
+        logs = [
+            'Damage: X (1) deals 2 damage to Ada.',
+            'Life: Life: Ada 20 > 18',
+            'Resolve Stack: X',
+            'Zone Change: X (1) was put into graveyard.',
+            "Combat: Ada didn't block X (1).",
+            'Add To Stack: Ada triggered X',
+            'Add To Stack: Ada triggered X targeting []',
+            'Something: nobody has seen before',
+            '',
+        ]
+        feed = [
+            said('Ada', 'done here, go to combat', 'on to combat', 0),
+            said('Ada', 'end the turn', 'done', 0),
+            said('Ada', 'do not respond, let it resolve', 'fine', 0),
+        ]
+        self.assertEqual(run([logs], feed), [])
+        got = run([['Add To Stack: Ada cast X targeting []']])
+        self.assertEqual([a['text'] for a in got], ['Ada cast X'])
+
+    def test_same_card_twice(self):
+        cast = 'Add To Stack: Ada cast Burst Lightning'
+        feed = [
+            said('Ben', 'cast Burst Lightning {R}', 'not hers', 0),
+            said('Ada', 'activate Burst Lightning {R}', 'wrong kind', 0),
+            said('Ada', 'cast Burst Lightning {R}', 'one', 0.2),
+            said('Ada', 'cast Burst Lightning {R}', 'two', 1.3),
+            said('Ada', 'cast Burst Lightning {R}', 'too late', 5),
+        ]
+        got = run([[cast], [cast], [cast]], feed)
+        self.assertEqual([a['why'] for a in got], ['one', 'two', ''])
+        # every other kind of line finds its own reason too
+        logs = [
+            'Mulligan: Ada has mulliganed down to 6 cards.',
+            'Mulligan: Ada has kept a hand of 6 cards',
+            'Add To Stack: Ada activated F targeting [Ben]',
+            'Land: Ada played Mountain (2)',
+            'Combat: Ada assigned Claw (7) to attack Ben.',
+            'Combat: Ada assigned Elf (8) to block Claw (9).',
+            'Discard: Ada discards Bolt (3).',
+        ]
+        feed = [
+            said('Ada', 'no', 'm1', 0, q='KEEP? (on the draw)'),
+            said('Ada', 'yes', 'm2', 0, q='KEEP? (on the draw)'),
+            said('Ada', 'activate F {T}', 'act', 0),
+            said('Ada', 'play Mountain', 'land', 0),
+            said('Ada', 'none', 'no attack', 0, q='ATTACK with'),
+            said('Ada', 'Claw 1/2 -> player', 'swing', 0, q='ATTACK with'),
+            said('Ada', 'Elf 1/1 blocks Claw 1/2', 'chump', 0, q='BLOCKS'),
+            said('Ada', 'Bolt', 'pitch', 0, q='DISCARD to hand size'),
+        ]
+        self.assertEqual(
+            [a['why'] for a in run([logs], feed)],
+            ['m1', 'm2', 'act', 'land', 'swing', 'chump', 'pitch'],
+        )
+
+    def test_own_side_label(self):
+        bf = dict(Ada=[dict(i=5, n='Mine', pt='1/1')], Ben=[dict(i=6, n='Theirs', pt='1/1')])
+
+        def labels(target, damage):
+            logs = [['Add To Stack: Ada cast Bolt targeting [%s]' % target], damage]
+            return [a['label'] for a in run(logs, bf=bf)]
+
+        def hit(to, kind=''):
+            return ['Damage: Bolt (1) deals 2 %sdamage to %s.' % (kind, to)]
+
+        self.assertEqual(labels('Ada', hit('Ada', 'non-combat ')), ['hit own side'])
+        self.assertEqual(labels('Mine (5)', hit('Mine (5)')), ['hit own side'])
+        self.assertEqual(labels('Theirs (6)', hit('Theirs (6)')), [''])
+        self.assertEqual(labels('Ada', hit('Ada', 'combat ')), [''])
+        self.assertEqual(labels('Ada', ['Resolve Stack: Counterspell']), [''])
+        self.assertEqual(labels('Ghost (9)', hit('Ghost (9)')), [''])
+        # damage after that player's next cast of the same card belongs to that cast
+        again = ['Add To Stack: Ada cast Bolt targeting [Theirs (6)]'] + hit('Ada')
+        self.assertEqual(labels('Ada', again), ['', ''])
+
+    def test_in_time_with_the_board(self):
+        frames = [
+            frame(0, ['Add To Stack: Ada cast Bolt targeting [Ada]']),
+            frame(1, ['Damage: Bolt (1) deals 2 damage to Ada.']),
+            frame(2, ['Land: Ada played X (2)']),
+        ]
+        feed = [said('Ada', 'play X', 'land', 2)]
+        first = self.call('actions', frames, feed, {}, 0)
+        self.assertEqual(first, self.call('actions', frames[:1], feed, {}, 0))
+        self.assertEqual([(a['key'], a['label']) for a in first], [('0:0', '')])
+        last = self.call('actions', frames, feed, {}, 2)
+        self.assertEqual(
+            [(a['key'], a['label']) for a in last], [('0:0', 'hit own side'), ('2:0', '')]
+        )
+
+    def test_gaps_and_old_games(self):
+        def texts(a, b):
+            frames = [
+                frame(0, ['Land: Ada played A (1)'], nlog=a),
+                frame(1, ['Land: Ada played B (2)'], nlog=b),
+            ]
+            return self.call('actions', frames, [], {}, 1)
+
+        got = texts(5, 46)
+        self.assertEqual(
+            [a['text'] for a in got],
+            ['Ada played A', 'Some moves here may be missing', 'Ada played B'],
+        )
+        self.assertEqual((got[1]['who'], got[1]['why'], got[1]['label']), ('', '', ''))
+        self.assertEqual(len({a['key'] for a in got}), 3)
+        self.assertEqual(len(texts(5, 45)), 2)
+        self.assertEqual(len(run([['Land: Ada played A (1)'], []])), 1)
+        # lines are filed under the turn they happened in
+        frames = [
+            frame(0, ['Mulligan: Ada has kept a hand of 7 cards'], turn=0, active=None),
+            frame(1, ['Turn: Turn 1 (Ada)', 'Land: Ada played A (1)']),
+            frame(
+                2,
+                ['Land: Ada played B (2)', 'Turn: Turn 2 (Ben)', 'Land: Ben played C (3)'],
+                turn=2,
+                active='Ben',
+            ),
+        ]
+        got = self.call('actions', frames, [], {}, 2)
+        self.assertEqual([a['turn'] for a in got], [0, 1, 1, 2])
+        self.assertEqual([a['active'] for a in got], ['', 'Ada', 'Ada', 'Ben'])
+
+    def test_phase_groups(self):
+        groups = {
+            'Draw': ('UNTAP', 'UPKEEP', 'DRAW'),
+            'Main 1': ('MAIN1',),
+            'Attack': ('COMBAT_BEGIN', 'COMBAT_DECLARE_ATTACKERS'),
+            'Block': ('COMBAT_DECLARE_BLOCKERS',),
+            'Damage': ('COMBAT_FIRST_STRIKE_DAMAGE', 'COMBAT_DAMAGE', 'COMBAT_END'),
+            'Main 2': ('MAIN2',),
+            'End': ('END_OF_TURN', 'CLEANUP'),
+            '': ('null', None, '', 'SOMETHING', 'constructor'),
+        }
+        for want, steps in groups.items():
+            for s in steps:
+                self.assertEqual(self.call('phaseOf', dict(phase=s)), want, s)
+
+    def test_next_phase(self):
+        steps = [
+            (1, 'MAIN1'),
+            (1, 'MAIN1'),
+            (1, 'COMBAT_DAMAGE'),
+            (2, 'UNTAP'),
+            (2, 'DRAW'),
+            (2, 'COMBAT_DECLARE_ATTACKERS'),
+            (3, 'MAIN1'),
+            (4, 'MAIN1'),
+        ]
+        frames = [frame(i, turn=t, phase=p) for i, (t, p) in enumerate(steps)]
+
+        def nxt(at, p):
+            return self.call('nextPhase', frames, at, p)
+
+        self.assertEqual(nxt(0, 'Main 1'), 6)
+        self.assertEqual(nxt(6, 'Main 1'), 7)
+        self.assertEqual(nxt(2, 'Draw'), 3)
+        self.assertEqual(nxt(3, 'Draw'), -1)
+        self.assertEqual(nxt(0, 'Block'), -1)
+        self.assertEqual(nxt(7, 'Main 1'), -1)
+
+    def test_hidden_opponent(self):
+        frames = [frame(0, ['Land: Ada played A (1)', 'Land: Ben played B (2)'])]
+        feed = [said('Ada', 'play A', 'mine', 0)]
+        self.assertEqual(self.call('thought', frames, feed, 0, 'Ben'), '')
+        got = self.call('actions', frames, feed, {}, 0)
+        self.assertEqual([(a['who'], a['why']) for a in got], [('Ada', 'mine'), ('Ben', '')])
+
+
+class Source(unittest.TestCase):
+    def test_one_script_and_nothing_from_outside(self):
+        self.assertEqual(len(re.findall(r'<script\b', HTML)), 1)
+        self.assertIsNone(re.search(r'https?:|@import|url\(|<(iframe|object|embed)\b', HTML))
+        for address in re.findall(r'(?:src|href)="([^"]*)"', HTML):
+            self.assertRegex(address, r'^(/(ada|ben)\.svg|data:,)$')
+
+    def test_no_function_is_defined_twice(self):
+        # a second definition silently replaces the first
+        names = re.findall(r'\bfunction (\w+)\(', HTML)
+        self.assertEqual(sorted(names), sorted(set(names)))
+
+    def test_markup(self):
+        strip = re.search(r'(?s)<div id="phases">(.*?)</div>', HTML)[1]
+        buttons = re.findall(r'(?s)<button\b([^>]*)>(.*?)</button>', strip)
+        names = [re.search(r'aria-label="([^"]+)"', a)[1] for a, _ in buttons]
+        self.assertEqual(names, ['Draw', 'Main 1', 'Attack', 'Block', 'Damage', 'Main 2', 'End'])
+        for _, inside in buttons:
+            self.assertIn('<svg', inside)
+        folded = re.search(r'(?s)<details([^>]*)>(.*?)</details>', HTML)
+        self.assertNotIn('open', folded[1])
+        self.assertIn('<summary>Full game log</summary>', folded[2])
+        self.assertIn('id="log"', folded[2])
+        self.assertIn('id="acts"', HTML)
+        self.assertNotIn('id="feed"', HTML)
+
+
+if __name__ == '__main__':
+    unittest.main()

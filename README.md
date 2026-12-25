@@ -6,8 +6,6 @@ Forge is an open-source rules engine. It deals the cards and enforces the rules.
 
 ![The viewer, showing a game in progress](docs/viewer.png)
 
-*The pilot in this picture is a test stand-in, so ignore its reasoning.*
-
 **This is unofficial fan work.** It is not affiliated with, endorsed by or sponsored by Wizards of the Coast. Magic: The Gathering, its card names and its card text belong to Wizards of the Coast. This project does not connect to MTG Arena or any other online game, and it cannot play there for you.
 
 ## Installation
@@ -103,7 +101,11 @@ Behind the scenes, `table.py` starts a game and prints one private key per seat.
 
 ## The viewer
 
-It shows the board, both hands, the stack, the game log and what the models said they were thinking. You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.
+It shows the board, both hands and the stack. Beside each model's picture is what it was thinking. A row between the players shows the phase, and you can click one to jump to the next time the game was in it.
+
+"What happened" has one short line for each move by either player, grouped by turn. Hover over or click a line marked "why" to read the model's reason. "hit own side" means a spell or ability damaged its own player or their card. Forge's full log is folded away below. Forge's own AI does not explain itself, so it has no reasons.
+
+You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.
 
 If you play a seat yourself, your opponent's hand and thoughts stay hidden until the game is over.
 

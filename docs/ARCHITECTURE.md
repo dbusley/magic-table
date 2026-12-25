@@ -25,7 +25,7 @@ flowchart LR
 | `play.py` | `Model` talks to a model server. `Seat` is one pilot's loop. `one_game` owns a game from start to files on disk. `main` is the command line. |
 | `bench.py` | The interval for a win rate, and the saved results of benchmark runs. |
 | `viewer.py` | `Recorder` photographs the table. `Show` holds the live game and finds old ones. `serve` is the web server. |
-| `viewer.html` | The whole front end: board, feed, log, replay controls, menu. |
+| `viewer.html` | The whole front end: board, thoughts, phase strip, list of moves, log, replay controls, menu. The list is worked out from Forge's log and the feed, by the functions between `// pure:start` and `// pure:end`. `tests/test_viewer.py` runs those with Node. |
 | `table.py`, `seat.py` | The table without `play.py`, for Claude agents. Fixed port 7788. |
 | `runtime.py` | Unpacks `runtime.zip` once, safely, and builds the Java command. |
 | `src/main/java/com/dnabusleyllc/magictable/Duel.java` | Loads the card data, seats two players, serves the socket, answers `spectate`, writes the results. |
