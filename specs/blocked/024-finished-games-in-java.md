@@ -20,7 +20,11 @@ How should the table cover them?
 | `Host: 127.0.0.1` with a space or a tab after it | 403 | 200 | No way found. Tomcat strips it before our code runs, as HTTP allows. |
 | `GET http://127.0.0.1:PORT`, with no path | 404 | 200, the page | No way found. Tomcat makes it `/` before our code runs. |
 | Exactly 100 header lines | 431 | 200 | Yes, with one Tomcat setting, `maxHeaderCount` at 99. Both then refuse, with 431 and 400. Not done. |
+| An empty line before the request | Closes without an answer | 200 | Not tried. |
+| `Sec-Fetch-Site: cross-site` written over two lines, on `/games` or `/game`. No browser writes it so. | 403 | 200 | Not tried. |
 | A replay with other bytes after the compressed data | The empty answer | The game | Yes, with about 30 lines that read gzip by hand. Not done. |
+
+The list cannot be proved complete. Two reviewers each found cases that were missing. A row that names the kind of request, and not each one, would cover the next one too.
 
 ## Other statuses
 
@@ -33,6 +37,8 @@ How should the table cover them?
 | A header line without a colon | 200 | 400 |
 | `ftp://` and a host in the request line | 200 | 400 |
 | More than 100 header lines, or a header over 64 KiB | 431 | 400 |
+| Several headers that are over 64 KiB together | 200 | 400 |
+| An unknown HTTP version such as `HTTP/1.2` | 200 | 505 |
 | `Sec-Fetch-Site: cross-site` with a space after it, on `/games` | 200 | 403 |
 | A method with a character that no method may hold | 501 | 400 |
 
@@ -54,7 +60,7 @@ Tomcat's own pages have `Content-Language`. It can only be dropped by writing ou
 | A field name of more than 50,000 characters | Passes it on | Empty, or defaults |
 | Half an emoji in the name of a field, in a replay or `summary.json` | Passes it on, or reads the three values | Empty, or defaults |
 | `frames` or `feed` that is a text | Cuts the text and passes it on | Empty |
-| `frames` or `feed` that is a number or an object | Drops the connection | Empty |
+| `frames` or `feed` that is a number, an object or `null` | Drops the connection | Empty |
 
 The limits on numbers, depth and names are Jackson's.
 
