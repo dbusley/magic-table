@@ -453,6 +453,13 @@ class FormatTest(Files):
         got = self.judge(FORMAT_LINE, answers({'a': [True], 'b': [False] * 9}))[1]
         self.assertIn('| all | 2 | 1 of 10 | 50% |', got)
 
+        # the range is judged before rounding: it ends at 23.76%, shown as 24%
+        flags = {f'd{i}': [False] * 5 for i in range(17)}
+        flags['d0'] = [True, True, True, False, False]
+        got = self.judge(FORMAT_LINE.replace('below=40', 'below=24'), answers(flags))
+        self.assertEqual(got[0], 'pass')
+        self.assertIn('| all | 17 | 3 of 85 | 4% | 0% to 24% | below 24% | pass |', got[1])
+
         for row in ('theirs', 'strays', 'ended'):
             line = FORMAT_LINE.replace('row=own_side', 'row=' + row)
             got = self.judge(line, answers({'a': [True, False]}, row=row))[1]
