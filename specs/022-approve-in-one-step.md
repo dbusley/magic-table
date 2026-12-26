@@ -1,7 +1,7 @@
 ---
 id: "022-approve-in-one-step"
 title: "Approve a spec in one step"
-version: 1
+version: 2
 status: implemented
 depends_on:
   - "015-approve-and-drop"
@@ -92,7 +92,7 @@ Everything in spec 015 still holds for `approve`, unless this section says other
    - a spec other than the named one is new and not a draft, or has another status than on `main`. Other drafts on the branch come along and stay drafts.
 4. **Check** that the spec is a draft and that everything in `depends_on` is `approved` or `implemented`, both on the merged text. A dependency that is a draft, dropped, superseded or missing stops it.
 5. **Settle the questions.** If the section says `None`, go on without asking, also without a terminal: there is nothing to answer, and rule 11 already forbids agents to run the command. Otherwise refuse if there is text before the first question, or if a question has no suggestion, and name that question. Refuse if standard input or output is not a terminal. Then print the questions and ask once. On yes, the section becomes `None`. On no, stop with `approve: you said no. Nothing was changed`.
-6. **Verify and commit**, as today: one commit, `Approve spec NNN`, that changes only the spec file. It holds the new status and the settled section. The questions stay readable in the history.
+6. **Verify and commit**, as today, with `make verify-text` in place of `make verify` when the change from GitHub's `main` is text only (spec 032): one commit, `Approve spec NNN`, that changes only the spec file. It holds the new status and the settled section. The questions stay readable in the history.
 7. **Check again and push**, as today. GitHub's `main` must still be where step 1 found it, and the local `main` must not have moved. The merge and the approval arrive in one push, so never one without the other.
 8. **Move the local `main`** to the pushed commit, as today.
 

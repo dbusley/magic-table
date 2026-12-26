@@ -1,7 +1,7 @@
 ---
 id: "016-java-tests"
 title: "Test the combat math in Java"
-version: 1
+version: 2
 status: implemented
 depends_on:
   - "000-baseline"
@@ -185,7 +185,7 @@ If there is no JDK 21, the exit code is 1, Gradle is not started and `make verif
 
 `make java` still writes to `runtime/`, so the rule not to run it during a game stays. A build in IntelliJ now unpacks `build/engine` and leaves `runtime/` alone.
 
-`make approve` and `make drop` run `make verify` in a new temporary folder, and `/review-spec` does so in an export. Each unpacks its own `build/engine`, which adds a few seconds. All of them, and `make finish`, now need a JDK 21.
+`make approve` and `make drop` run `make verify` in a new temporary folder, and `/review-spec` does so in an export. Each unpacks its own `build/engine`, which adds a few seconds. All of them, and `make finish`, now need a JDK 21. For a change of text only, `make approve` and `make drop` run `make verify-text` instead, which runs no Java tests (spec 032), so they need a JDK 21 only for a full run.
 
 ### The time limit
 

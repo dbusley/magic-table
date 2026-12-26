@@ -1,11 +1,15 @@
 """make finish, make approve and make drop, on throwaway repositories. Run: python3 -m unittest discover tests"""
 
 import os, pty, select, shutil, signal, subprocess, sys, tempfile, time, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ID = '007-thing'
 SPEC = f'specs/{ID}.md'
 BRANCH = f'spec/{ID}'
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import finish
+
 MAKEFILE = f"""verify:
 \t@grep -m1 '^status:' {SPEC}
 \t@test ! -e ../fail
@@ -210,6 +214,8 @@ class Finish(Repo):
                 code, out = self.finish(spec)
                 self.assertEqual(code, 0, out)
                 self.assertIn('status: implemented', out)  # the output of make verify
+                self.assertIn('Running make verify.\n', out)  # all of it, not only for text
+                self.assertNotIn('verify-text', out)
                 self.assertIn('git push origin main\n', out)
                 self.assertIn(f'git push origin --delete {BRANCH}', out)
                 self.assertNotIn('uncommitted', out)
@@ -496,7 +502,8 @@ class GitHub(Repo):
         at = self.base
         self.write(
             'Makefile',
-            'verify:\n'
+            # make verify-text fails, waits and hands over in the same ways as make verify.
+            'verify verify-text:\n'
             f"\t@grep -m1 '^status:' {SPEC}\n"
             '\t@test -z "$$BECAUSE"\n'
             f'\t@test ! -e "{at}/fail"\n'
@@ -907,6 +914,175 @@ class Decide(GitHub):
         self.decided(main, DROPPED, 'Drop spec 007')
         self.assertEqual(self.folder(self.repo), before)
 
+    def text_only(self, there):
+        """What finish.py says about the change from there to the files in the folder."""
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            return finish._text_only(self.repo, there)
+
+    def change(self, there, *steps):
+        """Go back to there, make the changes, and put them in the index."""
+        self.git('reset', '-q', '--hard', there)
+        self.git('clean', '-q', '-f', '-d', '-x')
+        for step, *args in steps:
+            if step == 'write':
+                self.write(args[0], 'new\n')
+            elif step == 'delete':
+                self.git('rm', '-q', '--', args[0])
+            elif step == 'move':
+                os.makedirs(os.path.dirname(os.path.join(self.repo, args[1])), exist_ok=True)
+                self.git('mv', '--', *args)
+            elif step == 'link':
+                path = os.path.join(self.repo, args[0])
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                if os.path.lexists(path):
+                    os.remove(path)
+                os.symlink('code.py', path)
+            elif step == 'mode':
+                os.chmod(os.path.join(self.repo, args[0]), int(args[1], 8))
+        self.git('add', '-A')
+
+    def test_text_only(self):
+        listed = (
+            'specs/a.md',
+            'specs/blocked/a.md',
+            'docs/a.md',
+            'docs/adr/a.md',
+            'README.md',
+            'INTENT.md',
+        )
+        others = (
+            'CLAUDE.md',
+            'AGENT_PROTOCOL.md',
+            'AGENTS.md',
+            'PILOT.md',
+            '.claude/settings.json',
+            '.claude/skills/a/SKILL.md',
+            'THIRD-PARTY.md',
+            'LICENSE',
+            'licenses/a.txt',
+            'tests/prompts/README.md',
+            'tests/test_a.py',
+            'decks/a.txt',
+            'benchmarks/a.json',
+            'docs/viewer.png',
+            '.gitattributes',
+            '.gitignore',
+            'notes.md',
+            'new/a.md',
+            'specs/new/x.md',
+            'specs/blocked/new/x.md',
+            'docs/new/a.md',
+            'docs/adr/new/a.md',
+            'tools/a.md',
+            'xdocs/a.md',
+            'sub/README.md',
+            'sub/specs/a.md',
+            'README.md.orig',
+            'specs/a.mdx',
+            'specs/a.txt',
+        )
+        start = self.git('rev-parse', 'HEAD').strip()
+
+        # Upper and lower case matter. From a commit that has none of the names, because a Mac
+        # takes two that differ only there for one file.
+        for path in ('readme.md', 'Intent.md', 'Docs/a.md', 'specs/a.MD', 'docs/a.Md'):
+            with self.subTest(path):
+                self.change(start, ('write', path))
+                self.assertFalse(self.text_only(start))
+        self.change(start)
+
+        for path in listed + others:
+            if path != '.gitignore':
+                self.write(path, 'old\n')
+        for path in ('specs/run.md', 'specs/tool.md'):
+            self.write(path, 'old\n')
+        os.chmod(os.path.join(self.repo, 'specs/run.md'), 0o755)
+        os.symlink('../code.py', os.path.join(self.repo, 'specs', 'link.md'))
+        self.commit('every kind of file')
+        there = self.git('rev-parse', 'HEAD').strip()
+        self.assertTrue(self.git('ls-files', '-s', 'specs/run.md').startswith('100755'))
+
+        for path in listed:
+            new = os.path.join(os.path.dirname(path), 'b.md') if '/' in path else None
+            for steps in ([('write', path)], [('delete', path)]):
+                with self.subTest(path=path, step=steps[0][0]):
+                    self.change(there, *steps)
+                    self.assertTrue(self.text_only(there))
+            with self.subTest(path=path, step='new'):
+                if new:
+                    self.change(there, ('write', new))
+                    self.assertTrue(self.text_only(there))
+                else:
+                    self.change(there, ('delete', path))
+                    self.commit('without it')
+                    without = self.git('rev-parse', 'HEAD').strip()
+                    self.write(path, 'new\n')
+                    self.git('add', '-A')
+                    self.assertTrue(self.text_only(without))
+
+        odd = ('specs/with space.md', 'specs/-x.md', 'docs/"q".md', 'docs/adr/n\nl.md')
+        for path in odd + ('specs/\u00e9t\u00e9.md', 'docs/a\\b.md', 'docs/a\rb.md'):
+            with self.subTest(path):
+                self.change(there, ('write', path))
+                self.assertTrue(self.text_only(there))
+        for path in ('spe cs/a.md', 'docs/a.md ', 'docs/a.md\n', 'docs/a\n/b.md'):
+            with self.subTest(path):
+                self.change(there, ('write', path))
+                self.assertFalse(self.text_only(there))
+
+        for path in others:
+            with self.subTest(path):
+                self.change(there, ('write', path))
+                self.assertFalse(self.text_only(there))
+                # With a text file before it and after it in the order of git.
+                self.change(
+                    there, ('write', '.claude.md'), ('write', 'README.md'), ('write', path),
+                    ('write', 'specs/zz.md'),
+                )
+                self.assertFalse(self.text_only(there))
+            with self.subTest(path=path, step='delete'):
+                self.change(there, ('delete', path), ('write', 'README.md'))
+                self.assertFalse(self.text_only(there))
+
+        for what, yes, steps in (
+            ('several', True, [('write', p) for p in listed]),
+            ('renamed', True, [('move', 'specs/a.md', 'docs/c.md')]),
+            ('from another', False, [('move', 'code.py', 'docs/code.md')]),
+            ('to another', False, [('move', 'docs/a.md', 'docs/a.txt')]),
+            ('new link', False, [('link', 'specs/new.md')]),
+            ('file to link', False, [('link', 'specs/a.md')]),
+            ('link to file', False, [('delete', 'specs/link.md'), ('write', 'specs/link.md')]),
+            ('link deleted', False, [('delete', 'specs/link.md')]),
+            ('made executable', False, [('mode', 'specs/tool.md', '755')]),
+            ('new executable', False, [('write', 'docs/x.md'), ('mode', 'docs/x.md', '755')]),
+            ('executable changed', False, [('write', 'specs/run.md')]),
+            ('not executable any more', False, [('mode', 'specs/run.md', '644')]),
+            ('executable deleted', False, [('delete', 'specs/run.md')]),
+        ):
+            with self.subTest(what):
+                self.change(there, *steps)
+                self.assertEqual(self.text_only(there), yes)
+
+        # A submodule, also when git was told not to show them.
+        self.change(there)
+        os.mkdir(os.path.join(self.repo, 'docs', 'sub.md'))
+        self.git('update-index', '--add', '--cacheinfo', f'160000,{there},docs/sub.md')
+        self.git('config', 'diff.ignoreSubmodules', 'all')
+        self.assertFalse(self.text_only(there))
+        self.git('config', '--unset', 'diff.ignoreSubmodules')
+
+        # As make approve has it: the merge committed, and the status only in the file.
+        self.change(there, ('write', 'code.py'))
+        self.commit('merge')
+        self.write(SPEC, APPROVED)
+        self.assertFalse(self.text_only(there))
+        self.assertTrue(self.text_only('HEAD'))
+        self.write('code.py', 'not committed\n')
+        self.assertFalse(self.text_only('HEAD'))
+
+        with self.assertRaisesRegex(finish._Refusal, '^git diff failed: '):
+            self.text_only('0' * 40)
+
     def make(self, *args):
         """This repository's Makefile, run in the throwaway repository."""
         r = subprocess.run(
@@ -948,6 +1124,14 @@ class Decide(GitHub):
         self.assertEqual(code, 0, out)
         self.decided(main, APPROVED, 'Approve spec 007')
 
+
+# What make drop and make approve say when only text changes, and when more does.
+TEXT_RUN = 'Only text changes, so running make verify-text on main as it will be.'
+FULL_RUN = 'Running make verify on main as it will be.'
+LOOK = (
+    'Only the checks for text ran here. GitHub now runs all of make verify on main: '
+    'look at the result there.'
+)
 
 NEW = '008-new'
 NEW_SPEC = f'specs/{NEW}.md'
@@ -1252,7 +1436,8 @@ class OneStep(GitHub):
         self.failed(before, code, out)
 
         self.there('branch', '-q', '-D', 'docs/spec-008')
-        self.on_github({NEW_SPEC: new_spec()}, 'docs/clean')
+        # With a change that is not text, so that all of make verify runs.
+        self.on_github({NEW_SPEC: new_spec(), 'other.py': 'x\n'}, 'docs/clean')
         self.write('fail', '', at=self.base)
         code, out = self.approve('008')
         self.assertIn('make verify failed', out.splitlines()[-1])
@@ -1420,6 +1605,53 @@ class OneStep(GitHub):
         self.assertEqual(here, there)
         self.assertIn('Code.py', os.listdir(self.repo))
         self.assertEqual(self.read('Sub/mine'), 'mine\n')
+
+    def test_which_checks(self):
+        makefile = 'verify verify-text:\n\t@echo "$@ runs"\n'
+        for what, words, changes_code in (
+            ('on main', ('approve', '007'), False),
+            ('a branch with text', ('approve', '008'), False),
+            ('drop', ('drop', '007'), False),
+            ('a branch with code', ('approve', '008'), True),
+        ):
+            with self.subTest(what):
+                self.again()
+                self.put({'Makefile': makefile})
+                files = {NEW_SPEC: new_spec(), 'docs/how.md': 'x\n'}
+                if changes_code:
+                    files['code.py'] = 'theirs\n'
+                self.on_github(files, BRANCH_OF_DRAFT)
+                self.env['BECAUSE'] = WHY
+                code, out = self.decide(*words)
+                self.assertEqual(code, 0, out)
+                lines = out.splitlines()
+                target = 'verify' if changes_code else 'verify-text'
+                self.assertEqual([x for x in lines if x.endswith(' runs')], [f'{target} runs'])
+                before = lines[lines.index(f'{target} runs') - 1]
+                self.assertEqual(before, FULL_RUN if changes_code else TEXT_RUN)
+                self.assertNotIn(TEXT_RUN if changes_code else FULL_RUN, lines)
+                pushed = next(i for i, x in enumerate(lines) if x.startswith('Pushed "'))
+                if changes_code:
+                    self.assertNotIn(LOOK, lines)
+                else:
+                    self.assertEqual(lines[pushed + 1], LOOK, out)
+                    self.assertEqual(lines.count(LOOK), 1)
+
+    def test_text_checks_fail(self):
+        self.on_github({NEW_SPEC: new_spec()}, BRANCH_OF_DRAFT)
+        self.busy()
+        before = self.state()
+        self.write('fail', '', at=self.base)
+        for verb, run in (
+            ('approve', self.approve),
+            ('approve', lambda: self.approve('008')),
+            ('drop', self.drop),
+        ):
+            code, out = run()
+            self.assertEqual(out.splitlines()[-1], f'{verb}: make verify-text failed', out)
+            self.assertNotIn('Pushed', out)
+            self.assertNotIn(LOOK, out)
+            self.failed(before, code, out)
 
     def test_waits(self):
         names = ('001-first', '002-second')

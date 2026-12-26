@@ -18,6 +18,9 @@ from speccheck import HEADINGS, _open_questions, frontmatter
 # Ignored files that can be made again. Git deletes every ignored file with a worktree.
 _REMAKEABLE = {'__pycache__', '.DS_Store', '.gradle', '.ruff_cache', 'build', 'runtime'}
 
+# The files that only make verify-text reads, or nothing at all. * does not cross a folder.
+_TEXT = re.compile(r'(specs|specs/blocked|docs|docs/adr)/[^/]*\.md|README\.md|INTENT\.md')
+
 
 class _Refusal(Exception):
     pass
@@ -369,10 +372,35 @@ def _not_level(root, here, there):
     return _Refusal('the local main and main on GitHub differ. Run git pull on main')
 
 
-def _commit(work, rel, base, status, because, message, settle=False):
-    """Set the status in the temporary worktree, run the gate and commit. The new commit.
+def _text_only(work, there):
+    """Is the change from the commit there to the files in work text only?
 
-    With settle, the open questions become None."""
+    A new test that reads a file on the list belongs in test_reviews.py or test_speccheck.py.
+    Otherwise the file comes off the list."""
+    raw = _out(
+        work,
+        'diff',
+        '--raw',
+        '-z',
+        '--no-renames',
+        '--ignore-submodules=none',
+        there,
+        '--',
+        exact=True,
+    ).split('\0')
+    for modes, path in zip(raw[::2], raw[1::2]):
+        old, new = modes[1:].split()[:2]
+        # 000000 is a side where the file is missing. Links and executables have other modes.
+        if not {old, new} <= {'000000', '100644'} or not _TEXT.fullmatch(path):
+            return False
+    return True
+
+
+def _commit(work, rel, base, there, status, because, message, settle=False):
+    """Set the status in the temporary worktree, run the gate and commit.
+
+    The new commit, and whether only the checks for text ran. there is GitHub's main, where the
+    change starts. With settle, the open questions become None."""
     path = os.path.join(work, rel)
     text = _read(path).decode('utf-8')
     head = re.match(r'---\n.*?\n---\n', text, re.S)[0]
@@ -393,21 +421,33 @@ def _commit(work, rel, base, status, because, message, settle=False):
     with open(path, 'wb') as f:
         f.write(after)
     _say(f'{rel}: status is now {status}')
-    _say('Running make verify on main as it will be.')
+    text_only = _text_only(work, there)
+    target = 'verify-text' if text_only else 'verify'
+    lead = 'Only text changes, so running' if text_only else 'Running'
+    _say(f'{lead} make {target} on main as it will be.')
     # The outer make's flags, such as -i, must not let a failed check through.
     ours = ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL', 'GNUMAKEFLAGS', 'BECAUSE')
     env = {k: v for k, v in os.environ.items() if k not in ours}
-    if subprocess.call(['make', 'verify'], cwd=work, env=env):
-        raise _Refusal('make verify failed')
+    if subprocess.call(['make', target], cwd=work, env=env):
+        raise _Refusal(f'make {target} failed')
     if _read(path) != after or _out(work, 'rev-parse', 'HEAD').strip() != base:
-        raise _Refusal(f'make verify changed {rel} or committed')
+        raise _Refusal(f'make {target} changed {rel} or committed')
     r = _git(work, 'commit', '-q', '-m', message, '--', rel)
     if r.returncode:
         sys.stderr.write(_visible(r.stdout + r.stderr))
         sys.stderr.flush()
         raise _Refusal('the commit failed')
     _say(f'Committed: {message}')
-    return _out(work, 'rev-parse', 'HEAD').strip()
+    return _out(work, 'rev-parse', 'HEAD').strip(), text_only
+
+
+def _say_pushed(message, new, text_only):
+    _say(f'Pushed "{message}" to main on GitHub ({new[:7]}).')
+    if text_only:
+        _say(
+            'Only the checks for text ran here. GitHub now runs all of make verify on main: '
+            'look at the result there.'
+        )
 
 
 def _push(root, new):
@@ -713,7 +753,9 @@ def _approve(root, spec):
             _ask(rel, questions)
 
         message = f'Approve spec {nnn}'
-        new = _commit(work, rel, merged, 'approved', None, message, settle=bool(questions))
+        new, text_only = _commit(
+            work, rel, merged, there, 'approved', None, message, settle=bool(questions)
+        )
         # make verify took a while. What was checked must still hold.
         tree = _check_files(root, rel, here, new)
         if _on_github(root) != there:
@@ -723,7 +765,7 @@ def _approve(root, spec):
         if _tip(root, 'main') != here:
             raise _Refusal('main moved while this ran. Run it again')
         _push(root, new)
-        _say(f'Pushed "{message}" to main on GitHub ({new[:7]}).')
+        _say_pushed(message, new, text_only)
         _move_main(root, tree, new, here)
     if waits:
         _say(f'{name} is approved and waits for {", ".join(waits)}')
@@ -753,13 +795,13 @@ def _drop(root, spec, because):
 
     message = f'Drop spec {nnn}'
     with _temporary(root, base) as work:
-        new = _commit(work, rel, base, 'dropped', because, message)
+        new, text_only = _commit(work, rel, base, base, 'dropped', because, message)
         # make verify took a while. Level with GitHub must still mean level with what we tested.
         tree = _check_folders(root, rel)
         if _tip(root, 'main') != base:
             raise _Refusal('main moved while this ran. Run it again')
         _push(root, new)
-        _say(f'Pushed "{message}" to main on GitHub ({new[:7]}).')
+        _say_pushed(message, new, text_only)
         _move_main(root, tree, new, base)
     return 0
 
