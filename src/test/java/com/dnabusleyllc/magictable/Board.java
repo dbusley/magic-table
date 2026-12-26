@@ -10,6 +10,7 @@ import forge.game.card.*;
 import forge.game.combat.*;
 import forge.game.phase.*;
 import forge.game.player.*;
+import forge.game.spellability.*;
 import forge.game.zone.*;
 import forge.util.*;
 import java.util.*;
@@ -128,5 +129,17 @@ final class Board {
         .lines()
         .filter(l -> l.matches("  (FACT|LETHAL|WINCAST)\\b.*"))
         .toList();
+  }
+
+  /** Picks this action while the pilot has priority, and returns the BURN line of its target question. */
+  String burnLine(String action) {
+    pilot.batchTurn = game.getPhaseHandler().getTurn();
+    seat.in.add(action);
+    SpellAbility sa = pilot.chooseSpellAbilityToPlay().get(0);
+    // Read only if the question has more than one answer.
+    seat.in.add("#0");
+    pilot.askTargets(sa);
+    seat.in.clear();
+    return seat.all.toString().lines().filter(l -> l.startsWith("  BURN ")).findFirst().orElseThrow();
   }
 }

@@ -205,4 +205,243 @@ class CombatMathTest {
     assertTrue(has(notYet, attack(2, 2, 6)), notYet.toString());
     assertFalse(has(notYet, "  WINCAST"), notYet.toString());
   }
+
+  private static String counting(int damage, String cards) {
+    return " That counts " + damage + " damage from attack triggers (" + cards + ").";
+  }
+
+  private static String burnWins(String spell, int does, int sure, int life) {
+    return "  FACT "
+        + spell
+        + " aimed at the opponent does "
+        + does
+        + (sure > 0 ? " and your attack does at least " + sure : "")
+        + ". They have "
+        + life
+        + " life. THAT WINS THE GAME unless they have a trick.";
+  }
+
+  private static String lethal(Card... attackers) {
+    StringBuilder b = new StringBuilder("  LETHAL");
+    for (Card c : attackers) b.append(" id").append(c.getId());
+    return b.toString();
+  }
+
+  @Test
+  void sacrificedCreatureDoesNotAttack() {
+    Board b = new Board();
+    b.yours("Fanatical Firebrand");
+    b.yours("Hill Giant");
+    b.theirLife(5);
+    List<String> lines = b.factsWithSpells();
+    assertTrue(has(lines, attack(4, 4, 5)), lines.toString());
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+
+    Board low = new Board();
+    Card brand = low.yours("Fanatical Firebrand"), giant = low.yours("Hill Giant");
+    low.theirLife(4);
+    List<String> wins = low.factsWithSpells();
+    assertTrue(wins.contains(lethal(giant, brand)), wins.toString());
+  }
+
+  @Test
+  void burnLineLeavesOutTheSacrifice() {
+    Board b = new Board();
+    b.yours("Fanatical Firebrand");
+    b.yours("Hill Giant");
+    b.theirLife(5);
+    assertEquals("  BURN 1 3 5", b.burnLine("activate Fanatical Firebrand"));
+  }
+
+  @Test
+  void attackTriggerCounts() {
+    Board b = new Board();
+    b.yours("Hired Claw");
+    b.theirs("Grizzly Bears");
+    List<String> lines = b.facts();
+    assertTrue(lines.contains(attack(2, 1, 20) + counting(1, "Hired Claw")), lines.toString());
+
+    Board low = new Board();
+    Card claw = low.yours("Hired Claw");
+    low.theirs("Grizzly Bears");
+    low.theirLife(1);
+    List<String> wins = low.facts();
+    assertTrue(wins.contains(lethal(claw)), wins.toString());
+
+    Board two = new Board();
+    two.yours("Hired Claw").setTapped(true);
+    two.yours("Hired Claw");
+    List<String> both = two.facts();
+    assertTrue(
+        both.contains(attack(3, 3, 20) + counting(2, "Hired Claw, Hired Claw")), both.toString());
+  }
+
+  private static List<String> clawBolt(int theirLife) {
+    Board b = new Board();
+    b.yours("Hired Claw");
+    b.yours("Mountain");
+    b.inHand("Lightning Bolt");
+    b.theirs("Grizzly Bears");
+    b.theirLife(theirLife);
+    return b.factsWithSpells();
+  }
+
+  @Test
+  void burnPlusTriggerWins() {
+    List<String> wins = clawBolt(4);
+    assertTrue(has(wins, "  WINCAST cast Lightning Bolt "), wins.toString());
+    assertTrue(wins.contains(burnWins("Lightning Bolt", 3, 1, 4)), wins.toString());
+
+    List<String> notYet = clawBolt(5);
+    assertFalse(has(notYet, "  WINCAST"), notYet.toString());
+  }
+
+  @Test
+  void triggerThatCouldFailIsNotCounted() {
+    Board hexproof = new Board();
+    hexproof.yours("Hired Claw");
+    hexproof.theirs("Grizzly Bears");
+    hexproof.theirs("Leyline of Sanctity");
+    List<String> lines = hexproof.facts();
+    assertTrue(lines.contains(attack(1, 0, 20)), lines.toString());
+
+    Board noLizard = new Board();
+    noLizard.yours("Hired Claw").setTapped(true);
+    noLizard.yours("Goblin Piker");
+    noLizard.theirs("Grizzly Bears");
+    lines = noLizard.facts();
+    assertTrue(lines.contains(attack(2, 0, 20)), lines.toString());
+
+    Board anyTarget = new Board();
+    anyTarget.yours("Raging Regisaur");
+    anyTarget.theirs("Grizzly Bears");
+    lines = anyTarget.facts();
+    assertTrue(lines.contains(attack(4, 0, 20)), lines.toString());
+
+    Board myr = new Board();
+    myr.yours("Hired Claw").setTapped(true);
+    myr.yours("Maskwood Nexus");
+    myr.yours("Iron Myr");
+    myr.yours("Mountain");
+    myr.inHand("Lightning Bolt");
+    myr.theirs("Grizzly Bears");
+    myr.theirLife(4);
+    lines = myr.factsWithSpells();
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+    assertTrue(lines.contains(attack(2, 1, 4) + counting(1, "Hired Claw")), lines.toString());
+
+    Board bombardment = new Board();
+    bombardment.yours("Hired Claw");
+    bombardment.yours("Goblin Bombardment");
+    bombardment.theirs("Grizzly Bears");
+    bombardment.theirLife(2);
+    lines = bombardment.factsWithSpells();
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+    assertTrue(lines.contains(attack(2, 1, 2) + counting(1, "Hired Claw")), lines.toString());
+  }
+
+  @Test
+  void oneCreatureCannotBlockMenace() {
+    Board b = new Board();
+    Card brute = b.yours("Boggart Brute");
+    b.theirs("Grizzly Bears");
+    b.theirLife(3);
+    assertEquals(
+        List.of(
+            attack(3, 3, 3),
+            "  FACT Attacking with everything WINS THE GAME unless they have a trick.",
+            lethal(brute),
+            attacker(brute, "3/2", "nothing they have can block it"),
+            hitBack(2)),
+        b.facts());
+  }
+
+  @Test
+  void twoCreaturesCanBlockMenace() {
+    Board b = new Board();
+    Card brute = b.yours("Boggart Brute");
+    b.theirs("Grizzly Bears");
+    b.theirs("Hill Giant");
+    assertEquals(
+        List.of(
+            attack(3, 0, 20),
+            attacker(
+                brute,
+                "3/2",
+                "only 2 or more of these together can block it: Grizzly Bears 2/2, Hill Giant 3/3"),
+            hitBack(5)),
+        b.facts());
+  }
+
+  @Test
+  void bestBlocksWithMenace() {
+    Board b = new Board();
+    b.yours("Boggart Brute");
+    b.yours("Grizzly Bears");
+    b.yours("Grizzly Bears");
+    b.theirs("Grizzly Bears");
+    b.theirs("Grizzly Bears");
+    List<String> lines = b.facts();
+    assertTrue(lines.contains(attack(7, 3, 20)), lines.toString());
+  }
+
+  private static Board myrBolt(int theirLife) {
+    Board b = new Board();
+    b.yours("Iron Myr");
+    b.yours("Mountain");
+    b.inHand("Lightning Bolt");
+    b.theirLife(theirLife);
+    return b;
+  }
+
+  @Test
+  void attackerThatCouldPayIsNotCounted() {
+    List<String> notYet = myrBolt(4).factsWithSpells();
+    assertFalse(has(notYet, "  WINCAST"), notYet.toString());
+    assertEquals("  BURN 3 0 4", myrBolt(4).burnLine("cast Lightning Bolt"));
+
+    List<String> boltAlone = myrBolt(3).factsWithSpells();
+    assertTrue(has(boltAlone, "  WINCAST cast Lightning Bolt "), boltAlone.toString());
+
+    Board piker = myrBolt(5);
+    piker.yours("Goblin Piker");
+    List<String> wins = piker.factsWithSpells();
+    assertTrue(has(wins, "  WINCAST cast Lightning Bolt "), wins.toString());
+    assertTrue(wins.contains(burnWins("Lightning Bolt", 3, 2, 5)), wins.toString());
+  }
+
+  @Test
+  void attackerThatCouldBeSacrificedIsNotCounted() {
+    Board b = new Board();
+    b.yours("Goblin Bombardment");
+    b.yours("Hill Giant");
+    b.theirLife(4);
+    List<String> lines = b.factsWithSpells();
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+
+    Board low = new Board();
+    low.yours("Goblin Bombardment");
+    low.yours("Hill Giant");
+    low.theirLife(1);
+    lines = low.factsWithSpells();
+    assertTrue(has(lines, "  WINCAST activate Goblin Bombardment "), lines.toString());
+  }
+
+  private static List<String> stoke(int theirLife) {
+    Board b = new Board();
+    for (int i = 0; i < 4; i++) b.yours("Mountain");
+    b.yours("Goblin Piker");
+    b.inHand("Stoke the Flames");
+    b.theirLife(theirLife);
+    return b.factsWithSpells();
+  }
+
+  @Test
+  void attackerThatCouldConvokeIsNotCounted() {
+    List<String> lines = stoke(6);
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+
+    lines = stoke(4);
+    assertTrue(has(lines, "  WINCAST cast Stoke the Flames "), lines.toString());
+  }
 }
