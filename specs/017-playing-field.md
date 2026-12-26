@@ -2,7 +2,7 @@
 id: "017-playing-field"
 title: "Playing field layout and color"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "007-readable-viewer"
