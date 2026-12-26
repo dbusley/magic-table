@@ -45,6 +45,7 @@ Reply with only this JSON:
 
 REPEATS = 3  # how often the same answer to the same question may lead nowhere
 _TYPES = set('Artifact Battle Creature Enchantment Instant Land Planeswalker Sorcery'.split())
+_BASIC = dict(Plains='W', Island='U', Swamp='B', Mountain='R', Forest='G')
 # what follows the card name on a menu
 _AFTER_NAME = (
     r'(?: -?\d+/-?\d+(?: \(dmg \d+\))?| loyalty -?\d+)?(?: \[[^\]]*\]| \(\w+\))? id\d+$'
@@ -351,6 +352,52 @@ class Seat:
         ]
         return min(int(q[1]), len(m)), q[2], have
 
+    def castable(self, hand: list[str]) -> bool:
+        """Whether the lands in this hand make the colors of at least one of its cheap cards. True if it has none."""
+        lands, cheap = [], []  # per land: its colors, and its colors for a creature spell
+        for n in hand:
+            cost, kind, text = (f.strip() for f in (self.card(n).split('|', 3) + ['', '', ''])[1:4])
+            symbols = re.findall(r'\{([^{}]*)\}', cost)
+            if 'Land' in kind.split():
+                basic = {c for t, c in _BASIC.items() if t in kind.split()}
+                if not basic and not text:  # when in doubt, the hand is kept
+                    basic = set('WUBRG')
+                other, creature = set(basic), set(basic)
+                for line in re.split(r'\\n|\n', text):  # the table prints a line break as \n
+                    if re.search('any color|basic land type', line):
+                        made = set('WUBRG')
+                    else:
+                        adds = ' '.join(re.findall(r'\bAdd\b[^.]*', line))
+                        made = set('WUBRG') & set(''.join(re.findall(r'\{([^{}]*)\}', adds)))
+                    creature |= made
+                    if 'only to cast a creature spell' not in line:
+                        other |= made
+                lands.append((other, creature))
+                continue
+            value = 0  # the mana value, with X as 0
+            for s in symbols:
+                first = s.split('/')[0]
+                value += 0 if s == 'X' else int(first) if first.isdigit() else 1
+            if value <= 3:
+                colors = [set(s) & set('WUBRG') for s in symbols]
+                cheap.append(([c for c in colors if c], 'Creature' in kind.split()))
+
+        def pays(i, cost, creature, paid, tried):
+            """Find a land for symbol i, moving the symbols that have one to other lands if needed."""
+            for j, land in enumerate(lands):
+                if j not in tried and cost[i] & land[creature]:
+                    tried.add(j)
+                    if j not in paid or pays(paid[j], cost, creature, paid, tried):
+                        paid[j] = i
+                        return True
+            return False
+
+        for cost, creature in cheap:
+            paid = {}  # land -> the symbol it pays for
+            if all(pays(i, cost, creature, paid, set()) for i in range(len(cost))):
+                return True
+        return not cheap
+
     def x_for(self, card):
         """The largest X we can pay for."""
         f = (card.split(' | ') + ['', ''])[1]
@@ -548,14 +595,13 @@ class Seat:
                 ' | Land' in self.card(n) or 'Land |' in self.card(n) or 'Land -' in self.card(n)
                 for n in hand
             )
-            size = 7 - int((re.search(r'bottom (\d+)', p['q']) or [0, 0])[1])
+            # after a mulligan the table already shows the smaller hand, and says bottom 0
+            size = len(hand) - int((re.search(r'bottom (\d+)', p['q']) or [0, 0])[1])
             if hand:
                 self.n['helped'] += 1
-                return [
-                    x
-                    for x in m
-                    if x[0] == ('yes' if 2 <= land <= 5 or size <= 5 and land else 'no')
-                ] or m
+                # a small hand is kept for one land: another mulligan costs more than a wrong color
+                keep = land if size <= 5 else 2 <= land <= 5 and self.castable(hand)
+                return [x for x in m if x[0] == ('yes' if keep else 'no')] or m
         full = m
         mine = '(MINE)' in self.state.split('\n')[0]
         if p['kind'] == 'act' and mine and 'STACK:' not in self.state:

@@ -121,7 +121,7 @@ Small models are bad at arithmetic and easy to distract. So by default the table
 
 - It works out the combat math and puts it in the prompt.
 - It takes obvious mistakes off the menu. For example, removal is never aimed at the model's own side.
-- It always plays a land when it can, keeps sensible opening hands, and takes a guaranteed win, including burn plus an attack.
+- It always plays a land when it can, keeps sensible opening hands (with lands that make the colors of a cheap card), and takes a guaranteed win, including burn plus an attack.
 - It taps Cavern of Souls when that makes a creature uncounterable.
 - With `--votes 5` it asks five times and takes the most common answer.
 
