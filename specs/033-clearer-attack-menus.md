@@ -2,7 +2,7 @@
 id: "033-clearer-attack-menus"
 title: "Test clearer attack menus on saved decisions"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "018-advice-on-saved-decisions"
   - "028-several-numbers"
