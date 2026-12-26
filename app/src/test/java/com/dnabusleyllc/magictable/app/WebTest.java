@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.dnabusleyllc.magictable.app;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.zip.GZIPOutputStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
+
+class WebTest {
+  /** The repository. Gradle runs the tests in app/. */
+  static final Path REPOSITORY = Path.of("..").toAbsolutePath().normalize();
+
+  static final List<String> SIX =
+      List.of(
+          "Cache-Control",
+          "Content-Security-Policy",
+          "Cross-Origin-Resource-Policy",
+          "Referrer-Policy",
+          "X-Content-Type-Options",
+          "X-Frame-Options");
+
+  @TempDir Path temp;
+
+  /** One answer as it came over the wire. Each header name has all its values. */
+  record Answer(int status, Map<String, List<String>> headers, byte[] body) {
+    String header(String name) {
+      return headers.containsKey(name) ? String.join(",", headers.get(name)) : null;
+    }
+
+    String text() {
+      return new String(body, StandardCharsets.UTF_8);
+    }
+  }
+
+  record Running(ConfigurableApplicationContext app, int port) implements AutoCloseable {
+    Answer ask(String request) throws IOException {
+      return WebTest.ask(port, request);
+    }
+
+    @Override
+    public void close() {
+      app.close();
+    }
+  }
+
+  /** A socket, because Java's HTTP client sends no malformed path and no missing Host. */
+  static Answer ask(int port, String request) throws IOException {
+    byte[] all;
+    try (Socket socket = new Socket("127.0.0.1", port)) {
+      socket.setSoTimeout(5000);
+      socket
+          .getOutputStream()
+          .write(request.replace("%PORT%", "" + port).getBytes(StandardCharsets.UTF_8));
+      all = socket.getInputStream().readAllBytes();
+    }
+    String text = new String(all, StandardCharsets.ISO_8859_1);
+    int end = text.indexOf("\r\n\r\n");
+    if (!text.startsWith("HTTP/") || end < 0) {
+      return new Answer(0, Map.of(), all);
+    }
+    String[] lines = text.substring(0, end).split("\r\n");
+    Map<String, List<String>> headers = new TreeMap<>();
+    for (String line : Arrays.asList(lines).subList(1, lines.length)) {
+      String[] pair = line.split(":", 2);
+      headers.computeIfAbsent(pair[0], name -> new ArrayList<>()).add(pair[1].strip());
+    }
+    return new Answer(
+        Integer.parseInt(lines[0].split(" ")[1]),
+        headers,
+        Arrays.copyOfRange(all, end + 4, all.length));
+  }
+
+  static String request(String line, String... headers) {
+    StringBuilder request = new StringBuilder(line).append(" HTTP/1.1\r\n");
+    if (Arrays.stream(headers).noneMatch(h -> h.startsWith("Host:"))) {
+      request.append("Host: 127.0.0.1\r\n");
+    }
+    for (String header : headers) {
+      if (!header.equals("Host:none")) {
+        request.append(header).append("\r\n");
+      }
+    }
+    return request.append("Connection: close\r\n\r\n").toString();
+  }
+
+  static String get(String target, String... headers) {
+    return request("GET " + target, headers);
+  }
+
+  /** The page, the pictures and one game. */
+  static Path folder(Path folder) throws IOException {
+    Files.createDirectories(folder);
+    for (String name : List.of("viewer.html", "ada.svg", "ben.svg")) {
+      Files.copy(REPOSITORY.resolve(name), folder.resolve(name));
+    }
+    replay(
+        folder,
+        "g1",
+        "{\"id\": \"g1\", \"frames\": [1, 2, 3], \"feed\": [4, 5, 6], \"cards\": {}}");
+    return folder;
+  }
+
+  static void replay(Path folder, String id, String json) throws IOException {
+    Path game = Files.createDirectories(folder.resolve("games").resolve(id));
+    try (var out = new GZIPOutputStream(Files.newOutputStream(game.resolve("replay.json.gz")))) {
+      out.write(json.getBytes(StandardCharsets.UTF_8));
+    }
+  }
+
+  /** The first of so many free ports in a row, away from the ones the owner's viewers use. */
+  static int freePorts(int count) throws IOException {
+    InetAddress here = InetAddress.getByName("127.0.0.1");
+    while (true) {
+      int first;
+      try (ServerSocket any = new ServerSocket(0, 1, here)) {
+        first = any.getLocalPort();
+      }
+      if (first + count > 65535 || first <= 8796 && first + count > 8777) {
+        continue;
+      }
+      try {
+        for (int port = first; port < first + count; port++) {
+          new ServerSocket(port, 1, here).close();
+        }
+        return first;
+      } catch (IOException taken) {
+        // Look elsewhere.
+      }
+    }
+  }
+
+  static Running start(Path folder, String... args) throws IOException {
+    int first = freePorts(3);
+    ConfigurableApplicationContext app = ViewerApp.start(folder, first, first + 2, args);
+    return new Running(app, ((WebServerApplicationContext) app).getWebServer().getPort());
+  }
+
+  @Test
+  void headersOnEveryAnswer() throws IOException {
+    Path folder = folder(temp);
+    Files.delete(folder.resolve("ben.svg"));
+    try (Running server = start(folder)) {
+      Map<String, Integer> requests = new TreeMap<>();
+      requests.put(get("/"), 200);
+      requests.put(get("/games"), 200);
+      requests.put(get("/game?id=g1"), 200);
+      requests.put(get("/|"), 400);
+      requests.put(get("/", "Host:none"), 400);
+      requests.put(get("/", "Host: evil.example"), 403);
+      requests.put(request("POST /games"), 403);
+      requests.put(get("/nothing"), 404);
+      requests.put(get("/" + "a".repeat(70_000)), 414);
+      requests.put(get("/ben.svg"), 500);
+      requests.put(request("PUT /"), 501);
+      requests.put(request("TRACE /"), 501);
+      // Tomcat answers these by itself.
+      requests.put(request("OPTIONS *"), 501);
+      requests.put(request("CONNECT a:1"), 501);
+      requests.put(get("/", "Expect: nothing"), 417);
+      for (var each : requests.entrySet()) {
+        String about = each.getKey().lines().findFirst().orElseThrow();
+        Answer answer = server.ask(each.getKey());
+        assertEquals(each.getValue(), answer.status(), about);
+        for (String name : SIX) {
+          assertEquals(
+              1, answer.headers().getOrDefault(name, List.of()).size(), about + " " + name);
+        }
+        assertEquals("no-store", answer.header("Cache-Control"), about);
+        assertEquals("nosniff", answer.header("X-Content-Type-Options"), about);
+        assertEquals("same-origin", answer.header("Cross-Origin-Resource-Policy"), about);
+        assertEquals("no-referrer", answer.header("Referrer-Policy"), about);
+        assertEquals("DENY", answer.header("X-Frame-Options"), about);
+        assertTrue(
+            answer.header("Content-Security-Policy").startsWith("default-src 'none'; "), about);
+        assertFalse(answer.headers().containsKey("Access-Control-Allow-Origin"), about);
+      }
+      // A browser that asks to keep the connection gets no header for it.
+      Answer kept =
+          server.ask(
+              "GET /games HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: keep-alive\r\n\r\n"
+                  + get("/options"));
+      assertEquals(200, kept.status());
+      assertFalse(kept.headers().containsKey("Keep-Alive"));
+      // No 100 Continue without headers before the refusal.
+      Answer body =
+          server.ask(request("POST /", "Content-Length: 2", "Expect: 100-continue") + "{}");
+      assertEquals(403, body.status());
+    }
+  }
+
+  private static String policy(String script) throws Exception {
+    byte[] hash =
+        MessageDigest.getInstance("SHA-256").digest(script.getBytes(StandardCharsets.UTF_8));
+    return "default-src 'none'; script-src 'sha256-"
+        + Base64.getEncoder().encodeToString(hash)
+        + "'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none';"
+        + " form-action 'none'; frame-ancestors 'none'";
+  }
+
+  @Test
+  void scriptIsPinned() throws Exception {
+    Path folder = folder(temp);
+    String page = Files.readString(folder.resolve("viewer.html"));
+    String script = page.substring(page.indexOf("<script>") + 8, page.indexOf("</script>"));
+    try (Running server = start(folder)) {
+      Answer answer = server.ask(get("/"));
+      assertArrayEquals(Files.readAllBytes(folder.resolve("viewer.html")), answer.body());
+      assertEquals(policy(script), answer.header("Content-Security-Policy"));
+    }
+    // Accents and a second script: the hash is of the first one's bytes.
+    String other = "<p>é</p><script>let a = 'é—';\r\n</script><script>b</script>";
+    Files.writeString(folder.resolve("viewer.html"), other);
+    try (Running server = start(folder)) {
+      // Changed after the start: the page that was pinned is still the one served.
+      Files.writeString(folder.resolve("viewer.html"), "<script>evil</script>");
+      Answer answer = server.ask(get("/"));
+      assertArrayEquals(other.getBytes(StandardCharsets.UTF_8), answer.body());
+      assertEquals(policy("let a = 'é—';\r\n"), answer.header("Content-Security-Policy"));
+      assertNotEquals(policy(script), answer.header("Content-Security-Policy"));
+    }
+  }
+
+  @Test
+  void refusalsSayLittle() throws IOException {
+    Path folder = folder(temp);
+    Files.delete(folder.resolve("ben.svg"));
+    try (Running server = start(folder)) {
+      Answer missing = server.ask(get("/sesame?sesame=sesame", "X-Sesame: sesame"));
+      assertEquals(404, missing.status());
+      assertEquals("Not found.", missing.text());
+      Answer broken = server.ask(get("/ben.svg?sesame", "X-Sesame: sesame"));
+      assertEquals(500, broken.status());
+      assertEquals("Something went wrong.", broken.text());
+      // Tomcat's own pages.
+      for (String request :
+          List.of(
+              get("/sesame|"),
+              get("/sesame%2f"),
+              get("/?sesame={"),
+              get("/", "Host: sesame_"),
+              get("/", "Content-Length: sesame"),
+              get("/", "Expect: sesame"),
+              get("/", "Transfer-Encoding: sesame"),
+              request("SESAME( /"))) {
+        Answer answer = server.ask(request);
+        assertTrue(answer.status() >= 400, request);
+        String text = answer.text().toLowerCase();
+        for (String word : List.of("sesame", "exception", "java", "org.", "tomcat/", "stack")) {
+          assertFalse(text.contains(word), word + " in the answer to " + request);
+        }
+      }
+    }
+  }
+}

@@ -19,6 +19,13 @@ TEST_LINES = [
     'testImplementation("org.junit.jupiter:junit-jupiter")',
     'testRuntimeOnly("org.junit.platform:junit-platform-launcher")',
 ]
+APP_LINES = [
+    'implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.1"))',
+    'implementation("org.springframework.boot:spring-boot-starter-webmvc")',
+    'testImplementation(platform("org.junit:junit-bom:6.1.3"))',
+    'testImplementation("org.junit.jupiter:junit-jupiter")',
+    'testRuntimeOnly("org.junit.platform:junit-platform-launcher")',
+]
 COORDINATES = r'\b((?:com|org|io|net)\.[\w.]+:[\w.-]+:\d[\w.-]*)'
 
 
@@ -131,6 +138,27 @@ class Build(unittest.TestCase):
             f'No {build_runtime.JARS[0]} in {lib}. Run ./gradlew libs first.',
         )
         self.assertEqual(r.stdout, '')
+
+
+class App(unittest.TestCase):
+    def test_libraries_and_inputs(self):
+        gradle = read('app', 'build.gradle.kts')
+        found = blocks(gradle)
+        deps = [b for b in found if b.startswith('dependencies')]
+        self.assertEqual(len(deps), 1)
+        self.assertEqual([x.strip() for x in deps[0].strip().split('\n')[1:-1]], APP_LINES)
+        # No other way in: not a second block, not one inside a task, not the main project.
+        self.assertEqual(len(re.findall(r'(?<![-\w])dependencies\b', gradle)), 1)
+        self.assertEqual([b for b in found if b.startswith('plugins')], ['plugins { application }'])
+        self.assertNotRegex(gradle, r'project\(|[Ss]ourceSets|\bfiles\(|runtime\.zip|build/engine')
+        tests = [b for b in found if b.startswith('tasks.test ')]
+        self.assertEqual(len(tests), 1)
+        self.assertRegex(
+            tests[0],
+            r'listOf\("viewer\.py", "viewer\.html", "ada\.svg", "ben\.svg"\)\.forEach \{\s+'
+            r'inputs\.file\(rootProject\.file\(it\)\)',
+        )
+        self.assertEqual(re.findall(r'(?m)^include\((.*)\)$', read('settings.gradle.kts')), ['"app"'])
 
 
 class Forge(unittest.TestCase):

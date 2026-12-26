@@ -25,6 +25,10 @@ flowchart LR
 | `play.py` | `Model` talks to a model server. `Seat` is one pilot's loop. `one_game` owns a game from start to files on disk. `main` is the command line. |
 | `bench.py` | The interval for a win rate, and the saved results of benchmark runs. |
 | `viewer.py` | `Recorder` photographs the table. `Show` holds the live game and finds old ones. `serve` is the web server. |
+| `app/` | The Spring Boot app of ADR 0005, a second Gradle project with no Forge on its classpath (spec 024). `./gradlew -q :app:run` shows finished games. `viewer.py` still does everything it did, so two programs can serve the page, and until the Python app is removed a change to what `viewer.py` answers for finished games is also made here. `SameAsPythonTest` compares the two. |
+| `app/.../ViewerApp.java` | Reads the options, refuses any address but 127.0.0.1, takes the first free port from 8777 to 8796. |
+| `app/.../Games.java` | The finished games on disk: the list and one replay. No Spring. |
+| `app/.../Web.java` | The routes, the checks (a filter) and the security headers (a Tomcat valve, ADR 0006). |
 | `viewer.html` | The whole front end: board, thoughts, phase strip, list of moves, log, replay controls, menu. The list is worked out from Forge's log and the feed, by the functions between `// pure:start` and `// pure:end`. `tests/test_viewer.py` runs those with Node. |
 | `table.py`, `seat.py` | The table without `play.py`, for Claude agents. Fixed port 7788. |
 | `runtime.py` | Unpacks `runtime.zip` once, safely, and builds the Java command. |
