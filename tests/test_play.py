@@ -121,6 +121,19 @@ class Menus(unittest.TestCase):
             s.guard(ask(q + ', '.join(['Test Field'] * 3 + ['Test Bear'] * 4) + ', '), yn), yn[:1]
         )
         self.assertEqual(s.guard(ask(q + ', '.join(['Test Field'] * 7) + ', '), yn), yn[1:])
+        # the limits. The Lantern needs no color, so only the number of lands can send a hand back.
+        s.cards = {
+            'Mountain': 'Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)',
+            'Hired Claw': 'Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Sample rules text.',
+            'Test Lantern': 'Test Lantern | {1} | Artifact | Sample rules text.',
+        }
+        s.deck = list(s.cards)
+        for size in (6, 7):
+            for land, want in ((0, 1), (1, 1), (2, 0), (5, 0), (6, 1)):
+                spells = (['Test Lantern'] + ['Hired Claw'] * 6)[: size - land]
+                hand = ['Mountain'] * land + spells
+                self.assertTrue(s.castable(hand), hand)
+                self.assertEqual(s.guard(ask(q + ', '.join(hand) + ', '), yn), [yn[want]], hand)
 
     def test_check_rejects_bad_picks(self):
         s = seat()
@@ -133,6 +146,171 @@ class Menus(unittest.TestCase):
         self.assertTrue(s.check(p, m, [0]))
         self.assertIsNone(s.check(p, m, [0, 1]))
         self.assertIsNone(s.check(p, m, []))
+
+
+class OpeningHands(unittest.TestCase):
+    "With help, a hand is kept only if its lands make the colors of a cheap card."
+
+    # as the table prints them, with a literal \n between the lines
+    RED = {
+        'Mountain': 'Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)',
+        'Soulstone Sanctuary': 'Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\\n'
+        "{4}: This land becomes a 3/3 creature with vigilance. It's still a land.",
+        'Rockface Village': 'Rockface Village | no cost | Land | {T}: Add {C}.\\n'
+        '{T}: Add {R}. Spend this mana only to cast a creature spell.\\n'
+        '{R}, {T}: Target Lizard gets +1/+0.',
+        'Hired Claw': 'Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Sample rules text.',
+        'Burst Lightning': 'Burst Lightning | {R} | Instant | Sample rules text.',
+        'Nova Hellkite': 'Nova Hellkite | {3}{R}{R} | Creature - Dragon | 4/5 | Flying',
+    }
+    YN = [('yes', '#0'), ('no', '#1')]
+    SOUL, MOUNTAIN, VILLAGE = 'Soulstone Sanctuary', 'Mountain', 'Rockface Village'
+
+    def table(self, cards=None):
+        s = seat()
+        s.cards = dict(cards or self.RED)
+        s.deck = list(s.cards)
+        return s
+
+    def answer(self, s, hand, bottom=0):
+        q = f'KEEP? (on the play) bottom {bottom} | ' + ''.join(n + ', ' for n in hand)
+        return [x[0] for x in s.guard(ask(q), self.YN)]
+
+    def can(self, cost, *lands, kind='Instant'):
+        "castable() of one invented card and lands given as 'type line | rules text'."
+        cards = {f'Land {i}': f'Land {i} | no cost | {x}'.strip() for i, x in enumerate(lands)}
+        cards['Spell'] = f'Spell | {cost} | {kind} | Sample rules text.'
+        return self.table(cards).castable(list(cards))
+
+    def test_examples(self):
+        soul, mountain, village = self.SOUL, self.MOUNTAIN, self.VILLAGE
+        for lands, spells, want in (
+            ([soul, soul], ['Hired Claw', 'Burst Lightning'], 'no'),
+            ([soul, mountain], ['Burst Lightning'], 'yes'),
+            ([soul, village], ['Hired Claw'], 'yes'),
+            ([soul, village], ['Burst Lightning'], 'no'),
+            ([soul, soul], ['Nova Hellkite'], 'yes'),
+        ):
+            hand = lands + (spells * 5)[:5]
+            self.assertEqual(self.answer(self.table(), hand), [want], hand)
+
+    def test_two_colors(self):
+        dual = 'Land | {T}: Add {U} or {B}.'
+        island, swamp = 'Basic Land - Island |', 'Basic Land - Swamp |'
+        waste = 'Land | {T}: Add {C}.'
+        self.assertFalse(self.can('{U}{B}', dual, waste))
+        self.assertTrue(self.can('{U/B}', dual, waste))
+        self.assertTrue(self.can('{U}{B}', dual, dual))
+        self.assertTrue(self.can('{U}{B}', island, swamp))
+        self.assertFalse(self.can('{U}{B}', island, island))
+        self.assertFalse(self.can('{U}{U}', island, swamp))
+        self.assertTrue(self.can('{U}{U}', island, dual))
+        self.assertFalse(self.can('{U/B}', 'Basic Land - Mountain |', waste))
+        self.assertTrue(self.can('{U/B}', island, waste))  # one of the two colors is enough
+        self.assertTrue(self.can('{U/B}', swamp, waste))
+        # the two-color land must be left for the symbol that only it can pay
+        for lands in ((dual, island), (island, dual)):
+            self.assertTrue(self.can('{U}{B}', *lands), lands)
+            self.assertTrue(self.can('{B}{U}', *lands), lands)
+        # and here two lands have to change places
+        wu, ub = 'Land | {T}: Add {W} or {U}.', dual
+        self.assertTrue(self.can('{W}{U}{B}', wu, ub, 'Basic Land - Plains |'))
+        self.assertFalse(self.can('{W}{U}{B}', wu, ub))
+
+    def test_cheap_cards(self):
+        waste = 'Land | {T}: Add {C}.'
+        red = 'Basic Land - Mountain |'
+        for cost in ('{R}', '{2}{R}', '{X}{2}{R}', '{X}{R}{R}', '{1}{R/G}{R/G}'):
+            self.assertFalse(self.can(cost, waste, waste), cost)
+        for cost in ('{3}{R}', '{2}{C}{R}', '{4}{U/B}{U/B}', '{10}{R}'):  # not cheap
+            self.assertTrue(self.can(cost, waste, waste), cost)
+        for cost in ('{1}', '{X}', '{C}', '{0}'):  # no colors
+            self.assertTrue(self.can(cost, waste, waste), cost)
+        self.assertTrue(self.can('{X}{C}{R}', red, waste))
+        # one card that can be cast is enough
+        s = self.table()
+        self.assertTrue(s.castable([self.MOUNTAIN, self.SOUL, 'Nova Hellkite', 'Hired Claw']))
+        cards = dict(self.RED, Bear='Bear | {G} | Creature - Bear | 2/2 | ')
+        s = self.table(cards)
+        self.assertTrue(s.castable([self.MOUNTAIN, 'Bear', 'Burst Lightning']))
+        self.assertTrue(s.castable([self.MOUNTAIN, 'Burst Lightning', 'Bear']))
+        self.assertFalse(s.castable([self.SOUL, 'Bear', 'Burst Lightning']))
+
+    def test_lands(self):
+        for kind, color in zip(('Plains', 'Island', 'Swamp', 'Mountain', 'Forest'), 'WUBRG'):
+            for other in 'WUBRG':
+                got = self.can(f'{{{other}}}', f'Basic Land - {kind} |')
+                self.assertEqual(got, other == color, (kind, other))
+        two = 'Land - Island Swamp | Sample rules text.'
+        self.assertTrue(self.can('{U}', two))
+        self.assertTrue(self.can('{B}', two))
+        self.assertFalse(self.can('{R}', two))
+        # Add sentences, and nothing else in the text
+        adds = 'Land | {T}: Add {C}.\\n{T}: Add {W}. Activate only as a sorcery.\\n{2}{U}: Draw.'
+        self.assertTrue(self.can('{W}', adds))
+        self.assertFalse(self.can('{U}', adds))
+        self.assertFalse(self.can('{R}', 'Land | {T}: Add {C}.\\n{R}, {T}: Target gets +1/+0.'))
+        self.assertFalse(self.can('{R}', 'Land | Sample rules text.'))
+        both = 'Land | Enters tapped.\\n{T}: Add {U} or {B}.'
+        self.assertTrue(self.can('{B}', both))
+        line = 'Land | {T}: Add {U}. {W}: Scry 1. {T}: Add {B}.'  # two Add sentences on one line
+        for color, got in (('U', True), ('B', True), ('W', False)):
+            self.assertEqual(self.can(f'{{{color}}}', line), got, color)
+        # all five
+        for text in ('{T}: Add one mana of any color.', 'Choose a basic land type.'):
+            for color in 'WUBRG':
+                self.assertTrue(self.can(f'{{{color}}}', f'Land | {text}'), (text, color))
+        self.assertFalse(self.can('{R}', 'Land | Search for a basic land card.'))
+        # creature spells only, line by line
+        for newline in ('\\n', '\n'):
+            village = newline.join(
+                (
+                    'Land | {T}: Add {G}.',
+                    '{T}: Add {R}. Spend this mana only to cast a creature spell.',
+                )
+            )
+            self.assertTrue(self.can('{R}', village, kind='Artifact Creature - Golem'))
+            self.assertFalse(self.can('{R}', village))
+            self.assertTrue(self.can('{G}', village))
+            self.assertTrue(self.can('{G}', village, kind='Creature - Elf'))
+        cavern = (
+            'Land | {T}: Add {C}.\\n{T}: Add one mana of any color. Spend this mana only to cast'
+            ' a creature spell of the chosen type.'
+        )
+        self.assertTrue(self.can('{B}', cavern, kind='Creature - Elf'))
+        self.assertFalse(self.can('{B}', cavern))
+        # no basic land type and no rules text: keep when in doubt
+        for color in 'WUBRG':
+            self.assertTrue(self.can(f'{{{color}}}', 'Land |'), color)
+        self.assertFalse(self.can('{R}', 'Basic Land - Forest |'))
+
+    def test_small_hands(self):
+        s = self.table()
+        soul, claw = self.SOUL, 'Hired Claw'
+        for hand in ([soul], [soul, soul], [self.MOUNTAIN]):
+            for size in range(len(hand), 6):
+                cards = hand + [claw] * (size - len(hand))
+                self.assertEqual(self.answer(s, cards), ['yes'], cards)
+        self.assertEqual(self.answer(s, [soul] * 5), ['yes'])  # five cards, five lands
+        for size in (1, 4, 5):
+            self.assertEqual(self.answer(s, [claw] * size), ['no'], size)
+        self.assertEqual(self.answer(s, [soul, soul] + [claw] * 4), ['no'])
+        self.assertEqual(self.answer(s, [soul] + [claw] * 5), ['no'])
+        self.assertEqual(self.answer(s, [self.MOUNTAIN, soul] + [claw] * 4), ['yes'])
+        # a table that shows seven cards and says how many go back
+        self.assertEqual(self.answer(s, [soul, soul] + [claw] * 5, bottom=2), ['yes'])
+        self.assertEqual(self.answer(s, [soul] + [claw] * 6, bottom=2), ['yes'])
+        self.assertEqual(self.answer(s, [soul, soul] + [claw] * 5, bottom=1), ['no'])
+
+    def test_no_help(self):
+        person = play.Seat(0, 'key', 'Ada', None, False, True)
+        for s in (seat(coach=False), person):
+            s.cards, s.deck = dict(self.RED), list(self.RED)
+            for hand in (
+                [self.SOUL] * 2 + ['Hired Claw'] * 5,
+                ['Mountain'] * 3 + ['Hired Claw'] * 4,
+            ):
+                self.assertEqual(self.answer(s, hand), ['yes', 'no'])
 
 
 class Cavern(unittest.TestCase):

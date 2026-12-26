@@ -1,7 +1,7 @@
 ---
 id: "000-baseline"
 title: "What Magic Table does today"
-version: 7
+version: 8
 status: implemented
 depends_on: []
 produces:
@@ -50,7 +50,7 @@ A model answers with JSON: `{"reason": string, "choice": [numbers from 1], "plan
 
 **Decisions.** Models pick from a numbered menu of legal choices. Unusable answers get two more tries. After that a safe legal move is made and counted.
 
-**Help**, unless `--plain`: combat arithmetic in the prompt, and guardrails. It keeps sensible opening hands, plays a land when it can, does not skip the attack step by accident, does not attack with 0 power, avoids aiming removal at its own side or help at the other, avoids casting an X spell for nothing, and takes a guaranteed win, including one burn spell plus the attack. A guardrail gives way when it would leave no legal choice.
+**Help**, unless `--plain`: combat arithmetic in the prompt, and guardrails. It keeps sensible opening hands (two to five lands, and in a hand of six or seven cards lands that make the colors of a cheap card, if it has one, spec 023), plays a land when it can, does not skip the attack step by accident, does not attack with 0 power, avoids aiming removal at its own side or help at the other, avoids casting an X spell for nothing, and takes a guaranteed win, including one burn spell plus the attack. A guardrail gives way when it would leave no legal choice.
 
 **Always on**, even with `--plain`: duplicate actions and X values that cannot be paid for are left off the menu, an action tried three times in a turn is taken off, forced choices are answered, and Cavern of Souls is tapped when that makes a creature uncounterable. When a model gives the same answer to the same question 3 times and the board and game log stand still, that answer comes off the menu, as long as enough choices stay. The model is not allowed a discard that the table would refuse, and for a land name it is offered only lands (spec 014). The model reads "you" and "opponent" in place of the players' names and sides. Card names are not changed, and logs, files and the viewer keep the names (spec 005). Damage to one target is put in three clearer ways (spec 013): the opponent's side comes first on the menu, also for a person; the model reads each target in full, as in `deal 2 damage to your opponent`; and it is asked who takes the damage, unless an option cannot be spelled out or the card has no rules text. In every prompt the rules text is in two lists: your cards, and cards your opponent has shown.
 
@@ -88,8 +88,10 @@ Help
   Check: tests/test_play.py::Menus.test_removal_never_targets_own_side
 - **AC-10** X is never zero and never more than can be paid for.
   Check: tests/test_play.py::Menus.test_x_is_affordable_and_not_zero
-- **AC-11** Opening hands with two to five lands are kept.
+- **AC-11** Opening hands with two to five lands are kept. A hand of six or seven cards also needs lands that make the colors of one of its cheap cards, if it has any. A smaller hand is kept with one land (spec 023).
   Check: tests/test_play.py::Menus.test_opening_hands
+  Check: tests/test_play.py::OpeningHands.test_examples
+  Check: tests/test_play.py::OpeningHands.test_small_hands
 - **AC-12** Cavern of Souls pays for a creature of its type when the rest can still be paid.
   Check: tests/test_play.py::Cavern.test_generic_part
   Check: tests/test_play.py::Cavern.test_coloured_part_only_cavern_can_make
