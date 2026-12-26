@@ -623,6 +623,27 @@ def _ask(rel, questions):
         raise _Refusal('you said no. Nothing was changed')
 
 
+def _on_disk(tree, path):
+    """What writing path in the folder would run into, by the name it has there, or None.
+
+    That name can differ in case, on a disk that ignores case. A link or a file where path needs
+    a folder counts too, also a link to a folder or to nothing."""
+    found, folder = [], tree
+    for part in path.split('/'):
+        at = os.path.join(folder, part)
+        if not os.path.lexists(at):
+            return None
+        names = os.listdir(folder)
+        if part not in names:
+            same = os.lstat(at)
+            part = next(n for n in names if os.path.samestat(same, os.lstat(f'{folder}/{n}')))
+        found.append(part)
+        folder = os.path.join(folder, part)
+        if os.path.islink(folder) or not os.path.isdir(folder):
+            break
+    return '/'.join(found)
+
+
 def _check_files(root, rel, here, new):
     """Refuse when a folder is in the way of moving main to new. The folder on main, or None."""
     tree = _folder_on_main(root)
@@ -631,11 +652,8 @@ def _check_files(root, rel, here, new):
         # Step 8 comes after the push, so whatever would stop it has to be found now.
         diff = _out(root, 'diff', '--name-only', '-z', '--no-renames', here, new, exact=True)
         paths = {rel, *(f for f in diff.split('\0') if f)}
-        # A file where the merge needs a folder is in the way too.
-        for p in list(paths):
-            parts = p.split('/')
-            above = ('/'.join(parts[:i]) for i in range(1, len(parts)))
-            paths.update(a for a in above if os.path.isfile(os.path.join(tree, a)))
+        # git status judges what is there: it says nothing about a file that git can handle.
+        paths.update([real for p in paths if (real := _on_disk(tree, p))])
         found = _out(
             tree,
             'status',

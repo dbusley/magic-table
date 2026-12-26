@@ -548,10 +548,14 @@ class GitHub(Repo):
         files = {}
         for d, dirs, names in os.walk(at):
             dirs[:] = [x for x in dirs if x != '.git']
-            for n in names:
+            for n in names + [x for x in dirs if os.path.islink(os.path.join(d, x))]:
                 if n != '.git':
-                    with open(os.path.join(d, n), 'rb') as f:
-                        files[os.path.relpath(os.path.join(d, n), at)] = f.read()
+                    path = os.path.join(d, n)
+                    if os.path.islink(path):
+                        files[os.path.relpath(path, at)] = os.readlink(path)
+                        continue
+                    with open(path, 'rb') as f:
+                        files[os.path.relpath(path, at)] = f.read()
         return (
             self.git('rev-parse', '--abbrev-ref', 'HEAD', at=at),
             self.git('status', '--porcelain', '--untracked-files=all', at=at),
@@ -1149,6 +1153,19 @@ class OneStep(GitHub):
                 self.on_github(files, BRANCH_OF_DRAFT)
                 refused(*words)
 
+        for what, command in (
+            ('deleted', ('rm', '-q', SPEC)),
+            ('renamed', ('mv', SPEC, 'specs/007-renamed.md')),
+        ):
+            with self.subTest(what):
+                self.again()
+                self.on_github({NEW_SPEC: new_spec()}, BRANCH_OF_DRAFT)
+                clone = self.elsewhere()
+                self.git(*command, at=clone)
+                self.commit(what, at=clone)
+                self.git('push', '-q', 'origin', f'HEAD:{BRANCH_OF_DRAFT}', at=clone)
+                refused(f'changes {ID} from draft to gone')
+
     def test_yes(self):
         for keys in (b'y\n', b'YeS\n'):
             with self.subTest(keys=keys):
@@ -1282,6 +1299,54 @@ class OneStep(GitHub):
         self.assertEqual(self.git('log', '-1', '--format=%s', 'main').strip(), 'mine')
         self.assertEqual(self.git('rev-parse', 'main^').strip(), start)
 
+    def other_names_in_the_way(self):
+        """Part of AC-9: a name that differs in case, or a link where the merge needs a folder."""
+        self.write('CaseProbe', '', at=self.base)
+        # On a Mac the two names are one file. Where they are two, nothing is in the way.
+        one_file = os.path.exists(os.path.join(self.base, 'caseprobe'))
+        files = {NEW_SPEC: asking(new_spec()), 'notes.txt': 'theirs\n', 'sub/inside.py': 'x\n'}
+        elsewhere = os.path.join(self.base, 'elsewhere')
+
+        def start():
+            self.on_github(files, BRANCH_OF_DRAFT)
+            os.makedirs(elsewhere, exist_ok=True)
+
+        start()
+        for what, path, target, ignored, in_the_way in (
+            ('case', 'Notes.txt', None, False, one_file),
+            ('case, ignored', 'Notes.txt', None, True, one_file),
+            ('case of a folder', 'Sub/inside.py', None, False, one_file),
+            ('case of a link', 'Sub', elsewhere, True, one_file),
+            ('link', 'sub', elsewhere, False, True),
+            ('link, ignored', 'sub', elsewhere, True, True),
+            ('broken link', 'sub', elsewhere + '-gone', True, True),
+        ):
+            with self.subTest(what):
+                self.write('.git/info/exclude', path + '\n' if ignored else '')
+                at = os.path.join(self.repo, path)
+                if target:
+                    os.symlink(target, at)
+                else:
+                    self.write(path, 'mine\n')
+                before = self.state()
+                code, out = self.on_terminal(b'y\n', args=('approve', '008'))
+                self.assertEqual(code, 0 if not in_the_way else 1, out)
+                if target:
+                    self.assertEqual(os.readlink(at), target)
+                    self.assertEqual(os.listdir(elsewhere), [])
+                else:
+                    self.assertEqual(self.read(path), 'mine\n')
+                if in_the_way:
+                    self.assertNotIn('[y/N]', out)
+                    self.assertRegex(out, rf'^approve: .*in the way: {path.split("/")[0]}')
+                    self.assertEqual(self.state(), before)
+                    os.remove(at)
+                    if '/' in path:
+                        os.rmdir(os.path.dirname(at))
+                else:
+                    self.again()
+                    start()
+
     def test_file_in_the_way(self):
         files = {NEW_SPEC: asking(new_spec()), 'code.py': 'theirs\n', 'new.txt': 'theirs\n'}
         self.on_github({**files, 'notes.txt': 'theirs\n'}, BRANCH_OF_DRAFT)
@@ -1336,6 +1401,25 @@ class OneStep(GitHub):
         self.assertEqual(code, 1, out)
         self.assertIn('new.txt', out.splitlines()[-1])
         self.assertEqual(self.mains(), main)
+
+        self.again()
+        self.other_names_in_the_way()
+
+    def test_names_that_git_can_handle(self):
+        """A clean folder, and files beside those that the merge writes: not refused."""
+        self.on_github({NEW_SPEC: new_spec(), 'sub/inside.py': 'x\n'}, BRANCH_OF_DRAFT)
+        clone = self.elsewhere()
+        self.git('mv', '-f', 'code.py', 'Code.py', at=clone)
+        self.write('.gitignore', 'games/\n', at=clone)
+        self.commit('rename by case, and change a file', at=clone)
+        self.git('push', '-q', 'origin', f'HEAD:{BRANCH_OF_DRAFT}', at=clone)
+        self.write('Sub/mine', 'mine\n')
+        code, out = self.approve('008')
+        self.assertEqual(code, 0, out)
+        here, there = self.mains()
+        self.assertEqual(here, there)
+        self.assertIn('Code.py', os.listdir(self.repo))
+        self.assertEqual(self.read('Sub/mine'), 'mine\n')
 
     def test_waits(self):
         names = ('001-first', '002-second')
