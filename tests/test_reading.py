@@ -297,6 +297,19 @@ class Both(unittest.TestCase):
         self.assertEqual((kind, colors, because), (got.kind, got.colors, got.because))
         self.assertAlmostEqual(sure, got.sure, 2)
 
+    def test_limits(self):
+        self.assertEqual((0.6, 0.9), (reading.LIKELY, reading.SURE))
+        aura = card('A', '{W}', 'Enchantment - Aura')
+        other = card('B', '{W}', 'Enchantment - Aura')
+        draw = card('C', '{U}', 'Instant', 'Draw a card.')
+        # (4, 2, 1) twice with (1, 2, 3) is (16, 8, 3): 16/27 is just under likely
+        under = reading.by_cards(shown(aura, other, draw))
+        self.assertEqual((None, []), (under.kind, under.because))
+        self.assertAlmostEqual(16 / 27, under.sure)
+        # (6, 2, 1) with (2, 3, 2) is (12, 6, 2): 12/20 is likely
+        at = reading.by_cards(shown(creature('A'), card('B', '{2}{R}', 'Creature - Test')))
+        self.assertEqual(('aggro', 0.6), (at.kind, at.sure))
+
     def test_first_turn(self):
         known = reading.library(DECKS)
         first = real('Mountain', 'Hired Claw')
@@ -597,6 +610,10 @@ class Measure(Temp):
             answer(lands='Late=1') + 'THE GAME IS OVER.\n',
         )
         self.assertEqual([{'Peak'}], readings.turns(closed, 'Ada'))
+        crashed = transcript(
+            answer([(1, 'Ben')], lands='Peak=1'), answer(lands='Late=1') + 'GAME CRASHED: x\n'
+        )
+        self.assertEqual([{'Peak'}], readings.turns(crashed, 'Ada'))
         # the stack holds our own cards too, and they are not theirs
         cast = answer([(1, 'Ben')], stack=[('Theirs', 'Ben'), ('Ours', 'Ada')])
         self.assertEqual([{'Theirs'}], readings.turns(cast, 'Ada'))
@@ -1099,6 +1116,498 @@ class Measure(Temp):
         for label, us, name in rows:
             with self.subTest(label=label, us=us):
                 self.assertEqual(name, readings._opponent(label, us, known).name)
+
+
+WHOLE_REPORT = """\
+Readings of the opponent's deck (spec 019)
+
+Saved games used: 44. Skipped: 2.
+  1: cannot be read
+  1: the opponent's deck is not in kinds.json
+
+== Saved games against alpha (aggro): 20 games
+
+Full library:
+                                                              by_library                  by_cards                      read
+  first right, median turn                                             5                         4                       3.5
+  first right by turn 1                                    10% (2 of 20)             20% (4 of 20)             15% (3 of 20)
+  first right by turn 2                                    22% (4 of 18)             33% (6 of 18)             28% (5 of 18)
+  first right by turn 3                                    38% (6 of 16)             44% (7 of 16)             50% (8 of 16)
+  first right by turn 4                                    54% (7 of 13)             62% (8 of 13)             69% (9 of 13)
+  first right by turn 6                                     62% (5 of 8)              75% (6 of 8)             100% (8 of 8)
+  games with a wrong answer                                45% (9 of 20)             25% (5 of 20)             40% (8 of 20)
+  turns with a wrong answer                               30% (27 of 91)            20% (18 of 91)            19% (17 of 91)
+  games with a sure and wrong answer                       25% (5 of 20)             15% (3 of 20)             20% (4 of 20)
+  turns with a sure and wrong answer                      14% (13 of 91)            11% (10 of 91)              9% (8 of 91)
+  games that change from one kind to another               15% (3 of 20)             10% (2 of 20)             20% (4 of 20)
+  changes of kind per game                                          0.40                      0.20                      0.30
+  games that go back to not sure yet                       25% (5 of 20)             20% (4 of 20)             30% (6 of 20)
+  returns to not sure yet per game                                  0.35                      0.25                      0.40
+  every color found by turn 1                              20% (4 of 20)             20% (4 of 20)             20% (4 of 20)
+  every color found by turn 2                              33% (6 of 18)             33% (6 of 18)             33% (6 of 18)
+  every color found by turn 3                              56% (9 of 16)             56% (9 of 16)             56% (9 of 16)
+  every color found by turn 4                             77% (10 of 13)            77% (10 of 13)            77% (10 of 13)
+  every color found by turn 6                               75% (6 of 8)              75% (6 of 8)              75% (6 of 8)
+
+With alpha and its near copies left out:
+                                                              by_library                  by_cards                      read
+  first right, median turn                                         never                         4                       5.5
+  first right by turn 1                                    25% (5 of 20)             20% (4 of 20)              5% (1 of 20)
+  first right by turn 2                                    33% (6 of 18)             33% (6 of 18)             33% (6 of 18)
+  first right by turn 3                                    38% (6 of 16)             44% (7 of 16)             38% (6 of 16)
+  first right by turn 4                                    46% (6 of 13)             62% (8 of 13)             38% (5 of 13)
+  first right by turn 6                                     50% (4 of 8)              75% (6 of 8)              62% (5 of 8)
+  games with a wrong answer                               50% (10 of 20)             25% (5 of 20)             35% (7 of 20)
+  turns with a wrong answer                               31% (28 of 91)            20% (18 of 91)            14% (13 of 91)
+  games with a sure and wrong answer                       35% (7 of 20)             15% (3 of 20)              5% (1 of 20)
+  turns with a sure and wrong answer                      24% (22 of 91)            11% (10 of 91)              1% (1 of 91)
+  games that change from one kind to another                5% (1 of 20)             10% (2 of 20)             25% (5 of 20)
+  changes of kind per game                                          0.15                      0.20                      0.35
+  games that go back to not sure yet                       45% (9 of 20)             20% (4 of 20)             10% (2 of 20)
+  returns to not sure yet per game                                  0.50                      0.25                      0.15
+  every color found by turn 1                              20% (4 of 20)             20% (4 of 20)             20% (4 of 20)
+  every color found by turn 2                              33% (6 of 18)             33% (6 of 18)             33% (6 of 18)
+  every color found by turn 3                              56% (9 of 16)             56% (9 of 16)             56% (9 of 16)
+  every color found by turn 4                             77% (10 of 13)            77% (10 of 13)            77% (10 of 13)
+  every color found by turn 6                               75% (6 of 8)              75% (6 of 8)              75% (6 of 8)
+
+Marks:
+  read, full library: games with a sure and wrong answer, at most 5%: 20.0% (4 of 20), fail
+  read, full library: games with any wrong answer, at most 20%: 40.0% (8 of 20), fail
+  read, full library: games that change from one kind to another, at most 10%: 20.0% (4 of 20), fail
+  read, full library: first right by their turn 4, at least 70%: 69.2% (9 of 13), fail
+  read, deck left out: games with a sure and wrong answer, at most 5%: 5.0% (1 of 20), pass
+  read, deck left out: games with any wrong answer, at most 20%: 35.0% (7 of 20), fail
+  read, deck left out: games that change from one kind to another, at most 10%: 25.0% (5 of 20), fail
+  by_cards: games with a sure and wrong answer, at most 5%: 15.0% (3 of 20), fail
+  by_cards: games with any wrong answer, at most 20%: 25.0% (5 of 20), fail
+  by_cards: games that change from one kind to another, at most 10%: 10.0% (2 of 20), pass
+  by_cards: first right by their turn 6, at least 60%: 75.0% (6 of 8), pass
+
+== Saved games against beta (aggro): 3 games
+
+Full library:
+                                                              by_library                  by_cards                      read
+  first right, median turn                                         never                         2                     never
+  first right by turn 1                                     33% (1 of 3)              33% (1 of 3)              33% (1 of 3)
+  first right by turn 2                                     50% (1 of 2)             100% (2 of 2)              50% (1 of 2)
+  first right by turn 3                                         no games                  no games                  no games
+  first right by turn 4                                         no games                  no games                  no games
+  first right by turn 6                                         no games                  no games                  no games
+  games with a wrong answer                                 67% (2 of 3)               0% (0 of 3)              67% (2 of 3)
+  turns with a wrong answer                                 40% (2 of 5)               0% (0 of 5)              40% (2 of 5)
+  games with a sure and wrong answer                        33% (1 of 3)               0% (0 of 3)              33% (1 of 3)
+  turns with a sure and wrong answer                        20% (1 of 5)               0% (0 of 5)              20% (1 of 5)
+  games that change from one kind to another                 0% (0 of 3)               0% (0 of 3)               0% (0 of 3)
+  changes of kind per game                                          0.00                      0.00                      0.00
+  games that go back to not sure yet                         0% (0 of 3)               0% (0 of 3)               0% (0 of 3)
+  returns to not sure yet per game                                  0.00                      0.00                      0.00
+  every color found by turn 1                               33% (1 of 3)              33% (1 of 3)              33% (1 of 3)
+  every color found by turn 2                              100% (2 of 2)             100% (2 of 2)             100% (2 of 2)
+  every color found by turn 3                                   no games                  no games                  no games
+  every color found by turn 4                                   no games                  no games                  no games
+  every color found by turn 6                                   no games                  no games                  no games
+
+With beta and its near copies left out:
+                                                              by_library                  by_cards                      read
+  first right, median turn                                         never                         2                     never
+  first right by turn 1                                      0% (0 of 3)              33% (1 of 3)               0% (0 of 3)
+  first right by turn 2                                      0% (0 of 2)             100% (2 of 2)               0% (0 of 2)
+  first right by turn 3                                         no games                  no games                  no games
+  first right by turn 4                                         no games                  no games                  no games
+  first right by turn 6                                         no games                  no games                  no games
+  games with a wrong answer                                  0% (0 of 3)               0% (0 of 3)               0% (0 of 3)
+  turns with a wrong answer                                  0% (0 of 5)               0% (0 of 5)               0% (0 of 5)
+  games with a sure and wrong answer                         0% (0 of 3)               0% (0 of 3)               0% (0 of 3)
+  turns with a sure and wrong answer                         0% (0 of 5)               0% (0 of 5)               0% (0 of 5)
+  games that change from one kind to another                 0% (0 of 3)               0% (0 of 3)               0% (0 of 3)
+  changes of kind per game                                          0.00                      0.00                      0.00
+  games that go back to not sure yet                         0% (0 of 3)               0% (0 of 3)               0% (0 of 3)
+  returns to not sure yet per game                                  0.00                      0.00                      0.00
+  every color found by turn 1                               33% (1 of 3)              33% (1 of 3)              33% (1 of 3)
+  every color found by turn 2                              100% (2 of 2)             100% (2 of 2)             100% (2 of 2)
+  every color found by turn 3                                   no games                  no games                  no games
+  every color found by turn 4                                   no games                  no games                  no games
+  every color found by turn 6                                   no games                  no games                  no games
+
+Fewer than 20 saved games, so no marks.
+
+== Saved games against nil (none of the three): 21 games
+
+Full library:
+                                                              by_library                  by_cards                      read
+  first right, median turn                                             1                         1                         1
+  first right by turn 1                                   86% (18 of 21)            86% (18 of 21)            86% (18 of 21)
+  first right by turn 2                                    100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  first right by turn 3                                    100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  first right by turn 4                                         no games                  no games                  no games
+  first right by turn 6                                         no games                  no games                  no games
+  games with a wrong answer                                19% (4 of 21)             19% (4 of 21)             19% (4 of 21)
+  turns with a wrong answer                                17% (4 of 23)             17% (4 of 23)             17% (4 of 23)
+  games with a sure and wrong answer                       10% (2 of 21)             10% (2 of 21)             10% (2 of 21)
+  turns with a sure and wrong answer                        9% (2 of 23)              9% (2 of 23)              9% (2 of 23)
+  games that change from one kind to another                0% (0 of 21)              0% (0 of 21)              0% (0 of 21)
+  changes of kind per game                                          0.00                      0.00                      0.00
+  games that go back to not sure yet                        5% (1 of 21)              5% (1 of 21)              5% (1 of 21)
+  returns to not sure yet per game                                  0.05                      0.05                      0.05
+  every color found by turn 1                            100% (21 of 21)           100% (21 of 21)           100% (21 of 21)
+  every color found by turn 2                              100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  every color found by turn 3                              100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  every color found by turn 4                                   no games                  no games                  no games
+  every color found by turn 6                                   no games                  no games                  no games
+
+With nil and its near copies left out:
+                                                              by_library                  by_cards                      read
+  first right, median turn                                             1                         1                         1
+  first right by turn 1                                  100% (21 of 21)            86% (18 of 21)           100% (21 of 21)
+  first right by turn 2                                    100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  first right by turn 3                                    100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  first right by turn 4                                         no games                  no games                  no games
+  first right by turn 6                                         no games                  no games                  no games
+  games with a wrong answer                                 0% (0 of 21)             19% (4 of 21)              0% (0 of 21)
+  turns with a wrong answer                                 0% (0 of 23)             17% (4 of 23)              0% (0 of 23)
+  games with a sure and wrong answer                        0% (0 of 21)             10% (2 of 21)              0% (0 of 21)
+  turns with a sure and wrong answer                        0% (0 of 23)              9% (2 of 23)              0% (0 of 23)
+  games that change from one kind to another                0% (0 of 21)              0% (0 of 21)              0% (0 of 21)
+  changes of kind per game                                          0.00                      0.00                      0.00
+  games that go back to not sure yet                        0% (0 of 21)              5% (1 of 21)              0% (0 of 21)
+  returns to not sure yet per game                                  0.00                      0.05                      0.00
+  every color found by turn 1                            100% (21 of 21)           100% (21 of 21)           100% (21 of 21)
+  every color found by turn 2                              100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  every color found by turn 3                              100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  every color found by turn 4                                   no games                  no games                  no games
+  every color found by turn 6                                   no games                  no games                  no games
+
+Marks:
+  read, full library: games with a sure and wrong answer, at most 5%: 9.5% (2 of 21), fail
+  read, full library: games with any wrong answer, at most 20%: 19.0% (4 of 21), pass
+  read, full library: games that change from one kind to another, at most 10%: 0.0% (0 of 21), pass
+  read, full library: first right by their turn 4, at least 70%: no game got that far, fail
+  read, deck left out: games with a sure and wrong answer, at most 5%: 0.0% (0 of 21), pass
+  read, deck left out: games with any wrong answer, at most 20%: 0.0% (0 of 21), pass
+  read, deck left out: games that change from one kind to another, at most 10%: 0.0% (0 of 21), pass
+  by_cards: games with a sure and wrong answer, at most 5%: 9.5% (2 of 21), fail
+  by_cards: games with any wrong answer, at most 20%: 19.0% (4 of 21), pass
+  by_cards: games that change from one kind to another, at most 10%: 0.0% (0 of 21), pass
+  by_cards: first right by their turn 6, at least 60%: no game got that far, fail
+
+Dealt hands: each deck is played alone for six turns, with the deck left out of the
+library. They check decks that were never an opponent. They are not games.
+
+== Dealt hands of alpha (aggro): 4 hands
+                                                              by_library                  by_cards                      read
+  first right, median turn                                         never                     never                     never
+  first right by turn 1                                      0% (0 of 4)               0% (0 of 4)               0% (0 of 4)
+  first right by turn 2                                      0% (0 of 4)               0% (0 of 4)               0% (0 of 4)
+  first right by turn 3                                      0% (0 of 4)               0% (0 of 4)               0% (0 of 4)
+  first right by turn 4                                      0% (0 of 4)               0% (0 of 4)               0% (0 of 4)
+  first right by turn 6                                      0% (0 of 4)               0% (0 of 4)               0% (0 of 4)
+  games with a wrong answer                                 75% (3 of 4)              50% (2 of 4)              50% (2 of 4)
+  turns with a wrong answer                                12% (3 of 24)              8% (2 of 24)              8% (2 of 24)
+  games with a sure and wrong answer                        75% (3 of 4)              50% (2 of 4)              25% (1 of 4)
+  turns with a sure and wrong answer                       12% (3 of 24)              8% (2 of 24)              4% (1 of 24)
+  games that change from one kind to another                 0% (0 of 4)               0% (0 of 4)               0% (0 of 4)
+  changes of kind per game                                          0.00                      0.00                      0.00
+  games that go back to not sure yet                        75% (3 of 4)              50% (2 of 4)              50% (2 of 4)
+  returns to not sure yet per game                                  0.75                      0.50                      0.50
+  every color found by turn 1                               75% (3 of 4)              75% (3 of 4)              75% (3 of 4)
+  every color found by turn 2                               75% (3 of 4)              75% (3 of 4)              75% (3 of 4)
+  every color found by turn 3                               75% (3 of 4)              75% (3 of 4)              75% (3 of 4)
+  every color found by turn 4                               75% (3 of 4)              75% (3 of 4)              75% (3 of 4)
+  every color found by turn 6                               75% (3 of 4)              75% (3 of 4)              75% (3 of 4)
+
+Marks:
+  read, deck left out: hands with a sure and wrong answer, at most 5%: 25.0% (1 of 4), fail
+
+== Dealt hands of beta (aggro): 2 hands
+                                                              by_library                  by_cards                      read
+  first right, median turn                                         never                     never                     never
+  first right by turn 1                                     50% (1 of 2)              50% (1 of 2)              50% (1 of 2)
+  first right by turn 2                                     50% (1 of 2)              50% (1 of 2)              50% (1 of 2)
+  first right by turn 3                                     50% (1 of 2)              50% (1 of 2)              50% (1 of 2)
+  first right by turn 4                                     50% (1 of 2)              50% (1 of 2)              50% (1 of 2)
+  first right by turn 6                                     50% (1 of 2)              50% (1 of 2)              50% (1 of 2)
+  games with a wrong answer                                  0% (0 of 2)               0% (0 of 2)               0% (0 of 2)
+  turns with a wrong answer                                 0% (0 of 12)              0% (0 of 12)              0% (0 of 12)
+  games with a sure and wrong answer                         0% (0 of 2)               0% (0 of 2)               0% (0 of 2)
+  turns with a sure and wrong answer                        0% (0 of 12)              0% (0 of 12)              0% (0 of 12)
+  games that change from one kind to another                 0% (0 of 2)               0% (0 of 2)               0% (0 of 2)
+  changes of kind per game                                          0.00                      0.00                      0.00
+  games that go back to not sure yet                         0% (0 of 2)               0% (0 of 2)               0% (0 of 2)
+  returns to not sure yet per game                                  0.00                      0.00                      0.00
+  every color found by turn 1                               50% (1 of 2)              50% (1 of 2)              50% (1 of 2)
+  every color found by turn 2                               50% (1 of 2)              50% (1 of 2)              50% (1 of 2)
+  every color found by turn 3                               50% (1 of 2)              50% (1 of 2)              50% (1 of 2)
+  every color found by turn 4                               50% (1 of 2)              50% (1 of 2)              50% (1 of 2)
+  every color found by turn 6                               50% (1 of 2)              50% (1 of 2)              50% (1 of 2)
+
+Marks:
+  read, deck left out: hands with a sure and wrong answer, at most 5%: 0.0% (0 of 2), pass
+
+== Dealt hands of copy (control): 1 hand
+                                                              by_library                  by_cards                      read
+  first right, median turn                                             1                         1                         1
+  first right by turn 1                                    100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  first right by turn 2                                    100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  first right by turn 3                                    100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  first right by turn 4                                    100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  first right by turn 6                                    100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  games with a wrong answer                                  0% (0 of 1)               0% (0 of 1)               0% (0 of 1)
+  turns with a wrong answer                                  0% (0 of 6)               0% (0 of 6)               0% (0 of 6)
+  games with a sure and wrong answer                         0% (0 of 1)               0% (0 of 1)               0% (0 of 1)
+  turns with a sure and wrong answer                         0% (0 of 6)               0% (0 of 6)               0% (0 of 6)
+  games that change from one kind to another                 0% (0 of 1)               0% (0 of 1)               0% (0 of 1)
+  changes of kind per game                                          0.00                      0.00                      0.00
+  games that go back to not sure yet                         0% (0 of 1)               0% (0 of 1)               0% (0 of 1)
+  returns to not sure yet per game                                  0.00                      0.00                      0.00
+  every color found by turn 1                              100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  every color found by turn 2                              100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  every color found by turn 3                              100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  every color found by turn 4                              100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+  every color found by turn 6                              100% (1 of 1)             100% (1 of 1)             100% (1 of 1)
+
+Marks:
+  read, deck left out: hands with a sure and wrong answer, at most 5%: 0.0% (0 of 1), pass
+
+== Dealt hands of nil (none of the three): 3 hands
+                                                              by_library                  by_cards                      read
+  first right, median turn                                             1                         1                         1
+  first right by turn 1                                    100% (3 of 3)             100% (3 of 3)              67% (2 of 3)
+  first right by turn 2                                    100% (3 of 3)             100% (3 of 3)             100% (3 of 3)
+  first right by turn 3                                    100% (3 of 3)             100% (3 of 3)             100% (3 of 3)
+  first right by turn 4                                    100% (3 of 3)             100% (3 of 3)             100% (3 of 3)
+  first right by turn 6                                    100% (3 of 3)             100% (3 of 3)             100% (3 of 3)
+  games with a wrong answer                                  0% (0 of 3)               0% (0 of 3)              33% (1 of 3)
+  turns with a wrong answer                                 0% (0 of 18)              0% (0 of 18)              6% (1 of 18)
+  games with a sure and wrong answer                         0% (0 of 3)               0% (0 of 3)              33% (1 of 3)
+  turns with a sure and wrong answer                        0% (0 of 18)              0% (0 of 18)              6% (1 of 18)
+  games that change from one kind to another                 0% (0 of 3)               0% (0 of 3)               0% (0 of 3)
+  changes of kind per game                                          0.00                      0.00                      0.00
+  games that go back to not sure yet                         0% (0 of 3)               0% (0 of 3)              33% (1 of 3)
+  returns to not sure yet per game                                  0.00                      0.00                      0.33
+  every color found by turn 1                              100% (3 of 3)             100% (3 of 3)             100% (3 of 3)
+  every color found by turn 2                              100% (3 of 3)             100% (3 of 3)             100% (3 of 3)
+  every color found by turn 3                              100% (3 of 3)             100% (3 of 3)             100% (3 of 3)
+  every color found by turn 4                              100% (3 of 3)             100% (3 of 3)             100% (3 of 3)
+  every color found by turn 6                              100% (3 of 3)             100% (3 of 3)             100% (3 of 3)
+
+Marks:
+  read, deck left out: hands with a sure and wrong answer, at most 5%: 33.3% (1 of 3), fail
+
+== Saved games with a sure and wrong answer from read (the first such turn)
+  a05  full library  turn 1  control 0.90  because of Mk a05 1, Ant
+  a07  deck left out  turn 6  control 0.90  because of Mk a07 6, Ant
+  a10  full library  turn 1  control 0.90  because of Mk a10 1, Ant
+  a14  full library  turn 2  control 0.90  because of Mk a14 2, Ant
+  a19  full library  turn 1  control 0.90  because of Mk a19 1, Ant
+  b1  full library  turn 2  control 0.90  because of Mk b1 2, Ant
+  n01  full library  turn 1  control 0.90  because of Mk n01 1, Ant
+  n02  full library  turn 1  control 0.90  because of Mk n02 1, Ant
+
+Shown names without a line in cards.txt, ignored:
+  Ape Token (in 1 game)
+  Goblin Token (in 2 games)"""
+
+
+class Whole(Temp):
+    """The whole report, on readings that are made up, so that every number in it is its own.
+
+    reading.py is replaced for the cards named "Mk game turn": each has an answer written out
+    below for every way and library. A letter is one turn of theirs: "." is not sure yet, "r"
+    the right kind and sure, "a", "w" and "m" aggro, control and midrange at 0.89, and "W"
+    control at 0.90."""
+
+    # by_library and read with the full library, by_cards, then the two with the deck left out.
+    # The colors are those of each turn so far
+    ALPHA = """
+    a00 ..rrrrr .rrrrrr rrrrrrr WWWWWWW ......r UR,UR,UR,UR,UR,UR,UR
+    a01 ...rrrr rrrrrrr .rrrrrr WWWWWWW .....rr U,UR,UR,UR,UR,UR,UR
+    a02 .....r. r...... ..rrrrr w...... ....rrr R,R,UR,UR,UR,UR,UR
+    a03 mmrrrrr ..r.rrr ...r.rr ....rrr ...rrrr -,U,U,UR,UR,UR,UR
+    a04 WWWW... ...rrrr .....rr .r..... ..rrrrr -,-,-,-,-,UR,UR
+    a05 wmwmwww .....rr WWWrrrr r...... .rrrrrr U,U,U,U,U,U,UR
+    a06 ....... WWWWWWW w.r.w.. r...... w.w.www R,R,R,R,R,R,R
+    a07 .r.r.r. wwwwwwr ..rrrrr ....... .....W. UR,UR,UR,UR,UR,UR,UR
+    a08 ..rr .rrr r... r.r. wrwr -,UR,UR,UR
+    a09 WWWW ...r .ww. r... .rww U,U,UR,UR
+    a10 ...r WrWr W.Wr r... .... -,-,-,UR
+    a11 rwrw w.w. .... .... .... U,U,U,UR
+    a12 .... .... wmww mwmw .... R,R,UR,UR
+    a13 www ..r .rr WWW ..r UR,UR,UR
+    a14 .r. W.. .WW W.. .rw -,R,UR
+    a15 W.W ... ..r ... ... U,U,U
+    a16 WW rr .r W. wr R,UR
+    a17 .r .. w. WW rw -,-
+    a18 r . r w . UR
+    a19 W r W W . U
+    """
+    BETA = """
+    b0 rr .r rr .. .. G,G
+    b1 .W rr .W .. .. -,G
+    b2 w . w . . -
+    """
+    # games 4 to 20 are alike
+    NIL = """
+    n00 .w. .w. .w. ... ... -,-,-
+    n01 W W W . . -
+    n02 W W W . . -
+    n03 a a a . . -
+    """ + ''.join(f"n{i:02} . . . . . -\n    " for i in range(4, 21))
+    # dealt hands have only the answers with the deck left out: by_library, by_cards, read
+    DEALT = {
+        'alpha': [
+            'W..... W..... W.....',
+            'W..... W..... w.....',
+            'W..... ...... ......',
+            '...... ...... ......',
+        ],
+        'beta': ['rrrrrr rrrrrr rrrrrr', '...... ...... ......'],
+        'copy': ['rrrrrr rrrrrr rrrrrr'],
+        'nil': ['...... ...... W.....', '...... ...... ......', '...... ...... ......'],
+    }
+    DEALT_COLORS = {
+        'alpha': ['UR', 'UR', 'UR', 'U'],
+        'beta': ['G', '-'],
+        'copy': ['UR'],
+        'nil': ['-', '-', '-'],
+    }
+    KINDS = {'alpha': 'aggro', 'beta': 'aggro', 'copy': 'control', 'nil': None}
+    # copy shares 55 cards with alpha, so it is left out with it
+    LISTS = {
+        'alpha': '20 Ant\n20 Bee\n20 Rock\n',
+        'beta': '60 Cow\n',
+        'copy': '20 Ant\n20 Bee\n15 Rock\n5 Elk\n',
+        'nil': '60 Gem\n',
+    }
+    CARDS = [
+        creature('Ant', '{U}'),
+        creature('Bee', '{R}'),
+        creature('Cow', '{G}'),
+        card('Elk', '{1}', 'Artifact'),
+        card('Gem', '{1}', 'Artifact'),
+        card('Rock', '{3}', 'Artifact'),
+    ]
+
+    def setUp(self):
+        self.root = self.folder()
+        self.decks = os.path.join(self.root, 'decks')
+        self.cards = os.path.join(self.root, 'cards.txt')
+        write_file(os.path.join(self.decks, 'kinds.json'), json.dumps(self.KINDS))
+        for name, text in self.LISTS.items():
+            write_file(os.path.join(self.decks, name + '.txt'), text)
+
+        # each marker's deck, answers by column, and colors
+        self.answers = {}
+        for deck, rows in (('alpha', self.ALPHA), ('beta', self.BETA), ('nil', self.NIL)):
+            for line in rows.split('\n'):
+                if line.strip():
+                    game, *columns, colors = line.split()
+                    names = ('library', 'cards', 'read', 'library left', 'read left')
+                    self.answers[game] = deck, dict(zip(names, columns)), colors.split(',')
+        hands = {}
+        for deck, rows in self.DEALT.items():
+            hands[deck] = []
+            for i, (row, colors) in enumerate(zip(rows, self.DEALT_COLORS[deck])):
+                game = f'd{deck}{i}'
+                columns = dict(zip(('library left', 'cards', 'read left'), row.split()))
+                self.answers[game] = deck, columns, [colors] * 6
+                hands[deck].append(
+                    [{f'Mk {game} {t}' for t in range(1, n + 1)} for n in range(1, 7)]
+                )
+
+        markers = [
+            card(f'Mk {game} {t}', '{1}', 'Artifact')
+            for game, (_, _, colors) in self.answers.items()
+            for t in range(1, len(colors) + 1)
+        ]
+        write_file(self.cards, ''.join(l + '\n' for l in self.CARDS + markers))
+        for target, name, value in (
+            (readings, '_DECKS', self.decks),
+            (readings, '_CARDS', self.cards),
+            (readings, 'deals', lambda deck, cards: hands[deck.name]),
+            (reading, 'by_library', self.made('library', reading.by_library)),
+            (reading, 'by_cards', self.made('cards', reading.by_cards)),
+            (reading, 'read', self.made('read', reading.read)),
+        ):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def made(self, way, real_way):
+        kinds = {
+            '.': (None, 0.3),
+            'a': ('aggro', 0.89),
+            'w': ('control', 0.89),
+            'm': ('midrange', 0.89),
+            'W': ('control', 0.9),
+        }
+
+        def answers(shown, *known):
+            marks = [n.split()[1:] for n in shown if n.startswith('Mk ')]
+            if not marks:
+                return real_way(shown, *known)  # the colors of a whole deck
+            game, turn = max(marks, key=lambda m: int(m[1]))
+            turn = int(turn)
+            deck, columns, colors = self.answers[game]
+            column = way
+            if known:
+                there = {d.name for d in known[0]}
+                left = deck not in there
+                # a deck that is left out takes its near copy with it
+                if left and deck == 'alpha' and 'copy' in there:
+                    column = None
+                elif left:
+                    column += ' left'
+            if column not in columns:
+                return Reading('midrange', '', 0.99, ['Junk'])
+            letter = columns[column][turn - 1]
+            kind, sure = kinds.get(letter, (self.KINDS[deck], 0.95))
+            found = colors[turn - 1].replace('-', '')
+            return Reading(kind, found, sure, [f'Mk {game} {turn}', 'Ant'] if kind else [])
+
+        return answers
+
+    def test_whole_report(self):
+        games = os.path.join(self.root, 'games')
+        extra = {'a05': {1: 'Goblin Token'}, 'b0': {2: 'Goblin Token'}, 'n00': {2: 'Ape Token'}}
+
+        def game(name, label, turns):
+            answers = [
+                answer(
+                    [(2 * t - 1, 'Ben'), (2 * t, 'Ada')],
+                    # the games that are skipped show nothing
+                    graveyard=', '.join(
+                        f'{n}=1'
+                        for n in [f'Mk {name} {t}', extra.get(name, {}).get(t)]
+                        if n and not name.startswith('s-')
+                    ),
+                )
+                for t in range(1, turns + 1)
+            ]
+            write_file(os.path.join(games, name, 'seat1.txt'), transcript(*answers))
+            write_file(os.path.join(games, name, 'summary.json'), json.dumps({'label': label}))
+
+        for name, (deck, _, colors) in self.answers.items():
+            if not name.startswith('d'):
+                game(name, f'beta vs {deck}', len(colors))
+        game('s-json', '', 1)
+        write_file(os.path.join(games, 's-json', 'summary.json'), '{')
+        game('s-deck', 'alpha vs delta', 1)
+
+        self.maxDiff = None
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            # marks are missed, and that is not a failure
+            self.assertEqual(0, readings.main(['--games', games]))
+        self.assertEqual(WHOLE_REPORT + '\n', out.getvalue())
+
+        # a missing line is found for every deck, not only the first
+        lines = read_file(self.cards).split('\n')
+        write_file(self.cards, '\n'.join(l for l in lines if not l.startswith('Cow ')))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(1, readings.main(['--games', games]))
+        self.assertIn('Cow', out.getvalue())
 
 
 if __name__ == '__main__':
