@@ -980,6 +980,22 @@ class Decide(GitHub):
             'README.md.orig',
             'specs/a.mdx',
             'specs/a.txt',
+            # A .md in every other folder that is named, and in some that a change could add.
+            'decks/a.md',
+            'benchmarks/a.md',
+            'licenses/a.md',
+            'tests/a.md',
+            '.claude/a.md',
+            '.github/a.md',
+            'src/a.md',
+            'app/a.md',
+            'stubs/a.md',
+            'gradle/a.md',
+            # The dot of .md is a dot.
+            'docs/amd',
+            'specs/amd',
+            'READMEamd',
+            'INTENTamd',
         )
         start = self.git('rev-parse', 'HEAD').strip()
 

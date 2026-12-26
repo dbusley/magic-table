@@ -372,6 +372,143 @@ class Runs(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r'^tests: 1 passed in \d+ s, 2 at a time, 2 skipped\n$')
 
+        # unittest lets these through from a class or a module. They must not end the run, with
+        # an exit code of 0 least of all, and the other tests are still reported.
+        other = '''
+class Other(unittest.TestCase):
+    def test_1(self):
+        self.fail('also failed')
+'''
+        one = '''
+
+class One(unittest.TestCase):
+    def test_1(self):
+        print('said by the test')
+'''
+        for where, code_of_b, raised in (
+            (
+                'setUpClass',
+                one + '''
+    @classmethod
+    def setUpClass(cls):
+        sys.exit(0)
+''',
+                'SystemExit: 0',
+            ),
+            (
+                'tearDownClass',
+                one + '''
+    @classmethod
+    def tearDownClass(cls):
+        sys.exit(0)
+''',
+                'SystemExit: 0',
+            ),
+            (
+                'addClassCleanup',
+                one + '''
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(sys.exit, 0)
+''',
+                'SystemExit: 0',
+            ),
+            ('setUpModule', one + '\n\ndef setUpModule():\n    sys.exit()\n', 'SystemExit'),
+            ('tearDownModule', one + '\n\ndef tearDownModule():\n    sys.exit(0)\n', 'SystemExit: 0'),
+            (
+                'not an Exception',
+                one + '''
+
+class Stop(BaseException):
+    pass
+
+
+def tearDownModule():
+    raise Stop('on purpose')
+''',
+                'Stop: on purpose',
+            ),
+        ):
+            with self.subTest(where):
+                self.fresh()
+                self.add('test_a', other)
+                self.add('test_b', code_of_b)
+                code, out = self.run_tests()
+                self.assertEqual(code, 1, out)
+                names = ['test_a.Other.test_1', 'test_b.One.test_1']
+                self.assert_failed(out, names, 2)
+                blocks = self.blocks(out)
+                self.assertIn('also failed', blocks[names[0]])
+                self.assertIn(raised, blocks[names[1]])
+                self.assertNotIn('It ran', out)
+
+        # Ctrl-C from the same places still stops the run.
+        self.fresh()
+        self.add('test_a', one + '\n\ndef setUpModule():\n    raise KeyboardInterrupt\n')
+        self.assertEqual(self.run_tests(), (130, 'tests: stopped\n'))
+
+        # A failure beside a skip, in one test, is a failure.
+        self.fresh()
+        self.add(
+            'test_a',
+            '''
+class Both(unittest.TestCase):
+    def test_1(self):
+        with self.subTest(1):
+            self.skipTest('x')
+        with self.subTest(2):
+            self.fail('the other part')
+''',
+        )
+        code, out = self.run_tests()
+        self.assertEqual(code, 1, out)
+        self.assert_failed(out, ['test_a.Both.test_1'], 1)
+
+        # Two tests of one name would run one of them twice and the other never.
+        self.fresh()
+        self.add(
+            'test_a',
+            '''
+def make(fails):
+    class Made(unittest.TestCase):
+        def test_1(self):
+            mark('ran')
+            self.assertFalse(fails)
+
+    return Made
+
+
+A = make(True)
+B = make(False)
+''',
+        )
+        self.add(
+            'test_b',
+            '''
+class Listed(unittest.TestCase):
+    def __init__(self, name, word=''):
+        super().__init__(name)
+        self.word = word
+
+    def test_1(self):
+        mark('ran')
+
+
+class Fine(unittest.TestCase):
+    def test_1(self):
+        mark('ran')
+
+
+def load_tests(loader, tests, pattern):
+    return unittest.TestSuite([Listed('test_1', 'a'), Listed('test_1', 'b'), Fine('test_1')])
+''',
+        )
+        names = 'test_a.make.<locals>.Made.test_1, test_b.Listed.test_1'
+        self.assertEqual(
+            self.run_tests(), (1, f'tests: two tests have the same name: {names}\n')
+        )
+        self.assertEqual(self.marks('ran'), [])
+
         # No test.
         self.fresh()
         self.add('test_a', '')

@@ -3,7 +3,7 @@
 
 python3 -m unittest still runs them one after the other, and one file or one test alone."""
 
-import multiprocessing, os, signal, sys, tempfile, time, unittest
+import collections, multiprocessing, os, signal, sys, tempfile, time, traceback, unittest
 from concurrent import futures
 from concurrent.futures.process import BrokenProcessPool
 
@@ -54,13 +54,22 @@ def _one(name):
                 runner = unittest.TextTestRunner(
                     stream=out, warnings=None if sys.warnoptions else 'default'
                 )
-                r = runner.run(unittest.TestSuite([_tests[name]]))
-                failed = bool(r.failures or r.errors or r.unexpectedSuccesses)
-                skipped = bool(r.skipped)
-                ran = r.testsRun
-                # A class or module that fails or skips as a whole runs none of its tests.
-                if not ran and (failed or skipped):
-                    ran = 1
+                try:
+                    r = runner.run(unittest.TestSuite([_tests[name]]))
+                except KeyboardInterrupt:
+                    raise
+                except BaseException:
+                    # unittest lets a SystemExit of a class or module fixture through. It would
+                    # end the whole run, with its own exit code and without a report.
+                    traceback.print_exc()
+                    failed, ran = True, 1
+                else:
+                    failed = bool(r.failures or r.errors or r.unexpectedSuccesses)
+                    skipped = bool(r.skipped)
+                    ran = r.testsRun
+                    # A class or module that fails or skips as a whole runs none of its tests.
+                    if not ran and (failed or skipped):
+                        ran = 1
             if ran != 1:
                 failed = True
                 print(f'It ran {ran} times, not once.')
@@ -103,6 +112,11 @@ def main() -> int:
     names = sorted((t.id() for t in _find()), key=lambda n: n.split('.')[0] != 'test_finish')
     if not names:
         print('tests: no test was found')
+        return 1
+    # A test is handed out by its name, so of two with one name only one would run.
+    twice = sorted(n for n, count in collections.Counter(names).items() if count > 1)
+    if twice:
+        print(f'tests: two tests have the same name: {", ".join(twice)}')
         return 1
     at = min(8, os.cpu_count() or 1)
     results, lost = [], []
