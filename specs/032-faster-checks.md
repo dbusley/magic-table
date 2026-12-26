@@ -85,7 +85,7 @@ After a text-only run, this line follows `Pushed ...`:
 ### The Python tests
 
 - The script finds the tests as `python3 -m unittest discover -s tests` does. Every test method is handed out alone, to whichever process is free. Those of `test_finish` go first, because they are the slowest.
-- It uses as many processes as the computer has cores, and at most 8. Each is started fresh (`spawn`), on every system, and runs many tests one after the other. `concurrent.futures` in the standard library does this.
+- It uses as many processes as the computer has cores, and at most 8. With 12 the tests took as long as with 8, and other sessions and games keep some cores. Each is started fresh (`spawn`), on every system, and runs many tests one after the other. `concurrent.futures` in the standard library does this.
 - A class with `setUpClass` runs it again for each of its tests. Three classes have one today, and it only reads a file.
 - Tests now run beside each other. A test must not write into the repository, or use a fixed port or a fixed path outside its own temporary folder. None does today.
 - Output of a test, also from programs it starts, is caught and shown only when the test fails. So two tests never mix their lines.
@@ -117,7 +117,7 @@ A change is text only when **every** file in it is on this list, and is an ordin
 
 **Everything else gets the full `make verify`.** That includes text that looks harmless:
 
-- `CLAUDE.md`, `AGENT_PROTOCOL.md`, `AGENTS.md`, `PILOT.md` and `.claude/`: agents and pilots act on them.
+- `CLAUDE.md`, `AGENT_PROTOCOL.md`, `AGENTS.md`, `PILOT.md` and `.claude/`: agents and pilots act on them. The short run would cover the tests that read them today, but drafts seldom change them, so the full run costs little.
 - `THIRD-PARTY.md`, `LICENSE` and `licenses/`: they go into `runtime.zip`, and a test reads the first.
 - `tests/`, also `tests/prompts/README.md`, and `decks/` and `benchmarks/`: they are test data, or next to it.
 - pictures, `.gitattributes`, `.gitignore`, and any file or folder that is new and not on the list.
@@ -141,7 +141,7 @@ GitHub runs all of `make verify` on every push to `main`, on Python 3.9 and 3.13
 - **The owner decides the repair:** a commit that fixes the text or the test, or `git revert` of the approval, and of the merge if there was one. The next push runs everything again.
 - **If the list was wrong**, the file comes off it. That restores what this spec says, so it needs no new spec, only a test that fails first.
 
-The next `make approve` does not look at whether `main` is green. Today a broken `main` stops it, because it runs everything. With only text to merge, it no longer does.
+The next `make approve` does not look at whether `main` is green. Today a broken `main` stops it, because it runs everything. With only text to merge, it no longer does. That is on purpose: asking GitHub would make an approval right after another wait about two minutes for a result. The command says to look at GitHub, and the owner decides.
 
 ### The time
 
@@ -211,6 +211,4 @@ Specs 020, 021 and 025 also add a script to `SOURCES`. The one that is built lat
 
 ## 7. Open questions
 
-1. **How many tests at a time?** With 8 processes the tests took as long as with 12, and other sessions and games keep some cores. Suggestion: one per core, at most 8.
-2. **Should `CLAUDE.md`, `AGENT_PROTOCOL.md` and `.claude/` count as text only?** The short run has every test that reads them, so it would be safe today. But agents act on them, and drafts seldom change them. Suggestion: no, they get the full run.
-3. **Should `make approve` stop when GitHub's last run on `main` failed?** With only text to merge, it no longer notices a broken `main` by itself. Asking GitHub needs `gh` or the network, and an approval right after another would have to wait about two minutes for a result. Suggestion: no. The command says to look at GitHub, and the owner decides.
+None
