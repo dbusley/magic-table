@@ -172,7 +172,7 @@ Replies to `deck`, `card`, `view`, `facts` and `mana` are not in `said`. New lin
 
 ### `Duel.java`
 
-At the end of a game it writes `seat1.jsonl.gz` and `seat2.jsonl.gz` next to `seat1.txt` and `seat2.txt`: UTF-8, one view on each line. A seat of Forge's AI gets no file.
+At the end of a game it writes `seat1.jsonl.gz` and `seat2.jsonl.gz` next to `seat1.txt` and `seat2.txt`: UTF-8, one view on each line. A seat of Forge's AI gets no file. Every game is saved this way, because step N needs boards in both forms. How much bigger `games/` gets is not measured yet, and AC-16 reports it.
 
 ### `tools/build_runtime.py`
 
@@ -181,7 +181,7 @@ At the end of a game it writes `seat1.jsonl.gz` and `seat2.jsonl.gz` next to `se
 ### Test classes
 
 - `SeatText` writes text from the JSON of a view, and `Json` reads JSON. Both are test code, because step N decides where the text is written later.
-- `RandomGamesTest` starts `Duel` with `-Dfuzz=true` in a process of its own, with the classpath, `res` and `empty` of the test. It writes to a temporary folder and takes a free port. Two games by default, at the same time. `SEATVIEW_GAMES=12` plays 12, four at a time, which should fit in the 60 seconds that Gradle gives the tests. It writes how often each kind of question and choice came up to `build/random-games.txt`, because Gradle does not print what a test prints.
+- `RandomGamesTest` starts `Duel` with `-Dfuzz=true` in a process of its own, with the classpath, `res` and `empty` of the test. It writes to a temporary folder and takes a free port. Two games by default, at the same time, so `make verify` plays them. That should add about 8 seconds: each took 5 to 8 seconds on 2026-12-26. The gate already took 65 seconds then, over its limit of 30, nearly all of it in the Python tests. A random game can fail on a card that has nothing to do with the change at hand. That is a real bug, and is reported as one. `SEATVIEW_GAMES=12` plays 12, four at a time, which should fit in the 60 seconds that Gradle gives the tests. It writes how often each kind of question and choice came up to `build/random-games.txt`, because Gradle does not print what a test prints.
 - `Board` gets cards for the opponent's hand, for either library and for exile, face down too, and a way to answer a question and read `views`.
 
 ## 4. Behavior
@@ -197,7 +197,7 @@ At the end of a game it writes `seat1.jsonl.gz` and `seat2.jsonl.gz` next to `se
 - **`cards`** has only names that are in the view. It comes from the printed card, or from the token itself.
 - **The file** of a seat holds what that seat was told, like `seat1.txt`. It is written when the game is over.
 
-**What an id gives away.** Forge numbers the cards of both decks when the game begins, each deck in the order of its card names. So every id you see says a little about the deck list: another list gives other ids. It says most about a face-down creature, because the id narrows down which card it is. The text has this leak today. The view has it too, because both must show the same ids. See question 2. The tests of AC-7 to AC-9 give the cards that differ the same ids, so they prove everything but this.
+**What an id gives away.** Forge numbers the cards of both decks when the game begins, each deck in the order of its card names. So every id you see says a little about the deck list: another list gives other ids. It says most about a face-down creature, because the id narrows down which card it is. The text has this leak today. The view has it too, because both must show the same ids. The owner decided to leave it here: hiding ids in the view alone would break the comparison with the text, and the text may not change. A backlog item is to fix both at once, before anyone plays a deck with face-down cards. No card in `decks/` was found with morph, cloak, manifest or foretell. The tests of AC-7 to AC-9 give the cards that differ the same ids, so they prove everything but this.
 
 ### The same as the text
 
@@ -216,7 +216,7 @@ Found by reading `ClaudeController` and Forge at the pinned commit. "Seen" means
 
 **None of these gets a question in this spec.** A new question changes the text, and a pilot that does not know it gets stuck. In this spec the view only shows what is already on offer.
 
-**Part 2 asks a person, and only a person.** The table is told at the start, on stdin, that a seat is played by a person. Without that, the table asks what it asks today and prints the same text. So pilots, Claude agents and saved prompts do not notice.
+**Part 2 asks a person, and only a person.** The table is told at the start, on stdin, that a seat is played by a person. Without that, the table asks what it asks today and prints the same text. So pilots, Claude agents and saved prompts do not notice. The owner decided this: asking pilots too would change prompts and need new measurements. If the table below is over the size limit for part 2, costs and triggers come first.
 
 *For part 2, needed before step O:*
 
@@ -260,7 +260,7 @@ Found by reading `ClaudeController` and Forge at the pinned commit. "Seen" means
 - **Specs 027 and 029.** 027 rebuilds once for itself and for 029, which changes no Java. That can go ahead at any time.
 - **Part 2** rebuilds once, for itself and for this spec, when it holds everything step O needs from the game's process. The format lists of step Q go in then too, if that spec is ready.
 - That is **two rebuilds** for 027, 029, this spec and part 2. If this spec is merged before 027 rebuilds, that archive simply has this code too. It saves nothing, because part 2 needs its own.
-- **One rebuild** is possible only if 027 waits for part 2. See question 1.
+- **The owner chose two.** One is possible only if 027 waits for part 2. That would save about 30 MB, but hold up the fixes of 027 and the benchmarks of 029.
 
 Until then the archive is older than the source, on purpose. Players get the old code, which plays the same. Whoever wants view files runs `make java`. `docs/ARCHITECTURE.md` says so under debt 1. `make verify` tests our classes from the source, so it does not notice.
 
@@ -335,8 +335,4 @@ Until then the archive is older than the source, on purpose. Players get the old
 
 ## 7. Open questions
 
-1. **Two rebuilds of `runtime.zip`, or one?** With two, 027 rebuilds for itself and 029, and part 2 rebuilds for itself and this spec. With one, 027 waits until part 2 is done. That saves about 30 MB of history, but the fixes of 027 and the benchmarks of 029 wait for two more specs, and AC-15 and the order of work in 027 have to be rewritten. Suggestion: two. This spec itself adds none.
-2. **Leave the card ids as they are?** Forge gives them out in the order of the names in each deck. So they say a little about the opponent's deck list, and they narrow down what a face-down card is, in the text and so in the view. Hiding them in the view alone would break the comparison with the text, and changing the text is not allowed here. No card in `decks/` was found with morph, cloak, manifest or foretell. Suggestion: leave it, and add a backlog item to fix both at once, before anyone plays such a deck.
-3. **Ask a person, and only a person, what Forge's AI decides?** The alternative is to ask every pilot too. That changes prompts and the pilots' code, and would need new measurements. Suggestion: only a person, in part 2, with the first table of section 4. If that is over the size limit, costs and triggers come first.
-4. **Save the views of every game?** `docs/java-move.md` wants boards in both forms for step N. It makes `games/` bigger, and by how much is not measured. Suggestion: save them always. AC-16 reports the size.
-5. **Play two random games in `make verify`?** Each took 5 to 8 seconds here, and two at a time should add about 8 seconds. The gate should stay under 30, but on 2026-12-26 it already took 65 here, before any of this, nearly all of it in the Python tests. Random games can also fail on a card nobody thought of, in a pull request that has nothing to do with it. That is a real bug each time, but it can be a nuisance. Suggestion: yes, two.
+None
