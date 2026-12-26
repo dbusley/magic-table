@@ -27,6 +27,17 @@ If the work stalls, the agent leaves a note in `specs/blocked/` and stops. Keep 
 | `touches` | Existing files it may change |
 | `superseded_by` | Only when superseded. Superseded and dropped specs are never deleted. |
 | `dropped_because` | Only when dropped: why it will not be built. Directly under `status`. |
+| `jobs` | Optional: the measurements the spec ends in, at most one of each kind (spec 020) |
+
+A job is one line: its kind, then settings written `name=value`, with single spaces between them.
+
+    jobs:
+      - "format-test samples=5 format=all row=own_side below=40"
+      - "benchmark ada=red ben=control_lantern games=100 hours=5 plain-above=12 help-above=46"
+
+Spec 020 lists the settings. A benchmark needs one mark or two. `python3 tools/measure.py NNN KIND` runs a job and judges it.
+
+**Choosing a mark.** The owner approves the spec with its marks, so they are fixed before the run. A mark is compared with the whole 95% range of the result, not with its middle. A mark that comes from an earlier run is as uncertain as that run was. So a spec that wants to beat 42 of 100 puts its mark at 46, not at 42, where 52 wins would pass. With 100 games and a mark of 46, 56 wins or more pass, 36 or fewer fail, and 37 to 55 are too close to call. A format test counts each decision once, so it only settles large differences.
 
 ## Size
 
@@ -45,7 +56,7 @@ Use `Check: manual: what to do and what to see` when a test is not possible. Whi
 
 ## What `make spec` checks
 
-Frontmatter is complete and valid. Names match. Dependencies exist and have no loops. Those of an approved spec are approved or implemented. Those of an implemented spec are implemented or superseded. Approved specs have no open questions. A dropped spec has `dropped_because`, and no other spec does. Every criterion has a check. Implemented specs have their files and their tests.
+Frontmatter is complete and valid. Each job can be read, and no kind comes twice. Names match. Dependencies exist and have no loops. Those of an approved spec are approved or implemented. Those of an implemented spec are implemented or superseded. Approved specs have no open questions. A dropped spec has `dropped_because`, and no other spec does. Every criterion has a check. Implemented specs have their files and their tests.
 
 ## Specs
 
