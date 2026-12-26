@@ -166,7 +166,9 @@ class Advice(unittest.TestCase):
         state = board([mine(BRAND), *my], their, **kw)
         return advice.judge(state, list(facts), dict(kind='act', q=''), [(ACTIVATE, ACTIVATE)])
 
-    def attack(self, attackers, walkers, life=20, facts=(), hand=(), free=()):
+    def attack(
+        self, attackers, walkers, life=20, facts=(), hand=(), free=(), blocked='X 1/1: X dies'
+    ):
         """attackers are powers, walkers (name, loyalty), free the attackers nothing can block."""
         menu = []
         for n, power in enumerate(attackers):
@@ -176,7 +178,7 @@ class Advice(unittest.TestCase):
                 menu.append((f'{who} -> {walker(name, loyalty, 110 + k)}', f'#{len(menu)}'))
         facts = list(facts) + [
             f'Test Bear {power}/4 id{20 + n} attacking: '
-            + ('nothing they have can block it' if n in free else 'blocked by X 1/1: X dies')
+            + ('nothing they have can block it' if n in free else f'blocked by {blocked}')
             for n, power in enumerate(attackers)
         ]
         state = board(
@@ -282,6 +284,16 @@ class Advice(unittest.TestCase):
         boosted = dict(my=[tomik], hand=['Nova Hellkite'])
         self.assertEqual([left(n, **boosted) for n in (4, 5)], ['unclear', 'waste'])
 
+        # the order of two rules that fit one board, where their labels differ
+        bear, token = theirs('Test Bear', 2, 1), walker('Jace Token', 1)
+        big = theirs('Test Bear', 2, 4, 91)
+        self.assertEqual(f([bear], turn='THEIRS'), 'unclear')  # F1 before F3
+        self.assertEqual(f([token], life=1), 'useful')  # F2 before F4
+        self.assertEqual(f(life=1, hand=['Plasma Bolt']), 'useful')  # F2 before F6
+        self.assertEqual(f([big], life=1, **strike), 'useful')  # F2 before F8
+        self.assertEqual(f([bear], life=4, **strike), 'useful')  # F3 before F7
+        self.assertEqual(f([bear, big], life=40, **strike), 'useful')  # F3 before F8
+
         a, keep = self.attack, 'x, so you need to keep blockers or win now.'
         one = [(jace, 4)]
         # W1 before everything else
@@ -296,6 +308,10 @@ class Advice(unittest.TestCase):
         self.assertEqual(a([3], [(jace, 4), ('Jace Token', 3)], life=6), 'unclear')
         self.assertEqual(a([2, 2], one, life=8, free=(0, 1)), 'unclear')  # W4: 8 is 2 P
         self.assertEqual(a([2, 2], one, life=9, free=(0, 1)), 'take')
+        # W2 before W4
+        self.assertEqual(a([1, 2], one, life=6, hand=['Lightning Strike']), 'player')
+        # a blocker that nothing dies to still blocks
+        self.assertEqual(a([4], one, blocked='X 0/9: nothing dies'), 'unclear')
         # W4: the burn in hand, without Chandra
         for hand, burn in (
             (['Lightning Strike'], 3),
