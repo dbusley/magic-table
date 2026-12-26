@@ -131,6 +131,33 @@ Bold numbers pass. M5 is judged against today on the same cases, which is 6.0% f
 
 **The planeswalker text reached the plan and not the choice.** Of 10 reasons read in `both`, most call The Theorist, Jace Beleren a threat or name Nova Hellkite as what can kill him, as the new text does. But no answer in any format attacked him in these cases. In `both`, 46 of 50 answers attacked only the player, and in 44 of those the plan says that the attack goes at him. Without the text, 29 of 50 plans name him too. So here the pilot may not see that the target is part of the line it picks. That is a guess, and this run did not test it.
 
+**What kind of deck the opponent has, spec 019.** `reading.py` on 772 saved games, all from Ada's seat, one run at commit c65aed2 on 2026-12-26. No model was asked and no game was played. Bold numbers miss their mark.
+
+| | Mark | `red` | `control_lantern` | `dimir` |
+| --- | --- | --- | --- | --- |
+| Saved games | | 180 | 521 | 70 |
+| **`read`, full library** | | | | |
+| Sure and wrong | at most 5% | 0% | 0% | 0% |
+| Any wrong answer | at most 20% | 0% | 3.5% | 0% |
+| Changes from one kind to another | at most 10% | 0% | 3.3% | 0% |
+| First right by turn 4 | at least 70% | 97.0% | 98.1% | 87.1% |
+| **`read`, deck left out** | | | | |
+| Sure and wrong | at most 5% | 0% | 0.4% | 0% |
+| Any wrong answer | at most 20% | 2.2% | **81.0%** | **68.6%** |
+| Changes from one kind to another | at most 10% | 1.1% | **67.6%** | **22.9%** |
+| **`by_cards`** | | | | |
+| Sure and wrong | at most 5% | 0% | 0% | 0% |
+| Any wrong answer | at most 20% | 2.2% | 2.1% | **41.4%** |
+| Changes from one kind to another | at most 10% | 1.1% | 1.0% | 2.9% |
+| First right by turn 6 | at least 60% | 92.9% | 70.4% | **37.3%** |
+| **Dealt hands**, `read`, deck left out, sure and wrong | at most 5% | 0% | 0% | **11.5%** |
+
+The other six decks pass the mark for dealt hands. Those are not games. `auras` has one saved game, so it has no marks for saved games.
+
+**7 of 40 marks are missed, and only `red` passes all of its own. The second half of backlog item 23 stays blocked.** With the full library `read` passes every mark. So it works when the opponent's deck is one it knows. When it does not know the deck, it often takes `control_lantern` for midrange and `dimir` for control. They share about half their cards, and the library takes the one it knows for the one it does not. The cards themselves find `red` and `control_lantern`, and seldom `dimir`.
+
+**The two sure and wrong games** are `20261224-212409-3-60671`, turn 5, and `20261224-233810-52-52818`, turn 6. In both, the opponent was `control_lantern` with that deck left out. The library then holds no copy of it, but it still holds `dimir`, which shares 32 of its 60 cards. The lands it has in common with `dimir` (Watery Grave, Gloomlake Verge, Shipwreck Marsh, Restless Reef) made the library say midrange from turn 2, and 0.98 or more from turn 3. The limit of 0.85 for one way alone held that back for some turns. Then Seasoned Cryomancer and Sphinx of False Conclusions, creatures that cost 3 and 4 or more, made the cards say midrange too, and the answer became sure.
+
 ## Backlog
 
 Not specs yet. In the order that seems most useful.
