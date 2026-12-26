@@ -2,7 +2,7 @@
 id: "018-advice-on-saved-decisions"
 title: "Test new advice on saved decisions, with help on"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "012-clearer-questions"
   - "013-clearer-questions-in-games"
