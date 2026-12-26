@@ -245,6 +245,7 @@ class Seat:
             votes,
         )
         self.plan, self.events, self.state, self.cards, self.seen = '', [], '', {}, {}
+        self.shown = set()  # names the opponent has shown in this game
         self.facts, self.lethal, self.win = [], set(), None
         self.n = dict(decisions=0, asked=0, bad=0, fallback=0, helped=0)
         self.t = 0.0
@@ -375,15 +376,93 @@ class Seat:
         """Learn the names of opponent cards from the public record."""
         for l in self.state.split('\n'):
             if l.startswith(('  THEIRS', '  THEIR GY')):
-                for x in re.findall(r'[{,] ?([^{}=]+?)(?:<[^>]*>)?(?:\(T\))?=\d+', l):
-                    self.seen.setdefault(x.strip(), 1)
-                for x in re.findall(
+                names = re.findall(r'[{,] ?([^{}=]+?)(?:<[^>]*>)?(?:\(T\))?=\d+', l)
+                names += re.findall(
                     r'(?:\||;|\],? ?|id\d+,?) ?([A-Z][^|\[\]{}=]*?) (?:-?\d+/-?\d+|loyalty \d+|\[)',
                     l,
-                ):
+                )
+                for x in names:
                     self.seen.setdefault(x.strip(), 1)
+                    self.shown.add(x.strip())
             if l.startswith('  STACK: ') and ' by ' in l:
                 self.seen.setdefault(l[9:].split(' by ')[0], 1)
+                # the stack also holds our own cards, and a card's name can have " by " in it
+                cast = re.match(r'  STACK: (.+?) by (Ada|Ben) - ', l)
+                if cast and cast[2] != self.name:
+                    self.shown.add(cast[1])
+
+    def _harm(self, p):
+        """Damage to exactly one target. With several the amount may be divided."""
+        return bool(
+            p['q'].startswith('TARGET')
+            and p.get('harm')
+            and p.get('burn')
+            and p['lo'] == p['hi'] == 1
+        )
+
+    def _side(self, p, label):
+        """Whose a damage target is, as the table writes it or as `spell` does: 0 the opponent,
+        1 something of theirs, 2 this player, 3 something of ours. None for anything else."""
+        text = f'deal {p["burn"][0]} damage to '
+        if label.startswith(text):
+            rest = label.removeprefix(text)
+            starts = ('your opponent', "the opponent's ", 'yourself', 'your own ')
+            return next(i for i, x in enumerate(starts) if rest.startswith(x))
+        if label.strip() == ('Ben' if self.name == 'Ada' else 'Ada'):
+            return 0
+        if label.strip() == self.name:
+            return 2
+        if '[mine' in label:
+            return 3
+        return 1 if '[theirs' in label else None
+
+    def order(self, p: dict, m: list) -> list:
+        """A damage menu with the opponent's side first. Any other menu as it is."""
+        if not self._harm(p):
+            return m
+        # anything that is on neither side stays at the end
+        row = lambda option: self._side(p, option[0])
+        return sorted(m, key=lambda option: 4 if row(option) is None else row(option))
+
+    def spell(self, p: dict, label: str) -> str:
+        """A damage target in full. Any other label as it is."""
+        if not self._harm(p) or label.startswith(f'deal {p["burn"][0]} damage to '):
+            return label
+        side = self._side(p, label)
+        if side is None:
+            return label
+        whom = ('your opponent', "the opponent's " + label, 'yourself', 'your own ' + label)[side]
+        return f'deal {p["burn"][0]} damage to {whom}'
+
+    def ask_who(self, p: dict, m: list) -> str | None:
+        """The question for a damage target. None if today's question stays, also when `spell` cannot spell out every option of m."""
+        source = re.match(r'TARGET for (.+?): ', p['q'])
+        if not self._harm(p) or not source:
+            return None
+        # "you" on the menu under this question gets "you" for an answer
+        full = f'deal {p["burn"][0]} damage to '
+        if not all(self.spell(p, label).startswith(full) for label, _ in m):
+            return None
+        card = self.card(source[1])
+        if not card:
+            return None
+        kind = (card.split(' | ') + ['', ''])[2]
+        verb = 'cast' if 'Instant' in kind or 'Sorcery' in kind else 'used'
+        return f'You already {verb} {source[1]}. Who takes the {p["burn"][0]} damage?'
+
+    def rules(self) -> str:
+        """The rules text in two lists, split by self.shown."""
+        ruled = [(n, c) for n, c in ((n, self.card(n)) for n in self.names_in_play()) if c]
+        lists = (
+            ('your cards', [c for n, c in ruled if n in self.deck or n not in self.shown]),
+            ('cards your opponent has shown', [c for n, c in ruled if n in self.shown]),
+        )
+        return '\n\n'.join(
+            f'Rules text of {whose} (name | cost | type | power/toughness | text):\n'
+            + '\n'.join(cards)
+            for whose, cards in lists
+            if cards
+        )
 
     def menu(self, p):
         """Numbered (label, command) pairs. The model only ever picks numbers."""
@@ -422,7 +501,7 @@ class Seat:
             top = self.x_for(self.card(p['q'][6:].strip()))
             return [(f'X = {o}', f'#{i}') for i, o in enumerate(p['opts']) if int(o) <= top]
         if p['kind'] == 'pick':
-            return [(o, f'#{i}') for i, o in enumerate(p['opts'])]
+            return self.order(p, [(o, f'#{i}') for i, o in enumerate(p['opts'])])
         if (
             'creature' in p['q'].lower() and 'name' not in p['q'].lower()
         ):  # a creature type: offer the types in our own deck
@@ -632,11 +711,9 @@ class Seat:
 
     def prompt(self, p, m):
         x = [f'Your deck: {self.decktext}']
-        rules = [c for c in (self.card(n) for n in self.names_in_play()) if c]
+        rules = self.rules()
         if rules:
-            x.append(
-                'Rules text (name | cost | type | power/toughness | text):\n' + '\n'.join(rules)
-            )
+            x.append(rules)
         if self.events:
             x.append('Recent events, oldest first:\n' + self.you('\n'.join(self.events[-18:])))
         x.append('Board:\n' + self.you(self.state))
@@ -662,13 +739,16 @@ class Seat:
                 short = f' You have no {kind} card, so 1 card is not enough.' if n > 1 else ''
                 q = f'Discard {_cards(n)}.{short}\nChoose exactly {n}.'
         else:
-            q = f"You decide: {self.you(p['q'])}\nChoose " + (
+            asked = self.ask_who(p, m) or f"You decide: {self.you(p['q'])}"
+            q = f'{asked}\nChoose ' + (
                 f"exactly {p['lo']}."
                 if p['lo'] == p['hi']
                 else f"from {p['lo']} to {p['hi']}"
                 + (' (use [] for none).' if p['lo'] == 0 else '.')
             )
-        menu = (f'{i + 1}. {self.you(l)}{marks.get(i, "")}' for i, (l, _) in enumerate(m))
+        menu = (
+            f'{i + 1}. {self.you(self.spell(p, l))}{marks.get(i, "")}' for i, (l, _) in enumerate(m)
+        )
         x.append(q + '\n' + '\n'.join(menu))
         return '\n\n'.join(x)
 

@@ -25,7 +25,7 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
@@ -60,7 +60,7 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
@@ -95,7 +95,7 @@ chosen: 2
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
@@ -131,7 +131,7 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
@@ -184,11 +184,13 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
-Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Mulligan: opponent has mulliganed down to 6 cards.
@@ -232,11 +234,13 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
-Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Mulligan: opponent has mulliganed down to 6 cards.
@@ -279,11 +283,13 @@ chosen: 2
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
-Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Mulligan: opponent has mulliganed down to 6 cards.
@@ -327,11 +333,13 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
-Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Mulligan: opponent has mulliganed down to 6 cards.
@@ -378,11 +386,13 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
-Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Mulligan: opponent has mulliganed down to 6 cards.
@@ -428,11 +438,13 @@ chosen: 2
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
-Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Mulligan: opponent has mulliganed down to 6 cards.
@@ -479,11 +491,13 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
-Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Mulligan: opponent has kept a hand of 6 cards
@@ -544,12 +558,14 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Land: opponent played Mountain (88)
@@ -595,12 +611,14 @@ chosen: 2
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Land: opponent played Mountain (88)
@@ -647,13 +665,15 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Life: Life: you 20 > 19
@@ -699,13 +719,15 @@ chosen: 2
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Life: Life: you 20 > 19
@@ -765,14 +787,16 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Turn: Turn 4 (opponent)
@@ -818,14 +842,16 @@ chosen: 2
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Turn: Turn 4 (opponent)
@@ -872,14 +898,16 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Land: opponent played Mountain (93)
@@ -925,14 +953,16 @@ chosen: 2
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Land: opponent played Mountain (93)
@@ -993,14 +1023,16 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Add To Stack: you cast Blackmail targeting [opponent]
@@ -1048,14 +1080,16 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Turn: Turn 6 (opponent)
@@ -1101,14 +1135,16 @@ chosen: 2
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Turn: Turn 6 (opponent)
@@ -1168,15 +1204,17 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Turn: Turn 8 (opponent)
@@ -1222,15 +1260,17 @@ chosen: 2
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Turn: Turn 8 (opponent)
@@ -1290,16 +1330,18 @@ chosen: 1
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Discard: opponent discards Plasma Bolt (105).
@@ -1345,16 +1387,18 @@ chosen: 2
 prompt:
 Your deck: 36 Blackmail, 24 Swamp
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
+Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
+Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
 Plasma Bolt | {R} | Sorcery | Plasma Bolt deals 2 damage to any target.\nVoid — Plasma Bolt deals 3 damage instead if a nonland permanent left the battlefield this turn or a spell was warped this turn.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Blackmail | {B} | Sorcery | Target player reveals three cards from their hand and you choose one of them. That player discards that card.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
-Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)
 
 Recent events, oldest first:
 Discard: opponent discards Plasma Bolt (105).

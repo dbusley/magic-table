@@ -61,15 +61,17 @@ THEIRS = 'Rules text of cards your opponent has shown (name | cost | type | powe
 
 
 class Seen(prompts.Replay):
-    """What the transcript had shown when each decision came."""
+    """What the transcript had shown when each decision came, and the cards in play."""
 
     def __init__(self, text):
         super().__init__(text, False)
-        self.shown = {}
+        self.shown, self.ruled = {}, {}
 
     def decide(self, p, m):
         upto = self.game.first + ''.join(t for _, t in self.game.moves[: self.moved])
         self.shown[len(self.parts) + 1] = upto.split('\n')
+        lines = (self.seat.card(n) for n in self.seat.names_in_play())
+        self.ruled[len(self.parts) + 1] = [c for c in lines if c]
         return super().decide(p, m)
 
 
@@ -86,6 +88,10 @@ class Formats(unittest.TestCase):
     def setUpClass(cls):
         cls.cases = formats.cases(prompts.FOLDER)
         cls.by = {c.name: c for c in cls.cases}
+        cls.seen = {}
+        for game in formats.SAMPLE:
+            cls.seen[game] = Seen(prompts.read(os.path.join(prompts.FOLDER, game + '.txt')))
+            cls.seen[game].run()
 
     def labels(self, name, fmt):
         return [label for label, _ in self.by[name].menus[fmt]]
@@ -166,17 +172,18 @@ class Formats(unittest.TestCase):
         text = prompts.read(os.path.join(prompts.FOLDER, 'red-lantern.plain.txt'))
         menu = re.search(r'=== 43\nmenu:\n((?:\d.*\n)+)', text)[1]
         raw = re.findall(r'(?m)^\d+\. (.*) => (.*)$', menu)
+        raw.sort(key=lambda option: option[1])  # the saved menu is ordered, the table's is not
         s, p = seat(), c.question
 
         def full(m):
-            return [(formats.spell(s, p, label), cmd) for label, cmd in formats.order(s, p, m)]
+            return [(s.spell(p, label), cmd) for label, cmd in s.order(p, m)]
 
         once = full(raw)
         self.assertEqual([(s.you(label), cmd) for label, cmd in once], want)
         self.assertEqual(full(once), once)
-        self.assertEqual(formats.order(s, p, once), once)
+        self.assertEqual(s.order(p, once), once)
         for label, _ in once:
-            self.assertEqual(formats.spell(s, p, label), label)
+            self.assertEqual(s.spell(p, label), label)
         # nothing changes where the amount may be divided, or nothing is harmed
         for other in (
             {**p, 'hi': 2},
@@ -184,10 +191,10 @@ class Formats(unittest.TestCase):
             {**p, 'harm': False},
             {**p, 'burn': None},
         ):
-            self.assertEqual(formats.order(s, other, raw), raw)
-            spelled = [formats.spell(s, other, label) for label, _ in raw]
+            self.assertEqual(s.order(other, raw), raw)
+            spelled = [s.spell(other, label) for label, _ in raw]
             self.assertEqual(spelled, [label for label, _ in raw])
-        self.assertEqual(formats.spell(s, p, 'end the turn'), 'end the turn')
+        self.assertEqual(s.spell(p, 'end the turn'), 'end the turn')
 
     def test_question(self):
         for name, line in (
@@ -195,33 +202,29 @@ class Formats(unittest.TestCase):
             ('red-long 17', 'You already used Fanatical Firebrand. Who takes the 1 damage?'),
         ):
             c = self.by[name]
-            today = c.prompts['today'].split('\n')
-            asked = c.prompts['question'].split('\n')
-            self.assertEqual(len(asked), len(today))
-            changed = [(a, b) for a, b in zip(today, asked) if a != b]
-            self.assertEqual(len(changed), 1, name)
-            self.assertTrue(changed[0][0].startswith('You decide: TARGET for '))
-            self.assertEqual(changed[0][1], line)
+            self.assertEqual(c.prompts['question'], c.prompts['today'])
             self.assertIn(line + '\nChoose exactly 1.\n1. ', c.prompts['question'])
+            self.assertNotIn('You decide: TARGET', c.prompts['question'])
             self.assertEqual(c.menus['question'], c.menus['today'])
         p = self.by['red-lantern 21'].question
         card = 'Burst Lightning | {R} | Instant | text'
-        self.assertIsNotNone(formats.ask_who(seat([card]), p))
-        self.assertIsNone(formats.ask_who(seat([card]), {**p, 'hi': 2}))
-        self.assertIsNone(formats.ask_who(seat([card]), {**p, 'lo': 0, 'hi': 1}))
+        m = [('Ben', '#1'), ('Ada', '#0')]
+        self.assertIsNotNone(seat([card]).ask_who(p, m))
+        self.assertIsNone(seat([card]).ask_who({**p, 'hi': 2}, m))
+        self.assertIsNone(seat([card]).ask_who({**p, 'lo': 0, 'hi': 1}, m))
         s = seat()
         s.cards['Burst Lightning'] = ''
-        self.assertIsNone(formats.ask_who(s, p))
+        self.assertIsNone(s.ask_who(p, m))
         sorcery = seat(['Burst Lightning | {R} | Sorcery | text'])
         self.assertEqual(
-            formats.ask_who(sorcery, p),
+            sorcery.ask_who(p, m),
             'You already cast Burst Lightning. Who takes the 2 damage?',
         )
         # only the type line says what is a spell, not the card's text
         text = 'Instant and Sorcery spells you cast cost {1} less.'
         creature = seat([f'Burst Lightning | {{R}} | Creature - Goblin | 1/1 | {text}'])
         self.assertEqual(
-            formats.ask_who(creature, p),
+            creature.ask_who(p, m),
             'You already used Burst Lightning. Who takes the 2 damage?',
         )
 
@@ -232,7 +235,7 @@ class Formats(unittest.TestCase):
         s = seat(['Burst Lightning | {R} | Instant | text'])
         for amount in (4, 12):
             q = {**p, 'burn': [amount, 0, 20]}
-            full = [(formats.spell(s, q, label), cmd) for label, cmd in (('Ada', '#0'), ('Ben', '#1'))]
+            full = [(s.spell(q, label), cmd) for label, cmd in (('Ada', '#0'), ('Ben', '#1'))]
             self.assertEqual(
                 full,
                 [
@@ -240,18 +243,18 @@ class Formats(unittest.TestCase):
                     (f'deal {amount} damage to your opponent', '#1'),
                 ],
             )
-            self.assertEqual(formats.order(s, q, full), full[::-1])
-            self.assertEqual(formats.spell(s, q, full[0][0]), full[0][0])
+            self.assertEqual(s.order(q, full), full[::-1])
+            self.assertEqual(s.spell(q, full[0][0]), full[0][0])
             self.assertEqual(
-                formats.ask_who(s, q),
+                s.ask_who(q, full),
                 f'You already cast Burst Lightning. Who takes the {amount} damage?',
             )
 
     def test_owners(self):
         both = 0
         for c in self.cases:
-            today = listed(c.prompts['today'])
-            (rules,) = today.values()
+            game, number = c.name.split()
+            rules = self.seen[game].ruled[int(number)]
             lists = listed(c.prompts['owners'])
             self.assertLessEqual(set(lists), {MINE, THEIRS}, c.name)
             mine, theirs = lists.get(MINE, []), lists.get(THEIRS, [])
@@ -272,20 +275,20 @@ class Formats(unittest.TestCase):
         cards = ['Test Bear | {G} | Creature | 2/2 | ', 'Test Copy | {U} | Instant | text']
         state = '  MINE {} | Test Bear 2/2 [mine] id1\n  MY HAND: Test Copy, '
         s = seat(cards, ['Test Bear', 'Test Copy'], state)
+        s.shown = {'Test Bear'}
         self.assertEqual(
-            formats.rules(s, {'Test Bear'}).split('\n\n'),
+            s.rules().split('\n\n'),
             [f'{MINE}\n{cards[0]}\n{cards[1]}', f'{THEIRS}\n{cards[0]}'],
         )
-        self.assertEqual(formats.rules(s, set()), f'{MINE}\n{cards[0]}\n{cards[1]}')
+        s.shown = set()
+        self.assertEqual(s.rules(), f'{MINE}\n{cards[0]}\n{cards[1]}')
         s.deck, s.seen = [], {'Test Bear': 1, 'Test Copy': 1}
-        self.assertEqual(
-            formats.rules(s, {'Test Bear', 'Test Copy'}), f'{THEIRS}\n{cards[0]}\n{cards[1]}'
-        )
+        s.shown = {'Test Bear', 'Test Copy'}
+        self.assertEqual(s.rules(), f'{THEIRS}\n{cards[0]}\n{cards[1]}')
 
     def test_owners_hides(self):
         for game in formats.SAMPLE:
-            replay = Seen(prompts.read(os.path.join(prompts.FOLDER, game + '.txt')))
-            replay.run()
+            replay = self.seen[game]
             for number in formats.SAMPLE[game]:
                 c, shown = self.by[f'{game} {number}'], replay.shown[number]
                 sides = [l for l in shown if l.startswith(('  THEIRS', '  THEIR GY'))]
@@ -294,7 +297,7 @@ class Formats(unittest.TestCase):
                 for name in theirs:
                     self.assertTrue(any(name in l for l in sides + stack), f'{c.name}: {name}')
                 # and what was shown, now or earlier, is there
-                for name in names(*listed(c.prompts['today']).values()):
+                for name in names(replay.ruled[number]):
                     if any(name in l for l in sides) or any(
                         l.startswith(f'  STACK: {name} by Ben - ') for l in stack
                     ):
@@ -316,10 +319,10 @@ class Formats(unittest.TestCase):
         )
         s = seat(cards, state=state, events=['REVEALED (their Hand): Test Told'])
         s.seen = {f'Test {x}': 1 for x in made}
-        shown = formats._shown(s)
-        self.assertEqual(shown, {'Test Board', 'Test Gone', 'Test Cast'})
-        lists = listed(formats.rules(s, shown))
-        self.assertEqual(names(lists[THEIRS]), shown)
+        s.notice()
+        self.assertEqual(s.shown, {'Test Board', 'Test Gone', 'Test Cast'})
+        lists = listed(s.rules())
+        self.assertEqual(names(lists[THEIRS]), s.shown)
         self.assertEqual(names(lists[MINE]), {'Test Held', 'Test Mine', 'Test Told'})
 
     def test_shown_earlier(self):
@@ -348,23 +351,24 @@ class Formats(unittest.TestCase):
         self.assertEqual(c.theirs, {'Test Ogre'})
 
     def test_all(self):
-        self.assertEqual(sum(c.prompts['owners'] != c.prompts['today'] for c in self.cases), 45)
         for c in self.cases:
-            if not c.damage:
-                self.assertEqual(c.prompts['all'], c.prompts['owners'], c.name)
-                self.assertEqual(c.menus['all'], c.menus['owners'], c.name)
-                continue
-            self.assertEqual(c.menus['all'], c.menus['targets'], c.name)
-            *owners, _ = c.prompts['owners'].split('\n\n')
-            *rest, last = c.prompts['all'].split('\n\n')
-            self.assertEqual(rest, owners, c.name)
-            question = c.prompts['question'].split('\n\n')[-1].split('\n')[:2]
-            options = c.prompts['targets'].split('\n\n')[-1].split('\n')[2:]
-            self.assertEqual(last.split('\n'), question + options, c.name)
-            self.assertTrue(last.startswith('You already '), c.name)
+            for fmt in c.menus:
+                self.assertEqual(c.prompts[fmt], c.prompts['today'], f'{c.name} {fmt}')
+                self.assertEqual(c.menus[fmt], c.menus['today'], f'{c.name} {fmt}')
+            game, number = c.name.split()
+            text = prompts.read(os.path.join(prompts.FOLDER, game + '.plain.txt'))
+            part = re.search(rf'(?ms)^=== {number}\n(.*?)\n\n=== ', text)[1]
+            options = [line.split(' => ')[1] for line in part.split('\nasked: ')[0].split('\n')[1:]]
+            self.assertEqual([cmd for _, cmd in c.menus['today']], options, c.name)
+            if c.damage:
+                last = c.prompts['today'].split('\n\n')[-1].split('\n')
+                self.assertTrue(last[0].startswith('You already '), c.name)
+                shown = [f'{i}. {label}' for i, (label, _) in enumerate(c.menus['today'], 1)]
+                self.assertEqual(last[2:], shown, c.name)
+                self.assertTrue(all(' damage to ' in line for line in shown), c.name)
 
     def test_always_one(self):
-        for fmt, own in (('today', DAMAGE), ('targets', 0), ('all', 0)):
+        for fmt, own in (('today', 0), ('targets', 0), ('all', 0)):
             rows = [formats.run(Follows(), c, fmt) for c in self.cases if c.damage]
             self.assertEqual([r['picks'] for r in rows], [[1]] * DAMAGE)
             self.assertEqual(sum(r['own_side'] for r in rows), own, fmt)
@@ -493,7 +497,7 @@ class Formats(unittest.TestCase):
                 '0 of 1 (0%)',
                 '-',
             ],
-            'Damage at its own side': ['1 of 1 (100%)', '1 of 1 (100%)', '-', '-', '-'],
+            'Damage at its own side': ['0 of 1 (0%)', '1 of 1 (100%)', '-', '-', '-'],
             'Picked option 1': ['1 of 1 (100%)', '0 of 1 (0%)', '-', '-', '-'],
             'Wants to use a card only the opponent has': [
                 '1 of 1 (100%)',

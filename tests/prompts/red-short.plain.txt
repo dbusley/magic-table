@@ -76,13 +76,17 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 
 Recent events, oldest first:
 Mulligan: you have mulliganed down to 6 cards.
@@ -117,13 +121,17 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 
 Recent events, oldest first:
 Mulligan: you have mulliganed down to 6 cards.
@@ -158,13 +166,17 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 
 Recent events, oldest first:
 Mulligan: you have mulliganed down to 6 cards.
@@ -208,11 +220,17 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
@@ -259,11 +277,17 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
@@ -302,23 +326,29 @@ What do you do now? Choose exactly one.
 
 === 10
 menu:
-1. Ada => #0
-2. Ben => #1
-3. Hired Claw 1/2 [mine] id17 => #2
-4. Fanatical Firebrand 1/1 [mine] id11 => #3
-5. Hired Claw 1/2 [theirs] id77 => #4
-6. Hired Claw 1/2 [theirs,sick] id78 => #5
-7. Fanatical Firebrand 1/1 [theirs] id72 => #6
+1. Ben => #1
+2. Hired Claw 1/2 [theirs] id77 => #4
+3. Hired Claw 1/2 [theirs,sick] id78 => #5
+4. Fanatical Firebrand 1/1 [theirs] id72 => #6
+5. Ada => #0
+6. Hired Claw 1/2 [mine] id17 => #2
+7. Fanatical Firebrand 1/1 [mine] id11 => #3
 asked: yes
-chosen: 4
+chosen: 7
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
@@ -349,15 +379,15 @@ Board:
 
 Your plan from last time: plan 9
 
-You decide: TARGET for Fanatical Firebrand: {T}, Sacrifice CARDNAME: It deals 1 damage to any target.
+You already used Fanatical Firebrand. Who takes the 1 damage?
 Choose exactly 1.
-1. you
-2. opponent
-3. Hired Claw 1/2 [yours] id17
-4. Fanatical Firebrand 1/1 [yours] id11
-5. Hired Claw 1/2 [opponent's] id77
-6. Hired Claw 1/2 [opponent's,sick] id78
-7. Fanatical Firebrand 1/1 [opponent's] id72
+1. deal 1 damage to your opponent
+2. deal 1 damage to the opponent's Hired Claw 1/2 [opponent's] id77
+3. deal 1 damage to the opponent's Hired Claw 1/2 [opponent's,sick] id78
+4. deal 1 damage to the opponent's Fanatical Firebrand 1/1 [opponent's] id72
+5. deal 1 damage to yourself
+6. deal 1 damage to your own Hired Claw 1/2 [yours] id17
+7. deal 1 damage to your own Fanatical Firebrand 1/1 [yours] id11
 
 === 11
 menu:
@@ -369,11 +399,17 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
@@ -426,11 +462,17 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
@@ -487,12 +529,18 @@ chosen: 6
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
@@ -547,12 +595,18 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
@@ -604,12 +658,18 @@ chosen: 3
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Tomik, Izzet Sparkmage | {1}{R} | Legendary Creature - Human Wizard | 1/2 | Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
+Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 

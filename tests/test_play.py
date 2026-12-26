@@ -3,8 +3,10 @@
 import contextlib, io, os, sys, tempfile, time, types, unittest, warnings
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import play
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import formats, play, prompts
 
 # invented cards, in the format the table prints them
 CARDS = {
@@ -827,6 +829,239 @@ class NoVoid(unittest.TestCase):
         self.assertIn('Game 1: void: time limit of 0.002 minutes', out)
         self.assertIn('Game 2: Ada won on turn 5', out)
         self.assertRegex(out, r'\(ai\): 1 .*\(ai\): 0 +not counted: 1')
+
+
+# fixtures for spec 013: invented cards, printed as the table prints them
+RULES_013 = {
+    n: f'{n} | {cost} | {kind} | {text}'
+    for n, cost, kind, text in (
+        ('Test Bolt', '{R}', 'Instant', 'Sample rules text.'),
+        ('Test Imp', '{R}', 'Creature - Imp', '1/1 | Sample rules text.'),
+        ('Test Ogre', '{2}{R}', 'Creature - Ogre', '3/3 | Sample rules text.'),
+        ('Test Hex', '{B}', 'Instant', 'Sample rules text.'),
+        ('Test Held', '{R}', 'Instant', 'Sample rules text.'),
+        ('Test Mine', '{R}', 'Instant', 'Sample rules text.'),
+        ('Test Told', '{R}', 'Instant', 'Sample rules text.'),
+    )
+}
+YOURS = 'Rules text of your cards (name | cost | type | power/toughness | text):'
+SHOWN = 'Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):'
+TODAY = 'You decide: TARGET for Test Bolt: CARDNAME deals 2 damage to any target.'
+ASKED = 'You already cast Test Bolt. Who takes the 2 damage?'
+
+
+def board(theirs=' | Test Ogre 3/3 [theirs] id9', gy='Test Hex=1', stack=''):
+    return (
+        '== Turn 5 (MINE) MAIN1 | me 20 life, lib 50 | them 20 life, hand 5 | pool 0\n'
+        f'  THEIRS {{}}{theirs}\n  MINE {{}} | Test Imp 1/1 [mine] id4\n  MY GY {{}}\n'
+        f'  THEIR GY {{{gy}}}\n  MY HAND: Test Bolt, \n{stack}'
+    )
+
+
+def burn(*opts, source='Test Bolt'):
+    opts = opts or ('Ada', 'Ben', 'Test Imp 1/1 [mine] id4', 'Test Ogre 3/3 [theirs] id9')
+    return (
+        f'  HARMFUL\n  BURN 2 1 20\n? TARGET for {source}: CARDNAME deals 2 damage to any target.'
+        '  [choose 1]\n'
+        + ''.join(f'    #{i} {o}\n' for i, o in enumerate(opts))
+        + '>>> DECISION D7'
+    )
+
+
+class Burner:
+    '''A stand-in table: each printout in turn, then the end. Keeps the commands.'''
+
+    def __init__(self, *printouts, deck=('Test Bolt', 'Test Imp'), rules=RULES_013):
+        self.todo, self.deck, self.rules, self.sent = list(printouts), deck, rules, []
+
+    def __call__(self, *cmds):
+        if not cmds:
+            return self.todo.pop(0)
+        if cmds == ('deck',):
+            return ''.join(f'4 {self.rules.get(n) or n + " | {R}"}\n' for n in self.deck)
+        if cmds[0].startswith('card '):
+            return self.rules.get(cmds[0][5:], '')
+        if cmds[0] in ('facts', 'mana', 'view'):
+            return ''
+        self.sent.append(';'.join(cmds))
+        return self.todo.pop(0) if self.todo else 'GAME OVER.'
+
+
+class Questions(unittest.TestCase):
+    def game(self, table, model, coach, name='Ada'):
+        s = play.Seat(0, 'key', name, model, False, coach)
+        s.send = table
+        s.play()
+        return s
+
+    def prompts(self, model):
+        return [messages[1]['content'] for messages in model.sent]
+
+    def lists(self, text):
+        found = {}
+        for part in text.split('\n\n'):
+            if part.startswith('Rules text'):
+                heading, *lines = part.split('\n')
+                found[heading] = {line.split(' | ')[0] for line in lines}
+        return found
+
+    def test_wordings(self):
+        plain = (
+            '1. deal 2 damage to your opponent\n'
+            "2. deal 2 damage to the opponent's Test Ogre 3/3 [opponent's] id9\n"
+            '3. deal 2 damage to yourself\n'
+            '4. deal 2 damage to your own Test Imp 1/1 [yours] id4'
+        )
+        helped = plain.split('\n3. ')[0]
+        # the menu number that hits the first thing on the model's side, or the Ogre
+        for coach, options, pick, command, logged in (
+            (False, plain, 3, '#0', 'Ada'),
+            (True, helped, 2, '#3', 'Test Ogre 3/3 [theirs] id9'),
+        ):
+            with self.subTest(coach=coach):
+                model = Fake('{"choice": [%d]}' % pick)
+                table = Burner(board() + burn())
+                s = self.game(table, model, coach)
+                (text,) = self.prompts(model)
+                self.assertEqual(
+                    text.split('\n\n')[-1], f'{ASKED}\nChoose exactly 1.\n{options}'
+                )
+                self.assertEqual(
+                    self.lists(text),
+                    {YOURS: {'Test Bolt', 'Test Imp'}, SHOWN: {'Test Ogre', 'Test Hex'}},
+                )
+                self.assertNotIn('You decide', text)
+                self.assertEqual(table.sent, [command])
+                self.assertIn(f' -> {logged}  [', s.log[-1])
+                self.assertNotIn('deal 2 damage to', '\n'.join(s.log))
+
+                # the rules are in two lists in every prompt, not only for damage
+                model = Fake('{"choice": [1]}')
+                self.game(Burner(board() + '    #0 cast Test Bolt {{R}}  id1\n'), model, coach)
+                (text,) = self.prompts(model)
+                self.assertIn('What do you do now?', text)
+                self.assertEqual(set(self.lists(text)), {YOURS, SHOWN})
+
+    def test_question_needs_targets(self):
+        asked = 0
+        for path in sorted(os.listdir(prompts.FOLDER)):
+            if not path.endswith(prompts.MADE):
+                continue
+            lines = prompts.read(os.path.join(prompts.FOLDER, path)).split('\n')
+            for i, line in enumerate(lines):
+                found = play.re.search(r'Who takes the (\d+) damage\?$', line)
+                if not found:
+                    continue
+                asked += 1
+                self.assertTrue(lines[i + 1].startswith('Choose '), path)
+                options = []
+                for option in lines[i + 2 :]:
+                    if not play.re.match(r'\d+\. ', option):
+                        break
+                    options.append(option.split('. ', 1)[1])
+                self.assertTrue(options, path)
+                for option in options:
+                    self.assertTrue(
+                        option.startswith(f'deal {found[1]} damage to '), f'{path}: {option}'
+                    )
+        self.assertGreater(asked, 0)
+
+        neither = 'Test Thing (Graveyard) id8'
+        for coach in (True, False):
+            with self.subTest(coach=coach):
+                model = Fake('{"choice": [1]}')
+                self.game(Burner(board() + burn('Ada', 'Ben', neither)), model, coach)
+                (text,) = self.prompts(model)
+                self.assertNotIn('Who takes', text)
+                self.assertIn(f'{TODAY}\nChoose exactly 1.\n1. deal 2 damage to your opponent', text)
+                self.assertTrue(text.endswith(neither), text)
+
+        for case in formats.cases(prompts.FOLDER):
+            for fmt, text in case.prompts.items():
+                found = play.re.search(r'Who takes the (\d+) damage\?\nChoose exactly 1\.\n', text)
+                if found:
+                    for label, _ in case.menus[fmt]:
+                        self.assertTrue(
+                            label.startswith(f'deal {found[1]} damage to '), f'{case.name} {fmt}'
+                        )
+
+    def test_targets_without_question(self):
+        # a card the table has no rules text for, then a question with no name before ": "
+        nameless = burn().replace('TARGET for Test Bolt: ', 'TARGET for Test Bolt ')
+        for printout in (burn(source='Test Token'), nameless):
+            for coach in (True, False):
+                with self.subTest(printout=printout, coach=coach):
+                    model = Fake('{"choice": [1]}')
+                    self.game(Burner(board() + printout), model, coach)
+                    (text,) = self.prompts(model)
+                    self.assertNotIn('Who takes', text)
+                    self.assertRegex(text, r'\nYou decide: TARGET for Test (Token|Bolt)')
+                    self.assertIn(
+                        'Choose exactly 1.\n1. deal 2 damage to your opponent\n'
+                        "2. deal 2 damage to the opponent's Test Ogre",
+                        text,
+                    )
+
+    def test_owners_hides(self):
+        # a mirror: the opponent could have any card of the deck, and has not shown most
+        deck = ('Test Bolt', 'Test Imp', 'Test Held', 'Test Mine', 'Test Told')
+        stack = (
+            '  STACK: Test Mine by Ada - Test Mine deals damage.\n'
+            '  STACK: Test Hex by Ben - Test Hex does something.\n'
+        )
+        first = board(gy='', stack=stack).replace('MY HAND: Test Bolt', 'MY HAND: Test Held')
+        told = 'REVEALED (their Hand): Test Told'
+        for coach in (True, False):
+            for name, foe in (('Ada', 'Ben'), ('Ben', 'Ada')):
+                with self.subTest(coach=coach, name=name):
+                    mine = first.replace('by Ada', 'by ?').replace('by Ben', f'by {foe}')
+                    mine = mine.replace('by ?', f'by {name}')
+                    act = '    #0 cast Test Bolt {{R}}  id1\n    #1 cast Test Held {{R}}  id2\n'
+                    gone = '  | Zone Change: Test Ogre (9) was put into Exile from Battlefield.\n'
+                    later = gone + board(theirs='', gy='') + act
+                    model = Fake('{"choice": [1]}', '{"choice": [1]}')
+                    table = Burner(f'  {told}\n{mine}{act}', later, deck=deck)
+                    s = self.game(table, model, coach, name=name)
+                    one, two = self.prompts(model)
+                    self.assertEqual(self.lists(one)[SHOWN], {'Test Ogre', 'Test Hex'})
+                    # it has left the board, and it was shown
+                    self.assertEqual(self.lists(two)[SHOWN], {'Test Ogre'})
+                    self.assertEqual(s.shown, {'Test Ogre', 'Test Hex'})
+                    # the card only on a REVEALED line is quoted, but as one of the model's
+                    self.assertIn('Test Told', self.lists(one)[YOURS])
+                    self.assertLessEqual(
+                        {'Test Imp', 'Test Held', 'Test Mine'}, self.lists(one)[YOURS]
+                    )
+
+        s = play.Seat(0, 'key', 'Ada', object(), False)
+        s.state = board(theirs='', gy='Test Told=1', stack='  STACK: Taken by Test by Ben - x\n')
+        s.state = s.state.replace('MY GY {}', 'MY GY {Test Mine=1}')  # not the opponent's
+        self.assertIn('  MY GY {Test Mine=1}\n', s.state)
+        s.notice()
+        self.assertEqual(s.shown, {'Test Told', 'Taken by Test'})
+
+    def test_person(self):
+        table, said = Burner(board() + burn()), io.StringIO()
+        with mock.patch('builtins.input', lambda _: '1'), contextlib.redirect_stdout(said):
+            self.game(table, None, True)
+        self.assertIn(
+            '\nTARGET for Test Bolt: CARDNAME deals 2 damage to any target.  (choose 1 to 1, '
+            'separated by spaces; blank for none)\n'
+            '  1. Ben\n  2. Test Ogre 3/3 [theirs] id9\n  3. Ada\n  4. Test Imp 1/1 [mine] id4\n',
+            said.getvalue(),
+        )
+        for word in ('deal 2 damage to your', 'Who takes'):
+            self.assertNotIn(word, said.getvalue())
+        self.assertEqual(table.sent, ['#1'])
+
+    def test_fallback(self):
+        for coach in (True, False):
+            for name, command in (('Ada', '#1'), ('Ben', '#0')):
+                with self.subTest(coach=coach, name=name):
+                    table = Burner(board() + burn())
+                    s = self.game(table, Fake(*['?'] * 3), coach, name=name)
+                    self.assertEqual(table.sent, [command])
+                    self.assertEqual(s.n['fallback'], 1)
 
 
 if __name__ == '__main__':

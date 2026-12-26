@@ -85,6 +85,15 @@ No game was void or drawn, and no move had to be made for the model. About 5% of
 
 `--save` needs a model in a seat, so the yardstick has no file in `benchmarks/`. It was counted from the summaries in `games/`, which are not committed.
 
+**The clearer questions of spec 013.** Same matchup, 100 rounds, 1 vote. Before is commit cc2ec8e, after is ea8d519. Specs 013 and 014 came in between, and 014 does not affect this deck.
+
+| | Before | After | Win rate after | 95% range after | Unusable replies after | A clear gain from |
+| --- | --- | --- | --- | --- | --- | --- |
+| Plain | 8-92 | 13-87 | 13% | 8% to 21% | 241 of 3,592 calls | about 18 wins |
+| With help | 42-58 | 41-59 | 41% | 32% to 51% | 165 of 2,591 calls | about 56 wins |
+
+**Neither is a clear gain.** Plain won 5 games more, which can be chance. With help it won 1 game fewer. Little was expected there, because help already takes the model's own side off the menu for damage. No game was void or drawn. In the plain games 4 moves had to be made for the model, and none with help.
+
 ## Backlog
 
 Not specs yet. In the order that seems most useful.

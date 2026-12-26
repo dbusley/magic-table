@@ -10,7 +10,8 @@
 
 Load the model with 16,384 tokens of context first. Do not run this next to a benchmark: both would
 share the model, and both would report wrong times. No game is played and nothing is saved to
-benchmarks/. Spec 012 has the formats and the rules for counting."""
+benchmarks/. Spec 012 has the formats and the rules for counting. Spec 013 put its wordings into
+the game, so every format now sends the same prompt and there is nothing to compare."""
 
 from __future__ import annotations
 
@@ -52,139 +53,30 @@ class Case:
     _own: set  # commands that hit the model's own side
 
 
-def _foe(seat):
-    return 'Ben' if seat.name == 'Ada' else 'Ada'
-
-
-def _harm(p):
-    """Damage to exactly one target. With several the amount may be divided."""
-    return bool(
-        p['q'].startswith('TARGET') and p.get('harm') and p.get('burn') and p['lo'] == p['hi'] == 1
-    )
-
-
-def _side(seat, p, label):
-    """The row of spec 012's table, for a label as the table writes it or as `spell` does."""
-    text = f'deal {p["burn"][0]} damage to '
-    if label.startswith(text):
-        rest = label.removeprefix(text)
-        starts = ('your opponent', "the opponent's ", 'yourself', 'your own ')
-        return next(i for i, x in enumerate(starts) if rest.startswith(x))
-    if label.strip() == _foe(seat):
-        return 0
-    if label.strip() == seat.name:
-        return 2
-    if '[mine' in label:
-        return 3
-    return 1 if '[theirs' in label else None
-
-
-def order(seat, p: dict, m: list) -> list:
-    """A damage menu with the opponent's side first. Any other menu as it is."""
-    if not _harm(p):
-        return m
-    # anything that is on neither side stays at the end
-    row = lambda option: _side(seat, p, option[0])
-    return sorted(m, key=lambda option: 4 if row(option) is None else row(option))
-
-
-def spell(seat, p: dict, label: str) -> str:
-    """A damage target in full. Any other label as it is."""
-    if not _harm(p) or label.startswith(f'deal {p["burn"][0]} damage to '):
-        return label
-    side = _side(seat, p, label)
-    if side is None:
-        return label
-    whom = ('your opponent', "the opponent's " + label, 'yourself', 'your own ' + label)[side]
-    return f'deal {p["burn"][0]} damage to {whom}'
-
-
-def ask_who(seat, p: dict) -> str | None:
-    """The question for a damage target. None if today's question stays."""
-    source = re.match(r'TARGET for (.+?): ', p['q'])
-    if not _harm(p) or not source:
-        return None
-    card = seat.card(source[1])
-    if not card:
-        return None
-    kind = (card.split(' | ') + ['', ''])[2]
-    verb = 'cast' if 'Instant' in kind or 'Sorcery' in kind else 'used'
-    return f'You already {verb} {source[1]}. Who takes the {p["burn"][0]} damage?'
-
-
-def _ruled(seat):
-    """(name, rules text) of the cards today's prompt quotes."""
-    return [(n, c) for n, c in ((n, seat.card(n)) for n in seat.names_in_play()) if c]
-
-
-def rules(seat, shown: set) -> str:
-    """The rules text in two lists. `shown` holds the names the opponent has shown."""
-    ruled = _ruled(seat)
-    lists = (
-        ('your cards', [c for n, c in ruled if n in seat.deck or n not in shown]),
-        ('cards your opponent has shown', [c for n, c in ruled if n in shown]),
-    )
-    return '\n\n'.join(
-        f'Rules text of {whose} (name | cost | type | power/toughness | text):\n' + '\n'.join(cards)
-        for whose, cards in lists
-        if cards
-    )
-
-
-def _shown(seat):
-    """The names the opponent shows now: on its side, in its graveyard, or cast by it."""
-    public = []
-    for line in seat.state.split('\n'):
-        caster = re.match(r'  STACK: .+? by (Ada|Ben) - ', line)
-        if line.startswith(('  THEIRS', '  THEIR GY')) or caster and caster[1] == _foe(seat):
-            public.append(line)
-    # the pilot's own reading of these lines, on a seat that has seen nothing else
-    reader = play.Seat(0, '', seat.name, object(), False, False)
-    reader.state = '\n'.join(public)
-    reader.notice()
-    return set(reader.seen)
-
-
-def _case(name, seat, p, m, shown):
+def _case(name, seat, p, m):
     """Build a case from a seat that is at this decision, with an empty plan."""
     own = {cmd for label, cmd in m if '[mine' in label or label.strip() == seat.name}
-    damage = _harm(p) and 0 < len(own) < len(m)
+    damage = seat._harm(p) and 0 < len(own) < len(m)
     spells = [x[1] for x in (re.match(r'cast (.+?) \{', label) for label, _ in m) if x]
     creature = any(cmd == 'turn' for _, cmd in m) and any(
         'Creature' in (seat.card(n).split(' | ') + ['', ''])[2] for n in spells
     )
-    lists = rules(seat, shown)
-
-    def owned(prompt):
-        parts = prompt.split('\n\n')
-        return '\n\n'.join(lists if x.startswith('Rules text (') else x for x in parts)
-
+    # the game sends all three wordings, so for now no format differs from today
     today = seat.prompt(p, m)
-    menus = {'today': m, 'owners': m, 'all': m}
-    asked = {'today': today, 'owners': owned(today), 'all': owned(today)}
-    if damage:
-        full = [(spell(seat, p, label), cmd) for label, cmd in order(seat, p, m)]
-        spelled = seat.prompt(p, full)
-        who = ask_who(seat, p)
-
-        def reworded(prompt):
-            if not who:
-                return prompt
-            before, _, after = prompt.rpartition(f'You decide: {seat.you(p["q"])}\n')
-            return f'{before}{who}\n{after}'
-
-        menus.update(targets=full, question=m, all=full)
-        asked.update(targets=spelled, question=reworded(today), all=owned(reworded(spelled)))
+    asked = [f for f in FORMATS if damage or f not in ('targets', 'question')]
+    menu = [(seat.you(seat.spell(p, label)), cmd) for label, cmd in m]
     return Case(
         name=name,
         question=p,
-        menus={
-            f: [(seat.you(label), cmd) for label, cmd in menus[f]] for f in FORMATS if f in menus
-        },
-        prompts={f: asked[f] for f in FORMATS if f in asked},
+        menus={f: list(menu) for f in asked},
+        prompts={f: today for f in asked},
         creature=creature,
         damage=damage,
-        theirs={n for n, _ in _ruled(seat) if n in shown and n not in seat.deck},
+        theirs={
+            n
+            for n in seat.names_in_play()
+            if n in seat.shown and n not in seat.deck and seat.card(n)
+        },
         _own=own,
     )
 
@@ -195,17 +87,13 @@ class _Collect(prompts.Replay):
     def __init__(self, text, name, wanted):
         super().__init__(text, False)
         self.name, self.wanted, self.found = name, wanted, {}
-        self.shown = set()  # what the opponent has shown in this game so far
 
     def decide(self, p, m):
         number = len(self.parts) + 1
         self.seat.plan = ''  # the replay's plan is a placeholder
-        self.shown |= _shown(self.seat)
         if number in self.wanted and self.seat.automatic(p, m) is None:
             # a copy, because the replay may add to the menu
-            self.found[number] = _case(
-                f'{self.name} {number}', self.seat, p, list(m), self.shown
-            )
+            self.found[number] = _case(f'{self.name} {number}', self.seat, p, list(m))
         return super().decide(p, m)
 
 
