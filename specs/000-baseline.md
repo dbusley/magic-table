@@ -130,6 +130,15 @@ Help
   Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::anAttackerThatNeedsThree
   Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::eachBlockerHasToBeAbleToBlock
   Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::theMenaceOneCanBeTheBetterBlock
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::triggerStillCountsAtTheAttackQuestion
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::conspireCouldTakeACreature
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::casualtyCouldTakeACreature
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::anOptionalAdditionalCostCouldTakeACreature
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::manaFromAnotherCreatureLeavesNoSureAttack
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::onlySomeOfTheMenaceAttackersCanBeBlocked
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::noTriggerFromACreatureThatIsNotCounted
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::anActionThatDoesNotBurnHidesNothing
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::eachBurnIsCountedWithItsOwnCost
   Check: manual: play with `--show`, and compare the `FACT` lines in `games/*/seat1.txt` with the board.
 
 Hidden information and safety

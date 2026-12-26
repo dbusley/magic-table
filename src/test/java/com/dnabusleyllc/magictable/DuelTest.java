@@ -16,6 +16,9 @@ class DuelTest {
       assertNotEquals(first, Duel.seed());
       System.setProperty("seed", "7");
       assertEquals(7, Duel.seed());
+      // A seed is a long.
+      System.setProperty("seed", "7000000000");
+      assertEquals(7_000_000_000L, Duel.seed());
       System.setProperty("seed", "x");
       assertThrows(NumberFormatException.class, Duel::seed);
     } finally {

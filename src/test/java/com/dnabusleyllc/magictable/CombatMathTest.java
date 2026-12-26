@@ -137,7 +137,8 @@ class CombatMathTest {
     b.theirs("Darksteel Myr");
     assertEquals(
         List.of(
-            attack(6, 0, 20), attacker(wurm, "6/4", "blocked by Darksteel Myr 0/1: nothing dies")),
+            attack(6, 0, 20),
+            attacker(wurm, "6/4", "blocked by Darksteel Myr 0/1: nothing dies")),
         b.facts());
   }
 
@@ -527,6 +528,7 @@ class CombatMathTest {
             new Use(land, "AddCounter<1/LOYALTY>", 4),
             new Use(land, "SubCounter<2/LOYALTY>", 4),
             new Use(land, "SubCounter<1/P1P1>", 0),
+            new Use(land, "AddCounter<1/P1P1>", 0),
             new Use(land, "Sac<1/Creature>", 0),
             new Use(land, "Sac<1/Artifact>", 0),
             new Use(land, "T tapXType<1/Creature>", 0),
@@ -643,5 +645,138 @@ class CombatMathTest {
     b.theirs("Grizzly Bears");
     b.theirs("Grizzly Bears");
     assertEquals(attack(5, 2, 20), b.facts().get(0));
+  }
+
+  @Test
+  void triggerStillCountsAtTheAttackQuestion() {
+    Board b = new Board();
+    Card claw = b.yours("Hired Claw");
+    b.theirs("Grizzly Bears");
+    b.theirLife(1);
+    List<String> lines = b.factsAtTheAttack();
+    assertTrue(lines.contains(attack(2, 1, 1) + counting(1, "Hired Claw")), lines.toString());
+    assertTrue(lines.contains(lethal(claw)), lines.toString());
+  }
+
+  @Test
+  void conspireCouldTakeACreature() {
+    Board b = new Board();
+    for (int i = 0; i < 4; i++) b.yours("Mountain");
+    b.yours("Goblin Piker");
+    b.yours("Goblin Piker");
+    b.inHand("Burn Trail");
+    b.theirLife(7);
+    List<String> lines = b.factsWithSpells();
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+  }
+
+  @Test
+  void casualtyCouldTakeACreature() {
+    Board b = new Board();
+    b.yours("Goblin Piker");
+    Card bolt = b.inHand("Lightning Bolt");
+    String cast = "SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3 | Cost$ R";
+    assertEquals(2, b.sureAttack(bolt, cast));
+    bolt.addIntrinsicKeyword("Casualty:1");
+    assertEquals(0, b.sureAttack(bolt, cast));
+  }
+
+  @Test
+  void anOptionalAdditionalCostCouldTakeACreature() {
+    Board b = new Board();
+    for (int i = 0; i < 10; i++) b.yours("Mountain");
+    b.yours("Goblin Piker");
+    b.inHand("Explosive Singularity");
+    b.theirLife(12);
+    List<String> lines = b.factsWithSpells();
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+  }
+
+  private static List<String> strike(String source) {
+    Board b = new Board();
+    b.yours(source);
+    b.yours("Mountain");
+    b.yours("Goblin Piker");
+    b.inHand("Lightning Strike");
+    b.theirLife(5);
+    return b.factsWithSpells();
+  }
+
+  @Test
+  void manaFromAnotherCreatureLeavesNoSureAttack() {
+    List<String> drum = strike("Springleaf Drum");
+    assertFalse(has(drum, "  WINCAST"), drum.toString());
+    List<String> altar = strike("Phyrexian Altar");
+    assertFalse(has(altar, "  WINCAST"), altar.toString());
+    // Its mana takes only itself.
+    List<String> petal = strike("Lotus Petal");
+    assertTrue(has(petal, "  WINCAST cast Lightning Strike "), petal.toString());
+
+    Board free = new Board();
+    free.yours("Springleaf Drum");
+    free.yours("Seismic Assault");
+    free.yours("Goblin Piker");
+    free.inHand("Mountain");
+    free.theirLife(4);
+    List<String> lines = free.factsWithSpells();
+    assertTrue(has(lines, "  WINCAST activate Seismic Assault "), lines.toString());
+  }
+
+  @Test
+  void onlySomeOfTheMenaceAttackersCanBeBlocked() {
+    Board two = new Board();
+    two.yours("Boggart Brute");
+    two.yours("Boggart Brute");
+    two.theirs("Grizzly Bears");
+    two.theirs("Grizzly Bears");
+    two.theirLife(6);
+    List<String> lines = two.facts();
+    assertEquals(attack(6, 3, 6), lines.get(0));
+    assertFalse(has(lines, "  LETHAL"), lines.toString());
+
+    assertEquals(
+        attack(6, 0, 20),
+        menaceAttack(
+            "Boggart Brute",
+            2,
+            "Grizzly Bears",
+            "Grizzly Bears",
+            "Grizzly Bears",
+            "Grizzly Bears"));
+  }
+
+  @Test
+  void noTriggerFromACreatureThatIsNotCounted() {
+    Board b = new Board();
+    b.yours("Hired Claw").setTapped(true);
+    b.yours("Maskwood Nexus");
+    b.yours("Ornithopter");
+    b.theirLife(1);
+    List<String> lines = b.facts();
+    assertFalse(has(lines, "  LETHAL"), lines.toString());
+  }
+
+  @Test
+  void anActionThatDoesNotBurnHidesNothing() {
+    Board b = new Board();
+    b.inHand("Mountain");
+    b.yours("Mountain");
+    b.inHand("Lightning Bolt");
+    b.theirLife(3);
+    List<String> lines = b.factsWithSpells();
+    assertTrue(has(lines, "  WINCAST cast Lightning Bolt "), lines.toString());
+  }
+
+  @Test
+  void eachBurnIsCountedWithItsOwnCost() {
+    Board b = new Board();
+    b.yours("Goblin Bombardment");
+    b.yours("Mountain");
+    b.yours("Hill Giant");
+    b.inHand("Lightning Bolt");
+    b.theirLife(4);
+    List<String> lines = b.factsWithSpells();
+    assertTrue(has(lines, "  WINCAST cast Lightning Bolt "), lines.toString());
+    assertFalse(has(lines, "  WINCAST activate Goblin Bombardment "), lines.toString());
   }
 }

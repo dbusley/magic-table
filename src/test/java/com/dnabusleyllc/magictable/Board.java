@@ -118,6 +118,19 @@ final class Board {
     ph.setCombat(combat);
   }
 
+  /** What facts prints when asked for at the question of which creatures attack. */
+  List<String> factsAtTheAttack() {
+    PhaseHandler ph = game.getPhaseHandler();
+    ph.devModeSet(PhaseType.COMBAT_DECLARE_ATTACKERS, you, 3);
+    Combat combat = new Combat(you);
+    ph.setCombat(combat);
+    pilot.batchTurn = ph.getTurn();
+    seat.in.add("facts");
+    seat.in.add("none");
+    pilot.declareAttackers(you, combat);
+    return seat.all.toString().lines().filter(l -> l.matches("  (FACT|LETHAL)\\b.*")).toList();
+  }
+
   /** The sure attack when an ability of this card, written as in a card script, is used first. */
   int sureAttack(Card source, String script) {
     SpellAbility sa = AbilityFactory.getAbility(script, source);

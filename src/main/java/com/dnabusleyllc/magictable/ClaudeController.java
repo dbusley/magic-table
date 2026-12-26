@@ -13,6 +13,7 @@ import forge.game.phase.*;
 import forge.game.player.*;
 import forge.game.replacement.*;
 import forge.game.spellability.*;
+import forge.game.staticability.*;
 import forge.game.trigger.*;
 import forge.game.zone.*;
 import forge.util.collect.*;
@@ -431,14 +432,32 @@ public class ClaudeController extends PlayerControllerAi {
         .anyMatch(p -> p instanceof CostPartMana m && !m.getMana().isZero());
   }
 
-  private static boolean couldTakeCreature(SpellAbility a) {
+  private boolean couldTakeCreature(SpellAbility a) {
     Card h = a.getHostCard();
-    if (a.isSpell()
-        && (h.hasKeyword(Keyword.CONVOKE)
-            || h.hasKeyword(Keyword.IMPROVISE)
-            || h.hasKeyword(Keyword.HARMONIZE))) return true;
+    if (a.isSpell()) {
+      if (h.hasKeyword(Keyword.CONVOKE)
+          || h.hasKeyword(Keyword.IMPROVISE)
+          || h.hasKeyword(Keyword.HARMONIZE)
+          || h.hasKeyword(Keyword.CONSPIRE)
+          || h.hasKeyword(Keyword.CASUALTY)) return true;
+      // An additional cost that the card gives itself is not among the costs of the spell yet.
+      for (StaticAbility st : h.getStaticAbilities())
+        if (st.checkMode(StaticAbilityMode.RaiseCost)
+            && st.hasParam("Cost")
+            && takesOthers(new Cost(st.getParam("Cost"), false).getCostParts())) return true;
+    }
+    if (takesOthers(costParts(a))) return true;
+    // To pay mana, the engine may use any mana ability, and what that one costs.
+    return costsMana(a)
+        && player.getCardsIn(ZoneType.Battlefield).stream()
+            .flatMap(c -> c.getManaAbilities().stream())
+            .anyMatch(m -> takesOthers(costParts(m)));
+  }
+
+  /** Whether paying these could use up a creature other than the card itself. */
+  private static boolean takesOthers(List<CostPart> parts) {
     // Only what is known to leave the other creatures alone.
-    return !costParts(a).stream()
+    return !parts.stream()
         .allMatch(
             p ->
                 // Waterbend is a kind of mana cost that taps creatures.
@@ -499,9 +518,14 @@ public class ClaudeController extends PlayerControllerAi {
   List<Card> sureTriggers(List<Card> at, Player o) {
     List<Card> r = new ArrayList<>();
     PhaseHandler ph = getGame().getPhaseHandler();
-    // Once attackers are declared, the trigger has gone off or it never will.
-    if (ph.getPlayerTurn() != player || !ph.getPhase().isBefore(PhaseType.COMBAT_DECLARE_ATTACKERS))
-      return r;
+    Combat cb = getGame().getCombat();
+    // The engine enters the declare attackers step before it asks who attacks. Once they are
+    // declared, the trigger has gone off or it never will.
+    boolean open =
+        ph.getPhase().isBefore(PhaseType.COMBAT_DECLARE_ATTACKERS)
+            || ph.getPhase() == PhaseType.COMBAT_DECLARE_ATTACKERS
+                && (cb == null || cb.getAttackers().isEmpty());
+    if (ph.getPlayerTurn() != player || !open) return r;
     for (Card c : player.getCardsIn(ZoneType.Battlefield))
       for (Trigger t : c.getTriggers()) if (ping(t, at, o) > 0) r.add(c);
     return r;
