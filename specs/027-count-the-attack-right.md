@@ -6,8 +6,10 @@ status: draft
 depends_on:
   - "013-clearer-questions-in-games"
   - "016-java-tests"
-produces: []
+produces:
+  - "src/test/java/com/dnabusleyllc/magictable/DuelTest.java"
 touches:
+  - "src/main/java/com/dnabusleyllc/magictable/Duel.java"
   - "src/main/java/com/dnabusleyllc/magictable/ClaudeController.java"
   - "src/forge-changes.patch"
   - "runtime.zip"
@@ -24,6 +26,8 @@ touches:
 ## 1. Purpose
 
 With help on, the table works out what an attack is sure to do, and the pilot takes a win that follows from it without asking the model. That sum is wrong in four ways. This spec fixes them together, so that `runtime.zip` is rebuilt once. It serves `INTENT.md`: the engine does the arithmetic, so the arithmetic has to be right.
+
+**It also carries a small change for spec 029**, benchmarks on the same deals: `Duel.java` can be given the seed of a game. It has nothing to do with the attack. It is here so that `runtime.zip` is rebuilt once for both specs. Nothing uses it until 029 is built.
 
 | | What is wrong today | In the saved games of the red deck |
 | --- | --- | --- |
@@ -68,6 +72,13 @@ Both were real wins if the engine had paid with the eight Mountains. No card wit
     List<Card> sureTriggers(List<Card> at, Player o)
 
 `sureAttack(Player)` stays. `facts` and both forms of `sureAttack` use `stopped` and `sureTriggers`, so there is one way to count.
+
+### `Duel.java`, for spec 029
+
+    /** The seed from -Dseed, or a random one without it. */
+    static long seed()
+
+`main` uses it in place of `System.nanoTime()` for the seed. Without `-Dseed`, games are random, as today. A value that is not a `long` throws, so the table does not start. `result.txt` keeps its `seed N` line. `play.py` gets its options in 029, not here.
 
 ### What the table prints
 
@@ -212,7 +223,12 @@ Plain games never ask for `facts`, so nothing changes for them. In their transcr
 - **AC-14** The published patch holds the same controller as the source.
   Check: tests/test_safety.py::Sources.test_patch_holds_the_same_controller
 - **AC-15** The shipped archive has the new code, and it was rebuilt once.
-  Check: manual: clone the branch into a new folder, so that `runtime/` is unpacked from the new `runtime.zip`. Play red against red there with a local model and help until a `seat1.txt` has `from attack triggers (Hired Claw`. That should take a few games. `git log --oneline origin/main..HEAD -- runtime.zip` shows one commit.
+  Check: manual: clone the branch into a new folder, so that `runtime/` is unpacked from the new `runtime.zip`. Play red against red there with a local model and help until a `seat1.txt` has `from attack triggers (Hired Claw`. That should take a few games. `git log --oneline origin/main..HEAD -- runtime.zip` shows one commit. In the same folder, run `JAVA_TOOL_OPTIONS=-Dseed=7 python3 play.py decks/red.txt decks/red.txt --ada ai --ben ai --no-view`. The `result.txt` of that game says `seed 7`.
+
+**The seed, for spec 029**
+
+- **AC-16** Without the property, `seed()` gives a number. With `7` it gives 7, and with `x` it throws. The test puts the property back afterwards.
+  Check: src/test/java/com/dnabusleyllc/magictable/DuelTest.java::seedComesFromTheProperty
 
 ## 6. Context files
 
