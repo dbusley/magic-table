@@ -2,7 +2,7 @@
 id: "024-finished-games-in-java"
 title: "Show finished games from the Java app"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "016-java-tests"
