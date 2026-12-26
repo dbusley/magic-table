@@ -121,6 +121,19 @@ class Menus(unittest.TestCase):
             s.guard(ask(q + ', '.join(['Test Field'] * 3 + ['Test Bear'] * 4) + ', '), yn), yn[:1]
         )
         self.assertEqual(s.guard(ask(q + ', '.join(['Test Field'] * 7) + ', '), yn), yn[1:])
+        # the limits. The Lantern needs no color, so only the number of lands can send a hand back.
+        s.cards = {
+            'Mountain': 'Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)',
+            'Hired Claw': 'Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Sample rules text.',
+            'Test Lantern': 'Test Lantern | {1} | Artifact | Sample rules text.',
+        }
+        s.deck = list(s.cards)
+        for size in (6, 7):
+            for land, want in ((0, 1), (1, 1), (2, 0), (5, 0), (6, 1)):
+                spells = (['Test Lantern'] + ['Hired Claw'] * 6)[: size - land]
+                hand = ['Mountain'] * land + spells
+                self.assertTrue(s.castable(hand), hand)
+                self.assertEqual(s.guard(ask(q + ', '.join(hand) + ', '), yn), [yn[want]], hand)
 
     def test_check_rejects_bad_picks(self):
         s = seat()
@@ -193,6 +206,8 @@ class OpeningHands(unittest.TestCase):
         self.assertFalse(self.can('{U}{U}', island, swamp))
         self.assertTrue(self.can('{U}{U}', island, dual))
         self.assertFalse(self.can('{U/B}', 'Basic Land - Mountain |', waste))
+        self.assertTrue(self.can('{U/B}', island, waste))  # one of the two colors is enough
+        self.assertTrue(self.can('{U/B}', swamp, waste))
         # the two-color land must be left for the symbol that only it can pay
         for lands in ((dual, island), (island, dual)):
             self.assertTrue(self.can('{U}{B}', *lands), lands)
@@ -238,6 +253,9 @@ class OpeningHands(unittest.TestCase):
         self.assertFalse(self.can('{R}', 'Land | Sample rules text.'))
         both = 'Land | Enters tapped.\\n{T}: Add {U} or {B}.'
         self.assertTrue(self.can('{B}', both))
+        line = 'Land | {T}: Add {U}. {W}: Scry 1. {T}: Add {B}.'  # two Add sentences on one line
+        for color, got in (('U', True), ('B', True), ('W', False)):
+            self.assertEqual(self.can(f'{{{color}}}', line), got, color)
         # all five
         for text in ('{T}: Add one mana of any color.', 'Choose a basic land type.'):
             for color in 'WUBRG':
@@ -273,6 +291,7 @@ class OpeningHands(unittest.TestCase):
             for size in range(len(hand), 6):
                 cards = hand + [claw] * (size - len(hand))
                 self.assertEqual(self.answer(s, cards), ['yes'], cards)
+        self.assertEqual(self.answer(s, [soul] * 5), ['yes'])  # five cards, five lands
         for size in (1, 4, 5):
             self.assertEqual(self.answer(s, [claw] * size), ['no'], size)
         self.assertEqual(self.answer(s, [soul, soul] + [claw] * 4), ['no'])
