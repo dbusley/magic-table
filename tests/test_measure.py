@@ -677,6 +677,15 @@ class ByHand(unittest.TestCase):
         self.write('specs/900-job.md', SPEC)
         self.stops('git status failed, so the folder cannot be checked.')
 
+    def test_exit_code_of_the_program(self):
+        # no arguments, so the real program stops before it looks for a model or starts anything
+        tool = os.path.join(ROOT, 'tools', 'measure.py')
+        r = subprocess.run([sys.executable, tool], capture_output=True, text=True, timeout=30)
+        self.assertEqual(
+            (r.returncode, r.stdout, r.stderr),
+            (1, '', 'Usage: python3 tools/measure.py NNN KIND\n'),
+        )
+
     def test_benchmark(self):
         self.write('benchmarks/old.json', '{}')
         self.commit()
