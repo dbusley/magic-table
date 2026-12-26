@@ -191,7 +191,8 @@ def _attack(s, case):
         return None
 
     def flies(name):
-        return bool(re.search(r'\bflying\b', s.card(name), re.I))
+        # the text writes a line break as a backslash and an n, which would join to the next word
+        return bool(re.search(r'\bflying\b', s.card(name).replace('\\n', ' '), re.I))
 
     theirs = _creatures(entries)
     back = [(power, flies(name)) for _, name, _, power in theirs]

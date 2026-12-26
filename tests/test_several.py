@@ -142,6 +142,7 @@ class Several(unittest.TestCase):
         """Runs main with a stand-in. Returns the exit code and what it printed."""
         said = io.StringIO()
         make = mock.Mock(return_value=model)
+        self.make = make
         with mock.patch.object(play, 'Model', make):
             with contextlib.redirect_stdout(said):
                 try:
@@ -210,6 +211,7 @@ class Several(unittest.TestCase):
         blocked=None,
         extra=(),
         second=False,
+        cards=(),
     ):
         """A made-up attack. attackers are "Name P/T", blocked maps a number to the fact's outcome."""
         ids = [f'{a} [mine] id{10 + i}' for i, a in enumerate(attackers)]
@@ -226,7 +228,7 @@ class Several(unittest.TestCase):
         opts = [f'{x} -> player' for x in ids]
         if second:
             opts += [f'{x} -> Jace Token loyalty 1 [theirs,[LOYALTY]] id99' for x in ids]
-        return self.judged(state, 'ATTACK with', opts, facts + list(extra))
+        return self.judged(state, 'ATTACK with', opts, facts + list(extra), cards=cards)
 
     def test_judge(self):
         two = ['Test Bear 2/2', 'Test Elk 3/3']
@@ -311,6 +313,13 @@ class Several(unittest.TestCase):
         mixed = bird + ' | Test Elk 3/3 [theirs] id51'
         self.assertEqual(self.attack(flying, mixed, me=7, blocked=both), 'hold')
         self.assertIsNone(self.attack(flying, mixed, me=8, blocked=both))
+
+        # the table writes a line break in the rules text as a backslash and an n
+        owl = ['Test Owl | {U} | Creature | 4/4 | Flash\\nFlying, vigilance']
+        hawk = ' | Test Owl 4/4 [theirs] id50'
+        self.assertIsNone(self.attack(two, hawk, me=4, blocked=both, cards=owl))
+        walks = ['Test Owl | {U} | Creature | 4/4 | Flash\\nVigilance']
+        self.assertEqual(self.attack(two, hawk, me=4, blocked=both, cards=walks), 'hold')
 
         # A3: a blocker would kill an attacker and survive
         big = ' | Test Elk 4/4 [theirs] id50'
@@ -745,6 +754,11 @@ class Several(unittest.TestCase):
         self.assertEqual(cases()[0], '0 of 1 (0%)')
         add(sev, 'plain', 'today', answer([2, 1]))
         self.assertEqual(cases()[0], '1 of 1 (100%)')
+        # no usable answer is not the same as attacking with nothing
+        add(hold, 'plain', 'today', '?')
+        add(hold, 'plain', 'today', answer([]))
+        nothing = self.tables(several.report(rows))['Plain']['hold: sent nothing']
+        self.assertEqual(nothing[0], '1 of 2 (50%)')
         # and with an answer for each there is a line for each mark, format and mode
         full = several.report(fake_rows(self.cases))
         want = [
@@ -760,12 +774,15 @@ class Several(unittest.TestCase):
 
     def test_order(self):
         out = os.path.join(self.folder(), 'out.jsonl')
-        model = Stand(answer([1]))
-        code, said = self.command(model, '--out', out)
+        code, said = self.command(
+            Usable(), '--url', 'http://stand-in', '--model', 'some', '--out', out
+        )
         self.assertEqual(code, 0)
+        self.make.assert_called_once_with('http://stand-in', 'some', 16384, 3000)
         with open(out, encoding='utf-8') as f:
             rows = [json.loads(line) for line in f]
         self.assertEqual(len(rows), 2100)
+        self.assertEqual({(r['reason'], r['plan']) for r in rows}, {('r', 'p')})
         sizes = {'today': 136, 'reply': 136, 'attack': 74, 'both': 74}
         at = 0
         for sample in range(1, 6):
@@ -806,6 +823,19 @@ class Several(unittest.TestCase):
             self.assertLess(said.index('Unfinished'), said.index('Unusable replies'))
             self.assertIn('This counts choices.', said)
             self.assertNotRegex(said, r'(?m)^(P\d |(reply|attack|both): )')
+
+        # each line is in the file before the next decision is asked, so a killed run keeps it
+        written = []
+
+        class Reads(Usable):
+            def reply(self, prompt):
+                with open(out, encoding='utf-8') as f:
+                    written.append(len(f.readlines()))
+                return super().reply(prompt)
+
+        self.command(Reads(stop=5), '--out', out)
+        self.assertEqual(written, [0, 1, 2, 3, 4])
+        os.remove(out)
 
         with open(out, 'w', encoding='utf-8') as f:
             f.write('mine')
