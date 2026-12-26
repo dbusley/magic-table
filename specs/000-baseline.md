@@ -139,6 +139,19 @@ Help
   Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::noTriggerFromACreatureThatIsNotCounted
   Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::anActionThatDoesNotBurnHidesNothing
   Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::eachBurnIsCountedWithItsOwnCost
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::anAttackerThatCannotBeStoppedDoesNotEndTheSearch
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::burnInASecondPartStillPaysTheCostOfTheSpell
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::eachAttackerNeedsItsOwnNumberOfBlockers
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::aBlockerMovesOverToMakeRoomForAnother
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::doubleStrikeCountsTwiceWhenItIsBlockedToo
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::eachTriggerOfOneCardCountsOnce
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::noAttackIsAddedOnTheirTurn
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::waterbendInsideTheManaCostCouldTakeACreature
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::aFlyerOverheadDoesNotHideTheBlockBelow
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::aThirdBlockerStopsTheOneBesideMenace
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::animatedLandCouldPay
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::aCreatureLeftAtHomeDoesNotAttackLater
+  Check: src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::damageToACreatureIsNoBurn
   Check: manual: play with `--show`, and compare the `FACT` lines in `games/*/seat1.txt` with the board.
 
 Hidden information and safety

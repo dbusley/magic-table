@@ -4,8 +4,12 @@ package com.dnabusleyllc.magictable;
 import static org.junit.jupiter.api.Assertions.*;
 
 import forge.game.ability.AbilityFactory;
+import forge.game.ability.AbilityUtils;
+import forge.game.ability.ApiType;
 import forge.game.card.Card;
+import forge.game.card.CounterEnumType;
 import forge.game.phase.PhaseType;
+import forge.game.spellability.SpellAbility;
 import forge.game.trigger.TriggerHandler;
 import java.util.List;
 import java.util.function.Consumer;
@@ -893,5 +897,63 @@ class CombatMathTest {
     String burn = "AB$ DealDamage | ValidTgts$ Any | NumDmg$ 1 | Cost$ 1";
     assertEquals(2, b.sureAttack(land, burn));
     assertEquals(0, b.sureAttack(land, burn, "Waterbend<2>"));
+  }
+
+  @Test
+  void aFlyerOverheadDoesNotHideTheBlockBelow() {
+    Board b = new Board();
+    b.yours("Nova Hellkite");
+    b.yours("Tersa Lightshatter");
+    b.theirs("Seasoned Cryomancer");
+    assertEquals(attack(7, 4, 20), b.facts().get(0));
+  }
+
+  @Test
+  void aThirdBlockerStopsTheOneBesideMenace() {
+    Board b = new Board();
+    b.yours("Boggart Brute");
+    b.yours("Goblin Piker");
+    for (int i = 0; i < 3; i++) b.theirs("Grizzly Bears");
+    assertEquals(attack(5, 0, 20), b.facts().get(0));
+  }
+
+  @Test
+  void animatedLandCouldPay() {
+    Board b = new Board();
+    Card land = b.yours("Soulstone Sanctuary");
+    for (SpellAbility a : land.getSpellAbilities())
+      if (a.getApi() == ApiType.Animate) {
+        a.setActivatingPlayer(land.getController());
+        AbilityUtils.resolve(a);
+      }
+    b.yours("Mountain");
+    b.inHand("Lightning Strike");
+    b.theirLife(6);
+    List<String> lines = b.factsWithSpells();
+    assertTrue(has(lines, attack(3, 3, 6)), lines.toString());
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+  }
+
+  @Test
+  void aCreatureLeftAtHomeDoesNotAttackLater() {
+    Board b = new Board();
+    b.yours("Hill Giant");
+    Card claw = b.yours("Hired Claw");
+    b.yours("Mountain");
+    b.inHand("Lightning Bolt");
+    b.theirLife(6);
+    b.youAttack(claw);
+    List<String> lines = b.factsWithSpells();
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+  }
+
+  @Test
+  void damageToACreatureIsNoBurn() {
+    Board b = new Board();
+    b.yours("Chandra, Torch of Defiance").setCounters(CounterEnumType.LOYALTY, 4);
+    b.theirs("Grizzly Bears");
+    b.theirLife(4);
+    List<String> lines = b.factsWithSpells();
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
   }
 }
