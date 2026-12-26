@@ -184,6 +184,42 @@ class Checker(unittest.TestCase):
                     ['001-thing: is implemented, but 002-other is not implemented'],
                 )
 
+    def test_jobs(self):
+        good = 'benchmark ada=red ben=no_such_deck games=1 hours=1 help-above=46'
+        other = 'format-test samples=1 format=no_such_format row=ended below=1'
+
+        def jobs(value, status='implemented'):
+            text = GOOD.replace('depends_on: []', f'jobs:{value}\ndepends_on: []')
+            return self.run_on(text.replace('status: implemented', f'status: {status}'))
+
+        def listed(*lines):
+            return ''.join(f'\n  - "{x}"' for x in lines)
+
+        self.assertNotIn('jobs', GOOD)
+        self.assertEqual(self.run_on(), [])
+        for status in ('draft', 'approved', 'implemented', 'superseded', 'dropped'):
+            extra = {
+                'superseded': '\nsuperseded_by: "x"',
+                'dropped': '\ndropped_because: "y"',
+            }.get(status, '')
+            with self.subTest(status=status):
+                self.assertEqual(jobs(listed(good, other) + extra, status), [])
+                self.assertEqual(
+                    jobs(listed('benchmark ada=red') + extra, status),
+                    ["001-thing: job 'benchmark ada=red': ben is missing"],
+                )
+                self.assertEqual(
+                    jobs(listed(good, other, good.replace('46', '47')) + extra, status),
+                    ['001-thing: two jobs of kind benchmark'],
+                )
+        self.assertEqual(jobs(' []'), [])
+        for value in (' "benchmark"', ' 3'):
+            self.assertEqual(jobs(value), ['001-thing: jobs must be a list'])
+        # the job is checked even when the rest of the spec is in a bad way
+        text = GOOD.replace('depends_on: []', 'jobs:\n  - "x"\ndepends_on: []')
+        bad = self.run_on(text.replace('## 2. Non-goals\nx\n', ''))
+        self.assertIn("001-thing: job 'x': unknown kind 'x'", bad)
+
     def test_java_checks(self):
         def found(java, path='src/test/java/p/CombatTest.java', method='adds'):
             text = GOOD.replace('tests/test_x.py::T.test_ok', f'{path}::{method}')

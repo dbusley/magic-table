@@ -95,6 +95,21 @@ def has_test(root, name):
     )
 
 
+def _bad_jobs(jobs):
+    """Every problem with the `jobs` of one spec (spec 020)."""
+    import measure  # only for a spec that has jobs
+
+    if not isinstance(jobs, list):
+        return ['jobs must be a list']
+    bad, kinds = [], []
+    for line in jobs:
+        try:
+            kinds.append(measure.parse(line).kind)
+        except ValueError as e:
+            bad.append(f'job {line!r}: {e}')
+    return bad + [f'two jobs of kind {k}' for k in sorted(set(kinds)) if kinds.count(k) > 1]
+
+
 def check(root):
     """Every problem found, as text."""
     bad, specs = [], {}
@@ -116,6 +131,9 @@ def check(root):
             say('missing or wrong in the frontmatter: ' + ', '.join(gaps))
             continue
         specs[name] = d
+        if 'jobs' in d:
+            for x in _bad_jobs(d['jobs']):
+                say(x)
         if d['id'] != name or not re.fullmatch(r'\d{3}-[a-z0-9-]+', name):
             say('id must match the file name, NNN-kebab-name')
         if d['status'] not in STATUS:
