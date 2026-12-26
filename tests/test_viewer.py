@@ -21,7 +21,12 @@ process.stdout.write(JSON.stringify(f[name](...args)));
 SERVER_HEAD = """
 let G={id:'',frames:[],feed:[],cards:{}},at=0,playing=true,live=true,want='live',busy=false,
     ids=new Set(),lastLife={},held={},draws=0,breaks=false,answer,asked=[],texts=0;
-const made={},node=()=>{const c=new Set(),a={};let t='';return{hidden:true,disabled:false,
+// a clock and a time limit the test can read, in place of the real ones
+let clock='1:00',tick;
+class Date{static now(){return 0}toLocaleTimeString(){return clock}}
+const AbortSignal={timeout:ms=>({ms})},setInterval=f=>{tick=f},history={replaceState(){}},M={close(){}};
+const list=()=>{},options=()=>{},send=async()=>({});
+const made={},node=()=>{const c=new Set(),a={};let t='';return{hidden:true,disabled:false,value:'',
     get textContent(){return t},set textContent(x){t=x;texts++},classList:{toggle(n,on){on?c.add(n):c.delete(n)},has:n=>c.has(n)},
     setAttribute(n,v){a[n]=String(v)},a}};
 const $=q=>made[q]||(made[q]=node());
@@ -33,8 +38,12 @@ const fetch=async(url,o)=>{asked.push([url,o]);const a=answer;if(a==='down')thro
 SERVER = """
 const eq=(got,want,say)=>{if(JSON.stringify(got)!==JSON.stringify(want))throw Error(say+': '+JSON.stringify(got))};
 const game=(id,n,more)=>Object.assign({id,live:true,frames:Array(n).fill({}),feed:[],cards:{},over:''},more);
-const see=()=>[$('#notice').textContent.slice(0,20),$('#table').classList.has('lost'),$('#live').disabled,$('#live').a['aria-pressed']];
+const words=()=>$('#notice').hidden?'':$('#notice').textContent;
+const see=()=>[words().slice(0,20),$('#table').classList.has('lost'),$('#live').disabled,$('#live').a['aria-pressed']];
 const NONE={id:'',frames:[],feed:[],cards:{},live:false},CUT='Not live: lost the c';
+const sleep=()=>new Promise(r=>setImmediate(r));
+const pick=async v=>{$('#pick').onchange({target:{value:v}});await sleep()};
+const lose=async()=>{answer='down';await poll();await poll()};
 (async()=>{
     answer=game('a',3);await poll();eq([at,see()],[2,['',false,false,'true']],'following');
     for(const bad of ['down','500','text']){answer=bad;await poll();eq(see(),['',false,false,'true'],'one failure '+bad);
@@ -44,14 +53,19 @@ const NONE={id:'',frames:[],feed:[],cards:{},live:false},CUT='Not live: lost the
         answer=game('a',0);const d=draws;await poll();eq([see(),draws>d,G.frames.length],[['',false,false,'true'],true,3],'back '+bad);
         answer=bad;await poll();answer=game('a',0);await poll();answer=bad;await poll();eq(see()[0],'','not in a row');
         answer=game('a',0);await poll()}
-    if(!asked.every(x=>x[1]&&x[1].signal instanceof AbortSignal))throw Error('no time limit');
+    eq([...new Set(asked.map(x=>x[1].signal.ms))],[10000],'the time limit of a try');
+    // the time is that of the last answer, also when it brought nothing new
+    clock='2:00';answer=game('a',0);await poll();await lose();
+    eq([words().includes('at 2:00.'),$('header').classList.has('told')],[true,true],'the last answer');
+    answer=game('a',0);await poll();eq([$('#notice').hidden,$('header').classList.has('told')],[true,false],'hidden again');
     breaks=true;for(let i=0;i<2;i++){answer=game('a',1);await poll().catch(()=>{})}
     eq([see()[0],busy],['',false],'an error while drawing is not a failed try');breaks=false;
     // paused: the same step
     live=playing=false;at=1;answer='down';await poll();await poll();answer=game('a',2);await poll();
     eq([at,see()[0],see()[3]],[1,'','false'],'paused');live=playing=true;
     // the server is back with no game
-    answer=NONE;await poll();eq([see()[0],see().slice(1),G.frames.length,G.live],['Not live: the server',[false,true,'false'],7,false],'idle');
+    await lose();clock='3:00';answer=NONE;await poll();eq([see()[0],see().slice(1),G.frames.length,G.live],['Not live: the server',[false,true,'false'],7,false],'idle');
+    await poll();eq([words().includes('at 2:00.'),see()[3]],[true,'false'],'idle until a game starts');
     answer=game('b',2);await poll();eq([G.id,at,see()],['b',1,['',false,false,'true']],'another game');
     // the score stays when the server stops, and goes with the next game
     answer=game('b',0,{live:false,over:'Finished.'});await poll();eq(see()[0],'Finished.','score');
@@ -60,8 +74,30 @@ const NONE={id:'',frames:[],feed:[],cards:{},live:false},CUT='Not live: lost the
     answer=game('c',1);await poll();eq(see()[0],'','another game starts');
     answer=game('c',0,{over:'Done.'});await poll();answer=game('d',1,{over:undefined});await poll();
     eq([G.id,see()[0]],['d',''],'a game from disk says nothing of the last score');
+    // picking another game forgets the last one: its score, its time and that no game was playing
+    answer=game('d',0,{over:'Done.'});await poll();await lose();answer=NONE;await poll();
+    answer='down';$('#pick').onchange({target:{value:'live'}});eq([words(),see()[3]],['','true'],'at once');
+    await sleep();await poll();eq(words(),'Cannot reach the server. Trying to reconnect.','nothing received');
+    await pick('live');answer=NONE;await poll();eq(see(),['',false,true,'false'],'no position, so no words');
+    // a server that was never lost is not "back"
+    answer=game('e',2);await pick('live');answer=NONE;await poll();eq(see(),['',false,true,'true'],'never lost');
+    // a replay, then "Current game" or Start with no game yet
+    const replay=game('r',3,{live:false,over:undefined});
+    answer=replay;await pick('r');answer=NONE;await pick('live');eq(words(),'','current game after a replay');
+    answer=replay;await pick('r');answer=NONE;await $('#go').onclick();await poll();
+    eq([want,words()],['live',''],'start after a replay');
+    // the server is then lost before the first game: the replay on screen was never live
+    await lose();eq(words(),'Cannot reach the server. Trying to reconnect.','lost after a replay');
+    answer=NONE;await poll();eq(words(),'','back after a replay');
+    // a finished game of this run, and a live game picked by its id, are positions received
+    for(const[id,g]of [['live',game('f',2,{live:false})],['g',game('g',2)]]){
+        answer=g;await pick(id);await lose();eq(see()[0],CUT,'lost '+id);answer=g;await poll()}
+    // picked by its id and then gone: the page keeps asking
+    await lose();answer=NONE;await poll();eq(see()[0],'Not live: the server','gone '+G.id);
+    const n=asked.length;tick();await sleep();eq(asked.length,n+1,'still asking');
     // an answer for a game that is no longer wanted is dropped
-    answer=game('d',0,{over:'Old.'});const p=poll();want='x';await p;eq([see()[0],busy],['',false],'picked meanwhile');
+    answer=game('g',0);await poll();answer=game('g',0,{over:'Old.'});const p=poll();want='x';await p;
+    eq([see()[0],busy],['',false],'picked meanwhile');
     process.stdout.write('ok')})().catch(e=>{console.error(e.message);process.exit(1)});
 """
 
@@ -665,8 +701,17 @@ class Page(unittest.TestCase):
         block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
         code = re.search(r'(?s)\n// what the page knows about.*?(?=\nasync function list\()', HTML)
         state = re.search(r'\nlet fails=0,.*;\n', HTML)[0]
+        # the page's own lines for the menu's Start, the list of games and the timer
+        lines = [
+            re.search(pattern, HTML)[0] + ';\n'
+            for pattern in (
+                r"\$\('#pick'\)\.onfocus=list;.*",
+                r"\$\('#go'\)\.onclick=.*",
+                r'setInterval\(\(\)=>\{if\([^)]*\)poll\(\)\},500\)',
+            )
+        ]
         r = subprocess.run(
-            [NODE, '-e', block + SERVER_HEAD + state + code[0] + SERVER],
+            [NODE, '-e', block + SERVER_HEAD + state + code[0] + ''.join(lines) + SERVER],
             capture_output=True,
             text=True,
             encoding='utf-8',
@@ -695,6 +740,19 @@ class Final(unittest.TestCase):
         )
         self.assertEqual(viewer.final({'': arm()}, 5), '')
         self.assertEqual(viewer.final({'plain': arm(), 'with help': arm()}, 4), '')
+        # a void game is not a finished one
+        self.assertEqual(viewer.final({'': arm(void=1)}, 1), '')
+        self.assertEqual(viewer.final({'plain': arm(void=2), 'with help': arm(void=1)}, 4), '')
+        self.assertEqual(
+            viewer.final({'': arm(draw=2)}, 2),
+            'Finished: 2 of 2 games. Final score: Ada 0, Ben 0, draws 2.',
+        )
+        # one finished game is enough, in either arm, and void games still count as played
+        self.assertEqual(
+            viewer.final({'plain': arm(void=1), 'with help': arm(draw=1)}, 2),
+            'Finished: 2 of 2 games. Final score: plain: Ada 0, Ben 0, not counted 1; '
+            'with help: Ada 0, Ben 0, draws 1.',
+        )
 
     def test_sent_with_the_live_game(self):
         show = viewer.Show()

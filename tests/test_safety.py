@@ -296,6 +296,11 @@ class Menu(unittest.TestCase):
             play_set('stop late'), 'Stopped early: 1 of 3 games. Final score: Ada 0, Ben 1.'
         )
         self.assertEqual(play_set('stop'), '')
+        self.assertEqual(play_set('void', games=1), '')
+        self.assertEqual(
+            play_set('draw', games=1),
+            'Finished: 1 of 1 games. Final score: Ada 0, Ben 0, draws 1.',
+        )
 
         def broken():
             raise OSError('no card data')

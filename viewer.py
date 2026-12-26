@@ -30,7 +30,7 @@ def title(path):
 def final(wins, games):
     """The sentence that ends a set, or '' if no game was finished."""
     played = sum(sum(w.values()) for w in wins.values())
-    if not played:
+    if played == sum(w['void'] for w in wins.values()):
         return ''
     score = '; '.join(
         (f'{arm}: ' if arm else '')

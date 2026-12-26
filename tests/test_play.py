@@ -1116,6 +1116,11 @@ class EndOfSet(unittest.TestCase):
         cut = self.main(['Ben', KeyboardInterrupt()], '--games', '3')
         self.assertEqual(cut.over, 'Stopped early: 1 of 3 games. Final score: Ada 0, Ben 1.')
         self.assertEqual(self.main([KeyboardInterrupt()]).over, '')
+        self.assertEqual(self.main(['void']).over, '')
+        self.assertEqual(
+            self.main(['draw']).over,
+            'Finished: 1 of 1 games. Final score: Ada 0, Ben 0, draws 1.',
+        )
         gone = dict(winner='void', detail='the model server stopped answering')
         self.assertEqual(
             self.main(['Ada', gone], '--games', '3').over,
