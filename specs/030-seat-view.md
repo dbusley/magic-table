@@ -2,7 +2,7 @@
 id: "030-seat-view"
 title: "Describe each decision as data, next to the text"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "016-java-tests"
