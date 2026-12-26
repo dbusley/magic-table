@@ -105,6 +105,8 @@ Behind the scenes, `table.py` starts a game and prints one private key per seat.
 
 It shows the board, both hands and the stack. Beside each model's picture is what it was thinking. A row between the players shows the phase, and you can click one to jump to the next time the game was in it.
 
+Each battlefield scrolls by itself, so both players' life and hands stay in view. The background of each half shows that deck's colors, as far as the game has shown them.
+
 "What happened" has one short line for each move by either player, grouped by turn. Hover over or click a line marked "why" to read the model's reason. "hit own side" means a spell or ability damaged its own player or their card. Forge's full log is folded away below. Forge's own AI does not explain itself, so it has no reasons.
 
 You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.

@@ -6,9 +6,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 with open(os.path.join(ROOT, 'viewer.html'), encoding='utf-8') as f:
     HTML = f.read()
 NODE = shutil.which('node')
+TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
 const [name, args] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-const f = {frameOf, thought, actions, phaseOf, nextPhase};
+const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters};
 process.stdout.write(JSON.stringify(f[name](...args)));
 """
 
@@ -30,6 +31,52 @@ def run(logs, feed=(), cards=(), **kw):
     return Page.call(
         'actions', frames, list(feed), {c: {} for c in cards}, max(len(frames) - 1, 0)
     )
+
+
+def card(cost='', type='Instant', text=''):
+    return dict(cost=cost, type=type, text=text)
+
+
+def land(text, type='Land'):
+    return card(type=type, text=text)
+
+
+def seen(cards, log=(), name='Ada', **zones):
+    """deckColors for one frame in which `name` has these names in these zones."""
+    player = dict(name=name, hand=[], gy=[], ex=[], bf=[])
+    for z, v in zones.items():
+        player[z] = [dict(n=c) if isinstance(c, str) else c for c in v]
+    return Page.call('deckColors', [dict(players=[player], log=list(log))], cards, name)
+
+
+def rule(selector):
+    """The declarations of the rule with exactly this selector."""
+    found = re.findall(r'(?m)(?:^|\})%s\{([^}]*)\}' % re.escape(selector), HTML)
+    if not found:
+        raise AssertionError('no rule ' + selector)
+    return ';'.join(found)
+
+
+def color(name):
+    root = re.search(r':root\{([^}]*)\}', HTML)[1]
+    value = re.search(r'%s:#([0-9a-f]{6})\b' % re.escape(name), root)
+    if not value:
+        raise AssertionError('no color ' + name)
+    return [int(value[1][i : i + 2], 16) for i in (0, 2, 4)]
+
+
+def contrast(a, b):
+    """The WCAG 2 contrast ratio of two colors."""
+
+    def light(rgb):
+        r, g, b = [
+            v / 255 / 12.92 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4
+            for v in rgb
+        ]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    low, high = sorted((light(a), light(b)))
+    return (high + 0.05) / (low + 0.05)
 
 
 @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 007 by hand')
@@ -342,8 +389,156 @@ class Page(unittest.TestCase):
         got = self.call('actions', frames, feed, {}, 0)
         self.assertEqual([(a['who'], a['why']) for a in got], [('Ada', 'mine'), ('Ben', '')])
 
+    def test_deck_colors(self):
+        cards = {
+            'Elf': card('{2}{G}'),
+            'Angel': card('{W}{W}'),
+            'Bolt': card('{R}'),
+            'Verge': land('{T}: Add {U}.\\n{T}: Add {B}. Activate only if you control a Swamp.'),
+            'Ore': card('{3}', 'Artifact'),
+        }
+        self.assertEqual(seen(cards, hand=['Elf']), 'G')
+        self.assertEqual(seen(cards, gy=['Angel']), 'W')
+        self.assertEqual(seen(cards, bf=[dict(n='Verge', l=1)]), 'UB')
+        self.assertEqual(seen(cards, ['Add To Stack: Ada cast Bolt targeting [Ben]']), 'R')
+        # several lines in one entry, and ids are removed
+        several = ['Add To Stack: Ada activated Ore\nAda cast Bolt (3)']
+        self.assertEqual(seen(cards, several), 'R')
+        got = seen(cards, ['Add To Stack: Ada cast Bolt'], hand=['Elf', 'Verge'], gy=['Angel'])
+        self.assertEqual(got, 'WUBRG')
+        self.assertEqual(seen(cards, ['Add To Stack: Ben cast Bolt']), '')
+        self.assertEqual(seen(cards, hand=['Ore']), '')
+        self.assertEqual(seen({}), '')
+        # every frame counts, not only the last
+        frames = [
+            dict(players=[dict(name='Ada', hand=[dict(n='Elf')], gy=[], ex=[], bf=[])], log=[]),
+            dict(players=[dict(name='Ada', hand=[], gy=[], ex=[], bf=[])], log=[]),
+        ]
+        self.assertEqual(self.call('deckColors', frames, cards, 'Ada'), 'G')
+
+    def test_two_color_symbols(self):
+        cards = {
+            'Spider': card('{1}{G}{W/U}', 'Creature - Spider'),
+            'Deceit': card('{4}{U/B}{U/B}', 'Creature - Elemental'),
+            'Elf': card('{G}'),
+            'Island': land('({T}: Add {U}.)', 'Basic Land - Island'),
+        }
+        self.assertEqual(seen(cards, hand=['Deceit']), 'UB')
+        for hand in (['Deceit', 'Island'], ['Island', 'Deceit']):
+            self.assertEqual(seen(cards, hand=hand), 'U')
+        # one of the two comes from a one-color symbol elsewhere: Spider adds nothing blue
+        self.assertEqual(seen(cards, hand=['Spider']), 'WUG')
+        for hand in (['Spider', 'Island'], ['Island', 'Spider']):
+            self.assertEqual(seen(cards, hand=hand), 'UG')
+        self.assertEqual(seen(cards, hand=['Spider', 'Deceit']), 'WUBG')
+
+    def test_what_gives_no_color(self):
+        cards = {
+            'Clone': card('{U}', 'Creature - Shapeshifter'),
+            'Angel': card('{W}'),
+            'Passage': land('As this land enters, choose a basic land type.', 'Land - Mountain'),
+            'Keep': land('{T}: Add {C}.\\n{R}, {T}: Target creature gains haste.'),
+            'Goblin Token': card('{R}', 'Creature - Goblin'),
+        }
+        self.assertEqual(seen(cards, bf=[dict(n='Clone', pt='1/1')]), '')
+        self.assertEqual(seen(cards, bf=[dict(n='Goblin Token', pt='1/1', k=1)]), '')
+        self.assertEqual(seen(cards, bf=[dict(n='Passage', l=1, k=1)]), '')
+        self.assertEqual(seen(cards, ex=['Angel']), '')
+        self.assertEqual(seen(cards, bf=[dict(n='Passage', l=1)]), '')
+        self.assertEqual(seen(cards, bf=[dict(n='Keep', l=1)]), '')
+        unknown = ['', 'Ghost', 'constructor', dict(n='')]
+        self.assertEqual(seen(cards, hand=unknown, gy=unknown), '')
+        log = [
+            'Add To Stack: Ada activated Angel',
+            'Add To Stack: Ada triggered Angel targeting [Ben]',
+            'Add To Stack: Ada cast Ghost',
+            'Land: Ada played Angel (1)',
+        ]
+        self.assertEqual(seen(cards, log), '')
+
+    def test_colors_of_a_hidden_opponent(self):
+        cards = {
+            'Angel': card('{W}'),
+            'Elf': card('{G}'),
+            'Bolt': card('{R}'),
+            'Island': land('({T}: Add {U}.)'),
+            'Zombie': card('{B}'),
+        }
+        blank = dict(i=0, n='')
+        mine = dict(name='Ada', hand=[dict(n='Angel')], gy=[], ex=[], bf=[])
+        theirs = dict(name='Ben', hand=[blank, blank], gy=[], ex=[], bf=[])
+
+        def colors(log=(), **zones):
+            frames = [dict(players=[mine, dict(theirs, **zones)], log=list(log))]
+            return self.call('deckColors', frames, cards, 'Ben')
+
+        self.assertEqual(colors(), '')
+        self.assertEqual(colors(gy=[dict(n='Elf')]), 'G')
+        self.assertEqual(colors(bf=[dict(n='Island', l=1)]), 'U')
+        self.assertEqual(colors(['Add To Stack: Ben cast Bolt']), 'R')
+        self.assertEqual(colors(['Add To Stack: Ada cast Angel']), '')
+
+    def test_backdrop(self):
+        self.assertEqual(self.call('backdrop', ''), 'var(--tint-n)')
+        self.assertEqual(self.call('backdrop', 'R'), 'var(--tint-r)')
+        self.assertEqual(
+            self.call('backdrop', 'UB'), 'linear-gradient(90deg,var(--tint-u),var(--tint-b))'
+        )
+        self.assertEqual(
+            self.call('backdrop', 'WUBRG'),
+            'linear-gradient(90deg,var(--tint-w),var(--tint-u),var(--tint-b),'
+            'var(--tint-r),var(--tint-g))',
+        )
+
+    def test_counters(self):
+        self.assertEqual(self.call('counters', ''), '')
+        self.assertEqual(self.call('counters', 'LORE'), 'LORE')
+        self.assertEqual(self.call('counters', 'P1P1'), '+1/+1')
+        self.assertEqual(self.call('counters', ', '.join(['P1P1'] * 15)), '15 +1/+1')
+        self.assertEqual(self.call('counters', 'P1P1, P1P1, LORE'), '2 +1/+1, LORE')
+        self.assertEqual(
+            self.call('counters', 'STUN, P1P1, STUN, M1M1, P1P1, STUN'), '3 STUN, 2 +1/+1, M1M1'
+        )
+
 
 class Source(unittest.TestCase):
+    def test_contrast_on_every_tint(self):
+        least = {
+            '--ink': 4.5,
+            '--dim': 4.5,
+            '--hit': 4.5,
+            '--up': 4.5,
+            '--red': 3,
+            '--block': 3,
+            '--gold': 3,
+            '--edge': 3,
+            '--card': 3,
+        }
+        for tint in TINTS:
+            for name, want in least.items():
+                self.assertGreaterEqual(contrast(color(name), color(tint)), want, (name, tint))
+
+    def test_contrast_of_a_tapped_card(self):
+        opacity = float(re.search(r'(?<![\w-])opacity:([\d.]+)', rule('.c.t'))[1])
+        # every piece of text on a tapped card is then in --cink
+        self.assertIn('color:var(--cink)', rule('.c.t .f i'))
+        self.assertIn('color:var(--cink)', rule('.c'))
+        for tint in TINTS:
+            under = color(tint)
+
+            def blend(rgb):
+                return [opacity * a + (1 - opacity) * b for a, b in zip(rgb, under)]
+
+            got = contrast(blend(color('--cink')), blend(color('--card')))
+            self.assertGreaterEqual(got, 4.5, tint)
+
+    def test_colors_are_used_by_name(self):
+        self.assertIn('color:var(--hit)', rule('.life.hit'))
+        self.assertIn('color:var(--up)', rule('.life.up'))
+        self.assertRegex(rule('.c.b'), r'outline:\dpx solid var\(--block\)')
+        for selector in ('.h .c.x', '.ld', '.say'):
+            self.assertIn('box-shadow:0 0 0 1px var(--edge)', rule(selector), selector)
+
     def test_one_script_and_nothing_from_outside(self):
         self.assertEqual(len(re.findall(r'<script\b', HTML)), 1)
         self.assertIsNone(re.search(r'https?:|@import|url\(|<(iframe|object|embed)\b', HTML))
