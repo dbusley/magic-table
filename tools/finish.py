@@ -6,13 +6,14 @@ Only for a spec whose pull request the owner has merged. It sees a merge, not wh
 Spec 010 has the rules.
 
 make approve SPEC=NNN and make drop SPEC=NNN BECAUSE='...' set a draft's status on main,
-commit and push. Only for the owner. Spec 015 has the rules."""
+commit and push. Only for the owner. Spec 015 has the rules.
+approve also merges the draft's docs/ branch and asks about its open questions. Spec 022."""
 
-import glob, os, re, shutil, signal, subprocess, sys, tempfile
+import contextlib, glob, os, re, shutil, signal, subprocess, sys, tempfile
 
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(H, 'tools'))
-from speccheck import _open_questions, frontmatter
+from speccheck import HEADINGS, _open_questions, frontmatter
 
 # Ignored files that can be made again. Git deletes every ignored file with a worktree.
 _REMAKEABLE = {'__pycache__', '.DS_Store', '.gradle', '.ruff_cache', 'build', 'runtime'}
@@ -22,25 +23,40 @@ class _Refusal(Exception):
     pass
 
 
-def _say(line):
-    # Flushed, so that our lines stay in order with what make prints.
-    print(line, flush=True)
+def _visible(text):
+    """The text with what a terminal would act on, or not show, written as its escape.
 
-
-def _git(root, *args):
-    return subprocess.run(
-        ['git', '-C', root, *args],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        encoding='utf-8',
-        errors='replace',
-        # While Ctrl-C is ignored, git also gets its own group: it would stop for it anyway.
-        start_new_session=signal.getsignal(signal.SIGINT) == signal.SIG_IGN,
+    A draft could otherwise erase, hide or reorder what the owner says yes to."""
+    return ''.join(
+        c if c.isprintable() or c in '\n\t' else c.encode('unicode_escape').decode('ascii')
+        for c in text
     )
 
 
-def _out(root, *args):
-    r = _git(root, *args)
+def _say(line):
+    # Flushed, so that our lines stay in order with what make prints.
+    print(_visible(line), flush=True)
+
+
+def _git(root, *args, exact=False):
+    """Run git. With exact, a carriage return in its output does not turn into a new line."""
+    r = subprocess.run(
+        ['git', '-C', root, *args],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        # While Ctrl-C is ignored, git also gets its own group: it would stop for it anyway.
+        start_new_session=signal.getsignal(signal.SIGINT) == signal.SIG_IGN,
+    )
+    r.stdout, r.stderr = (b.decode('utf-8', 'replace') for b in (r.stdout, r.stderr))
+    if not exact:
+        r.stdout, r.stderr = (
+            t.replace('\r\n', '\n').replace('\r', '\n') for t in (r.stdout, r.stderr)
+        )
+    return r
+
+
+def _out(root, *args, exact=False):
+    r = _git(root, *args, exact=exact)
     if r.returncode:
         raise _Refusal(f'git {args[0]} failed: {r.stderr.strip()}')
     return r.stdout
@@ -318,6 +334,16 @@ def _check_folders(root, rel):
     for folder in dict.fromkeys(f for f in (root, tree) if f):
         if _out(folder, 'status', '--porcelain', '--untracked-files=all', '--', rel):
             raise _Refusal(f'{rel} has uncommitted changes in {folder}')
+    _check_state(root, tree)
+
+    here, there = _tip(root, 'main'), _on_github(root)
+    if here != there:
+        raise _not_level(root, here, there)
+    return tree
+
+
+def _check_state(root, tree):
+    """Refuse when something is half done on main."""
     if tree:
         if _git(tree, 'rev-parse', '-q', '--verify', 'MERGE_HEAD').returncode == 0:
             raise _Refusal(f'a merge is under way in {tree}. Finish or abort it')
@@ -326,20 +352,27 @@ def _check_folders(root, rel):
     if _under_way(root, 'main'):
         raise _Refusal('a rebase or bisect of main is under way. Finish or abort it')
 
-    here, there = _tip(root, 'main'), _remote_main(root)
+
+def _on_github(root):
+    """The commit of main on GitHub, which must answer and have one."""
+    there = _remote_main(root)
     if there is None:
         raise _Refusal('GitHub cannot be reached: git ls-remote origin failed')
     if not there:
         raise _Refusal('there is no main on GitHub')
-    if here != there:
-        if _git(root, 'merge-base', '--is-ancestor', there, here).returncode == 0:
-            raise _Refusal('the local main is ahead of GitHub. Run git push origin main')
-        raise _Refusal('the local main and main on GitHub differ. Run git pull on main')
-    return tree
+    return there
 
 
-def _commit(work, rel, base, status, because, message):
-    """Set the status in the temporary worktree, run the gate and commit. The new commit."""
+def _not_level(root, here, there):
+    if _git(root, 'merge-base', '--is-ancestor', there, here).returncode == 0:
+        return _Refusal('the local main is ahead of GitHub. Run git push origin main')
+    return _Refusal('the local main and main on GitHub differ. Run git pull on main')
+
+
+def _commit(work, rel, base, status, because, message, settle=False):
+    """Set the status in the temporary worktree, run the gate and commit. The new commit.
+
+    With settle, the open questions become None."""
     path = os.path.join(work, rel)
     text = _read(path).decode('utf-8')
     head = re.match(r'---\n.*?\n---\n', text, re.S)[0]
@@ -349,7 +382,14 @@ def _commit(work, rel, base, status, because, message):
     )
     if n != 1:
         raise _Refusal(f'cannot find the status line in {rel}')
-    after = (new + text[len(head) :]).encode('utf-8')
+    body = text[len(head) :]
+    if settle:
+        body = re.sub(
+            rf'(?ms)^(## {re.escape(HEADINGS[6])}[ \t]*\n).*?(?=^## |\Z)',
+            lambda m: m[1] + '\nNone\n' + ('\n' if m.end() < len(m.string) else ''),
+            body,
+        )
+    after = (new + body).encode('utf-8')
     with open(path, 'wb') as f:
         f.write(after)
     _say(f'{rel}: status is now {status}')
@@ -363,7 +403,7 @@ def _commit(work, rel, base, status, because, message):
         raise _Refusal(f'make verify changed {rel} or committed')
     r = _git(work, 'commit', '-q', '-m', message, '--', rel)
     if r.returncode:
-        sys.stderr.write(r.stdout + r.stderr)
+        sys.stderr.write(_visible(r.stdout + r.stderr))
         sys.stderr.flush()
         raise _Refusal('the commit failed')
     _say(f'Committed: {message}')
@@ -422,50 +462,298 @@ def _remove_temporary(root, tmp, work):
         signal.signal(signal.SIGINT, before)
 
 
-def _decide(root, verb, spec, because):
-    """approve and drop. because is None for approve."""
-    if not spec:
-        more = '' if because is None else " BECAUSE='...'"
-        raise _Refusal(f'say which spec: make {verb} SPEC=NNN{more}')
-    if because is not None:
-        because = ' '.join(because.split())
-        if not because:
-            raise _Refusal("say why: make drop SPEC=NNN BECAUSE='...'")
-        if '"' in because or '\\' in because:
-            raise _Refusal(
-                'the reason has a double quote or a backslash, '
-                'and the frontmatter has no escapes for them'
-            )
-    base = _tip(root, 'main')
-    if not base:
-        raise _Refusal('there is no local branch main')
-    files = _out(root, 'ls-tree', '--name-only', base, 'specs/').splitlines()
-    name = _match([f[6:-3] for f in files if re.fullmatch(r'specs/[0-9].*\.md', f)], spec)
-    nnn, rel = name.split('-')[0], f'specs/{name}.md'
-    d, body = _spec_at(root, base, name)
-    if d.get('status') != 'draft':
-        raise _Refusal(f'{rel} is {d.get("status")}, not draft')
-    _check_folders(root, rel)
-    if because is None:
-        if _open_questions(body):
-            raise _Refusal(f'{rel} has an open question. Settle it, commit and push first')
-        waiting = []
-        for other in d.get('depends_on', []):
-            there = f'specs/{other}.md' in files
-            status = _spec_at(root, base, other)[0].get('status') if there else 'missing'
-            if status != 'implemented':
-                waiting.append(f'{other} ({status})')
-        if waiting:
-            raise _Refusal(f'{name} is waiting for {", ".join(waiting)}')
-
-    status, message = ('approved', 'Approve') if because is None else ('dropped', 'Drop')
-    message = f'{message} spec {nnn}'
+@contextlib.contextmanager
+def _temporary(root, commit):
+    """A worktree of the commit, which is removed at the end."""
     tmp = tempfile.mkdtemp(prefix='magic-table-')
     work = os.path.join(tmp, 'main')
     handler = signal.getsignal(signal.SIGINT)
     try:
-        _out(root, 'worktree', 'add', '-q', '--detach', work, base)
-        new = _commit(work, rel, base, status, because, message)
+        _out(root, 'worktree', 'add', '-q', '--detach', work, commit)
+        yield work
+    finally:
+        _remove_temporary(root, tmp, work)
+        signal.signal(signal.SIGINT, handler)
+
+
+def _specs(root, commit):
+    """The names of the specs in a commit."""
+    files = _out(root, 'ls-tree', '--name-only', commit, 'specs/').splitlines()
+    return [f[6:-3] for f in files if re.fullmatch(r'specs/[0-9].*\.md', f)]
+
+
+def _fetch(root, here):
+    """Fetch main and the docs/ branches. GitHub's main, which has all of the local one."""
+    _on_github(root)
+    r = _git(
+        root,
+        'fetch',
+        '-q',
+        '--prune',
+        '--no-tags',
+        '--no-recurse-submodules',
+        'origin',
+        '+refs/heads/main:refs/remotes/origin/main',
+        '+refs/heads/docs/*:refs/remotes/origin/docs/*',
+    )
+    if r.returncode:
+        raise _Refusal(f'git fetch failed: {r.stderr.strip()}')
+    there = _out(root, 'rev-parse', 'refs/remotes/origin/main').strip()
+    if _git(root, 'merge-base', '--is-ancestor', here, there).returncode:
+        raise _not_level(root, here, there)
+    return there
+
+
+def _having(root, spec, under):
+    """The docs/ branches under a ref folder that have the spec, with its names on each."""
+    found = {}
+    for ref in _out(root, 'for-each-ref', '--format=%(refname)', under + 'docs/').splitlines():
+        names = [n for n in _specs(root, ref) if spec in (n, n.split('-')[0])]
+        if names:
+            found[ref[len(under) :]] = names
+    return found
+
+
+def _on_branch(root, spec):
+    """The one docs/ branch on GitHub that has the spec, and the spec's name there."""
+    found = _having(root, spec, 'refs/remotes/origin/')
+    if len(found) > 1:
+        raise _Refusal(f'more than one branch has {spec}: {", ".join(found)}')
+    if not found:
+        local = _having(root, spec, 'refs/heads/')
+        if local:
+            raise _Refusal(
+                f'no spec called {spec} on main or on GitHub. Only this computer has it, '
+                f'on {", ".join(local)}: push it'
+            )
+        raise _Refusal(
+            f'no spec called {spec} on main or on a docs/ branch on GitHub. '
+            'A branch that is only on this computer does not count: push it'
+        )
+    ((branch, names),) = found.items()
+    return branch, _match(names, spec)
+
+
+def _merge(work, there, branch, name):
+    """Merge a docs/ branch from GitHub in the temporary worktree. The files that it changes."""
+    rel = f'specs/{name}.md'
+    r = _git(
+        work, 'merge', '-q', '--no-ff', '--commit', '-m', f'Merge {branch}', f'origin/{branch}'
+    )
+    if r.returncode:
+        unmerged = _out(work, 'diff', '--name-only', '-z', '--diff-filter=U', exact=True)
+        clash = [f for f in unmerged.split('\0') if f]
+        if clash:
+            raise _Refusal(
+                f'merging {branch} has a conflict in {", ".join(clash)}. '
+                'Merge main into that branch and push it'
+            )
+        raise _Refusal(f'merging {branch} failed: {(r.stderr + r.stdout).strip()}')
+    diff = _out(work, 'diff', '--name-only', '-z', '--no-renames', there, 'HEAD', exact=True)
+    changed = [f for f in diff.split('\0') if f]
+    old, new = _specs(work, there), _specs(work, 'HEAD')
+    if name not in new:
+        raise _Refusal(f'merging {branch} does not bring {rel}')
+
+    numbers = {}
+    for n in new:
+        numbers.setdefault(n.split('-')[0], []).append(n)
+    for twins in numbers.values():
+        if len(twins) > 1 and not set(twins) <= set(old):
+            raise _Refusal(f'two specs would have the same number: {", ".join(sorted(twins))}')
+
+    for f in changed:
+        m = re.fullmatch(r'specs/([0-9][^/]*)\.md', f)
+        if not m or f == rel:
+            continue
+        other = m[1]
+        was = _spec_at(work, there, other)[0].get('status') if other in old else None
+        now = _spec_at(work, 'HEAD', other)[0].get('status') if other in new else 'gone'
+        if was is None and now not in ('draft', 'gone'):
+            raise _Refusal(f'{branch} adds {other} as {now}. Only drafts may come along')
+        if was is not None and was != now:
+            raise _Refusal(f'{branch} changes {other} from {was} to {now}')
+    return changed
+
+
+def _waits_for(work, commit, name, d):
+    """The dependencies that are approved and not built. Refuses when one is neither."""
+    names = _specs(work, commit)
+    waits, stops = [], []
+    for other in d.get('depends_on', []):
+        status = _spec_at(work, commit, other)[0].get('status') if other in names else 'missing'
+        if status == 'approved':
+            waits.append(f'{other} ({status})')
+        elif status != 'implemented':
+            stops.append(f'{other} ({status})')
+    if stops:
+        raise _Refusal(f'{name} cannot wait for {", ".join(stops)}')
+    return waits
+
+
+def _questions(rel, body):
+    """The open questions, each with its suggestion. None of them when the section says None."""
+    if not _open_questions(body):
+        return []
+    parts = re.split(r'(?m)^## (.*?)\s*$', body)
+    section = dict(zip(parts[1::2], parts[2::2])).get(HEADINGS[6], '').strip('\n')
+    before, *items = re.split(r'(?m)^(?=\d+\. )', section)
+    if before.strip() or not items:
+        raise _Refusal(f'{rel} has text before the first open question, or no numbered question')
+    for q in items:
+        rest = re.split(r'Suggestion[*_]*:', q, maxsplit=1)
+        if len(rest) < 2 or not rest[1].strip(' \t\n*_'):
+            raise _Refusal(f'{rel}: open question {q.split(".")[0]} has no suggestion')
+    return [q.rstrip(' \t\n') for q in items]
+
+
+def _ask(rel, questions):
+    _say(f'Open questions in {rel}:')
+    for q in questions:
+        _say(q)
+    try:
+        answer = input('Approve with these suggestions? [y/N] ')
+    except (EOFError, UnicodeError):
+        _say('')
+        answer = ''
+    except KeyboardInterrupt:
+        _say('')
+        raise
+    if answer.lower() not in ('y', 'yes'):
+        raise _Refusal('you said no. Nothing was changed')
+
+
+def _on_disk(tree, path):
+    """What writing path in the folder would run into, by the name it has there, or None.
+
+    That name can differ in case, on a disk that ignores case. A link or a file where path needs
+    a folder counts too, also a link to a folder or to nothing."""
+    found, folder = [], tree
+    for part in path.split('/'):
+        at = os.path.join(folder, part)
+        if not os.path.lexists(at):
+            return None
+        names = os.listdir(folder)
+        if part not in names:
+            same = os.lstat(at)
+            part = next(n for n in names if os.path.samestat(same, os.lstat(f'{folder}/{n}')))
+        found.append(part)
+        folder = os.path.join(folder, part)
+        if os.path.islink(folder) or not os.path.isdir(folder):
+            break
+    return '/'.join(found)
+
+
+def _check_files(root, rel, here, new):
+    """Refuse when a folder is in the way of moving main to new. The folder on main, or None."""
+    tree = _folder_on_main(root)
+    _check_state(root, tree)
+    if tree:
+        # Step 8 comes after the push, so whatever would stop it has to be found now.
+        diff = _out(root, 'diff', '--name-only', '-z', '--no-renames', here, new, exact=True)
+        paths = {rel, *(f for f in diff.split('\0') if f)}
+        # git status judges what is there: it says nothing about a file that git can handle.
+        paths.update([real for p in paths if (real := _on_disk(tree, p))])
+        found = _out(
+            tree,
+            'status',
+            '--porcelain',
+            '-z',
+            '--no-renames',
+            '--untracked-files=all',
+            '--ignored=matching',
+            '--',
+            *(f':(literal){p}' for p in sorted(paths)),
+            exact=True,
+        )
+        bad = [e[3:] for e in found.split('\0') if e]
+        if bad:
+            raise _Refusal(f'uncommitted changes in {tree} are in the way: {", ".join(bad)}')
+    if _out(root, 'status', '--porcelain', '--untracked-files=all', '--', rel):
+        raise _Refusal(f'{rel} has uncommitted changes in {root}')
+    return tree
+
+
+def _approve(root, spec):
+    if not spec:
+        raise _Refusal('say which spec: make approve SPEC=NNN')
+    here = _tip(root, 'main')
+    if not here:
+        raise _Refusal('there is no local branch main')
+    there = _fetch(root, here)
+    _check_state(root, _folder_on_main(root))
+    names, branch = _specs(root, there), None
+    if any(spec in (n, n.split('-')[0]) for n in names):
+        name = _match(names, spec)
+    else:
+        branch, name = _on_branch(root, spec)
+    nnn, rel = name.split('-')[0], f'specs/{name}.md'
+
+    with _temporary(root, there) as work:
+        changed = _merge(work, there, branch, name) if branch else []
+        merged = _out(work, 'rev-parse', 'HEAD').strip()
+        # From the file, which has the text as it is. What git prints loses carriage returns.
+        try:
+            d, body = frontmatter(_read(os.path.join(work, rel)).decode('utf-8'))
+        except ValueError as e:
+            raise _Refusal(f'{rel}: {e}')
+        if d.get('status') != 'draft':
+            raise _Refusal(f'{rel} is {d.get("status")}, not draft')
+        waits = _waits_for(work, merged, name, d)
+        questions = _questions(rel, body)
+        if questions and not (sys.stdin and sys.stdin.isatty() and sys.stdout.isatty()):
+            raise _Refusal(f'{rel} has open questions. Run it in a terminal, to answer them')
+        _check_files(root, rel, here, merged)
+        # Said only now, so that a refusal up to here is one line.
+        if branch:
+            _say(f'Merged {branch} from GitHub. It changes:')
+            for f in changed:
+                _say(f'  {f}')
+        if questions:
+            _ask(rel, questions)
+
+        message = f'Approve spec {nnn}'
+        new = _commit(work, rel, merged, 'approved', None, message, settle=bool(questions))
+        # make verify took a while. What was checked must still hold.
+        tree = _check_files(root, rel, here, new)
+        if _on_github(root) != there:
+            raise _Refusal(
+                'main on GitHub moved while this ran. Run it again: it does its own git pull'
+            )
+        if _tip(root, 'main') != here:
+            raise _Refusal('main moved while this ran. Run it again')
+        _push(root, new)
+        _say(f'Pushed "{message}" to main on GitHub ({new[:7]}).')
+        _move_main(root, tree, new, here)
+    if waits:
+        _say(f'{name} is approved and waits for {", ".join(waits)}')
+    return 0
+
+
+def _drop(root, spec, because):
+    if not spec:
+        raise _Refusal("say which spec: make drop SPEC=NNN BECAUSE='...'")
+    because = ' '.join(because.split())
+    if not because:
+        raise _Refusal("say why: make drop SPEC=NNN BECAUSE='...'")
+    if '"' in because or '\\' in because:
+        raise _Refusal(
+            'the reason has a double quote or a backslash, '
+            'and the frontmatter has no escapes for them'
+        )
+    base = _tip(root, 'main')
+    if not base:
+        raise _Refusal('there is no local branch main')
+    name = _match(_specs(root, base), spec)
+    nnn, rel = name.split('-')[0], f'specs/{name}.md'
+    d = _spec_at(root, base, name)[0]
+    if d.get('status') != 'draft':
+        raise _Refusal(f'{rel} is {d.get("status")}, not draft')
+    _check_folders(root, rel)
+
+    message = f'Drop spec {nnn}'
+    with _temporary(root, base) as work:
+        new = _commit(work, rel, base, 'dropped', because, message)
         # make verify took a while. Level with GitHub must still mean level with what we tested.
         tree = _check_folders(root, rel)
         if _tip(root, 'main') != base:
@@ -473,31 +761,29 @@ def _decide(root, verb, spec, because):
         _push(root, new)
         _say(f'Pushed "{message}" to main on GitHub ({new[:7]}).')
         _move_main(root, tree, new, base)
-    finally:
-        _remove_temporary(root, tmp, work)
-        signal.signal(signal.SIGINT, handler)
     return 0
 
 
-def _run(verb, root, spec, because=None):
+def _run(verb, step, *args):
     try:
-        return _decide(root, verb, spec, because)
+        return step(*args)
     except (_Refusal, OSError) as e:
         why = str(e)
     except KeyboardInterrupt:
         why = 'stopped. Nothing was changed'
-    _say(f'{verb}: ' + ' '.join(why.split()))
+    # Escaped before the split, which would take a carriage return for a space.
+    _say(f'{verb}: ' + ' '.join(_visible(why).split()))
     return 1
 
 
 def approve(root: str, spec: str) -> int:
     """Set a draft to approved on main, commit and push. Only for the owner. The exit code."""
-    return _run('approve', root, spec)
+    return _run('approve', _approve, root, spec)
 
 
 def drop(root: str, spec: str, because: str) -> int:
     """Set a draft to dropped on main with the reason, commit and push. Only for the owner. The exit code."""
-    return _run('drop', root, spec, because)
+    return _run('drop', _drop, root, spec, because)
 
 
 def finish(root: str, spec: str) -> int:
