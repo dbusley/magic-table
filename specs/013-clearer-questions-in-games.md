@@ -2,7 +2,7 @@
 id: "013-clearer-questions-in-games"
 title: "Use the clearer questions in games"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "008-saved-prompts"
   - "012-clearer-questions"
