@@ -128,6 +128,22 @@ class Commands(unittest.TestCase):
                 ' --ben ai --url http://127.0.0.1:1234 --compare --games 100 --save --no-view'
             ).split(),
         )
+        other = measure.parse('format-test samples=1 format=today row=ended below=60')
+        self.assertEqual(
+            measure.command(other, '/y/answers.jsonl'),
+            [sys.executable]
+            + 'tools/formats.py --model google/gemma-3-4b --url http://127.0.0.1:1234'.split()
+            + ['--samples', '1', '--out', '/y/answers.jsonl'],
+        )
+        other = measure.parse('benchmark ada=azorius ben=dimir games=2 hours=1 help-above=10')
+        self.assertEqual(
+            measure.command(other, 'unused'),
+            [sys.executable]
+            + (
+                'play.py decks/azorius.txt decks/dimir.txt --ada local:google/gemma-3-4b'
+                ' --ben ai --url http://127.0.0.1:1234 --compare --games 2 --save --no-view'
+            ).split(),
+        )
 
 
 def stand_in_java(folder, name, says='openjdk version "21.0.2" 2024-01-16', code=0):
@@ -387,6 +403,10 @@ class Benchmark(Files):
         )
         table = self.judge(bench_line(help=46), rec(arm(False, 0, 0, draw=2)))[1]
         self.assertIn('| Plain | 0-0 | - | 0% to 100% | 2 | 0 |', table)
+        # void games are in neither the win rate nor the range
+        got, table = self.judge(bench_line(help=46), rec(helped=arm(True, 54, 36, void=10)))
+        self.assertEqual(got, 'pass')
+        self.assertIn('| With help | 54-36 | 60% | 50% to 70% | 0 | 10 |', table)
         # the range is judged before rounding: 56 wins are 46.2% and up, shown as 46%
         got, table = self.judge(bench_line(help=46), rec(helped=arm(True, 56, 44)))
         self.assertEqual(got, 'pass')
@@ -560,6 +580,7 @@ sys.exit(int(os.environ.get('CODE', '0')))
 FORMATS = '''import json, os, sys
 out = sys.argv[sys.argv.index('--out') + 1]
 open(os.environ['MARK'], 'a').write(out + chr(10))
+open(os.environ['URL_MARK'], 'a').write(sys.argv[sys.argv.index('--url') + 1] + chr(10))
 open(out, 'x').write(json.dumps(dict(case='a', format='all', picks=[1], own_side=False)) + chr(10))
 sys.exit(int(os.environ.get('CODE', '0')))
 '''
@@ -567,7 +588,7 @@ SPEC = f'''---
 id: "900-job"
 jobs:
   - "{FORMAT_LINE}"
-  - "benchmark ada=red ben=auras games=2 hours=1 help-above=10"
+  - "benchmark ada=no_such_ada ben=no_such_ben games=2 hours=1 help-above=10"
 ---
 
 # A spec
@@ -575,17 +596,27 @@ jobs:
 
 
 class ByHand(unittest.TestCase):
+    """Nothing here can start a game or reach a model, also if the stand-in folder is lost: the
+    server is a dead port, so tools/formats.py stops at it, and the decks of the spec do not exist,
+    so play.py stops before it starts anything."""
+
     def setUp(self):
         self.base = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.base)
         self.repo = os.path.join(self.base, 'repo')
         self.mark = os.path.join(self.base, 'mark')
+        self.url_mark = os.path.join(self.base, 'url_mark')
+        with socket.socket() as s:
+            s.bind(('127.0.0.1', 0))
+            self.url = f'http://127.0.0.1:{s.getsockname()[1]}'  # closed again, so dead
         for p in (
+            mock.patch.object(measure, 'SERVER', self.url),
             mock.patch.object(measure, 'H', self.repo),
             mock.patch.object(tempfile, 'tempdir', self.base),
             mock.patch.dict(
                 os.environ,
                 MARK=self.mark,
+                URL_MARK=self.url_mark,
                 GIT_CONFIG_GLOBAL=os.devnull,
                 GIT_CONFIG_NOSYSTEM='1',
                 GIT_CEILING_DIRECTORIES=self.base,
@@ -695,8 +726,9 @@ class ByHand(unittest.TestCase):
             self.started(),
             [
                 self.repo,
-                'play.py decks/red.txt decks/auras.txt --ada local:google/gemma-3-4b --ben ai'
-                ' --url http://127.0.0.1:1234 --compare --games 2 --save --no-view',
+                'play.py decks/no_such_ada.txt decks/no_such_ben.txt'
+                ' --ada local:google/gemma-3-4b --ben ai'
+                f' --url {self.url} --compare --games 2 --save --no-view',
             ],
         )
         self.assertTrue(out.startswith(HEAD + '| Plain | 60-40 |'), out)
@@ -719,6 +751,8 @@ class ByHand(unittest.TestCase):
         self.assertTrue(rest.startswith(TABLE + '| all | 1 | 0 of 1 |'), out)
         self.run_main('900', 'format-test')  # a new folder each time
         self.assertEqual(len(set(self.started())), 2)
+        with open(self.url_mark) as f:
+            self.assertEqual(f.read().splitlines(), [self.url] * 2)
 
     def test_errors_after_the_run(self):
         for env, kind, why in (
