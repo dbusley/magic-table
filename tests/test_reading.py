@@ -95,6 +95,10 @@ class Cards(unittest.TestCase):
             ('{G}', 'Sorcery', 'Put a card into your hand.', (1, 2, 3)),
             ('{B}', 'Instant', 'Destroy target creature.', (1, 2, 2)),
             ('{X}', 'Sorcery', 'Gain X life.', (1, 2, 2)),
+            ('{B}', 'Instant', 'Put a +1/+1 counter on target creature.', (1, 2, 2)),
+            ('{2}{U}', 'Instant', 'Put eight loyalty counters on a token.', (1, 2, 2)),
+            ('{B}', 'Sorcery', 'Target player sacrifices two creatures.', (1, 2, 2)),
+            ('{B}', 'Sorcery', 'Target opponent reveals their hand.', (1, 2, 2)),
             ('{1}', 'Artifact', 'Draw a card. Counter target spell. All creatures.', (1, 1, 1)),
             ('{W}', 'Enchantment', 'Exile target permanent.', (1, 1, 1)),
         ]
