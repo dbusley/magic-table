@@ -2,7 +2,7 @@
 id: "021-job-queue"
 title: "A queue that runs the measurements unattended"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "010-pull-request-checks"
   - "020-measuring-jobs"
