@@ -79,11 +79,14 @@ const lose=async()=>{answer='down';await poll();await poll()};
     answer='down';$('#pick').onchange({target:{value:'live'}});eq([words(),see()[3]],['','true'],'at once');
     await sleep();await poll();eq(words(),'Cannot reach the server. Trying to reconnect.','nothing received');
     await pick('live');answer=NONE;await poll();eq(see(),['',false,true,'false'],'no position, so no words');
-    // a server that was never lost is not "back"
-    answer=game('e',2);await pick('live');answer=NONE;await poll();eq(see(),['',false,true,'true'],'never lost');
+    await poll();eq(see()[3],'false','still idle');
+    // a restart too quick to be noticed: a live position, then a server with no game
+    for(const failed of [0,1]){answer=game('e'+failed,2);await pick('live');
+        if(failed){answer='down';await poll()}
+        answer=NONE;await poll();eq(see(),['Not live: the server',false,true,'false'],'quick restart '+failed)}
     // a replay, then "Current game" or Start with no game yet
     const replay=game('r',3,{live:false,over:undefined});
-    answer=replay;await pick('r');answer=NONE;await pick('live');eq(words(),'','current game after a replay');
+    answer=replay;await pick('r');answer=NONE;await pick('live');eq(see(),['',false,true,'true'],'current game after a replay');
     answer=replay;await pick('r');answer=NONE;await $('#go').onclick();await poll();
     eq([want,words()],['live',''],'start after a replay');
     // the server is then lost before the first game: the replay on screen was never live
@@ -779,6 +782,10 @@ class Source(unittest.TestCase):
         tag = re.search(r'<\w+ id="notice"[^>]*>', header)[0]
         self.assertIn('role="status"', tag)
         self.assertRegex(tag, r'\shidden[\s>]')
+        # draw() keeps the notice and Live right, also when it returns early
+        draw = re.search(r'(?s)\nfunction draw\(\)\{.*?\nfunction go\(', HTML)[0]
+        self.assertLess(draw.index('status();'), draw.index('if(!f)return'))
+        self.assertRegex(rule('#table.lost'), r'opacity:0?\.\d')
         # below the title: the strip takes a whole line of the header
         self.assertIn('flex:0 0 100%', rule('#notice'))
         self.assertIn('flex-wrap:wrap', rule('header.told'))

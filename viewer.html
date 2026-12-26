@@ -182,8 +182,8 @@ try{const q=await fetch(`/game?id=${encodeURIComponent(wanted)}&from=${G.frames.
 catch(e){if(++fails>1){lost=true;status()}return}
 if(wanted!=want)return;fails=0;
 if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};ids=new Set();over='';return true}
-// idle means the server came back with no game. One that was never lost is not back
-const none=!r.id&&(idle||lost),changed=lost||idle!=none;lost=false;idle=none;
+// idle: a server with no game, after a loss or after a live position. A server never forgets its game, so that is a new one
+const none=!r.id&&!!(idle||lost||since),changed=lost||idle!=none;lost=false;idle=none;
 // a replay's frames are no position of a live game, so they leave no time behind
 if(r.id){since=r.live||wanted=='live'?new Date().toLocaleTimeString():'';if(r.over!=null)over=r.over;
 const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe});$('#title').textContent=G.label||'Magic table';$('#rec').textContent=G.record||'';if(live&&playing)at=G.frames.length-1;if(more||changed)draw()}
