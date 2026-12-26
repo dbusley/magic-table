@@ -5,7 +5,7 @@ Specs say what the code must do. If a spec and the code disagree, one of them ha
 ## The loop
 
 1. **Write** a spec from `TEMPLATE.md` with `status: draft`. In Claude Code: `/new-spec`.
-2. **Approve or drop.** The owner reads the draft once it is on `main`. To approve it, the owner settles every open question, commits and pushes that, and runs `make approve SPEC=NNN`. For a spec that will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
+2. **Approve or drop.** The owner reads the draft and runs `make approve SPEC=NNN`. It takes the spec from `main`, or merges the `docs/` branch on GitHub that has it. If there are open questions, it asks once whether to accept their suggestions. To decide one differently, the owner has the draft changed first. For a spec that is on `main` and will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
 3. **Build** it on a branch `spec/ID`, following `AGENT_PROTOCOL.md`. In Claude Code: `/build-spec ID`.
 4. **Open a pull request**, when the owner asks for one. GitHub runs `make verify` on Python 3.9 and 3.13, with Java 21. Any manual checks are done.
 5. **Review.** `/review-spec ID` compares the branch with the spec and reports. It fixes nothing.
@@ -22,7 +22,7 @@ If the work stalls, the agent leaves a note in `specs/blocked/` and stops. Keep 
 | `title` | For people. |
 | `version` | Starts at 1. Goes up when Interfaces, Behavior or Acceptance criteria change. |
 | `status` | `draft`, `approved`, `implemented`, `superseded` or `dropped` |
-| `depends_on` | Specs that must be `implemented` before this one is approved |
+| `depends_on` | Specs that must be `approved` or `implemented` before this one is approved, and `implemented` before it is built |
 | `produces` | Files this spec creates |
 | `touches` | Existing files it may change |
 | `superseded_by` | Only when superseded. Superseded and dropped specs are never deleted. |
@@ -45,7 +45,7 @@ Use `Check: manual: what to do and what to see` when a test is not possible. Whi
 
 ## What `make spec` checks
 
-Frontmatter is complete and valid. Names match. Dependencies exist, have no loops, and are implemented before approval. Approved specs have no open questions. A dropped spec has `dropped_because`, and no other spec does. Every criterion has a check. Implemented specs have their files and their tests.
+Frontmatter is complete and valid. Names match. Dependencies exist and have no loops. Those of an approved spec are approved or implemented. Those of an implemented spec are implemented or superseded. Approved specs have no open questions. A dropped spec has `dropped_because`, and no other spec does. Every criterion has a check. Implemented specs have their files and their tests.
 
 ## Specs
 
@@ -85,6 +85,79 @@ No game was void or drawn, and no move had to be made for the model. About 5% of
 
 `--save` needs a model in a seat, so the yardstick has no file in `benchmarks/`. It was counted from the summaries in `games/`, which are not committed.
 
+**The clearer questions of spec 013.** Same matchup, 100 rounds, 1 vote. Before is commit cc2ec8e, after is ea8d519. Specs 013 and 014 came in between, and 014 does not affect this deck.
+
+| | Before | After | Win rate after | 95% range after | Unusable replies after | A clear gain from |
+| --- | --- | --- | --- | --- | --- | --- |
+| Plain | 8-92 | 13-87 | 13% | 8% to 21% | 241 of 3,592 calls | about 18 wins |
+| With help | 42-58 | 41-59 | 41% | 32% to 51% | 165 of 2,591 calls | about 56 wins |
+
+**Neither is a clear gain.** Plain won 5 games more, which can be chance. With help it won 1 game fewer. Little was expected there, because help already takes the model's own side off the menu for damage. No game was void or drawn. In the plain games 4 moves had to be made for the model, and none with help.
+
+**One attacker or several, spec 028.** Gemma 3 4B, 83 saved decisions, 5 samples, 2,100 answers, one run at commit a9aea29 on 2026-12-26 UTC. No game was played. The numbers are cases, and a case counts when more than half of its answers do.
+
+| | | today | `reply` | `attack` | `both` | Mark |
+| --- | --- | --- | --- | --- | --- | --- |
+| P1, sent two or more when that is free | plain | 0 of 20 | 8 | 0 | **13** | at least 10 |
+| | with help | 0 of 20 | **10** | 8 | **17** | at least 10 |
+| P2, sent everything when one should stay | plain | 0 of 17 | 10 | **0** | 12 | at most 4 |
+| | with help | 0 of 17 | 9 | **3** | 14 | at most 4 |
+| P3, several numbers when one is asked for | plain | 0 of 16 | 5 | **0** | 5 | at most 1 |
+| | with help | 0 of 16 | 4 | **0** | 4 | at most 1 |
+| P4, first reply not usable, blocks and exact numbers | plain | 5 of 18 | 7 | **5** | 7 | at most 6 |
+| | with help | 5 of 18 | **6** | **5** | **6** | at most 6 |
+| P5, unusable replies | plain | 10.5% | 24.3% | **10.5%** | 26.3% | at most 13.5% |
+| | with help | 10.5% | 23.2% | **10.5%** | 27.7% | at most 13.5% |
+
+Bold numbers pass. **No format passes, so nothing goes into games.** `attack` comes closest: it breaks nothing, but with help it reaches 8 cases where 10 are needed, and in plain it changes nothing.
+
+**What it says about the cause.** The wording does change how many attackers are sent. The new example alone passes P1 only with help, and both changes together pass it in both modes. But the pilot does not judge better: it also attacks with everything when it should not, and gives several numbers where one is asked for. P2 counts an answer that stays unusable as "everything", as the spec says: with `both` that is 11 of 52 such answers in plain and 21 of 72 with help.
+
+**What the reasons say.** Twenty answers in `both` were read, each the first of its kind in the first cases of the sample that have one. In all 10 with a single attacker where several were free, the pilot compares its creatures and names one as the best. None says that nothing can block them. One mentions that the other creature can block, but none says that it should stay home for that. In the 10 where it sent everything and should not, 5 reasons single out one creature, and all go anyway. None speaks of keeping a blocker, also not in the 2 whose prompt said "you need to keep blockers or win now".
+
+**Advice on sacrificing and on planeswalkers, spec 018.** Gemma 3 4B with help, 50 saved decisions, 5 samples, 800 answers, one run at commit 857976d on 2026-12-26 UTC. No game was played. The numbers are cases, and a case counts when more than half of its answers do.
+
+| | today | `save` | `walker` | `both` | Mark |
+| --- | --- | --- | --- | --- | --- |
+| M1, used Fanatical Firebrand for nothing | 10 of 12 | 12 of 12 | | 12 of 12 | at most half of today |
+| M2, used it when it kills something | 7 of 10 | **8 of 10** | | **10 of 10** | at most 2 fewer than today |
+| M3, let the planeswalker live | 10 of 10 | | 10 of 10 | 10 of 10 | at least 4 fewer than today |
+| M4, attacked a planeswalker that cannot die | 0 of 10 | | **1 of 10** | **1 of 10** | at most 1 more than today |
+| M5, unusable replies | 3.5% | **1.4%** | **1.2%** | **2.0%** | at most 3 points more than today |
+
+Bold numbers pass. M5 is judged against today on the same cases, which is 6.0% for `save` and 3.6% for `walker`. **No format passes, so neither text goes into games.**
+
+**The sacrifice text did the opposite of what it says.** Used for nothing went from 43 of 60 answers to 60 of 60 with `save`. The ability was used more in every kind of case. Of 10 reasons read in `both`, none speaks of saving the creature. One repeats that it can be sacrificed in response to removal. Four name something the damage cannot do, such as destroying a Soul-Guide Lantern.
+
+**The planeswalker text reached the plan and not the choice.** Of 10 reasons read in `both`, most call The Theorist, Jace Beleren a threat or name Nova Hellkite as what can kill him, as the new text does. But no answer in any format attacked him in these cases. In `both`, 46 of 50 answers attacked only the player, and in 44 of those the plan says that the attack goes at him. Without the text, 29 of 50 plans name him too. So here the pilot may not see that the target is part of the line it picks. That is a guess, and this run did not test it.
+
+**What kind of deck the opponent has, spec 019.** `reading.py` on 772 saved games, all from Ada's seat, one run at commit c65aed2 on 2026-12-26. No model was asked and no game was played. Bold numbers miss their mark.
+
+| | Mark | `red` | `control_lantern` | `dimir` |
+| --- | --- | --- | --- | --- |
+| Saved games | | 180 | 521 | 70 |
+| **`read`, full library** | | | | |
+| Sure and wrong | at most 5% | 0% | 0% | 0% |
+| Any wrong answer | at most 20% | 0% | 3.5% | 0% |
+| Changes from one kind to another | at most 10% | 0% | 3.3% | 0% |
+| First right by turn 4 | at least 70% | 97.0% | 98.1% | 87.1% |
+| **`read`, deck left out** | | | | |
+| Sure and wrong | at most 5% | 0% | 0.4% | 0% |
+| Any wrong answer | at most 20% | 2.2% | **81.0%** | **68.6%** |
+| Changes from one kind to another | at most 10% | 1.1% | **67.6%** | **22.9%** |
+| **`by_cards`** | | | | |
+| Sure and wrong | at most 5% | 0% | 0% | 0% |
+| Any wrong answer | at most 20% | 2.2% | 2.1% | **41.4%** |
+| Changes from one kind to another | at most 10% | 1.1% | 1.0% | 2.9% |
+| First right by turn 6 | at least 60% | 92.9% | 70.4% | **37.3%** |
+| **Dealt hands**, `read`, deck left out, sure and wrong | at most 5% | 0% | 0% | **11.5%** |
+
+The other six decks pass the mark for dealt hands. Those are not games. `auras` has one saved game, so it has no marks for saved games.
+
+**7 of 40 marks are missed, and only `red` passes all of its own. The second half of backlog item 23 stays blocked.** With the full library `read` passes every mark. So it works when the opponent's deck is one it knows. When it does not know the deck, it often takes `control_lantern` for midrange and `dimir` for control. They share about half their cards, and the library takes the one it knows for the one it does not. The cards themselves find `red` and `control_lantern`, and seldom `dimir`.
+
+**The two sure and wrong games** are `20261224-212409-3-60671`, turn 5, and `20261224-233810-52-52818`, turn 6. In both, the opponent was `control_lantern` with that deck left out. The library then holds no copy of it, but it still holds `dimir`, which shares 32 of its 60 cards. The lands it has in common with `dimir` (Watery Grave, Gloomlake Verge, Shipwreck Marsh, Restless Reef) made the library say midrange from turn 2, and 0.98 or more from turn 3. The limit of 0.85 for one way alone held that back for some turns. Then Seasoned Cryomancer and Sphinx of False Conclusions, creatures that cost 3 and 4 or more, made the cards say midrange too, and the answer became sure.
+
 ## Backlog
 
 Not specs yet. In the order that seems most useful.
@@ -104,20 +177,25 @@ Not specs yet. In the order that seems most useful.
 13. **Say your move.** A person can type or dictate "tap Watery Grave and Island to cast Countersculpt targeting Burst Lightning". It is matched only against legal choices, confirms when unsure, and recognises speech on this computer only. Needs item 8, the browser seat, first.
 14. **Brawl, then two-player Commander.** A commander in the deck file, starting life, the command zone and its extra cost in the prompt and the viewer, and commander damage. Check how much longer a 100-card singleton deck makes the prompt.
 15. **Four-player Commander.** Needs more than one opponent in the prompt, the help, the controller and the viewer. After item 14.
-16. **Move the Python side to Java and Spring Boot.** Planned in `docs/java-move.md`, with the decision in `docs/adr/0005-move-the-python-side-to-java.md`. The first step is spec 008. Item 3 is step B of that plan. Items 1, 8 and 12 are in step O, before the pilots move.
+16. **Move the Python side to Java and Spring Boot.** Planned in `docs/java-move.md`, with the decision in `docs/adr/0005-move-the-python-side-to-java.md`. The first step is spec 008. Item 3 is step B of that plan. Step C, finished games in the Java app, is drafted as spec 024. Items 1, 8 and 12 are in step O, before the pilots move.
 17. **Name the pick.** Superseded. The model was to answer with the move as well as its number. Spec 009 tried it on saved prompts, and it made things worse: damage at its own side went from 45 of 85 answers to 73 of 85. Spelling out the targets instead brought it down to 21 of 85, and to 15 of 84 with the opponent listed first. Specs 012 and 013 follow that up.
-18. **Blunder counts in each benchmark.** Damage at its own side, turns ended with a castable creature, and picks that don't match the reason.
+18. **Blunder counts in each benchmark.** Drafted as spec 025. Damage at its own side, turns ended with a castable creature, and Fanatical Firebrand sacrificed for nothing. Picks that don't match the reason are left out, because no rule can judge that.
 19. **Deck suggestions.** After a batch of games, report how often each card is drawn, cast and stuck in hand, and the win rate when it is drawn. Suggest swaps and test them against the same decks. List cards the pilot never plays separately, because that is about the pilot and not the card.
 20. **Play friends over a private network.** A setting lets the server answer other computers. It is off by default. Each seat gets its own secret link, and the server only ever sends that seat's view. No accounts and no public site. Plan it with the browser seat, item 8 and step O of `docs/java-move.md`. It changes the rule that servers listen on 127.0.0.1 only, so it needs a new ADR.
 21. **Deck builder in the browser.** First version: paste a deck in Arena's format, check it against the format's rules with Forge's card data, edit it, save it, start a game with it, and copy it back out in Arena's format. Later: card search, and a link to item 19 so its suggested swaps can be applied and tested. Step Q of `docs/java-move.md`, after starting a game from the browser.
 22. **Matchup grid.** Play aggro, midrange and control against each other from both seats, and report it as one table, so a change is judged across all of them and not on one matchup.
-23. **Read the opponent.** Compare the cards the opponent has shown with a library of known decks. Tell the pilot the likely type and how sure it is, with a short written plan for that type. It never uses the opponent's real list. It counts as help. Test it on saved games first: by which turn is it right?
+23. **Read the opponent.** The first half, saying what kind of deck it is, is drafted as spec 019. Compare the cards the opponent has shown with a library of known decks. Tell the pilot the likely type and how sure it is, with a short written plan for that type. It never uses the opponent's real list. It counts as help. Test it on saved games first: by which turn is it right?
 24. **Stop endless loops.** Drafted as spec 014. If the pilot gives the same answer to the same question several times in a row and the board has not changed, take that option off the menu. The loop can alternate between two questions, so "in a row" must count each question separately. Also give each game a time limit, after which it is void and the next game starts. Seen in `games/20261224-204918-4-60297`: Superior Spider-Man copied Superior Spider-Man 315 times.
-25. **Save sacrifice abilities.** The pilot uses Fanatical Firebrand almost as soon as it can. In the first 41 games of the run that started on the evening of 2026-12-24, it sacrificed 18 of the 19 it cast with help, and 22 of 22 without. Add one line of advice when a creature's ability costs the creature itself: it can be used at any time, also in response to removal, and is usually best saved until the creature would die, or until the damage wins the game or kills something. Advice only: the option stays on the menu. It counts as help. Test it on saved decisions first.
-26. **Check colors in the opening hand.** With help, code keeps any hand with two to five lands. It counts lands but not colors, so a red hand with two Soulstone Sanctuaries and no Mountain is kept. Keep a hand only if its lands can cast at least one of its cheap cards. This matters most for decks with two colors. It counts as help. Seen without help in `games/20261224-221411-22-49989`: the only land was a Soulstone Sanctuary, and the model kept the hand.
-27. **Say what a planeswalker is worth.** The pilot rarely attacks planeswalkers, and does it less with help than without. In the first 54 games of the run that started on the evening of 2026-12-24, with one of Ben's Jaces on the attack menu, 3 attacks out of 57 chances went at him with help, and 10 out of 37 without. The facts about attacking only count damage to the opponent's life total, which may push the model towards the face. When the opponent has a planeswalker, add a fact: its loyalty, what it does each turn, and which attackers could kill it this turn. A fact only, no rule: attacking the player can be right. It counts as help. Test it on saved decisions first.
+25. **Save sacrifice abilities.** Tested in spec 018: with the advice the pilot used the ability more, so it did not go into games. The pilot uses Fanatical Firebrand almost as soon as it can. In the first 41 games of the run that started on the evening of 2026-12-24, it sacrificed 18 of the 19 it cast with help, and 22 of 22 without. Add one line of advice when a creature's ability costs the creature itself: it can be used at any time, also in response to removal, and is usually best saved until the creature would die, or until the damage wins the game or kills something. Advice only: the option stays on the menu. It counts as help. Test it on saved decisions first. Spec 018 tests this together with item 27, whose text may send more burn at Jace. See there.
+26. **Check colors in the opening hand.** Drafted as spec 023. With help, code keeps any hand with two to five lands. It counts lands but not colors, so a red hand with two Soulstone Sanctuaries and no Mountain is kept. Keep a hand only if its lands can cast at least one of its cheap cards. This matters most for decks with two colors. It counts as help. Seen without help in `games/20261224-221411-22-49989`: the only land was a Soulstone Sanctuary, and the model kept the hand.
+27. **Say what a planeswalker is worth.** Tested in spec 018: the pilot planned to attack the planeswalker and still picked the player, so it did not go into games. The pilot rarely attacks planeswalkers, and does it less with help than without. In the first 54 games of the run that started on the evening of 2026-12-24, with one of Ben's Jaces on the attack menu, 3 attacks out of 57 chances went at him with help, and 10 out of 37 without. The facts about attacking only count damage to the opponent's life total, which may push the model towards the face. When the opponent has a planeswalker, add a fact: its loyalty, what it does each turn, and which attackers could kill it this turn. A fact only, no rule: attacking the player can be right. It counts as help. Test it on saved decisions first. The text of spec 018 may also send more burn at Jace: it is shown on the pilot's own turn, so also when it casts burn and picks a target. That is a guess, and 018 does not test it. In the 100 games with help of the evening of 2026-12-24, 17 of the 22 burn spells aimed at a planeswalker in lost games did not kill it. See item 32.
 28. **Dimir against control, 20 rounds.** Play `dimir` against `control_lantern` with help, to see the fixes of spec 014 in real games. Waits for that spec: about 1 game in 6 of this matchup runs into the endless Superior Spider-Man loop, so a run would hang. The fixes themselves are proved by tests.
 29. **Playing field layout and color.** Drafted as spec 017. In the viewer, each player's half scrolls by itself when its cards don't fit, after the cards first shrink a little. Life, hand and the phase bar stay in place. Each half's background is a dark, muted tint of its deck's colors: a gradient in WUBRG order if there are several, and grey for a colorless deck. Text and highlights must stay readable on all of them.
 30. **Menace when you attack.** Drafted as spec 027, together with three other mistakes in the sure attack: Fanatical Firebrand is counted twice, Hired Claw's attack trigger is not counted, and an attacker counts although the burn could use it up. `facts` ignores menace on the pilot's own attackers. With Boggart Brute 3/2 against a single Grizzly Bears, it says the attack does at least 0 and that Grizzly Bears can block. One creature cannot block it, so the right answer is at least 3, and a sure win can be missed. Fix it before step M of `docs/java-move.md` rebuilds `runtime.zip`, so the archive is rebuilt only once. Add the board to the Java tests of spec 016. Found while drafting that spec.
 31. **Visible cards that make a "certain" win wrong.** The sure attack does not look at a blocker with lifelink, a creature that can block two attackers, or permanents that prevent damage, gain life, punish spells or limit how many can be cast. With one of those on the table, `facts` can say "THAT WINS THE GAME" when it does not, and help then takes that win without asking. It is as wrong for the attack alone as for a burn spell plus the attack. Say there is no sure win when such a card could change the result. Not seen in a saved game. Found while drafting spec 026.
-37. **Benchmarks on the same deals.** Drafted as spec 029. Both arms of a benchmark, and every later run, play the same list of seeds, and `bench.py` compares them deal by deal. Its Java change is in spec 027, so `runtime.zip` is rebuilt once. Numbers 32 to 36 are taken by drafts that are not on `main` yet.
+32. **Can this burn kill that planeswalker.** The pilot aims burn at a planeswalker that survives it. Items 32 to 36 come from the 100 games with help of the evening of 2026-12-24, `red` against `control_lantern`, 42 won and 58 lost. Differences between won and lost games do not prove a cause. The Theorist, Jace Beleren was on the table in 57 lost and 26 won games, and by turn 10 in 39 lost and 9 won. Burn went at a planeswalker that survived in 12 lost games and 1 won: 17 of the 22 such spells in lost games did not kill. Example: `20261225-005728-83-51857`, turn 15, a kicked Burst Lightning at Jace on loyalty 6 with the opponent at 7 life. The next burn spell would have won. When burn can go at a planeswalker, say whether it kills it. That is a fact and counts as help. Test it on saved decisions first, together with the text of spec 018.
+33. **Haste creatures cast before combat.** The pilot attacks first and casts a creature with haste afterwards, so it does not attack that turn. Seen in 27 lost and 8 won games: 36 of 227 casts in lost games and 11 of 146 in won ones. In 13 of the lost games the opponent had no untapped creature. In 2 it threw away a certain win: `20261224-231038-42-59132`, turn 16, and `20261224-225030-35-51326`, turn 14. The check for a win counts burn plus the attack, but not a creature with haste in hand. Two parts: a fact or short advice before combat, and that check. Both count as help.
+34. **What can be cast after the draw step.** Jace's trigger stops the game in the pilot's draw step, where only instants and abilities are on the menu. The pilot spends its mana there, and then cannot cast the creatures in its hand. Seen in 21 lost and 7 won games. Example: `20261224-222241-24-54060`, turn 9. The stop comes only with Jace, so part of the difference between lost and won is Jace himself. Say in that step that the main phase comes next, and which cards in hand can be cast then. The first is clearer wording, the second is a fact.
+35. **Soulstone Sanctuary.** Two mistakes, seen in 19 lost and 16 won games, so they do not separate the two. It is played before a Mountain, so no red card can be cast (15 lost, 10 won). And {4} is paid to make it a creature when it already is one, which it stays (8 and 8). Example: `20261225-014150-98-51698`, turns 2, 4, 12 and 16. The second can be a fact on the menu line: it is already a creature. The first is close to item 26.
+36. **Attack with more than one.** Tested in spec 028: other wording makes it send more, but also when it should not, so nothing went into games. With two or more possible attackers and no announced win, the pilot sent exactly one in 128 of 129 attacks: 60 of 60 in lost games, 68 of 69 in won ones. In 61 of them the opponent had no untapped creature. Plain games are the same: 128 of 128. Example: `20261224-213701-8-49736`, turn 14, three could attack and only Soulstone Sanctuary did. The reply example with one number is part of the cause.
+37. **Benchmarks on the same deals.** Drafted as spec 029. Both arms of a benchmark, and every later run, play the same list of seeds, and `bench.py` compares them deal by deal. Its Java change is in spec 027, so `runtime.zip` is rebuilt once.

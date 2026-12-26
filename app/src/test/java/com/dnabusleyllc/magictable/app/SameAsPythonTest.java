@@ -1,0 +1,405 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.dnabusleyllc.magictable.app;
+
+import static com.dnabusleyllc.magictable.app.WebTest.SIX;
+import static com.dnabusleyllc.magictable.app.WebTest.ask;
+import static com.dnabusleyllc.magictable.app.WebTest.folder;
+import static com.dnabusleyllc.magictable.app.WebTest.get;
+import static com.dnabusleyllc.magictable.app.WebTest.replay;
+import static com.dnabusleyllc.magictable.app.WebTest.request;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.core.json.JsonReadFeature;
+import tools.jackson.core.json.JsonWriteFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * viewer.py and the app on the same folder. Only the differences in section 4 of spec 024 are
+ * allowed.
+ */
+class SameAsPythonTest {
+  // viewer.py on a port of its own, until its stdin closes.
+  private static final String VIEWER =
+      """
+      import contextlib, io, sys
+      sys.path.insert(0, sys.argv[1])
+      import viewer
+      viewer.H = sys.argv[2]
+      Server = viewer.ThreadingHTTPServer
+      viewer.ThreadingHTTPServer = lambda address, handler: Server((address[0], 0), handler)
+      with contextlib.redirect_stdout(io.StringIO()):
+          server = viewer.serve(viewer.Show(), False)
+      print(server.server_port, flush=True)
+      sys.stdin.read()
+      """;
+
+  // Reads the Infinity that both send for a huge number, and keeps it apart from the text.
+  private static final JsonMapper PLAIN =
+      JsonMapper.builder()
+          .enable(JsonReadFeature.ALLOW_NON_NUMERIC_NUMBERS)
+          .disable(JsonWriteFeature.WRITE_NAN_AS_STRINGS)
+          .build();
+
+  @TempDir Path temp;
+
+  private int python;
+  private int app;
+
+  private interface Comparison {
+    void run() throws IOException;
+  }
+
+  private void against(Path folder, Comparison comparison) throws IOException {
+    ProcessBuilder builder =
+        new ProcessBuilder(
+                "python3", "-c", VIEWER, WebTest.REPOSITORY.toString(), folder.toString())
+            .redirectError(ProcessBuilder.Redirect.DISCARD);
+    builder.environment().put("PYTHONDONTWRITEBYTECODE", "1");
+    Process process = builder.start();
+    try (WebTest.Running server = WebTest.start(folder);
+        BufferedReader out =
+            new BufferedReader(
+                new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+      String port = out.readLine();
+      assertNotNull(port, "viewer.py did not start");
+      python = Integer.parseInt(port);
+      app = server.port();
+      comparison.run();
+    } finally {
+      process.destroyForcibly();
+    }
+  }
+
+  private static String about(String request) {
+    String line = request.lines().findFirst().orElse("");
+    return request.substring(0, Math.min(200, request.length())).replace("\r\n", " | ")
+        + " "
+        + line.length();
+  }
+
+  private static Set<String> ownHeaders(WebTest.Answer answer) {
+    Set<String> names = new HashSet<>(answer.headers().keySet());
+    names.removeAll(
+        Set.of(
+            "Server", "Date", "Connection", "Content-Length", "Transfer-Encoding", "Content-Type"));
+    return names;
+  }
+
+  /** The same status, Content-Type, headers and body. */
+  private void same(String request) throws IOException {
+    WebTest.Answer theirs = ask(python, request);
+    WebTest.Answer ours = ask(app, request);
+    String about = about(request);
+    assertEquals(200, theirs.status(), about);
+    assertEquals(200, ours.status(), about);
+    // "The space in text/html; charset=utf-8 may differ."
+    assertEquals(
+        theirs.header("Content-Type").replace("; ", ";"),
+        ours.header("Content-Type").replace("; ", ";"),
+        about);
+    assertEquals(Set.copyOf(SIX), ownHeaders(theirs), about);
+    assertEquals(Set.copyOf(SIX), ownHeaders(ours), about);
+    for (String name : SIX) {
+      assertEquals(theirs.headers().get(name), ours.headers().get(name), about);
+    }
+    if (ours.header("Content-Type").equals("application/json")) {
+      // Parsed, and written again in the order of the fields.
+      assertEquals(
+          PLAIN.writeValueAsString(PLAIN.readTree(theirs.text())),
+          PLAIN.writeValueAsString(PLAIN.readTree(ours.text())),
+          about);
+      assertTrue(ours.text().chars().allMatch(c -> c < 128), about);
+    } else {
+      assertArrayEquals(theirs.body(), ours.body(), about);
+    }
+  }
+
+  /** Both refuse with one status. Only the headers and the text differ. */
+  private void refused(int status, String request) throws IOException {
+    WebTest.Answer theirs = ask(python, request);
+    assertEquals(status, theirs.status(), about(request));
+    assertEquals("text/html;charset=utf-8", theirs.header("Content-Type"), about(request));
+    assertEquals(Set.of(), ownHeaders(theirs), about(request));
+    differs(status, request);
+  }
+
+  /** A row of the table: what the app answers there, whatever viewer.py does. */
+  private void differs(int status, String request) throws IOException {
+    WebTest.Answer ours = ask(app, request);
+    assertEquals(status, ours.status(), about(request));
+    assertEquals(
+        Set.copyOf(SIX), new HashSet<>(ownHeaders(ours).stream().filter(SIX::contains).toList()));
+    if (status == 400 || status == 414) {
+      // Tomcat's own small page, which says what language it is in.
+      assertEquals("text/html;charset=utf-8", ours.header("Content-Type"), about(request));
+      Set<String> names = ownHeaders(ours);
+      names.remove("Content-Language");
+      assertEquals(Set.copyOf(SIX), names, about(request));
+    } else {
+      assertEquals("text/plain;charset=utf-8", ours.header("Content-Type"), about(request));
+      String text = Map.of(403, "Forbidden.", 404, "Not found.", 501, "Not supported.").get(status);
+      assertEquals(text, ours.text(), about(request));
+      assertEquals(Set.copyOf(SIX), ownHeaders(ours), about(request));
+    }
+  }
+
+  private static final String NONE =
+      "{\"id\":\"\",\"frames\":[],\"feed\":[],\"cards\":{},\"live\":false}";
+
+  private void empty(String id) throws IOException {
+    WebTest.Answer ours = ask(app, get("/game?id=" + id));
+    assertEquals(200, ours.status(), id);
+    assertEquals(NONE, ours.text(), id);
+    assertEquals("application/json", ours.header("Content-Type"), id);
+    assertEquals(Set.copyOf(SIX), ownHeaders(ours), id);
+  }
+
+  @Test
+  void sameAnswers() throws IOException {
+    Path folder = folder(temp);
+    replay(folder, "café", "{\"frames\": [], \"feed\": [], \"id\": \"café\"}");
+    replay(folder, "g 1", "{\"frames\": [], \"feed\": []}");
+    replay(folder, "live", "{\"frames\": [], \"feed\": []}");
+    // Left out of the list. It shows only while the list is not full.
+    replay(folder, ".hidden", "{\"frames\": [], \"feed\": []}");
+    // Too large for a double: both send Infinity.
+    replay(folder, "huge", "{\"frames\": [1e400, -1e400], \"feed\": [], \"x\": {\"y\": 1e400}}");
+    summary(folder, "huge", "{\"winner\": 1e400, \"turns\": -1e400, \"label\": [1e400]}");
+    replay(folder, "noframes", "{\"feed\": []}");
+    replay(folder, "nan", "{\"frames\": [], \"feed\": [], \"x\": NaN}");
+    replay(folder, "broken", "{\"frames\": [], \"feed\": []}");
+    Path broken = folder.resolve("games/broken/replay.json.gz");
+    byte[] bytes = Files.readAllBytes(broken);
+    Arrays.fill(bytes, 10, bytes.length - 8, (byte) 0xff);
+    Files.write(broken, bytes);
+    against(
+        folder,
+        () -> {
+          for (String path : List.of("/", "/ada.svg", "/ben.svg", "/options", "/games", "/game")) {
+            same(get(path));
+            same(get(path + "?x=1&from=1"));
+          }
+          List<String> queries = new ArrayList<>();
+          for (String key : List.of("from", "feed")) {
+            for (String value :
+                List.of(
+                    "1",
+                    "3",
+                    "4",
+                    "99",
+                    "2147483648",
+                    "99999999999999999999999",
+                    "0001",
+                    "-1",
+                    "+1",
+                    "1.5",
+                    "x",
+                    "",
+                    "%31",
+                    "%D9%A2",
+                    "%F0%9D%9F%90",
+                    "%C2%B2",
+                    "%zz",
+                    "%ff")) {
+              queries.add("id=g1&" + key + "=" + value);
+            }
+            queries.add("id=g1&" + key + "=&" + key + "=2");
+            queries.add("id=g1&" + key + "=1&" + key + "=2");
+            queries.add("id=g1&" + key + "&" + key + "=2");
+          }
+          queries.addAll(
+              List.of(
+                  "id=g1&from=1&feed=2",
+                  "id=g1",
+                  "%69d=g1",
+                  "id=g%31",
+                  "id=huge",
+                  "id=.hidden",
+                  "id=caf%C3%A9",
+                  "id=g+1",
+                  "id=g%201",
+                  "id=",
+                  "id",
+                  "id=&id=g1",
+                  "id=g1&id=nothing",
+                  "id=nothing&id=g1",
+                  "&&id=g1&",
+                  "ID=g1",
+                  "id=%zz",
+                  "id=%",
+                  "id=%4",
+                  "id=g1%",
+                  "id=../..",
+                  "id=..%2f..%2fdecks",
+                  "id=/etc",
+                  "id=%00",
+                  "id=%ff",
+                  "id=%ED%A0%80",
+                  "id=live",
+                  "id=nothing",
+                  "id=g1;from=1",
+                  "id=g1=2",
+                  "id==g1",
+                  "",
+                  "from=1"));
+          for (String query : queries) {
+            same(get("/game?" + query));
+          }
+          same(get("/games", "Host: localhost"));
+          same(get("/games", "Host: localhost:8"));
+          same(get("/games", "Sec-Fetch-Site: same-origin"));
+          same(get("/games", "Sec-Fetch-Site: none"));
+          same(get("/", "Sec-Fetch-Site: cross-site"));
+          same(get("http://127.0.0.1:%PORT%/games", "Host: 127.0.0.1:%PORT%"));
+          same(get("/games", "Origin: http://evil.example"));
+
+          // In the order of the table: each request would also fail a later check.
+          for (String method :
+              List.of("PUT", "DELETE", "OPTIONS", "TRACE", "PATCH", "get", "SPAM")) {
+            refused(501, request(method + " /games"));
+            refused(
+                501,
+                request(method + " /nothing", "Host: evil.example", "Sec-Fetch-Site: cross-site"));
+          }
+          refused(501, request("OPTIONS *"));
+          refused(501, request("OPTIONS *", "Host: evil.example"));
+          assertEquals(501, ask(python, request("HEAD /")).status());
+          assertEquals(501, ask(app, request("HEAD /")).status());
+          assertEquals(501, ask(python, request("CONNECT a:1")).status());
+          assertEquals(501, ask(app, request("CONNECT a:1")).status());
+          for (String host :
+              List.of("evil.example", "LOCALHOST", "127.0.0.1.evil.example", "[::1]", "")) {
+            refused(403, get("/games", "Host: " + host));
+            refused(403, get("/nothing", "Host: " + host));
+            refused(403, request("POST /games", "Host: " + host));
+          }
+          refused(403, request("POST /start", "X-Magic-Table: 1", "Content-Length: 0"));
+          refused(403, request("POST /nothing", "Sec-Fetch-Site: cross-site"));
+          refused(403, get("/games", "Sec-Fetch-Site: cross-site"));
+          refused(403, get("/nothing", "Sec-Fetch-Site: cross-site"));
+          for (String path :
+              List.of(
+                  "/nothing",
+                  "/viewer.html",
+                  "/play.py",
+                  "/games/",
+                  "/GAMES",
+                  "/g%61mes",
+                  "/%2F",
+                  "/games/g1/replay.json.gz",
+                  "/game/",
+                  "/ada.svg/")) {
+            refused(404, get(path.equals("/%2F") ? "/%41" : path));
+          }
+
+          // The table of differences.
+          for (String path :
+              List.of("/../play.py", "/%2e%2e/play.py", "/a%2fb", "/|", "/#a", "/games#a")) {
+            differs(400, get(path));
+          }
+          differs(400, get("/games", "Host:none"));
+          differs(400, get("/games", "Host: a_b"));
+          differs(400, get("/games", "Host: 127.0.0.1", "Host: 127.0.0.1"));
+          differs(400, get("/games", "Content-Length: x"));
+          for (String raw : List.of("|", "\"", "{", "[", "\\", "é")) {
+            differs(400, get("/game?id=" + raw));
+          }
+          differs(414, get("/" + "a".repeat(70_000)));
+          refused(404, get("//games", "Sec-Fetch-Site: none").replace("//games", "/nothing"));
+          differs(404, get("//games"));
+          differs(404, get("/games;x=1"));
+          differs(400, get("/games", "Host: 127.0.0.1:x"));
+          differs(400, get("/games", "Host: localhost:1:2"));
+          differs(400, get("http://evil.example/games"));
+          for (String id : List.of("broken", "noframes", "nan")) {
+            empty(id);
+          }
+        });
+  }
+
+  @Test
+  void sameGames() throws IOException {
+    Path folder = folder(temp);
+    String reason = "Caf\\u00e9 \\u2014 \\ud83d\\ude00, half: \\ud83d, raw: é —";
+    replay(
+        folder,
+        "20261225-000001",
+        "{\"zzz\": {\"b\": 1.0, \"a\": [null, true, 116.6, 1e-7, 1e22, -0.0,"
+            + " 123456789012345678901234567890]}, \"id\": \"20261225-000001\", \"result\": null,"
+            + " \"frames\": [{\"at\": 1.0, \"turn\": 1}, {\"at\": 116.6}], \"feed\": [{\"why\": \""
+            + reason
+            + "\", \"at\": 1.0}], \"cards\": {\"Zed\": \"z\", \"Abe\": \"a\", \"Caf\\u00e9"
+            + " \\ud83d\\ude00\": \"\"}, \"live\": true, \"last\": 1}");
+    summary(
+        folder,
+        "20261225-000001",
+        "{\"winner\": \"" + reason + "\", \"turns\": 7.0, \"label\": null," + " \"more\": 1}");
+    String game = "{\"frames\": [1], \"feed\": [], \"cards\": {}}";
+    replay(folder, "no-summary", game);
+    replay(folder, "bad-summary", game);
+    summary(folder, "bad-summary", "{\"winner\": ");
+    replay(folder, "part-summary", game);
+    summary(folder, "part-summary", "{\"turns\": 3}");
+    replay(folder, "damaged", game);
+    Files.writeString(folder.resolve("games/damaged/replay.json.gz"), "not gzip at all");
+    replay(folder, "cut-off", game);
+    Path cut = folder.resolve("games/cut-off/replay.json.gz");
+    Files.write(cut, Arrays.copyOf(Files.readAllBytes(cut), 20));
+    replay(folder, "not-json", "{\"frames\": [");
+    // Bytes that are not UTF-8.
+    replay(folder, "latin-1", game);
+    try (var out =
+        new java.util.zip.GZIPOutputStream(
+            Files.newOutputStream(folder.resolve("games/latin-1/replay.json.gz")))) {
+      out.write("{\"frames\": [\"é\"], \"feed\": []}".getBytes(StandardCharsets.ISO_8859_1));
+    }
+    // Their order differs by name alone, by name with a slash, and by UTF-16 unit.
+    for (String id : List.of("z", "z-1", "zＡ", "z𝐀")) {
+      replay(folder, id, game);
+    }
+    Files.createDirectories(folder.resolve("games/unfinished"));
+    Files.writeString(folder.resolve("games/a-file"), "");
+    List<String> ids = new ArrayList<>();
+    try (var all = Files.list(folder.resolve("games"))) {
+      all.forEach(path -> ids.add(path.getFileName().toString()));
+    }
+    // More than the list holds.
+    for (int i = 0; i < 205; i++) {
+      replay(folder, "20261224-" + (1000 + i), game);
+      summary(folder, "20261224-" + (1000 + i), "{\"winner\": \"Ada\", \"turns\": " + i + "}");
+    }
+    ids.addAll(List.of("20261224-1000", "20261224-1204"));
+    against(
+        folder,
+        () -> {
+          same(get("/games"));
+          assertEquals(200, PLAIN.readTree(ask(app, get("/games")).text()).size());
+          for (String id : ids) {
+            String encoded = java.net.URLEncoder.encode(id, StandardCharsets.UTF_8);
+            same(get("/game?id=" + encoded));
+            same(get("/game?from=1&feed=1&id=" + encoded));
+          }
+        });
+  }
+
+  private static void summary(Path folder, String id, String json) throws IOException {
+    Files.writeString(folder.resolve("games").resolve(id).resolve("summary.json"), json);
+  }
+}

@@ -3,8 +3,10 @@
 import contextlib, io, os, sys, tempfile, time, types, unittest, warnings
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import play
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import formats, play, prompts
 
 # invented cards, in the format the table prints them
 CARDS = {
@@ -119,6 +121,19 @@ class Menus(unittest.TestCase):
             s.guard(ask(q + ', '.join(['Test Field'] * 3 + ['Test Bear'] * 4) + ', '), yn), yn[:1]
         )
         self.assertEqual(s.guard(ask(q + ', '.join(['Test Field'] * 7) + ', '), yn), yn[1:])
+        # the limits. The Lantern needs no color, so only the number of lands can send a hand back.
+        s.cards = {
+            'Mountain': 'Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)',
+            'Hired Claw': 'Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Sample rules text.',
+            'Test Lantern': 'Test Lantern | {1} | Artifact | Sample rules text.',
+        }
+        s.deck = list(s.cards)
+        for size in (6, 7):
+            for land, want in ((0, 1), (1, 1), (2, 0), (5, 0), (6, 1)):
+                spells = (['Test Lantern'] + ['Hired Claw'] * 6)[: size - land]
+                hand = ['Mountain'] * land + spells
+                self.assertTrue(s.castable(hand), hand)
+                self.assertEqual(s.guard(ask(q + ', '.join(hand) + ', '), yn), [yn[want]], hand)
 
     def test_check_rejects_bad_picks(self):
         s = seat()
@@ -131,6 +146,171 @@ class Menus(unittest.TestCase):
         self.assertTrue(s.check(p, m, [0]))
         self.assertIsNone(s.check(p, m, [0, 1]))
         self.assertIsNone(s.check(p, m, []))
+
+
+class OpeningHands(unittest.TestCase):
+    "With help, a hand is kept only if its lands make the colors of a cheap card."
+
+    # as the table prints them, with a literal \n between the lines
+    RED = {
+        'Mountain': 'Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)',
+        'Soulstone Sanctuary': 'Soulstone Sanctuary | no cost | Land | {T}: Add {C}.\\n'
+        "{4}: This land becomes a 3/3 creature with vigilance. It's still a land.",
+        'Rockface Village': 'Rockface Village | no cost | Land | {T}: Add {C}.\\n'
+        '{T}: Add {R}. Spend this mana only to cast a creature spell.\\n'
+        '{R}, {T}: Target Lizard gets +1/+0.',
+        'Hired Claw': 'Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Sample rules text.',
+        'Burst Lightning': 'Burst Lightning | {R} | Instant | Sample rules text.',
+        'Nova Hellkite': 'Nova Hellkite | {3}{R}{R} | Creature - Dragon | 4/5 | Flying',
+    }
+    YN = [('yes', '#0'), ('no', '#1')]
+    SOUL, MOUNTAIN, VILLAGE = 'Soulstone Sanctuary', 'Mountain', 'Rockface Village'
+
+    def table(self, cards=None):
+        s = seat()
+        s.cards = dict(cards or self.RED)
+        s.deck = list(s.cards)
+        return s
+
+    def answer(self, s, hand, bottom=0):
+        q = f'KEEP? (on the play) bottom {bottom} | ' + ''.join(n + ', ' for n in hand)
+        return [x[0] for x in s.guard(ask(q), self.YN)]
+
+    def can(self, cost, *lands, kind='Instant'):
+        "castable() of one invented card and lands given as 'type line | rules text'."
+        cards = {f'Land {i}': f'Land {i} | no cost | {x}'.strip() for i, x in enumerate(lands)}
+        cards['Spell'] = f'Spell | {cost} | {kind} | Sample rules text.'
+        return self.table(cards).castable(list(cards))
+
+    def test_examples(self):
+        soul, mountain, village = self.SOUL, self.MOUNTAIN, self.VILLAGE
+        for lands, spells, want in (
+            ([soul, soul], ['Hired Claw', 'Burst Lightning'], 'no'),
+            ([soul, mountain], ['Burst Lightning'], 'yes'),
+            ([soul, village], ['Hired Claw'], 'yes'),
+            ([soul, village], ['Burst Lightning'], 'no'),
+            ([soul, soul], ['Nova Hellkite'], 'yes'),
+        ):
+            hand = lands + (spells * 5)[:5]
+            self.assertEqual(self.answer(self.table(), hand), [want], hand)
+
+    def test_two_colors(self):
+        dual = 'Land | {T}: Add {U} or {B}.'
+        island, swamp = 'Basic Land - Island |', 'Basic Land - Swamp |'
+        waste = 'Land | {T}: Add {C}.'
+        self.assertFalse(self.can('{U}{B}', dual, waste))
+        self.assertTrue(self.can('{U/B}', dual, waste))
+        self.assertTrue(self.can('{U}{B}', dual, dual))
+        self.assertTrue(self.can('{U}{B}', island, swamp))
+        self.assertFalse(self.can('{U}{B}', island, island))
+        self.assertFalse(self.can('{U}{U}', island, swamp))
+        self.assertTrue(self.can('{U}{U}', island, dual))
+        self.assertFalse(self.can('{U/B}', 'Basic Land - Mountain |', waste))
+        self.assertTrue(self.can('{U/B}', island, waste))  # one of the two colors is enough
+        self.assertTrue(self.can('{U/B}', swamp, waste))
+        # the two-color land must be left for the symbol that only it can pay
+        for lands in ((dual, island), (island, dual)):
+            self.assertTrue(self.can('{U}{B}', *lands), lands)
+            self.assertTrue(self.can('{B}{U}', *lands), lands)
+        # and here two lands have to change places
+        wu, ub = 'Land | {T}: Add {W} or {U}.', dual
+        self.assertTrue(self.can('{W}{U}{B}', wu, ub, 'Basic Land - Plains |'))
+        self.assertFalse(self.can('{W}{U}{B}', wu, ub))
+
+    def test_cheap_cards(self):
+        waste = 'Land | {T}: Add {C}.'
+        red = 'Basic Land - Mountain |'
+        for cost in ('{R}', '{2}{R}', '{X}{2}{R}', '{X}{R}{R}', '{1}{R/G}{R/G}'):
+            self.assertFalse(self.can(cost, waste, waste), cost)
+        for cost in ('{3}{R}', '{2}{C}{R}', '{4}{U/B}{U/B}', '{10}{R}'):  # not cheap
+            self.assertTrue(self.can(cost, waste, waste), cost)
+        for cost in ('{1}', '{X}', '{C}', '{0}'):  # no colors
+            self.assertTrue(self.can(cost, waste, waste), cost)
+        self.assertTrue(self.can('{X}{C}{R}', red, waste))
+        # one card that can be cast is enough
+        s = self.table()
+        self.assertTrue(s.castable([self.MOUNTAIN, self.SOUL, 'Nova Hellkite', 'Hired Claw']))
+        cards = dict(self.RED, Bear='Bear | {G} | Creature - Bear | 2/2 | ')
+        s = self.table(cards)
+        self.assertTrue(s.castable([self.MOUNTAIN, 'Bear', 'Burst Lightning']))
+        self.assertTrue(s.castable([self.MOUNTAIN, 'Burst Lightning', 'Bear']))
+        self.assertFalse(s.castable([self.SOUL, 'Bear', 'Burst Lightning']))
+
+    def test_lands(self):
+        for kind, color in zip(('Plains', 'Island', 'Swamp', 'Mountain', 'Forest'), 'WUBRG'):
+            for other in 'WUBRG':
+                got = self.can(f'{{{other}}}', f'Basic Land - {kind} |')
+                self.assertEqual(got, other == color, (kind, other))
+        two = 'Land - Island Swamp | Sample rules text.'
+        self.assertTrue(self.can('{U}', two))
+        self.assertTrue(self.can('{B}', two))
+        self.assertFalse(self.can('{R}', two))
+        # Add sentences, and nothing else in the text
+        adds = 'Land | {T}: Add {C}.\\n{T}: Add {W}. Activate only as a sorcery.\\n{2}{U}: Draw.'
+        self.assertTrue(self.can('{W}', adds))
+        self.assertFalse(self.can('{U}', adds))
+        self.assertFalse(self.can('{R}', 'Land | {T}: Add {C}.\\n{R}, {T}: Target gets +1/+0.'))
+        self.assertFalse(self.can('{R}', 'Land | Sample rules text.'))
+        both = 'Land | Enters tapped.\\n{T}: Add {U} or {B}.'
+        self.assertTrue(self.can('{B}', both))
+        line = 'Land | {T}: Add {U}. {W}: Scry 1. {T}: Add {B}.'  # two Add sentences on one line
+        for color, got in (('U', True), ('B', True), ('W', False)):
+            self.assertEqual(self.can(f'{{{color}}}', line), got, color)
+        # all five
+        for text in ('{T}: Add one mana of any color.', 'Choose a basic land type.'):
+            for color in 'WUBRG':
+                self.assertTrue(self.can(f'{{{color}}}', f'Land | {text}'), (text, color))
+        self.assertFalse(self.can('{R}', 'Land | Search for a basic land card.'))
+        # creature spells only, line by line
+        for newline in ('\\n', '\n'):
+            village = newline.join(
+                (
+                    'Land | {T}: Add {G}.',
+                    '{T}: Add {R}. Spend this mana only to cast a creature spell.',
+                )
+            )
+            self.assertTrue(self.can('{R}', village, kind='Artifact Creature - Golem'))
+            self.assertFalse(self.can('{R}', village))
+            self.assertTrue(self.can('{G}', village))
+            self.assertTrue(self.can('{G}', village, kind='Creature - Elf'))
+        cavern = (
+            'Land | {T}: Add {C}.\\n{T}: Add one mana of any color. Spend this mana only to cast'
+            ' a creature spell of the chosen type.'
+        )
+        self.assertTrue(self.can('{B}', cavern, kind='Creature - Elf'))
+        self.assertFalse(self.can('{B}', cavern))
+        # no basic land type and no rules text: keep when in doubt
+        for color in 'WUBRG':
+            self.assertTrue(self.can(f'{{{color}}}', 'Land |'), color)
+        self.assertFalse(self.can('{R}', 'Basic Land - Forest |'))
+
+    def test_small_hands(self):
+        s = self.table()
+        soul, claw = self.SOUL, 'Hired Claw'
+        for hand in ([soul], [soul, soul], [self.MOUNTAIN]):
+            for size in range(len(hand), 6):
+                cards = hand + [claw] * (size - len(hand))
+                self.assertEqual(self.answer(s, cards), ['yes'], cards)
+        self.assertEqual(self.answer(s, [soul] * 5), ['yes'])  # five cards, five lands
+        for size in (1, 4, 5):
+            self.assertEqual(self.answer(s, [claw] * size), ['no'], size)
+        self.assertEqual(self.answer(s, [soul, soul] + [claw] * 4), ['no'])
+        self.assertEqual(self.answer(s, [soul] + [claw] * 5), ['no'])
+        self.assertEqual(self.answer(s, [self.MOUNTAIN, soul] + [claw] * 4), ['yes'])
+        # a table that shows seven cards and says how many go back
+        self.assertEqual(self.answer(s, [soul, soul] + [claw] * 5, bottom=2), ['yes'])
+        self.assertEqual(self.answer(s, [soul] + [claw] * 6, bottom=2), ['yes'])
+        self.assertEqual(self.answer(s, [soul, soul] + [claw] * 5, bottom=1), ['no'])
+
+    def test_no_help(self):
+        person = play.Seat(0, 'key', 'Ada', None, False, True)
+        for s in (seat(coach=False), person):
+            s.cards, s.deck = dict(self.RED), list(self.RED)
+            for hand in (
+                [self.SOUL] * 2 + ['Hired Claw'] * 5,
+                ['Mountain'] * 3 + ['Hired Claw'] * 4,
+            ):
+                self.assertEqual(self.answer(s, hand), ['yes', 'no'])
 
 
 class Cavern(unittest.TestCase):
@@ -827,6 +1007,320 @@ class NoVoid(unittest.TestCase):
         self.assertIn('Game 1: void: time limit of 0.002 minutes', out)
         self.assertIn('Game 2: Ada won on turn 5', out)
         self.assertRegex(out, r'\(ai\): 1 .*\(ai\): 0 +not counted: 1')
+
+
+# fixtures for spec 013: invented cards, printed as the table prints them
+RULES_013 = {
+    n: f'{n} | {cost} | {kind} | {text}'
+    for n, cost, kind, text in (
+        ('Test Bolt', '{R}', 'Instant', 'Sample rules text.'),
+        ('Test Imp', '{R}', 'Creature - Imp', '1/1 | Sample rules text.'),
+        ('Test Ogre', '{2}{R}', 'Creature - Ogre', '3/3 | Sample rules text.'),
+        ('Test Hex', '{B}', 'Instant', 'Sample rules text.'),
+        ('Test Held', '{R}', 'Instant', 'Sample rules text.'),
+        ('Test Mine', '{R}', 'Instant', 'Sample rules text.'),
+        ('Test Told', '{R}', 'Instant', 'Sample rules text.'),
+    )
+}
+YOURS = 'Rules text of your cards (name | cost | type | power/toughness | text):'
+SHOWN = 'Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):'
+TODAY = 'You decide: TARGET for Test Bolt: CARDNAME deals 2 damage to any target.'
+ASKED = 'You already cast Test Bolt. Who takes the 2 damage?'
+
+
+def board(theirs=' | Test Ogre 3/3 [theirs] id9', gy='Test Hex=1', stack=''):
+    return (
+        '== Turn 5 (MINE) MAIN1 | me 20 life, lib 50 | them 20 life, hand 5 | pool 0\n'
+        f'  THEIRS {{}}{theirs}\n  MINE {{}} | Test Imp 1/1 [mine] id4\n  MY GY {{}}\n'
+        f'  THEIR GY {{{gy}}}\n  MY HAND: Test Bolt, \n{stack}'
+    )
+
+
+def burn(*opts, source='Test Bolt'):
+    opts = opts or ('Ada', 'Ben', 'Test Imp 1/1 [mine] id4', 'Test Ogre 3/3 [theirs] id9')
+    return (
+        f'  HARMFUL\n  BURN 2 1 20\n? TARGET for {source}: CARDNAME deals 2 damage to any target.'
+        '  [choose 1]\n'
+        + ''.join(f'    #{i} {o}\n' for i, o in enumerate(opts))
+        + '>>> DECISION D7'
+    )
+
+
+class Burner:
+    '''A stand-in table: each printout in turn, then the end. Keeps the commands.'''
+
+    def __init__(self, *printouts, deck=('Test Bolt', 'Test Imp'), rules=RULES_013):
+        self.todo, self.deck, self.rules, self.sent = list(printouts), deck, rules, []
+
+    def __call__(self, *cmds):
+        if not cmds:
+            return self.todo.pop(0)
+        if cmds == ('deck',):
+            return ''.join(f'4 {self.rules.get(n) or n + " | {R}"}\n' for n in self.deck)
+        if cmds[0].startswith('card '):
+            return self.rules.get(cmds[0][5:], '')
+        if cmds[0] in ('facts', 'mana', 'view'):
+            return ''
+        self.sent.append(';'.join(cmds))
+        return self.todo.pop(0) if self.todo else 'GAME OVER.'
+
+
+class Questions(unittest.TestCase):
+    def game(self, table, model, coach, name='Ada'):
+        s = play.Seat(0, 'key', name, model, False, coach)
+        s.send = table
+        s.play()
+        return s
+
+    def prompts(self, model):
+        return [messages[1]['content'] for messages in model.sent]
+
+    def lists(self, text):
+        found = {}
+        for part in text.split('\n\n'):
+            if part.startswith('Rules text'):
+                heading, *lines = part.split('\n')
+                found[heading] = {line.split(' | ')[0] for line in lines}
+        return found
+
+    def test_wordings(self):
+        plain = (
+            '1. deal 2 damage to your opponent\n'
+            "2. deal 2 damage to the opponent's Test Ogre 3/3 [opponent's] id9\n"
+            '3. deal 2 damage to yourself\n'
+            '4. deal 2 damage to your own Test Imp 1/1 [yours] id4'
+        )
+        helped = plain.split('\n3. ')[0]
+        # the menu number that hits the first thing on the model's side, or the Ogre
+        for coach, options, pick, command, logged in (
+            (False, plain, 3, '#0', 'Ada'),
+            (True, helped, 2, '#3', 'Test Ogre 3/3 [theirs] id9'),
+        ):
+            with self.subTest(coach=coach):
+                model = Fake('{"choice": [%d]}' % pick)
+                table = Burner(board() + burn())
+                s = self.game(table, model, coach)
+                (text,) = self.prompts(model)
+                self.assertEqual(
+                    text.split('\n\n')[-1], f'{ASKED}\nChoose exactly 1.\n{options}'
+                )
+                self.assertEqual(
+                    self.lists(text),
+                    {YOURS: {'Test Bolt', 'Test Imp'}, SHOWN: {'Test Ogre', 'Test Hex'}},
+                )
+                self.assertNotIn('You decide', text)
+                self.assertEqual(table.sent, [command])
+                self.assertIn(f' -> {logged}  [', s.log[-1])
+                self.assertNotIn('deal 2 damage to', '\n'.join(s.log))
+
+                # the rules are in two lists in every prompt, not only for damage
+                model = Fake('{"choice": [1]}')
+                self.game(Burner(board() + '    #0 cast Test Bolt {{R}}  id1\n'), model, coach)
+                (text,) = self.prompts(model)
+                self.assertIn('What do you do now?', text)
+                self.assertEqual(set(self.lists(text)), {YOURS, SHOWN})
+
+    def test_question_needs_targets(self):
+        asked = 0
+        for path in sorted(os.listdir(prompts.FOLDER)):
+            if not path.endswith(prompts.MADE):
+                continue
+            lines = prompts.read(os.path.join(prompts.FOLDER, path)).split('\n')
+            for i, line in enumerate(lines):
+                found = play.re.search(r'Who takes the (\d+) damage\?$', line)
+                if not found:
+                    continue
+                asked += 1
+                self.assertTrue(lines[i + 1].startswith('Choose '), path)
+                options = []
+                for option in lines[i + 2 :]:
+                    if not play.re.match(r'\d+\. ', option):
+                        break
+                    options.append(option.split('. ', 1)[1])
+                self.assertTrue(options, path)
+                for option in options:
+                    self.assertTrue(
+                        option.startswith(f'deal {found[1]} damage to '), f'{path}: {option}'
+                    )
+        self.assertGreater(asked, 0)
+
+        neither = 'Test Thing (Graveyard) id8'
+        for coach in (True, False):
+            with self.subTest(coach=coach):
+                model = Fake('{"choice": [1]}')
+                self.game(Burner(board() + burn('Ada', 'Ben', neither)), model, coach)
+                (text,) = self.prompts(model)
+                self.assertNotIn('Who takes', text)
+                self.assertIn(f'{TODAY}\nChoose exactly 1.\n1. deal 2 damage to your opponent', text)
+                self.assertTrue(text.endswith(neither), text)
+
+        for case in formats.cases(prompts.FOLDER):
+            for fmt, text in case.prompts.items():
+                found = play.re.search(r'Who takes the (\d+) damage\?\nChoose exactly 1\.\n', text)
+                if found:
+                    for label, _ in case.menus[fmt]:
+                        self.assertTrue(
+                            label.startswith(f'deal {found[1]} damage to '), f'{case.name} {fmt}'
+                        )
+
+    def test_targets_without_question(self):
+        # a card the table has no rules text for, then a question with no name before ": "
+        nameless = burn().replace('TARGET for Test Bolt: ', 'TARGET for Test Bolt ')
+        for printout in (burn(source='Test Token'), nameless):
+            for coach in (True, False):
+                with self.subTest(printout=printout, coach=coach):
+                    model = Fake('{"choice": [1]}')
+                    self.game(Burner(board() + printout), model, coach)
+                    (text,) = self.prompts(model)
+                    self.assertNotIn('Who takes', text)
+                    self.assertRegex(text, r'\nYou decide: TARGET for Test (Token|Bolt)')
+                    self.assertIn(
+                        'Choose exactly 1.\n1. deal 2 damage to your opponent\n'
+                        "2. deal 2 damage to the opponent's Test Ogre",
+                        text,
+                    )
+
+    def test_owners_hides(self):
+        # a mirror: the opponent could have any card of the deck, and has not shown most
+        deck = ('Test Bolt', 'Test Imp', 'Test Held', 'Test Mine', 'Test Told')
+        stack = (
+            '  STACK: Test Mine by Ada - Test Mine deals damage.\n'
+            '  STACK: Test Hex by Ben - Test Hex does something.\n'
+        )
+        first = board(gy='', stack=stack).replace('MY HAND: Test Bolt', 'MY HAND: Test Held')
+        told = 'REVEALED (their Hand): Test Told'
+        for coach in (True, False):
+            for name, foe in (('Ada', 'Ben'), ('Ben', 'Ada')):
+                with self.subTest(coach=coach, name=name):
+                    mine = first.replace('by Ada', 'by ?').replace('by Ben', f'by {foe}')
+                    mine = mine.replace('by ?', f'by {name}')
+                    act = '    #0 cast Test Bolt {{R}}  id1\n    #1 cast Test Held {{R}}  id2\n'
+                    gone = '  | Zone Change: Test Ogre (9) was put into Exile from Battlefield.\n'
+                    later = gone + board(theirs='', gy='') + act
+                    model = Fake('{"choice": [1]}', '{"choice": [1]}')
+                    table = Burner(f'  {told}\n{mine}{act}', later, deck=deck)
+                    s = self.game(table, model, coach, name=name)
+                    one, two = self.prompts(model)
+                    self.assertEqual(self.lists(one)[SHOWN], {'Test Ogre', 'Test Hex'})
+                    # it has left the board, and it was shown
+                    self.assertEqual(self.lists(two)[SHOWN], {'Test Ogre'})
+                    self.assertEqual(s.shown, {'Test Ogre', 'Test Hex'})
+                    # the card only on a REVEALED line is quoted, but as one of the model's
+                    self.assertIn('Test Told', self.lists(one)[YOURS])
+                    self.assertLessEqual(
+                        {'Test Imp', 'Test Held', 'Test Mine'}, self.lists(one)[YOURS]
+                    )
+
+        s = play.Seat(0, 'key', 'Ada', object(), False)
+        s.state = board(theirs='', gy='Test Told=1', stack='  STACK: Taken by Test by Ben - x\n')
+        s.state = s.state.replace('MY GY {}', 'MY GY {Test Mine=1}')  # not the opponent's
+        self.assertIn('  MY GY {Test Mine=1}\n', s.state)
+        s.notice()
+        self.assertEqual(s.shown, {'Test Told', 'Taken by Test'})
+
+    def test_person(self):
+        table, said = Burner(board() + burn()), io.StringIO()
+        with mock.patch('builtins.input', lambda _: '1'), contextlib.redirect_stdout(said):
+            self.game(table, None, True)
+        self.assertIn(
+            '\nTARGET for Test Bolt: CARDNAME deals 2 damage to any target.  (choose 1 to 1, '
+            'separated by spaces; blank for none)\n'
+            '  1. Ben\n  2. Test Ogre 3/3 [theirs] id9\n  3. Ada\n  4. Test Imp 1/1 [mine] id4\n',
+            said.getvalue(),
+        )
+        for word in ('deal 2 damage to your', 'Who takes'):
+            self.assertNotIn(word, said.getvalue())
+        self.assertEqual(table.sent, ['#1'])
+
+    def test_fallback(self):
+        for coach in (True, False):
+            for name, command in (('Ada', '#1'), ('Ben', '#0')):
+                with self.subTest(coach=coach, name=name):
+                    table = Burner(board() + burn())
+                    s = self.game(table, Fake(*['?'] * 3), coach, name=name)
+                    self.assertEqual(table.sent, [command])
+                    self.assertEqual(s.n['fallback'], 1)
+
+
+class EndOfSet(unittest.TestCase):
+    '''play.py tells the page the final score. Stand-in games and a stand-in viewer.'''
+
+    def main(self, games, *options, viewing=True, terminal=False, naps=None):
+        '''games: a winner, a result or an exception for each. Returns the Show.'''
+        deck = os.path.join(ROOT, 'decks', 'red.txt')
+        argv = ['play.py', deck, deck, '--ada', 'ai', *options]
+        shows, todo = [], list(games)
+
+        class Show(play.viewer.Show):
+            def __init__(self):
+                super().__init__()
+                shows.append(self)
+
+        def one_game(*a):
+            r = todo.pop(0)
+            if isinstance(r, BaseException):
+                raise r
+            r = dict(winner=r) if isinstance(r, str) else r
+            return dict(dict(turns=1, detail='x', seats={}), **r)
+
+        def sleep(s):
+            if naps is not None:
+                naps.append((s, shows[0].over))
+
+        with contextlib.ExitStack() as stack:
+            for patch in (
+                mock.patch.object(sys, 'argv', argv + ([] if viewing else ['--no-view'])),
+                mock.patch.object(sys.stdin, 'isatty', lambda: terminal),
+                mock.patch.object(play, 'one_game', one_game),
+                mock.patch.object(play, 'Model'),
+                mock.patch.object(play.runtime, 'ready', lambda: None),
+                mock.patch.object(play.viewer, 'Show', Show),
+                mock.patch.object(play.viewer, 'serve', lambda show: object()),
+                mock.patch.object(play.time, 'sleep', sleep),
+                mock.patch('builtins.input', lambda _: ''),
+            ):
+                stack.enter_context(patch)
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            play.main()
+        self.assertEqual(todo, [])
+        return shows[0]
+
+    def test_over_is_set(self):
+        full = self.main(['Ada', 'Ben', 'draw', 'void'], '--games', '4')
+        self.assertEqual(
+            full.over,
+            'Finished: 4 of 4 games. Final score: Ada 1, Ben 1, draws 1, not counted 1.',
+        )
+        cut = self.main(['Ben', KeyboardInterrupt()], '--games', '3')
+        self.assertEqual(cut.over, 'Stopped early: 1 of 3 games. Final score: Ada 0, Ben 1.')
+        self.assertEqual(self.main([KeyboardInterrupt()]).over, '')
+        self.assertEqual(self.main(['void']).over, '')
+        self.assertEqual(
+            self.main(['draw']).over,
+            'Finished: 1 of 1 games. Final score: Ada 0, Ben 0, draws 1.',
+        )
+        gone = dict(winner='void', detail='the model server stopped answering')
+        self.assertEqual(
+            self.main(['Ada', gone], '--games', '3').over,
+            'Stopped early: 2 of 3 games. Final score: Ada 1, Ben 0, not counted 1.',
+        )
+        games = ['Ada', 'Ben', 'Ben', 'Ben']
+        both = self.main(games, '--games', '2', '--compare', '--ada', 'local')
+        self.assertEqual(
+            both.over,
+            'Finished: 4 of 4 games. Final score: plain: Ada 1, Ben 1; with help: Ada 0, Ben 2.',
+        )
+
+    def test_waits_for_the_page(self):
+        over = 'Finished: 1 of 1 games. Final score: Ada 1, Ben 0.'
+        for options, want in (
+            (dict(), [(2, over)]),
+            (dict(viewing=False), []),
+            (dict(terminal=True), []),
+        ):
+            naps = []
+            self.main(['Ada'], naps=naps, **options)
+            self.assertEqual(naps, want, options)
 
 
 if __name__ == '__main__':

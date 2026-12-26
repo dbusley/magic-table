@@ -155,11 +155,13 @@ def check(root):
         for x in d['depends_on']:
             if x not in specs:
                 bad.append(f'{n}: depends on {x}, which does not exist')
-            elif d['status'] in ('approved', 'implemented') and specs[x]['status'] not in (
-                'implemented',
-                'superseded',
-            ):
-                bad.append(f'{n}: is {d["status"]}, but {x} is not implemented')
+                continue
+            of = specs[x]['status']
+            # An approved spec may wait. It cannot be implemented before what it needs.
+            if d['status'] == 'approved' and of not in ('approved', 'implemented'):
+                bad.append(f'{n}: is approved, but {x} is {of}')
+            elif d['status'] == 'implemented' and of not in ('implemented', 'superseded'):
+                bad.append(f'{n}: is implemented, but {x} is not implemented')
         seen, todo = set(), list(d['depends_on'])
         while todo:
             x = todo.pop()

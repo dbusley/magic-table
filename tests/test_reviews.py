@@ -123,12 +123,38 @@ class Rules(unittest.TestCase):
         steps = dict(re.findall(r'(?m)^(\d+)\. (.*)$', loop))
         self.assertEqual(
             steps['2'],
-            '**Approve or drop.** The owner reads the draft once it is on `main`. To approve it, '
-            'the owner settles every open question, commits and pushes that, and runs '
-            '`make approve SPEC=NNN`. For a spec that will not be built, the owner runs '
-            "`make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never "
-            'runs them. *Human gate.*',
+            '**Approve or drop.** The owner reads the draft and runs `make approve SPEC=NNN`. It '
+            'takes the spec from `main`, or merges the `docs/` branch on GitHub that has it. If '
+            'there are open questions, it asks once whether to accept their suggestions. To decide '
+            'one differently, the owner has the draft changed first. For a spec that is on `main` '
+            "and will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit "
+            'to `main` and push. An agent never runs them. *Human gate.*',
         )
+        build = read('.claude', 'skills', 'build-spec', 'SKILL.md')
+        self.assertIn(
+            '\n1. Open `specs/` and find it. If `status` is not `approved`, stop and say so. Do not '
+            'approve it yourself. If a spec in its `depends_on` is not `implemented`, stop and name '
+            'it: the spec has to wait.\n',
+            build,
+        )
+        new = read('.claude', 'skills', 'new-spec', 'SKILL.md')
+        self.assertIn(
+            '\n4. Put anything undecided under Open questions, as a numbered list. Give every '
+            'question a suggestion in the same item: `1. **Question?** Why it matters. Suggestion: '
+            'what to do.` Write the rest of the spec as if every suggestion were accepted, so that '
+            'approving only has to replace the questions with `None`. Do not hide a guess in the '
+            'text: if it was a choice, it is a question. If you cannot suggest an answer, ask the '
+            'owner before you write.\n',
+            new,
+        )
+        self.assertIn(
+            '\n6. Run `make verify`, commit, and show the owner the open questions with their '
+            'suggestions. If the owner decides one differently, change the whole text to fit and '
+            'remove the question. Only the owner approves.\n',
+            new,
+        )
+        # No list of specs: every draft added a row, and the next branch then conflicted.
+        self.assertNotRegex(read('specs', 'README.md'), r'(?m)^(\| *\[?|[-*] +\[?)\d{3}\b')
         # the spec quotes both, and must say the same
         spec = read('specs', '015-approve-and-drop.md')
         self.assertIn(f'> 11. {rules["11"]}\n', spec)

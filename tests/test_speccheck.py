@@ -139,7 +139,7 @@ class Checker(unittest.TestCase):
         approved = needs.replace('status: implemented', 'status: approved')
         self.assertEqual(
             self.run_on(approved, more=more),
-            ['001-thing: is approved, but 002-other is not implemented'],
+            ['001-thing: is approved, but 002-other is dropped'],
         )
         self.assertEqual(
             self.run_on(needs, more=more),
@@ -148,6 +148,41 @@ class Checker(unittest.TestCase):
         draft = needs.replace('status: implemented', 'status: draft')
         self.assertEqual(self.run_on(draft, more=more), [])
 
+
+    def needing(self, status, of):
+        """The problems of a spec with this status, whose one dependency has that one."""
+        other = GOOD.replace('001-thing', '002-other')
+        other = other.replace('status: implemented', f'status: {of}')
+        extra = {
+            'superseded': 'superseded_by: "001-thing"\n',
+            'dropped': 'dropped_because: "No use."\n',
+        }
+        other = other.replace('depends_on: []', extra.get(of, '') + 'depends_on: []')
+        other = other.replace('thing.py', 'other.py')
+        needs = GOOD.replace('depends_on: []', 'depends_on:\n  - "002-other"')
+        needs = needs.replace('status: implemented', f'status: {status}')
+        return self.run_on(needs, more={'specs/002-other.md': other, 'other.py': ''})
+
+    def test_approved_may_wait(self):
+        for of in ('approved', 'implemented'):
+            with self.subTest(of):
+                self.assertEqual(self.needing('approved', of), [])
+        for of in ('draft', 'dropped', 'superseded'):
+            with self.subTest(of):
+                self.assertEqual(
+                    self.needing('approved', of), [f'001-thing: is approved, but 002-other is {of}']
+                )
+
+    def test_implemented_after_its_dependencies(self):
+        for of in ('implemented', 'superseded'):
+            with self.subTest(of):
+                self.assertEqual(self.needing('implemented', of), [])
+        for of in ('draft', 'approved', 'dropped'):
+            with self.subTest(of):
+                self.assertEqual(
+                    self.needing('implemented', of),
+                    ['001-thing: is implemented, but 002-other is not implemented'],
+                )
 
     def test_java_checks(self):
         def found(java, path='src/test/java/p/CombatTest.java', method='adds'):

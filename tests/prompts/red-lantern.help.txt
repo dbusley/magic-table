@@ -13,14 +13,16 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
-Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
 
 Recent events, oldest first:
 Mulligan: opponent has kept a hand of 7 cards
@@ -53,14 +55,16 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
-Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
 Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
 Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
 
 Recent events, oldest first:
 Mulligan: opponent has kept a hand of 7 cards
@@ -115,16 +119,18 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Mulligan: opponent has kept a hand of 7 cards
@@ -167,16 +173,18 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Mulligan: opponent has kept a hand of 7 cards
@@ -217,16 +225,18 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Mulligan: opponent has kept a hand of 7 cards
@@ -277,20 +287,22 @@ chosen: 4
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Turn: Turn 2 (you)
@@ -344,20 +356,22 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Land: you played Rockface Village (48)
@@ -408,20 +422,22 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Add To Stack: you cast Hired Claw
@@ -473,20 +489,22 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Add To Stack: you cast Hired Claw
@@ -518,10 +536,10 @@ Board:
 
 Your plan from last time: plan 13
 
-You decide: TARGET for Fanatical Firebrand: {T}, Sacrifice CARDNAME: It deals 1 damage to any target.
+You already used Fanatical Firebrand. Who takes the 1 damage?
 Choose exactly 1.
-1. opponent
-2. Seasoned Cryomancer 2/2 [opponent's,sick] id96
+1. deal 1 damage to your opponent
+2. deal 1 damage to the opponent's Seasoned Cryomancer 2/2 [opponent's,sick] id96
 
 === 15
 menu:
@@ -538,20 +556,22 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Land: opponent played Gloomlake Verge (80)
@@ -618,20 +638,22 @@ chosen: 3
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Land: you played Mountain (22)
@@ -685,21 +707,23 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Add To Stack: you cast Fanatical Firebrand
@@ -752,21 +776,23 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Add To Stack: you cast Fanatical Firebrand
@@ -800,10 +826,10 @@ Board:
 
 Your plan from last time: plan 20
 
-You decide: TARGET for Burst Lightning: CARDNAME deals 2 damage to any target. If CARDNAME was kicked, it deals 4 damage instead.
+You already cast Burst Lightning. Who takes the 2 damage?
 Choose exactly 1.
-1. opponent
-2. Seasoned Cryomancer 1/1 [opponent's,tapped,[M1M1]] id96
+1. deal 2 damage to your opponent
+2. deal 2 damage to the opponent's Seasoned Cryomancer 1/1 [opponent's,tapped,[M1M1]] id96
 
 === 22
 menu:
@@ -814,21 +840,23 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Add To Stack: you activated Fanatical Firebrand targeting [Seasoned Cryomancer (96)]
@@ -891,21 +919,23 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Life: Life: opponent 20 > 19
@@ -975,21 +1005,23 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 
 Recent events, oldest first:
 Life: Life: you 20 > 19
@@ -1049,22 +1081,24 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1114,22 +1148,24 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1176,22 +1212,24 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1242,22 +1280,24 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1290,10 +1330,10 @@ Board:
 
 Your plan from last time: plan 30
 
-You decide: TARGET for Lightning Strike: CARDNAME deals 3 damage to any target.
+You already cast Lightning Strike. Who takes the 3 damage?
 Choose exactly 1.
-1. opponent
-2. Jace Token loyalty 1 [opponent's,[LOYALTY]] id122
+1. deal 3 damage to your opponent
+2. deal 3 damage to the opponent's Jace Token loyalty 1 [opponent's,[LOYALTY]] id122
 
 === 32
 menu:
@@ -1312,22 +1352,24 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Lightning Strike | {1}{R} | Instant | Lightning Strike deals 3 damage to any target.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1387,21 +1429,23 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1458,21 +1502,23 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1529,21 +1575,23 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+Seasoned Cryomancer | {1}{U}{U} | Creature - Human Wizard | 2/2 | When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.\n{3}{U}{U}, Exile this card from your graveyard: Draw two cards.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1601,21 +1649,23 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
-The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1667,21 +1717,23 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
-The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1735,21 +1787,23 @@ chosen: 2
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
-The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1782,11 +1836,11 @@ Board:
 
 Your plan from last time: plan 42
 
-You decide: TARGET for Fanatical Firebrand: {T}, Sacrifice CARDNAME: It deals 1 damage to any target.
+You already used Fanatical Firebrand. Who takes the 1 damage?
 Choose exactly 1.
-1. opponent
-2. The Theorist, Jace Beleren loyalty 4 [opponent's,[LOYALTY x 4]] id109
-3. Illusion Token 1/1 [opponent's,sick] id137
+1. deal 1 damage to your opponent
+2. deal 1 damage to the opponent's The Theorist, Jace Beleren loyalty 4 [opponent's,[LOYALTY x 4]] id109
+3. deal 1 damage to the opponent's Illusion Token 1/1 [opponent's,sick] id137
 
 === 44
 menu:
@@ -1805,21 +1859,23 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
-The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1874,21 +1930,23 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
-The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -1945,23 +2003,25 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
-The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
-Theorist's Sanctum | no cost | Land - Island | ({T}: Add {U}.)\nAs this land enters, you may behold a Jace. If you don't, this land enters tapped. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\n{2}{U}, {T}: Empower Jace 2.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Theorist's Sanctum | no cost | Land - Island | ({T}: Add {U}.)\nAs this land enters, you may behold a Jace. If you don't, this land enters tapped. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\n{2}{U}, {T}: Empower Jace 2.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -2027,23 +2087,25 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
-The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
-Theorist's Sanctum | no cost | Land - Island | ({T}: Add {U}.)\nAs this land enters, you may behold a Jace. If you don't, this land enters tapped. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\n{2}{U}, {T}: Empower Jace 2.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Theorist's Sanctum | no cost | Land - Island | ({T}: Add {U}.)\nAs this land enters, you may behold a Jace. If you don't, this land enters tapped. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\n{2}{U}, {T}: Empower Jace 2.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -2094,23 +2156,25 @@ chosen: 1
 prompt:
 Your deck: 4 Burst Lightning, 2 Chandra, Torch of Defiance, 4 Emberheart Challenger, 4 Fanatical Firebrand, 4 Hired Claw, 3 Lightning Strike, 19 Mountain, 4 Nova Hellkite, 2 Plasma Bolt, 2 Rockface Village, 3 Soulstone Sanctuary, 4 Stingcaster Mage, 3 Tersa Lightshatter, 2 Tomik, Izzet Sparkmage
 
-Rules text (name | cost | type | power/toughness | text):
-The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Rules text of your cards (name | cost | type | power/toughness | text):
 Emberheart Challenger | {1}{R} | Creature - Mouse Warrior | 2/2 | Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nValiant — Whenever Emberheart Challenger becomes the target of a spell or ability you control for the first time each turn, exile the top card of your library. Until end of turn, you may play that card.
 Fanatical Firebrand | {R} | Creature - Goblin Pirate | 1/1 | Haste\n{T}, Sacrifice Fanatical Firebrand: It deals 1 damage to any target.
 Tersa Lightshatter | {2}{R} | Legendary Creature - Orc Wizard | 3/3 | Haste\nWhen Tersa Lightshatter enters, discard up to two cards, then draw that many cards.\nWhenever Tersa Lightshatter attacks, if there are seven or more cards in your graveyard, exile a card at random from your graveyard. You may play that card this turn.
-Theorist's Sanctum | no cost | Land - Island | ({T}: Add {U}.)\nAs this land enters, you may behold a Jace. If you don't, this land enters tapped. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\n{2}{U}, {T}: Empower Jace 2.
-Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Rockface Village | no cost | Land | {T}: Add {C}.\n{T}: Add {R}. Spend this mana only to cast a creature spell.\n{R}, {T}: Target Lizard, Mouse, Otter, or Raccoon you control gets +1/+0 and gains haste until end of turn. Activate only as a sorcery.
 Stingcaster Mage | {1}{R} | Creature - Human Wizard | 2/1 | Haste\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)
 Burst Lightning | {R} | Instant | Kicker {4} (You may pay an additional {4} as you cast this spell.)\nBurst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.
+Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
+Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
+
+Rules text of cards your opponent has shown (name | cost | type | power/toughness | text):
+The Theorist, Jace Beleren | {2}{U}{U} | Legendary Planeswalker - Jace | At the beginning of each opponent's draw step, you draw a card.\n[+1]: Create a 1/1 blue Illusion creature token.\n[-2]: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n[-6]: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.
+Theorist's Sanctum | no cost | Land - Island | ({T}: Add {U}.)\nAs this land enters, you may behold a Jace. If you don't, this land enters tapped. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\n{2}{U}, {T}: Empower Jace 2.
+Demolition Field | no cost | Land | {T}: Add {C}.\n{2}, {T}, Sacrifice Demolition Field: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Gloomlake Verge | no cost | Land | {T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Shipwreck Marsh | no cost | Land | Shipwreck Marsh enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.
 Countersculpt | {U}{U} | Instant | As an additional cost to cast this spell, behold a Jace or pay {1}. (To behold a Jace, choose a Jace you control or reveal a Jace card from your hand.)\nCounter target spell. Empower Jace 1. (Put a loyalty counter on a Jace token you control. If you don't control one, first create a blue Jace planeswalker token with "[-1]: Surveil 1" and "[-3]: Draw a card.")
 Requiting Hex | {B} | Instant | As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.
 Restless Reef | no cost | Land | Restless Reef enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Restless Reef becomes a 4/4 blue and black Shark creature with deathtouch until end of turn. It's still a land.\nWhenever Restless Reef attacks, target player mills 4 cards.
-Hired Claw | {R} | Creature - Lizard Mercenary | 1/2 | Whenever you attack with one or more Lizards, Hired Claw deals 1 damage to target opponent.\n{1}{R}: Put a +1/+1 counter on Hired Claw. Activate only if an opponent lost life this turn and only once each turn.
-Mountain | no cost | Basic Land - Mountain | ({T}: Add {R}.)
 Island | no cost | Basic Land - Island | ({T}: Add {U}.)
 
 Recent events, oldest first:
@@ -2143,12 +2207,12 @@ Board:
 
 Your plan from last time: plan 51
 
-You decide: TARGET for Burst Lightning: CARDNAME deals 2 damage to any target. If CARDNAME was kicked, it deals 4 damage instead. by Tersa Lightshatter (56)
+You already cast Burst Lightning. Who takes the 2 damage?
 Choose exactly 1.
-1. opponent
-2. Restless Reef 4/4 [opponent's] id95
-3. The Theorist, Jace Beleren loyalty 4 [opponent's,[LOYALTY x 4]] id109
-4. Illusion Token 1/1 [opponent's,sick] id174
+1. deal 2 damage to your opponent
+2. deal 2 damage to the opponent's Restless Reef 4/4 [opponent's] id95
+3. deal 2 damage to the opponent's The Theorist, Jace Beleren loyalty 4 [opponent's,[LOYALTY x 4]] id109
+4. deal 2 damage to the opponent's Illusion Token 1/1 [opponent's,sick] id174
 
 === end
 decisions: 52

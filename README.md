@@ -105,9 +105,19 @@ Behind the scenes, `table.py` starts a game and prints one private key per seat.
 
 It shows the board, both hands and the stack. Beside each model's picture is what it was thinking. A row between the players shows the phase, and you can click one to jump to the next time the game was in it.
 
+Each battlefield scrolls by itself, so both players' life and hands stay in view. The background of each half shows that deck's colors, as far as the game has shown them.
+
 "What happened" has one short line for each move by either player, grouped by turn. Hover over or click a line marked "why" to read the model's reason. "hit own side" means a spell or ability damaged its own player or their card. Forge's full log is folded away below. Forge's own AI does not explain itself, so it has no reasons.
 
 You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.
+
+A Java version of that is being built. It shows finished games only, with the same page, and you do not need it: `python3 viewer.py` still works. It needs a JDK 21 with `JAVA_HOME` set to it, and a network the first time:
+
+    ./gradlew -q :app:run
+
+Add `--args="--no-browser"` to keep it from opening the browser. Ctrl+C stops it.
+
+If the server stops answering, the page says that it is not live, dims the board and keeps trying to reconnect. When a set of games ends, the page shows the final score.
 
 If you play a seat yourself, your opponent's hand and thoughts stay hidden until the game is over.
 
@@ -117,7 +127,7 @@ Small models are bad at arithmetic and easy to distract. So by default the table
 
 - It works out the combat math and puts it in the prompt.
 - It takes obvious mistakes off the menu. For example, removal is never aimed at the model's own side.
-- It always plays a land when it can, keeps sensible opening hands, and takes a guaranteed win, including burn plus an attack.
+- It always plays a land when it can, keeps sensible opening hands (with lands that make the colors of a cheap card), and takes a guaranteed win, including burn plus an attack.
 - It taps Cavern of Souls when that makes a creature uncounterable.
 - With `--votes 5` it asks five times and takes the most common answer.
 

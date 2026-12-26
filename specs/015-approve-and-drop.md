@@ -1,7 +1,7 @@
 ---
 id: "015-approve-and-drop"
 title: "Commands to approve or drop a spec"
-version: 1
+version: 2
 status: implemented
 depends_on:
   - "000-baseline"
@@ -28,7 +28,7 @@ The owner approves a spec by editing a line, committing and pushing by hand, oft
 - Changes to what `make finish` does.
 - Commands for `superseded`, or for taking back an approval or a drop.
 - Dropping a spec that is already approved or implemented.
-- Approving a draft that is not on `main` yet. Merge its branch first.
+- Approving a draft that is only on this computer. `approve` takes it from `main` or from a `docs/` branch on GitHub (spec 022).
 - Detecting who runs the commands. They cannot tell the owner from an agent. The rule in `AGENT_PROTOCOL.md` says who may.
 - Changing the status of any existing spec.
 
@@ -71,7 +71,7 @@ The owner approves a spec by editing a line, committing and pushing by hand, oft
 
 **`specs/README.md`**, step 2 of the loop becomes:
 
-> 2. **Approve or drop.** The owner reads the draft once it is on `main`. To approve it, the owner settles every open question, commits and pushes that, and runs `make approve SPEC=NNN`. For a spec that will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
+> 2. **Approve or drop.** The owner reads the draft and runs `make approve SPEC=NNN`. It takes the spec from `main`, or merges the `docs/` branch on GitHub that has it. If there are open questions, it asks once whether to accept their suggestions. To decide one differently, the owner has the draft changed first. For a spec that is on `main` and will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
 
 In the same file, the frontmatter table gets `dropped` as a status and a row for `dropped_because`, and the row for `superseded_by` says that dropped specs are not deleted either. "What `make spec` checks" names the new check. Backlog item 17 says "Superseded" instead of "Dropped", because that is the status of spec 009.
 
@@ -85,16 +85,16 @@ In this section, **GitHub** is the remote called `origin`. The **main folder** i
 
 They refuse, and change nothing, unless all of this is true:
 
-1. `SPEC` is given and matches exactly one spec on the local `main`. The spec is read from that commit, not from the files in the folder.
+1. `SPEC` is given and matches exactly one spec. `drop` looks on the local `main`. `approve` first fetches `main` and the `docs/` branches from GitHub, and looks on GitHub's `main`, then on the `docs/` branches, where only one may have it (spec 022). The spec is read from a commit, not from the files in the folder.
 2. Its `status` is `draft`. The refusal says what the status is.
-3. The spec file has no uncommitted changes in the folder the command runs in, nor in the folder on `main`. The owner may be reading text that is not on `main`.
+3. The spec file has no uncommitted changes in the folder the command runs in, nor in the folder on `main`. The owner may be reading text that is not on `main`. For `approve`, in the folder on `main` this covers every file that differs between the local `main` and what will be pushed, untracked ones too.
 4. No merge or cherry-pick is under way in the folder on `main`, and no folder is in the middle of a rebase or bisect of `main`.
-5. The local `main` and `main` on GitHub are the same commit. They are compared with `git ls-remote`, which changes nothing here. The refusal says to run `git push origin main` when the local `main` is only ahead, and `git pull` on `main` otherwise. When GitHub cannot be reached, it says that.
+5. For `drop`, the local `main` and `main` on GitHub are the same commit. For `approve`, the local `main` may be behind, and has no commit that GitHub does not. They are compared with `git ls-remote`, which changes nothing here. The refusal says to run `git push origin main` when the local `main` is only ahead, and `git pull` on `main` otherwise. When GitHub cannot be reached, it says that.
 
 `make approve` also checks:
 
-6. Open questions is `None`, by the same rule as `make spec`.
-7. Every spec in `depends_on` is `implemented`. The refusal names each one that is not, with its status: `approve: 013-clearer-questions-in-games is waiting for 014-no-void-games (approved)`. Several are separated by commas. A dropped or superseded spec is not implemented either: change `depends_on` first. `make spec` still accepts an approved or implemented spec that depends on a superseded one, because 012 does.
+6. Open questions is `None`, by the same rule as `make spec`, or is a numbered list in which every question has a suggestion. For a list, standard input and output are a terminal. `approve` prints the questions and asks once whether to accept the suggestions. On yes the section becomes `None`, and on anything else nothing changes.
+7. Every spec in `depends_on` is `approved` or `implemented`. The refusal names each one that is neither, with its status: `approve: 022-approve-in-one-step cannot wait for 006-no-wasted-turn (draft)`. Several are separated by commas. A dropped or superseded spec stops it too: change `depends_on` first. When one is only approved, the last line says that the spec waits for it. `make spec` accepts an implemented spec that depends on a superseded one, because 012 does.
 
 `make drop` also checks:
 
@@ -104,12 +104,12 @@ They refuse, and change nothing, unless all of this is true:
 
 ### What they do then
 
-1. Make a temporary worktree outside the repository, at the commit of `main` and on no branch.
-2. Change the status line in the frontmatter there. `make drop` adds the `dropped_because` line. Nothing else in the file changes.
+1. Make a temporary worktree outside the repository, at the commit of `main` and on no branch. For `approve` that is GitHub's `main`, and a `docs/` branch that has the spec is merged there, always with a merge commit. Spec 022 says what stops the merge. Checks 2, 6 and 7 look at the merged text.
+2. Change the status line in the frontmatter there. `make drop` adds the `dropped_because` line. `make approve` also replaces the open questions with `None`, after a yes. Nothing else in the file changes.
 3. Run `make verify` there and show its output. It tests `main` as it will be, without anybody's uncommitted work. `BECAUSE` and the outer make's flags are not passed on to it.
 4. Commit the spec file alone, still in the temporary worktree.
-5. Repeat checks 3, 4 and 5 of the list above (uncommitted changes, operations under way, level with GitHub), because `make verify` takes a while.
-6. Push that commit to `main` on GitHub, without force.
+5. Repeat checks 3, 4 and 5 of the list above (uncommitted changes, operations under way, level with GitHub), because `make verify` takes a while. For `approve`, GitHub's `main` must still be where it was fetched, and the local `main` must not have moved.
+6. Push that commit to `main` on GitHub, without force. A merge and the approval arrive in one push.
 7. Move the local `main` to that commit. If there is a folder on `main`, this is a fast-forward there, which also updates the spec file on disk. Otherwise only the branch moves.
 8. Remove the temporary worktree, also after a failure, and say what was pushed.
 
@@ -119,7 +119,7 @@ The commands are part of the branch that is checked out. A branch made before th
 
 ### When something goes wrong
 
-- **Steps 1 to 5 fail, or Ctrl-C is pressed during them:** the local `main`, GitHub and every folder are as they were. Exit code 1.
+- **Steps 1 to 5 fail, the owner says no, or Ctrl-C is pressed during them:** the local `main`, GitHub and every folder are as they were. Only git's record of what is on GitHub may be newer. Exit code 1.
 - **The push fails or is stopped with Ctrl-C:** the command asks GitHub which commit `main` has now. If it is the new commit, the push arrived and the command goes on with step 7. If it is not, this command has changed nothing, and the exit code is 1. If GitHub does not answer, the command says that the push may have arrived and to look at `main` on GitHub before trying again, and the exit code is 1.
 - **Step 7 fails:** the change is on GitHub and stays there. The command says so, and says to run `git pull` on `main`. Exit code 1. Ctrl-C is ignored during steps 7 and 8.
 - **The temporary worktree cannot be removed:** the command names its path. This does not change the exit code.
@@ -143,11 +143,11 @@ Tests in `tests/test_finish.py` build a small repository in a temporary folder, 
   Check: tests/test_finish.py::Decide.test_approve_on_main
 - **AC-3** Both commands refuse, and nothing changed, for: no `SPEC`, an unknown spec, each status but `draft`, a spec file with uncommitted changes, a merge under way in the folder on `main`, and a rebase of `main` under way.
   Check: tests/test_finish.py::Decide.test_refuses
-- **AC-4** `approve` refuses a draft with an open question, and nothing changed. `drop` accepts it.
+- **AC-4** `approve` refuses a draft with an open question that has no suggestion, and nothing changed. `drop` accepts it.
   Check: tests/test_finish.py::Decide.test_open_question
-- **AC-5** `approve` refuses when dependencies are a draft, approved, superseded or dropped, names every one with its status, and nothing changed. It accepts implemented ones.
+- **AC-5** `approve` refuses when dependencies are a draft, superseded or dropped, names every one of them with its status, and nothing changed. It accepts approved and implemented ones.
   Check: tests/test_finish.py::Decide.test_waiting_for
-- **AC-6** Both refuse, and nothing changed, when the local `main` is ahead of GitHub, behind it, or both, and when GitHub cannot be reached. The message says which command to run, or that GitHub cannot be reached.
+- **AC-6** Both refuse, and nothing changed, when the local `main` is ahead of GitHub or has diverged from it, and when GitHub cannot be reached. `drop` also refuses when it is only behind. The message says which command to run, or that GitHub cannot be reached.
   Check: tests/test_finish.py::Decide.test_not_level
 - **AC-7** Nothing changed after a failed `make verify`, a failed commit, a rejected push, or Ctrl-C during `make verify`.
   Check: tests/test_finish.py::Decide.test_failure_changes_nothing
