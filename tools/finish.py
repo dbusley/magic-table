@@ -23,25 +23,40 @@ class _Refusal(Exception):
     pass
 
 
-def _say(line):
-    # Flushed, so that our lines stay in order with what make prints.
-    print(line, flush=True)
+def _visible(text):
+    """The text with what a terminal would act on, or not show, written as its escape.
 
-
-def _git(root, *args):
-    return subprocess.run(
-        ['git', '-C', root, *args],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        encoding='utf-8',
-        errors='replace',
-        # While Ctrl-C is ignored, git also gets its own group: it would stop for it anyway.
-        start_new_session=signal.getsignal(signal.SIGINT) == signal.SIG_IGN,
+    A draft could otherwise erase, hide or reorder what the owner says yes to."""
+    return ''.join(
+        c if c.isprintable() or c in '\n\t' else c.encode('unicode_escape').decode('ascii')
+        for c in text
     )
 
 
-def _out(root, *args):
-    r = _git(root, *args)
+def _say(line):
+    # Flushed, so that our lines stay in order with what make prints.
+    print(_visible(line), flush=True)
+
+
+def _git(root, *args, exact=False):
+    """Run git. With exact, a carriage return in its output does not turn into a new line."""
+    r = subprocess.run(
+        ['git', '-C', root, *args],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        # While Ctrl-C is ignored, git also gets its own group: it would stop for it anyway.
+        start_new_session=signal.getsignal(signal.SIGINT) == signal.SIG_IGN,
+    )
+    r.stdout, r.stderr = (b.decode('utf-8', 'replace') for b in (r.stdout, r.stderr))
+    if not exact:
+        r.stdout, r.stderr = (
+            t.replace('\r\n', '\n').replace('\r', '\n') for t in (r.stdout, r.stderr)
+        )
+    return r
+
+
+def _out(root, *args, exact=False):
+    r = _git(root, *args, exact=exact)
     if r.returncode:
         raise _Refusal(f'git {args[0]} failed: {r.stderr.strip()}')
     return r.stdout
@@ -388,7 +403,7 @@ def _commit(work, rel, base, status, because, message, settle=False):
         raise _Refusal(f'make verify changed {rel} or committed')
     r = _git(work, 'commit', '-q', '-m', message, '--', rel)
     if r.returncode:
-        sys.stderr.write(r.stdout + r.stderr)
+        sys.stderr.write(_visible(r.stdout + r.stderr))
         sys.stderr.flush()
         raise _Refusal('the commit failed')
     _say(f'Committed: {message}')
@@ -526,7 +541,7 @@ def _merge(work, there, branch, name):
         work, 'merge', '-q', '--no-ff', '--commit', '-m', f'Merge {branch}', f'origin/{branch}'
     )
     if r.returncode:
-        unmerged = _out(work, 'diff', '--name-only', '-z', '--diff-filter=U')
+        unmerged = _out(work, 'diff', '--name-only', '-z', '--diff-filter=U', exact=True)
         clash = [f for f in unmerged.split('\0') if f]
         if clash:
             raise _Refusal(
@@ -534,7 +549,7 @@ def _merge(work, there, branch, name):
                 'Merge main into that branch and push it'
             )
         raise _Refusal(f'merging {branch} failed: {(r.stderr + r.stdout).strip()}')
-    diff = _out(work, 'diff', '--name-only', '-z', '--no-renames', there, 'HEAD')
+    diff = _out(work, 'diff', '--name-only', '-z', '--no-renames', there, 'HEAD', exact=True)
     changed = [f for f in diff.split('\0') if f]
     old, new = _specs(work, there), _specs(work, 'HEAD')
     if name not in new:
@@ -589,7 +604,7 @@ def _questions(rel, body):
         rest = re.split(r'Suggestion[*_]*:', q, maxsplit=1)
         if len(rest) < 2 or not rest[1].strip(' \t\n*_'):
             raise _Refusal(f'{rel}: open question {q.split(".")[0]} has no suggestion')
-    return [q.rstrip() for q in items]
+    return [q.rstrip(' \t\n') for q in items]
 
 
 def _ask(rel, questions):
@@ -614,7 +629,7 @@ def _check_files(root, rel, here, new):
     _check_state(root, tree)
     if tree:
         # Step 8 comes after the push, so whatever would stop it has to be found now.
-        diff = _out(root, 'diff', '--name-only', '-z', '--no-renames', here, new)
+        diff = _out(root, 'diff', '--name-only', '-z', '--no-renames', here, new, exact=True)
         paths = {rel, *(f for f in diff.split('\0') if f)}
         # A file where the merge needs a folder is in the way too.
         for p in list(paths):
@@ -631,6 +646,7 @@ def _check_files(root, rel, here, new):
             '--ignored=matching',
             '--',
             *(f':(literal){p}' for p in sorted(paths)),
+            exact=True,
         )
         bad = [e[3:] for e in found.split('\0') if e]
         if bad:
@@ -658,7 +674,11 @@ def _approve(root, spec):
     with _temporary(root, there) as work:
         changed = _merge(work, there, branch, name) if branch else []
         merged = _out(work, 'rev-parse', 'HEAD').strip()
-        d, body = _spec_at(work, merged, name)
+        # From the file, which has the text as it is. What git prints loses carriage returns.
+        try:
+            d, body = frontmatter(_read(os.path.join(work, rel)).decode('utf-8'))
+        except ValueError as e:
+            raise _Refusal(f'{rel}: {e}')
         if d.get('status') != 'draft':
             raise _Refusal(f'{rel} is {d.get("status")}, not draft')
         waits = _waits_for(work, merged, name, d)
@@ -733,7 +753,8 @@ def _run(verb, step, *args):
         why = str(e)
     except KeyboardInterrupt:
         why = 'stopped. Nothing was changed'
-    _say(f'{verb}: ' + ' '.join(why.split()))
+    # Escaped before the split, which would take a carriage return for a space.
+    _say(f'{verb}: ' + ' '.join(_visible(why).split()))
     return 1
 
 

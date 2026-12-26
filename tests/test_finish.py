@@ -1249,10 +1249,49 @@ class OneStep(GitHub):
         self.assertIn('push failed', out.splitlines()[-1])
         self.failed(before, code, out)
 
+    def test_control_characters(self):
+        """Nothing from a branch can erase, hide or reorder what the terminal shows."""
+        question = '1. Caf\u00e9\x1b[2K\x1b[8m\u202e\rna\u00efve? Suggestion: yes.'
+        files = {NEW_SPEC: asking(new_spec(), question), 'odd\x1b[8m\r.txt': 'x\n'}
+        self.on_github(files, BRANCH_OF_DRAFT)
+
+        def visible(out, *shown):
+            for raw in ('\x1b', '\u202e', '\r'):
+                self.assertNotIn(raw, out)
+            for text in shown:
+                self.assertIn(text, out)
+
+        code, out = self.on_terminal(b'n\n', args=('approve', '008'))
+        self.assertEqual(code, 1, out)
+        shown = '1. Caf\u00e9\\x1b[2K\\x1b[8m\\u202e\\rna\u00efve? Suggestion: yes.'
+        visible(out, shown, '  odd\\x1b[8m\\r.txt')
+        # A refusal that quotes a branch name.
+        self.on_github({NEW_SPEC: new_spec()}, 'docs/odd\u202e')
+        code, out = self.on_terminal(args=('approve', '008'))
+        self.assertEqual(code, 1, out)
+        visible(out, 'more than one', 'docs/odd\\u202e')
+
+    def test_local_main_moves(self):
+        """A commit on the local main while make verify runs: nothing is pushed."""
+        self.write('during', f'git -C "{self.repo}" commit -q --allow-empty -m mine\n', at=self.base)
+        start = self.mains()[1]
+        code, out = self.approve()
+        self.assertEqual(code, 1, out)
+        self.assertIn('main moved', out.splitlines()[-1])
+        self.assertEqual(self.mains()[1], start)
+        self.assertEqual(self.git('log', '-1', '--format=%s', 'main').strip(), 'mine')
+        self.assertEqual(self.git('rev-parse', 'main^').strip(), start)
+
     def test_file_in_the_way(self):
         files = {NEW_SPEC: asking(new_spec()), 'code.py': 'theirs\n', 'new.txt': 'theirs\n'}
-        self.on_github(files, BRANCH_OF_DRAFT)
-        for what, path in (('uncommitted', 'code.py'), ('untracked', 'new.txt')):
+        self.on_github({**files, 'notes.txt': 'theirs\n'}, BRANCH_OF_DRAFT)
+        # Git would overwrite an ignored file without a word.
+        self.write('.git/info/exclude', 'notes.txt\n')
+        for what, path in (
+            ('uncommitted', 'code.py'),
+            ('untracked', 'new.txt'),
+            ('ignored', 'notes.txt'),
+        ):
             for where in ('here', 'worktree'):
                 with self.subTest(what=what, where=where):
                     at = self.repo
@@ -1269,6 +1308,8 @@ class OneStep(GitHub):
                     self.assertIn(path, out)
                     self.assertIn(at, out)
                     self.assertEqual(self.state(), before)
+                    with open(os.path.join(at, path), encoding='utf-8') as f:
+                        self.assertEqual(f.read(), 'mine\n')
                     if where == 'worktree':
                         self.git('worktree', 'remove', '--force', self.tree)
                         self.git('switch', '-q', 'main')
