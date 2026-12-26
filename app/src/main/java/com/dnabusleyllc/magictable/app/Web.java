@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.dnabusleyllc.magictable.app;
+
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.apache.catalina.AccessLog;
+import org.apache.catalina.connector.Request;
+import org.apache.catalina.connector.Response;
+import org.apache.catalina.valves.ErrorReportValve;
+import org.apache.catalina.valves.ValveBase;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+
+/** The routes, the checks and the headers. */
+final class Web implements Filter {
+  private static final Pattern SCRIPT = Pattern.compile("(?s)<script>(.*?)</script>");
+
+  private final Path folder;
+  private final Games games;
+  private final byte[] page;
+  private final Map<String, String> headers;
+
+  Web(Path folder) {
+    this.folder = folder;
+    games = new Games(folder);
+    String unusable = "There is no usable viewer.html in " + folder + ".";
+    try {
+      // Read once, so that the policy pins the script that is served.
+      page = Files.readAllBytes(folder.resolve("viewer.html"));
+    } catch (IOException e) {
+      throw new IllegalStateException(unusable);
+    }
+    // One char for each byte, so the script's bytes come back unchanged.
+    Matcher script = SCRIPT.matcher(new String(page, StandardCharsets.ISO_8859_1));
+    if (!script.find()) {
+      throw new IllegalStateException(unusable);
+    }
+    String hash = hash(script.group(1).getBytes(StandardCharsets.ISO_8859_1));
+    headers =
+        Map.of(
+            "Cache-Control", "no-store",
+            "X-Content-Type-Options", "nosniff",
+            "Cross-Origin-Resource-Policy", "same-origin",
+            "Referrer-Policy", "no-referrer",
+            "X-Frame-Options", "DENY",
+            "Content-Security-Policy",
+                "default-src 'none'; script-src 'sha256-"
+                    + hash
+                    + "'; style-src 'unsafe-inline';"
+                    + " img-src 'self' data:; connect-src 'self'; base-uri 'none';"
+                    + " form-action 'none'; frame-ancestors 'none'");
+  }
+
+  private static String hash(byte[] script) {
+    try {
+      return Base64.getEncoder()
+          .encodeToString(MessageDigest.getInstance("SHA-256").digest(script));
+    } catch (NoSuchAlgorithmException e) {
+      throw new AssertionError(e); // Every Java has it.
+    }
+  }
+
+  /** A server that listens on 127.0.0.1 only, whatever the settings say. */
+  TomcatServletWebServerFactory server(int port) {
+    TomcatServletWebServerFactory server = new TomcatServletWebServerFactory(port);
+    server.setAddress(ViewerApp.here());
+    server.addEngineValves(new Headers());
+    server.addConnectorCustomizers(
+        connector -> {
+          connector.setAllowTrace(true); // So that our check answers it.
+          connector.setProperty("useKeepAliveResponseHeader", "false");
+          // viewer.py never asks for a body before it refuses, so neither do we.
+          connector.setProperty("continueResponseTiming", "onRead");
+          // viewer.py takes long header lines, such as the cookies of other local pages.
+          connector.setProperty("maxHttpRequestHeaderSize", "65536");
+        });
+    server.addInitializers(
+        context -> {
+          context.addFilter("web", this).addMappingForUrlPatterns(null, false, "/*");
+          // Tomcat runs a filter only on the way to a servlet. This one is never reached.
+          context.addServlet("none", new HttpServlet() {}).addMapping("/");
+        });
+    // Tomcat's page for its own refusals would otherwise repeat the request and show exceptions.
+    server.addContextCustomizers(
+        context -> {
+          ErrorReportValve report = new ErrorReportValve();
+          report.setShowReport(false);
+          report.setShowServerInfo(false);
+          context.getParent().getPipeline().addValve(report);
+        });
+    return server;
+  }
+
+  /** Every request ends here. Nothing is passed on, so Tomcat serves no file of its own. */
+  @Override
+  public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+      throws IOException, ServletException {
+    HttpServletRequest asked = (HttpServletRequest) request;
+    HttpServletResponse answer = (HttpServletResponse) response;
+    String method = asked.getMethod();
+    String path = asked.getRequestURI(); // Not decoded, so only the exact path matches.
+    String host = asked.getHeader("Host");
+    String name = host == null ? "" : host.split(":", -1)[0];
+    if (!method.equals("GET") && !method.equals("POST")) {
+      refuse(answer, 501, "Not supported.");
+    } else if (!name.equals("127.0.0.1") && !name.equals("localhost")) {
+      refuse(answer, 403, "Forbidden.");
+    } else if (method.equals("POST")) {
+      refuse(answer, 403, "Forbidden.");
+    } else if ("cross-site".equals(asked.getHeader("Sec-Fetch-Site")) && !path.equals("/")) {
+      refuse(answer, 403, "Forbidden.");
+    } else {
+      try {
+        switch (path) {
+          case "/" -> send(answer, "text/html; charset=utf-8", page);
+          case "/ada.svg", "/ben.svg" ->
+              send(answer, "image/svg+xml", Files.readAllBytes(folder.resolve(path.substring(1))));
+          case "/options" -> json(answer, Games.JSON.createObjectNode().put("launch", false));
+          case "/games" -> json(answer, games.list());
+          case "/game" -> {
+            String query = asked.getQueryString();
+            json(
+                answer,
+                games.game(
+                    value(query, "id", "live"),
+                    number(value(query, "from", "0")),
+                    number(value(query, "feed", "0"))));
+          }
+          default -> refuse(answer, 404, "Not found.");
+        }
+      } catch (IOException | RuntimeException e) {
+        refuse(answer, 500, "Something went wrong.");
+      }
+    }
+  }
+
+  private static void json(HttpServletResponse answer, Object value) throws IOException {
+    send(answer, "application/json", Games.JSON.writeValueAsBytes(value));
+  }
+
+  private static void send(HttpServletResponse answer, String type, byte[] body)
+      throws IOException {
+    answer.setContentType(type);
+    answer.setContentLength(body.length);
+    answer.getOutputStream().write(body);
+  }
+
+  private static void refuse(HttpServletResponse answer, int status, String text)
+      throws IOException {
+    answer.setStatus(status);
+    send(answer, "text/plain;charset=utf-8", text.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /**
+   * The first value that is not empty, as Python's parse_qs has it. getParameter throws for %zz.
+   */
+  private static String value(String query, String key, String otherwise) {
+    for (String part : query == null ? new String[0] : query.split("&")) {
+      String[] pair = part.split("=", 2);
+      if (pair.length == 2 && !pair[1].isEmpty() && decode(pair[0]).equals(key)) {
+        return decode(pair[1]);
+      }
+    }
+    return otherwise;
+  }
+
+  /** A + is a space, and a % without two hex digits stays as it is. */
+  private static String decode(String text) {
+    String legal = text.replaceAll("%(?![0-9A-Fa-f]{2})", "%25");
+    return URLDecoder.decode(legal, StandardCharsets.UTF_8);
+  }
+
+  /** 0 unless all are decimal digits, of any alphabet. A huge number stays past every end. */
+  private static int number(String text) {
+    long number = 0;
+    for (int c : text.codePoints().toArray()) {
+      if (!Character.isDigit(c)) {
+        return 0;
+      }
+      number = Math.min(number * 10 + Character.digit(c, 10), Integer.MAX_VALUE);
+    }
+    return (int) number;
+  }
+
+  /**
+   * A valve on the engine, because Tomcat refuses a malformed request before any filter runs (ADR
+   * 0006). OPTIONS * gets no further than the access log, so this is one too and answers it there.
+   */
+  private final class Headers extends ValveBase implements AccessLog {
+    Headers() {
+      super(true);
+    }
+
+    @Override
+    public void invoke(Request request, Response response) throws IOException, ServletException {
+      headers.forEach(response::setHeader);
+      getNext().invoke(request, response);
+    }
+
+    @Override
+    public void log(Request request, Response response, long time) {
+      if ("OPTIONS".equals(request.getMethod()) && "*".equals(request.getRequestURI())) {
+        response.reset();
+        headers.forEach(response::setHeader);
+        try {
+          refuse(response, 501, "Not supported.");
+        } catch (IOException e) {
+          // The other side has gone.
+        }
+      }
+    }
+
+    @Override
+    public void setRequestAttributesEnabled(boolean enabled) {}
+
+    @Override
+    public boolean getRequestAttributesEnabled() {
+      return false;
+    }
+  }
+}

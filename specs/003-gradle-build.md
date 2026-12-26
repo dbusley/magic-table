@@ -1,7 +1,7 @@
 ---
 id: "003-gradle-build"
 title: "Build the Java side with Gradle"
-version: 3
+version: 4
 status: implemented
 depends_on:
   - "000-baseline"
@@ -45,14 +45,14 @@ touches:
 - Replacing `runtime.zip`, `runtime.py` or `tools/build_runtime.py`.
 - Moving the Java files, or committing a new `runtime.zip`. Spec 002 does both.
 - Needing Gradle to play. `make verify` may use Gradle and Java (ADR 0005).
-- A formatter plugin, or any other plugin than `java` and `idea`.
+- A formatter plugin, or any other plugin than `java` and `idea` in the main project.
 - Downloading a JDK.
 
 ## 3. Interfaces
 
 ### Gradle
 
-Gradle 9.9.4, Kotlin DSL, one project named `magic-table`. The wrapper is committed, with `distributionSha256Sum` set to `b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b`.
+Gradle 9.9.4, Kotlin DSL, a main project named `magic-table`. A second project, `app`, is described in spec 024. The wrapper is committed, with `distributionSha256Sum` set to `b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b`.
 
 | Task | What it does |
 | --- | --- |

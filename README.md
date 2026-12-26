@@ -111,6 +111,12 @@ Each battlefield scrolls by itself, so both players' life and hands stay in view
 
 You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.
 
+A Java version of that is being built. It shows finished games only, with the same page, and you do not need it: `python3 viewer.py` still works. It needs a JDK 21 with `JAVA_HOME` set to it, and a network the first time:
+
+    ./gradlew -q :app:run
+
+Add `--args="--no-browser"` to keep it from opening the browser. Ctrl+C stops it.
+
 If the server stops answering, the page says that it is not live, dims the board and keeps trying to reconnect. When a set of games ends, the page shows the final score.
 
 If you play a seat yourself, your opponent's hand and thoughts stay hidden until the game is over.

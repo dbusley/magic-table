@@ -23,6 +23,7 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
     make approve SPEC=NNN   # merge a draft's docs/ branch if need be, ask about its open questions, approve on main and push. Only the owner runs it.
     make drop SPEC=NNN BECAUSE='...'    # drop a draft on main with the reason, commit and push. Only the owner runs it.
     python3 app.py   # the browser menu
+    ./gradlew -q :app:run    # the Java app: finished games only. Needs JAVA_HOME at a JDK 21.
 
 ## Rules that are easy to break
 

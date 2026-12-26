@@ -27,6 +27,7 @@ __pycache__/
 # Gradle, and what IntelliJ writes when it imports from it
 /.gradle/
 /build/
+/app/build/
 *.iml
 .idea/modules.xml
 .idea/modules/

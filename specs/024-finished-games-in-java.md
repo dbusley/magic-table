@@ -1,7 +1,7 @@
 ---
 id: "024-finished-games-in-java"
 title: "Show finished games from the Java app"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "000-baseline"
@@ -199,14 +199,16 @@ These are the only differences. The comparison in AC-1 allows them and nothing e
 | A replay or a `summary.json` with `NaN` in it, which no browser can read | Passes it on | The empty answer, or the three defaults |
 | A `summary.json` that is not an object | Drops the connection | The three defaults |
 | A picture is missing | Drops the connection | 500 |
+| Other requests that no browser sends, and files that no recorder writes | Its own answer | May differ, and Tomcat's own pages also have `Content-Language`. The app gives more in six cases only: a space or tab after `Host: 127.0.0.1`, `GET http://127.0.0.1:PORT` with no path, exactly 100 header lines, an empty line before the request, `Sec-Fetch-Site: cross-site` written over two lines, and a replay with other bytes after the compressed data. |
 | `Server`, `Date`, `Connection`, `Content-Length`, `Transfer-Encoding`, the HTTP version, the space in `text/html; charset=utf-8`, the spaces in JSON | | May differ |
 
 The page never sends any of the requests in rows 3 to 6. None of them is answered with more than `viewer.py` gives.
 
-Two of these are the owner's decisions:
+Three of these are the owner's decisions:
 
 - **`viewer.py` keeps sending no security headers with its refusals.** They hold no game data, `viewer.py` goes away in step L, and the change would be a sixth code file.
 - **400 or 414 is fine where Tomcat refuses a malformed request.** The app is stricter, never looser, and its refusal has all the headers. Exactly the same answers would need our own code in front of Tomcat's reading of requests.
+- **The row for other requests and files is one row, and its six cases are accepted.** The list of such differences cannot be proved complete, so the row names the kind. In the six cases the host is still this computer, or the file is the person's own. `specs/blocked/024-finished-games-in-java.md` lists all that were found. Decided on 2026-12-26, in version 2.
 
 ### From then on
 
@@ -237,7 +239,7 @@ The tests start the app inside JUnit, on a temporary folder with copies of `view
 
 **The same as `viewer.py`**
 
-- **AC-1** The same requests, sent to `viewer.py` and to this app on the same folder, get the same status, the same `Content-Type`, the same six headers and no other header, and the same body. JSON is compared after parsing, with the order of the fields. Only the differences in section 4 are allowed, each for the requests it names. The requests cover every address, every check in the order of the table, `from` and `feed` in the middle, at the end, past it and not a number, `id` empty, twice, with `%zz` and with `../..`, and each request named in the table of differences, except the one with 4300 digits, because its answer depends on the Python version.
+- **AC-1** The same requests, sent to `viewer.py` and to this app on the same folder, get the same status, the same `Content-Type`, the same six headers and no other header, and the same body. JSON is compared after parsing, with the order of the fields. Only the differences in section 4 are allowed, each for the requests it names. The requests cover every address, every check in the order of the table, `from` and `feed` in the middle, at the end, past it and not a number, `id` empty, twice, with `%zz` and with `../..`, and each request named in the table of differences, except the one with 4300 digits, because its answer depends on the Python version, and those in the row for other requests and files.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/SameAsPythonTest.java::sameAnswers
 - **AC-2** The games in that folder include a reason with accents, a long dash, an emoji and half an emoji, times such as `1.0` and `116.6`, an unknown field, a card list in an unusual order, a missing and a damaged `summary.json`, a damaged and a cut-off replay, and more than 200 games. `/games` and `/game` for each of them match, as in AC-1.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/SameAsPythonTest.java::sameGames
