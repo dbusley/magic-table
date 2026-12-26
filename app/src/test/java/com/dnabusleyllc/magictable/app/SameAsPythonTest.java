@@ -22,9 +22,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.core.json.JsonReadFeature;
+import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -47,7 +50,12 @@ class SameAsPythonTest {
       sys.stdin.read()
       """;
 
-  private static final JsonMapper PLAIN = new JsonMapper();
+  // Reads the Infinity that both send for a huge number, and keeps it apart from the text.
+  private static final JsonMapper PLAIN =
+      JsonMapper.builder()
+          .enable(JsonReadFeature.ALLOW_NON_NUMERIC_NUMBERS)
+          .disable(JsonWriteFeature.WRITE_NAN_AS_STRINGS)
+          .build();
 
   @TempDir Path temp;
 
@@ -146,6 +154,8 @@ class SameAsPythonTest {
       assertEquals(Set.copyOf(SIX), names, about(request));
     } else {
       assertEquals("text/plain;charset=utf-8", ours.header("Content-Type"), about(request));
+      String text = Map.of(403, "Forbidden.", 404, "Not found.", 501, "Not supported.").get(status);
+      assertEquals(text, ours.text(), about(request));
       assertEquals(Set.copyOf(SIX), ownHeaders(ours), about(request));
     }
   }
@@ -167,6 +177,11 @@ class SameAsPythonTest {
     replay(folder, "café", "{\"frames\": [], \"feed\": [], \"id\": \"café\"}");
     replay(folder, "g 1", "{\"frames\": [], \"feed\": []}");
     replay(folder, "live", "{\"frames\": [], \"feed\": []}");
+    // Left out of the list. It shows only while the list is not full.
+    replay(folder, ".hidden", "{\"frames\": [], \"feed\": []}");
+    // Too large for a double: both send Infinity.
+    replay(folder, "huge", "{\"frames\": [1e400, -1e400], \"feed\": [], \"x\": {\"y\": 1e400}}");
+    summary(folder, "huge", "{\"winner\": 1e400, \"turns\": -1e400, \"label\": [1e400]}");
     replay(folder, "noframes", "{\"feed\": []}");
     replay(folder, "nan", "{\"frames\": [], \"feed\": [], \"x\": NaN}");
     replay(folder, "broken", "{\"frames\": [], \"feed\": []}");
@@ -215,6 +230,8 @@ class SameAsPythonTest {
                   "id=g1",
                   "%69d=g1",
                   "id=g%31",
+                  "id=huge",
+                  "id=.hidden",
                   "id=caf%C3%A9",
                   "id=g+1",
                   "id=g%201",
@@ -354,7 +371,7 @@ class SameAsPythonTest {
       out.write("{\"frames\": [\"é\"], \"feed\": []}".getBytes(StandardCharsets.ISO_8859_1));
     }
     // Their order differs by name alone, by name with a slash, and by UTF-16 unit.
-    for (String id : List.of("z", "z-1", "zＡ", "z𝐀", ".hidden")) {
+    for (String id : List.of("z", "z-1", "zＡ", "z𝐀")) {
       replay(folder, id, game);
     }
     Files.createDirectories(folder.resolve("games/unfinished"));

@@ -24,9 +24,15 @@ import tools.jackson.databind.node.ObjectNode;
 
 /** The finished games on disk. It does not import Spring. */
 final class Games {
-  /** Writes ASCII, as Python does: a reason can hold half of an emoji, which UTF-8 cannot. */
+  /**
+   * Writes ASCII, as Python does: a reason can hold half of an emoji, which UTF-8 cannot. A number
+   * too large for a double goes out as Infinity, as Python sends it, and not as a text.
+   */
   static final JsonMapper JSON =
-      JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
+      JsonMapper.builder()
+          .enable(JsonWriteFeature.ESCAPE_NON_ASCII)
+          .disable(JsonWriteFeature.WRITE_NAN_AS_STRINGS)
+          .build();
 
   // What Python's [\w-]+ matches. It keeps dots and slashes out of a path.
   private static final Pattern ID = Pattern.compile("[\\p{L}\\p{N}_-]+");

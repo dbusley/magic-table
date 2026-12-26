@@ -187,6 +187,11 @@ class ViewerAppTest {
                 .getMessage());
       }
     }
+    // Read from the source: the owner may hold any port of the range, so running main cannot tell.
+    assertTrue(
+        Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"))
+            .contains("app = start(folder, 8777, 8796, args);"),
+        "main has to use 8777 to 8796");
     // main: its range, the newest game, two lines and nothing else. No setting moves the port.
     WebTest.replay(folder, "g2", "{\"frames\": [], \"feed\": []}");
     Process process =

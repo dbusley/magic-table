@@ -252,6 +252,17 @@ class WebTest {
       Answer broken = server.ask(get("/ben.svg?sesame", "X-Sesame: sesame"));
       assertEquals(500, broken.status());
       assertEquals("Something went wrong.", broken.text());
+      // Each kind of refusal by our checks: its own text and nothing from the request.
+      Map<String, String> refusals = new TreeMap<>();
+      refusals.put(get("/sesame", "Host: sesame.example"), "403 Forbidden.");
+      refusals.put(request("POST /sesame", "X-Sesame: sesame"), "403 Forbidden.");
+      refusals.put(get("/sesame?sesame", "Sec-Fetch-Site: cross-site"), "403 Forbidden.");
+      refusals.put(request("SESAME /sesame"), "501 Not supported.");
+      refusals.put(request("OPTIONS *", "X-Sesame: sesame"), "501 Not supported.");
+      for (var each : refusals.entrySet()) {
+        Answer answer = server.ask(each.getKey());
+        assertEquals(each.getValue(), answer.status() + " " + answer.text(), each.getKey());
+      }
       // Tomcat's own pages.
       for (String request :
           List.of(
