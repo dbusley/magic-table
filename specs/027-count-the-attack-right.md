@@ -2,7 +2,7 @@
 id: "027-count-the-attack-right"
 title: "Count the sure attack right"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "013-clearer-questions-in-games"
   - "016-java-tests"
