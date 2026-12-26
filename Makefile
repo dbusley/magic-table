@@ -1,7 +1,7 @@
 # make verify defines done. Cheapest checks first, and it stops at the first failure.
 PY ?= python3
 JAVA ?= java
-SOURCES = app.py play.py viewer.py runtime.py bench.py table.py seat.py tools/build_runtime.py tools/finish.py tools/formats.py tools/java_tests.py tools/prompts.py tools/speccheck.py tools/sync_patch.py
+SOURCES = app.py play.py viewer.py runtime.py bench.py table.py seat.py tools/build_runtime.py tools/finish.py tools/formats.py tools/java_tests.py tools/prompts.py tools/several.py tools/speccheck.py tools/sync_patch.py
 
 # The gate should not take longer than this, in seconds.
 LIMIT := 30
