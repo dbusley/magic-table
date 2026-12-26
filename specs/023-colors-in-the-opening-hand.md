@@ -2,7 +2,7 @@
 id: "023-colors-in-the-opening-hand"
 title: "Check colors in the opening hand"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "013-clearer-questions-in-games"
