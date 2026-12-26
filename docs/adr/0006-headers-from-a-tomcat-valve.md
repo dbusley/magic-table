@@ -13,4 +13,4 @@ The headers are set before the checks, by a valve on Tomcat's engine. The filter
 
 ## Consequences
 
-Tomcat's own refusals carry the headers too. The app now depends on Tomcat in one more place, so another web server would need its own way to do this. `OPTIONS *` never reaches the valve's normal path: Tomcat only writes it to the access log, so the valve is also an access log and answers it there.
+Tomcat's own refusals carry the headers too. The app now depends on Tomcat in one more place, so another web server would need its own way to do this.
