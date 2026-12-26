@@ -46,7 +46,7 @@ So this is the same deal, not the same game. **How much it helps is not known.**
 
 ### Java, built by spec 027
 
-`runtime.zip` is about 30 MB, and must be rebuilt only once for 027 and this spec. So 027 carries this change to `Duel.java`, and its one rebuild covers both. **This spec changes no Java and does not rebuild.** Question 1 has the text 027 needs.
+`runtime.zip` is about 30 MB, and must be rebuilt only once for 027 and this spec. So 027 carries this change to `Duel.java`, with its test (AC-16 there), and its one rebuild covers both. **This spec changes no Java and does not rebuild.**
 
     /** The seed from -Dseed, or a random one without it. */
     static long seed()
@@ -111,7 +111,7 @@ For each comparison it prints, with made-up numbers:
 **Comparing**
 
 - A deal counts when both arms have its seed. "Won" means won by the arm's `seat`.
-- If either game of a deal is void or a draw, the whole deal is left out, and counted in `dropped`. Seeds that only one arm has are ignored.
+- If either game of a deal is void or a draw, the whole deal is left out, and counted in `dropped`. The win rate leaves draws out too. Seeds that only one arm has are ignored.
 - `same` counts deals with the same winner: `both` plus `neither`.
 - Below 5%, the verdict is `More than chance: a split this uneven comes up P of the time by chance.` Otherwise it is `Could be chance: ...` with the same ending. P is a whole percentage, or `less than 1%`. The test looks only at the deals that one side won. With fewer than six of those it can never say "more than chance".
 - "Unrelated deals" is worked out from the two win rates p and q over the same deals: n × (pq + (1 − p)(1 − q)), rounded.
@@ -156,6 +156,8 @@ For each comparison it prints, with made-up numbers:
 - **AC-13** It is measured how much the same deals help.
   Check: manual: with nothing changed in between and nothing else running, run `python3 play.py decks/red.txt decks/control_lantern.txt --ada local:google/gemma-3-4b --ben ai --games 100 --save` twice, then `python3 bench.py FILE FILE`. Put the output in `specs/README.md`, whatever it says. The number to report is the deals with different winners, divided by the number that unrelated deals would give. At 0.7, a comparison needs about 70% of the games it needs today. Near 1, the same deals do not help, and the README says so. With 100 deals the count of same winners is only good to about 10 either way.
 
+  **These two runs are also the new baseline.** Later runs with help on list 1 are compared with them, so both files are committed, and both must be finished and without `+`. `specs/README.md` names them as the baseline. They take about four and a half hours together. They do not hold up the merge, but nobody relies on pairs before they are done.
+
 ## 6. Context files
 
 - `play.py`: `one_game`, `main` and its `save`.
@@ -165,6 +167,4 @@ For each comparison it prints, with made-up numbers:
 
 ## 7. Open questions
 
-1. **May 027 carry the change to `Duel.java`?** It is still a draft, on `docs/spec-027`, and this draft did not change it. Suggestion: yes. It is the only way found to rebuild once without leaving `main` with an old archive in between, which nothing would catch. 027 would need: `Duel.java` under `touches`, `seed()` from section 3 under Interfaces, and one criterion with a Java test: no property gives a number, `7` gives 7, and `x` throws. If 027 is built without it, this spec needs its own rebuild.
-2. **Is AC-13 worth 200 games?** Suggestion: yes, with help only. The 200 games of the evening of 2026-12-24 took about four and a half hours. 50 deals would halve that, but the count would only be good to about 14 in 100 either way. It has to run before anyone relies on pairs, but does not have to hold up the merge.
-3. **Should a draw drop the pair, like a void game?** Suggestion: yes. The win rate already leaves draws out.
+None
