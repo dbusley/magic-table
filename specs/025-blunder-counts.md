@@ -2,7 +2,7 @@
 id: "025-blunder-counts"
 title: "Blunder counts in each benchmark"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "001-benchmark-records"
   - "012-clearer-questions"
