@@ -14,6 +14,22 @@ MAKEFILE = f"""verify:
 """
 
 
+def git_path():
+    """PATH with git's own folder first, when it has the git binary.
+
+    /usr/bin/git on macOS is a launcher that looks up the real git on every call. That is most of
+    the cost of a short git command, and these tests run a few thousand of them."""
+    own = subprocess.run(
+        ['git', '--exec-path'], check=True, stdout=subprocess.PIPE, text=True
+    ).stdout.strip()
+    path = os.environ['PATH']
+    return own + os.pathsep + path if shutil.which('git', path=own) else path
+
+
+PATH = git_path()
+GIT = shutil.which('git', path=PATH)
+
+
 def spec_text(status):
     # The body repeats the line, so a careless replace shows.
     return f'---\nid: "{ID}"\nstatus: {status}\n---\n\n# Spec\n\nstatus: approved\n'
@@ -45,6 +61,7 @@ class Repo(unittest.TestCase):
             PYTHONDONTWRITEBYTECODE='1',
             GIT_ALLOW_PROTOCOL='file',
             GIT_CEILING_DIRECTORIES=self.base,
+            PATH=PATH,
         )
         os.makedirs(os.path.join(self.repo, 'tools'))
         self.git('init', '-q')
@@ -106,9 +123,9 @@ class Repo(unittest.TestCase):
         """A git on the PATH that first runs a script for some commands."""
         path = os.path.join(self.base, 'bin', 'git')
         case = f'case "$*" in *"{when}"*) {script} ;; esac'
-        self.write(path, f'#!/bin/sh\n{case}\nexec "{shutil.which("git")}" "$@"\n')
+        self.write(path, f'#!/bin/sh\n{case}\nexec "{GIT}" "$@"\n')
         os.chmod(path, 0o755)
-        self.env['PATH'] = os.path.dirname(path) + os.pathsep + os.environ['PATH']
+        self.env['PATH'] = os.path.dirname(path) + os.pathsep + PATH
 
     def interrupted(self, *markers, args=('007',)):
         """Run tools/finish.py and press Ctrl-C as each marker file appears, as from a terminal."""
@@ -792,7 +809,7 @@ class Decide(Repo):
         self.git('clone', '-q', '-b', 'main', self.github, clone)
         self.git('commit', '-q', '--allow-empty', '-m', 'other', at=clone)
         theirs = self.git('rev-parse', 'HEAD', at=clone).strip()
-        self.wrap_git(' push ', f'"{shutil.which("git")}" -C "{clone}" push -q')
+        self.wrap_git(' push ', f'"{GIT}" -C "{clone}" push -q')
         before = self.state()
         code, out = self.approve()
         self.assertEqual(code, 1, out)
@@ -801,7 +818,7 @@ class Decide(Repo):
         self.assertEqual(self.state(), ((here, theirs), *before[1:]))
 
     def test_push_in_doubt(self):
-        real = shutil.which('git')
+        real = GIT
         # The push arrives, and git says that it failed.
         self.wrap_git(' push ', f'"{real}" "$@"; exit 1')
         main = self.mains()[0]
