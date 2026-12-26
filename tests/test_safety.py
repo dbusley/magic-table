@@ -252,6 +252,56 @@ class Menu(unittest.TestCase):
         self.assertEqual(played, [1, 2])
         self.assertEqual(l.show.record, 'Ada 1, Ben 0')
 
+    def test_end_of_set(self):
+        import app
+
+        def play_set(*results, games=3, ready=lambda: None):
+            """results: a winner or an exception for each game. 'stop' presses Stop during it."""
+            show, todo, seen = viewer.Show(), list(results), []
+            show.over = 'the last set'
+
+            def one_game(a, k, models, show, label=''):
+                seen.append(show.over)
+                r = todo.pop(0)
+                if isinstance(r, Exception):
+                    raise r
+                if r.startswith('stop'):
+                    show.stop = True
+                winner = {'stop': 'void', 'stop late': 'Ben'}.get(r, r)
+                return dict(winner=winner, turns=1, detail='x')
+
+            with (
+                mock.patch.object(app.play.Model, 'available', staticmethod(lambda url=None: [])),
+                mock.patch.object(app.play, 'one_game', one_game),
+                mock.patch.object(app.runtime, 'ready', ready),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                l = app.Launcher(show)
+                q = dict(deck_a='red', deck_b='red', ada='ai', ben='ai', games=games, votes=1)
+                self.assertEqual(l.start(q), '')
+                l.thread.join()
+            self.assertEqual(todo, [])
+            self.assertEqual(seen, [''] * len(results))
+            return show.over
+
+        self.assertEqual(
+            play_set('Ada', 'draw', 'void'),
+            'Finished: 3 of 3 games. Final score: Ada 1, Ben 0, draws 1, not counted 1.',
+        )
+        one = 'Stopped early: 1 of 3 games. Final score: Ada 1, Ben 0.'
+        self.assertEqual(play_set('Ada', ValueError('boom')), one)
+        self.assertEqual(play_set('Ada', 'stop'), one)
+        # a game that was over when Stop was pressed was played
+        self.assertEqual(
+            play_set('stop late'), 'Stopped early: 1 of 3 games. Final score: Ada 0, Ben 1.'
+        )
+        self.assertEqual(play_set('stop'), '')
+
+        def broken():
+            raise OSError('no card data')
+
+        self.assertEqual(play_set(ready=broken), '')
+
     def test_bad_requests_do_not(self):
         for c in (
             dict(deck_a='../LICENSE'),

@@ -27,6 +27,22 @@ def title(path):
     return NAMES.get(n) or n.replace('_', ' ')
 
 
+def final(wins, games):
+    """The sentence that ends a set, or '' if no game was finished."""
+    played = sum(sum(w.values()) for w in wins.values())
+    if not played:
+        return ''
+    score = '; '.join(
+        (f'{arm}: ' if arm else '')
+        + f"Ada {w['Ada']}, Ben {w['Ben']}"
+        + (f", draws {w['draw']}" if w['draw'] else '')
+        + (f", not counted {w['void']}" if w['void'] else '')
+        for arm, w in wins.items()
+    )
+    how = 'Stopped early' if played < games else 'Finished'
+    return f'{how}: {played} of {games} games. Final score: {score}.'
+
+
 class Show:
     """The game being recorded, plus finished ones on disk."""
 
@@ -35,6 +51,7 @@ class Show:
         self.stop = False
         self.launcher = None
         self.record = ''
+        self.over = ''
         self.lock = threading.Lock()
 
     def games(self):
@@ -67,6 +84,7 @@ class Show:
                     feed=L.shown_feed[feed_from:],
                     cards=L.cards,
                     record=self.record,
+                    over=self.over,
                 )
         if not re.fullmatch(r'[\w-]+', gid) or gid == 'live':
             return dict(id='', frames=[], feed=[], cards={}, live=False)
