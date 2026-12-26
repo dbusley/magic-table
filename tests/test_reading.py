@@ -526,7 +526,7 @@ class Hidden(Temp):
         self.assertEqual(made[0], made[2])
 
 
-def answer(turns=(), lands='', board='', graveyard='', end=''):
+def answer(turns=(), lands='', board='', graveyard='', end='', stack=()):
     """What the table prints: events, then the board and a question."""
     lines = [f'  | Turn: Turn {n} ({who})' for n, who in turns]
     if end:
@@ -537,6 +537,7 @@ def answer(turns=(), lands='', board='', graveyard='', end=''):
         '  MINE {}',
         '  MY GY {}',
         f'  THEIR GY {{{graveyard}}}',
+        *[f'  STACK: {name} by {who} - it resolves' for name, who in stack],
         '    #0 play Mountain  id32',
     ]
     return '\n'.join(lines) + '\n'
@@ -591,6 +592,14 @@ class Measure(Temp):
             + 'GAME OVER. Winner: Ada on turn 1\n'
         )
         self.assertEqual([{'Peak'}], readings.turns(looked, 'Ada'))
+        closed = transcript(
+            answer([(1, 'Ben')], lands='Peak=1'),
+            answer(lands='Late=1') + 'THE GAME IS OVER.\n',
+        )
+        self.assertEqual([{'Peak'}], readings.turns(closed, 'Ada'))
+        # the stack holds our own cards too, and they are not theirs
+        cast = answer([(1, 'Ben')], stack=[('Theirs', 'Ben'), ('Ours', 'Ada')])
+        self.assertEqual([{'Theirs'}], readings.turns(cast, 'Ada'))
         self.assertEqual([], readings.turns(answer([(1, 'Ada')]), 'Ada'))
         self.assertEqual([], readings.turns('', 'Ada'))
 
@@ -636,6 +645,9 @@ class Measure(Temp):
         self.assertEqual(200, len(hands))
         self.assertEqual(hands, readings.deals(known, cards))
         self.assertEqual(hands[:5], readings.deals(known, cards, 5))
+        # the order of the list changes nothing
+        backwards = Known('t', None, dict(reversed(list(deck.items()))))
+        self.assertEqual(hands, readings.deals(backwards, cards))
         self.assertGreater(len({frozenset(h[5]) for h in hands}), 150)
         cast = set()
         for hand in hands:
@@ -790,7 +802,8 @@ class Measure(Temp):
         self.game(games, 'h-right', 'alpha vs beta', [self.CONTROL] * 2)
         self.game(games, 'h-wrong', 'alpha vs beta', [['Peak'], self.AGGRO + ['Goblin Token']])
         # Ben's seat: Ada's deck is the opponent's. Ada was the game's own AI
-        self.game(games, 'i-ben', 'gamma vs alpha', [['Peak']], 'seat2.txt', 'Ben')
+        token = ['Peak', 'Goblin Token']
+        self.game(games, 'i-ben', 'gamma vs alpha', [token] * 2, 'seat2.txt', 'Ben')
         write_file(os.path.join(games, 'i-ben', 'seat1.txt'), 'GAME OVER. Winner: Ben on turn 2\n')
         self.game(games, 's-label', 'nonsense', [self.AGGRO])
         self.game(games, 's-json', '', [self.AGGRO])
@@ -808,7 +821,8 @@ class Measure(Temp):
         self.assertIn('Saved games used: 23. Skipped: 4.', text)
         self.assertIn('  3: cannot be read', text)
         self.assertIn("  1: the opponent's deck is not in kinds.json", text)
-        self.assertIn('Goblin Token (in 1 game)', text)
+        # once for each game, however many of its turns had it
+        self.assertIn('Goblin Token (in 2 games)', text)
         self.assertIn('They are not games.', text)
 
         alpha = self.part(text, '== Saved games against alpha (aggro): 20 games')
@@ -953,6 +967,138 @@ class Measure(Temp):
             changes = self.row(alpha, 'games that change from one kind to another')[2]
             self.assertTrue(changes.endswith(f'({changed} of 20)'), changes)
             self.assertEqual(result, got[full, 'games that change from one kind to another'])
+
+    def test_report_readings(self):
+        """Each mark of the saved games comes from its own way and library, and the marks by a
+        turn count only the games that got to it."""
+        # games 0 to 13 have six turns, 14 and 15 have four, 16 to 19 have two
+        lengths = [6] * 14 + [4] * 2 + [2] * 4
+
+        def made(sure, wrong, changes, right):
+            """The first games are sure and wrong, up to `wrong` they are wrong, and the first
+            `changes` of those that are not sure go from the right kind to a wrong one. The next
+            `right` games are right and the rest say nothing."""
+            games = []
+            for i, length in enumerate(lengths):
+                if i < sure:
+                    kinds = [('control', 0.95)] * length
+                elif i < sure + changes:
+                    kinds = [('aggro', 0.7)] + [('control', 0.7)] * (length - 1)
+                elif i < wrong:
+                    kinds = [('control', 0.7)] * length
+                elif i < wrong + right:
+                    kinds = [('aggro', 0.7)] * length
+                else:
+                    kinds = [(None, 0.3)] * length
+                games.append([Reading(k, '', s, []) for k, s in kinds])
+            return games
+
+        by_cards = made(3, 7, 4, 5)
+        full = dict(by_library=made(4, 9, 5, 2), by_cards=by_cards, read=made(1, 3, 1, 8))
+        left = dict(by_library=made(5, 11, 6, 0), by_cards=by_cards, read=made(2, 5, 3, 8))
+        games = [
+            (
+                f'g{i}',
+                None,
+                [],
+                {
+                    setting: {way: answers[way][i] for way in answers}
+                    for setting, answers in (('full library', full), ('deck left out', left))
+                },
+            )
+            for i in range(20)
+        ]
+
+        def line(who, what, limit, number, result):
+            return f'  {who}: {what}, at {limit}%: {number}, {result}'
+
+        sure = 'games with a sure and wrong answer'
+        wrong = 'games with any wrong answer'
+        change = 'games that change from one kind to another'
+        a, b, c = 'read, full library', 'read, deck left out', 'by_cards'
+        self.assertEqual(
+            [
+                line(a, sure, 'most 5', '5.0% (1 of 20)', 'pass'),
+                line(a, wrong, 'most 20', '15.0% (3 of 20)', 'pass'),
+                line(a, change, 'most 10', '5.0% (1 of 20)', 'pass'),
+                # 8 right and the one that changes, of the 16 that got to turn 4
+                line(a, 'first right by their turn 4', 'least 70', '56.2% (9 of 16)', 'fail'),
+                line(b, sure, 'most 5', '10.0% (2 of 20)', 'fail'),
+                line(b, wrong, 'most 20', '25.0% (5 of 20)', 'fail'),
+                line(b, change, 'most 10', '15.0% (3 of 20)', 'fail'),
+                line(c, sure, 'most 5', '15.0% (3 of 20)', 'fail'),
+                line(c, wrong, 'most 20', '35.0% (7 of 20)', 'fail'),
+                line(c, change, 'most 10', '20.0% (4 of 20)', 'fail'),
+                # 5 right and 4 that change, of the 14 that got to turn 6
+                line(c, 'first right by their turn 6', 'least 60', '64.3% (9 of 14)', 'pass'),
+            ],
+            readings._marks(games, 'aggro'),
+        )
+
+    def test_report_dealt_mark(self):
+        """The mark of the dealt hands counts sure and wrong answers, with the deck left out."""
+        # twin is none of the three and has alpha's creatures. With both in the library the
+        # creatures may be either. Without twin they are surely alpha, which is wrong for twin
+        self.KINDS = {'alpha': 'aggro', 'twin': None}
+        creatures = '10 Rat\n10 Cat\n10 Dog\n'
+        self.LISTS = {'alpha': creatures + '30 Peak\n', 'twin': creatures + '30 Rock\n'}
+        self.root = self.made_up()
+        # three creatures are sure, two are not, and a basic land says nothing
+        hands = [set(self.AGGRO)] * 2 + [{'Rat', 'Cat'}] * 3 + [{'Peak'}] * 15
+        dealt = dict(alpha=[[{'Peak'}] * 6] * 20, twin=[[h] * 6 for h in hands])
+        with mock.patch.object(readings, 'deals', lambda deck, cards: dealt[deck.name]):
+            text = readings.report(os.path.join(self.root, 'none'))
+        part = self.part(text, '== Dealt hands of twin (')
+        self.assertIn(
+            '\n  read, deck left out: hands with a sure and wrong answer, at most 5%: '
+            '10.0% (2 of 20), fail\n',
+            part,
+        )
+        self.assertEqual('25% (5 of 20)', self.row(part, 'games with a wrong answer')[2])
+
+    def test_report_counts(self):
+        """Every color of a deck, the median, and columns that stay apart."""
+
+        def game(*colors, right=1):
+            return [
+                Reading('aggro' if turn >= right else None, c, 0.7, [])
+                for turn, c in enumerate(colors, 1)
+            ]
+
+        games = [
+            game('', 'R', 'R', 'UR', 'UR', 'UR'),
+            game('U', 'U', 'UR', 'UR', 'UR', 'UR', right=4),
+            game('R', 'R', 'R'),
+            game('R', right=1),
+        ]
+        rows = dict(readings._rows(games, 'aggro', 'UR'))
+        found = [rows[f'every color found by turn {t}'] for t in (1, 2, 3, 4, 6)]
+        self.assertEqual(
+            ['0% (0 of 4)', '0% (0 of 3)', '33% (1 of 3)', '100% (2 of 2)', '100% (2 of 2)'], found
+        )
+        # first right on turns 1 and 4: the median of two is between them
+        self.assertEqual(
+            '2.5', dict(readings._rows(games[:2], 'aggro', 'UR'))['first right, median turn']
+        )
+
+        many = [{way: game('R') for way in ('by_library', 'by_cards', 'read')}] * 12000
+        for line in readings._table(many, 'aggro', 'R')[1:]:
+            self.assertEqual(4, len(re.split(r'  +', line.strip())), line)
+
+    def test_report_labels(self):
+        """A deck whose name begins like another's is not taken for it, from either seat."""
+        known = [Known(n, 'control', {}) for n in ('control', 'control_lantern', 'dimir', 'red')]
+        rows = [
+            ('Mono-Red vs Dimir Control', 'Ada', 'control'),
+            ('Mono-Red vs Dimir Control with Lanterns', 'Ada', 'control_lantern'),
+            ('Mono-Red vs Dimir Control, with help', 'Ada', 'control'),
+            ('Mono-Red vs Dimir Control with Lanterns, with help', 'Ada', 'control_lantern'),
+            ('Dimir Control vs Mono-Red', 'Ben', 'control'),
+            ('Dimir Control with Lanterns vs Mono-Red, plain', 'Ben', 'control_lantern'),
+        ]
+        for label, us, name in rows:
+            with self.subTest(label=label, us=us):
+                self.assertEqual(name, readings._opponent(label, us, known).name)
 
 
 if __name__ == '__main__':

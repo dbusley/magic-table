@@ -241,9 +241,9 @@ def _rows(answers, kind, colors):
 def _table(answers, kind, colors):
     """The three ways side by side. answers: for each game, the readings of each way."""
     columns = [list(_rows([a[way] for a in answers], kind, colors)) for way in _WAYS]
-    lines = [f'  {"":<44}' + ''.join(f'{way:>18}' for way in _WAYS)]
+    lines = [f'  {"":<44}' + ''.join(f'{way:>26}' for way in _WAYS)]
     for cells in zip(*columns):
-        lines.append(f'  {cells[0][0]:<44}' + ''.join(f'{text:>18}' for _, text in cells))
+        lines.append(f'  {cells[0][0]:<44}' + ''.join(f'{text:>26}' for _, text in cells))
     return lines
 
 
