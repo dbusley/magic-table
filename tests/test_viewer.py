@@ -79,6 +79,50 @@ def contrast(a, b):
     return (high + 0.05) / (low + 0.05)
 
 
+# draw() with everything around it stubbed, run on one G after another. Gives each half's background.
+DRAW = """
+const node = () => ({style:{}, dataset:{}, scrollTop:0, scrollHeight:0, setAttribute(){}, append(){}});
+const nodes = {}, $ = q => nodes[q] || (nodes[q] = node()), el = node, document = {querySelectorAll: () => []};
+let G, at = 0, playing = false, live = false, pin, foc, ids, lastLife = {};
+const side = () => {}, happened = side, phases = side, fit = side, sync = side, hide = side, nice = side;
+const [games] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+process.stdout.write(JSON.stringify(games.map(game => {
+  G = game; draw(); return ['.me', '.them'].map(q => $(q).style.background);
+})));
+"""
+
+
+def page_side_padding(half, narrow):
+    """The left and right padding that the style rules give this half."""
+    style = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
+    media = r'(?m)^(.*?)@media\(max-width:(\d+)px\)\{(.*)\}$'
+    wanted = {'.side': 1, '.side.' + half: 2}  # selector: how specific it is
+    found = []
+    for line in style.splitlines():
+        m = re.match(media, line)
+        if m:
+            if not (narrow and m[2] == '860'):
+                continue
+            line = m[3]
+        for selectors, body in re.findall(r'([^{}]+)\{([^{}]*)\}', line):
+            for selector in selectors.split(','):
+                if selector.strip() in wanted:
+                    found.append((wanted[selector.strip()], len(found), body))
+    left = right = None
+    for _, _, body in sorted(found):
+        for prop, value in re.findall(r'(padding[\w-]*):([^;]+)', body):
+            v = value.split()
+            if prop == 'padding':
+                right, left = v[1 % len(v)], v[3 if len(v) > 3 else 1 % len(v)]
+            elif prop == 'padding-inline':
+                left, right = v[0], v[-1]
+            elif prop == 'padding-left':
+                left = v[0]
+            elif prop == 'padding-right':
+                right = v[0]
+    return left, right
+
+
 @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 007 by hand')
 class Page(unittest.TestCase):
     @staticmethod
@@ -415,6 +459,8 @@ class Page(unittest.TestCase):
             dict(players=[dict(name='Ada', hand=[], gy=[], ex=[], bf=[])], log=[]),
         ]
         self.assertEqual(self.call('deckColors', frames, cards, 'Ada'), 'G')
+        # a land counts also while it is a creature
+        self.assertEqual(seen(cards, bf=[dict(n='Verge', l=1, pt='4/4')]), 'UB')
 
     def test_two_color_symbols(self):
         cards = {
@@ -446,6 +492,11 @@ class Page(unittest.TestCase):
         self.assertEqual(seen(cards, ex=['Angel']), '')
         self.assertEqual(seen(cards, bf=[dict(n='Passage', l=1)]), '')
         self.assertEqual(seen(cards, bf=[dict(n='Keep', l=1)]), '')
+        cards['Token Land'] = land('{T}: Add {U}.')
+        token = dict(n='Token Land', l=1, k=1)
+        self.assertEqual(seen(cards, bf=[token]), '')
+        self.assertEqual(seen(cards, hand=[token]), '')
+        self.assertEqual(seen(cards, gy=[token]), '')
         unknown = ['', 'Ghost', 'constructor', dict(n='')]
         self.assertEqual(seen(cards, hand=unknown, gy=unknown), '')
         log = [
@@ -490,6 +541,35 @@ class Page(unittest.TestCase):
             'var(--tint-r),var(--tint-g))',
         )
 
+    def test_colors_are_worked_out_for_each_game(self):
+        # a person's live game and its saved replay have one id and as many frames
+        cards = {'Elf': card('{G}'), 'Bolt': card('{R}')}
+
+        def game(hand):
+            players = [
+                dict(name=n, life=20, hand=[dict(n=c)], gy=[], ex=[], bf=[])
+                for n, c in (('Ada', 'Elf'), ('Ben', hand))
+            ]
+            f = dict(turn=1, active='Ada', phase='MAIN1', players=players, stack=[], log=[])
+            return dict(id='g', frames=[f, f], feed=[], cards=cards)
+
+        block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
+        draw = re.search(r'(?s)\n(let held=\{\},drawn=.*?;)\n', HTML)[1]
+        draw += re.search(r'(?s)\n(function draw\(\)\{.*?)\nfunction go\(', HTML)[1]
+        live, over = game(''), game('Bolt')
+        r = subprocess.run(
+            [NODE, '-e', block + draw + DRAW],
+            input=json.dumps([[live, over, live]]),
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            timeout=30,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        green, red = 'var(--tint-g)', 'var(--tint-r)'
+        grey = 'var(--tint-n)'
+        self.assertEqual(json.loads(r.stdout), [[green, grey], [green, red], [green, grey]])
+
     def test_counters(self):
         self.assertEqual(self.call('counters', ''), '')
         self.assertEqual(self.call('counters', 'LORE'), 'LORE')
@@ -531,6 +611,11 @@ class Source(unittest.TestCase):
 
             got = contrast(blend(color('--cink')), blend(color('--card')))
             self.assertGreaterEqual(got, 4.5, tint)
+
+    def test_both_halves_have_the_same_side_padding(self):
+        for half in ('me', 'them'):
+            self.assertEqual(page_side_padding(half, narrow=False), ('16px', '16px'), half)
+            self.assertEqual(page_side_padding(half, narrow=True), ('10px', '10px'), half)
 
     def test_colors_are_used_by_name(self):
         self.assertIn('color:var(--hit)', rule('.life.hit'))
