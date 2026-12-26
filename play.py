@@ -1279,14 +1279,18 @@ def main():
     except KeyboardInterrupt:
         finished = False
         print('\nStopped early.')
+    show.over = viewer.final(wins, a.games * len(sets))
     print()
     report()
     print(f'Logs: {H}/games')
     if a.save:
         save()
-    if srv and sys.stdin.isatty():
+    if srv:
         try:
-            input('The viewer stays open so you can replay the games. Press Enter to finish. ')
+            if sys.stdin.isatty():
+                input('The viewer stays open so you can replay the games. Press Enter to finish. ')
+            else:
+                time.sleep(2)  # the page asks twice a second: let it hear the final score
         except (EOFError, KeyboardInterrupt):
             pass
 

@@ -1064,5 +1064,86 @@ class Questions(unittest.TestCase):
                     self.assertEqual(s.n['fallback'], 1)
 
 
+class EndOfSet(unittest.TestCase):
+    '''play.py tells the page the final score. Stand-in games and a stand-in viewer.'''
+
+    def main(self, games, *options, viewing=True, terminal=False, naps=None):
+        '''games: a winner, a result or an exception for each. Returns the Show.'''
+        deck = os.path.join(ROOT, 'decks', 'red.txt')
+        argv = ['play.py', deck, deck, '--ada', 'ai', *options]
+        shows, todo = [], list(games)
+
+        class Show(play.viewer.Show):
+            def __init__(self):
+                super().__init__()
+                shows.append(self)
+
+        def one_game(*a):
+            r = todo.pop(0)
+            if isinstance(r, BaseException):
+                raise r
+            r = dict(winner=r) if isinstance(r, str) else r
+            return dict(dict(turns=1, detail='x', seats={}), **r)
+
+        def sleep(s):
+            if naps is not None:
+                naps.append((s, shows[0].over))
+
+        with contextlib.ExitStack() as stack:
+            for patch in (
+                mock.patch.object(sys, 'argv', argv + ([] if viewing else ['--no-view'])),
+                mock.patch.object(sys.stdin, 'isatty', lambda: terminal),
+                mock.patch.object(play, 'one_game', one_game),
+                mock.patch.object(play, 'Model'),
+                mock.patch.object(play.runtime, 'ready', lambda: None),
+                mock.patch.object(play.viewer, 'Show', Show),
+                mock.patch.object(play.viewer, 'serve', lambda show: object()),
+                mock.patch.object(play.time, 'sleep', sleep),
+                mock.patch('builtins.input', lambda _: ''),
+            ):
+                stack.enter_context(patch)
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            play.main()
+        self.assertEqual(todo, [])
+        return shows[0]
+
+    def test_over_is_set(self):
+        full = self.main(['Ada', 'Ben', 'draw', 'void'], '--games', '4')
+        self.assertEqual(
+            full.over,
+            'Finished: 4 of 4 games. Final score: Ada 1, Ben 1, draws 1, not counted 1.',
+        )
+        cut = self.main(['Ben', KeyboardInterrupt()], '--games', '3')
+        self.assertEqual(cut.over, 'Stopped early: 1 of 3 games. Final score: Ada 0, Ben 1.')
+        self.assertEqual(self.main([KeyboardInterrupt()]).over, '')
+        self.assertEqual(self.main(['void']).over, '')
+        self.assertEqual(
+            self.main(['draw']).over,
+            'Finished: 1 of 1 games. Final score: Ada 0, Ben 0, draws 1.',
+        )
+        gone = dict(winner='void', detail='the model server stopped answering')
+        self.assertEqual(
+            self.main(['Ada', gone], '--games', '3').over,
+            'Stopped early: 2 of 3 games. Final score: Ada 1, Ben 0, not counted 1.',
+        )
+        games = ['Ada', 'Ben', 'Ben', 'Ben']
+        both = self.main(games, '--games', '2', '--compare', '--ada', 'local')
+        self.assertEqual(
+            both.over,
+            'Finished: 4 of 4 games. Final score: plain: Ada 1, Ben 1; with help: Ada 0, Ben 2.',
+        )
+
+    def test_waits_for_the_page(self):
+        over = 'Finished: 1 of 1 games. Final score: Ada 1, Ben 0.'
+        for options, want in (
+            (dict(), [(2, over)]),
+            (dict(viewing=False), []),
+            (dict(terminal=True), []),
+        ):
+            naps = []
+            self.main(['Ada'], naps=naps, **options)
+            self.assertEqual(naps, want, options)
+
+
 if __name__ == '__main__':
     unittest.main()

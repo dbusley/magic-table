@@ -111,6 +111,8 @@ Each battlefield scrolls by itself, so both players' life and hands stay in view
 
 You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.
 
+If the server stops answering, the page says that it is not live, dims the board and keeps trying to reconnect. When a set of games ends, the page shows the final score.
+
 If you play a seat yourself, your opponent's hand and thoughts stay hidden until the game is over.
 
 ## Help for small models

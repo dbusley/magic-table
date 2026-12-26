@@ -1,16 +1,107 @@
 """The viewer page: its pure functions, run by node, and its markup."""
 
-import json, os, re, shutil, subprocess, unittest
+import gzip, json, os, re, shutil, subprocess, sys, tempfile, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 with open(os.path.join(ROOT, 'viewer.html'), encoding='utf-8') as f:
     HTML = f.read()
 NODE = shutil.which('node')
+sys.path.insert(0, ROOT)
+import viewer
+
 TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
 const [name, args] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters};
+const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice};
 process.stdout.write(JSON.stringify(f[name](...args)));
+"""
+
+# the page's polling, with a stand-in server and page. `answer` is what the next try gets
+SERVER_HEAD = """
+let G={id:'',frames:[],feed:[],cards:{}},at=0,playing=true,live=true,want='live',busy=false,
+    ids=new Set(),lastLife={},held={},draws=0,breaks=false,answer,asked=[],texts=0;
+// a clock and a time limit the test can read, in place of the real ones
+let clock='1:00',tick;
+class Date{static now(){return 0}toLocaleTimeString(){return clock}}
+const AbortSignal={timeout:ms=>({ms})},setInterval=f=>{tick=f},history={replaceState(){}},M={close(){}};
+const list=()=>{},options=()=>{},send=async()=>({});
+const made={},node=()=>{const c=new Set(),a={};let t='';return{hidden:true,disabled:false,value:'',
+    get textContent(){return t},set textContent(x){t=x;texts++},classList:{toggle(n,on){on?c.add(n):c.delete(n)},has:n=>c.has(n)},
+    setAttribute(n,v){a[n]=String(v)},a}};
+const $=q=>made[q]||(made[q]=node());
+function draw(){draws++;status();if(breaks)throw Error('drawing')}
+const fetch=async(url,o)=>{asked.push([url,o]);const a=answer;if(a==='down')throw Error('no');
+    return{status:a==='500'?500:200,json:async()=>{if(a==='text')throw Error('not JSON');return JSON.parse(JSON.stringify(a))}}};
+"""
+
+SERVER = """
+const eq=(got,want,say)=>{if(JSON.stringify(got)!==JSON.stringify(want))throw Error(say+': '+JSON.stringify(got))};
+const game=(id,n,more)=>Object.assign({id,live:true,frames:Array(n).fill({}),feed:[],cards:{},over:''},more);
+const words=()=>$('#notice').hidden?'':$('#notice').textContent;
+const see=()=>[words().slice(0,20),$('#table').classList.has('lost'),$('#live').disabled,$('#live').a['aria-pressed']];
+const NONE={id:'',frames:[],feed:[],cards:{},live:false},CUT='Not live: lost the c';
+const sleep=()=>new Promise(r=>setImmediate(r));
+const pick=async v=>{$('#pick').onchange({target:{value:v}});await sleep()};
+const lose=async()=>{answer='down';await poll();await poll()};
+(async()=>{
+    answer=game('a',3);await poll();eq([at,see()],[2,['',false,false,'true']],'following');
+    for(const bad of ['down','500','text']){answer=bad;await poll();eq(see(),['',false,false,'true'],'one failure '+bad);
+        await poll();eq(see(),[CUT,true,true,'false'],'two failures '+bad);
+        const n=texts;await poll();eq(texts,n,'the same words are not written again');
+        // nothing new in the answer, and Live works again
+        answer=game('a',0);const d=draws;await poll();eq([see(),draws>d,G.frames.length],[['',false,false,'true'],true,3],'back '+bad);
+        answer=bad;await poll();answer=game('a',0);await poll();answer=bad;await poll();eq(see()[0],'','not in a row');
+        answer=game('a',0);await poll()}
+    eq([...new Set(asked.map(x=>x[1].signal.ms))],[10000],'the time limit of a try');
+    // the time is that of the last answer, also when it brought nothing new
+    clock='2:00';answer=game('a',0);await poll();await lose();
+    eq([words().includes('at 2:00.'),$('header').classList.has('told')],[true,true],'the last answer');
+    answer=game('a',0);await poll();eq([$('#notice').hidden,$('header').classList.has('told')],[true,false],'hidden again');
+    breaks=true;for(let i=0;i<2;i++){answer=game('a',1);await poll().catch(()=>{})}
+    eq([see()[0],busy],['',false],'an error while drawing is not a failed try');breaks=false;
+    // paused: the same step
+    live=playing=false;at=1;answer='down';await poll();await poll();answer=game('a',2);await poll();
+    eq([at,see()[0],see()[3]],[1,'','false'],'paused');live=playing=true;
+    // the server is back with no game
+    await lose();clock='3:00';answer=NONE;await poll();eq([see()[0],see().slice(1),G.frames.length,G.live],['Not live: the server',[false,true,'false'],7,false],'idle');
+    await poll();eq([words().includes('at 2:00.'),see()[3]],[true,'false'],'idle until a game starts');
+    answer=game('b',2);await poll();eq([G.id,at,see()],['b',1,['',false,false,'true']],'another game');
+    // the score stays when the server stops, and goes with the next game
+    answer=game('b',0,{live:false,over:'Finished.'});await poll();eq(see()[0],'Finished.','score');
+    answer='down';await poll();await poll();eq(see()[0],'Finished. The viewer','score, then stopped');
+    answer=NONE;await poll();eq(see()[0],'Finished.','the score stays with no game');
+    answer=game('c',1);await poll();eq(see()[0],'','another game starts');
+    answer=game('c',0,{over:'Done.'});await poll();answer=game('d',1,{over:undefined});await poll();
+    eq([G.id,see()[0]],['d',''],'a game from disk says nothing of the last score');
+    // picking another game forgets the last one: its score, its time and that no game was playing
+    answer=game('d',0,{over:'Done.'});await poll();await lose();answer=NONE;await poll();
+    answer='down';$('#pick').onchange({target:{value:'live'}});eq([words(),see()[3]],['','true'],'at once');
+    await sleep();await poll();eq(words(),'Cannot reach the server. Trying to reconnect.','nothing received');
+    await pick('live');answer=NONE;await poll();eq(see(),['',false,true,'false'],'no position, so no words');
+    await poll();eq(see()[3],'false','still idle');
+    // a restart too quick to be noticed: a live position, then a server with no game
+    for(const failed of [0,1]){answer=game('e'+failed,2);await pick('live');
+        if(failed){answer='down';await poll()}
+        answer=NONE;await poll();eq(see(),['Not live: the server',false,true,'false'],'quick restart '+failed)}
+    // a replay, then "Current game" or Start with no game yet
+    const replay=game('r',3,{live:false,over:undefined});
+    answer=replay;await pick('r');answer=NONE;await pick('live');eq(see(),['',false,true,'true'],'current game after a replay');
+    answer=replay;await pick('r');answer=NONE;await $('#go').onclick();await poll();
+    eq([want,words()],['live',''],'start after a replay');
+    // the server is then lost before the first game: the replay on screen was never live
+    await lose();eq(words(),'Cannot reach the server. Trying to reconnect.','lost after a replay');
+    answer=NONE;await poll();eq(words(),'','back after a replay');
+    // a finished game of this run, and a live game picked by its id, are positions received
+    for(const[id,g]of [['live',game('f',2,{live:false})],['g',game('g',2)]]){
+        answer=g;await pick(id);await lose();eq(see()[0],CUT,'lost '+id);answer=g;await poll()}
+    // picked by its id and then gone: the page keeps asking
+    await lose();answer=NONE;await poll();eq(see()[0],'Not live: the server','gone '+G.id);
+    const n=asked.length;tick();await sleep();eq(asked.length,n+1,'still asking');
+    // an answer for a game that is no longer wanted is dropped
+    answer=game('g',0);await poll();answer=game('g',0,{over:'Old.'});const p=poll();want='x';await p;
+    eq([see()[0],busy],['',false],'picked meanwhile');
+    process.stdout.write('ok')})().catch(e=>{console.error(e.message);process.exit(1)});
 """
 
 
@@ -85,6 +176,7 @@ const node = () => ({style:{}, dataset:{}, scrollTop:0, scrollHeight:0, setAttri
 const nodes = {}, $ = q => nodes[q] || (nodes[q] = node()), el = node, document = {querySelectorAll: () => []};
 let G, at = 0, playing = false, live = false, pin, foc, ids, lastLife = {};
 const side = () => {}, happened = side, phases = side, fit = side, sync = side, hide = side, nice = side;
+const status = side;
 const [games] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 process.stdout.write(JSON.stringify(games.map(game => {
   G = game; draw(); return ['.me', '.them'].map(q => $(q).style.background);
@@ -580,8 +672,124 @@ class Page(unittest.TestCase):
             self.call('counters', 'STUN, P1P1, STUN, M1M1, P1P1, STUN'), '3 STUN, 2 +1/+1, M1M1'
         )
 
+    def test_notice(self):
+        def says(lost=False, idle=False, since='', over=''):
+            return self.call('notice', lost, idle, since, over)
+
+        stopped = "The viewer's server has stopped. Trying to reconnect."
+        cut = (
+            'Not live: lost the connection to the server. This is the last position received, '
+            'at 12:00:01. Trying to reconnect.'
+        )
+        never = 'Cannot reach the server. Trying to reconnect.'
+        idle = (
+            'Not live: the server is back, but no game is playing. This is the last position '
+            'received, at 12:00:01.'
+        )
+        t = '12:00:01'
+        self.assertEqual(says(lost=True, over='Score.'), 'Score. ' + stopped)
+        self.assertEqual(says(lost=True, idle=True, since=t, over='Score.'), 'Score. ' + stopped)
+        self.assertEqual(says(lost=True, since=t), cut)
+        self.assertEqual(says(lost=True, idle=True, since=t), cut)
+        self.assertEqual(says(lost=True), never)
+        self.assertEqual(says(lost=True, idle=True), never)
+        self.assertEqual(says(over='Score.'), 'Score.')
+        self.assertEqual(says(idle=True, since=t, over='Score.'), 'Score.')
+        self.assertEqual(says(idle=True, since=t), idle)
+        self.assertEqual(says(idle=True), '')
+        self.assertEqual(says(since=t), '')
+        self.assertEqual(says(), '')
+
+    def test_losing_and_finding_the_server(self):
+        block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
+        code = re.search(r'(?s)\n// what the page knows about.*?(?=\nasync function list\()', HTML)
+        state = re.search(r'\nlet fails=0,.*;\n', HTML)[0]
+        # the page's own lines for the menu's Start, the list of games and the timer
+        lines = [
+            re.search(pattern, HTML)[0] + ';\n'
+            for pattern in (
+                r"\$\('#pick'\)\.onfocus=list;.*",
+                r"\$\('#go'\)\.onclick=.*",
+                r'setInterval\(\(\)=>\{if\([^)]*\)poll\(\)\},500\)',
+            )
+        ]
+        r = subprocess.run(
+            [NODE, '-e', block + SERVER_HEAD + state + code[0] + ''.join(lines) + SERVER],
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            timeout=30,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, 'ok')
+
+
+class Final(unittest.TestCase):
+    def test_sentences(self):
+        def arm(ada=0, ben=0, draw=0, void=0):
+            return dict(Ada=ada, Ben=ben, draw=draw, void=void)
+
+        self.assertEqual(
+            viewer.final({'': arm(13, 7)}, 20),
+            'Finished: 20 of 20 games. Final score: Ada 13, Ben 7.',
+        )
+        self.assertEqual(
+            viewer.final({'': arm(2, 1, 1, 1)}, 20),
+            'Stopped early: 5 of 20 games. Final score: Ada 2, Ben 1, draws 1, not counted 1.',
+        )
+        self.assertEqual(
+            viewer.final({'plain': arm(1, 4), 'with help': arm(2, 3)}, 10),
+            'Finished: 10 of 10 games. Final score: plain: Ada 1, Ben 4; with help: Ada 2, Ben 3.',
+        )
+        self.assertEqual(viewer.final({'': arm()}, 5), '')
+        self.assertEqual(viewer.final({'plain': arm(), 'with help': arm()}, 4), '')
+        # a void game is not a finished one
+        self.assertEqual(viewer.final({'': arm(void=1)}, 1), '')
+        self.assertEqual(viewer.final({'plain': arm(void=2), 'with help': arm(void=1)}, 4), '')
+        self.assertEqual(
+            viewer.final({'': arm(draw=2)}, 2),
+            'Finished: 2 of 2 games. Final score: Ada 0, Ben 0, draws 2.',
+        )
+        # one finished game is enough, in either arm, and void games still count as played
+        self.assertEqual(
+            viewer.final({'plain': arm(void=1), 'with help': arm(draw=1)}, 2),
+            'Finished: 2 of 2 games. Final score: plain: Ada 0, Ben 0, not counted 1; '
+            'with help: Ada 0, Ben 0, draws 1.',
+        )
+
+    def test_sent_with_the_live_game(self):
+        show = viewer.Show()
+        self.assertEqual(show.over, '')
+        game = viewer.Recorder(show, 0, 'k', 'games/x', {})
+        self.assertEqual(show.fetch('live', 0, 0)['over'], '')
+        show.over = 'Score.'
+        for gid in ('live', 'x'):
+            self.assertEqual(show.fetch(gid, 0, 0)['over'], 'Score.')
+        game.done = True
+        self.assertEqual(show.fetch('live', 0, 0)['over'], 'Score.')
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(viewer, 'H', d):
+            os.makedirs(d + '/games/x')
+            with gzip.open(d + '/games/x/replay.json.gz', 'wt') as f:
+                json.dump(dict(id='x', frames=[], feed=[], cards={}), f)
+            for gid in ('x', 'gone'):
+                self.assertNotIn('over', show.fetch(gid, 0, 0), gid)
+            self.assertEqual(show.fetch('x', 0, 0)['id'], 'x')
+
 
 class Source(unittest.TestCase):
+    def test_notice_markup(self):
+        header = re.search(r'(?s)<header>(.*?)</header>', HTML)[1]
+        tag = re.search(r'<\w+ id="notice"[^>]*>', header)[0]
+        self.assertIn('role="status"', tag)
+        self.assertRegex(tag, r'\shidden[\s>]')
+        # draw() keeps the notice and Live right, also when it returns early
+        draw = re.search(r'(?s)\nfunction draw\(\)\{.*?\nfunction go\(', HTML)[0]
+        self.assertLess(draw.index('status();'), draw.index('if(!f)return'))
+        self.assertRegex(rule('#table.lost'), r'opacity:0?\.\d')
+        # below the title: the strip takes a whole line of the header
+        self.assertIn('flex:0 0 100%', rule('#notice'))
+        self.assertIn('flex-wrap:wrap', rule('header.told'))
+
     def test_contrast_on_every_tint(self):
         least = {
             '--ink': 4.5,

@@ -65,6 +65,7 @@ class Launcher:
             self.note = 'Getting ready'
             self.show.stop = False
             self.show.record = ''
+            self.show.over = ''
             self.thread = threading.Thread(target=self.work, args=(a,), daemon=True)
             self.thread.start()
         return ''
@@ -75,6 +76,7 @@ class Launcher:
         return ''
 
     def work(self, a):
+        wins = {'Ada': 0, 'Ben': 0, 'draw': 0, 'void': 0}
         try:
             self.note = 'Unpacking the card data (first time only, up to a minute)'
             runtime.ready()
@@ -83,15 +85,15 @@ class Launcher:
                 self.note = 'Loading ' + w[6:]
                 models[w] = play.Model(a.url, w[6:], a.context, a.max_tokens)
                 models[w].warm()
-            wins = {'Ada': 0, 'Ben': 0}
             for k in range(1, a.games + 1):
                 if self.show.stop:
                     break
                 self.note = f'Game {k} of {a.games}'
                 r = play.one_game(a, k, models, self.show)
-                if r['winner'] in wins:
-                    wins[r['winner']] += 1
-                elif not self.show.stop:
+                cut = r['winner'] == 'void' and self.show.stop  # by the Stop button
+                if not cut:
+                    wins[r['winner']] = wins.get(r['winner'], 0) + 1
+                if r['winner'] not in ('Ada', 'Ben') and not self.show.stop:
                     self.error = f"Game {k} was not finished: {r['detail']}"
                 if not self.show.stop:
                     print(f"Game {k}: {r['winner']}, turn {r['turns']} ({r['detail']})", flush=True)
@@ -103,6 +105,7 @@ class Launcher:
         except Exception as e:
             self.error = f'Something went wrong: {e}'
         finally:
+            self.show.over = viewer.final({'': wins}, a.games)
             self.note = ''
 
 
