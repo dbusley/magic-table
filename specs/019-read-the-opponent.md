@@ -2,7 +2,7 @@
 id: "019-read-the-opponent"
 title: "Say what kind of deck the opponent has"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "013-clearer-questions-in-games"
 produces:
