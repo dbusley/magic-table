@@ -45,7 +45,7 @@ It is useful by itself: it is the first way to play and watch a game without Pyt
 
 ### What is split off
 
-Step D as a whole is about 650 lines of code: about 440 measured on a trial that did everything but the buttons and sets of games, and about 200 estimated for those. The limit is about 300. So it becomes three steps, each with its own spec:
+Step D as a whole is about 650 lines of code: about 440 measured on a trial that did everything but the buttons and sets of games, and about 200 estimated for those. The limit is about 300. So it becomes three steps, each with its own spec, built in this order. The owner agreed to this on 2026-12-26. Unpacking in this part too would make it about 450 lines.
 
 | Step | What it does | What its spec must keep |
 | --- | --- | --- |
@@ -189,6 +189,8 @@ Killing only Gradle does not close the app. The app and its game then go on, and
 
 `Guard` reads exactly three lines, puts them back as `System.in`, starts its thread, and calls `main` of the class named in its first argument. It ends at once if stdin closes before the third line. It names that class only as text, so the app still has no `forge.` class in its code or on its classpath (ADR 0005, part 2).
 
+The owner agreed to this class in the game's process on 2026-12-26. The other way was to change `Duel.java`, which means a new `runtime.zip` of 30 MB, and `play.py` would have to keep stdin open too.
+
 ### When things go wrong
 
 | What happens | What the app does |
@@ -243,9 +245,9 @@ The tests start a few processes, and should add about 10 seconds to the gate whe
 - `docs/java-move.md`: row D becomes the three rows of section 1. Row C2 says that D is done from the command line.
 - `specs/README.md`: backlog item 16 names this spec.
 - `specs/024-finished-games-in-java.md`, one version up: what it says about a folder without finished games, about the address with the newest game after the `#`, and about `/game` for `live` and for a game that is still being played holds when no deck is given. Its other promises stay.
-- `specs/021-job-queue.md`, one version up: see open question 3. If `tools/jobs.py` exists by then, `games` and its test change with it.
+- `specs/021-job-queue.md`, one version up. Its queue must not measure while a game runs, and it finds games by a Java that runs `com.dnabusleyllc.magictable.Duel`. It gets one sentence: a Java whose main class is `com.dnabusleyllc.magictable.app.Engine$Guard`, with `com.dnabusleyllc.magictable.Duel` as its first argument, also counts. If `tools/jobs.py` exists by then, `games` and its test change with it. The owner agreed to this on 2026-12-26.
 
-Expect about 330 lines of code without blank lines, comments and imports, in five files: `Engine`, `Table`, `ViewerApp`, `Web` and `app/build.gradle.kts`. The trial had 192 for the game and its recording and 39 for the guard. If `tools/jobs.py` exists by then, one line there makes a sixth file. That is over the limit of five, and open question 3 asks the owner to accept it.
+Expect about 330 lines of code without blank lines, comments and imports, in five files: `Engine`, `Table`, `ViewerApp`, `Web` and `app/build.gradle.kts`. The trial had 192 for the game and its recording and 39 for the guard. If `tools/jobs.py` exists by then, one line there makes a sixth file. That is over the limit of five, and the owner accepted it.
 
 ## 5. Acceptance criteria
 
@@ -318,6 +320,4 @@ Expect about 330 lines of code without blank lines, comments and imports, in fiv
 
 ## 7. Open questions
 
-1. **Is this the right first part?** It leaves out unpacking, so Python has to unpack the card data first. Taking unpacking in as well would make it a full game with only Java, but about 450 lines, half over the limit. Suggestion: split as drafted, then D2, then D3.
-2. **May a small class of ours run inside the game's process?** Only something in that process can end it after `kill -9` or a crash of the app. The other way is to change `Duel.java`, which means a new `runtime.zip` of 30 MB, and `play.py` would have to keep stdin open too. Suggestion: yes, `Guard`, with no Spring and no Forge in it. `runtime.zip` stays as it is.
-3. **May this spec change the approved spec 021?** Its queue must not measure while a game runs, and it finds games by a Java that runs `com.dnabusleyllc.magictable.Duel`. A game started here runs `Engine$Guard`, with that name as its first argument. If 021 is built as written, the queue could miss it and measure on a busy computer. Suggestion: yes. 021 gets one sentence: a Java whose main class is `Engine$Guard` with `Duel` as its first argument also counts. If `tools/jobs.py` is built by then, the same line goes in there, as a sixth code file.
+None
