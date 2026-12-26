@@ -9,6 +9,7 @@ import forge.game.*;
 import forge.game.ability.*;
 import forge.game.card.*;
 import forge.game.combat.*;
+import forge.game.cost.*;
 import forge.game.phase.*;
 import forge.game.player.*;
 import forge.game.spellability.*;
@@ -118,6 +119,11 @@ final class Board {
     ph.setCombat(combat);
   }
 
+  /** Moves on to this step, of your turn or of theirs. */
+  void step(PhaseType phase, boolean yourTurn) {
+    game.getPhaseHandler().devModeSet(phase, yourTurn ? you : them, yourTurn ? 3 : 4);
+  }
+
   /** What facts prints when asked for at the question of which creatures attack. */
   List<String> factsAtTheAttack() {
     PhaseHandler ph = game.getPhaseHandler();
@@ -133,8 +139,14 @@ final class Board {
 
   /** The sure attack when an ability of this card, written as in a card script, is used first. */
   int sureAttack(Card source, String script) {
+    return sureAttack(source, script, "0");
+  }
+
+  /** The same, with a cost added to the ability's own, as the engine does for an additional one. */
+  int sureAttack(Card source, String script, String extra) {
     SpellAbility sa = AbilityFactory.getAbility(script, source);
     sa.setActivatingPlayer(you);
+    sa.getPayCosts().add(new Cost(extra, false));
     return pilot.sureAttack(them, sa);
   }
 

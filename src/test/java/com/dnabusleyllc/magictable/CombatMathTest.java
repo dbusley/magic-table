@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import forge.game.ability.AbilityFactory;
 import forge.game.card.Card;
+import forge.game.phase.PhaseType;
+import forge.game.trigger.TriggerHandler;
 import java.util.List;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
@@ -467,6 +469,7 @@ class CombatMathTest {
   void onlyASureTriggerIsCounted() {
     String counted = attack(2, 2, 20) + counting(1, "Hired Claw"), not = attack(1, 1, 20);
     assertEquals(counted, changedClaw(c -> {}));
+    assertEquals(not, changedClaw(c -> c.getTriggers().forEach(t -> t.setSuppressed(true))));
     assertEquals(not, changedClaw(param("OptionalDecider", "You")));
     assertEquals(not, changedClaw(param("CheckSVar", "X")));
     assertEquals(not, changedClaw(param("ActivationLimit", "1")));
@@ -480,6 +483,7 @@ class CombatMathTest {
     assertEquals(not, changedClaw(ability(deals + "1 | SubAbility$ TrigDealDamage")));
     assertEquals(not, changedClaw(ability("DB$ DealDamage | ValidTgts$ Any | NumDmg$ 1")));
     assertEquals(not, changedClaw(ability("DB$ LoseLife | ValidTgts$ Opponent | LifeAmount$ 1")));
+    assertEquals(not, changedClaw(ability("DB$ Draw | ValidTgts$ Opponent | NumDmg$ 1")));
   }
 
   @Test
@@ -708,6 +712,9 @@ class CombatMathTest {
     assertFalse(has(drum, "  WINCAST"), drum.toString());
     List<String> altar = strike("Phyrexian Altar");
     assertFalse(has(altar, "  WINCAST"), altar.toString());
+    // Its second mana ability is the one that takes a creature.
+    List<String> tower = strike("Phyrexian Tower");
+    assertFalse(has(tower, "  WINCAST"), tower.toString());
     // Its mana takes only itself.
     List<String> petal = strike("Lotus Petal");
     assertTrue(has(petal, "  WINCAST cast Lightning Strike "), petal.toString());
@@ -778,5 +785,113 @@ class CombatMathTest {
     List<String> lines = b.factsWithSpells();
     assertTrue(has(lines, "  WINCAST cast Lightning Bolt "), lines.toString());
     assertFalse(has(lines, "  WINCAST activate Goblin Bombardment "), lines.toString());
+  }
+
+  @Test
+  void anAttackerThatCannotBeStoppedDoesNotEndTheSearch() {
+    Board b = new Board();
+    b.yours("Two-Headed Dragon");
+    b.yours("Boggart Brute");
+    b.theirs("Grizzly Bears");
+    b.theirs("Grizzly Bears");
+    b.theirLife(7);
+    List<String> lines = b.facts();
+    assertEquals(attack(7, 4, 7), lines.get(0));
+    assertFalse(has(lines, "  LETHAL"), lines.toString());
+  }
+
+  @Test
+  void burnInASecondPartStillPaysTheCostOfTheSpell() {
+    Board b = new Board();
+    b.yours("Mountain");
+    b.yours("Mountain");
+    b.yours("Iron Myr");
+    b.yours("Goblin Piker");
+    b.inHand("Skullcrack");
+    b.theirs("Grizzly Bears");
+    b.theirLife(5);
+    // The Bears stop the Piker, so only the Myr could add to this.
+    assertEquals("  BURN 3 0 5", b.burnLine("cast Skullcrack"));
+  }
+
+  @Test
+  void eachAttackerNeedsItsOwnNumberOfBlockers() {
+    Board b = new Board();
+    b.yours("Pathrazer of Ulamog");
+    b.yours("Boggart Brute");
+    b.theirs("Grizzly Bears");
+    b.theirs("Grizzly Bears");
+    assertEquals(attack(12, 9, 20), b.facts().get(0));
+  }
+
+  @Test
+  void aBlockerMovesOverToMakeRoomForAnother() {
+    Board b = new Board();
+    b.yours("Hill Giant");
+    b.yours("Wind Drake");
+    // Only the Spider can block the Drake, and it is the first the Giant would get.
+    b.theirs("Giant Spider");
+    b.theirs("Grizzly Bears");
+    assertEquals(attack(5, 0, 20), b.facts().get(0));
+  }
+
+  @Test
+  void doubleStrikeCountsTwiceWhenItIsBlockedToo() {
+    Board one = new Board();
+    one.yours("Fencing Ace");
+    one.theirs("Grizzly Bears");
+    assertEquals(attack(2, 0, 20), one.facts().get(0));
+
+    Board menace = new Board();
+    menace.yours("Boggart Brute").addIntrinsicKeyword("Double Strike");
+    menace.theirs("Grizzly Bears");
+    menace.theirs("Grizzly Bears");
+    assertEquals(attack(6, 0, 20), menace.facts().get(0));
+  }
+
+  private static void addTrigger(Card c, String mode) {
+    c.setSVar("TrigDealDamage", "DB$ DealDamage | ValidTgts$ Opponent | NumDmg$ 1");
+    c.addTrigger(
+        TriggerHandler.parseTrigger(
+            "Mode$ "
+                + mode
+                + " | ValidAttackers$ Goblin.YouCtrl | TriggerZones$ Battlefield"
+                + " | Execute$ TrigDealDamage",
+            c,
+            true));
+  }
+
+  @Test
+  void eachTriggerOfOneCardCountsOnce() {
+    Board b = new Board();
+    Card piker = b.yours("Goblin Piker");
+    addTrigger(piker, "AttackersDeclared");
+    addTrigger(piker, "AttackersDeclared");
+    assertEquals(attack(4, 4, 20) + counting(2, "Goblin Piker, Goblin Piker"), b.facts().get(0));
+
+    Board other = new Board();
+    addTrigger(other.yours("Goblin Piker"), "AttackersDeclaredOneTarget");
+    assertEquals(attack(2, 2, 20), other.facts().get(0));
+  }
+
+  @Test
+  void noAttackIsAddedOnTheirTurn() {
+    Board b = new Board();
+    b.yours("Goblin Piker");
+    Card land = b.yours("Mountain");
+    String burn = "AB$ DealDamage | ValidTgts$ Any | NumDmg$ 1 | Cost$ T";
+    assertEquals(2, b.sureAttack(land, burn));
+    b.step(PhaseType.MAIN1, false);
+    assertEquals(0, b.sureAttack(land, burn));
+  }
+
+  @Test
+  void waterbendInsideTheManaCostCouldTakeACreature() {
+    Board b = new Board();
+    b.yours("Goblin Piker");
+    Card land = b.yours("Mountain");
+    String burn = "AB$ DealDamage | ValidTgts$ Any | NumDmg$ 1 | Cost$ 1";
+    assertEquals(2, b.sureAttack(land, burn));
+    assertEquals(0, b.sureAttack(land, burn, "Waterbend<2>"));
   }
 }
