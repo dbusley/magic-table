@@ -178,7 +178,7 @@ A **case** counts when more than half of its answers in a format do. The verdict
 
 ### The pass marks
 
-`today` is always measured in the same run and the same mode.
+Set by the owner before anything was run. `today` is always measured in the same run and the same mode.
 
 | | Mark |
 | --- | --- |
@@ -257,7 +257,4 @@ Tests are in `tests/test_attacks.py`, in the class `Attacks`, with a stand-in fo
 
 ## 7. Open questions
 
-1. **What else is measured, and what is a pass?** The request broke off after "sends several when that's free, holds back". Suggestion: count the four things of section 4, which are the two you named plus the two of 018 about planeswalkers, with the marks of 018 and 028 unchanged. One gain is enough if nothing breaks, because `ask` and the attack back aim at several attackers, and the new lines mostly at planeswalkers.
-2. **Are `ask` and `lines` also asked plain?** They are wording and not help, so they could go into plain games. It adds 855 of the 2,280 answers and nearly an hour. In 028 the new question alone changed nothing in plain. Suggestion: yes, with a verdict of its own, so that failing in plain does not stop a format that works with help.
-3. **Does the attack back count creature lands that are still asleep?** Restless Reef hits for 4 once the opponent pays for it. Without them the fact says "up to 0" on boards where 4 can come. With them the number is often higher than today's fact "Their creatures on the board can hit back for up to", which stays in the prompt and leaves them out. Suggestion: count them, and say so in the fact.
-4. **Do the new menu lines keep the id when two creatures look the same?** Your examples have none. Two copies of Stingcaster Mage would give two equal lines, and today's facts name creatures by id. Suggestion: keep the id only then.
+None
