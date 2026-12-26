@@ -48,6 +48,12 @@ public class Duel {
     return d;
   }
 
+  /** The seed from -Dseed, or a random one without it. */
+  static long seed() {
+    String s = System.getProperty("seed");
+    return s == null ? System.nanoTime() : Long.parseLong(s);
+  }
+
   public static void main(String[] a) throws Exception {
     Lang.createInstance("en-US");
     Localizer.getInstance().initialize("en-US", R + "languages/");
@@ -71,7 +77,7 @@ public class Duel {
         true,
         false);
     AiProfileUtil.loadAllProfiles(R + "ai/");
-    long seed = System.nanoTime();
+    long seed = seed();
     MyRandom.setRandom(new Random(seed));
     // stdin: nameA keyA deckfileA / nameB keyB deckfileB / adminkey ; nothing secret on the command
     // line

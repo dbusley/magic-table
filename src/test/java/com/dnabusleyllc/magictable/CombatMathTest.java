@@ -3,8 +3,10 @@ package com.dnabusleyllc.magictable;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import forge.game.ability.AbilityFactory;
 import forge.game.card.Card;
 import java.util.List;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -135,8 +137,7 @@ class CombatMathTest {
     b.theirs("Darksteel Myr");
     assertEquals(
         List.of(
-            attack(6, 0, 20),
-            attacker(wurm, "6/4", "blocked by Darksteel Myr 0/1: nothing dies")),
+            attack(6, 0, 20), attacker(wurm, "6/4", "blocked by Darksteel Myr 0/1: nothing dies")),
         b.facts());
   }
 
@@ -443,5 +444,204 @@ class CombatMathTest {
 
     lines = stoke(4);
     assertTrue(has(lines, "  WINCAST cast Stoke the Flames "), lines.toString());
+  }
+
+  /** Hired Claw, after a change to its card, attacking into an empty board. */
+  private static String changedClaw(Consumer<Card> change) {
+    Board b = new Board();
+    change.accept(b.yours("Hired Claw"));
+    return b.facts().get(0);
+  }
+
+  private static Consumer<Card> param(String key, String value) {
+    return c -> c.getTriggers().forEach(t -> t.putParam(key, value));
+  }
+
+  private static Consumer<Card> ability(String script) {
+    return c ->
+        c.getTriggers().forEach(t -> t.setOverridingAbility(AbilityFactory.getAbility(script, c)));
+  }
+
+  @Test
+  void onlyASureTriggerIsCounted() {
+    String counted = attack(2, 2, 20) + counting(1, "Hired Claw"), not = attack(1, 1, 20);
+    assertEquals(counted, changedClaw(c -> {}));
+    assertEquals(not, changedClaw(param("OptionalDecider", "You")));
+    assertEquals(not, changedClaw(param("CheckSVar", "X")));
+    assertEquals(not, changedClaw(param("ActivationLimit", "1")));
+    assertEquals(not, changedClaw(param("TriggerZones", "Graveyard")));
+    assertEquals(
+        not, changedClaw(c -> c.getTriggers().forEach(t -> t.removeParam("ValidAttackers"))));
+    String deals = "DB$ DealDamage | ValidTgts$ Opponent | NumDmg$ ";
+    assertEquals(attack(3, 3, 20) + counting(2, "Hired Claw"), changedClaw(ability(deals + "2")));
+    assertEquals(not, changedClaw(ability(deals + "X")));
+    assertEquals(not, changedClaw(ability(deals + "1 | TargetMin$ 0")));
+    assertEquals(not, changedClaw(ability(deals + "1 | SubAbility$ TrigDealDamage")));
+    assertEquals(not, changedClaw(ability("DB$ DealDamage | ValidTgts$ Any | NumDmg$ 1")));
+    assertEquals(not, changedClaw(ability("DB$ LoseLife | ValidTgts$ Opponent | LifeAmount$ 1")));
+  }
+
+  @Test
+  void triggerNeedsItsCardOnYourSide() {
+    Board b = new Board();
+    b.yours("Maskwood Nexus");
+    b.yours("Goblin Piker");
+    b.inHand("Hired Claw");
+    b.theirs("Hired Claw").setTapped(true);
+    assertEquals(attack(2, 2, 20), b.facts().get(0));
+
+    Board arrived = new Board();
+    arrived.yours("Hired Claw");
+    arrived.yours("Hired Claw").setSickness(true);
+    assertEquals(attack(3, 3, 20) + counting(2, "Hired Claw, Hired Claw"), arrived.facts().get(0));
+  }
+
+  @Test
+  void noTriggerOnceAttackersAreDeclared() {
+    Board b = new Board();
+    b.yours("Hired Claw").setTapped(true);
+    Card other = b.yours("Hired Claw");
+    b.youAttack(other);
+    assertEquals(attack(1, 1, 20), b.facts().get(0));
+  }
+
+  @Test
+  void onlyTheCostsKnownToLeaveCreaturesAloneKeepTheAttack() {
+    Board b = new Board();
+    Card giant = b.yours("Hill Giant"), myr = b.yours("Iron Myr"), land = b.yours("Mountain");
+    String burn = "AB$ DealDamage | ValidTgts$ Any | NumDmg$ 1 | Cost$ ";
+    // The card that pays, the cost, and what is left of an attack for 3 and 1.
+    record Use(Card card, String cost, int left) {}
+    for (Use u :
+        List.of(
+            new Use(land, "T", 4),
+            new Use(land, "Sac<1/CARDNAME>", 4),
+            new Use(giant, "T", 1),
+            new Use(giant, "Sac<1/CARDNAME>", 1),
+            new Use(myr, "T", 3),
+            new Use(land, "0", 4),
+            new Use(land, "1", 3),
+            new Use(land, "R T", 3),
+            new Use(land, "PayLife<2>", 4),
+            new Use(land, "Discard<1/Card>", 4),
+            new Use(land, "AddCounter<1/LOYALTY>", 4),
+            new Use(land, "SubCounter<2/LOYALTY>", 4),
+            new Use(land, "SubCounter<1/P1P1>", 0),
+            new Use(land, "Sac<1/Creature>", 0),
+            new Use(land, "Sac<1/Artifact>", 0),
+            new Use(land, "T tapXType<1/Creature>", 0),
+            new Use(land, "Exile<1/CARDNAME>", 0),
+            new Use(land, "PayEnergy<1>", 0),
+            new Use(land, "Waterbend<2>", 0)))
+      assertEquals(u.left, b.sureAttack(u.card, burn + u.cost), u.cost + " " + u.card);
+  }
+
+  @Test
+  void theCardThatPaysGivesNoTrigger() {
+    Board b = new Board();
+    Card claw = b.yours("Hired Claw");
+    b.yours("Hired Claw");
+    // The other Hired Claw attacks for 1, and only its own trigger is left.
+    assertEquals(2, b.sureAttack(claw, "AB$ DealDamage | ValidTgts$ Any | NumDmg$ 1 | Cost$ T"));
+  }
+
+  private static List<String> withSpell(String spell, int lands, int theirLife) {
+    Board b = new Board();
+    for (int i = 0; i < lands; i++) b.yours("Mountain");
+    b.yours("Goblin Piker");
+    b.inHand(spell);
+    b.theirLife(theirLife);
+    return b.factsWithSpells();
+  }
+
+  @Test
+  void improviseAndHarmonizeCouldTakeACreature() {
+    List<String> lines = withSpell("Bottle-Cap Blast", 5, 7);
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+    lines = withSpell("Bottle-Cap Blast", 5, 5);
+    assertTrue(has(lines, "  WINCAST cast Bottle-Cap Blast "), lines.toString());
+
+    lines = withSpell("Channeled Dragonfire", 1, 4);
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+    lines = withSpell("Channeled Dragonfire", 1, 2);
+    assertTrue(has(lines, "  WINCAST cast Channeled Dragonfire "), lines.toString());
+  }
+
+  @Test
+  void anotherSpellLeavesTheFirebrandAttacking() {
+    List<String> lines = withSpell("Lightning Bolt", 1, 6);
+    assertFalse(has(lines, "  WINCAST"), lines.toString());
+
+    Board b = new Board();
+    b.yours("Fanatical Firebrand");
+    b.yours("Mountain");
+    b.inHand("Lightning Bolt");
+    b.theirLife(4);
+    lines = b.factsWithSpells();
+    assertTrue(lines.contains(burnWins("Lightning Bolt", 3, 1, 4)), lines.toString());
+  }
+
+  @Test
+  void burnLineCountsTheTrigger() {
+    Board b = new Board();
+    b.yours("Hired Claw");
+    b.yours("Mountain");
+    b.inHand("Lightning Bolt");
+    b.theirs("Grizzly Bears");
+    assertEquals("  BURN 3 1 20", b.burnLine("cast Lightning Bolt"));
+  }
+
+  private static String menaceAttack(String attacker, int n, String... blockers) {
+    Board b = new Board();
+    for (int i = 0; i < n; i++) b.yours(attacker);
+    for (String s : blockers) b.theirs(s);
+    return b.facts().get(0);
+  }
+
+  @Test
+  void pastEightOneBlockerIsEnough() {
+    assertEquals(
+        attack(24, 24, 20), menaceAttack("Boggart Brute", 8, "Grizzly Bears").split("  LETHAL")[0]);
+    assertEquals(attack(27, 24, 20), menaceAttack("Boggart Brute", 9, "Grizzly Bears"));
+  }
+
+  @Test
+  void anAttackerThatNeedsThree() {
+    String two = "Grizzly Bears";
+    assertEquals(attack(9, 9, 20), menaceAttack("Pathrazer of Ulamog", 1, two, two));
+
+    Board b = new Board();
+    Card big = b.yours("Pathrazer of Ulamog");
+    for (int i = 0; i < 3; i++) b.theirs(two);
+    List<String> lines = b.facts();
+    assertEquals(attack(9, 0, 20), lines.get(0));
+    assertEquals(
+        attacker(
+            big,
+            "9/9",
+            "only 3 or more of these together can block it:"
+                + " Grizzly Bears 2/2, Grizzly Bears 2/2, Grizzly Bears 2/2"),
+        lines.get(1));
+  }
+
+  @Test
+  void eachBlockerHasToBeAbleToBlock() {
+    Board b = new Board();
+    Card terror = b.yours("Sky Terror");
+    b.theirs("Wind Drake");
+    b.theirs("Grizzly Bears");
+    List<String> lines = b.facts();
+    assertEquals(attack(2, 2, 20), lines.get(0));
+    assertEquals(attacker(terror, "2/2", "nothing they have can block it"), lines.get(1));
+  }
+
+  @Test
+  void theMenaceOneCanBeTheBetterBlock() {
+    Board b = new Board();
+    b.yours("Goblin Piker");
+    b.yours("Boggart Brute");
+    b.theirs("Grizzly Bears");
+    b.theirs("Grizzly Bears");
+    assertEquals(attack(5, 2, 20), b.facts().get(0));
   }
 }

@@ -6,6 +6,7 @@ import forge.ai.*;
 import forge.card.*;
 import forge.deck.*;
 import forge.game.*;
+import forge.game.ability.*;
 import forge.game.card.*;
 import forge.game.combat.*;
 import forge.game.phase.*;
@@ -108,6 +109,22 @@ final class Board {
     ph.setCombat(combat);
   }
 
+  /** Attackers are declared, and these of yours attack. */
+  void youAttack(Card... attackers) {
+    PhaseHandler ph = game.getPhaseHandler();
+    ph.devModeSet(PhaseType.COMBAT_DECLARE_ATTACKERS, you, 3);
+    Combat combat = new Combat(you);
+    for (Card c : attackers) combat.addAttacker(c, them);
+    ph.setCombat(combat);
+  }
+
+  /** The sure attack when an ability of this card, written as in a card script, is used first. */
+  int sureAttack(Card source, String script) {
+    SpellAbility sa = AbilityFactory.getAbility(script, source);
+    sa.setActivatingPlayer(you);
+    return pilot.sureAttack(them, sa);
+  }
+
   /** What facts prints, line by line. */
   List<String> facts() {
     pilot.facts();
@@ -131,7 +148,10 @@ final class Board {
         .toList();
   }
 
-  /** Picks this action while the pilot has priority, and returns the BURN line of its target question. */
+  /**
+   * Picks this action while the pilot has priority, and returns the BURN line of its target
+   * question.
+   */
   String burnLine(String action) {
     pilot.batchTurn = game.getPhaseHandler().getTurn();
     seat.in.add(action);
@@ -140,6 +160,11 @@ final class Board {
     seat.in.add("#0");
     pilot.askTargets(sa);
     seat.in.clear();
-    return seat.all.toString().lines().filter(l -> l.startsWith("  BURN ")).findFirst().orElseThrow();
+    return seat.all
+        .toString()
+        .lines()
+        .filter(l -> l.startsWith("  BURN "))
+        .findFirst()
+        .orElseThrow();
   }
 }
