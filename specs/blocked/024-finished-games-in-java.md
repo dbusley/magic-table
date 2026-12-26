@@ -1,5 +1,7 @@
 # 024: differences from viewer.py that the table does not name
 
+**Settled on 2026-12-26.** The owner chose option 1 below. Version 2 of the spec has one row for "other requests that no browser sends, and files that no recorder writes". It names the six cases where the app gives more than `viewer.py`, and the owner accepts them. The code stays as it is. The rest of this note is as it was when the question was open.
+
 The app is built and its tests pass. This note is about one sentence in section 4:
 
 > These are the only differences. The comparison in AC-1 allows them and nothing else.
