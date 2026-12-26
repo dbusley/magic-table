@@ -2,7 +2,7 @@
 id: "031-start-a-game-in-java"
 title: "Start a game from the Java app and watch it live"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "011-lost-connection"
