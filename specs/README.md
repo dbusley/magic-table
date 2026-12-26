@@ -5,7 +5,7 @@ Specs say what the code must do. If a spec and the code disagree, one of them ha
 ## The loop
 
 1. **Write** a spec from `TEMPLATE.md` with `status: draft`. In Claude Code: `/new-spec`.
-2. **Approve or drop.** The owner reads the draft once it is on `main`. To approve it, the owner settles every open question, commits and pushes that, and runs `make approve SPEC=NNN`. For a spec that will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
+2. **Approve or drop.** The owner reads the draft and runs `make approve SPEC=NNN`. It takes the spec from `main`, or merges the `docs/` branch on GitHub that has it. If there are open questions, it asks once whether to accept their suggestions. To decide one differently, the owner has the draft changed first. For a spec that is on `main` and will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
 3. **Build** it on a branch `spec/ID`, following `AGENT_PROTOCOL.md`. In Claude Code: `/build-spec ID`.
 4. **Open a pull request**, when the owner asks for one. GitHub runs `make verify` on Python 3.9 and 3.13, with Java 21. Any manual checks are done.
 5. **Review.** `/review-spec ID` compares the branch with the spec and reports. It fixes nothing.
@@ -22,7 +22,7 @@ If the work stalls, the agent leaves a note in `specs/blocked/` and stops. Keep 
 | `title` | For people. |
 | `version` | Starts at 1. Goes up when Interfaces, Behavior or Acceptance criteria change. |
 | `status` | `draft`, `approved`, `implemented`, `superseded` or `dropped` |
-| `depends_on` | Specs that must be `implemented` before this one is approved |
+| `depends_on` | Specs that must be `approved` or `implemented` before this one is approved, and `implemented` before it is built |
 | `produces` | Files this spec creates |
 | `touches` | Existing files it may change |
 | `superseded_by` | Only when superseded. Superseded and dropped specs are never deleted. |
@@ -45,7 +45,7 @@ Use `Check: manual: what to do and what to see` when a test is not possible. Whi
 
 ## What `make spec` checks
 
-Frontmatter is complete and valid. Names match. Dependencies exist, have no loops, and are implemented before approval. Approved specs have no open questions. A dropped spec has `dropped_because`, and no other spec does. Every criterion has a check. Implemented specs have their files and their tests.
+Frontmatter is complete and valid. Names match. Dependencies exist and have no loops. Those of an approved spec are approved or implemented. Those of an implemented spec are implemented or superseded. Approved specs have no open questions. A dropped spec has `dropped_because`, and no other spec does. Every criterion has a check. Implemented specs have their files and their tests.
 
 ## Specs
 

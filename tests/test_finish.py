@@ -1,6 +1,6 @@
 """make finish, make approve and make drop, on throwaway repositories. Run: python3 -m unittest discover tests"""
 
-import os, shutil, signal, subprocess, sys, tempfile, time, unittest
+import os, pty, select, shutil, signal, subprocess, sys, tempfile, time, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ID = '007-thing'
@@ -483,8 +483,8 @@ def dependency(name, status):
     return f'---\nid: "{name}"\nstatus: {status}\n---\n'
 
 
-class Decide(Repo):
-    """make approve and make drop. GitHub is a second repository on disk."""
+class GitHub(Repo):
+    """make approve and make drop. GitHub is a second repository on disk. No tests of its own."""
 
     def setUp(self):
         super().setUp()
@@ -621,6 +621,8 @@ class Decide(Repo):
         self.assertEqual(self.git('show', f'main:{SPEC}'), text)
         self.assertEqual(self.left(), [])
 
+
+class Decide(GitHub):
     def test_approve_from_another_branch(self):
         self.git('switch', '-q', '-c', 'other')
         self.busy()
@@ -732,10 +734,11 @@ class Decide(Repo):
         )
         files = {f'specs/{n}.md': dependency(n, s) for n, s in zip(names, statuses)}
         self.put({**files, SPEC: needs})
-        said = ', '.join(f'{n} ({s})' for n, s in zip(names[:4], statuses))
-        self.refused(self.approve, f'approve: {ID} is waiting for {said}\n')
+        stopping = [names[0], names[2], names[3]]
+        said = ', '.join(f'{n} ({n[4:]})' for n in stopping)
+        self.refused(self.approve, f'approve: {ID} cannot wait for {said}\n')
 
-        self.put({f'specs/{n}.md': dependency(n, 'implemented') for n in names[:4]})
+        self.put({f'specs/{n}.md': dependency(n, 'implemented') for n in stopping})
         main = self.mains()[0]
         code, out = self.approve()
         self.assertEqual(code, 0, out)
@@ -748,7 +751,8 @@ class Decide(Repo):
         self.both_refuse('git push origin main')
         self.git('push', '-q', 'origin', 'main')
         self.git('reset', '-q', '--hard', start)
-        self.both_refuse('git pull')
+        # approve catches up by itself: OneStep.test_pulls.
+        self.refused(self.drop, 'drop: ', 'git pull')
         self.git('commit', '-q', '--allow-empty', '-m', 'and ahead')
         self.both_refuse('git pull')
         self.git('remote', 'set-url', 'origin', os.path.join(self.base, 'gone.git'))
@@ -939,6 +943,413 @@ class Decide(Repo):
         code, out = self.make('approve', 'SPEC=007')
         self.assertEqual(code, 0, out)
         self.decided(main, APPROVED, 'Approve spec 007')
+
+
+NEW = '008-new'
+NEW_SPEC = f'specs/{NEW}.md'
+BRANCH_OF_DRAFT = 'docs/spec-008'
+QUESTIONS = (
+    '1. **First question?** Why it matters. Suggestion: yes.',
+    '2. **Second question?** Why it matters,\n   on two lines. *Suggestion:* no.',
+)
+
+
+def asking(text, *questions):
+    """The text of a draft, with open questions where it says None."""
+    return text.replace('\nNone\n', '\n' + '\n'.join(questions or QUESTIONS) + '\n')
+
+
+def approved(text):
+    return text.replace('status: draft\ndepends', 'status: approved\ndepends')
+
+
+def new_spec(name=NEW, status='draft'):
+    text = DRAFT.replace(f'id: "{ID}"', f'id: "{name}"')
+    return text.replace('status: draft\ndepends', f'status: {status}\ndepends')
+
+
+class OneStep(GitHub):
+    """make approve from the pull to the push."""
+
+    def elsewhere(self):
+        """A second clone, to change GitHub without the repository knowing."""
+        clone = os.path.join(self.base, 'clone')
+        if not os.path.isdir(clone):
+            self.git('clone', '-q', '-b', 'main', self.github, clone)
+        return clone
+
+    def on_github(self, files, branch='main'):
+        """Commit files on a branch of GitHub. A branch that is new starts at main."""
+        clone = self.elsewhere()
+        self.git('fetch', '-q', 'origin', at=clone)
+        if self.there('for-each-ref', f'refs/heads/{branch}'):
+            self.git('switch', '-q', '--detach', f'origin/{branch}', at=clone)
+        else:
+            self.git('switch', '-q', '--detach', 'origin/main', at=clone)
+        for path, text in files.items():
+            self.write(path, text, at=clone)
+        self.commit('on GitHub', at=clone)
+        self.git('push', '-q', 'origin', f'HEAD:refs/heads/{branch}', at=clone)
+        return self.git('rev-parse', 'HEAD', at=clone).strip()
+
+    def local_branch(self, files, branch=BRANCH_OF_DRAFT):
+        self.git('switch', '-q', '-c', branch)
+        for path, text in files.items():
+            self.write(path, text)
+        self.commit('local draft')
+        self.git('switch', '-q', 'main')
+
+    def on_terminal(self, keys=None, args=('approve', '007')):
+        """Run tools/finish.py on a pseudo-terminal, and type the keys once it asks."""
+        start = (
+            'import runpy, signal, sys; signal.signal(signal.SIGINT, signal.default_int_handler); '
+            'sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")'
+        )
+        script = os.path.join(self.repo, 'tools', 'finish.py')
+        pid, terminal = pty.fork()
+        if not pid:
+            try:
+                os.chdir(self.repo)
+                os.execve(sys.executable, [sys.executable, '-c', start, script, *args], self.env)
+            finally:
+                os._exit(127)
+        out, status = b'', None
+        try:
+            end = time.monotonic() + 60
+            while True:
+                left = end - time.monotonic()
+                self.assertGreater(left, 0, out)
+                if select.select([terminal], [], [], left)[0]:
+                    try:
+                        read = os.read(terminal, 4096)
+                    except OSError:  # Linux says this when the other side is closed
+                        read = b''
+                    if not read:
+                        break
+                    out += read
+                if keys is not None and b'[y/N] ' in out:
+                    if keys == b'\x03':
+                        time.sleep(0.2)  # a Ctrl-C must find Python already reading
+                    os.write(terminal, keys)
+                    keys = None
+            status = os.waitpid(pid, 0)[1]
+        finally:
+            os.close(terminal)
+            if status is None:
+                os.kill(pid, signal.SIGKILL)
+                os.waitpid(pid, 0)
+        code = os.WEXITSTATUS(status) if os.WIFEXITED(status) else -os.WTERMSIG(status)
+        return code, out.decode('utf-8').replace('\r\n', '\n')
+
+    def piped(self, **kwargs):
+        r = subprocess.run(
+            [sys.executable, os.path.join(self.repo, 'tools', 'finish.py'), 'approve', '007'],
+            cwd=self.repo,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=60,
+            **kwargs,
+        )
+        return r.returncode, r.stdout
+
+    def test_pulls(self):
+        for where in ('another branch', 'main'):
+            with self.subTest(where):
+                if where == 'main':
+                    self.again()
+                theirs = self.on_github({'theirs.py': 'theirs\n'})
+                if where != 'main':
+                    self.git('switch', '-q', '-c', 'other')
+                self.busy()
+                before = self.folder(self.repo)
+                code, out = self.approve()
+                self.assertEqual(code, 0, out)
+                self.decided(theirs, APPROVED, 'Approve spec 007')
+                if where == 'main':  # the folder follows
+                    before[2][os.path.normpath(SPEC)] = APPROVED.encode()
+                    before[2]['theirs.py'] = b'theirs\n'
+                self.assertEqual(self.folder(self.repo), before)
+
+        self.again()
+        start = self.mains()[0]
+        self.git('commit', '-q', '--allow-empty', '-m', 'mine')
+        self.refused(self.approve, 'approve: ', 'git push origin main')
+        self.on_github({'theirs.py': 'theirs\n'})
+        self.assertNotEqual(self.mains()[1], start)
+        self.refused(self.approve, 'approve: ', 'differ', 'git pull')
+
+    def test_merges_the_branch(self):
+        for where in ('main', 'another branch'):
+            with self.subTest(where):
+                if where != 'main':
+                    self.again()
+                    self.git('switch', '-q', '-c', 'other')
+                main = self.mains()[0]
+                other = new_spec('009-other')
+                tip = self.on_github(
+                    {NEW_SPEC: new_spec(), 'specs/009-other.md': other}, BRANCH_OF_DRAFT
+                )
+                pushes = os.path.join(self.base, 'pushes')
+                self.wrap_git(' push ', f'echo push >> "{pushes}"')
+                code, out = self.approve('008')
+                self.assertEqual(code, 0, out)
+                for said in (BRANCH_OF_DRAFT, f'  {NEW_SPEC}\n', '  specs/009-other.md\n'):
+                    self.assertIn(said, out)
+                with open(pushes, encoding='utf-8') as f:
+                    self.assertEqual(f.read(), 'push\n')
+                here, there = self.mains()
+                self.assertEqual(here, there)
+                parents = self.git('rev-list', '--parents', '-n', '1', 'main^').split()[1:]
+                self.assertEqual(parents, [main, tip])
+                subject = self.git('log', '-1', '--format=%s', 'main').strip()
+                self.assertEqual(subject, 'Approve spec 008')
+                changed = self.git('show', '--name-only', '--format=', 'main').split()
+                self.assertEqual(changed, [NEW_SPEC])
+                self.assertEqual(self.git('show', f'main:{NEW_SPEC}'), approved(new_spec()))
+                self.assertEqual(self.git('show', 'main:specs/009-other.md'), other)
+                self.assertEqual(self.left(), [])
+                if where == 'main':
+                    self.assertEqual(self.read(NEW_SPEC), approved(new_spec()))
+                    self.assertEqual(self.git('status', '--porcelain'), '')
+
+    def test_refuses_the_branch(self):
+        def refused(*words, spec='008'):
+            self.refused(lambda: self.approve(spec), 'approve: ', *words)
+
+        refused('008', 'push')
+        self.local_branch({NEW_SPEC: new_spec()})
+        refused(BRANCH_OF_DRAFT, 'push')
+
+        self.again()
+        self.on_github({NEW_SPEC: new_spec()}, BRANCH_OF_DRAFT)
+        self.on_github({NEW_SPEC: new_spec()}, 'docs/another')
+        refused('more than one', BRANCH_OF_DRAFT, 'docs/another')
+
+        self.again()
+        self.on_github({NEW_SPEC: new_spec()}, BRANCH_OF_DRAFT)
+        self.git('fetch', '-q', 'origin')
+        self.there('branch', '-q', '-D', BRANCH_OF_DRAFT)
+        refused('008')
+
+        twin = {NEW_SPEC: new_spec(), 'specs/007-twin.md': new_spec('007-twin')}
+        other_status = {NEW_SPEC: new_spec(), SPEC: APPROVED}
+        new_approved = {
+            NEW_SPEC: new_spec(),
+            'specs/009-other.md': new_spec('009-other', 'approved'),
+        }
+        for what, files, words in (
+            ('number', twin, ('same number', '007-thing', '007-twin')),
+            ('status', other_status, (ID, 'approved')),
+            ('new', new_approved, ('009-other', 'approved')),
+        ):
+            with self.subTest(what):
+                self.again()
+                self.on_github(files, BRANCH_OF_DRAFT)
+                refused(*words)
+
+    def test_yes(self):
+        for keys in (b'y\n', b'YeS\n'):
+            with self.subTest(keys=keys):
+                if keys != b'y\n':
+                    self.again()
+                self.put({SPEC: asking(DRAFT)})
+                main = self.mains()[0]
+                code, out = self.on_terminal(keys)
+                self.assertEqual(code, 0, out)
+                shown = '\n'.join(
+                    [f'Open questions in {SPEC}:', *QUESTIONS]
+                    + ['Approve with these suggestions? [y/N]']
+                )
+                self.assertIn(shown, out)
+                self.assertEqual(out.count('[y/N]'), 1, out)
+                self.decided(main, APPROVED, 'Approve spec 007')
+
+    def test_no(self):
+        self.put({SPEC: asking(DRAFT)})
+        self.busy()
+        before = self.state()
+        said_no = 'approve: you said no. Nothing was changed'
+        for keys, last in (
+            (b'n\n', said_no),
+            (b'\n', said_no),
+            (b'sure\n', said_no),
+            (b'\x04', said_no),
+            (b'\x03', 'approve: stopped. Nothing was changed'),
+        ):
+            with self.subTest(keys=keys):
+                code, out = self.on_terminal(keys)
+                self.assertEqual(code, 1, out)
+                self.assertEqual(out.splitlines()[-1], last, out)
+                self.assertNotIn('Traceback', out)
+                self.assertEqual(self.state(), before)
+
+    def test_no_suggestion(self):
+        good = QUESTIONS[0]
+        for what, questions, words in (
+            ('none', ('1. Which colour?',), ('question 1', 'suggestion')),
+            ('empty', ('1. Which colour? Suggestion:',), ('question 1', 'suggestion')),
+            ('empty italics', ('1. Which colour? *Suggestion:*  ',), ('question 1', 'suggestion')),
+            ('second', (good, '2. Which size?'), ('question 2', 'suggestion')),
+            ('before', ('Some words.', good), ('before the first',)),
+            ('no list', ('Which colour? Suggestion: red.',), ('before the first',)),
+        ):
+            with self.subTest(what):
+                # The title tells the cases apart, so each one has something to commit.
+                self.put({SPEC: asking(DRAFT.replace('# Spec', f'# Spec, {what}'), *questions)})
+                before = self.state()
+                code, out = self.on_terminal()
+                self.assertEqual(code, 1, out)
+                self.assertEqual(len(out.splitlines()), 1, out)
+                self.assertTrue(out.startswith('approve: '), out)
+                for w in words:
+                    self.assertIn(w, out)
+                self.assertEqual(self.state(), before)
+
+    def test_no_terminal(self):
+        self.put({SPEC: asking(DRAFT)})
+        self.refused(lambda: self.piped(input='y\n'), 'approve: ', 'terminal')
+        # Only the input is a terminal.
+        ours, theirs = pty.openpty()
+        self.addCleanup(os.close, ours)
+        self.addCleanup(os.close, theirs)
+        os.write(ours, b'y\n')
+        self.refused(lambda: self.piped(stdin=theirs), 'approve: ', 'terminal')
+
+        self.put({SPEC: DRAFT})
+        main = self.mains()[0]
+        code, out = self.piped(stdin=subprocess.DEVNULL)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('[y/N]', out)
+        self.decided(main, APPROVED, 'Approve spec 007')
+
+    def test_failure_changes_nothing(self):
+        self.on_github({NEW_SPEC: new_spec(), 'code.py': 'theirs\n'}, 'docs/spec-008')
+        self.put({'code.py': 'mine\n'})
+        self.busy()
+        before = self.state()
+        code, out = self.approve('008')
+        self.assertIn('code.py', out.splitlines()[-1])
+        self.assertIn('conflict', out.splitlines()[-1])
+        self.failed(before, code, out)
+
+        self.there('branch', '-q', '-D', 'docs/spec-008')
+        self.on_github({NEW_SPEC: new_spec()}, 'docs/clean')
+        self.write('fail', '', at=self.base)
+        code, out = self.approve('008')
+        self.assertIn('make verify failed', out.splitlines()[-1])
+        self.failed(before, code, out)
+        os.remove(os.path.join(self.base, 'fail'))
+
+        refuse = os.path.join(self.github, 'hooks', 'pre-receive')
+        self.write(refuse, '#!/bin/sh\nexit 1\n')
+        os.chmod(refuse, 0o755)
+        code, out = self.approve('008')
+        self.assertIn('push failed', out.splitlines()[-1])
+        self.failed(before, code, out)
+
+    def test_file_in_the_way(self):
+        files = {NEW_SPEC: asking(new_spec()), 'code.py': 'theirs\n', 'new.txt': 'theirs\n'}
+        self.on_github(files, BRANCH_OF_DRAFT)
+        for what, path in (('uncommitted', 'code.py'), ('untracked', 'new.txt')):
+            for where in ('here', 'worktree'):
+                with self.subTest(what=what, where=where):
+                    at = self.repo
+                    if where == 'worktree':
+                        self.git('switch', '-q', '-c', 'other')
+                        self.git('worktree', 'add', '-q', self.tree, 'main')
+                        at = self.tree
+                    self.write(path, 'mine\n', at=at)
+                    before = self.state()
+                    code, out = self.on_terminal(args=('approve', '008'))
+                    self.assertEqual(code, 1, out)
+                    self.assertEqual(len(out.splitlines()), 1, out)
+                    self.assertTrue(out.startswith('approve: '), out)
+                    self.assertIn(path, out)
+                    self.assertIn(at, out)
+                    self.assertEqual(self.state(), before)
+                    if where == 'worktree':
+                        self.git('worktree', 'remove', '--force', self.tree)
+                        self.git('switch', '-q', 'main')
+                        self.git('branch', '-q', '-D', 'other')
+                    elif what == 'uncommitted':
+                        self.git('checkout', '-q', path)
+                    else:
+                        os.remove(os.path.join(at, path))
+
+        # A file where the merge needs a folder.
+        self.on_github({'sub/inside.py': 'theirs\n'}, BRANCH_OF_DRAFT)
+        self.write('sub', 'mine\n')
+        before = self.state()
+        code, out = self.on_terminal(args=('approve', '008'))
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r'^approve: uncommitted .*\bsub\n$')
+        self.assertEqual(self.state(), before)
+        os.remove(os.path.join(self.repo, 'sub'))
+
+        # A file that turns up while make verify runs is found before the push.
+        self.write('during', f'echo mine > "{self.repo}/new.txt"\n', at=self.base)
+        main = self.mains()
+        code, out = self.on_terminal(b'y\n', args=('approve', '008'))
+        self.assertEqual(code, 1, out)
+        self.assertIn('new.txt', out.splitlines()[-1])
+        self.assertEqual(self.mains(), main)
+
+    def test_waits(self):
+        names = ('001-first', '002-second')
+        needs = DRAFT.replace(
+            'depends_on: []', 'depends_on:\n' + ''.join(f'  - "{n}"\n' for n in names)[:-1]
+        )
+        for second in ('approved', 'implemented'):
+            with self.subTest(first_two=second):
+                if second == 'implemented':
+                    self.again()
+                statuses = ('implemented' if second == 'implemented' else 'approved', 'implemented')
+                files = {f'specs/{n}.md': dependency(n, s) for n, s in zip(names, statuses)}
+                self.put({**files, SPEC: needs})
+                main = self.mains()[0]
+                code, out = self.approve()
+                self.assertEqual(code, 0, out)
+                self.decided(main, approved(needs), 'Approve spec 007')
+                if second == 'approved':
+                    last = f'{ID} is approved and waits for 001-first (approved)'
+                    self.assertEqual(out.splitlines()[-1], last, out)
+                else:
+                    self.assertNotIn('waits', out)
+
+    def test_finish_waits(self):
+        def spec(name, status, depends):
+            heads = ('1. Purpose', '2. Non-goals', '3. Interfaces', '4. Behavior')
+            body = ''.join(f'## {h}\n\nx\n\n' for h in heads)
+            return (
+                f'---\nid: "{name}"\ntitle: "T"\nversion: 1\nstatus: {status}\n'
+                f'depends_on: {depends}\nproduces: []\ntouches: []\n---\n\n{body}'
+                '## 5. Acceptance criteria\n\n- **AC-1** It works.\n'
+                '  Check: manual: look at it and see that it works\n\n'
+                '## 6. Context files\n\nx\n\n## 7. Open questions\n\nNone\n'
+            )
+
+        waiting = spec(ID, 'approved', '\n  - "006-dep"')
+        self.write('Makefile', f'verify:\n\t@"{sys.executable}" tools/speccheck.py\n')
+        self.write(SPEC, waiting)
+        self.write('specs/006-dep.md', spec('006-dep', 'approved', '[]'))
+        self.commit('a spec that waits')
+        self.build()
+        head = self.git('rev-parse', 'HEAD')
+        code, out = self.finish()
+        self.assertEqual(code, 1, out)
+        self.assertIn(f'{ID}: is implemented, but 006-dep is not implemented', out)
+        self.assertIn('make verify failed', out.splitlines()[-1])
+        self.assertEqual(self.read(SPEC), waiting)
+        self.assertEqual(self.git('rev-parse', 'HEAD'), head)
+        self.assertIn(BRANCH, self.branches())
+
+        # Once the other one is implemented, nothing else stands in the way.
+        self.write('specs/006-dep.md', spec('006-dep', 'implemented', '[]'))
+        self.commit('the other one is built')
+        code, out = self.finish()
+        self.assertEqual(code, 0, out)
 
 
 if __name__ == '__main__':
