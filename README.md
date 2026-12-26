@@ -54,7 +54,7 @@ Only needed to change the code.
 1. This was tested with IntelliJ IDEA 2026.3. Older versions may fail to sync with Gradle 9.
 2. Open the folder. It loads the Gradle project.
 3. In File, Project Structure, SDKs, add your Java 21 and name it `21`. On a Mac with Homebrew its home is `/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`, or the same under `/usr/local` on Intel. If an SDK named `21` already exists, check that it really points to Java 21.
-4. Build once. This unpacks `runtime/` if it is missing. A build here does not change what a game runs. `make java` does.
+4. Build once. This unpacks `build/engine` from `runtime.zip` and leaves `runtime/` alone. A build here does not change what a game runs. `make java` does.
 
 ## Running it
 
@@ -156,15 +156,17 @@ Decks are text files in `decks/`, with one `count card name` per line and 60 car
 
 Changes start from a spec. `INTENT.md` says what the project is for, `docs/ARCHITECTURE.md` how it works, and `specs/README.md` how a spec becomes code. Coding agents follow `AGENT_PROTOCOL.md`.
 
-    make verify    # specs and tests, no Java or network needed
+    make verify    # specs and tests, needs a JDK 21
     make smoke     # one real game between two AI pilots
     make java      # after editing the Java source
+
+`make verify` also tests the Java. It needs a JDK 21, and a network the first time, for Gradle, the jars and JUnit. It never touches `runtime/`, because the tests unpack their own copy of the engine into `build/engine`. Playing needs no JDK 21, Gradle or JUnit.
 
 `make java` uses Gradle, which comes with the repository. Set `JAVA_HOME` to a JDK 21 first, because Gradle may not find it by itself. With Homebrew:
 
     export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
 
-The first build needs a network. Do not build during a game or a benchmark.
+The first build needs a network. Do not run `make java` during a game or a benchmark.
 
 To rebuild `runtime.zip` from Forge's source, run `make runtime`. See `THIRD-PARTY.md`.
 

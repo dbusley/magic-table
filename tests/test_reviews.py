@@ -28,7 +28,25 @@ class Workflow(unittest.TestCase):
         self.assertIn("        python: ['3.9', '3.13']\n", self.text)
         self.assertIn('python-version: ${{ matrix.python }}\n', self.text)
         runs = re.findall(r'(?m)^\s+(?:- )?run:\s*(.*)$', self.text)
-        self.assertEqual(runs, ['node --version', 'make verify'])
+        self.assertEqual(
+            runs, ['node --version', './gradlew testClasses', 'make verify', 'test ! -e runtime']
+        )
+        steps = re.findall(r'(?m)^      - (?:uses|run):\s*(.*)$', self.text)
+        self.assertEqual(
+            steps,
+            [
+                'actions/checkout@v7',
+                'actions/setup-python@v7',
+                'actions/setup-node@v7',
+                'actions/setup-java@v6',
+                *runs,
+            ],
+        )
+        self.assertIn(
+            "      - uses: actions/setup-java@v6\n        with:\n"
+            "          distribution: temurin\n          java-version: '21'\n",
+            self.text,
+        )
         self.assertNotRegex(self.text, r'(?m)^\s+(- )?(if|continue-on-error|exclude|include):')
 
     def test_read_only(self):
@@ -37,7 +55,12 @@ class Workflow(unittest.TestCase):
         self.assertNotRegex(self.text, r'(?i)secrets|token|pull_request_target')
         self.assertEqual(
             sorted(re.findall(r'uses:\s*(\S+)', self.text)),
-            ['actions/checkout@v7', 'actions/setup-node@v7', 'actions/setup-python@v7'],
+            [
+                'actions/checkout@v7',
+                'actions/setup-java@v6',
+                'actions/setup-node@v7',
+                'actions/setup-python@v7',
+            ],
         )
         self.assertIn('persist-credentials: false\n', self.text)
 

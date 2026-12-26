@@ -7,7 +7,7 @@ Specs say what the code must do. If a spec and the code disagree, one of them ha
 1. **Write** a spec from `TEMPLATE.md` with `status: draft`. In Claude Code: `/new-spec`.
 2. **Approve or drop.** The owner reads the draft once it is on `main`. To approve it, the owner settles every open question, commits and pushes that, and runs `make approve SPEC=NNN`. For a spec that will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
 3. **Build** it on a branch `spec/ID`, following `AGENT_PROTOCOL.md`. In Claude Code: `/build-spec ID`.
-4. **Open a pull request**, when the owner asks for one. GitHub runs `make verify` on Python 3.9 and 3.13. Any manual checks are done.
+4. **Open a pull request**, when the owner asks for one. GitHub runs `make verify` on Python 3.9 and 3.13, with Java 21. Any manual checks are done.
 5. **Review.** `/review-spec ID` compares the branch with the spec and reports. It fixes nothing.
 6. **Merge.** The owner reads the diff and the report, and merges with a merge commit, not a squash or a rebase. Merging is the decision that the spec is implemented. *Human gate.*
 7. **Finish.** The owner, or an agent once the owner has merged the pull request, runs `git pull`, `make finish SPEC=NNN` and `git push origin main`. It sets `status: implemented` and deletes the local branch and its worktree. An agent first checks that `git log origin/main..main` shows only the status commit, and pushes nothing else.
@@ -39,6 +39,8 @@ Number them `AC-1`, `AC-2` and so on. Each one can be tested alone, and is follo
     - **AC-1** An empty hand is reported as empty.
       Check: tests/test_play.py::Menus.test_empty_hand
 
+A Java test is named by its file and method, such as `src/test/java/com/dnabusleyllc/magictable/CombatMathTest.java::doubleStrikeCountsTwice`. The method has `@Test` on it, and a file with `@Disabled` anywhere in it counts for nothing.
+
 Use `Check: manual: what to do and what to see` when a test is not possible. While a spec is a draft or approved, a check may name a test that does not exist yet. Once it is `implemented`, `make verify` fails if the test is missing.
 
 ## What `make spec` checks
@@ -46,28 +48,6 @@ Use `Check: manual: what to do and what to see` when a test is not possible. Whi
 Frontmatter is complete and valid. Names match. Dependencies exist, have no loops, and are implemented before approval. Approved specs have no open questions. A dropped spec has `dropped_because`, and no other spec does. Every criterion has a check. Implemented specs have their files and their tests.
 
 ## Specs
-
-Each spec's status is in its frontmatter.
-
-| ID |
-| --- |
-| [000-baseline](000-baseline.md) |
-| [001-benchmark-records](001-benchmark-records.md) |
-| [002-java-package](002-java-package.md) |
-| [003-gradle-build](003-gradle-build.md) |
-| [004-hand-leak](004-hand-leak.md) |
-| [005-you-and-opponent](005-you-and-opponent.md) |
-| [006-no-wasted-turn](006-no-wasted-turn.md) |
-| [007-readable-viewer](007-readable-viewer.md) |
-| [008-saved-prompts](008-saved-prompts.md) |
-| [009-name-the-pick](009-name-the-pick.md) |
-| [010-pull-request-checks](010-pull-request-checks.md) |
-| [011-lost-connection](011-lost-connection.md) |
-| [012-clearer-questions](012-clearer-questions.md) |
-| [013-clearer-questions-in-games](013-clearer-questions-in-games.md) |
-| [014-no-void-games](014-no-void-games.md) |
-| [015-approve-and-drop](015-approve-and-drop.md) |
-| [016-java-tests](016-java-tests.md) |
 
 005 is built. Build 008 next, from `main`, so its first saved files show the new prompts and the diff for 006 shows what it changed. Measure 005 before building 006, so each gets its own before and after.
 
@@ -120,8 +100,8 @@ Not specs yet. In the order that seems most useful.
 
 1. **Hidden-hand viewer test.** Check that a person's view blanks the opponent's hand and leaves its cards out of the card text. Debt 9.
 2. **`make smoke` exit code.** Fail when the game is void. Debt 8.
-3. **Java scenario tests.** Drafted as spec 016. Set up a board, ask for `facts`, check the answer. Pays off debt 2, and the items on play below lean on that math.
-4. **Wins that need two spells.** Today only one burn spell plus the attack is checked.
+3. **Java scenario tests.** Done in spec 016: tests set up a board, ask for `facts` and check the answer. The items on play below lean on that math.
+4. **Wins that need more than one spell.** Drafted as spec 026, which is proposed to be dropped. Today only one burn spell or damage ability plus the attack is checked. In the saved games of the red deck the pilot missed such a win in 0 of 238 games with help and in 1 of 188 plain ones, which it won anyway.
 5. **Stale archive check.** Fail when `runtime.zip` is older than the Java source.
 6. **Shorter prompts for small models.** They quote cards that are not in play.
 7. **Shortlist from Forge.** Forge's AI proposes three moves and the model picks. A separate, labelled mode, never the default.
@@ -146,5 +126,6 @@ Not specs yet. In the order that seems most useful.
 26. **Check colors in the opening hand.** With help, code keeps any hand with two to five lands. It counts lands but not colors, so a red hand with two Soulstone Sanctuaries and no Mountain is kept. Keep a hand only if its lands can cast at least one of its cheap cards. This matters most for decks with two colors. It counts as help. Seen without help in `games/20261224-221411-22-49989`: the only land was a Soulstone Sanctuary, and the model kept the hand.
 27. **Say what a planeswalker is worth.** The pilot rarely attacks planeswalkers, and does it less with help than without. In the first 54 games of the run that started on the evening of 2026-12-24, with one of Ben's Jaces on the attack menu, 3 attacks out of 57 chances went at him with help, and 10 out of 37 without. The facts about attacking only count damage to the opponent's life total, which may push the model towards the face. When the opponent has a planeswalker, add a fact: its loyalty, what it does each turn, and which attackers could kill it this turn. A fact only, no rule: attacking the player can be right. It counts as help. Test it on saved decisions first.
 28. **Dimir against control, 20 rounds.** Play `dimir` against `control_lantern` with help, to see the fixes of spec 014 in real games. Waits for that spec: about 1 game in 6 of this matchup runs into the endless Superior Spider-Man loop, so a run would hang. The fixes themselves are proved by tests.
-29. **Playing field layout and color.** In the viewer, each player's half scrolls by itself when its cards don't fit, after the cards first shrink a little. Life, hand and the phase bar stay in place. Each half's background is a dark, muted tint of its deck's colors: a gradient in WUBRG order if there are several, and grey for a colorless deck. Text and highlights must stay readable on all of them.
+29. **Playing field layout and color.** Drafted as spec 017. In the viewer, each player's half scrolls by itself when its cards don't fit, after the cards first shrink a little. Life, hand and the phase bar stay in place. Each half's background is a dark, muted tint of its deck's colors: a gradient in WUBRG order if there are several, and grey for a colorless deck. Text and highlights must stay readable on all of them.
 30. **Menace when you attack.** `facts` ignores menace on the pilot's own attackers. With Boggart Brute 3/2 against a single Grizzly Bears, it says the attack does at least 0 and that Grizzly Bears can block. One creature cannot block it, so the right answer is at least 3, and a sure win can be missed. Fix it before step M of `docs/java-move.md` rebuilds `runtime.zip`, so the archive is rebuilt only once. Add the board to the Java tests of spec 016. Found while drafting that spec.
+31. **Visible cards that make a "certain" win wrong.** The sure attack does not look at a blocker with lifelink, a creature that can block two attackers, or permanents that prevent damage, gain life, punish spells or limit how many can be cast. With one of those on the table, `facts` can say "THAT WINS THE GAME" when it does not, and help then takes that win without asking. It is as wrong for the attack alone as for a burn spell plus the attack. Say there is no sure win when such a card could change the result. Not seen in a saved game. Found while drafting spec 026.

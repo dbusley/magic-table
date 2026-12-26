@@ -34,10 +34,12 @@ flowchart LR
 | `tools/build_runtime.py` | Rebuilds `runtime.zip` from Forge's source. |
 | `tools/prompts.py` | Replays the transcripts in `tests/prompts/` through `Seat` and compares every menu and prompt with a committed file (spec 008). |
 | `tools/formats.py` | Asks a local model some of those saved decisions in several formats and counts blunders. Plays no game (spec 012). The three wordings it tested are now in `play.py` (spec 013), so every format sends the game's own prompt and a run compares nothing until a later spec adds a wording. |
+| `tools/java_tests.py` | The last step of `make verify`. Finds a JDK 21 and runs the Java tests with it (spec 016). |
+| `src/test/java/` | The Java tests. `Board` sets up a game that is never started, `CombatMathTest` compares `facts` with answers worked out by hand, and `EngineTest` checks that the source is what is tested. |
 | `tools/finish.py` | `make finish`, once the owner has merged a spec's pull request: marks the spec implemented and deletes its branch and worktree (spec 010). `make approve` and `make drop`, which only the owner runs: set a draft to approved or dropped on `main`, commit and push (spec 015). |
-| `.github/workflows/verify.yml` | Runs `make verify` on GitHub, on Python 3.9 and 3.13, for pull requests and pushes to `main`. |
+| `.github/workflows/verify.yml` | Runs `make verify` on GitHub, on Python 3.9 and 3.13 with Java 21, for pull requests and pushes to `main`. |
 | `.claude/skills/review-spec/SKILL.md` | `/review-spec`: a new agent compares a built branch with its spec and changes nothing. |
-| `build.gradle.kts` | Compiles our Java, gets the jars from Maven Central and fetches Forge's source. Only for people who change the Java (ADR 0004). |
+| `build.gradle.kts` | Compiles and tests our Java, gets the jars from Maven Central and fetches Forge's source. Only for people who change the code (ADR 0004). `unpackEngine` unpacks `runtime.zip` into `build/engine`, for compiling and testing. `unpackRuntime` unpacks `runtime/`, only for `installClasses` (`make java`). `test` runs the Java tests with JUnit. |
 
 ## One game
 
@@ -106,7 +108,7 @@ A game that is stopped or stuck may lack the files Java writes: `result.txt`, `g
 ## Known debts
 
 1. Nothing detects a `runtime.zip` that is older than the Java source.
-2. Combat math, blocking rules and burn math live in Java and have no automated test. They were checked by hand and with random play.
+2. Parts of the combat math and blocking rules in Java have no automated test: the attack and block menus, the `BURN` line when a target is chosen, and menace when you attack, which `facts` gets wrong (backlog item 30). `facts` itself is tested on set up boards (spec 016).
 3. `ClaudeController` parses and prints text that `play.py` parses again. A change to one breaks the other quietly.
 4. Forge's AI still makes some choices for a pilot: the order of simultaneous triggers, optional costs such as kicker, and how costs are paid unless the pilot taps first. The seat is not told.
 5. A game cannot be run again from its seed. `result.txt` records it, but nothing sets it. Even if something did, games with Forge's AI could diverge, because its search is limited by time.

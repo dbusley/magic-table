@@ -1,7 +1,7 @@
 ---
 id: "003-gradle-build"
 title: "Build the Java side with Gradle"
-version: 2
+version: 3
 status: implemented
 depends_on:
   - "000-baseline"
@@ -41,11 +41,11 @@ touches:
 
 ## 2. Non-goals
 
-- Building Forge with Gradle, or getting Forge from a Maven repository. It is not on Maven Central, and we patch it. We compile against the classes in `runtime/app`. `fetchForge` only downloads the source that `tools/build_runtime.py` compiles.
+- Building Forge with Gradle, or getting Forge from a Maven repository. It is not on Maven Central, and we patch it. We compile against the classes in `build/engine/app`. `fetchForge` only downloads the source that `tools/build_runtime.py` compiles.
 - Replacing `runtime.zip`, `runtime.py` or `tools/build_runtime.py`.
 - Moving the Java files, or committing a new `runtime.zip`. Spec 002 does both.
-- Needing Gradle to play, or needing Java, Gradle or a network for `make verify`.
-- Java tests, a formatter plugin, or any other plugin than `java` and `idea`.
+- Needing Gradle to play. `make verify` may use Gradle and Java (ADR 0005).
+- A formatter plugin, or any other plugin than `java` and `idea`.
 - Downloading a JDK.
 
 ## 3. Interfaces
@@ -56,8 +56,10 @@ Gradle 9.9.4, Kotlin DSL, one project named `magic-table`. The wrapper is commit
 
 | Task | What it does |
 | --- | --- |
-| `unpackRuntime` | Runs `python3 -c "import runtime; runtime.ready()"` in the project folder. `compileJava` depends on it. |
+| `unpackEngine` | Unpacks `runtime.zip` into `build/engine` with `runtime.unpack`. `compileJava` depends on it. |
+| `unpackRuntime` | Runs `python3 -c "import runtime; runtime.ready()"` in the project folder. Only `installClasses` depends on it. |
 | `compileJava` | Compiles our Java with a Java 21 toolchain, `--release 21` and UTF-8, into `build/`. |
+| `test` | Runs the Java tests with JUnit, against `build/engine` (spec 016). |
 | `installClasses` | Copies the compiled classes over `runtime/app`. |
 | `libs` | Puts exactly the jars below in `build/lib`, named without versions, such as `guava.jar`. |
 | `fetchForge` | Fetches Forge's source at the pinned commit into `build/forge`. No other task depends on it. |
@@ -109,13 +111,11 @@ The files differ from the Ubuntu builds even where the version is the same.
 
 ### Rule 6 of AGENT_PROTOCOL.md
 
-> 6. **Add no dependencies.** Python uses the standard library only. Java uses the jars listed in `build.gradle.kts`, at those versions. Adding or upgrading one needs an approved spec. Gradle only builds the Java: playing and `make verify` must work without it.
+ADR 0005 changed this rule. Its text is there, under "Changes to the rules".
 
 ### Principle 6 of INTENT.md
 
-The owner agreed to this wording. Change nothing else in that file.
-
-> 6. **Few parts.** Python standard library, one Java patch, one web page. Gradle builds the Java, and players never need it.
+ADR 0005 changed this principle too. Its text is in the same place.
 
 ### ADR 0004
 
@@ -125,7 +125,7 @@ The owner agreed to this wording. Change nothing else in that file.
 
 - `unpackRuntime` goes through `runtime.py`, never Gradle's own unzip, so the archive checks and the stamp still apply. If it fails, the build stops with its message.
 - `runtime.ready()` replaces the whole `runtime/` folder when `runtime.zip` has changed. Do not build during a game or a benchmark.
-- `runtime/app` also holds the old copies of our classes. Our sources win over them.
+- `build/engine/app` also holds the old copies of our classes. Our sources win over them.
 - Only `installClasses` writes to `runtime/app`. A build in IntelliJ does not change what a game runs.
 - Without a JDK 21, Gradle stops and says so. It did not find Homebrew's `openjdk@21` by itself in a trial, but worked with `JAVA_HOME` pointing at it. `README.md` says to set `JAVA_HOME`. No path from anyone's computer goes into a committed file.
 - `fetchForge` does nothing, and needs no network, when `build/forge` already has the commit. It looks with `--git-dir=build/forge/.git`, because without that git would search upwards and find our own repository.
@@ -146,20 +146,20 @@ The owner agreed to this wording. Change nothing else in that file.
 
 ## 5. Acceptance criteria
 
-- **AC-1** `build.gradle.kts` names exactly the five jars above, at those versions, and `THIRD-PARTY.md` lists the same versions.
+- **AC-1** `build.gradle.kts` names exactly the five shipped jars above, at those versions, and `THIRD-PARTY.md` lists the same versions. The only library for tests is JUnit (spec 016).
   Check: tests/test_gradle.py::Build.test_jars_are_pinned_and_listed
-- **AC-2** `JARS` in `tools/build_runtime.py` matches the jars in `build.gradle.kts`.
+- **AC-2** `JARS` in `tools/build_runtime.py` matches the five shipped jars in `build.gradle.kts`.
   Check: tests/test_gradle.py::Build.test_archive_takes_the_same_jars
 - **AC-3** The wrapper pins Gradle 9.9.4 and its checksum.
   Check: tests/test_gradle.py::Build.test_wrapper_is_pinned
-- **AC-4** The `verify` targets in the `Makefile` start neither Gradle nor Java, and `app.py`, `play.py`, `viewer.py`, `runtime.py`, `table.py` and `seat.py` never mention Gradle.
+- **AC-4** `make verify` starts Gradle only through `tools/java_tests.py`, and `app.py`, `play.py`, `viewer.py`, `runtime.py`, `table.py` and `seat.py` never mention Gradle.
   Check: tests/test_gradle.py::Build.test_players_do_not_need_gradle
 - **AC-5** The Sentry and RSSReader stubs exist, no Sentry library is a dependency, and the `Strings` stub is gone.
   Check: tests/test_gradle.py::Build.test_stubs
 - **AC-6** With a jar missing, `tools/build_runtime.py` stops with the message above.
   Check: tests/test_gradle.py::Build.test_missing_jar_is_explained
-- **AC-7** `make verify` passes without Java.
-  Check: manual: run `make verify JAVA=/nonexistent` with `JAVA_HOME` unset and the network off, and see `verify: all good`.
+- **AC-7** `make compile shell spec test` passes without Java.
+  Check: manual: run `make compile shell spec test JAVA=/nonexistent` with `JAVA_HOME` unset and the network off, and see it pass.
 - **AC-8** A fresh clone compiles.
   Check: manual: clone into a new folder, set `JAVA_HOME` to a JDK 21, run `make java`, and see it unpack, compile and leave the patch up to date.
 - **AC-9** The archive builds with the new jars and a game runs on it.

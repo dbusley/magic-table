@@ -1,12 +1,17 @@
 # make verify defines done. Cheapest checks first, and it stops at the first failure.
 PY ?= python3
 JAVA ?= java
-SOURCES = app.py play.py viewer.py runtime.py bench.py table.py seat.py tools/build_runtime.py tools/finish.py tools/formats.py tools/prompts.py tools/speccheck.py tools/sync_patch.py
+SOURCES = app.py play.py viewer.py runtime.py bench.py table.py seat.py tools/build_runtime.py tools/finish.py tools/formats.py tools/java_tests.py tools/prompts.py tools/speccheck.py tools/sync_patch.py
 
-.PHONY: verify compile shell spec test smoke java runtime finish approve drop
+# The gate should not take longer than this, in seconds.
+LIMIT := 30
+START := $(shell date +%s)
 
-verify: compile shell spec test
-	@echo "verify: all good"
+.PHONY: verify compile shell spec test java-test smoke java runtime finish approve drop
+
+verify: compile shell spec test java-test
+	@s=$$(($$(date +%s) - $(START))); if [ $$s -le $(LIMIT) ]; then echo "verify: all good, $$s s"; \
+	else echo "verify: all good, but it took $$s s. The limit is $(LIMIT) s, except for the first run in a folder."; fi
 
 compile:
 	@$(PY) -c "import ast,sys; [ast.parse(open(f,encoding='utf-8').read(),f) for f in sys.argv[1:]]" $(SOURCES)
@@ -19,6 +24,9 @@ spec:
 
 test:
 	@$(PY) -m unittest discover -s tests
+
+java-test:
+	@$(PY) tools/java_tests.py
 
 finish:
 	@$(PY) tools/finish.py "$(SPEC)"
