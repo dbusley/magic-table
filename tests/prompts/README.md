@@ -20,6 +20,8 @@ Every `.txt` file is a transcript, except `system.txt` and names that end in `.p
 
 `advice.json` is not a transcript, and `tools/prompts.py` does not read it. It holds 50 single decisions with help, taken from 41 games of the evening of 2026-12-24, with only what their prompts are made from. Spec 018 has its format and what it is for.
 
+`several.json` is not a transcript either. It holds 83 single decisions, taken from saved games, with only what their prompts are made from: the two deck lists as the table answered `deck`, the rules text of the cards, and for each decision its board, its last 18 events, its facts, the names seen and shown, and the question. Each has a label that says what is counted for it. Spec 028 has the rules for the labels, and `tools/several.py` reads the file. Like a transcript, it may not hold paths, web addresses or keys.
+
 A transcript holds only what one seat was shown. It may not hold paths, web addresses or keys.
 
 ## Replay rules

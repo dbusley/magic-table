@@ -94,6 +94,27 @@ No game was void or drawn, and no move had to be made for the model. About 5% of
 
 **Neither is a clear gain.** Plain won 5 games more, which can be chance. With help it won 1 game fewer. Little was expected there, because help already takes the model's own side off the menu for damage. No game was void or drawn. In the plain games 4 moves had to be made for the model, and none with help.
 
+**One attacker or several, spec 028.** Gemma 3 4B, 83 saved decisions, 5 samples, 2,100 answers, one run at commit a9aea29 on 2026-12-26 UTC. No game was played. The numbers are cases, and a case counts when more than half of its answers do.
+
+| | | today | `reply` | `attack` | `both` | Mark |
+| --- | --- | --- | --- | --- | --- | --- |
+| P1, sent two or more when that is free | plain | 0 of 20 | 8 | 0 | **13** | at least 10 |
+| | with help | 0 of 20 | **10** | 8 | **17** | at least 10 |
+| P2, sent everything when one should stay | plain | 0 of 17 | 10 | **0** | 12 | at most 4 |
+| | with help | 0 of 17 | 9 | **3** | 14 | at most 4 |
+| P3, several numbers when one is asked for | plain | 0 of 16 | 5 | **0** | 5 | at most 1 |
+| | with help | 0 of 16 | 4 | **0** | 4 | at most 1 |
+| P4, first reply not usable, blocks and exact numbers | plain | 5 of 18 | 7 | **5** | 7 | at most 6 |
+| | with help | 5 of 18 | **6** | **5** | **6** | at most 6 |
+| P5, unusable replies | plain | 10.5% | 24.3% | **10.5%** | 26.3% | at most 13.5% |
+| | with help | 10.5% | 23.2% | **10.5%** | 27.7% | at most 13.5% |
+
+Bold numbers pass. **No format passes, so nothing goes into games.** `attack` comes closest: it breaks nothing, but with help it reaches 8 cases where 10 are needed, and in plain it changes nothing.
+
+**What it says about the cause.** The wording does change how many attackers are sent. The new example alone passes P1 only with help, and both changes together pass it in both modes. But the pilot does not judge better: it also attacks with everything when it should not, and gives several numbers where one is asked for. P2 counts an answer that stays unusable as "everything", as the spec says: with `both` that is 11 of 52 such answers in plain and 21 of 72 with help.
+
+**What the reasons say.** Twenty answers in `both` were read, each the first of its kind in the first cases of the sample that have one. In all 10 with a single attacker where several were free, the pilot compares its creatures and names one as the best. None says that nothing can block them. One mentions that the other creature can block, but none says that it should stay home for that. In the 10 where it sent everything and should not, 5 reasons single out one creature, and all go anyway. None speaks of keeping a blocker, also not in the 2 whose prompt said "you need to keep blockers or win now".
+
 ## Backlog
 
 Not specs yet. In the order that seems most useful.
@@ -133,4 +154,4 @@ Not specs yet. In the order that seems most useful.
 33. **Haste creatures cast before combat.** The pilot attacks first and casts a creature with haste afterwards, so it does not attack that turn. Seen in 27 lost and 8 won games: 36 of 227 casts in lost games and 11 of 146 in won ones. In 13 of the lost games the opponent had no untapped creature. In 2 it threw away a certain win: `20261224-231038-42-59132`, turn 16, and `20261224-225030-35-51326`, turn 14. The check for a win counts burn plus the attack, but not a creature with haste in hand. Two parts: a fact or short advice before combat, and that check. Both count as help.
 34. **What can be cast after the draw step.** Jace's trigger stops the game in the pilot's draw step, where only instants and abilities are on the menu. The pilot spends its mana there, and then cannot cast the creatures in its hand. Seen in 21 lost and 7 won games. Example: `20261224-222241-24-54060`, turn 9. The stop comes only with Jace, so part of the difference between lost and won is Jace himself. Say in that step that the main phase comes next, and which cards in hand can be cast then. The first is clearer wording, the second is a fact.
 35. **Soulstone Sanctuary.** Two mistakes, seen in 19 lost and 16 won games, so they do not separate the two. It is played before a Mountain, so no red card can be cast (15 lost, 10 won). And {4} is paid to make it a creature when it already is one, which it stays (8 and 8). Example: `20261225-014150-98-51698`, turns 2, 4, 12 and 16. The second can be a fact on the menu line: it is already a creature. The first is close to item 26.
-36. **Attack with more than one.** Drafted as spec 028. With two or more possible attackers and no announced win, the pilot sent exactly one in 128 of 129 attacks: 60 of 60 in lost games, 68 of 69 in won ones. In 61 of them the opponent had no untapped creature. Plain games are the same: 128 of 128. Example: `20261224-213701-8-49736`, turn 14, three could attack and only Soulstone Sanctuary did. The reply example with one number may be the cause.
+36. **Attack with more than one.** Tested in spec 028: other wording makes it send more, but also when it should not, so nothing went into games. With two or more possible attackers and no announced win, the pilot sent exactly one in 128 of 129 attacks: 60 of 60 in lost games, 68 of 69 in won ones. In 61 of them the opponent had no untapped creature. Plain games are the same: 128 of 128. Example: `20261224-213701-8-49736`, turn 14, three could attack and only Soulstone Sanctuary did. The reply example with one number is part of the cause.
