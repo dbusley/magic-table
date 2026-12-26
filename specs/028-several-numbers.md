@@ -2,7 +2,7 @@
 id: "028-several-numbers"
 title: "Test whether the pilot picks one attacker because of how it is asked"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "012-clearer-questions"
   - "013-clearer-questions-in-games"
