@@ -13,6 +13,7 @@ import forge.game.phase.*;
 import forge.game.player.*;
 import forge.game.replacement.*;
 import forge.game.spellability.*;
+import forge.game.staticability.*;
 import forge.game.trigger.*;
 import forge.game.zone.*;
 import forge.util.collect.*;
@@ -310,8 +311,7 @@ public class ClaudeController extends PlayerControllerAi {
       String s = l.get(i).toString();
       if (!s.matches(
           "(?s)(Phase|Mana|Resolve Stack|Replacement Effect|Damage|Game Outcome|Match Result|Player"
-              + " Control):?.*|.* didn.t block .*"))
-        out.println("  | " + s);
+              + " Control):?.*|.* didn.t block .*")) out.println("  | " + s);
     }
     logSeen = n;
   }
@@ -379,27 +379,191 @@ public class ClaudeController extends PlayerControllerAi {
    * no longer be declared.
    */
   int sureAttack(Player o) {
+    return sureAttack(o, null);
+  }
+
+  /** As sureAttack(Player), when this spell or ability is used first. */
+  int sureAttack(Player o, SpellAbility first) {
     PhaseHandler ph = getGame().getPhaseHandler();
     if (ph.getPlayerTurn() != player || ph.getPhase() != PhaseType.MAIN1) return 0;
-    List<Card> at = new ArrayList<>(), bl = new ArrayList<>();
-    for (Card c : player.getCreaturesInPlay())
-      if (CombatUtil.canAttack(c, o) && hit(c) > 0) at.add(c);
-    for (Card c : o.getCreaturesInPlay()) if (CombatUtil.canBlock(c)) bl.add(c);
-    at.sort((x, y) -> hit(y) - hit(x));
-    int[] of = new int[bl.size()];
-    Arrays.fill(of, -1);
-    int sure = 0;
-    for (int i = 0; i < at.size(); i++)
-      if (!augment(i, at, bl, of, new boolean[bl.size()])) sure += hit(at.get(i));
+    List<Card> at = attackers(o, first), bl = blockers(o);
+    List<Card> pings = sureTriggers(at, o);
+    // A card that is tapped or sacrificed for it gives no trigger either.
+    if (first != null) pings.removeIf(c -> spends(first, c));
+    int sure = triggerDamage(pings, at, o) - stopped(at, bl, o);
+    for (Card c : at) sure += hit(c);
     return sure;
+  }
+
+  /** Those that are sure to be able to attack, after first if there is one. The biggest first. */
+  private List<Card> attackers(Player o, SpellAbility first) {
+    List<Card> at = new ArrayList<>();
+    if (first != null && couldTakeCreature(first)) return at;
+    boolean mana = first != null && costsMana(first);
+    for (Card c : player.getCreaturesInPlay())
+      if (CombatUtil.canAttack(c, o)
+          && hit(c) > 0
+          && (first == null || !spends(first, c))
+          // The engine chooses what pays, so a creature that can make mana may be tapped for it.
+          && !(mana && !c.getManaAbilities().isEmpty())) at.add(c);
+    at.sort((x, y) -> hit(y) - hit(x));
+    return at;
+  }
+
+  private static List<Card> blockers(Player o) {
+    List<Card> bl = new ArrayList<>();
+    for (Card c : o.getCreaturesInPlay()) if (CombatUtil.canBlock(c)) bl.add(c);
+    return bl;
+  }
+
+  private static List<CostPart> costParts(SpellAbility a) {
+    return a.getPayCosts() == null ? List.of() : a.getPayCosts().getCostParts();
+  }
+
+  private static boolean spends(SpellAbility a, Card c) {
+    return c.equals(a.getHostCard())
+        && costParts(a).stream()
+            .anyMatch(
+                p -> p instanceof CostTap || p instanceof CostSacrifice && p.payCostFromSource());
+  }
+
+  private static boolean costsMana(SpellAbility a) {
+    return costParts(a).stream()
+        .anyMatch(p -> p instanceof CostPartMana m && !m.getMana().isZero());
+  }
+
+  private boolean couldTakeCreature(SpellAbility a) {
+    Card h = a.getHostCard();
+    if (a.isSpell()) {
+      if (h.hasKeyword(Keyword.CONVOKE)
+          || h.hasKeyword(Keyword.IMPROVISE)
+          || h.hasKeyword(Keyword.HARMONIZE)
+          || h.hasKeyword(Keyword.CONSPIRE)
+          || h.hasKeyword(Keyword.CASUALTY)) return true;
+      // An additional cost that the card gives itself is not among the costs of the spell yet.
+      for (StaticAbility st : h.getStaticAbilities())
+        if (st.checkMode(StaticAbilityMode.RaiseCost)
+            && st.hasParam("Cost")
+            && takesOthers(new Cost(st.getParam("Cost"), false).getCostParts())) return true;
+    }
+    if (takesOthers(costParts(a))) return true;
+    // To pay mana, the engine may use any mana ability, and what that one costs.
+    return costsMana(a)
+        && player.getCardsIn(ZoneType.Battlefield).stream()
+            .flatMap(c -> c.getManaAbilities().stream())
+            .anyMatch(m -> takesOthers(costParts(m)));
+  }
+
+  /** Whether paying these could use up a creature other than the card itself. */
+  private static boolean takesOthers(List<CostPart> parts) {
+    // Only what is known to leave the other creatures alone.
+    return !parts.stream()
+        .allMatch(
+            p ->
+                // Waterbend is a kind of mana cost that taps creatures.
+                p.getClass() == CostPartMana.class && ((CostPartMana) p).getMaxWaterbend() == null
+                    || p instanceof CostTap
+                    || p instanceof CostPayLife
+                    || p instanceof CostDiscard
+                    || p instanceof CostSacrifice && p.payCostFromSource()
+                    || p instanceof CostPutCounter in && in.getCounter() == CounterEnumType.LOYALTY
+                    || p instanceof CostRemoveCounter out
+                        && out.counter == CounterEnumType.LOYALTY);
+  }
+
+  /** The damage of the attackers that the best blocks can stop. */
+  static int stopped(List<Card> at, List<Card> bl, Player o) {
+    List<Card> one = new ArrayList<>(), more = new ArrayList<>();
+    List<Integer> need = new ArrayList<>();
+    List<Card> order = new ArrayList<>(at);
+    order.sort((x, y) -> hit(y) - hit(x));
+    for (Card a : order) {
+      int n = CombatUtil.getMinNumBlockersForAttacker(a, o);
+      // Every choice among these is tried, so there is a limit. Past it one blocker is enough,
+      // which can only make the sure attack smaller.
+      if (n > 1 && more.size() < 8) {
+        more.add(a);
+        need.add(Math.min(n, bl.size() + 1));
+      } else one.add(a);
+    }
+    int best = 0;
+    for (int set = 0; set < 1 << more.size(); set++) {
+      // An attacker is listed once for each blocker it needs.
+      List<Card> slots = new ArrayList<>();
+      int sum = 0;
+      for (int i = 0; i < more.size(); i++)
+        if ((set >> i & 1) != 0) {
+          sum += hit(more.get(i));
+          slots.addAll(Collections.nCopies(need.get(i), more.get(i)));
+        }
+      int[] of = new int[bl.size()];
+      Arrays.fill(of, -1);
+      boolean all = true;
+      for (int i = 0; all && i < slots.size(); i++)
+        all = augment(i, slots, bl, of, new boolean[bl.size()]);
+      if (!all) continue;
+      // Biggest first is right for those that one creature stops, whoever else is blocked.
+      for (Card a : one) {
+        slots.add(a);
+        if (augment(slots.size() - 1, slots, bl, of, new boolean[bl.size()])) sum += hit(a);
+      }
+      best = Math.max(best, sum);
+    }
+    return best;
+  }
+
+  /**
+   * One Hired Claw or a card like it for each attack trigger that is sure to hit o if these attack.
+   */
+  List<Card> sureTriggers(List<Card> at, Player o) {
+    List<Card> r = new ArrayList<>();
+    PhaseHandler ph = getGame().getPhaseHandler();
+    Combat cb = getGame().getCombat();
+    // The engine enters the declare attackers step before it asks who attacks. Once they are
+    // declared, the trigger has gone off or it never will.
+    boolean open =
+        ph.getPhase().isBefore(PhaseType.COMBAT_DECLARE_ATTACKERS)
+            || ph.getPhase() == PhaseType.COMBAT_DECLARE_ATTACKERS
+                && (cb == null || cb.getAttackers().isEmpty());
+    if (ph.getPlayerTurn() != player || !open) return r;
+    for (Card c : player.getCardsIn(ZoneType.Battlefield))
+      for (Trigger t : c.getTriggers()) if (ping(t, at, o) > 0) r.add(c);
+    return r;
+  }
+
+  private int triggerDamage(List<Card> cards, List<Card> at, Player o) {
+    int d = 0;
+    for (Card c : new LinkedHashSet<>(cards)) for (Trigger t : c.getTriggers()) d += ping(t, at, o);
+    return d;
+  }
+
+  /** The damage this trigger is sure to do to o, or 0. Anything it does not know means 0. */
+  private int ping(Trigger t, List<Card> at, Player o) {
+    if (t.isSuppressed()
+        || t.getMode() != TriggerType.AttackersDeclared
+        || !t.hasParam("ValidAttackers")
+        || !Set.of("Mode", "ValidAttackers", "TriggerZones", "Execute", "TriggerDescription")
+            .containsAll(t.getMapParams().keySet())
+        || !t.getParamOrDefault("TriggerZones", "Battlefield").equals("Battlefield")
+        || at.stream().noneMatch(c -> t.matchesValidParam("ValidAttackers", c))) return 0;
+    SpellAbility a = t.ensureAbility();
+    if (a == null
+        || a.getApi() != ApiType.DealDamage
+        || !Set.of("DB", "ValidTgts", "NumDmg", "TgtPrompt", "SpellDescription", "StackDescription")
+            .containsAll(a.getMapParams().keySet())
+        || !"Opponent".equals(a.getParam("ValidTgts"))
+        || !a.getParamOrDefault("NumDmg", "").matches("[0-9]{1,3}")) return 0;
+    a.setActivatingPlayer(player);
+    return a.canTarget(o) ? Integer.parseInt(a.getParam("NumDmg")) : 0;
   }
 
   void facts() {
     Player foe = getGame().getPlayers().stream().filter(p -> p != player).findFirst().get();
-    int sure = sureAttack(foe);
     for (int i = 0; i < offered.size(); i++) {
       int d = burn(offered.get(i), foe);
-      if (d > 0 && d + sure >= foe.getLife()) {
+      if (d <= 0) continue;
+      int sure = sureAttack(foe, offered.get(i));
+      if (d + sure >= foe.getLife()) {
         out.println(
             "  FACT "
                 + offered.get(i).getHostCard().getName()
@@ -418,45 +582,43 @@ public class ClaudeController extends PlayerControllerAi {
     Combat cb = g.getCombat();
     List<Card> theirs = new ArrayList<>(o.getCreaturesInPlay());
     if (mine && g.getPhaseHandler().getPhase() != PhaseType.MAIN2) {
-      List<Card> at = new ArrayList<>(), bl = new ArrayList<>();
-      for (Card c : player.getCreaturesInPlay())
-        if (CombatUtil.canAttack(c, o) && hit(c) > 0) at.add(c);
-      for (Card c : theirs) if (CombatUtil.canBlock(c)) bl.add(c);
-      at.sort((x, y) -> hit(y) - hit(x));
-      int total = 0, stopped = 0;
+      List<Card> at = attackers(o, null), bl = blockers(o);
+      List<Card> pings = sureTriggers(at, o);
+      int triggered = triggerDamage(pings, at, o), total = triggered;
       for (Card c : at) total += hit(c);
-      int[] of = new int[bl.size()];
-      Arrays.fill(of, -1);
-      for (int i = 0; i < at.size(); i++)
-        if (augment(i, at, bl, of, new boolean[bl.size()])) stopped += hit(at.get(i));
+      int sure = total - stopped(at, bl, o);
       if (!at.isEmpty()) {
+        List<String> names = new ArrayList<>();
+        for (Card c : pings) names.add(c.getName());
         out.println(
             "  FACT Attacking with everything deals "
                 + total
                 + " if nothing blocks, and at least "
-                + (total - stopped)
+                + sure
                 + " even against their best blocks. They have "
                 + o.getLife()
-                + " life.");
-        if (total - stopped >= o.getLife()) {
+                + " life."
+                + (pings.isEmpty()
+                    ? ""
+                    : " That counts "
+                        + triggered
+                        + " damage from attack triggers ("
+                        + String.join(", ", names)
+                        + ")."));
+        if (sure >= o.getLife()) {
           out.println("  FACT Attacking with everything WINS THE GAME unless they have a trick.");
           StringBuilder b = new StringBuilder("  LETHAL");
           for (Card c : at) b.append(" id").append(c.getId());
           out.println(b);
         }
         for (Card a : at) {
+          int need = CombatUtil.getMinNumBlockersForAttacker(a, o);
           List<String> q = new ArrayList<>();
           for (Card b : bl)
-            if (CombatUtil.canBlock(a, b))
-              q.add(
-                  "blocked by "
-                      + b.getName()
-                      + " "
-                      + b.getNetPower()
-                      + "/"
-                      + b.getNetToughness()
-                      + ": "
-                      + clash(a, b));
+            if (CombatUtil.canBlock(a, b)) {
+              String who = b.getName() + " " + b.getNetPower() + "/" + b.getNetToughness();
+              q.add(need > 1 ? who : "blocked by " + who + ": " + clash(a, b));
+            }
           out.println(
               "  FACT "
                   + a.getName()
@@ -467,9 +629,14 @@ public class ClaudeController extends PlayerControllerAi {
                   + " id"
                   + a.getId()
                   + " attacking: "
-                  + (q.isEmpty()
+                  + (q.size() < Math.max(need, 1)
                       ? "nothing they have can block it"
-                      : String.join("; ", new LinkedHashSet<>(q))));
+                      : need > 1
+                          ? "only "
+                              + need
+                              + " or more of these together can block it: "
+                              + String.join(", ", q)
+                          : String.join("; ", new LinkedHashSet<>(q))));
         }
       }
       int back = 0;
@@ -906,7 +1073,7 @@ public class ClaudeController extends PlayerControllerAi {
       if (intent(a) != null) out.println(intent(a));
       Player foe = getGame().getPlayers().stream().filter(p -> p != player).findFirst().get();
       if (burn(a, foe) > 0)
-        out.println("  BURN " + burn(a, foe) + " " + sureAttack(foe) + " " + foe.getLife());
+        out.println("  BURN " + burn(a, foe) + " " + sureAttack(foe, root) + " " + foe.getLife());
       for (GameObject o : pick("TARGET for " + src(a) + a.getDescription(), c, min, max))
         a.getTargets().add(o);
     }

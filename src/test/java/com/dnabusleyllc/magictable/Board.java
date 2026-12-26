@@ -6,10 +6,13 @@ import forge.ai.*;
 import forge.card.*;
 import forge.deck.*;
 import forge.game.*;
+import forge.game.ability.*;
 import forge.game.card.*;
 import forge.game.combat.*;
+import forge.game.cost.*;
 import forge.game.phase.*;
 import forge.game.player.*;
+import forge.game.spellability.*;
 import forge.game.zone.*;
 import forge.util.*;
 import java.util.*;
@@ -107,6 +110,46 @@ final class Board {
     ph.setCombat(combat);
   }
 
+  /** Attackers are declared, and these of yours attack. */
+  void youAttack(Card... attackers) {
+    PhaseHandler ph = game.getPhaseHandler();
+    ph.devModeSet(PhaseType.COMBAT_DECLARE_ATTACKERS, you, 3);
+    Combat combat = new Combat(you);
+    for (Card c : attackers) combat.addAttacker(c, them);
+    ph.setCombat(combat);
+  }
+
+  /** Moves on to this step, of your turn or of theirs. */
+  void step(PhaseType phase, boolean yourTurn) {
+    game.getPhaseHandler().devModeSet(phase, yourTurn ? you : them, yourTurn ? 3 : 4);
+  }
+
+  /** What facts prints when asked for at the question of which creatures attack. */
+  List<String> factsAtTheAttack() {
+    PhaseHandler ph = game.getPhaseHandler();
+    ph.devModeSet(PhaseType.COMBAT_DECLARE_ATTACKERS, you, 3);
+    Combat combat = new Combat(you);
+    ph.setCombat(combat);
+    pilot.batchTurn = ph.getTurn();
+    seat.in.add("facts");
+    seat.in.add("none");
+    pilot.declareAttackers(you, combat);
+    return seat.all.toString().lines().filter(l -> l.matches("  (FACT|LETHAL)\\b.*")).toList();
+  }
+
+  /** The sure attack when an ability of this card, written as in a card script, is used first. */
+  int sureAttack(Card source, String script) {
+    return sureAttack(source, script, "0");
+  }
+
+  /** The same, with a cost added to the ability's own, as the engine does for an additional one. */
+  int sureAttack(Card source, String script, String extra) {
+    SpellAbility sa = AbilityFactory.getAbility(script, source);
+    sa.setActivatingPlayer(you);
+    sa.getPayCosts().add(new Cost(extra, false));
+    return pilot.sureAttack(them, sa);
+  }
+
   /** What facts prints, line by line. */
   List<String> facts() {
     pilot.facts();
@@ -128,5 +171,25 @@ final class Board {
         .lines()
         .filter(l -> l.matches("  (FACT|LETHAL|WINCAST)\\b.*"))
         .toList();
+  }
+
+  /**
+   * Picks this action while the pilot has priority, and returns the BURN line of its target
+   * question.
+   */
+  String burnLine(String action) {
+    pilot.batchTurn = game.getPhaseHandler().getTurn();
+    seat.in.add(action);
+    SpellAbility sa = pilot.chooseSpellAbilityToPlay().get(0);
+    // Read only if the question has more than one answer.
+    seat.in.add("#0");
+    pilot.askTargets(sa);
+    seat.in.clear();
+    return seat.all
+        .toString()
+        .lines()
+        .filter(l -> l.startsWith("  BURN "))
+        .findFirst()
+        .orElseThrow();
   }
 }

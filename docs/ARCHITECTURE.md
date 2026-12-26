@@ -117,10 +117,10 @@ A game that is stopped or stuck may lack the files Java writes: `result.txt`, `g
 ## Known debts
 
 1. Nothing detects a `runtime.zip` that is older than the Java source.
-2. Parts of the combat math and blocking rules in Java have no automated test: the attack and block menus, the `BURN` line when a target is chosen, and menace when you attack, which `facts` gets wrong (backlog item 30). `facts` itself is tested on set up boards (spec 016).
+2. Parts of the combat math and blocking rules in Java have no automated test: the attack and block menus. `facts` and the `BURN` line are tested on set up boards (specs 016 and 027).
 3. `ClaudeController` parses and prints text that `play.py` parses again. A change to one breaks the other quietly.
 4. Forge's AI still makes some choices for a pilot: the order of simultaneous triggers, optional costs such as kicker, and how costs are paid unless the pilot taps first. The seat is not told.
-5. A game cannot be run again from its seed. `result.txt` records it, but nothing sets it. Even if something did, games with Forge's AI could diverge, because its search is limited by time.
+5. A game cannot be run again from its seed. `result.txt` records it, and `-Dseed` sets it, but `play.py` does not pass it yet. Even with the same seed, games with Forge's AI could diverge, because its search is limited by time.
 6. `viewer.html` is dense. `ClaudeController` is long and does many jobs. Split it only behind a spec.
 
 <!-- Debt 7 is paid. This comment keeps the numbers below from shifting. -->
