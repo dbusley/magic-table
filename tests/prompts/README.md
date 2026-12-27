@@ -24,6 +24,8 @@ Every `.txt` file is a transcript, except `system.txt` and names that end in `.p
 
 Nor is `advice.json`. It holds 50 single decisions, taken from saved games with help, with only what their prompts are made from: the deck list of the model's side as the table answered `deck`, the rules text of the other cards, and for each decision its board, its last 18 events, its facts, the names seen and shown, and the question. Each has a label that says what is counted for it. Spec 018 has the rules for the labels, and `tools/advice.py` reads the file. It may not hold paths, web addresses or keys either.
 
+`tools/attacks.py` reads both `several.json` and `advice.json`, and takes the attacks with a clear label from each (spec 033). A change to either file changes what it measures.
+
 A transcript holds only what one seat was shown. It may not hold paths, web addresses or keys.
 
 ## Replay rules
