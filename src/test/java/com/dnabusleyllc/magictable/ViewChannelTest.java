@@ -79,6 +79,21 @@ class ViewChannelTest {
     return task;
   }
 
+  /** A command that only asks for text takes a number and makes no view. */
+  @Test
+  void theNumberIsTheOneToAnswerWith() throws Exception {
+    Board b = board();
+    Future<?> game = twice(b);
+    ask(b);
+    b.seat.request(List.of("D1", "facts"), LONG);
+    String reply = ask(b);
+    assertEquals(open(b, 2, 0), reply);
+    String next = ask(b, "D" + num(map(Json.read(reply)), "decision"), "pass");
+    assertEquals(open(b, 3, 1), next);
+    b.seat.requestView(List.of("D3", "pass"), 0);
+    game.get(10, TimeUnit.SECONDS);
+  }
+
   @Test
   void refusesWhatIsNoAnswer() throws Exception {
     Board b = board();
@@ -209,6 +224,8 @@ class ViewChannelTest {
 
   @Test
   void thirdLineNamesThePeople() {
+    // Both kinds of request wait this long, a little less than a pilot's tool gives a command.
+    assertEquals(560_000, Duel.WAIT);
     assertArrayEquals(new boolean[] {false, false}, Duel.people("KEY"));
     assertArrayEquals(new boolean[] {false, false}, Duel.people("KEY "));
     assertArrayEquals(new boolean[] {true, false}, Duel.people("KEY 1"));
@@ -312,6 +329,12 @@ class ViewChannelTest {
 
   private static void playOver(int port, String key) throws IOException {
     String reply = send(port, key, "json");
+    // The referee's key and a key that is no one's, in a game with a person.
+    assertTrue(send(port, "admin").startsWith("turn "));
+    assertEquals("bad key\n", send(port, "nobody"));
+    assertEquals("bad key\n", send(port, "nobody", "json"));
+    // The text of the same seat, over the same channel.
+    assertTrue(send(port, key).contains(">>> DECISION D"));
     // The route to the seat, with a number that is not the current one.
     assertTrue(send(port, key, "json", "D0", "pass").startsWith("{\"rejected\":"));
     int asked = 0;

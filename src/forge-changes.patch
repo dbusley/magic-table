@@ -41,7 +41,7 @@ diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,1782 @@
+@@ -0,0 +1,1784 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -1070,7 +1070,9 @@ new file mode 100644
 +          SpellAbility w = with(sa, set);
 +          if (w.canPlay() && targetsExist(w) && ComputerUtilCost.canPayCost(w, player, false)) {
 +            real.add(w);
-+            extras.put(w, set.stream().map(String::valueOf).collect(Collectors.joining(", ")));
++            // Not for others: an identity hash that is taken for them changes their games.
++            if (seat.person)
++              extras.put(w, set.stream().map(String::valueOf).collect(Collectors.joining(", ")));
 +          }
 +        } catch (RuntimeException e) {
 +          note("(skipped " + sa.getHostCard() + ": " + e + ")");

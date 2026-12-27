@@ -282,6 +282,62 @@ class PersonTest {
         List.of("none", WHITE), choices(two, 0).stream().map(c -> str(c, "label")).toList());
   }
 
+  @Test
+  void aSpellNeedsTargetsWithItsOptionalCost() {
+    // Destroys a creature of mana value 2 or less, or with the kicker any creature.
+    Board b = new Board(true);
+    lands(b, 4, "Swamp");
+    b.theirs("Hill Giant");
+    b.inHand("Bloodchief's Thirst");
+    assertEquals(List.of("Bloodchief's Thirst: Kicker – {2}{B}"), casts(b));
+  }
+
+  /** Two optional costs, of which Forge fails to work out the second: it has no number. */
+  private static void brokenCost(Card card) {
+    for (String cost : List.of("1", "Teamwork<X>"))
+      card.getCurrentState()
+          .addStaticAbility(
+              StaticAbility.create(
+                  "Mode$ OptionalCost | EffectZone$ All | ValidCard$ Card.Self | ValidSA$ Spell"
+                      + " | Cost$ "
+                      + cost,
+                  card,
+                  card.getCurrentState(),
+                  true));
+  }
+
+  private static long skipped(Board b) {
+    return b.text().lines().filter(l -> l.startsWith("(skipped Shock (")).count();
+  }
+
+  @Test
+  void aSetThatForgeFailsOnIsLeftOut() {
+    Board b = new Board(true);
+    lands(b, 2, "Mountain");
+    brokenCost(b.inHand("Shock"));
+    assertEquals(List.of("Shock: ", "Shock: {1}"), casts(b));
+    // Alone and together with the other.
+    assertEquals(2, skipped(b), b.text());
+    Board effect = new Board(true);
+    lands(effect, 1, "Mountain");
+    SpellAbility free = fromAnEffect(effect, "Shock");
+    brokenCost(free.getHostCard());
+    effect.ask(p -> p.playSaFromPlayEffect(free), "#1", "#1");
+    assertEquals(
+        List.of("none", "{1}"), choices(effect, 0).stream().map(c -> str(c, "label")).toList());
+    assertEquals(2, skipped(effect), effect.text());
+    assertEquals(1, tapped(effect));
+  }
+
+  @Test
+  void aPilotWhoNamesAnOptionTwiceReadsThatNothingMatches() throws Exception {
+    Board b = new Board();
+    b.inHand("Shock");
+    b.inHand("Mountain");
+    b.talk(p -> p.chooseCardsToDiscardToMaximumHandSize(2), "Shock;Shock", "#0;#1");
+    assertTrue(b.text().contains("!! no option matches 'Shock'"), b.text());
+  }
+
   private static final String ORDER = "ORDER your triggers: the first resolves last";
   private static final String WARDEN =
       "Whenever another creature enters, you gain 1 life. [Zone Changer: Grizzly Bears (3)]";
@@ -365,6 +421,15 @@ class PersonTest {
     named.talk(p -> named.stackTriggers(), "Soul Warden;Soul Warden", "Impact;Soul");
     assertEquals(
         "need each one once", str(map(list(view(named, 1), "said").get(0)), "text"), named.text());
+    // Two that read the same among others do not stop the question.
+    Board some = new Board(true);
+    some.yours("Soul Warden");
+    some.yours("Soul Warden");
+    some.yours("Impact Tremors");
+    some.enters("Grizzly Bears");
+    order(some, "#0;#1;#2");
+    assertEquals("order", str(question(some, 0), "kind"));
+    assertEquals(3, choices(some, 0).size());
     // Two that read the same are not asked about.
     Board same = new Board(true);
     same.yours("Soul Warden");

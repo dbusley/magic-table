@@ -26,6 +26,9 @@ public class Duel {
     return v;
   }
 
+  /** How long a seat's request waits for a question, in milliseconds. */
+  static final long WAIT = 560_000;
+
   /**
    * A seat played by the built-in AI has nobody to talk to, so its channel gets a key that nobody
    * knows.
@@ -146,8 +149,8 @@ public class Duel {
                               if (seat != null)
                                 rep =
                                     !c.isEmpty() && c.get(0).equals("json")
-                                        ? seat.requestView(c.subList(1, c.size()), 560000)
-                                        : seat.request(c, 560000);
+                                        ? seat.requestView(c.subList(1, c.size()), WAIT)
+                                        : seat.request(c, WAIT);
                               else if (key.equals(admin))
                                 rep =
                                     c.contains("spectate")

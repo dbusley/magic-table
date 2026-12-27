@@ -1026,7 +1026,9 @@ public class ClaudeController extends PlayerControllerAi {
           SpellAbility w = with(sa, set);
           if (w.canPlay() && targetsExist(w) && ComputerUtilCost.canPayCost(w, player, false)) {
             real.add(w);
-            extras.put(w, set.stream().map(String::valueOf).collect(Collectors.joining(", ")));
+            // Not for others: an identity hash that is taken for them changes their games.
+            if (seat.person)
+              extras.put(w, set.stream().map(String::valueOf).collect(Collectors.joining(", ")));
           }
         } catch (RuntimeException e) {
           note("(skipped " + sa.getHostCard() + ": " + e + ")");
