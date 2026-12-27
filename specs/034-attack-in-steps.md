@@ -269,9 +269,4 @@ Tests are in `tests/test_steps.py`, in the class `Steps`, with a stand-in for th
 
 ## 7. Open questions
 
-1. **Which option comes first in the new questions?** The pilot may just take the first one. Suggestion: the opponent before the planeswalkers, and `yes` before `no`. Then taking the first option never kills a planeswalker, and in `each` it sends everything, which fails R3.
-2. **Can the attackers go at two targets?** Today they can. Asking for each target in turn would take more calls and longer texts. Suggestion: no, one target for each attack. No label needs two.
-3. **Is the first question asked when only the opponent can be attacked?** Suggestion: no. It has one possible answer, and a game does not ask the model such questions either. That saves 29 calls for each sample and mode.
-4. **Does the question about the creatures get the longer wording of 028?** That wording says "You can choose several creatures, all of them or none." With help it made the pilot send two or more in 5 of 20 cases in 033. Suggestion: no, use the short question. Then a gain comes from asking in steps and not from a wording that was already tested.
-5. **Does a later question show the reason or the plan of an earlier answer?** In a game, the last plan stands in the next prompt. But the plan often names a target that the pilot did not pick. Suggestion: no. Show only what was chosen: the target, and in `each` also which creatures attack or stay at home.
-6. **How much more must a format gain to be worth more calls?** 033 has no rule for this, because all its formats ask once. Suggestion: at least 4 more cases than a passing format that asks fewer questions, the same number that 033 asks of `all`.
+None
