@@ -487,6 +487,25 @@ class Steps(unittest.TestCase):
             self.assertEqual(model.prompts(), [c.prompts[fmt]])
             self.assertEqual(row['picks'], [1, 4])
             self.assertEqual(row['command'], [c.menus[fmt][0][1], c.menus[fmt][3][1]])
+        # with two planeswalkers, the second and the third target are the ones named
+        c = self.case(TWO)
+        commands = [cmd for _, cmd in c.menus['today']]
+        hellkite, challenger = creatures(c, c.targets[0])
+        for n, picks in ((2, [2, 5]), (3, [3, 6])):
+            chosen = c.targets[n - 1]
+            model, row = self.sent(c, 'target', [n], [1, 2])
+            self.assertEqual(model.prompts()[1], steps.creatures_prompt(c, chosen))
+            want = picks, [commands[i - 1] for i in picks]
+            self.assertEqual((row['picks'], row['command']), want)
+            model, row = self.sent(c, 'each', [n], [1], [1])
+            self.assertEqual(
+                model.prompts()[1:],
+                [
+                    steps.creature_prompt(c, chosen, hellkite, {}),
+                    steps.creature_prompt(c, chosen, challenger, {hellkite: True}),
+                ],
+            )
+            self.assertEqual((row['picks'], row['command']), want)
         # without a planeswalker the first question is not asked
         c = self.case(FOUR)
         them = c.targets[0]
@@ -761,6 +780,9 @@ class Steps(unittest.TestCase):
 
     def test_report(self):
         rows = self.rows()
+        # a later question can be the longest, so the row's number counts, not the first prompt
+        longer = next(r for r in rows if r['mode'] == 'help' and r['format'] == 'each')
+        longer['longest'] = 99999
         said = steps.report(rows)
         names = [
             'Decisions',
@@ -832,6 +854,7 @@ class Steps(unittest.TestCase):
             for f in FORMATS
         ]
         self.assertEqual(help['Longest prompt in characters'], longest)
+        self.assertEqual(longest[3], '99999')
         closing = [
             'This counts choices. It does not show whether more games are won.',
             'The formats were thought of after reading answers to these same decisions.',
@@ -871,6 +894,21 @@ class Steps(unittest.TestCase):
                 block, rows = rows[:114], rows[114:]
                 self.assertEqual({(r['sample'], r['format']) for r in block}, {(sample, fmt)})
                 self.assertEqual([(r['case'], r['mode']) for r in block], order)
+
+    def test_on_disk(self):
+        out = os.path.join(self.folder(), 'out.jsonl')
+        seen = []  # before each question, the lines in the file
+
+        class Looks(Stand):
+            def reply(look, prompt):
+                seen.append(len(self.read(out)))
+                return answer([1])
+
+        code, said = self.command(Looks(), '--samples', '1', '--out', out)
+        self.assertEqual(code, 0, said)
+        # every finished decision is there before the next question is asked
+        want = [i for i, r in enumerate(self.read(out)) for _ in r['asked']]
+        self.assertEqual(seen, want)
 
     def test_errors(self):
         out = os.path.join(self.folder(), 'out.jsonl')
