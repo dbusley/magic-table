@@ -8,7 +8,10 @@
                   local:NAME    a specific local model
                   ai            Forge's built-in AI
                   me            you, typing move numbers
---games N       how many games (default 1). Who goes first is random.
+--games N       how many games (default 1). Who goes first is part of the deal.
+--seed N        deal from this seed, 0 to 9223372036854775807. Only with --games 1.
+--deals N       deal from list N, 1 or more, so another run can play the same deals.
+                With --save the default is 1. Without these three options every deal is random.
 --url URL       model server, if not LM Studio (:1234) or Ollama (:11434) on this computer
 --context N     context size to ask Ollama for (default 16384). In LM Studio, set it when loading the model.
 --max-tokens N  longest reply per decision (default 3000; raise it for models that think a lot)
@@ -1057,14 +1060,15 @@ def minutes(a) -> int:
     return 0 if 'me' in (a.ada, a.ben) else 30 * a.votes
 
 
-def one_game(a, k, models, show, label=''):
+def one_game(a, k, models, show, label='', seed=None):
     s = socket.socket()
     s.bind(('127.0.0.1', 0))
     port = s.getsockname()[1]
     s.close()
     out = os.path.join(H, 'games', time.strftime('%Y%m%d-%H%M%S') + f'-{k}-{port}')
     os.makedirs(out)
-    cmd = runtime.command(out, port, '-Dlinger=5')
+    seeded = [] if seed is None else [f'-Dseed={seed}']
+    cmd = runtime.command(out, port, '-Dlinger=5', *seeded)
     who = [('Ada', a.ada, a.deck_a), ('Ben', a.ben, a.deck_b)]
     keys = ['AI' if w == 'ai' else secrets.token_hex(8) for _, w, _ in who]
     try:
@@ -1167,7 +1171,12 @@ def one_game(a, k, models, show, label=''):
         game=k,
         winner=m[1] if m else 'void',
         turns=int(m[2]) if m else 0,
-        detail=(m[3].strip(' |') if m else '; '.join(fail) or res[:200] or 'the table stopped'),
+        # result.txt starts with the seed, which is never shown
+        detail=(
+            m[3].strip(' |')
+            if m
+            else '; '.join(fail) or re.sub(r'^seed .*\n', '', res)[:200] or 'the table stopped'
+        ),
         folder=os.path.basename(out),
         seats={
             x.name: dict(x.n, model=x.model.name if x.model else 'you', seconds=round(x.t))
@@ -1187,6 +1196,8 @@ def main():
     p.add_argument('--ada', default='local')
     p.add_argument('--ben', default='ai')
     p.add_argument('--games', type=int, default=1)
+    p.add_argument('--seed')
+    p.add_argument('--deals')
     p.add_argument('--url')
     p.add_argument('--context', type=int, default=16384)
     p.add_argument('--max-tokens', type=int, default=3000)
@@ -1202,6 +1213,22 @@ def main():
         if not re.fullmatch(r'\d+', a.minutes):
             sys.exit('--minutes must be a whole number, 0 or more.')
         a.minutes = int(a.minutes)
+    if a.seed is not None:
+        if not re.fullmatch(r'[0-9]{1,19}', a.seed) or int(a.seed) >= 2**63:
+            sys.exit('--seed must be a whole number from 0 to 9223372036854775807.')
+        a.seed = int(a.seed)
+        if a.save:
+            sys.exit('--seed cannot be used with --save.')
+        if a.deals is not None:
+            sys.exit('--seed cannot be used with --deals.')
+        if a.games != 1:
+            sys.exit('--seed only works with one game, so use --games 1.')
+    if a.deals is not None:
+        if not re.fullmatch(r'[0-9]+', a.deals) or not int(a.deals):
+            sys.exit('--deals must be a whole number, 1 or more.')
+        a.deals = int(a.deals)
+    elif a.save:
+        a.deals = 1
     for d in (a.deck_a, a.deck_b):
         if not os.path.isfile(d):
             sys.exit(f'No such deck file: {d}')
@@ -1232,6 +1259,7 @@ def main():
     seat = 'Ada' if a.ada.split(':')[0] == 'local' else 'Ben'
     counted = ('decisions', 'asked', 'bad', 'fallback', 'helped', 'seconds')
     totals = {n: dict.fromkeys(counted, 0) for n, _, _ in sets}
+    played = {n: [] for n, _, _ in sets}
     commit, dirty = _git() if a.save else ('', False)
     short = lambda d: os.path.basename(d).rsplit('.', 1)[0]
 
@@ -1279,19 +1307,23 @@ def main():
                     fallback=q['fallback'],
                     helped=q['helped'],
                     seconds=q['seconds'],
+                    games=played[n],
                 )
             )
         pilots = [f'local:{models[x].name}' if x in models else x for x in (a.ada, a.ben)]
         rec = bench.record(a, pilots, commit, dirty, finished, arms)
+        rec['deals'] = a.deals
         print('Saved: ' + bench.save(rec, os.path.join(H, 'benchmarks')))
 
     try:
         for k in range(1, a.games + 1):
+            seed = a.seed if a.deals is None else bench.seed(a.deals, k)
             for n, plain, votes in sets:
                 a.plain, a.votes = plain, votes
                 t0 = time.time()
-                r = one_game(a, k, models, show, n)
+                r = one_game(a, k, models, show, n, seed)
                 wins[n][r['winner']] = wins[n].get(r['winner'], 0) + 1
+                played[n].append(dict(seed=seed, winner=r['winner']))
                 for x in counted:
                     totals[n][x] += r['seats'].get(seat, {}).get(x, 0)
                 print(

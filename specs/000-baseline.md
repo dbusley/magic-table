@@ -35,7 +35,7 @@ Sideboarding and matches, more than two players, drafting, any online client, an
 
     python3 app.py [--url URL] [--no-browser]
     python3 play.py DECK_A DECK_B [--ada PILOT] [--ben PILOT] [--games N] [--votes N] [--minutes N]
-                    [--plain] [--compare] [--save] [--url URL] [--context N] [--max-tokens N] [--show] [--no-view]
+                    [--seed N] [--deals N] [--plain] [--compare] [--save] [--url URL] [--context N] [--max-tokens N] [--show] [--no-view]
     python3 viewer.py
     python3 table.py DECK_A DECK_B [--fuzz]
     python3 seat.py KEY [Dn COMMAND ...]
@@ -55,6 +55,8 @@ A model answers with JSON: `{"reason": string, "choice": [numbers from 1], "plan
 **Always on**, even with `--plain`: duplicate actions and X values that cannot be paid for are left off the menu, an action tried three times in a turn is taken off, forced choices are answered, and Cavern of Souls is tapped when that makes a creature uncounterable. When a model gives the same answer to the same question 3 times and the board and game log stand still, that answer comes off the menu, as long as enough choices stay. The model is not allowed a discard that the table would refuse, and for a land name it is offered only lands (spec 014). The model reads "you" and "opponent" in place of the players' names and sides. Card names are not changed, and logs, files and the viewer keep the names (spec 005). Damage to one target is put in three clearer ways (spec 013): the opponent's side comes first on the menu, also for a person; the model reads each target in full, as in `deal 2 damage to your opponent`; and it is asked who takes the damage, unless an option cannot be spelled out or the card has no rules text. In every prompt the rules text is in two lists: your cards, and cards your opponent has shown.
 
 **Comparing.** `--compare` plays each round plain, then with help, both with `--votes` votes (default 1).
+
+**Deals** (spec 029). `--deals N` deals round k of every arm from the same seed of list N, and `--save` does so with list 1. `--seed N` deals one game or one `--compare` round from that seed. Without the three, deals are random. A seed is never shown while playing.
 
 **Failure.** If the model server stops, a seat is stuck, someone presses Stop, or the game runs over its time limit, the game is `void` and counts for nobody. The limit is 30 minutes for each vote, none with a person in a seat, and `--minutes` changes it (spec 014).
 
