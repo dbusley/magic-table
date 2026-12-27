@@ -2,7 +2,7 @@
 id: "036-queue-controls"
 title: "A queue for the measurements, part 3: install, pause, stop and status"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "035-run-one-job"
 produces: []
