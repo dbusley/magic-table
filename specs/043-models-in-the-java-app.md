@@ -46,7 +46,7 @@ Spec 042 says how step P is split and has the pilot, `pilot.py`. The app starts 
 - A person's seat. `me` is still refused. Step O brings it, and "When a person plays" says what stays hidden then.
 - Any change to prompts, help, guardrails, the pilots' menus or votes, or to any Python file.
 - Models on the command line. `--deck-a` and `--deck-b` still play two of Forge's AIs.
-- A model server on another computer, as with `--url` of `app.py`. See question 2.
+- A model server on another computer, as with `--url` of `app.py`. It has to come before step L removes `app.py`.
 - Installing or bringing along Python, and Windows.
 - Brawl and Commander with a model. Spec 041 leaves that for later.
 - Changing `runtime.zip`, `src/` or how the seat's channel works.
@@ -227,6 +227,10 @@ This replaces the rows about pilots, `models`, the time limit and "Stop before t
 - The model server is a stand-in too, made with Java's own `HttpServer` on a free port. Tests give its address to `Pilots`. **No test may look for the real model servers of this computer**, so every test that makes a `Launcher` either gives it such a `Pilots`, or has no `pilot.py` in its folder.
 - They prove the plumbing. AC-16 to AC-18 need a real model.
 
+### Settled by the owner
+
+On 2026-12-27 the owner decided three things: this spec may make its one edit to `viewer.html` before step O, a model server on another computer waits until before step L, and the reasons show as soon as a game against a person is over.
+
 ### Other files
 
 - `app/build.gradle.kts`: `pilot.py` becomes an input of the tests. The first comment says that models can play.
@@ -319,6 +323,4 @@ If spec 041 is built first, the constructor of `Table` has a format as well. Not
 
 ## 7. Open questions
 
-1. **May this spec edit `viewer.html`?** `docs/java-move.md` says that the page is not edited before step O, and also that the menu says when Python is missing. The page has one fixed sentence, which sends people to LM Studio even if Python is what they lack. Without an edit, only the README and the terminal could say so. Suggestion: allow this one edit, two or three lines, which changes nothing for `app.py`.
-2. **Can a model server on another computer wait?** `app.py` has `--url` for that. `Pilots` can already take an address, so an option costs a few lines, but it makes a sixth code file. Suggestion: leave it out, and add it to what step L waits for, because `app.py` goes then.
-3. **Should the page show the model's reasons as soon as a game against a person is over?** `viewer.py` keeps them out of the live view even then, and shows them only when the game is opened from the list. `docs/java-move.md` says that the page shows them when the game is over. Suggestion: show them at once.
+None

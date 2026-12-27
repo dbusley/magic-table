@@ -128,6 +128,10 @@ From this spec on, a model with exactly that name comes first, on whichever of t
 
 The pilot gets the key of its own seat and nothing else: not the referee's key and not the other seat's. With two models, each is a process of its own.
 
+### Settled by the owner
+
+On 2026-12-27 the owner decided that a model with exactly the chosen name comes first, in every program.
+
 ### Other files
 
 - `Makefile`: `pilot.py` joins `SOURCES`.
@@ -181,4 +185,4 @@ The tests use a stand-in for the table and one for the model server, each on a f
 
 ## 7. Open questions
 
-1. **Should the exact name of a model come first, for every program?** Today the menu can play another model than the one that was picked. The fix is about five lines in `play.py`, and it changes which model plays only when one name is part of another. The other way is to leave it, and to show the name that was really used. Suggestion: fix it here.
+None
