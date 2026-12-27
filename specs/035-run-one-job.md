@@ -2,7 +2,7 @@
 id: "035-run-one-job"
 title: "A queue for the measurements, part 2: run one job and report it"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "021-job-queue"
 produces: []
