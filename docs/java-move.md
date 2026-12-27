@@ -48,7 +48,7 @@ B can be built at any time. Several steps are close to the limit of 300 lines. S
 
 - **No guardrails and no help.** The page offers every legal choice in the `SeatView`. In Python, `guard` already leaves a person alone, but the menu still drops duplicate actions, X values it thinks cannot be paid for, and an action tried three times, and it answers forced choices. The browser seat does none of that. The page may show equal cards as one button.
 - **The person sees only their own `SeatView`.** The live board comes from the recorder, which sees both hands. So the opponent's hand, its reasons and the card text that would give it away are removed on the server and never reach the page before the game ends.
-- **Some choices are still Forge's.** For now its AI picks optional costs such as kicker, the order of simultaneous triggers, and how a cost is paid unless the player taps first (debt 4). For a person that is a real gap. The page has to say so, or the spec for O has to fix it.
+- **Some choices are still Forge's.** A person is asked about optional costs such as kicker and the order of simultaneous triggers (spec 038). For now its AI still picks how a cost is paid unless the player taps first, and the rest of debt 4. For a person that is a real gap. The page has to say so, or the spec for O has to fix it.
 - **It cannot run without `runtime.zip` changes.** M changes the Java, so the archive has to be rebuilt, at about 30 MB of git history each time. Finish M and whatever O needs from the game's process before rebuilding.
 
 ## A model in a seat

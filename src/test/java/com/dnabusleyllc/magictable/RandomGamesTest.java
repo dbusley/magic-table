@@ -12,12 +12,13 @@ import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Whole games in which both seats answer at random. SEATVIEW_GAMES says how many, 2 without it. How
- * often each kind of question and choice came up is in build/random-games.txt.
+ * Whole games in which both seats answer at random. SEATVIEW_GAMES says how many, 2 without it. In
+ * every second one a person has both seats. How often each kind of question and choice came up is
+ * in build/random-games.txt.
  */
 class RandomGamesTest {
   private static final List<String> QUESTIONS =
-      List.of("priority", "attack", "block", "choose", "name");
+      List.of("priority", "attack", "block", "choose", "order", "name");
   private static final List<String> CHOICES =
       List.of(
           "play",
@@ -31,6 +32,7 @@ class RandomGamesTest {
           "attack",
           "block",
           "card",
+          "trigger",
           "player",
           "text");
 
@@ -65,10 +67,11 @@ class RandomGamesTest {
       }
       for (int i = 0; i < games; i++) {
         String a = decks.get(2 * i % decks.size()), b = decks.get((2 * i + 1) % decks.size());
+        boolean people = i % 2 == 1;
         all.add(
             pool.submit(
                 () -> {
-                  play(a, b);
+                  play(a, b, people);
                   return null;
                 }));
       }
@@ -101,12 +104,20 @@ class RandomGamesTest {
     Files.writeString(Path.of("build", "random-games.txt"), b.toString());
   }
 
-  private void play(String deckA, String deckB) throws Exception {
+  private void play(String deckA, String deckB, boolean people) throws Exception {
     Path dir = Files.createTempDirectory("seatview");
     // Given, so that a game that never ends can still say how it was dealt.
     long seed = ThreadLocalRandom.current().nextLong();
-    String where = deckA + " against " + deckB + ", seed " + seed + ", files kept in " + dir;
-    run(dir, seed, "Ada a " + deckA, "Ben b " + deckB, where);
+    String where =
+        deckA
+            + " against "
+            + deckB
+            + (people ? ", played by people" : "")
+            + ", seed "
+            + seed
+            + ", files kept in "
+            + dir;
+    run(dir, seed, "Ada a " + deckA, "Ben b " + deckB, people ? "admin 1 2" : "admin", where);
     Path result = dir.resolve("result.txt");
     if (!Files.exists(result))
       fail("no result: " + where + "\n" + Files.readString(dir.resolve("err.log")));
@@ -117,7 +128,8 @@ class RandomGamesTest {
   }
 
   /** Plays one game in a process of its own. */
-  private void run(Path dir, long seed, String seat1, String seat2, String where) throws Exception {
+  private void run(Path dir, long seed, String seat1, String seat2, String referee, String where)
+      throws Exception {
     // Port 0 is any free one.
     ProcessBuilder command =
         new ProcessBuilder(
@@ -143,7 +155,7 @@ class RandomGamesTest {
     running.add(p);
     try {
       try (var in = p.getOutputStream()) {
-        in.write((seat1 + "\n" + seat2 + "\nadmin\n").getBytes(StandardCharsets.UTF_8));
+        in.write((seat1 + "\n" + seat2 + "\n" + referee + "\n").getBytes(StandardCharsets.UTF_8));
       }
       // Before Gradle gives up on the tests, which would not say which game it was.
       if (!p.waitFor(40, TimeUnit.SECONDS)) fail("the game did not end: " + where);
@@ -160,7 +172,8 @@ class RandomGamesTest {
     Path deck = Files.writeString(dir.resolve("lands.txt"), "7 Island\n");
     String where = "Forge's AI in seat " + ai + ", files kept in " + dir;
     String seat1 = (ai == 1 ? "Ada AI " : "Ada a ") + deck;
-    run(dir, 1, seat1, (ai == 2 ? "Ben AI " : "Ben b ") + deck, where);
+    // Both seats are named as people's, and Forge's AI stays Forge's AI.
+    run(dir, 1, seat1, (ai == 2 ? "Ben AI " : "Ben b ") + deck, "admin 1 2", where);
     assertTrue(Files.exists(dir.resolve("seat" + (3 - ai) + ".jsonl.gz")), "no views: " + where);
     assertFalse(Files.exists(dir.resolve("seat" + ai + ".jsonl.gz")), "views of an AI: " + where);
     delete(dir);

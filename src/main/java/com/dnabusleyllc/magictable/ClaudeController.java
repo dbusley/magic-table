@@ -21,6 +21,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.function.*;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 
@@ -47,9 +48,20 @@ public class ClaudeController extends PlayerControllerAi {
 
     public long since = System.currentTimeMillis(), think = 0;
 
+    /** Whether a person plays this seat, and so is asked what Forge's AI decides for others. */
+    public final boolean person;
+
+    /** The line that ended the game. */
+    private String result = "";
+
     public Seat(String n, String k) {
+      this(n, k, false);
+    }
+
+    public Seat(String n, String k, boolean person) {
       name = n;
       key = k;
+      this.person = person;
     }
 
     synchronized void print(String x) {
@@ -60,6 +72,7 @@ public class ClaudeController extends PlayerControllerAi {
 
     public synchronized void finish(String x) {
       print(x);
+      result = x;
       over = true;
       notifyAll();
     }
@@ -96,6 +109,46 @@ public class ClaudeController extends PlayerControllerAi {
       buf.setLength(0);
       if (!b.isEmpty()) last = b;
       return over ? b : (b.isEmpty() ? last : b) + ">>> DECISION D" + prompts + "\n";
+    }
+
+    /** As request, but the answer is one line of JSON. cmds does not hold the word json. */
+    public synchronized String requestView(List<String> cmds, long ms) throws InterruptedException {
+      calls++;
+      if (!over && !cmds.isEmpty()) {
+        String why = refusal(cmds);
+        if (why != null) {
+          rejected++;
+          return "{\"rejected\":" + SeatView.text(why) + (waiting ? "," + open() : "") + "}\n";
+        }
+        in.add(cmds.get(1));
+        fresh = true;
+        waiting = false;
+        notifyAll();
+      }
+      long end = System.currentTimeMillis() + ms;
+      while (!waiting && !over) {
+        long l = end - System.currentTimeMillis();
+        if (l <= 0) return "{\"waiting\":true}\n";
+        wait(l);
+      }
+      return over ? "{\"over\":" + SeatView.text(result) + "}\n" : "{" + open() + "}\n";
+    }
+
+    /** Why this is not sent to the game, or null if it is. */
+    private String refusal(List<String> cmds) {
+      if (!waiting || !cmds.get(0).equalsIgnoreCase("D" + prompts))
+        return "not the current decision";
+      if (cmds.size() != 2 || cmds.get(1).isBlank()) return "send one answer";
+      // These ask for text, or change what is asked. See next().
+      String x = cmds.get(1).trim(), l = x.toLowerCase();
+      return List.of("deck", "view", "facts", "mana", "flip").contains(l) || l.startsWith("card ")
+          ? "not an answer: " + x
+          : null;
+    }
+
+    /** The open question: its number and its view. */
+    private String open() {
+      return "\"decision\":" + prompts + ",\"view\":" + views.get(views.size() - 1);
     }
 
     synchronized String take() {
@@ -140,6 +193,9 @@ public class ClaudeController extends PlayerControllerAi {
 
   /** The card that asks the question in hand, for the view. The title may be all that names it. */
   Card source;
+
+  /** The cards whose triggers are being ordered. A token among them may be in no zone. */
+  List<Card> triggering = List.of();
 
   private <T> T about(Card card, Supplier<T> question) {
     Card before = source;
@@ -311,21 +367,26 @@ public class ClaudeController extends PlayerControllerAi {
         continue;
       List<Integer> r = new ArrayList<>();
       boolean ok = true;
-      if (!s.equalsIgnoreCase("none")) {
+      // A person's optional costs have a choice of that name.
+      if (!s.equalsIgnoreCase("none") || seat.person && min > 0 && opts.contains("none")) {
         List<String> rest = new ArrayList<>(opts);
         for (String part : s.split(";")) {
           int k = match(part, rest);
           if (k < 0) {
             ok = false;
-            err("no option matches '" + part.trim() + "'");
+            // A name given twice has nothing left to match the second time.
+            boolean twice = kind.equals("order") && match(part, opts) >= 0;
+            err(twice ? "need each one once" : "no option matches '" + part.trim() + "'");
             break;
           }
           r.add(k);
           if (!part.trim().startsWith("#")) rest.set(k, "\u0000");
         }
       }
-      if (ok && r.size() >= min && r.size() <= max) return r;
-      if (ok) err("need " + min + ".." + max + " choices");
+      boolean order = kind.equals("order");
+      if (ok && r.size() >= min && r.size() <= max && (!order || Set.copyOf(r).size() == max))
+        return r;
+      if (ok) err(order ? "need each one once" : "need " + min + ".." + max + " choices");
     }
   }
 
@@ -879,11 +940,44 @@ public class ClaudeController extends PlayerControllerAi {
 
   @Override
   public List<SpellAbility> orderSimultaneousSa(List<SpellAbility> l) {
+    if (seat.person) return askOrder(l);
     List<SpellAbility> r = new ArrayList<>(super.orderSimultaneousSa(l));
     if (flip && r.size() > 1) {
       Collections.reverse(r);
       flip = false;
     }
+    return r;
+  }
+
+  /** The list with the triggers in the order the person wants them put on the stack. */
+  private List<SpellAbility> askOrder(List<SpellAbility> l) {
+    List<SpellAbility> t = l.stream().filter(SpellAbility::isTrigger).toList();
+    List<String> n = t.stream().map(this::desc).toList();
+    // If they all read the same, no order would differ from another.
+    if (Set.copyOf(n).size() < 2) return new ArrayList<>(l);
+    IntFunction<SeatView.Choice> what =
+        i ->
+            new SeatView.Choice(
+                "#" + i,
+                "trigger",
+                n.get(i),
+                SeatView.shown(t.get(i).getHostCard(), player, true),
+                0,
+                "",
+                t.get(i).toString(),
+                "",
+                0);
+    triggering = t.stream().map(SpellAbility::getHostCard).toList();
+    Iterator<Integer> order;
+    try {
+      order =
+          ask("order", "ORDER your triggers: the first resolves last", n, n.size(), n.size(), what)
+              .iterator();
+    } finally {
+      triggering = List.of();
+    }
+    List<SpellAbility> r = new ArrayList<>();
+    for (SpellAbility sa : l) r.add(sa.isTrigger() ? t.get(order.next()) : sa);
     return r;
   }
 
@@ -916,17 +1010,29 @@ public class ClaudeController extends PlayerControllerAi {
         }
     optSeen = false;
     optHosts.clear();
+    // What a person's lines have in optional costs, for the view.
+    Map<SpellAbility, String> extras = new IdentityHashMap<>();
     CardCollection av = ComputerUtilAbility.getAvailableCards(g, player);
     for (SpellAbility sa :
         ComputerUtilAbility.getOriginalAndAltCostAbilities(
             ComputerUtilAbility.getSpellAbilities(av, player), player)) {
       if (sa.isLandAbility() || sa.isManaAbility()) continue;
       sa.setActivatingPlayer(player);
-      try {
-        if (sa.canPlay() && targetsExist(sa) && ComputerUtilCost.canPayCost(sa, player, false))
-          real.add(sa);
-      } catch (RuntimeException e) {
-        note("(skipped " + sa.getHostCard() + ": " + e + ")");
+      // A person picks the optional costs, so each set of them that can be paid is a line.
+      List<OptionalCostValue> costs =
+          seat.person ? GameActionUtil.getOptionalCostValues(sa) : List.of();
+      for (List<OptionalCostValue> set : sets(costs)) {
+        try {
+          SpellAbility w = with(sa, set);
+          if (w.canPlay() && targetsExist(w) && ComputerUtilCost.canPayCost(w, player, false)) {
+            real.add(w);
+            // Not for others: an identity hash that is taken for them changes their games.
+            if (seat.person)
+              extras.put(w, set.stream().map(String::valueOf).collect(Collectors.joining(", ")));
+          }
+        } catch (RuntimeException e) {
+          note("(skipped " + sa.getHostCard() + ": " + e + ")");
+        }
       }
     }
     if (optSeen) {
@@ -1029,7 +1135,7 @@ public class ClaudeController extends PlayerControllerAi {
           b.append(" #").append(i).append(" ").append(n.get(i)).append(";");
         out.println(b);
       }
-      show(() -> priority(real, mana, manaCol, n));
+      show(() -> priority(real, mana, manaCol, n, extras));
       if (FUZZ) {
         int t = real.size();
         if (RND.nextInt(4) == 0 || t == 0) {
@@ -1108,7 +1214,11 @@ public class ClaudeController extends PlayerControllerAi {
 
   /** The question of what to do now: n holds the label of each ability, then of each mana tap. */
   private SeatView.Question priority(
-      List<SpellAbility> real, List<SpellAbility> mana, List<String> manaCol, List<String> n) {
+      List<SpellAbility> real,
+      List<SpellAbility> mana,
+      List<String> manaCol,
+      List<String> n,
+      Map<SpellAbility, String> extras) {
     List<SeatView.Choice> l = new ArrayList<>();
     for (int i = 0; i < real.size(); i++) {
       SpellAbility sa = real.get(i);
@@ -1123,7 +1233,9 @@ public class ClaudeController extends PlayerControllerAi {
               sa.isLandAbility() || sa.getPayCosts() == null
                   ? ""
                   : sa.getPayCosts().toSimpleString(),
-              kind.equals("activate") ? sa.toString() : "",
+              kind.equals("activate")
+                  ? sa.toString()
+                  : seat.person ? extras.getOrDefault(sa, "") : "",
               "",
               0));
     }
@@ -1158,13 +1270,43 @@ public class ClaudeController extends PlayerControllerAi {
 
   @Override
   public List<OptionalCostValue> chooseOptionalCosts(SpellAbility sa, List<OptionalCostValue> l) {
-    if (skipOpt) return new ArrayList<>();
+    // A person is asked instead.
+    if (skipOpt || seat.person) return new ArrayList<>();
     List<OptionalCostValue> r = super.chooseOptionalCosts(sa, l);
     if (!r.isEmpty()) {
       optSeen = true;
       optHosts.add(sa.getHostCard().getId());
     }
     return r;
+  }
+
+  /**
+   * The sets of these: none, each alone, then larger ones. Of more than four only none, each alone
+   * and all.
+   */
+  private static <T> List<List<T>> sets(List<T> l) {
+    List<List<T>> r = new ArrayList<>();
+    if (l.size() > 4) {
+      r.add(List.of());
+      for (T t : l) r.add(List.of(t));
+      r.add(l);
+      return r;
+    }
+    for (int bits = 0; bits < 1 << l.size(); bits++) {
+      int set = bits;
+      r.add(
+          IntStream.range(0, l.size()).filter(i -> (set >> i & 1) != 0).mapToObj(l::get).toList());
+    }
+    // A stable sort, so sets of one size stay in Forge's order.
+    r.sort(Comparator.comparingInt(List::size));
+    return r;
+  }
+
+  /** The spell with these optional costs added. */
+  private SpellAbility with(SpellAbility sa, List<OptionalCostValue> costs) {
+    SpellAbility w = GameActionUtil.addOptionalCosts(sa, costs);
+    w.setActivatingPlayer(player);
+    return w;
   }
 
   public Card chooseCounterCard(CardCollection l) {
@@ -1476,9 +1618,10 @@ public class ClaudeController extends PlayerControllerAi {
 
   @Override
   public boolean playSaFromPlayEffect(SpellAbility sa) {
-    List<OptionalCostValue> o = forge.game.GameActionUtil.getOptionalCostValues(sa);
-    if (!o.isEmpty()) {
-      SpellAbility w = forge.game.GameActionUtil.addOptionalCosts(sa, o);
+    List<OptionalCostValue> o = GameActionUtil.getOptionalCostValues(sa);
+    if (!o.isEmpty() && seat.person) sa = askOptionalCosts(sa, o);
+    else if (!o.isEmpty()) {
+      SpellAbility w = GameActionUtil.addOptionalCosts(sa, o);
       w.setActivatingPlayer(player);
       String title = "Pay optional cost " + o + " for " + sa.getHostCard() + "?";
       if (ComputerUtilCost.canPayCost(w, player, true) && about(w, () -> yesNo(title))) sa = w;
@@ -1490,6 +1633,27 @@ public class ClaudeController extends PlayerControllerAi {
     } finally {
       paying = false;
     }
+  }
+
+  /** The spell with the optional costs a person picks for it. Nothing is asked if none can be. */
+  private SpellAbility askOptionalCosts(SpellAbility sa, List<OptionalCostValue> costs) {
+    List<SpellAbility> spells = new ArrayList<>(List.of(sa));
+    List<String> names = new ArrayList<>(List.of("none"));
+    for (List<OptionalCostValue> set : sets(costs)) {
+      if (set.isEmpty()) continue;
+      try {
+        SpellAbility w = with(sa, set);
+        if (ComputerUtilCost.canPayCost(w, player, true)) {
+          spells.add(w);
+          names.add(set.stream().map(String::valueOf).collect(Collectors.joining(", ")));
+        }
+      } catch (RuntimeException e) {
+        note("(skipped " + sa.getHostCard() + ": " + e + ")");
+      }
+    }
+    if (spells.size() == 1) return sa;
+    String title = "Pay optional costs for " + sa.getHostCard() + "?";
+    return spells.get(about(sa, () -> ask(title, names, 1, 1)).get(0));
   }
 
   // ---- mulligan and combat
