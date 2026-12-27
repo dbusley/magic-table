@@ -24,6 +24,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -107,6 +108,52 @@ class TableTest {
         limit);
   }
 
+  /**
+   * Whether a table did not start because another process took its port, between being found free
+   * and being bound. Tests run side by side, so that can happen.
+   */
+  static boolean portTaken(String said) {
+    return said.contains("java.net.BindException: Address already in use");
+  }
+
+  /** table.play(), and again on another port if that one was taken. */
+  static ObjectNode play(Table table, Path folder) throws IOException, InterruptedException {
+    for (int again = 3; ; again--) {
+      List<Path> before = games(folder);
+      try {
+        return table.play();
+      } catch (IOException e) {
+        if (again == 0 || !portTaken(e.getMessage())) {
+          throw e;
+        }
+        deleteNewGames(folder, before);
+      }
+    }
+  }
+
+  static List<Path> games(Path folder) throws IOException {
+    Path games = folder.resolve("games");
+    if (!Files.isDirectory(games)) {
+      return List.of();
+    }
+    try (Stream<Path> all = Files.list(games)) {
+      return all.toList();
+    }
+  }
+
+  /** So that nothing of a try that did not start is left to be compared or counted. */
+  static void deleteNewGames(Path folder, List<Path> before) throws IOException {
+    for (Path game : games(folder)) {
+      if (!before.contains(game)) {
+        try (Stream<Path> all = Files.walk(game)) {
+          for (Path file : all.sorted(Comparator.reverseOrder()).toList()) {
+            Files.delete(file);
+          }
+        }
+      }
+    }
+  }
+
   /** For what another process or thread has to do first. */
   static void until(String what, BooleanSupplier done) throws InterruptedException {
     long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
@@ -180,7 +227,7 @@ class TableTest {
     Path other = standIn(temp.resolve("other"));
     Table second = table(other, LONG);
     ExecutorService pool = Executors.newSingleThreadExecutor();
-    Future<ObjectNode> beside = pool.submit(second::play);
+    Future<ObjectNode> beside = pool.submit(() -> play(second, other));
     Process app = ViewerAppTest.playing(folder, Map.of());
     try (BufferedReader out = ViewerAppTest.lines(app)) {
       StringBuilder said = new StringBuilder();
@@ -250,7 +297,7 @@ class TableTest {
     TimeZone.setDefault(TimeZone.getTimeZone(ZoneOffset.ofHours(ahead == 0 ? 1 : ahead)));
     try {
       LocalDateTime before = LocalDateTime.now().withNano(0);
-      table(folder, LONG).play();
+      play(table(folder, LONG), folder);
       LocalDateTime made =
           LocalDateTime.parse(
               game(folder).getFileName().toString().substring(0, 15),
@@ -377,7 +424,7 @@ class TableTest {
     Path folder = standIn(temp.resolve("stop"));
     tell(folder, "wait", "2");
     Table table = table(folder, LONG);
-    Future<ObjectNode> playing = pool.submit(table::play);
+    Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
     untilFile(folder, "waiting");
     table.stop();
     assertEnded(done(playing), folder, "void", "stopped");
@@ -389,7 +436,7 @@ class TableTest {
     Path both = standIn(temp.resolve("both"));
     tell(both, "wait", "2");
     Table other = table(both, LONG);
-    Future<ObjectNode> second = pool.submit(other::play);
+    Future<ObjectNode> second = pool.submit(() -> play(other, both));
     untilFile(both, "waiting");
     ProcessHandle process = ProcessHandle.of(pid(both)).orElseThrow();
     process.destroy();
@@ -405,7 +452,7 @@ class TableTest {
     // The third picture is there for the last one taken, after the stop.
     tell(folder, "pictures", picture(1) + "\nHANG\n" + picture(3) + "\n");
     Table table = table(folder, LONG);
-    Future<ObjectNode> playing = pool.submit(table::play);
+    Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
     untilFile(folder, "hanging");
     long from = System.nanoTime();
     table.stop();
@@ -421,7 +468,7 @@ class TableTest {
     Path folder = standIn(temp.resolve("frozen"));
     tell(folder, "freeze", "");
     Table table = table(folder, LONG);
-    Future<ObjectNode> playing = pool.submit(table::play);
+    Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
     untilFile(folder, "frozen");
     Thread.sleep(500); // The next picture is asked for 0.2 seconds after the first.
     long from = System.nanoTime();
@@ -437,7 +484,7 @@ class TableTest {
     Path folder = standIn(temp.resolve("mute"));
     tell(folder, "pictures", picture(1) + "\nHANG\n");
     Table table = table(folder, LONG);
-    Future<ObjectNode> playing = pool.submit(table::play);
+    Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
     untilFile(folder, "hanging");
     long from = System.nanoTime();
     table.stop();
@@ -452,7 +499,7 @@ class TableTest {
     tell(folder, "pictures", picture(1) + "\nHANG\n" + picture(3) + "\n");
     Table table = table(folder, LONG);
     try {
-      Future<ObjectNode> playing = pool.submit(table::play);
+      Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
       assertEnded(done(playing), folder, "Ada", "Ada life 20 | Ben life -2");
     } finally {
       table.stop();
@@ -473,7 +520,7 @@ class TableTest {
     tell(folder, "first", "");
     tell(folder, "result", "GAME OVER. Winner: Ben on turn 4 | Ada life 0 | Ben life 3 |\n");
     Table table = table(folder, LONG);
-    Future<ObjectNode> playing = pool.submit(table::play);
+    Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
     untilFile(folder, "waiting");
     table.stop();
     ObjectNode summary = done(playing);
@@ -490,7 +537,7 @@ class TableTest {
   private Void timeLimit() throws Exception {
     Path folder = standIn(temp.resolve("late"));
     tell(folder, "forever", "");
-    ObjectNode summary = table(folder, Duration.ofMillis(600)).play();
+    ObjectNode summary = play(table(folder, Duration.ofMillis(600)), folder);
     assertEnded(summary, folder, "void", "time limit of 0 minutes");
     assertTrue(replayOf(game(folder)).get("frames").size() >= 1);
     // The time is counted from "ready".
@@ -498,14 +545,14 @@ class TableTest {
     tell(slow, "slow", "1500");
     tell(slow, "pictures", picture(1) + "\n");
     assertEnded(
-        table(slow, Duration.ofMillis(1200)).play(), slow, "Ada", "Ada life 20 | Ben life -2");
+        play(table(slow, Duration.ofMillis(1200)), slow), slow, "Ada", "Ada life 20 | Ben life -2");
     return null;
   }
 
   private Void noResult() throws Exception {
     Path folder = standIn(temp.resolve("gone"));
     tell(folder, "noresult", "");
-    ObjectNode summary = table(folder, LONG).play();
+    ObjectNode summary = play(table(folder, LONG), folder);
     assertEnded(summary, folder, "void", "the table stopped");
     assertEquals(0, summary.get("turns").asInt());
     return null;
@@ -517,7 +564,7 @@ class TableTest {
     tell(folder, "result", crash);
     Table table = table(folder, LONG);
     // The first line has the seed, which is never shown.
-    assertEnded(table.play(), folder, "void", crash.substring(7, 207));
+    assertEnded(play(table, folder), folder, "void", crash.substring(7, 207));
     assertEquals("", table.shown("live", 0, 0).get("over").asString());
     // A draw, in a result that is found half written.
     Path draw = standIn(temp.resolve("draw"));
@@ -532,7 +579,7 @@ class TableTest {
             new Table.Player("Ada", "ai", "my_deck"),
             new Table.Player("Ben", "ai", "control"),
             LONG);
-    ObjectNode summary = other.play();
+    ObjectNode summary = play(other, draw);
     assertEnded(summary, draw, "draw", "Ada life 1");
     assertEquals(
         List.of("label", "game", "winner", "turns", "detail", "folder", "seats"),
@@ -571,7 +618,7 @@ class TableTest {
     Path late = standIn(temp.resolve("noreplay"));
     tell(late, "wait", "2");
     Table table = table(late, LONG);
-    Future<ObjectNode> playing = pool.submit(table::play);
+    Future<ObjectNode> playing = pool.submit(() -> play(table, late));
     untilFile(late, "waiting");
     Files.createDirectories(game(late).resolve("replay.json.gz"));
     tell(late, "go", "");

@@ -139,17 +139,25 @@ class RandomGamesTest {
                 Duel.class.getName())
             .redirectOutput(dir.resolve("out.log").toFile())
             .redirectError(dir.resolve("err.log").toFile());
-    Process p = command.start();
-    running.add(p);
-    try {
-      try (var in = p.getOutputStream()) {
-        in.write((seat1 + "\n" + seat2 + "\nadmin\n").getBytes(StandardCharsets.UTF_8));
+    // Again if the port was taken. Port 0 is picked by the system, so that is not expected.
+    for (int again = 3; ; again--) {
+      Process p = command.start();
+      running.add(p);
+      try {
+        try (var in = p.getOutputStream()) {
+          in.write((seat1 + "\n" + seat2 + "\nadmin\n").getBytes(StandardCharsets.UTF_8));
+        }
+        // Before Gradle gives up on the tests, which would not say which game it was.
+        if (!p.waitFor(40, TimeUnit.SECONDS)) fail("the game did not end: " + where);
+      } finally {
+        p.destroyForcibly();
+        running.remove(p);
       }
-      // Before Gradle gives up on the tests, which would not say which game it was.
-      if (!p.waitFor(40, TimeUnit.SECONDS)) fail("the game did not end: " + where);
-    } finally {
-      p.destroyForcibly();
-      running.remove(p);
+      Path said = dir.resolve("err.log");
+      if (again == 0
+          || Files.exists(dir.resolve("result.txt"))
+          || !new String(Files.readAllBytes(said), StandardCharsets.UTF_8)
+              .contains("java.net.BindException: Address already in use")) return;
     }
   }
 

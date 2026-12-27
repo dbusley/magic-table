@@ -428,6 +428,24 @@ class SameAsPythonTest {
       sys.argv = ['play.py', *decks, '--ada', 'ai', '--ben', 'ai']
       if view != 'view':
           sys.argv.append('--no-view')
+      # Another process may take a port between play.py finding it free and the table binding it.
+      import os, shutil
+      one_game = play.one_game
+      def again_if_taken(*args, **kwargs):
+          games = folder + '/games'
+          made = lambda: set(os.listdir(games)) if os.path.isdir(games) else set()
+          for again in (True, True, True, False):
+              before = made()
+              try:
+                  return one_game(*args, **kwargs)
+              except SystemExit as e:
+                  said = str(e.code)
+                  if not (again and said.startswith('The table did not start:')
+                          and 'java.net.BindException: Address already in use' in said):
+                      raise
+                  for game in made() - before:
+                      shutil.rmtree(games + '/' + game)
+      play.one_game = again_if_taken
       sys.stdout = io.StringIO()
       play.main()
       print('done', file=out, flush=True)
@@ -595,7 +613,7 @@ class SameAsPythonTest {
     }
     Future<Path> theirs = pool.submit(() -> pythonsGame(python));
     long from = System.nanoTime();
-    TableTest.table(java, TableTest.LONG).play();
+    TableTest.play(TableTest.table(java, TableTest.LONG), java);
     double seconds = (System.nanoTime() - from) / 1e9;
     for (JsonNode frame : TableTest.replayOf(TableTest.game(java)).get("frames")) {
       assertTrue(frame.get("at").asDouble() <= seconds, "`at` is in seconds: " + frame.get("at"));
@@ -708,7 +726,7 @@ class SameAsPythonTest {
         var app = ViewerApp.start(java, table, first, first + 2)) {
       int theirs = Integer.parseInt(out.readLine());
       int ours = ((WebServerApplicationContext) app).getWebServer().getPort();
-      Future<?> playing = pool.submit(table::play);
+      Future<?> playing = pool.submit(() -> TableTest.play(table, java));
       TableTest.untilFile(python, "waiting");
       TableTest.untilFile(java, "waiting");
       for (int port : new int[] {theirs, ours}) {
