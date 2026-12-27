@@ -67,7 +67,9 @@ We would change our minds if starting Python from the app proves unreliable on p
 
 `INTENT.md`, principle 6, becomes:
 
-> 6. **Few parts.** Java 21, one Spring Boot app, one process per game, one web page, and Python for everything about models. No database, accounts or cloud. Every other library needs an approved spec, and Python uses the standard library only. Playing without a model needs neither Python nor Gradle. A model in a seat needs Python.
+> 6. **Few parts.** Java 21, one Spring Boot app, one process per game, one web page, and Python for everything about models. No database server, accounts or cloud. Every other library needs an approved spec, and Python uses the standard library only. Playing without a model needs neither Python nor Gradle. A model in a seat needs Python.
+
+"No database" became "No database server": a local SQLite index that can be rebuilt from the files is allowed (backlog item 40).
 
 `AGENT_PROTOCOL.md`, rule 6: "Playing must work with Java 21 alone" becomes "Playing without a model must work with Java 21 alone".
 
