@@ -26,7 +26,7 @@ No Claude usage. Everything stays on this computer, unless --url points somewher
 
 from __future__ import annotations
 
-import argparse, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import argparse, json, os, re, secrets, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 import bench, runtime, viewer
 
 H = os.path.dirname(os.path.abspath(__file__))
@@ -1053,6 +1053,18 @@ def _git():
         return '', False
 
 
+def _counter():
+    """tools/blunders.py, or why it cannot be loaded. It is loaded before the first game, so that a
+    change to the files during a long run cannot change the counts."""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
+        import blunders
+
+        return blunders
+    except (Exception, SystemExit) as e:
+        return e
+
+
 def minutes(a) -> int:
     """The time limit of a game in minutes, 0 for none. `a` has minutes (None for the default), votes, ada and ben."""
     if a.minutes is not None:
@@ -1261,6 +1273,8 @@ def main():
     totals = {n: dict.fromkeys(counted, 0) for n, _, _ in sets}
     played = {n: [] for n, _, _ in sets}
     commit, dirty = _git() if a.save else ('', False)
+    counter = _counter() if a.save else None
+    ended = {n: [] for n, _, _ in sets}  # the folders of the games with a winner or a draw
     short = lambda d: os.path.basename(d).rsplit('.', 1)[0]
 
     def report():
@@ -1311,9 +1325,45 @@ def main():
                 )
             )
         pilots = [f'local:{models[x].name}' if x in models else x for x in (a.ada, a.ben)]
-        rec = bench.record(a, pilots, commit, dirty, finished, arms)
-        rec['deals'] = a.deals
-        print('Saved: ' + bench.save(rec, os.path.join(H, 'benchmarks')))
+        ctrl_c = signal.getsignal(signal.SIGINT)
+
+        def once(*_):
+            signal.signal(signal.SIGINT, signal.SIG_IGN)  # nor may a second one cost the record
+            raise KeyboardInterrupt
+
+        try:
+            # counting never costs a result, however it fails
+            failed = ''
+            try:
+                try:
+                    if ctrl_c not in (None, signal.SIG_IGN):
+                        signal.signal(signal.SIGINT, once)
+                    if isinstance(counter, BaseException):
+                        raise counter
+                    counts = [
+                        counter.arm(
+                            [os.path.join(H, 'games', f) for f in ended[n]], seat, not plain
+                        )
+                        for n, plain, _ in sets
+                    ]
+                    counts = json.loads(json.dumps(counts))  # what cannot be written fails here
+                finally:
+                    # only the file is left to write, and a press just before this is still caught
+                    signal.signal(signal.SIGINT, signal.SIG_IGN)
+            except BaseException as e:
+                counts, failed = [None] * len(sets), f' ({type(e).__name__})'
+            for arm, count in zip(arms, counts):
+                arm['blunders'] = count
+            rec = bench.record(a, pilots, commit, dirty, finished, arms)
+            rec['deals'] = a.deals
+            path = bench.save(rec, os.path.join(H, 'benchmarks'))
+        finally:
+            if ctrl_c is not None:
+                signal.signal(signal.SIGINT, ctrl_c)
+        if failed or any(c is None and ended[n] for c, (n, _, _) in zip(counts, sets)):
+            print(f'Blunders could not be counted{failed}, so the record has null for them.')
+        print('Saved: ' + path)
+        print('\n'.join(bench._listed(rec)))
 
     try:
         for k in range(1, a.games + 1):
@@ -1324,6 +1374,8 @@ def main():
                 r = one_game(a, k, models, show, n, seed)
                 wins[n][r['winner']] = wins[n].get(r['winner'], 0) + 1
                 played[n].append(dict(seed=seed, winner=r['winner']))
+                if r['winner'] != 'void':
+                    ended[n].append(r.get('folder', ''))
                 for x in counted:
                     totals[n][x] += r['seats'].get(seat, {}).get(x, 0)
                 print(

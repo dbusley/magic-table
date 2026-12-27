@@ -40,6 +40,7 @@ flowchart LR
 | `src/main/java/com/dnabusleyllc/magictable/ClaudeController.java` | A Forge player whose decisions come from its seat's channel. Anything it does not handle falls back to Forge's AI. |
 | `src/forge-changes.patch` | Every change to Forge, including the controller, against one pinned commit. |
 | `tools/build_runtime.py` | Rebuilds `runtime.zip` from Forge's source. |
+| `tools/blunders.py` | Counts three blunders in ended games: damage at the model's own side, turns ended with a castable creature, and Fanatical Firebrand sacrificed for nothing. Replays each transcript through `Seat` and reads the decisions file for the moves the model was not asked or could not answer. `play.py --save` uses it on the games of each arm, and on the command line it counts saved games. Asks no model and writes no file (spec 025). |
 | `tools/prompts.py` | Replays the transcripts in `tests/prompts/` through `Seat` and compares every menu and prompt with a committed file (spec 008). |
 | `tools/formats.py` | Asks a local model some of those saved decisions in several formats and counts blunders. Plays no game (spec 012). The three wordings it tested are now in `play.py` (spec 013), so every format sends the game's own prompt and a run compares nothing until a later spec adds a wording. |
 | `tools/several.py` | Asks a local model the saved decisions of `tests/prompts/several.json` with another reply example, another attack question or both, and counts how many attackers and cards it picks. Uses `Case` and `run` of `tools/formats.py`. Plays no game and changes no prompt of a game (spec 028). |
@@ -117,6 +118,8 @@ A game that is stopped or stuck may lack the files Java writes: `result.txt`, `g
 `play.py --save` writes one JSON file to `benchmarks/` when a run ends, also after Ctrl+C or a lost model server (`finished` is then false). These files are committed. A file holds, for each arm, the wins, the win rate of the local model's seat with its interval, and that seat's counts. It also holds the commit, deck names and pilots, and no paths or server addresses. `python3 bench.py` lists them. Spec 001 has the format.
 
 A saved run also has `deals`, the number of its list of seeds, and each arm has `games`: the `seed` and `winner` of every game in the order played, void ones included. Round k of a list has the seed `bench.seed(deals, k)`. `play.py` passes it to the table as `-Dseed`. `python3 bench.py FILE` and `python3 bench.py FILE FILE` match two arms by seed. Older files have no seeds and can only be listed. See spec 029.
+
+Each arm of a saved run also has `blunders`: how many ended games were counted and skipped, and `[blunders, chances]` for `own_side`, `ended` and `wasted`, or null for a count that cannot be made in that arm. The whole field is null if no game could be counted. `play.py` loads `tools/blunders.py` before the first game, so the code that played also counts, and no failure in it stops the record from being saved. `bench.py` lists it on a second line. Nothing else reads it. See spec 025.
 
 ## Trust boundaries
 

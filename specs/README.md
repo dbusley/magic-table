@@ -105,6 +105,18 @@ No game was void or drawn, and no move had to be made for the model. About 5% of
 
 **Neither is a clear gain.** Plain won 5 games more, which can be chance. With help it won 1 game fewer. Little was expected there, because help already takes the model's own side off the menu for damage. No game was void or drawn. In the plain games 4 moves had to be made for the model, and none with help.
 
+**Blunders, spec 025.** The same matchup, 100 rounds with 1 vote, the games of the evening of 2026-12-24. Each is how many times out of how many chances. No model was asked and no game was played.
+
+| Blunder | Plain | With help |
+| --- | --- | --- |
+| Damage at its own side | 179 of 309 (58%) | 0 of 0 |
+| Turn ended with a castable creature | 94 of 597 (16%) | 44 of 663 (7%) |
+| Fanatical Firebrand sacrificed for nothing | not counted | 32 of 35 (91%) |
+
+    python3 tools/blunders.py 20261224-211958-1-58561 20261225-014852-100-54275
+
+The table is what `play.py` of the time gives, from before spec 023: all 200 games, none skipped. With today's `play.py` the plain cells are the same, but 4 games with help are skipped, so that arm has 44 of 640 and 29 of 32 in 96 games. In each of the 4 games, help now answers an opening hand differently (spec 023). These counts describe. They do not say whether the play was good.
+
 **One attacker or several, spec 028.** Gemma 3 4B, 83 saved decisions, 5 samples, 2,100 answers, one run at commit a9aea29 on 2026-12-26 UTC. No game was played. The numbers are cases, and a case counts when more than half of its answers do.
 
 | | | today | `reply` | `attack` | `both` | Mark |
@@ -234,7 +246,7 @@ Not specs yet. In the order that seems most useful.
 15. **Four-player Commander.** Needs more than one opponent in the prompt, the help, the controller and the viewer. After item 14.
 16. **Move the Python side to Java and Spring Boot.** Planned in `docs/java-move.md`, with the decision in `docs/adr/0005-move-the-python-side-to-java.md`. The first step is spec 008. Item 3 is step B of that plan. Step C, finished games in the Java app, is spec 024. The first part of step D, one game started from the command line, is spec 031. Items 1, 8 and 12 are in step O, before the pilots move.
 17. **Name the pick.** Superseded. The model was to answer with the move as well as its number. Spec 009 tried it on saved prompts, and it made things worse: damage at its own side went from 45 of 85 answers to 73 of 85. Spelling out the targets instead brought it down to 21 of 85, and to 15 of 84 with the opponent listed first. Specs 012 and 013 follow that up.
-18. **Blunder counts in each benchmark.** Drafted as spec 025. Damage at its own side, turns ended with a castable creature, and Fanatical Firebrand sacrificed for nothing. Picks that don't match the reason are left out, because no rule can judge that.
+18. **Blunder counts in each benchmark.** Done in spec 025. Damage at its own side, turns ended with a castable creature, and Fanatical Firebrand sacrificed for nothing. Picks that don't match the reason are left out, because no rule can judge that.
 19. **Deck suggestions.** After a batch of games, report how often each card is drawn, cast and stuck in hand, and the win rate when it is drawn. Suggest swaps and test them against the same decks. List cards the pilot never plays separately, because that is about the pilot and not the card.
 20. **Play friends over a private network.** Only friends the owner invites, never open to anyone online. No accounts and no hosted server. The game runs on the owner's computer, and friends connect over a private network such as Tailscale. A setting lets the server answer other computers, and it is off by default. An invitation is a link that is good for one seat in one game. A friend sees only their own side: the other hand and the link of the other seat never reach their browser. It comes after the browser seat, item 8 and step O of `docs/java-move.md`, which must work for either seat from the start, not only for Ada. Then, in this order: invite a friend; reconnecting, a time limit and conceding; a friend's own deck. It changes the rule that servers listen on 127.0.0.1 only, so it needs a new ADR.
 21. **Deck builder in the browser.** First version: paste a deck in Arena's format, check it against the format's rules with Forge's card data, edit it, save it, start a game with it, and copy it back out in Arena's format. Later: card search, and a link to item 19 so its suggested swaps can be applied and tested. Step Q of `docs/java-move.md`, after starting a game from the browser.

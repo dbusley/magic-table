@@ -53,14 +53,23 @@ class Case:
     _own: set  # commands that hit the model's own side
 
 
+def own_side(seat, p: dict, m: list) -> set | None:
+    """The commands that aim damage at the model's own side. None unless this is damage to one target with both sides on the menu."""
+    own = {cmd for label, cmd in m if '[mine' in label or label.strip() == seat.name}
+    return own if seat._harm(p) and 0 < len(own) < len(m) else None
+
+
+def castable(seat, m: list) -> bool:
+    """Whether the menu offers a creature to cast."""
+    spells = [x[1] for x in (re.match(r'cast (.+?) \{', label) for label, _ in m) if x]
+    return any('Creature' in (seat.card(n).split(' | ') + ['', ''])[2] for n in spells)
+
+
 def _case(name, seat, p, m):
     """Build a case from a seat that is at this decision, with an empty plan."""
-    own = {cmd for label, cmd in m if '[mine' in label or label.strip() == seat.name}
-    damage = seat._harm(p) and 0 < len(own) < len(m)
-    spells = [x[1] for x in (re.match(r'cast (.+?) \{', label) for label, _ in m) if x]
-    creature = any(cmd == 'turn' for _, cmd in m) and any(
-        'Creature' in (seat.card(n).split(' | ') + ['', ''])[2] for n in spells
-    )
+    own = own_side(seat, p, m)
+    damage = own is not None
+    creature = any(cmd == 'turn' for _, cmd in m) and castable(seat, m)
     # the game sends all three wordings, so for now no format differs from today
     today = seat.prompt(p, m)
     asked = [f for f in FORMATS if damage or f not in ('targets', 'question')]
@@ -77,7 +86,7 @@ def _case(name, seat, p, m):
             for n in seat.names_in_play()
             if n in seat.shown and n not in seat.deck and seat.card(n)
         },
-        _own=own,
+        _own=own or set(),
     )
 
 
