@@ -223,6 +223,10 @@ The page sends none of rows 5 to 7.
 
 When a set ended with an `error`, the menu opens with it, and opens again about 1.5 seconds after every Cancel, until a new set starts. The page keeps "already seen" on an object that the next poll replaces. It is the same with `app.py`. It was reproduced on 2026-12-27 with the page's own function in Node. This is why Start checks the card data itself: a message in the answer to Start does not have this problem. The fix is in `viewer.html`, so it becomes a backlog item.
 
+### Settled by the owner
+
+On 2026-12-27 the owner decided three things: without decks the app opens the menu, a game between two of Forge's AIs may take 30 minutes whatever the votes, and the page's line about local models stays until models can play in the app.
+
 ### Until step L
 
 A change to the menu's requests in `app.py` or `viewer.py` is also made here. AC-1 and AC-2 fail until it is.
@@ -320,6 +324,4 @@ The tests use the stand-in for Forge of spec 031. `app.py` runs in them with `Mo
 
 ## 7. Open questions
 
-1. **What should `./gradlew -q :app:run` open when no decks are named?** Today it opens the newest finished game, and stops with a message if there is none. The New game button could also be added to that. Suggestion: open the menu, as `app.py` does. Finished games are one click away in the list. A game started with `--deck-a` and `--deck-b` stays as it is, without a menu.
-2. **How long may a game between two of Forge's AIs take?** `app.py` allows 30 minutes for each vote, so 150 minutes with the page's default of 5 votes, although nobody votes here. A game that hangs would hold up its set that long. Suggestion: always 30 minutes, as in spec 031.
-3. **May the menu say "No local model found. Start the server in LM Studio's Developer tab, or start Ollama."?** The page says so whenever it gets no models, and here starting a server does not help. Avoiding it means changing `viewer.html`, or offering models and then refusing them, which would put a model that cannot play into Ada's seat by default. Suggestion: accept it until models can play in the app, and explain it in the README.
+None
