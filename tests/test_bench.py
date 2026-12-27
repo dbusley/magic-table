@@ -520,6 +520,51 @@ class Run(unittest.TestCase):
                 self.assertEqual(counted(), (as_before, [field, field], []))
         self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
 
+    def test_blunders_ctrl_c_between_lines(self):
+        """Ctrl+C the first time each line of save() runs, once counting has begun."""
+        before = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, before)
+        self.addCleanup(sys.settrace, sys.gettrace())
+        field = dict(games=1, skipped=0, own_side=[0, 0], ended=[0, 0], wasted=None)
+        for counting in (dict(return_value=field), dict(side_effect=RuntimeError('x'))):
+            at, covered = 0, 0
+            while True:
+                at += 1
+                lines, pressed = [], []  # each line once, in the order first run
+
+                def line(frame, event, arg):
+                    # A loop comes back to its lines. A hook that raises on the jump back
+                    # goes past the try blocks, which a real Ctrl+C does not.
+                    if event == 'line' and frame.f_lineno not in lines:
+                        lines.append(frame.f_lineno)
+                        if len(lines) == at:
+                            handler = signal.getsignal(signal.SIGINT)
+                            pressed.append(handler is not signal.default_int_handler)
+                            signal.raise_signal(signal.SIGINT)
+                    return line
+
+                def calls(frame, event, arg):
+                    code = frame.f_code
+                    if code.co_name == 'save' and code.co_filename == play.__file__:
+                        return line
+
+                home = folder(self)
+                with mock.patch.object(blunders, 'arm', **counting):
+                    sys.settrace(calls)
+                    try:
+                        run(self, '--save', games=[dict(game(), folder='g')], home=home)
+                    except KeyboardInterrupt:
+                        pass
+                    finally:
+                        sys.settrace(None)
+                if not pressed:
+                    break
+                if pressed[0]:
+                    covered += 1
+                    saved = bench.load(os.path.join(home, 'benchmarks'))
+                    self.assertEqual(len(saved), 1, f'lost at line {lines[-1]} of play.py')
+            self.assertGreater(covered, 8, counting)
+
 
 class Compare(unittest.TestCase):
     def test_same_votes_in_both_arms(self):

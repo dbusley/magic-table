@@ -1335,18 +1335,23 @@ def main():
             # counting never costs a result, however it fails
             failed = ''
             try:
-                if ctrl_c not in (None, signal.SIG_IGN):
-                    signal.signal(signal.SIGINT, once)
-                if isinstance(counter, BaseException):
-                    raise counter
-                counts = [
-                    counter.arm([os.path.join(H, 'games', f) for f in ended[n]], seat, not plain)
-                    for n, plain, _ in sets
-                ]
-                counts = json.loads(json.dumps(counts))  # what cannot be written fails here
+                try:
+                    if ctrl_c not in (None, signal.SIG_IGN):
+                        signal.signal(signal.SIGINT, once)
+                    if isinstance(counter, BaseException):
+                        raise counter
+                    counts = [
+                        counter.arm(
+                            [os.path.join(H, 'games', f) for f in ended[n]], seat, not plain
+                        )
+                        for n, plain, _ in sets
+                    ]
+                    counts = json.loads(json.dumps(counts))  # what cannot be written fails here
+                finally:
+                    # only the file is left to write, and a press just before this is still caught
+                    signal.signal(signal.SIGINT, signal.SIG_IGN)
             except BaseException as e:
                 counts, failed = [None] * len(sets), f' ({type(e).__name__})'
-            signal.signal(signal.SIGINT, signal.SIG_IGN)  # only the file is left to write
             for arm, count in zip(arms, counts):
                 arm['blunders'] = count
             rec = bench.record(a, pilots, commit, dirty, finished, arms)

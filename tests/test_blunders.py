@@ -152,6 +152,9 @@ class Counts(Made):
         ]
         self.assertEqual(self.counted(steps)['ended'], [1, 3])
         self.assertEqual(self.counted([act(3, 'turn', CAST_BEAR, phase='MAIN2')])['ended'], [1, 1])
+        # the pick can come twice in one turn, and the turn is still one
+        twice = [act(3, 'turn', CAST_BEAR, phase='MAIN2') for _ in range(2)]
+        self.assertEqual(self.counted(twice)['ended'], [1, 1])
 
     def test_ended_with_help(self):
         steps = [
@@ -430,11 +433,10 @@ class Command(Made):
         code, out = run('a-2', '--games', top)
         self.assertEqual((code, len(out)), (0, 6))
         self.assertIn('blunders in 1 games:', out[1])
-        with mock.patch.object(blunders, 'H', os.path.dirname(top)):
-            os.rename(top, os.path.join(os.path.dirname(top), 'games'))
-            self.addCleanup(os.rename, os.path.join(os.path.dirname(top), 'games'), top)
-            with mock.patch.object(blunders, 'H', os.path.dirname(top)):
-                self.assertEqual(run('a-2'), (code, out))
+        repository = temp(self)
+        shutil.copytree(top, os.path.join(repository, 'games'))
+        with mock.patch.object(blunders, 'H', repository):
+            self.assertEqual(run('a-2'), (code, out))
 
     def test_broken_games(self):
         top = temp(self)
