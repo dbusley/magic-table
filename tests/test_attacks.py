@@ -957,22 +957,42 @@ class Attacks(unittest.TestCase):
     def test_on_disk(self):
         out = os.path.join(self.folder(), 'out.jsonl')
         lines = []
+        # one case of each label gets no usable reply, in every format and both modes
+        silent = {
+            '20261224-153445-5-56871 25': False,  # several
+            '20261224-173223-8-50767 12': True,  # hold
+            '20261224-234519-55-55493 28': True,  # take
+            '20261224-213701-8-49736 55': True,  # player
+        }
+        unusable = {p for c in self.cases if c.name in silent for p in c.prompts.values()}
 
         class Looks(Stand):
             def reply(self, prompt):
                 with open(out, encoding='utf-8') as f:
                     lines.append(len(f.readlines()))
-                return super().reply(prompt)
+                return '?' if prompt in unusable else super().reply(prompt)
 
         # a clock that moves a second each time it is read
         with mock.patch.object(time, 'time', side_effect=itertools.count().__next__):
             code, said = self.command(Looks(), '--samples', '1', '--out', out)
         self.assertEqual(code, 0, said)
         self.assertIn('\nSamples: 1\n', said)
-        # every answer is in the file before the next one is asked for
-        self.assertEqual(lines, list(range(456)))
         with open(out, encoding='utf-8') as f:
-            self.assertEqual({json.loads(line)['seconds'] for line in f}, {1})
+            rows = [json.loads(line) for line in f]
+        # a line for each decision, also for one without a usable answer
+        self.assertEqual(len(rows), 456)
+        none = [r for r in rows if r['case'] in silent]
+        self.assertEqual(len(none), 4 * 8)  # three formats plain and five with help
+        for r in none:
+            self.assertEqual(
+                (r['picks'], len(r['replies']), r['bad'], r['counts']),
+                (None, 3, 3, silent[r['case']]),
+                r['case'],
+            )
+        self.assertNotIn(None, [r['picks'] for r in rows if r['case'] not in silent])
+        # every answer is in the file before the next one is asked for
+        self.assertEqual(lines, [i for i, r in enumerate(rows) for _ in r['replies']])
+        self.assertEqual([r['seconds'] for r in rows], [len(r['replies']) for r in rows])
 
     def test_script(self):
         script = os.path.join(ROOT, 'tools', 'attacks.py')
