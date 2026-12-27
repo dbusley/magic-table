@@ -63,6 +63,7 @@ final class Table {
   private final Duration limit;
   private final CountDownLatch stopped = new CountDownLatch(1);
   private volatile Socket asking;
+  private volatile Process process;
 
   // What the page sees. Written by play(), under the lock that shown() takes.
   private final ArrayNode frames = Games.JSON.createArrayNode();
@@ -126,6 +127,14 @@ final class Table {
     }
   }
 
+  /** For an app that cannot wait for play() any longer. Guard cannot end a suspended process. */
+  void kill() throws InterruptedException {
+    Process game = process;
+    if (game != null) {
+      game.destroyForcibly().waitFor(1, TimeUnit.SECONDS);
+    }
+  }
+
   private boolean stopping() {
     return stopped.getCount() == 0;
   }
@@ -154,7 +163,7 @@ final class Table {
     byte[] secret = new byte[8];
     new SecureRandom().nextBytes(secret);
     String key = HexFormat.of().formatHex(secret);
-    Process process = Engine.start(runtime, out, port, line(ada) + line(ben) + key + "\n");
+    process = Engine.start(runtime, out, port, line(ada) + line(ben) + key + "\n");
     String reason = "";
     String result;
     try {
@@ -246,7 +255,8 @@ final class Table {
           return;
         }
       }
-      socket.connect(new InetSocketAddress(ViewerApp.here(), port), 5000);
+      // A stop closes the socket, which ends a connect that had begun before it.
+      socket.connect(new InetSocketAddress(ViewerApp.here(), port), stopping() ? 2000 : 5000);
       socket
           .getOutputStream()
           .write((key + "\nspectate\n\u0004\n").getBytes(StandardCharsets.UTF_8));

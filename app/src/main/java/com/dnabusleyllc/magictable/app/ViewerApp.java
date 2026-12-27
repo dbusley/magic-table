@@ -86,7 +86,9 @@ public final class ViewerApp {
                 () -> {
                   table.stop();
                   try {
-                    over.await(5, TimeUnit.SECONDS);
+                    if (!over.await(5, TimeUnit.SECONDS)) {
+                      table.kill();
+                    }
                   } catch (InterruptedException e) {
                     // The game's process ends all the same, when its stdin closes.
                   }

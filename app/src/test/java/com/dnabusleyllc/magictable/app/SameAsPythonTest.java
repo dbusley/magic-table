@@ -511,14 +511,14 @@ class SameAsPythonTest {
         "{\"error\": \"no players\", \"nlog\": 90}",
         "DROP",
         // Kept: more than 40 new lines, of which the last 40 are looked at.
-        picture(1, "MAIN1", "Ada", 20, "", 60, 50),
+        picture(1, "MAIN1", "Ada", 20, "", 61, 50),
         // Each of these differs in one thing: turn, phase, active, players and stack.
-        picture(2, "MAIN1", "Ada", 20, "", 60, 5, card("Île", "changed"), card("Zed", "z")),
-        picture(2, "DRAW", "Ada", 20, "", 60, 5),
-        picture(2, "DRAW", "Ben", 20, "", 60, 5),
-        picture(2, "DRAW", "Ben", 17, "", 60, 5),
-        picture(2, "DRAW", "Ben", 17, stack, 60, 5),
-        picture(2, "DRAW", "Ben", 17, stack, 61, 5));
+        picture(2, "MAIN1", "Ada", 20, "", 61, 5, card("Île", "changed"), card("Zed", "z")),
+        picture(2, "DRAW", "Ada", 20, "", 61, 5),
+        picture(2, "DRAW", "Ben", 20, "", 61, 5),
+        picture(2, "DRAW", "Ben", 17, "", 61, 5),
+        picture(2, "DRAW", "Ben", 17, stack, 61, 5),
+        picture(2, "DRAW", "Ben", 17, stack, 63, 5));
   }
 
   private static ObjectNode withoutTimes(JsonNode replay) {
@@ -592,7 +592,12 @@ class SameAsPythonTest {
       TableTest.tell(folder, name, text);
     }
     Future<Path> theirs = pool.submit(() -> pythonsGame(python));
+    long from = System.nanoTime();
     TableTest.table(java, TableTest.LONG).play();
+    double seconds = (System.nanoTime() - from) / 1e9;
+    for (JsonNode frame : TableTest.replayOf(TableTest.game(java)).get("frames")) {
+      assertTrue(frame.get("at").asDouble() <= seconds, "`at` is in seconds: " + frame.get("at"));
+    }
     return new Path[] {theirs.get(40, TimeUnit.SECONDS), TableTest.game(java)};
   }
 
@@ -604,6 +609,11 @@ class SameAsPythonTest {
     Path ours = games[1];
     JsonNode replay = TableTest.replayOf(ours);
     assertEquals(KEPT, replay.get("frames").size(), replay.toString());
+    // Thirteen questions, 0.2 seconds apart.
+    assertTrue(replay.get("frames").get(KEPT - 1).get("at").asDouble() >= 1.5, replay.toString());
+    // 56 lines are new, and the last 40 are looked at: 21 to 60, less the Phase and Mana ones.
+    JsonNode log = replay.get("frames").get(2).get("log");
+    assertTrue(log.get(0).asString().startsWith("Add to stack: 21 "), log.toString());
     assertEquals(
         text(withoutTimes(TableTest.replayOf(theirs))), text(withoutTimes(replay)), result);
     ObjectNode summary = (ObjectNode) TableTest.summary(ours);

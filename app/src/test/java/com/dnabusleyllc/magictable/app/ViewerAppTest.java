@@ -370,6 +370,8 @@ class ViewerAppTest {
   @Test
   void playsAGame() throws Exception {
     Path folder = TableTest.standIn(temp.resolve("folder"));
+    // An older game does not put a # after the address: the page follows the live one.
+    WebTest.replay(folder, "20200101-000000-1-1", "{\"frames\": [], \"feed\": []}");
     Process app = playing(folder, Map.of());
     try (BufferedReader out = lines(app)) {
       int port = port(out, new StringBuilder());
@@ -413,6 +415,49 @@ class ViewerAppTest {
       assertEquals(2, TableTest.replayOf(game).get("frames").size());
     } finally {
       app.destroyForcibly();
+    }
+  }
+
+  @Test
+  void frozenTableIsStillRecorded() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    TableTest.tell(folder, "freeze", "");
+    Process app = playing(folder, Map.of());
+    try {
+      TableTest.untilFile(folder, "frozen");
+      Thread.sleep(500);
+      app.toHandle().destroy();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+      assertTrue(!TableTest.alive(TableTest.pid(folder)), "the game outlived the app");
+      Path game = TableTest.game(folder);
+      assertTrue(Files.exists(game.resolve("summary.json")), "no summary");
+      assertEquals("stopped", TableTest.summary(game).get("detail").asString());
+      assertEquals(1, TableTest.replayOf(game).get("frames").size());
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  private static void run(String... command) throws Exception {
+    assertEquals(0, new ProcessBuilder(command).inheritIO().start().waitFor());
+  }
+
+  @Test
+  void suspendedGameIsKilled() throws Exception {
+    Path folder = temp.resolve("folder");
+    Process app = midGame(folder);
+    ProcessHandle game = ProcessHandle.of(TableTest.pid(folder)).orElseThrow();
+    try {
+      // Guard cannot run in a suspended process. A result that cannot be read holds play() up
+      // for longer than the app waits.
+      run("kill", "-STOP", "" + game.pid());
+      run("mkfifo", TableTest.game(folder).resolve("result.txt").toString());
+      app.toHandle().destroy();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS), "the app did not end");
+      assertTrue(!game.isAlive(), "the game outlived the app");
+    } finally {
+      app.destroyForcibly();
+      game.destroyForcibly();
     }
   }
 

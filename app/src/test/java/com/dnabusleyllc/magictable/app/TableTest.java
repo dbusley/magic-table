@@ -4,7 +4,6 @@ package com.dnabusleyllc.magictable.app;
 import static com.dnabusleyllc.magictable.app.WebTest.get;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -22,6 +21,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -183,7 +183,7 @@ class TableTest {
       untilFile(folder, "waiting");
       String[] lines = Files.readString(folder.resolve("decks/stdin")).split("\n");
       String key = lines[2];
-      assertTrue(key.matches("[0-9a-f]{16}"), key);
+      assertTrue(key.matches("[0-9a-f]{16}"), "not 8 bytes in hex");
       assertTrue(lines[0].startsWith("Ada AI "), lines[0]);
       // As the system shows it, and as the process sees it.
       Process ps =
@@ -191,39 +191,43 @@ class TableTest {
       String command = new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
       // The Java that runs the app, when JAVA is not set.
       String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-      assertTrue(command.startsWith(java + " "), command);
-      assertTrue(command.contains("Engine$Guard"), command);
-      List<String> seen = new ArrayList<>(List.of(command));
+      assertTrue(command.startsWith(java + " "), "not the app's own Java");
+      assertTrue(command.contains("Engine$Guard"), "not the guard");
+      Map<String, String> seen = new LinkedHashMap<>();
+      seen.put("the command line", command);
       for (String name : List.of("env", "args", "command", "classpath")) {
-        seen.add(Files.readString(folder.resolve("decks").resolve(name)));
+        seen.put("the process's " + name, Files.readString(folder.resolve("decks").resolve(name)));
       }
       for (String path : List.of("/game?id=live", "/games", "/game", "/options")) {
-        seen.add(WebTest.ask(port, get(path)).text());
+        seen.put("the answer to " + path, WebTest.ask(port, get(path)).text());
       }
       tell(folder, "go", "");
       said.append(out.readLine());
-      seen.add(WebTest.ask(port, get("/game?id=live")).text());
-      seen.add(WebTest.ask(port, get("/game?id=" + game(folder).getFileName())).text());
+      seen.put("the last live answer", WebTest.ask(port, get("/game?id=live")).text());
+      seen.put(
+          "the saved game's answer",
+          WebTest.ask(port, get("/game?id=" + game(folder).getFileName())).text());
       app.getOutputStream().close();
       assertTrue(app.waitFor(20, TimeUnit.SECONDS));
       said.append(new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
-      seen.add(said.toString());
+      seen.put("what the app printed", said.toString());
       try (Stream<Path> files = Files.list(game(folder))) {
         for (Path file : files.toList()) {
-          seen.add(
+          seen.put(
+              file.getFileName().toString(),
               file.toString().endsWith(".gz")
                   ? replayOf(game(folder)).toString()
                   : Files.readString(file));
         }
       }
       // out.txt, err.txt, result.txt, replay.json.gz and summary.json.
-      assertTrue(seen.size() >= 15, "" + seen.size());
-      for (String text : seen) {
-        assertFalse(text.contains(key), text);
-      }
+      assertTrue(seen.size() >= 15, "" + seen.keySet());
+      seen.forEach((source, text) -> assertFalse(text.contains(key), "the key is in " + source));
       // A new one for each game.
       done(beside);
-      assertNotEquals(key, Files.readString(other.resolve("decks/stdin")).split("\n")[2]);
+      assertFalse(
+          key.equals(Files.readString(other.resolve("decks/stdin")).split("\n")[2]),
+          "two games had one key");
     } finally {
       app.destroyForcibly();
       second.stop();
@@ -243,6 +247,7 @@ class TableTest {
               () -> stoppedBeforeReady(pool),
               () -> stoppedDuringTheGame(pool),
               () -> stoppedWhileAPictureHangs(pool),
+              () -> stoppedWhileTheTableIsFrozen(pool),
               () -> stoppedButAlreadyWon(pool),
               () -> timeLimit(),
               () -> noResult(),
@@ -263,6 +268,10 @@ class TableTest {
         Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"))
             .contains("Duration.ofMinutes(30)"),
         "a game has 30 minutes");
+    assertTrue(
+        Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/Table.java"))
+            .contains("new SecureRandom().nextBytes(secret)"),
+        "the key is from SecureRandom");
   }
 
   private Void didNotStart(ExecutorService pool) throws Exception {
@@ -338,6 +347,22 @@ class TableTest {
     assertEnded(done(playing), folder, "void", "stopped");
     // The app gives it 5 seconds. A picture alone may take that long.
     assertTrue(System.nanoTime() - from < TimeUnit.SECONDS.toNanos(4));
+    assertEquals(1, replayOf(game(folder)).get("frames").size());
+    return null;
+  }
+
+  /** Nobody can connect. The loop is in the middle of trying when it is told to stop. */
+  private Void stoppedWhileTheTableIsFrozen(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("frozen"));
+    tell(folder, "freeze", "");
+    Table table = table(folder, LONG);
+    Future<ObjectNode> playing = pool.submit(table::play);
+    untilFile(folder, "frozen");
+    Thread.sleep(500); // The next picture is asked for 0.2 seconds after the first.
+    long from = System.nanoTime();
+    table.stop();
+    assertEnded(done(playing), folder, "void", "stopped");
+    assertTrue(System.nanoTime() - from < TimeUnit.SECONDS.toNanos(4), "too slow for the app");
     assertEquals(1, replayOf(game(folder)).get("frames").size());
     return null;
   }
@@ -459,6 +484,27 @@ class TableTest {
     assertTrue(message.startsWith("Something went wrong: "), message);
     assertTrue(message.contains("replay.json.gz"), message);
     assertFalse(alive(pid(late)));
+    // There is no replay on disk, so the game has not ended for the page.
+    assertTrue(table.shown("live", 0, 0).get("live").asBoolean());
+    assertEquals("", table.shown("live", 0, 0).get("result").asString());
+    // The summary alone cannot be written: the replay stays.
+    Path half = standIn(temp.resolve("nosummary"));
+    tell(half, "wait", "2");
+    Process app = ViewerAppTest.playing(half, Map.of());
+    try {
+      untilFile(half, "waiting");
+      Files.createDirectories(game(half).resolve("summary.json"));
+      tell(half, "go", "");
+      assertTrue(app.waitFor(30, TimeUnit.SECONDS), "still running");
+      String said = new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
+      assertTrue(said.startsWith("Something went wrong: "), said);
+      assertTrue(said.contains("summary.json"), said);
+      assertEquals(1, app.exitValue());
+      assertEquals("Ada wins on turn 9", replayOf(game(half)).get("result").asString());
+      assertFalse(alive(pid(half)));
+    } finally {
+      app.destroyForcibly();
+    }
     return null;
   }
 

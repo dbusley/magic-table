@@ -6,8 +6,10 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.lang.management.ManagementFactory;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -59,8 +61,10 @@ public class Duel {
     if (has("slow")) {
       Thread.sleep(Long.parseLong(read("slow").strip()));
     }
+    // A short queue for a table that is going to freeze, so that it is soon full.
     ServerSocket server =
-        new ServerSocket(Integer.getInteger("port"), 50, InetAddress.getLoopbackAddress());
+        new ServerSocket(
+            Integer.getInteger("port"), has("freeze") ? 1 : 50, InetAddress.getLoopbackAddress());
     pictures =
         has("pictures")
             ? Files.readAllLines(decks.resolve("pictures"))
@@ -146,6 +150,9 @@ public class Duel {
           socket.getOutputStream().write(answer.getBytes(StandardCharsets.UTF_8));
         }
         socket.close();
+        if (has("freeze")) {
+          freeze(server.getLocalPort());
+        }
         // While it waits, the game is not over, although the picture it shows may be the last.
         if (!has("forever") && !waiting(next) && next >= pictures.size()) {
           shown.countDown();
@@ -153,6 +160,20 @@ public class Duel {
       } catch (IOException | InterruptedException e) {
         System.err.println(e);
       }
+    }
+  }
+
+  /** Takes no more questions, and fills its own queue, so that nobody else can even connect. */
+  private static void freeze(int port) throws IOException, InterruptedException {
+    while (HELD.size() < 100) {
+      Socket socket = new Socket();
+      try {
+        socket.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 200);
+      } catch (SocketTimeoutException e) {
+        put("frozen", "");
+        Thread.sleep(60_000);
+      }
+      HELD.add(socket);
     }
   }
 
