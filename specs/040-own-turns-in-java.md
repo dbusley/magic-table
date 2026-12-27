@@ -2,7 +2,7 @@
 id: "040-own-turns-in-java"
 title: "The Java app prints a player's own turn"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "031-start-a-game-in-java"
   - "037-new-game-in-java"
