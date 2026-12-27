@@ -504,6 +504,21 @@ class Attacks(unittest.TestCase):
                 for i in (122, 130)
             ],
         )
+        # the menu's order, which here is not that of the board, the ids or the names
+        jace, ashiok, karn = walker('Jace', 3, 50), walker('Ashiok', 4, 90), walker('Karn', 5, 10)
+        found = self.facts(
+            mine('Bear 2/2', 1, jace, ashiok, karn), f' | {ashiok} | {karn} | {jace}'
+        )
+        self.assertEqual(
+            found[1:],
+            [cannot('Jace (loyalty 3)'), cannot('Ashiok (loyalty 4)'), cannot('Karn (loyalty 5)')],
+        )
+        real = self.by['20261224-232644-48-65011 46', 'help'].prompts['back']
+        self.assertIn(
+            f'\n{could("Jace Token (loyalty 1)", "Nova Hellkite 4/5", "Emberheart Challenger 2/2")}'
+            f'\n{could(f"{JACE} (loyalty 3)", "Nova Hellkite 4/5")}\n',
+            real,
+        )
         # none without one on the menu
         self.assertEqual(self.facts(mine('Bear 2/2', 1), theirs), [back(0, 0, 20)])
         for c in self.cases:
@@ -760,6 +775,7 @@ class Attacks(unittest.TestCase):
         self.assertEqual(share((2, 100), (5, 100)), passed)
         self.assertEqual(share((0, 1000), (31, 1000)), failed)
         self.assertEqual(share((0, 100), (4, 100), 'back'), failed)
+        self.assertEqual(share((1, 286), (10, 295)), failed)  # 3.04 points
 
     def marks_rows(self):
         """A run that passes every mark."""
@@ -952,6 +968,7 @@ class Attacks(unittest.TestCase):
         with mock.patch.object(time, 'time', side_effect=itertools.count().__next__):
             code, said = self.command(Looks(), '--samples', '1', '--out', out)
         self.assertEqual(code, 0, said)
+        self.assertIn('\nSamples: 1\n', said)
         # every answer is in the file before the next one is asked for
         self.assertEqual(lines, list(range(456)))
         with open(out, encoding='utf-8') as f:
