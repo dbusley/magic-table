@@ -2,7 +2,7 @@
 id: "043-models-in-the-java-app"
 title: "Local models in the Java app, in either seat or both"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "031-start-a-game-in-java"
