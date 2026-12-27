@@ -272,6 +272,11 @@ class TableTest {
         Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/Table.java"))
             .contains("new SecureRandom().nextBytes(secret)"),
         "the key is from SecureRandom");
+    assertTrue(
+        Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/Table.java"))
+            .contains(
+                "snap(port, key, false);\n        stopped.await(200, TimeUnit.MILLISECONDS);"),
+        "a picture every 0.2 seconds");
   }
 
   private Void didNotStart(ExecutorService pool) throws Exception {
@@ -300,6 +305,7 @@ class TableTest {
     assertNull(done(playing));
     assertNoRecord(folder);
     assertFalse(alive(pid(folder)));
+    stoppedJustAfterItDied(pool);
     // Stopped before it began: nothing is made.
     Path early = standIn(temp.resolve("never"));
     Table never = table(early, LONG);
@@ -307,6 +313,33 @@ class TableTest {
     assertNull(never.play());
     assertFalse(Files.exists(early.resolve("games")));
     return null;
+  }
+
+  /** Ctrl+C reaches the game's process too, and may end it just before the app is told. */
+  private void stoppedJustAfterItDied(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("died-first"));
+    tell(folder, "silent", "");
+    Table table = table(folder, LONG);
+    Future<ObjectNode> playing = pool.submit(table::play);
+    untilFile(folder, "pid");
+    ProcessHandle process = ProcessHandle.of(pid(folder)).orElseThrow();
+    long killed = System.nanoTime();
+    process.destroyForcibly();
+    process.onExit().get(20, TimeUnit.SECONDS);
+    Thread.sleep(200); // Long enough for play() to see that it has gone.
+    table.stop();
+    // play() gives the stop half a second. A computer too slow to send it in that time may be
+    // told that the table did not start, so only a stop that was in time is held to it.
+    if (System.nanoTime() - killed < TimeUnit.MILLISECONDS.toNanos(500)) {
+      assertNull(done(playing));
+    } else {
+      try {
+        assertNull(done(playing));
+      } catch (ExecutionException e) {
+        assertTrue(e.getCause().getMessage().startsWith("The table did not start:"));
+      }
+    }
+    assertNoRecord(folder);
   }
 
   private Void stoppedDuringTheGame(ExecutorService pool) throws Exception {
@@ -338,7 +371,8 @@ class TableTest {
 
   private Void stoppedWhileAPictureHangs(ExecutorService pool) throws Exception {
     Path folder = standIn(temp.resolve("hang"));
-    tell(folder, "pictures", picture(1) + "\nHANG\n");
+    // The third picture is there for the last one taken, after the stop.
+    tell(folder, "pictures", picture(1) + "\nHANG\n" + picture(3) + "\n");
     Table table = table(folder, LONG);
     Future<ObjectNode> playing = pool.submit(table::play);
     untilFile(folder, "hanging");
@@ -347,7 +381,7 @@ class TableTest {
     assertEnded(done(playing), folder, "void", "stopped");
     // The app gives it 5 seconds. A picture alone may take that long.
     assertTrue(System.nanoTime() - from < TimeUnit.SECONDS.toNanos(4));
-    assertEquals(1, replayOf(game(folder)).get("frames").size());
+    assertEquals(2, replayOf(game(folder)).get("frames").size());
     return null;
   }
 

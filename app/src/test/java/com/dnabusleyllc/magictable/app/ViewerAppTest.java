@@ -227,7 +227,20 @@ class ViewerAppTest {
 
   @Test
   void nothingToShow() throws Exception {
-    Path folder = Files.createDirectories(temp.resolve("folder"));
+    // Another copy of the tests can take a port that was free a moment ago. A port that the app
+    // left open would answer every time.
+    boolean listens = true;
+    for (int attempt = 0; listens && attempt < 3; attempt++) {
+      listens = leftListening(attempt);
+    }
+    assertTrue(!listens);
+    Path folder = temp.resolve("folder0");
+    assertStops(child(folder, Map.of()), "No recorded games yet. Play one with play.py first.");
+  }
+
+  /** Each start that has nothing to show, on one port. Says whether anything answers there. */
+  private boolean leftListening(int attempt) throws Exception {
+    Path folder = Files.createDirectories(temp.resolve("folder" + attempt));
     int port = freePorts(1);
     String noPage = "There is no usable viewer.html in " + folder + ".";
     assertEquals(noPage, message(folder, port));
@@ -238,8 +251,7 @@ class ViewerAppTest {
     assertEquals(noGames, message(folder, port));
     Files.createDirectories(folder.resolve("games/unfinished"));
     assertEquals(noGames, message(folder, port));
-    assertTrue(!answers(InetAddress.getByName("127.0.0.1"), port));
-    assertStops(child(folder, Map.of()), noGames);
+    return answers(InetAddress.getByName("127.0.0.1"), port);
   }
 
   private static String message(Path folder, int port) {
@@ -379,6 +391,11 @@ class ViewerAppTest {
       assertTrue(app.isAlive());
       assertTrue(!TableTest.alive(TableTest.pid(folder)));
       assertTrue(WebTest.ask(port, get("/games")).text().contains("\"winner\":\"Ada\""));
+      // --deck-a is Ada's deck, and --deck-b is Ben's.
+      assertTrue(
+          WebTest.ask(port, get("/games"))
+              .text()
+              .contains("\"label\":\"Mono-Red vs Mono-White Auras\""));
       assertTrue(WebTest.ask(port, get("/game?id=live")).text().contains("\"live\":false"));
       app.getOutputStream().close();
       assertTrue(app.waitFor(20, TimeUnit.SECONDS));
