@@ -124,6 +124,14 @@ final class Board {
     return put(them, ZoneType.Library, name);
   }
 
+  /** A permanent that one player owns and the other controls. */
+  Card holds(Player owner, Player holder, String name) {
+    Card c = Card.fromPaperCard(StaticData.instance().getCommonCards().getCard(name), owner);
+    c.setController(holder, game.getNextTimestamp());
+    holder.getZone(ZoneType.Battlefield).add(c);
+    return c;
+  }
+
   /** Turns the card face down where it is. */
   Card faceDown(Card c) {
     c.turnFaceDownNoUpdate();
@@ -175,7 +183,10 @@ final class Board {
       seat.request(List.of(), 10_000);
       meanwhile.run();
       meanwhile = () -> {};
-      seat.request(List.of("D" + seat.prompts, answer), 0);
+      // Several lines are sent together, as a pilot may queue commands.
+      List<String> sent = new ArrayList<>(List.of("D" + seat.prompts));
+      sent.addAll(List.of(answer.split("\n")));
+      seat.request(sent, 0);
     }
     return result.get(10, TimeUnit.SECONDS);
   }

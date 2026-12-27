@@ -60,7 +60,7 @@ flowchart LR
 2. `Duel` prints `ready`. The recorder and one thread per non-AI seat connect.
 3. Forge asks a seat for a decision. `ClaudeController` prints the question into that seat's private buffer and waits.
 4. `Seat` reads it, narrows it, asks its model, and sends back a command.
-The controller also keeps each question as a `SeatView`, made next to the text and not from it.
+   The controller also keeps each question as a `SeatView`, made next to the text and not from it.
 5. At the end `Duel` writes its files, `play.py` writes the decisions and summary, and the recorder writes the replay.
 
 The Java app does the same for two AI seats, with `Table` in the place of `one_game` and `Recorder`. It never unpacks `runtime/`. It starts `Engine$Guard`, which hands the three lines on to `Duel`. The app keeps the process's stdin open. When the app is gone, also after `kill -9`, the system closes it, and `Guard` ends the process. When the app stops in an ordinary way, a shutdown hook ends the game and writes it as `void`.

@@ -198,8 +198,10 @@ public record SeatView(
         field && creature && c.hasSickness(),
         down,
         down && look ? c.getState(CardStateName.Original).getName() : "",
-        // A type chosen before it was turned face down would tell what it is.
-        look && c.hasChosenType() ? c.getChosenType() : "",
+        // From the public view: the card's own field also holds a type chosen in secret. Yours is
+        // left out too, because the card can change control. A type chosen before it was turned
+        // face down would tell what it is.
+        look ? Objects.toString(c.getView().getChosenType(), "") : "",
         on == null ? 0 : on.getId(),
         unknown ? Map.of() : counts(c.getCounters()),
         field ? keywords(c) : List.of());
@@ -281,6 +283,8 @@ public record SeatView(
         (name, token) -> {
           if (name.isEmpty()) return;
           Info i = token && tokens.containsKey(name) ? info(tokens.get(name)) : printed(name);
+          // A revealed card does not say that it is a token.
+          if (i == null && tokens.containsKey(name)) i = info(tokens.get(name));
           if (i != null) r.put(name, i);
         });
     return r;

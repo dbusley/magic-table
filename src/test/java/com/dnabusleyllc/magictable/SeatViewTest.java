@@ -283,6 +283,8 @@ class SeatViewTest {
     Combat blocking = b.theyAttack(theirs);
     block(b, blocking, "none");
     assertTrue(blocking.getBlockers(theirs).isEmpty());
+    // There only when one blocker is not enough.
+    assertFalse(choices(b).get(0).containsKey("needs"), choices(b).toString());
     block(b, blocking, id(b, "block", ogre));
     assertEquals(List.of(ogre), List.copyOf(blocking.getBlockers(theirs)));
     assertNotEquals(bears, ogre);
@@ -750,6 +752,9 @@ class SeatViewTest {
     assertTrue(str(ping, "text").contains("1 damage"), ping.toString());
     assertTrue(str(ping, "label").startsWith("activate Prodigal Pyromancer {{T}} "));
     assertEquals(pinger.getId(), num(map(ping.get("card")), "id"));
+    Map<String, Object> mana =
+        choices(b).stream().filter(c -> str(c, "kind").equals("tap")).findFirst().orElseThrow();
+    assertEquals("tap Mountain for R id" + num(map(mana.get("card")), "id"), str(mana, "label"));
     Map<String, Object> q = question(b);
     assertEquals("priority", str(q, "kind"));
     assertEquals("", str(q, "title"));
@@ -787,6 +792,8 @@ class SeatViewTest {
     assertEquals("name", str(q, "kind"));
     assertEquals("NAME a card for of any kind", str(q, "title"));
     assertFalse(q.containsKey("choices"));
+    assertEquals(1, num(q, "min"));
+    assertEquals(1, num(q, "max"));
     assertJson("[{'kind':'error','text':'not a legal name: No Such Card'}]", view(b).get("said"));
     b.ask(p -> p.chooseCardName(null, List.of(face("Serra Angel"), face("Shock")), ""), "Shock");
     assertEquals("choose", str(question(b), "kind"));
@@ -962,6 +969,127 @@ class SeatViewTest {
     assertFalse(card(b, "you", "battlefield", land).containsKey("sick"));
     assertFalse(card(b, "you", "graveyard", dead).containsKey("sick"));
     SeatText.check(b.text(), b.views(), "");
+  }
+
+  private static List<String> secretViews(String type) {
+    Board b = new Board();
+    Card theirs = b.theirs("A Killer Among Us"), mine = b.yours("A Killer Among Us");
+    theirs.setSecretChosenType(type);
+    mine.setSecretChosenType(type);
+    b.inHand("Mountain");
+    priority(b, "pass");
+    return b.views();
+  }
+
+  @Test
+  void secretChoicesStaySecret() {
+    assertEquals(secretViews("Human"), secretViews("Goblin"));
+
+    Board b = new Board();
+    Card theirs = b.theirs("A Killer Among Us");
+    theirs.setSecretChosenType("Goblin");
+    theirs.revealChosenType();
+    b.inHand("Mountain");
+    priority(b, "pass");
+    assertEquals("Goblin", str(card(b, "them", "battlefield", theirs), "chosenType"));
+  }
+
+  @Test
+  void aRevealedTokenKeepsItsEntryInCards() {
+    Board b = new Board();
+    b.inHand("Mountain");
+    Card token =
+        TokenInfo.getProtoType(
+            "r_1_1_goblin", ability(b.yours("Grizzly Bears"), "DB$ Pump"), b.them, false);
+    b.them.getZone(ZoneType.Battlefield).add(token);
+    b.ask(
+        p -> {
+          p.reveal(new CardCollection(token), ZoneType.Battlefield, b.them, "", true);
+          return p.chooseSpellAbilityToPlay();
+        },
+        "pass");
+    assertEquals("revealed", str(map(list(view(b), "said").get(0)), "kind"));
+    assertJson("{'type':'Creature - Goblin','colors':'R'}", info(b, "Goblin Token"));
+  }
+
+  @Test
+  void mineIsWhatYouControl() {
+    Board b = new Board();
+    b.inHand("Mountain");
+    Card taken = b.holds(b.them, b.you, "Grizzly Bears");
+    Card lost = b.holds(b.you, b.them, "Hill Giant");
+    priority(b, "pass");
+    assertTrue(flag(card(b, "you", "battlefield", taken), "mine"));
+    assertFalse(card(b, "them", "battlefield", lost).containsKey("mine"));
+    SeatText.check(b.text(), b.views(), "");
+  }
+
+  @Test
+  void aCardSpeaksForANameThatATokenHasToo() {
+    Board b = new Board();
+    b.inHand("Mountain");
+    Card token =
+        TokenInfo.getProtoType(
+            "r_1_1_goblin", ability(b.yours("Forest"), "DB$ Pump"), b.them, false);
+    token.setName("Grizzly Bears");
+    b.them.getZone(ZoneType.Battlefield).add(token);
+    b.yours("Grizzly Bears");
+    priority(b, "pass");
+    assertEquals("{1}{G}", str(info(b, "Grizzly Bears"), "cost"));
+  }
+
+  @Test
+  void aRefusedAnswerSaysWhatItDropped() throws Exception {
+    Board b = new Board();
+    b.inHand("Mountain");
+    b.talk(p -> p.chooseSpellAbilityToPlay(), "rubbish\npass", "pass");
+    assertJson(
+        "[{'kind':'error','text':'no option matches \\u0027rubbish\\u0027"
+            + " (dropping queued: [pass])'}]",
+        view(b).get("said"));
+    SeatText.check(b.text(), b.views(), "");
+  }
+
+  @Test
+  void aKeywordIsGivenByItsTitle() {
+    Board b = new Board();
+    b.inHand("Mountain");
+    Card bears = b.yours("Grizzly Bears");
+    AbilityUtils.resolve(ability(bears, "DB$ Pump | Defined$ Self | KW$ Ward:2"));
+    priority(b, "pass");
+    assertJson("['Ward {2}']", card(b, "you", "battlefield", bears).get("keywords"));
+  }
+
+  @Test
+  void aRevealedCardWithoutANameHasTheIdThatTheTextGives() {
+    Board b = new Board();
+    b.inHand("Mountain");
+    Card down = b.theirs("Serra Angel");
+    down.turnFaceDown(true);
+    assertNotEquals(down.getId(), down.getHiddenId());
+    b.ask(
+        p -> {
+          p.reveal(new CardCollection(down), ZoneType.Battlefield, b.them, "", true);
+          return p.chooseSpellAbilityToPlay();
+        },
+        "pass");
+    Map<String, Object> said = map(list(view(b), "said").get(0));
+    assertJson("[{'id':" + down.getHiddenId() + "}]", list(said, "cards"));
+    SeatText.check(b.text(), b.views(), "");
+  }
+
+  @Test
+  void aCardThatIsNoCreatureHasNoPower() {
+    Board b = new Board();
+    b.inHand("Mountain");
+    Card copter = b.yours("Smuggler's Copter");
+    // Off the battlefield Forge still has the numbers printed on a Vehicle.
+    Card buried = b.yourGraveyard("Smuggler's Copter");
+    priority(b, "pass");
+    for (Map<String, Object> shown :
+        List.of(card(b, "you", "battlefield", copter), card(b, "you", "graveyard", buried)))
+      for (String no : List.of("creature", "power", "toughness"))
+        assertFalse(shown.containsKey(no), shown.toString());
   }
 
   private static forge.card.ICardFace face(String name) {

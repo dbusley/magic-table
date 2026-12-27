@@ -49,10 +49,17 @@ class RandomGamesTest {
     // If this JVM is told to stop, no game is left behind.
     Thread stop = new Thread(() -> running.forEach(Process::destroyForcibly));
     Runtime.getRuntime().addShutdownHook(stop);
-    var pool = Executors.newFixedThreadPool(games > 2 ? 4 : 2);
+    // One more than the random games at a time, for the game against Forge's AI.
+    var pool = Executors.newFixedThreadPool(games > 2 ? 4 : 3);
     List<String> failed = new ArrayList<>();
     try {
       List<Future<?>> all = new ArrayList<>();
+      all.add(
+          pool.submit(
+              () -> {
+                playAgainstForgesAi();
+                return null;
+              }));
       for (int i = 0; i < games; i++) {
         String a = decks.get(2 * i % decks.size()), b = decks.get((2 * i + 1) % decks.size());
         all.add(
@@ -96,6 +103,18 @@ class RandomGamesTest {
     // Given, so that a game that never ends can still say how it was dealt.
     long seed = ThreadLocalRandom.current().nextLong();
     String where = deckA + " against " + deckB + ", seed " + seed + ", files kept in " + dir;
+    run(dir, seed, "Ada a " + deckA, "Ben b " + deckB, where);
+    Path result = dir.resolve("result.txt");
+    if (!Files.exists(result))
+      fail("no result: " + where + "\n" + Files.readString(dir.resolve("err.log")));
+    String told = Files.readString(result);
+    if (!told.contains("GAME OVER")) fail("the game failed: " + where + "\n" + told);
+    for (int seat = 1; seat <= 2; seat++) compare(dir, seat, where + "\n" + told);
+    delete(dir);
+  }
+
+  /** Plays one game in a process of its own. */
+  private void run(Path dir, long seed, String seat1, String seat2, String where) throws Exception {
     // Port 0 is any free one.
     ProcessBuilder command =
         new ProcessBuilder(
@@ -118,8 +137,7 @@ class RandomGamesTest {
     running.add(p);
     try {
       try (var in = p.getOutputStream()) {
-        in.write(
-            ("Ada a " + deckA + "\nBen b " + deckB + "\nadmin\n").getBytes(StandardCharsets.UTF_8));
+        in.write((seat1 + "\n" + seat2 + "\nadmin\n").getBytes(StandardCharsets.UTF_8));
       }
       // Before Gradle gives up on the tests, which would not say which game it was.
       if (!p.waitFor(40, TimeUnit.SECONDS)) fail("the game did not end: " + where);
@@ -127,12 +145,21 @@ class RandomGamesTest {
       p.destroyForcibly();
       running.remove(p);
     }
-    Path result = dir.resolve("result.txt");
-    if (!Files.exists(result))
-      fail("no result: " + where + "\n" + Files.readString(dir.resolve("err.log")));
-    String told = Files.readString(result);
-    if (!told.contains("GAME OVER")) fail("the game failed: " + where + "\n" + told);
-    for (int seat = 1; seat <= 2; seat++) compare(dir, seat, where + "\n" + told);
+  }
+
+  /** Forge's AI has one seat, and no view file is written for it. */
+  private void playAgainstForgesAi() throws Exception {
+    Path dir = Files.createTempDirectory("seatview");
+    // Lands alone, so the game is soon over: a player runs out of cards.
+    Path deck = Files.writeString(dir.resolve("lands.txt"), "7 Island\n");
+    String where = "Forge's AI in seat 1, files kept in " + dir;
+    run(dir, 1, "Ada AI " + deck, "Ben b " + deck, where);
+    assertTrue(Files.exists(dir.resolve("seat2.jsonl.gz")), "no views of seat 2: " + where);
+    assertFalse(Files.exists(dir.resolve("seat1.jsonl.gz")), "views of an AI seat: " + where);
+    delete(dir);
+  }
+
+  private static void delete(Path dir) throws IOException {
     try (var files = Files.newDirectoryStream(dir)) {
       for (Path f : files) Files.delete(f);
     }
