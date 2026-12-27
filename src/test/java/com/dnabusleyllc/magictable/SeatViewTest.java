@@ -12,9 +12,13 @@ import forge.game.card.CardCollection;
 import forge.game.card.CounterEnumType;
 import forge.game.card.token.TokenInfo;
 import forge.game.combat.Combat;
+import forge.game.cost.Cost;
 import forge.game.phase.PhaseType;
 import forge.game.player.DelayedReveal;
+import forge.game.player.Player;
+import forge.game.spellability.AbilitySub;
 import forge.game.spellability.SpellAbility;
+import forge.game.trigger.WrappedAbility;
 import forge.game.zone.ZoneType;
 import forge.util.MyRandom;
 import java.io.BufferedReader;
@@ -29,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -1090,6 +1095,391 @@ class SeatViewTest {
         List.of(card(b, "you", "battlefield", copter), card(b, "you", "graveyard", buried)))
       for (String no : List.of("creature", "power", "toughness"))
         assertFalse(shown.containsKey(no), shown.toString());
+  }
+
+  /** The same things for one player as for the other, and what that player's side should hold. */
+  private static String furnish(Board b, boolean yours) {
+    Function<String, Card> field = yours ? b::yours : b::theirs;
+    Function<String, Card> buried = yours ? b::yourGraveyard : b::theirGraveyard;
+    Function<String, Card> exiled = yours ? b::yourExile : b::theirExile;
+    Function<String, Card> drawn = yours ? b::inHand : b::theirHand;
+    Function<String, Card> deck = yours ? b::yourLibrary : b::theirLibrary;
+    Player owner = yours ? b.you : b.them;
+
+    Card giant = field.apply("Hill Giant");
+    giant.setDamage(2);
+    giant.setCounters(CounterEnumType.P1P1, 2);
+    giant.setTapped(true);
+    Card aura = field.apply("Pacifism");
+    aura.attachToEntity(giant, null);
+    Card token = TokenInfo.getProtoType("r_1_1_goblin", of(giant), owner, false);
+    owner.getZone(ZoneType.Battlefield).add(token);
+    Card walker = field.apply("Chandra, Torch of Defiance");
+    walker.setCounters(CounterEnumType.LOYALTY, 4);
+    Card down = b.faceDown(field.apply("Serra Angel"));
+    Card cavern = field.apply("Cavern of Souls");
+    cavern.setChosenType("Goblin");
+    Card shock = buried.apply("Shock"), ogre = buried.apply("Gray Ogre");
+    Card forest = exiled.apply("Forest");
+    Card gone = b.faceDown(exiled.apply("Counterspell"));
+    // The owner may look at it, and nobody else.
+    gone.addMayLookFaceDownExile(owner);
+    for (int i = 0; i < (yours ? 2 : 3); i++) drawn.apply(i == 0 ? "Island" : "Grizzly Bears");
+    for (int i = 0; i < (yours ? 2 : 4); i++) deck.apply("Swamp");
+    owner.setLife(yours ? 17 : 9, null);
+    owner.setCounters(CounterEnumType.POISON, 3, b.you, false);
+    owner.setCounters(CounterEnumType.ENERGY, 2, b.you, false);
+
+    String mine = yours ? ",'mine':true" : "";
+    String battlefield = "'zone':'Battlefield'" + mine;
+    return ("{'name':'"
+            + (yours ? "You" : "Them")
+            + "','life':"
+            + (yours ? 17 : 9)
+            + ",'library':"
+            + (yours ? 2 : 4)
+            + ",'handSize':"
+            + (yours ? 2 : 3)
+            + ",'counters':{'POISON':3,'ENERGY':2},'battlefield':[{'id':GIANT,'name':'Hill"
+            + " Giant',FIELD,'type':'Creature - Giant','creature':true,"
+            + "'power':5,'toughness':5,'damage':2,'tapped':true,'counters':{'P1P1':2}},{'id':AURA,'name':'Pacifism',FIELD,'type':'Enchantment"
+            + " - Aura','attachedTo':GIANT,'keywords':['Enchant"
+            + " creature']},{'id':TOKEN,'name':'Goblin Token',FIELD,'type':'Creature - Goblin',"
+            + "'creature':true,'token':true,'power':1,'toughness':1,'sick':true},{'id':WALKER,'name':'Chandra,"
+            + " Torch of Defiance',FIELD,'type':'Legendary Planeswalker -"
+            + " Chandra','planeswalker':true,'loyalty':4,'counters':{'LOYALTY':4}},"
+            + "{'id':DOWN,FIELD,'type':'Creature','creature':true,'power':2,'toughness':2,"
+            + "'faceDown':true"
+            + (yours ? ",'under':'Serra Angel'" : "")
+            + "},"
+            + "{'id':CAVERN,'name':'Cavern of Souls',FIELD,'type':'Land','land':true,"
+            + "'chosenType':'Goblin'}],"
+            + "'graveyard':["
+            + "{'id':SHOCK,'name':'Shock','zone':'Graveyard'MINE,'type':'Instant'},"
+            + "{'id':OGRE,'name':'Gray Ogre','zone':'Graveyard'MINE,'type':'Creature - Ogre',"
+            + "'creature':true,'power':2,'toughness':2}],"
+            + "'exile':["
+            + "{'id':FOREST,'name':'Forest','zone':'Exile'MINE,'type':'Basic Land - Forest',"
+            + "'land':true},"
+            // Face down it is a 2/2 creature, also in exile.
+            + (yours
+                ? "{'id':GONE,'zone':'Exile','mine':true,'type':'Creature','creature':true,"
+                    + "'power':2,'toughness':2,'faceDown':true,'under':'Counterspell'}"
+                : "{'faceDown':true}")
+            + "]}")
+        .replace("FIELD", battlefield)
+        .replace("MINE", mine)
+        .replace("GIANT", "" + giant.getId())
+        .replace("AURA", "" + aura.getId())
+        .replace("TOKEN", "" + token.getId())
+        .replace("WALKER", "" + walker.getId())
+        .replace("DOWN", "" + down.getId())
+        .replace("CAVERN", "" + cavern.getId())
+        .replace("SHOCK", "" + shock.getId())
+        .replace("OGRE", "" + ogre.getId())
+        .replace("FOREST", "" + forest.getId())
+        .replace("GONE", "" + gone.getId());
+  }
+
+  @Test
+  void bothSidesOfTheTableInEveryZone() {
+    Board b = new Board();
+    String you = furnish(b, true), them = furnish(b, false);
+    priority(b, "pass");
+    assertJson(you, view(b).get("you"));
+    assertJson(them, view(b).get("them"));
+    List<Card> hand = new ArrayList<>();
+    b.you.getCardsIn(ZoneType.Hand).forEach(hand::add);
+    assertJson(
+        "[{'id':"
+            + hand.get(0).getId()
+            + ",'name':'Island','zone':'Hand','mine':true,'type':'Basic Land - Island',"
+            + "'land':true},{'id':"
+            + hand.get(1).getId()
+            + ",'name':'Grizzly Bears','zone':'Hand','mine':true,'type':'Creature - Bear',"
+            + "'creature':true,'power':2,'toughness':2}]",
+        view(b).get("hand"));
+    SeatText.check(b.text(), b.views(), "");
+  }
+
+  @Test
+  void theirExileIsShownAsYouMaySeeIt() {
+    Board b = new Board();
+    Card open = b.theirExile("Serra Angel");
+    Card gone = b.faceDown(b.theirExile("Counterspell"));
+    gone.addMayLookFaceDownExile(b.them);
+    b.inHand("Mountain");
+    priority(b, "pass");
+    assertJson(
+        "[{'id':"
+            + open.getId()
+            + ",'name':'Serra Angel','zone':'Exile','type':'Creature - Angel','creature':true,"
+            + "'power':4,'toughness':4},{'faceDown':true}]",
+        side(b, "them").get("exile"));
+  }
+
+  @Test
+  void aCombatWithTwoOfEverything() {
+    Board b = new Board();
+    Card bears = b.yours("Grizzly Bears"), ogre = b.yours("Gray Ogre");
+    Card walker = b.yours("Chandra, Torch of Defiance");
+    walker.setCounters(CounterEnumType.LOYALTY, 4);
+    Card mine = b.yours("Holy Strength");
+    mine.attachToEntity(bears, null);
+    Card theirs = b.theirs("Holy Strength");
+    theirs.attachToEntity(ogre, null);
+    Card giant = b.theirs("Hill Giant"), goblin = b.theirs("Raging Goblin");
+    Card one = b.yours("Mountain"), two = b.yours("Mountain");
+    b.yours("Forest");
+    b.inHand("Shock");
+    Combat combat = b.theyAttack(giant);
+    combat.addAttacker(goblin, walker);
+    // The first and the third choice: both block the Giant.
+    block(b, combat, "#0;#2");
+    assertEquals(
+        List.of(giant.getId(), goblin.getId(), giant.getId(), goblin.getId()),
+        choices(b).stream().map(c -> num(c, "other")).toList());
+    assertEquals(0, num(question(b), "min"));
+    assertEquals(4, num(question(b), "max"));
+    for (Card land : List.of(one, two)) tapForMana(b, land);
+    priority(b, "pass");
+    Map<String, Object> v = view(b);
+    assertJson(
+        "[{'attacker':"
+            + giant.getId()
+            + ",'blockers':["
+            + bears.getId()
+            + ","
+            + ogre.getId()
+            + "]},{'attacker':"
+            + goblin.getId()
+            + ",'attacked':"
+            + walker.getId()
+            + "}]",
+        v.get("combat"));
+    assertJson("{'R':2}", v.get("pool"));
+    assertFalse(v.containsKey("yourTurn"), v.toString());
+    assertEquals(4, num(v, "turn"));
+    assertEquals("COMBAT_DECLARE_ATTACKERS", str(v, "phase"));
+    assertEquals(ogre.getId(), num(card(b, "them", "battlefield", theirs), "attachedTo"));
+    assertEquals(bears.getId(), num(card(b, "you", "battlefield", mine), "attachedTo"));
+    SeatText.check(b.text(), b.views(), "");
+  }
+
+  @Test
+  void yourAttackYourSpellAndTwoRevealedCards() {
+    Board b = new Board();
+    Card bears = b.yours("Grizzly Bears"), ogre = b.yours("Gray Ogre");
+    Card walker = b.theirs("Chandra, Torch of Defiance");
+    walker.setCounters(CounterEnumType.LOYALTY, 4);
+    Card one = b.theirHand("Serra Angel"), two = b.theirHand("Counterspell");
+    b.yours("Mountain");
+    b.inHand("Shock");
+    Card shock = b.nowhere(b.you, "Shock");
+    b.game.getStackZone().add(shock);
+    SpellAbility below = shock.getFirstSpellAbility();
+    below.setActivatingPlayer(b.you);
+    below.getTargets().add(b.them);
+    b.game.getStack().add(below);
+    // Theirs is on top, so you are asked.
+    SpellAbility above = b.theyCast("Lightning Strike", b.you);
+    Combat combat = b.youAttackWith(bears);
+    combat.addAttacker(ogre, walker);
+    run(
+        b,
+        p -> {
+          p.reveal(new CardCollection(List.of(one, two)), ZoneType.Hand, b.them, "", true);
+          p.chooseSpellAbilityToPlay();
+        },
+        "ok");
+    assertJson(
+        "[{'attacker':"
+            + bears.getId()
+            + "},{'attacker':"
+            + ogre.getId()
+            + ",'attacked':"
+            + walker.getId()
+            + "}]",
+        view(b).get("combat"));
+    List<Map<String, Object>> stack = cards(view(b), "stack");
+    assertEquals(List.of("Them", "You"), stack.stream().map(x -> str(x, "by")).toList());
+    assertEquals(
+        List.of(above.getHostCard().getId(), shock.getId()),
+        stack.stream().map(x -> num(x, "card")).toList());
+    Map<String, Object> revealed =
+        list(view(b), "said").stream()
+            .map(SeatText::map)
+            .filter(x -> str(x, "kind").equals("revealed"))
+            .findFirst()
+            .orElseThrow();
+    assertJson(
+        "[{'id':"
+            + one.getId()
+            + ",'name':'Serra Angel'},{'id':"
+            + two.getId()
+            + ",'name':'Counterspell'}]",
+        revealed.get("cards"));
+    SeatText.check(b.text(), b.views(), "");
+  }
+
+  @Test
+  void aTokenWithRulesTextKeepsIt() {
+    Board b = new Board();
+    b.inHand("Mountain");
+    Card token = TokenInfo.getProtoType("c_a_treasure_sac", of(b.yours("Forest")), b.them, false);
+    b.them.getZone(ZoneType.Battlefield).add(token);
+    priority(b, "pass");
+    assertFalse(token.getOracleText().isEmpty());
+    assertEquals(token.getOracleText(), str(info(b, "Treasure Token"), "text"));
+  }
+
+  private static boolean named(Board b, String name) {
+    return map(view(b).getOrDefault("cards", Map.of())).containsKey(name);
+  }
+
+  private static SpellAbility of(Card host) {
+    return ability(host, "DB$ Pump | Defined$ Self");
+  }
+
+  @Test
+  void theCardBeingCastIsInCards() {
+    Board b = new Board();
+    b.yours("Plains");
+    b.yours("Plains");
+    b.yours("Grizzly Bears");
+    b.theirs("Hill Giant");
+    Card pacifism = b.inHand("Pacifism");
+    priority(b, "pass");
+    SpellAbility cast = priority(b, id(b, "cast", pacifism)).get(0);
+    run(b, p -> p.playChosenSpellAbility(cast), "#1");
+    assertEquals("TARGET for Pacifism: Pacifism", str(question(b), "title"));
+    assertEquals("{1}{W}", str(info(b, "Pacifism"), "cost"));
+    assertEquals("Enchantment - Aura", str(info(b, "Pacifism"), "type"));
+  }
+
+  @Test
+  void aQuestionHasTheCardThatAsksIt() {
+    Board b = new Board();
+    // In no zone of the view, as a card is while it is being cast.
+    Card strike = b.nowhere(b.you, "Lightning Strike");
+    Card angel = b.nowhere(b.them, "Serra Angel");
+    SpellAbility sa = of(strike);
+    run(b, p -> p.chooseNumber(sa, "How many", 0, 1), "#0");
+    assertTrue(named(b, "Lightning Strike"), view(b).toString());
+    run(b, p -> p.confirmAction(of(angel), null, "Draw?", List.of(), null, Map.of()), "no");
+    assertTrue(named(b, "Serra Angel"), view(b).toString());
+    assertFalse(named(b, "Lightning Strike"), view(b).toString());
+    run(b, p -> p.chooseSomeType("creature type", sa, List.of("Elf", "Goblin"), false), "#0");
+    assertTrue(named(b, "Lightning Strike"), view(b).toString());
+    // Nothing stays behind for a question that no card asks.
+    priority(b, "pass");
+    assertFalse(named(b, "Lightning Strike"), view(b).toString());
+
+    // Nor when the question ends in an exception: a seat that is told to stop while it waits.
+    Thread.currentThread().interrupt();
+    assertThrows(RuntimeException.class, () -> run(b, p -> p.chooseNumber(sa, "How many", 0, 1)));
+    assertFalse(Thread.interrupted());
+    priority(b, "pass");
+    assertFalse(named(b, "Lightning Strike"), view(b).toString());
+
+    // A token that is gone speaks for itself.
+    Card token = TokenInfo.getProtoType("r_1_1_goblin", of(strike), b.them, false);
+    run(b, p -> p.confirmAction(of(token), null, "Draw?", List.of(), null, Map.of()), "no");
+    assertJson("{'type':'Creature - Goblin','colors':'R'}", info(b, "Goblin Token"));
+    SeatText.check(b.text(), b.views(), "");
+  }
+
+  @Test
+  void everyKindOfQuestionHasItsSource() throws Exception {
+    Board b = new Board();
+    Card source = b.nowhere(b.you, "Lightning Strike");
+    Card land = b.yours("Mountain");
+    b.inHand("Shock");
+    SpellAbility sa = of(source);
+    List<AbilitySub> modes =
+        b.nowhere(b.you, "Boros Charm").getFirstSpellAbility().getAdditionalAbilityList("Choices");
+    modes.forEach(m -> m.setActivatingPlayer(b.you));
+    CardCollection one = new CardCollection(land), two = new CardCollection(land);
+    two.add(b.yours("Forest"));
+    List<Consumer<ClaudeController>> asks =
+        List.of(
+            p -> p.chooseModeForAbility(sa, modes, 1, 1, false),
+            p -> p.payCostToPreventEffect(new Cost("PayLife<1>", false), sa, false, null),
+            p -> p.askDiscard(0, 1, one, sa),
+            p -> p.chooseCardsToDiscardFrom(b.them, sa, one, 0, 1, null),
+            p -> p.chooseCardsForEffect(one, sa, "Take", 0, 1, true, Map.of()),
+            p -> p.chooseSingleEntityForEffect(one, null, sa, "Take", true, null, Map.of()),
+            p -> p.chooseEntitiesForEffect(one, 0, 1, null, sa, "Take", null, Map.of()),
+            p -> p.chooseSingleCardForZoneChange(null, null, sa, one, null, "Take", true, null),
+            p -> p.choosePermanentsToSacrifice(sa, 0, 1, one, "one"),
+            p -> p.chooseSingleSpellForEffect(List.of(of(land), of(land)), sa, "Which", Map.of()),
+            p -> p.chooseCardName(sa, List.of(face("Shock"), face("Forest")), ""));
+    for (Consumer<ClaudeController> ask : asks) {
+      int before = b.views().size();
+      run(b, ask, "#0");
+      assertEquals(before + 1, b.views().size(), b.text());
+      assertTrue(named(b, "Lightning Strike"), view(b).toString());
+    }
+    b.talk(p -> p.chooseCardName(sa, f -> true, "of any kind", ""), "No Such Card", "Shock");
+    for (int asked = 1; asked <= 2; asked++)
+      assertTrue(
+          map(map(Json.read(b.views().get(b.views().size() - asked))).get("cards"))
+              .containsKey("Lightning Strike"));
+  }
+
+  @Test
+  void yesOrNoAboutATriggerAnXAndAnOptionalCost() {
+    Board b = new Board();
+    for (int i = 0; i < 12; i++) b.yours("Mountain");
+    var trigger = b.nowhere(b.you, "Reclamation Sage").getTriggers().iterator().next();
+    Card source = b.nowhere(b.you, "Lightning Strike");
+    trigger.setHostCard(source);
+    SpellAbility may = of(source);
+    may.setOptionalTrigger(true);
+    run(b, p -> p.confirmTrigger(new WrappedAbility(trigger, may, b.you)), "no");
+    assertTrue(named(b, "Lightning Strike"), view(b).toString());
+
+    SpellAbility blaze = b.nowhere(b.you, "Blaze").getFirstSpellAbility();
+    blaze.setActivatingPlayer(b.you);
+    int before = b.views().size();
+    run(b, p -> p.playChosenSpellAbility(blaze), "#1", "#0");
+    Map<String, Object> x = map(Json.read(b.views().get(before)));
+    assertEquals("X for Blaze", str(map(x.get("question")), "title"));
+    assertTrue(map(x.get("cards")).containsKey("Blaze"), x.toString());
+
+    SpellAbility burst = b.nowhere(b.you, "Burst Lightning").getFirstSpellAbility();
+    burst.setActivatingPlayer(b.you);
+    before = b.views().size();
+    run(b, p -> p.playSaFromPlayEffect(burst), "no", "#0");
+    Map<String, Object> kick = map(Json.read(b.views().get(before)));
+    assertTrue(str(map(kick.get("question")), "title").startsWith("Pay optional cost "));
+    assertTrue(map(kick.get("cards")).containsKey("Burst Lightning"), kick.toString());
+  }
+
+  @Test
+  void aReplacementEffectNamesItsCardOnlyWhenTheSeatMaySeeIt() {
+    Board b = new Board();
+    b.inHand("Mountain");
+    var mine = b.nowhere(b.you, "Rest in Peace").getReplacementEffects().iterator().next();
+    run(b, p -> p.confirmReplacementEffect(mine, null, null, "exile it"), "no");
+    assertTrue(named(b, "Rest in Peace"), view(b).toString());
+    var theirs = b.theirHand("Leyline of the Void").getReplacementEffects().iterator().next();
+    run(b, p -> p.confirmReplacementEffect(theirs, null, null, "exile it"), "no");
+    assertFalse(b.views().get(1).contains("Leyline"), b.views().get(1));
+  }
+
+  @Test
+  void aFaceDownSourceStaysNameless() {
+    assertEquals(sourceFaceDown("Serra Angel"), sourceFaceDown("Gray Ogre"));
+  }
+
+  private static String sourceFaceDown(String hidden) {
+    Board b = new Board();
+    Card down = b.faceDown(b.theirs(hidden));
+    b.inHand("Mountain");
+    run(b, p -> p.confirmAction(of(down), null, "Draw?", List.of(), null, Map.of()), "no");
+    assertFalse(b.views().get(0).contains(hidden), b.views().get(0));
+    return b.views().get(0);
   }
 
   private static forge.card.ICardFace face(String name) {

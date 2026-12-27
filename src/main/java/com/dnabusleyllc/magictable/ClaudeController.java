@@ -138,6 +138,23 @@ public class ClaudeController extends PlayerControllerAi {
     said.add(new SeatView.Said(kind, text, "", List.of(), 0));
   }
 
+  /** The card that asks the question in hand, for the view. The title may be all that names it. */
+  Card source;
+
+  private <T> T about(Card card, Supplier<T> question) {
+    Card before = source;
+    source = card;
+    try {
+      return question.get();
+    } finally {
+      source = before;
+    }
+  }
+
+  private <T> T about(SpellAbility sa, Supplier<T> question) {
+    return about(sa == null ? null : sa.getHostCard(), question);
+  }
+
   /** A hint for pilots. */
   private void note(String x) {
     out.println(x);
@@ -833,12 +850,17 @@ public class ClaudeController extends PlayerControllerAi {
   @Override
   public String chooseCardName(
       SpellAbility sa, java.util.List<forge.card.ICardFace> faces, String m) {
-    return pick(src(sa) + "NAME", faces.stream().map(x -> x.getName()).toList(), 1, 1).get(0);
+    List<String> names = faces.stream().map(x -> x.getName()).toList();
+    return about(sa, () -> pick(src(sa) + "NAME", names, 1, 1).get(0));
   }
 
   @Override
   public String chooseCardName(
       SpellAbility sa, Predicate<forge.card.ICardFace> cpp, String valid, String m) {
+    return about(sa, () -> askCardName(sa, cpp, valid));
+  }
+
+  private String askCardName(SpellAbility sa, Predicate<forge.card.ICardFace> cpp, String valid) {
     while (true) {
       printLog();
       out.println("? NAME a card for " + src(sa) + valid);
@@ -1193,8 +1215,8 @@ public class ClaudeController extends PlayerControllerAi {
       Player foe = getGame().getPlayers().stream().filter(p -> p != player).findFirst().get();
       if (burn(a, foe) > 0)
         note("  BURN " + burn(a, foe) + " " + sureAttack(foe, root) + " " + foe.getLife());
-      for (GameObject o : pick("TARGET for " + src(a) + a.getDescription(), c, min, max))
-        a.getTargets().add(o);
+      String title = "TARGET for " + src(a) + a.getDescription();
+      for (GameObject o : about(a, () -> pick(title, c, min, max))) a.getTargets().add(o);
     }
     return true;
   }
@@ -1205,16 +1227,12 @@ public class ClaudeController extends PlayerControllerAi {
       if (sa.canPlay()) sa.resolve();
       return true;
     }
-    if (sa.costHasManaX())
+    if (sa.costHasManaX()) {
+      String title = "X for " + sa.getHostCard().getName();
+      List<String> numbers = List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
       sa.setXManaCostPaid(
-          Integer.parseInt(
-              ask(
-                      "X for " + sa.getHostCard().getName(),
-                      List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"),
-                      1,
-                      1)
-                  .get(0)
-                  .toString()));
+          Integer.parseInt(about(sa, () -> ask(title, numbers, 1, 1)).get(0).toString()));
+    }
     paying = true;
     boolean ok;
     try {
@@ -1238,7 +1256,7 @@ public class ClaudeController extends PlayerControllerAi {
 
   @Override
   public boolean confirmTrigger(WrappedAbility w) {
-    return w.isMandatory() || yesNo("Use trigger? " + src(w) + w.getDescription());
+    return w.isMandatory() || about(w, () -> yesNo("Use trigger? " + src(w) + w.getDescription()));
   }
 
   @Override
@@ -1250,7 +1268,7 @@ public class ClaudeController extends PlayerControllerAi {
       Card c,
       Map<String, Object> pa) {
     if (msg != null && msg.startsWith("Do you want to play")) return true;
-    return yesNo(src(sa) + msg);
+    return about(sa, () -> yesNo(src(sa) + msg));
   }
 
   @Override
@@ -1264,14 +1282,18 @@ public class ClaudeController extends PlayerControllerAi {
                       .isEmpty())) return false;
       q = "copy a creature with Spider-Man";
     }
-    return yesNo("Apply? " + q);
+    String title = "Apply? " + q;
+    // The title does not always name the card, so it may be one that this seat must not know.
+    Card host = re == null ? null : re.getHostCard();
+    if (host != null && !host.getView().canBeShownTo(player.getView())) host = null;
+    return about(host, () -> yesNo(title));
   }
 
   @Override
   public boolean payCostToPreventEffect(
       Cost cost, SpellAbility sa, boolean paid, FCollectionView<Player> payers) {
     if (!ComputerUtilCost.canPayCost(cost, sa, player, true)) return false;
-    if (!yesNo("Pay " + cost + " for " + src(sa) + "?")) return false;
+    if (!about(sa, () -> yesNo("Pay " + cost + " for " + src(sa) + "?"))) return false;
     return new CostPayment(cost, sa).payComputerCosts(new AiCostDecision(player, sa, true));
   }
 
@@ -1283,7 +1305,7 @@ public class ClaudeController extends PlayerControllerAi {
     List<String> n = new ArrayList<>();
     for (AbilitySub s : ok) n.add(s.getDescription());
     List<AbilitySub> r = new ArrayList<>();
-    for (int i : ask("MODE for " + src(sa), n, min, num)) r.add(ok.get(i));
+    for (int i : about(sa, () -> ask("MODE for " + src(sa), n, min, num))) r.add(ok.get(i));
     return r;
   }
 
@@ -1291,14 +1313,14 @@ public class ClaudeController extends PlayerControllerAi {
   public String chooseSomeType(
       String kind, SpellAbility sa, Collection<String> valid, boolean opt) {
     List<String> l = new ArrayList<>(valid);
-    return l.get(ask(src(sa) + "choose " + kind, l, 1, 1).get(0));
+    return l.get(about(sa, () -> ask(src(sa) + "choose " + kind, l, 1, 1)).get(0));
   }
 
   @Override
   public int chooseNumber(SpellAbility sa, String t, int min, int max) {
     List<String> l = new ArrayList<>();
     for (int i = min; i <= max; i++) l.add("" + i);
-    return min + ask(src(sa) + t, l, 1, 1).get(0);
+    return min + about(sa, () -> ask(src(sa) + t, l, 1, 1)).get(0);
   }
 
   @Override
@@ -1319,7 +1341,7 @@ public class ClaudeController extends PlayerControllerAi {
   }
 
   public CardCollection askDiscard(int min, int max, CardCollection valid, SpellAbility sa) {
-    return new CardCollection(pick("DISCARD " + src(sa), valid, min, max));
+    return new CardCollection(about(sa, () -> pick("DISCARD " + src(sa), valid, min, max)));
   }
 
   @Override
@@ -1348,7 +1370,8 @@ public class ClaudeController extends PlayerControllerAi {
               + "): "
               + String.join(", ", names));
     }
-    return new CardCollection(pick("DISCARD from " + p + " - " + src(sa), valid, min, max));
+    String title = "DISCARD from " + p + " - " + src(sa);
+    return new CardCollection(about(sa, () -> pick(title, valid, min, max)));
   }
 
   @Override
@@ -1377,7 +1400,7 @@ public class ClaudeController extends PlayerControllerAi {
       int max,
       boolean opt,
       Map<String, Object> p) {
-    return new CardCollection(pick(src(sa) + t, l, opt ? 0 : min, max));
+    return new CardCollection(about(sa, () -> pick(src(sa) + t, l, opt ? 0 : min, max)));
   }
 
   @Override
@@ -1390,7 +1413,7 @@ public class ClaudeController extends PlayerControllerAi {
       Player tp,
       Map<String, Object> p) {
     if (dr != null) reveal(dr);
-    List<T> r = pick(src(sa) + t, l, opt ? 0 : 1, 1);
+    List<T> r = about(sa, () -> pick(src(sa) + t, l, opt ? 0 : 1, 1));
     return r.isEmpty() ? null : r.get(0);
   }
 
@@ -1405,13 +1428,13 @@ public class ClaudeController extends PlayerControllerAi {
       Player tp,
       Map<String, Object> p) {
     if (dr != null) reveal(dr);
-    return pick(src(sa) + t, l, min, max);
+    return about(sa, () -> pick(src(sa) + t, l, min, max));
   }
 
   @Override
   public SpellAbility chooseSingleSpellForEffect(
       List<SpellAbility> l, SpellAbility sa, String t, Map<String, Object> p) {
-    return l.size() == 1 ? l.get(0) : pick(src(sa) + t, l, 1, 1).get(0);
+    return l.size() == 1 ? l.get(0) : about(sa, () -> pick(src(sa) + t, l, 1, 1)).get(0);
   }
 
   @Override
@@ -1424,14 +1447,14 @@ public class ClaudeController extends PlayerControllerAi {
       String t,
       boolean opt,
       Player dec) {
-    List<Card> r = pick(src(sa) + t, l, opt ? 0 : 1, 1);
+    List<Card> r = about(sa, () -> pick(src(sa) + t, l, opt ? 0 : 1, 1));
     return r.isEmpty() ? null : r.get(0);
   }
 
   @Override
   public CardCollectionView choosePermanentsToSacrifice(
       SpellAbility sa, int min, int max, CardCollectionView v, String m) {
-    return new CardCollection(pick("SACRIFICE " + src(sa) + m, v, min, max));
+    return new CardCollection(about(sa, () -> pick("SACRIFICE " + src(sa) + m, v, min, max)));
   }
 
   @Override
@@ -1457,8 +1480,8 @@ public class ClaudeController extends PlayerControllerAi {
     if (!o.isEmpty()) {
       SpellAbility w = forge.game.GameActionUtil.addOptionalCosts(sa, o);
       w.setActivatingPlayer(player);
-      if (ComputerUtilCost.canPayCost(w, player, true)
-          && yesNo("Pay optional cost " + o + " for " + sa.getHostCard() + "?")) sa = w;
+      String title = "Pay optional cost " + o + " for " + sa.getHostCard() + "?";
+      if (ComputerUtilCost.canPayCost(w, player, true) && about(w, () -> yesNo(title))) sa = w;
     }
     if (!askTargets(sa)) return false;
     paying = true;

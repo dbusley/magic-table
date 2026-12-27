@@ -131,6 +131,9 @@ public record SeatView(
     }
     for (Player p : List.of(o, player))
       for (Card c : p.getCardsIn(ZoneType.Battlefield)) if (c.isToken()) tokens.put(c.getName(), c);
+    // The card that asks may be in none of the zones, as one that is being cast.
+    Card asks = pilot.source;
+    if (asks != null && asks.isToken()) tokens.putIfAbsent(asks.getName(), asks);
     Side you = side(player, player), them = side(o, player);
     return new SeatView(
         line,
@@ -145,7 +148,7 @@ public record SeatView(
         stack,
         said,
         question,
-        cards(tokens, List.of(you, them), hand, stack, said, question));
+        cards(tokens, asks, List.of(you, them), hand, stack, said, question));
   }
 
   private static Side side(Player p, Player viewer) {
@@ -255,6 +258,7 @@ public record SeatView(
 
   private static Map<String, Info> cards(
       Map<String, Card> tokens,
+      Card asks,
       List<Side> sides,
       List<Shown> hand,
       List<OnStack> stack,
@@ -275,6 +279,7 @@ public record SeatView(
       names.putIfAbsent(s.under(), false);
     }
     for (OnStack s : stack) names.putIfAbsent(s.name(), tokens.containsKey(s.name()));
+    if (asks != null) names.merge(asks.getName(), asks.isToken(), Boolean::logicalAnd);
     // A card may be named by its name alone.
     if (question.title().endsWith("NAME"))
       for (Choice c : question.choices()) names.putIfAbsent(c.label(), false);

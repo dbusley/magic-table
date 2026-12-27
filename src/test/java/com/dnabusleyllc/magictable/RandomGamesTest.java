@@ -49,17 +49,20 @@ class RandomGamesTest {
     // If this JVM is told to stop, no game is left behind.
     Thread stop = new Thread(() -> running.forEach(Process::destroyForcibly));
     Runtime.getRuntime().addShutdownHook(stop);
-    // One more than the random games at a time, for the game against Forge's AI.
-    var pool = Executors.newFixedThreadPool(games > 2 ? 4 : 3);
+    // Two more than the random games at a time, for the games against Forge's AI.
+    var pool = Executors.newFixedThreadPool(4);
     List<String> failed = new ArrayList<>();
     try {
       List<Future<?>> all = new ArrayList<>();
-      all.add(
-          pool.submit(
-              () -> {
-                playAgainstForgesAi();
-                return null;
-              }));
+      for (int seat = 1; seat <= 2; seat++) {
+        int ai = seat;
+        all.add(
+            pool.submit(
+                () -> {
+                  playAgainstForgesAi(ai);
+                  return null;
+                }));
+      }
       for (int i = 0; i < games; i++) {
         String a = decks.get(2 * i % decks.size()), b = decks.get((2 * i + 1) % decks.size());
         all.add(
@@ -120,6 +123,9 @@ class RandomGamesTest {
         new ProcessBuilder(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-Xmx1g",
+                // A game is over before the second compiler pays for itself. Without it each takes
+                // about half the processor time, which counts on a machine with two cores.
+                "-XX:TieredStopAtLevel=1",
                 "-Dfuzz=true",
                 "-Dstdout.encoding=UTF-8",
                 "-Dfile.encoding=UTF-8",
@@ -148,14 +154,15 @@ class RandomGamesTest {
   }
 
   /** Forge's AI has one seat, and no view file is written for it. */
-  private void playAgainstForgesAi() throws Exception {
+  private void playAgainstForgesAi(int ai) throws Exception {
     Path dir = Files.createTempDirectory("seatview");
     // Lands alone, so the game is soon over: a player runs out of cards.
     Path deck = Files.writeString(dir.resolve("lands.txt"), "7 Island\n");
-    String where = "Forge's AI in seat 1, files kept in " + dir;
-    run(dir, 1, "Ada AI " + deck, "Ben b " + deck, where);
-    assertTrue(Files.exists(dir.resolve("seat2.jsonl.gz")), "no views of seat 2: " + where);
-    assertFalse(Files.exists(dir.resolve("seat1.jsonl.gz")), "views of an AI seat: " + where);
+    String where = "Forge's AI in seat " + ai + ", files kept in " + dir;
+    String seat1 = (ai == 1 ? "Ada AI " : "Ada a ") + deck;
+    run(dir, 1, seat1, (ai == 2 ? "Ben AI " : "Ben b ") + deck, where);
+    assertTrue(Files.exists(dir.resolve("seat" + (3 - ai) + ".jsonl.gz")), "no views: " + where);
+    assertFalse(Files.exists(dir.resolve("seat" + ai + ".jsonl.gz")), "views of an AI: " + where);
     delete(dir);
   }
 

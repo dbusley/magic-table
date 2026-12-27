@@ -124,6 +124,11 @@ final class Board {
     return put(them, ZoneType.Library, name);
   }
 
+  /** A card that is in no zone. */
+  Card nowhere(Player owner, String name) {
+    return Card.fromPaperCard(StaticData.instance().getCommonCards().getCard(name), owner);
+  }
+
   /** A permanent that one player owns and the other controls. */
   Card holds(Player owner, Player holder, String name) {
     Card c = Card.fromPaperCard(StaticData.instance().getCommonCards().getCard(name), owner);
