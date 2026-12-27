@@ -46,7 +46,8 @@ A person comes first and models later. So this part makes the process, the saved
 - Rebuilding `runtime.zip`. Part 2c does it. Approving this spec approves that, as `CLAUDE.md` asks.
 - Any change to prompts, help, menus, the text a seat gets, `ClaudeController.java` or the patch.
 - A model or a Claude agent in a seat of these formats. The process refuses them.
-- `play.py`, `table.py`, `app.py`, `viewer.py` and the New game menu. They play Constructed only.
+- Offering the formats anywhere but on the app's command line. `play.py`, `table.py`, `app.py` and the New game menu play Constructed only for now. `play.py` stays, for models and benchmarks (ADR 0007), and gets the formats when models may play them. The menu gets them with the browser seat.
+- Any change to `viewer.py`.
 - The browser seat, and an advice text for a person about commanders.
 - More than two players. The data has room for them, and nothing else does.
 - Lists of banned cards and legal sets, sideboards, companions, Oathbreaker, Duel Commander, and the 60-card Standard Brawl.
@@ -259,6 +260,17 @@ Five of the Brawl games were played with Inferno Titan in the place of Etali, Pr
 - **Backlog item 38 is real.** A seat that answers at random crashed a game, because nothing sets the shares of divided damage (`getDividedValue` is null). The item says "Not reproduced".
 - **A misspelled card in a Constructed deck is accepted.** Forge makes an empty card of that name. This becomes a backlog item.
 
+### Settled by the owner
+
+On 2026-12-27 the owner decided:
+
+1. The decks are in `decks/brawl/` and `decks/commander/`.
+2. Banned cards and legal sets are not checked here. That is left to step Q, and the README says so.
+3. Sets, numbers and the `About` part of Arena's export are read. `Sideboard` and `Companion` are refused. The form of the export is from memory and was not checked against Arena.
+4. Only the app's command line offers the formats for now. `play.py` gets them when models may play them.
+5. The process accepts a person's seat, although no program offers it yet, and the random games test it.
+6. Emblems are shown in the two new formats. Constructed stays as it is.
+
 ### Other files
 
 - `README.md`: the formats under "Decks" and in the section on the Java app, what is not checked, and `make java` until 2c.
@@ -330,9 +342,4 @@ Five of the Brawl games were played with Inferno Titan in the place of Etali, Pr
 
 ## 7. Open questions
 
-1. **Where do the decks go?** In `decks/` itself they would appear in every menu for Constructed and be dealt in the random games, and fail there. Suggestion: `decks/brawl/` and `decks/commander/`.
-2. **Should banned cards be checked now?** It needs two more files in `runtime.zip`, which is rebuilt in 2c anyway, and about 30 lines. But the lists get old between rebuilds, and step Q needs them for every format. Suggestion: no, leave it to step Q, and say in the README that it is not checked.
-3. **How much of Arena's export is read?** You asked for the commander the way Arena names it. With the sets, the numbers and the `About` part, a whole export can be saved as a file. The form is from memory and was not checked against Arena. Suggestion: read those, and refuse `Sideboard` and `Companion`, which cannot be played here.
-4. **Which programs offer the formats?** Suggestion: only the app's command line. `play.py` will be removed, and the New game menu gets the choice with the browser seat.
-5. **May a person already have a seat?** Nothing offers it yet, but the process has to tell people from models. Suggestion: yes, the process accepts a person's seat and refuses every other one, and the random games test it.
-6. **Are emblems shown?** They are in the command zone too, but no Constructed game shows them today. Suggestion: show them in the two new formats, and leave Constructed as it is.
+None
