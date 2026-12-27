@@ -406,8 +406,15 @@ class Run(unittest.TestCase):
             run(self, '--save', '--games', '3', games=stopped)
         self.assertEqual([os.path.basename(x) for x in arm.call_args.args[0]], ['g1'])
         # without --save nothing is counted or even loaded
-        with mock.patch.dict(sys.modules, blunders=None):
-            self.assertNotIn('counted', run(self).out)
+        with mock.patch.object(play, '_counter') as load:
+            with mock.patch.object(blunders, 'arm') as arm:
+                run(self, '--compare', games=[dict(game(), folder='g')])
+        load.assert_not_called()
+        arm.assert_not_called()
+        with mock.patch.dict(sys.modules):
+            del sys.modules['blunders']
+            run(self)
+            self.assertNotIn('blunders', sys.modules)
 
     def test_blunders_loaded_before_the_first_game(self):
         def loaded():
@@ -418,13 +425,32 @@ class Run(unittest.TestCase):
             del sys.modules['blunders']
             run(self, '--save', games=[loaded])
 
+    def test_blunders_load_on_their_own(self):
+        # a fresh process, where only the repository is on the path, as for python3 play.py
+        code = (
+            'import sys; sys.path.insert(0, sys.argv[1]); import play; '
+            'print(getattr(play._counter(), "__name__", "not loaded"))'
+        )
+        env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
+        done = subprocess.run(
+            [sys.executable, '-B', '-c', code, ROOT],
+            capture_output=True,
+            text=True,
+            cwd=folder(self),
+            env=env,
+        )
+        self.assertEqual((done.stdout, done.stderr), ('blunders\n', ''))
+
     def test_blunders_fail(self):
         field = dict(games=1, skipped=0, own_side=[0, 0], ended=[0, 0], wasted=None)
         options = ('--save', '--compare', '--games', '2')
         games = [dict(game(w), folder='g') for w in ('Ada', 'Ben', 'draw', 'Ada')]
 
         def counted():
-            r = run(self, *options, games=games)
+            try:
+                r = run(self, *options, games=games)
+            except BaseException as e:
+                self.fail(f'the record was lost: {e!r}')
             rec = dict(r.records[0], date='')
             arms = [dict(a) for a in rec['arms']]
             fields = [a.pop('blunders') for a in arms]
@@ -470,11 +496,15 @@ class Run(unittest.TestCase):
                 fails(error.__name__)
 
         # Ctrl+C twice while counting, and once more while the file is written
+        ignored = []
+
         def twice(*args):
             try:
                 signal.raise_signal(signal.SIGINT)
-            finally:
-                signal.raise_signal(signal.SIGINT)
+            except KeyboardInterrupt:
+                signal.raise_signal(signal.SIGINT)  # pressed again while the first is handled
+                ignored.append(True)
+                raise
 
         def pressed(rec, folder, save=bench.save):
             signal.raise_signal(signal.SIGINT)
@@ -484,6 +514,7 @@ class Run(unittest.TestCase):
         self.addCleanup(signal.signal, signal.SIGINT, before)
         with mock.patch.object(blunders, 'arm', twice):
             fails('KeyboardInterrupt')
+        self.assertEqual(ignored, [True])
         with mock.patch.object(blunders, 'arm', return_value=field):
             with mock.patch.object(bench, 'save', pressed):
                 self.assertEqual(counted(), (as_before, [field, field], []))
@@ -561,6 +592,7 @@ class Report(unittest.TestCase):
                 '    blunders in 100 games: ' + second,
             ],
         )
+        self.assertIn('own side 0 of 5 (0%), ', bench.blunders(dict(helped, own_side=[0, 5])))
         self.assertEqual(
             bench.blunders(dict(helped, games=97, skipped=3)),
             'blunders in 97 games, 3 skipped: ' + first,

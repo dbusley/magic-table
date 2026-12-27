@@ -36,6 +36,7 @@ USE_BRAND = (
     'activate Fanatical Firebrand {{T}, Sacrifice CARDNAME} {T}, Sacrifice Fanatical '
     'Firebrand: It deals 1 damage to any target.  id13'
 )
+USE_RELIC = 'activate Test Relic {{T}} {T}: Draw a card.  id14'
 AUTO, FALLBACK = 'automatic', 'FALLBACK: no usable answer'
 
 
@@ -115,6 +116,7 @@ DAMAGE = [
     damage('#0;#2', *ADA_BOTH, choose='2'),
     damage('#1', 'Ben', 'Test Bear 2/2 [theirs] id90'),  # one side only
     damage('#0', *ADA_BOTH),  # itself
+    damage('#0', 'Ada', 'Test Bear 2/2 [mine] id2'),  # only its own side
 ]
 
 
@@ -175,6 +177,9 @@ class Counts(Made):
             counts = self.counted(steps, coach=True, deck=BRAND_DECK)
         self.assertEqual(counts['wasted'], [1, 2])
         self.assertEqual(judge.call_count, 4)
+        # another ability is not the Firebrand's
+        other = [act(3, USE_RELIC, USE_BRAND, USE_RELIC)]
+        self.assertEqual(self.counted(other, coach=True, deck=BRAND_DECK)['wasted'], [0, 1])
         # the facts of the table are judged with: the attack and the ability together can win
         facts = '  FACT Attacking with everything deals 19 if nothing blocks. They have 20 life.\n'
         counts = self.counted(steps[:1], coach=True, deck=BRAND_DECK, facts=facts)
@@ -215,17 +220,13 @@ class Counts(Made):
             self.assertEqual(counts['wasted'], [0, 0], why)
 
     def test_ben(self):
-        targets = ('Ada', 'Ben', 'Test Bear 2/2 [mine] id2', 'Test Bear 2/2 [theirs] id90')
-        steps = [
-            damage('#1', *targets),  # Ben himself or herself
-            damage('#2', *targets),
-            damage('#0', *targets),
-            damage('#3', *targets),
-        ]
-        folder = temp(self)
-        game_files(folder, steps, seat='Ben')
-        self.assertEqual(sorted(os.listdir(folder)), ['decisions-Ben.txt', 'seat2.txt'])
-        self.assertEqual(blunders.game(folder, 'Ben', False)['own_side'], [2, 4])
+        # one pick in each game, so that Ada's side cannot stand in for Ben's
+        for picked, expected in (('#1', [1, 1]), ('#0', [0, 1])):
+            folder = temp(self)
+            game_files(folder, [damage(picked, 'Ada', 'Ben')], seat='Ben')
+            self.assertEqual(sorted(os.listdir(folder)), ['decisions-Ben.txt', 'seat2.txt'])
+            self.assertEqual(blunders.game(folder, 'Ben', False)['own_side'], expected, picked)
+            self.assertEqual(blunders.arm([folder], 'Ben', False)['own_side'], expected, picked)
 
     def test_saved_games(self):
         """A saved transcript with the moves of its game, each as if the model was asked."""
@@ -305,9 +306,11 @@ class Arm(Made):
                 with self.assertRaisesRegex(ValueError, reasons[name]) as e:
                     blunders.game(folder, 'Ada', False)
                 self.assertNotIn(top, str(e.exception))
-        with mock.patch.object(blunders.formats, 'own_side', side_effect=KeyError('x')):
-            with self.assertRaisesRegex(ValueError, r'^the replay failed \(KeyError'):
-                blunders.game(good, 'Ada', False)
+        for error in (KeyError, RuntimeError, IndexError):
+            with mock.patch.object(blunders.formats, 'own_side', side_effect=error('x')):
+                with self.assertRaisesRegex(ValueError, rf'^the replay failed \({error.__name__}'):
+                    blunders.game(good, 'Ada', False)
+                self.assertIsNone(blunders.arm([good], 'Ada', False))
         with self.assertRaisesRegex(ValueError, 'no seat "Cy"'):
             blunders.game(good, 'Cy', False)
         self.assertEqual(
@@ -432,6 +435,58 @@ class Command(Made):
             self.addCleanup(os.rename, os.path.join(os.path.dirname(top), 'games'), top)
             with mock.patch.object(blunders, 'H', os.path.dirname(top)):
                 self.assertEqual(run('a-2'), (code, out))
+
+    def test_broken_games(self):
+        top = temp(self)
+        broken = [
+            '{',
+            '[]',
+            '{}',
+            '{"label": "x", "winner": "Ada", "seats": []}',
+            '{"label": 3, "winner": "Ada", "seats": {}}',
+        ]
+        for i, text in enumerate(broken):
+            folder = os.path.join(top, f'a{i}')
+            game_files(folder, [damage('#1', *ADA_BOTH)])
+            write(folder, 'summary.json', text)
+        # no transcript, and nothing in the label to say whether it had help
+        folder = os.path.join(top, 'b')
+        game_files(folder, [damage('#1', *ADA_BOTH)])
+        summary(folder, 'A vs B')
+        os.remove(os.path.join(folder, 'seat1.txt'))
+        code, out = run('a0', 'b', '--games', top)
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            out[: len(broken) + 2],
+            ['A vs B | Ada | stand-in/tiny | plain', '    no game could be counted']
+            + [f'Skipped a{i}: summary.json is broken' for i in range(len(broken))],
+        )
+        self.assertTrue(out[len(broken) + 2].startswith('Skipped b: cannot read seat1.txt'))
+        # JSON that is nested too deeply, which not every Python reports in the same way
+        with mock.patch.object(blunders.json, 'loads', side_effect=RecursionError):
+            code, out = run('a0', '--games', top)
+        self.assertEqual((code, out[0]), (1, 'Skipped a0: summary.json is broken'))
+
+    def test_blocks(self):
+        top = temp(self)
+        for name, label, model in (
+            ('a', 'A vs B, plain', 'one'),
+            ('b', 'A vs C, plain', 'one'),
+            ('c', 'A vs B, plain', 'two'),
+            ('d', 'A vs B, plain', 'one'),
+        ):
+            folder = os.path.join(top, name)
+            game_files(folder, [damage('#1', *ADA_BOTH)])
+            summary(folder, label, Ada=model)
+        code, out = run('a', 'd', '--games', top)
+        self.assertEqual(
+            [(out[i], out[i + 1].split(':')[0].strip()) for i in (0, 2, 4)],
+            [
+                ('A vs B, plain | Ada | one | plain', 'blunders in 2 games'),
+                ('A vs C, plain | Ada | one | plain', 'blunders in 1 games'),
+                ('A vs B, plain | Ada | two | plain', 'blunders in 1 games'),
+            ],
+        )
 
     def test_two_models(self):
         top = temp(self)
