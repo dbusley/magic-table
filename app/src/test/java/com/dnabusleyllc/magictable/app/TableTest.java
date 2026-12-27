@@ -1,0 +1,621 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.dnabusleyllc.magictable.app;
+
+import static com.dnabusleyllc.magictable.app.WebTest.get;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.dnabusleyllc.magictable.Duel;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TimeZone;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
+class TableTest {
+  static final Duration LONG = Duration.ofMinutes(30);
+
+  @TempDir Path temp;
+
+  /** A repository with the stand-in in place of the engine, and no games. */
+  static Path standIn(Path folder) throws IOException {
+    Files.createDirectories(folder.resolve("decks"));
+    for (String deck : List.of("red", "auras", "control", "my_deck")) {
+      Files.writeString(folder.resolve("decks/" + deck + ".txt"), "60 Mountain\n");
+    }
+    for (String name : List.of("viewer.html", "ada.svg", "ben.svg")) {
+      Files.copy(WebTest.REPOSITORY.resolve(name), folder.resolve(name));
+    }
+    Path classes =
+        Files.createDirectories(folder.resolve("runtime/app/com/dnabusleyllc/magictable"));
+    try (Stream<Path> built = Files.list(standInClasses())) {
+      for (Path file : built.filter(Files::isRegularFile).toList()) {
+        Files.copy(file, classes.resolve(file.getFileName().toString()));
+      }
+    }
+    Files.createDirectories(folder.resolve("runtime/lib"));
+    // Made in the wrong order. An empty jar on the classpath is passed over.
+    for (String jar : List.of("b.jar", "a.jar", "note.txt")) {
+      Files.writeString(folder.resolve("runtime/lib/" + jar), "");
+    }
+    Files.writeString(folder.resolve("runtime.zip"), "a small archive");
+    Files.writeString(folder.resolve("runtime/.stamp"), sha256("a small archive") + "\n");
+    return folder;
+  }
+
+  private static Path standInClasses() {
+    try {
+      return Path.of(Duel.class.getProtectionDomain().getCodeSource().getLocation().toURI())
+          .resolve("com/dnabusleyllc/magictable");
+    } catch (URISyntaxException e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  static String sha256(String text) {
+    try {
+      return HexFormat.of()
+          .formatHex(
+              MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  /** Tells the stand-in what to do. */
+  static void tell(Path folder, String name, String text) throws IOException {
+    Files.writeString(folder.resolve("decks").resolve(name), text);
+  }
+
+  static Table table(Path folder, Duration limit) {
+    return new Table(
+        folder,
+        1,
+        new Table.Player("Ada", "ai", "red"),
+        new Table.Player("Ben", "ai", "auras"),
+        limit);
+  }
+
+  /** For what another process or thread has to do first. */
+  static void until(String what, BooleanSupplier done) throws InterruptedException {
+    long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+    while (!done.getAsBoolean()) {
+      assertTrue(System.nanoTime() < end, "never happened: " + what);
+      Thread.sleep(20);
+    }
+  }
+
+  static void untilFile(Path folder, String name) throws InterruptedException {
+    until(name, () -> Files.exists(folder.resolve("decks").resolve(name)));
+  }
+
+  static long pid(Path folder) throws IOException {
+    return Long.parseLong(Files.readString(folder.resolve("decks/pid")));
+  }
+
+  static boolean alive(long pid) {
+    return ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false);
+  }
+
+  /** The one game folder. */
+  static Path game(Path folder) throws IOException {
+    try (Stream<Path> all = Files.list(folder.resolve("games"))) {
+      List<Path> games = all.toList();
+      assertEquals(1, games.size(), games.toString());
+      return games.get(0);
+    }
+  }
+
+  static JsonNode summary(Path game) throws IOException {
+    return Games.JSON.readTree(Files.readString(game.resolve("summary.json")));
+  }
+
+  static JsonNode replayOf(Path game) throws IOException {
+    try (var in = new GZIPInputStream(Files.newInputStream(game.resolve("replay.json.gz")))) {
+      return Games.JSON.readTree(in.readAllBytes());
+    }
+  }
+
+  private static <T> T done(Future<T> future) throws Exception {
+    return future.get(30, TimeUnit.SECONDS);
+  }
+
+  /** The message of the IOException that play() ends with. */
+  private static String failure(Future<ObjectNode> future) throws Exception {
+    ExecutionException e = assertThrows(ExecutionException.class, () -> done(future));
+    assertEquals(IOException.class, e.getCause().getClass(), e.getCause().toString());
+    return e.getCause().getMessage();
+  }
+
+  private static void assertNoRecord(Path folder) throws IOException {
+    Path game = game(folder);
+    assertFalse(Files.exists(game.resolve("replay.json.gz")));
+    assertFalse(Files.exists(game.resolve("summary.json")));
+  }
+
+  private static void assertEnded(ObjectNode summary, Path folder, String winner, String detail)
+      throws IOException {
+    assertEquals(winner, summary.get("winner").asString(), summary.toString());
+    assertEquals(detail, summary.get("detail").asString(), summary.toString());
+    assertEquals(summary, summary(game(folder)));
+    assertFalse(alive(pid(folder)), "the game's process is still there");
+  }
+
+  @Test
+  void keyStaysSecret() throws Exception {
+    Path folder = standIn(temp.resolve("folder"));
+    tell(folder, "wait", "2");
+    // A second game beside it, for its key.
+    Path other = standIn(temp.resolve("other"));
+    Table second = table(other, LONG);
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    Future<ObjectNode> beside = pool.submit(second::play);
+    Process app = ViewerAppTest.playing(folder, Map.of());
+    try (BufferedReader out = ViewerAppTest.lines(app)) {
+      StringBuilder said = new StringBuilder();
+      int port = ViewerAppTest.port(out, said);
+      untilFile(folder, "waiting");
+      String[] lines = Files.readString(folder.resolve("decks/stdin")).split("\n");
+      String key = lines[2];
+      assertTrue(key.matches("[0-9a-f]{16}"), "not 8 bytes in hex");
+      assertTrue(lines[0].startsWith("Ada AI "), lines[0]);
+      // As the system shows it, and as the process sees it.
+      Process ps =
+          new ProcessBuilder("ps", "-ww", "-o", "command=", "-p", "" + pid(folder)).start();
+      String command = new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+      // The Java that runs the app, when JAVA is not set.
+      String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+      assertTrue(command.startsWith(java + " "), "not the app's own Java");
+      assertTrue(command.contains("Engine$Guard"), "not the guard");
+      Map<String, String> seen = new LinkedHashMap<>();
+      seen.put("the command line", command);
+      for (String name : List.of("env", "args", "command", "classpath")) {
+        seen.put("the process's " + name, Files.readString(folder.resolve("decks").resolve(name)));
+      }
+      for (String path : List.of("/game?id=live", "/games", "/game", "/options")) {
+        seen.put("the answer to " + path, WebTest.ask(port, get(path)).text());
+      }
+      tell(folder, "go", "");
+      said.append(out.readLine());
+      seen.put("the last live answer", WebTest.ask(port, get("/game?id=live")).text());
+      seen.put(
+          "the saved game's answer",
+          WebTest.ask(port, get("/game?id=" + game(folder).getFileName())).text());
+      app.getOutputStream().close();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+      said.append(new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+      seen.put("what the app printed", said.toString());
+      try (Stream<Path> files = Files.list(game(folder))) {
+        for (Path file : files.toList()) {
+          seen.put(
+              file.getFileName().toString(),
+              file.toString().endsWith(".gz")
+                  ? replayOf(game(folder)).toString()
+                  : Files.readString(file));
+        }
+      }
+      // out.txt, err.txt, result.txt, replay.json.gz and summary.json.
+      assertTrue(seen.size() >= 15, "" + seen.keySet());
+      seen.forEach((source, text) -> assertFalse(text.contains(key), "the key is in " + source));
+      // A new one for each game.
+      done(beside);
+      assertFalse(
+          key.equals(Files.readString(other.resolve("decks/stdin")).split("\n")[2]),
+          "two games had one key");
+    } finally {
+      app.destroyForcibly();
+      second.stop();
+      pool.shutdown();
+    }
+  }
+
+  @Test
+  void eachSeatGetsItsDeckAndTheFolderTheLocalTime() throws Exception {
+    Path folder = standIn(temp.resolve("folder"));
+    // A zone of its own, where it is about three in the afternoon: a 12 hour clock and UTC both
+    // show on any computer, and neither midnight nor a change of the clocks can come.
+    int ahead = 15 - OffsetDateTime.now(ZoneOffset.UTC).getHour();
+    TimeZone usual = TimeZone.getDefault();
+    TimeZone.setDefault(TimeZone.getTimeZone(ZoneOffset.ofHours(ahead == 0 ? 1 : ahead)));
+    try {
+      LocalDateTime before = LocalDateTime.now().withNano(0);
+      table(folder, LONG).play();
+      LocalDateTime made =
+          LocalDateTime.parse(
+              game(folder).getFileName().toString().substring(0, 15),
+              DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+      assertFalse(made.isBefore(before) || made.isAfter(LocalDateTime.now()), made.toString());
+    } finally {
+      TimeZone.setDefault(usual);
+    }
+    List<String> lines = Files.readAllLines(folder.resolve("decks/stdin"));
+    assertEquals("Ada AI " + folder.resolve("decks/red.txt"), lines.get(0));
+    assertEquals("Ben AI " + folder.resolve("decks/auras.txt"), lines.get(1));
+  }
+
+  @Test
+  void whenThingsGoWrong() throws Exception {
+    // Most cases wait a second for Java's files, so they run side by side.
+    ExecutorService pool = Executors.newCachedThreadPool();
+    try {
+      List<Future<Void>> cases = new ArrayList<>();
+      for (Callable<Void> each :
+          List.<Callable<Void>>of(
+              () -> didNotStart(pool),
+              () -> stoppedBeforeReady(pool),
+              () -> stoppedDuringTheGame(pool),
+              () -> stoppedWhileAPictureHangs(pool),
+              () -> stoppedWhileTheTableIsFrozen(pool),
+              () -> stoppedWhileNoAnswerComes(pool),
+              () -> noAnswerToOnePicture(pool),
+              () -> stoppedButAlreadyWon(pool),
+              () -> timeLimit(),
+              () -> noResult(),
+              () -> results(),
+              () -> cannotBeWritten(pool),
+              () -> fromTheApp())) {
+        cases.add(pool.submit(each));
+      }
+      for (Future<Void> each : cases) {
+        each.get(50, TimeUnit.SECONDS);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+    assertThrows(IllegalArgumentException.class, () -> new Table.Player("Ada", "me", "red"));
+    assertThrows(IllegalArgumentException.class, () -> new Table.Player("Ada", "AI", "red"));
+    assertTrue(
+        Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"))
+            .contains("Duration.ofMinutes(30)"),
+        "a game has 30 minutes");
+    assertTrue(
+        Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/Table.java"))
+            .contains("new SecureRandom().nextBytes(secret)"),
+        "the key is from SecureRandom");
+    assertTrue(
+        Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/Table.java"))
+            .contains(
+                "snap(port, key, false);\n        stopped.await(200, TimeUnit.MILLISECONDS);"),
+        "a picture every 0.2 seconds");
+  }
+
+  private Void didNotStart(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("early"));
+    String said = "x".repeat(600) + "é".repeat(1490) + "the end\n";
+    tell(folder, "early", said);
+    Table table = table(folder, LONG);
+    assertEquals(
+        "The table did not start:\n" + said.substring(said.length() - 1500),
+        failure(pool.submit(table::play)));
+    assertNoRecord(folder);
+    assertNull(table.shown("live", 0, 0));
+    assertFalse(alive(pid(folder)));
+    return null;
+  }
+
+  private Void stoppedBeforeReady(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("silent"));
+    tell(folder, "silent", "");
+    Table table = table(folder, LONG);
+    Future<ObjectNode> playing = pool.submit(table::play);
+    untilFile(folder, "pid");
+    assertTrue(alive(pid(folder)));
+    assertNull(table.shown("live", 0, 0));
+    table.stop();
+    assertNull(done(playing));
+    assertNoRecord(folder);
+    assertFalse(alive(pid(folder)));
+    stoppedJustAfterItDied(pool);
+    // Stopped before it began: nothing is made.
+    Path early = standIn(temp.resolve("never"));
+    Table never = table(early, LONG);
+    never.stop();
+    assertNull(never.play());
+    assertFalse(Files.exists(early.resolve("games")));
+    return null;
+  }
+
+  /** Ctrl+C reaches the game's process too, and may end it just before the app is told. */
+  private void stoppedJustAfterItDied(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("died-first"));
+    tell(folder, "silent", "");
+    Table table = table(folder, LONG);
+    Future<ObjectNode> playing = pool.submit(table::play);
+    untilFile(folder, "pid");
+    ProcessHandle process = ProcessHandle.of(pid(folder)).orElseThrow();
+    long killed = System.nanoTime();
+    process.destroyForcibly();
+    process.onExit().get(20, TimeUnit.SECONDS);
+    Thread.sleep(200); // Long enough for play() to see that it has gone.
+    table.stop();
+    // play() gives the stop half a second. A computer too slow to send it in that time may be
+    // told that the table did not start, so only a stop that was in time is held to it.
+    if (System.nanoTime() - killed < TimeUnit.MILLISECONDS.toNanos(500)) {
+      assertNull(done(playing));
+    } else {
+      try {
+        assertNull(done(playing));
+      } catch (ExecutionException e) {
+        assertTrue(e.getCause().getMessage().startsWith("The table did not start:"));
+      }
+    }
+    assertNoRecord(folder);
+  }
+
+  private Void stoppedDuringTheGame(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("stop"));
+    tell(folder, "wait", "2");
+    Table table = table(folder, LONG);
+    Future<ObjectNode> playing = pool.submit(table::play);
+    untilFile(folder, "waiting");
+    table.stop();
+    assertEnded(done(playing), folder, "void", "stopped");
+    assertEquals("Game not finished", replayOf(game(folder)).get("result").asString());
+    assertEquals(2, replayOf(game(folder)).get("frames").size());
+    assertEquals("Ada 0, Ben 0", table.shown("live", 0, 0).get("record").asString());
+    assertEquals("", table.shown("live", 0, 0).get("over").asString());
+    // Ctrl+C reaches the game's process too, and may end it first.
+    Path both = standIn(temp.resolve("both"));
+    tell(both, "wait", "2");
+    Table other = table(both, LONG);
+    Future<ObjectNode> second = pool.submit(other::play);
+    untilFile(both, "waiting");
+    ProcessHandle process = ProcessHandle.of(pid(both)).orElseThrow();
+    process.destroy();
+    process.onExit().get(20, TimeUnit.SECONDS);
+    Thread.sleep(300); // Long enough, as a rule, for play() to see it before it is told.
+    other.stop();
+    assertEnded(done(second), both, "void", "stopped");
+    return null;
+  }
+
+  private Void stoppedWhileAPictureHangs(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("hang"));
+    // The third picture is there for the last one taken, after the stop.
+    tell(folder, "pictures", picture(1) + "\nHANG\n" + picture(3) + "\n");
+    Table table = table(folder, LONG);
+    Future<ObjectNode> playing = pool.submit(table::play);
+    untilFile(folder, "hanging");
+    long from = System.nanoTime();
+    table.stop();
+    assertEnded(done(playing), folder, "void", "stopped");
+    // The app gives it 5 seconds. A picture alone may take that long.
+    assertTrue(System.nanoTime() - from < TimeUnit.SECONDS.toNanos(4));
+    assertEquals(2, replayOf(game(folder)).get("frames").size());
+    return null;
+  }
+
+  /** Nobody can connect. The loop is in the middle of trying when it is told to stop. */
+  private Void stoppedWhileTheTableIsFrozen(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("frozen"));
+    tell(folder, "freeze", "");
+    Table table = table(folder, LONG);
+    Future<ObjectNode> playing = pool.submit(table::play);
+    untilFile(folder, "frozen");
+    Thread.sleep(500); // The next picture is asked for 0.2 seconds after the first.
+    long from = System.nanoTime();
+    table.stop();
+    assertEnded(done(playing), folder, "void", "stopped");
+    assertTrue(System.nanoTime() - from < TimeUnit.SECONDS.toNanos(4), "too slow for the app");
+    assertEquals(1, replayOf(game(folder)).get("frames").size());
+    return null;
+  }
+
+  /** The table takes the connection and says nothing, also for the last picture. */
+  private Void stoppedWhileNoAnswerComes(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("mute"));
+    tell(folder, "pictures", picture(1) + "\nHANG\n");
+    Table table = table(folder, LONG);
+    Future<ObjectNode> playing = pool.submit(table::play);
+    untilFile(folder, "hanging");
+    long from = System.nanoTime();
+    table.stop();
+    assertEnded(done(playing), folder, "void", "stopped");
+    assertTrue(System.nanoTime() - from < TimeUnit.SECONDS.toNanos(4), "too slow for the app");
+    return null;
+  }
+
+  /** Without a stop, a picture is given up after a while and the next one is asked for. */
+  private Void noAnswerToOnePicture(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("once"));
+    tell(folder, "pictures", picture(1) + "\nHANG\n" + picture(3) + "\n");
+    Table table = table(folder, LONG);
+    try {
+      Future<ObjectNode> playing = pool.submit(table::play);
+      assertEnded(done(playing), folder, "Ada", "Ada life 20 | Ben life -2");
+    } finally {
+      table.stop();
+    }
+    assertEquals(2, replayOf(game(folder)).get("frames").size());
+    return null;
+  }
+
+  private static String picture(int turn) {
+    return "{\"turn\":%d,\"phase\":\"MAIN1\",\"active\":\"Ada\",\"players\":[],\"stack\":[],"
+            .formatted(turn)
+        + "\"nlog\":0,\"log\":[],\"cards\":{}}";
+  }
+
+  private Void stoppedButAlreadyWon(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("won"));
+    tell(folder, "wait", "2");
+    tell(folder, "first", "");
+    tell(folder, "result", "GAME OVER. Winner: Ben on turn 4 | Ada life 0 | Ben life 3 |\n");
+    Table table = table(folder, LONG);
+    Future<ObjectNode> playing = pool.submit(table::play);
+    untilFile(folder, "waiting");
+    table.stop();
+    ObjectNode summary = done(playing);
+    assertEnded(summary, folder, "Ben", "Ada life 0 | Ben life 3");
+    assertEquals(4, summary.get("turns").asInt());
+    assertEquals("Ben wins on turn 4", replayOf(game(folder)).get("result").asString());
+    assertEquals("Ada 0, Ben 1", table.shown("live", 0, 0).get("record").asString());
+    assertEquals(
+        "Finished: 1 of 1 games. Final score: Ada 0, Ben 1.",
+        table.shown("live", 0, 0).get("over").asString());
+    return null;
+  }
+
+  private Void timeLimit() throws Exception {
+    Path folder = standIn(temp.resolve("late"));
+    tell(folder, "forever", "");
+    ObjectNode summary = table(folder, Duration.ofMillis(600)).play();
+    assertEnded(summary, folder, "void", "time limit of 0 minutes");
+    assertTrue(replayOf(game(folder)).get("frames").size() >= 1);
+    // The time is counted from "ready".
+    Path slow = standIn(temp.resolve("slow"));
+    tell(slow, "slow", "1500");
+    tell(slow, "pictures", picture(1) + "\n");
+    assertEnded(
+        table(slow, Duration.ofMillis(1200)).play(), slow, "Ada", "Ada life 20 | Ben life -2");
+    return null;
+  }
+
+  private Void noResult() throws Exception {
+    Path folder = standIn(temp.resolve("gone"));
+    tell(folder, "noresult", "");
+    ObjectNode summary = table(folder, LONG).play();
+    assertEnded(summary, folder, "void", "the table stopped");
+    assertEquals(0, summary.get("turns").asInt());
+    return null;
+  }
+
+  private Void results() throws Exception {
+    Path folder = standIn(temp.resolve("crash"));
+    String crash = "seed 1\nGAME CRASHED: " + "é".repeat(300) + "\n";
+    tell(folder, "result", crash);
+    Table table = table(folder, LONG);
+    // The first line has the seed, which is never shown.
+    assertEnded(table.play(), folder, "void", crash.substring(7, 207));
+    assertEquals("", table.shown("live", 0, 0).get("over").asString());
+    // A draw, in a result that is found half written.
+    Path draw = standIn(temp.resolve("draw"));
+    tell(draw, "half", "");
+    // The table as it is once the result is written: only the last picture can show it.
+    tell(draw, "after", picture(99));
+    tell(draw, "result", "seed 1\nGAME OVER. Winner: draw on turn 30 | Ada life 1\nseconds 2\n");
+    Table other =
+        new Table(
+            draw,
+            3,
+            new Table.Player("Ada", "ai", "my_deck"),
+            new Table.Player("Ben", "ai", "control"),
+            LONG);
+    ObjectNode summary = other.play();
+    assertEnded(summary, draw, "draw", "Ada life 1");
+    assertEquals(
+        List.of("label", "game", "winner", "turns", "detail", "folder", "seats"),
+        List.copyOf(summary.propertyNames()));
+    assertEquals("my deck vs Dimir Control", summary.get("label").asString());
+    assertEquals(3, summary.get("game").asInt());
+    assertEquals("{}", summary.get("seats").toString());
+    String name = game(draw).getFileName().toString();
+    assertEquals(name, summary.get("folder").asString());
+    assertTrue(name.matches("\\d{8}-\\d{6}-3-\\d+"), name);
+    assertTrue(
+        Files.readString(draw.resolve("decks/args"))
+            .contains("-Dport=" + name.substring(name.lastIndexOf('-') + 1) + "\n"),
+        name);
+    assertEquals("draw wins on turn 30", replayOf(game(draw)).get("result").asString());
+    JsonNode frames = replayOf(game(draw)).get("frames");
+    assertEquals(99, frames.get(frames.size() - 1).get("turn").asInt(), frames.toString());
+    assertEquals("Ada 0, Ben 0", other.shown("live", 0, 0).get("record").asString());
+    assertEquals(
+        "Finished: 1 of 1 games. Final score: Ada 0, Ben 0, draws 1.",
+        other.shown("live", 0, 0).get("over").asString());
+    // After the end its own id means the saved file.
+    assertNull(other.shown(name, 0, 0));
+    assertNotNull(other.shown("live", 0, 0));
+    assertNull(other.shown("nothing", 0, 0));
+    return null;
+  }
+
+  private Void cannotBeWritten(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("nogames"));
+    Files.writeString(folder.resolve("games"), "a file where the folder should be");
+    String message = failure(pool.submit(table(folder, LONG)::play));
+    assertTrue(message.startsWith("Something went wrong: "), message);
+    assertFalse(Files.exists(folder.resolve("decks/pid")), "a process was started");
+    // At the end of a game.
+    Path late = standIn(temp.resolve("noreplay"));
+    tell(late, "wait", "2");
+    Table table = table(late, LONG);
+    Future<ObjectNode> playing = pool.submit(table::play);
+    untilFile(late, "waiting");
+    Files.createDirectories(game(late).resolve("replay.json.gz"));
+    tell(late, "go", "");
+    message = failure(playing);
+    assertTrue(message.startsWith("Something went wrong: "), message);
+    assertTrue(message.contains("replay.json.gz"), message);
+    assertFalse(alive(pid(late)));
+    // There is no replay on disk, so the game has not ended for the page.
+    assertTrue(table.shown("live", 0, 0).get("live").asBoolean());
+    assertEquals("", table.shown("live", 0, 0).get("result").asString());
+    // The summary alone cannot be written: the replay stays.
+    Path half = standIn(temp.resolve("nosummary"));
+    tell(half, "wait", "2");
+    Process app = ViewerAppTest.playing(half, Map.of());
+    try {
+      untilFile(half, "waiting");
+      Files.createDirectories(game(half).resolve("summary.json"));
+      tell(half, "go", "");
+      assertTrue(app.waitFor(30, TimeUnit.SECONDS), "still running");
+      String said = new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
+      assertTrue(said.startsWith("Something went wrong: "), said);
+      assertTrue(said.contains("summary.json"), said);
+      assertEquals(1, app.exitValue());
+      assertEquals("Ada wins on turn 9", replayOf(game(half)).get("result").asString());
+      assertFalse(alive(pid(half)));
+    } finally {
+      app.destroyForcibly();
+    }
+    return null;
+  }
+
+  /** What the person sees, and the exit code. */
+  private Void fromTheApp() throws Exception {
+    Path folder = standIn(temp.resolve("nojava"));
+    String java = temp.resolve("no/java").toString();
+    Process app = ViewerAppTest.playing(folder, Map.of("JAVA", java));
+    ViewerAppTest.assertEndsWith(app, "Could not start Java: " + java);
+    assertNoRecord(folder);
+    Path early = standIn(temp.resolve("died"));
+    tell(early, "early", "no cards\n");
+    ViewerAppTest.assertEndsWith(
+        ViewerAppTest.playing(early, Map.of()), "The table did not start:\nno cards\n");
+    assertNoRecord(early);
+    assertFalse(alive(pid(early)));
+    return null;
+  }
+}
