@@ -145,9 +145,34 @@ The mirror test gives both sides the same deck, so 50% means the model plays as 
 
     python3 play.py decks/red.txt decks/red.txt --ada local --ben ai --compare --games 20 --save
 
-On a Mac you can double-click `mirror-test.command`, which does not save its results. Expect either to run for hours.
+On a Mac you can double-click `mirror-test.command`, which does not save its results. It plays random deals. Expect either to run for hours.
 
 The summary prints the range the true win rate could fall in. 20 games per arm is a quick look. Claiming an improvement takes at least 100 per arm.
+
+### The same deals
+
+Part of the difference between two results is who drew better. So a saved run plays a fixed list of deals. A deal is who begins, both opening hands and the order of both decks. With `--save` the list is 1, unless `--deals` says otherwise, and round N of a list is dealt the same way in every arm and every run. A shorter run plays the start of a longer one.
+
+`--deals N` picks another list. It also works without `--save`, so Forge's AI in both seats can play the same deals. `--seed N` plays one game, or one `--compare` round, on one seed. The `result.txt` of a finished game has its seed. Without these three options the deals are random. A seed is never shown while you play.
+
+This is the same deal, not the same game. A seed cannot fix this:
+
+- Forge's AI works against a clock. On a busier computer it can choose differently.
+- The model's answers vary, even to the same prompt.
+- Games drift apart after the first different choice. The AI's thinking may also use up random numbers, so a later shuffle, a mulligan included, can come out differently.
+
+How much the same deals help has not been measured yet.
+
+Compare runs deal by deal:
+
+    python3 bench.py FILE          # plain against with help, in one run
+    python3 bench.py FILE FILE     # the first run against the second
+
+A deal counts when both sides played it. If either game is void or a draw, the deal is left out. The verdict looks only at the deals that one side won and the other lost. With fewer than six of those it can never say "more than chance".
+
+- A change tuned on list 1 may only fit those 100 deals. Before claiming that it helps, play a list that was not used while tuning.
+- Play at least 100 deals per arm. Do not stop a run when the numbers look good.
+- Do not use the computer for other heavy work during a run, because of the AI's clock.
 
 ### Saved results
 

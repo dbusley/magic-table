@@ -1,7 +1,7 @@
 ---
 id: "015-approve-and-drop"
 title: "Commands to approve or drop a spec"
-version: 2
+version: 3
 status: implemented
 depends_on:
   - "000-baseline"
@@ -106,9 +106,9 @@ They refuse, and change nothing, unless all of this is true:
 
 1. Make a temporary worktree outside the repository, at the commit of `main` and on no branch. For `approve` that is GitHub's `main`, and a `docs/` branch that has the spec is merged there, always with a merge commit. Spec 022 says what stops the merge. Checks 2, 6 and 7 look at the merged text.
 2. Change the status line in the frontmatter there. `make drop` adds the `dropped_because` line. `make approve` also replaces the open questions with `None`, after a yes. Nothing else in the file changes.
-3. Run `make verify` there and show its output. It tests `main` as it will be, without anybody's uncommitted work. `BECAUSE` and the outer make's flags are not passed on to it.
+3. Run `make verify` there and show its output, or only `make verify-text` when the change is text only (spec 032). It tests `main` as it will be, without anybody's uncommitted work. `BECAUSE` and the outer make's flags are not passed on to it. After a text-only run, the command says that GitHub now runs all of `make verify`.
 4. Commit the spec file alone, still in the temporary worktree.
-5. Repeat checks 3, 4 and 5 of the list above (uncommitted changes, operations under way, level with GitHub), because `make verify` takes a while. For `approve`, GitHub's `main` must still be where it was fetched, and the local `main` must not have moved.
+5. Repeat checks 3, 4 and 5 of the list above (uncommitted changes, operations under way, level with GitHub), because the checks take a while. For `approve`, GitHub's `main` must still be where it was fetched, and the local `main` must not have moved.
 6. Push that commit to `main` on GitHub, without force. A merge and the approval arrive in one push.
 7. Move the local `main` to that commit. If there is a folder on `main`, this is a fast-forward there, which also updates the spec file on disk. Otherwise only the branch moves.
 8. Remove the temporary worktree, also after a failure, and say what was pushed.
@@ -149,7 +149,7 @@ Tests in `tests/test_finish.py` build a small repository in a temporary folder, 
   Check: tests/test_finish.py::Decide.test_waiting_for
 - **AC-6** Both refuse, and nothing changed, when the local `main` is ahead of GitHub or has diverged from it, and when GitHub cannot be reached. `drop` also refuses when it is only behind. The message says which command to run, or that GitHub cannot be reached.
   Check: tests/test_finish.py::Decide.test_not_level
-- **AC-7** Nothing changed after a failed `make verify`, a failed commit, a rejected push, or Ctrl-C during `make verify`.
+- **AC-7** Nothing changed after a failed `make verify` or `make verify-text`, a failed commit, a rejected push, or Ctrl-C while the checks run.
   Check: tests/test_finish.py::Decide.test_failure_changes_nothing
 - **AC-8** A push that arrived but reported a failure counts as pushed, and the local `main` moves too. When GitHub does not answer after a failed push, the message says that the push may have arrived.
   Check: tests/test_finish.py::Decide.test_push_in_doubt

@@ -2,7 +2,7 @@
 id: "029-same-deals"
 title: "Benchmarks on the same deals"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "001-benchmark-records"
   - "013-clearer-questions-in-games"

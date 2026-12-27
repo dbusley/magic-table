@@ -1,13 +1,13 @@
 # make verify defines done. Cheapest checks first, and it stops at the first failure.
 PY ?= python3
 JAVA ?= java
-SOURCES = app.py play.py viewer.py runtime.py bench.py table.py seat.py tools/build_runtime.py tools/finish.py tools/formats.py tools/java_tests.py tools/prompts.py tools/several.py tools/advice.py tools/speccheck.py tools/measure.py reading.py tools/readings.py tools/sync_patch.py
+SOURCES = app.py play.py viewer.py runtime.py bench.py table.py seat.py tools/build_runtime.py tools/finish.py tools/formats.py tools/java_tests.py tools/prompts.py tools/several.py tools/advice.py tools/speccheck.py tools/measure.py reading.py tools/readings.py tools/sync_patch.py tools/run_tests.py
 
 # The gate should not take longer than this, in seconds.
 LIMIT := 30
 START := $(shell date +%s)
 
-.PHONY: verify compile shell spec test java-test smoke java runtime finish approve drop
+.PHONY: verify verify-text compile shell spec test java-test smoke java runtime finish approve drop
 
 verify: compile shell spec test java-test
 	@s=$$(($$(date +%s) - $(START))); if [ $$s -le $(LIMIT) ]; then echo "verify: all good, $$s s"; \
@@ -23,7 +23,11 @@ spec:
 	@$(PY) tools/speccheck.py
 
 test:
-	@$(PY) -m unittest discover -s tests
+	@$(PY) tools/run_tests.py
+
+# Only for a change of text: see _text_only in tools/finish.py.
+verify-text: spec
+	@$(PY) -m unittest tests/test_reviews.py tests/test_speccheck.py
 
 java-test:
 	@$(PY) tools/java_tests.py
