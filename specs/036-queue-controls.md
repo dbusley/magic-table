@@ -93,7 +93,7 @@ It does nothing until the owner installs it.
 
 ### 4.3 The log
 
-In `queue.log`, a round writes the waiting jobs only when they differ from the last time. It writes everything else as before.
+In `queue.log`, a round writes the waiting jobs only when they differ from the last time. It writes everything else as before. The log is never shortened.
 
 ### 4.4 Documents
 
@@ -107,7 +107,7 @@ In `queue.log`, a round writes the waiting jobs only when they differ from the l
 
 ### 4.6 What changes in `~/.claude/loop.md`
 
-That file is on the owner's computer and not in this repository. **The owner changes it after this spec is merged.** The builder does not.
+That file is on the owner's computer and not in this repository. **The owner changes it after this spec is merged.** The builder does not. Turns to build are used from this spec on and not from 035, so the owner changes it once.
 
 1. Under "Pick", the last point, with `pgrep`, becomes:
 
@@ -172,6 +172,4 @@ Expect about 120 lines of code on top of 035. Over 300, the builder stops under 
 
 ## 7. Open questions
 
-1. **Should the agent write a `queue.log`?** Version 2 did not name one. Without it, a round that fails under launchd leaves no trace, for example when `gh` is not logged in there. Suggestion: yes. It is never shortened, but it grows slowly, because waiting jobs are written only when they change.
-2. **Should `status` show the last three results, and `never` before the first look?** Version 2 said "the last results" without a number, and nothing about the first look. Suggestion: yes to both.
-3. **Should the build skill and `loop.md` start using turns only now, and not with spec 035?** The command exists after 035, but nothing runs by itself before this spec. Suggestion: yes. Then you change `loop.md` once.
+None

@@ -122,7 +122,7 @@ For `measure.ready()` there is also one macOS notification, and no second one un
 - a Java running `com.dnabusleyllc.magictable.Duel`. This also finds games started from the browser menu or `table.py`;
 - a Java whose main class is `com.dnabusleyllc.magictable.app.Engine$Guard`, with `com.dnabusleyllc.magictable.Duel` as its first argument (spec 031).
 
-A shell, an editor or a search whose command only mentions those names does not count. `pgrep -f` gets that wrong.
+The next tool that asks the model has to be added to the list. A shell, an editor or a search whose command only mentions those names does not count. `pgrep -f` gets that wrong.
 
 `ps` is called with `-ww`, because the name comes at the end of a very long command line, which `ps` may otherwise cut.
 
@@ -135,11 +135,11 @@ A shell, an editor or a search whose command only mentions those names does not 
 
 ### 4.5 Known limits
 
-A check that GitHub has not listed yet is not seen. A review mark after the first 100 comments may not be seen, and then the job does not start.
+A check that GitHub has not listed yet is not seen. A review mark after the first 100 comments may not be seen, and then the job does not start. The owner accepts both: the mark comes after a review, and by then the checks have long been listed.
 
 ### 4.6 How to build it
 
-The code exists on the branch `spec/021-job-queue`, at commit cfcef6f, with the tests. It has not been reviewed. Carry on there: merge `main`, and take out what belongs to 035 and 036. Pull request 26 gets a new title and text without `BLOCKED`. The later specs take their parts from that commit, with `git show cfcef6f:tools/jobs.py`.
+The code exists on the branch `spec/021-job-queue`, at commit cfcef6f, with the tests. It has not been reviewed. Carry on there: merge `main`, and take out what belongs to 035 and 036. The watcher skips a spec that already has a branch, so the owner tells it to carry on with this one. Pull request 26 gets a new title and text without `BLOCKED`. The later specs take their parts from that commit, with `git show cfcef6f:tools/jobs.py`.
 
 Expect about 215 lines of code. Over 300, the builder stops under rule 8. `Makefile` gets the new file in `SOURCES`. `docs/ARCHITECTURE.md` gets the script, its files, and that it starts nothing yet.
 
@@ -184,7 +184,4 @@ Expect about 215 lines of code. Over 300, the builder stops under rule 8. `Makef
 
 ## 7. Open questions
 
-1. **Should `games` also find the other tests that ask the model?** Version 2 named only `play.py` and `formats.py`. Since then `several.py`, `advice.py` and `attacks.py` were added, and `steps.py` comes with spec 034. Next to one of those, a benchmark would share the model and play slower. Suggestion: yes, all of them, as written in 4.3. The next tool of that kind has to be added to the list.
-2. **Should a wrong command exit 2?** The code does it and version 2 did not say. Suggestion: yes, as most programs do. It sets it apart from 1.
-3. **Is it all right to carry on with the branch and pull request 26?** The watcher skips a spec that already has a branch, so it will not pick up 021 by itself. Suggestion: yes. Tell the watcher to carry on with it once 021 is approved.
-4. **Are the two limits in 4.5 acceptable?** The mark comes after a review, so by then the checks have long been listed. Suggestion: yes, and the script stays shorter.
+None

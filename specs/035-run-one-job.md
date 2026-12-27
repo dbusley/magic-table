@@ -150,6 +150,8 @@ Nobody has to ask for a turn yet. Spec 036 changes the build skill and says what
 
 The code exists at commit cfcef6f, with tests: `git show cfcef6f:tools/jobs.py`. It has not been reviewed. Take the parts this spec names and leave the rest for 036.
 
+The first run for real is AC-7 of spec 036, because it needs `install`, `stop` and `uninstall`. That is the owner's decision. Until then the tests use stand-ins for `gh` and for the measured program, and the pull request has to say so. What that run finds is fixed in 036.
+
 Expect about 220 lines of code on top of 021. Over 300, the builder stops under rule 8. `docs/ARCHITECTURE.md` gets the new files and what a round does.
 
 ## 5. Acceptance criteria
@@ -194,4 +196,4 @@ Expect about 220 lines of code on top of 021. Over 300, the builder stops under 
 
 ## 7. Open questions
 
-1. **Can the first run for real wait for spec 036?** Until then the tests use stand-ins for `gh` and for the measured program, and the pull request has to say so. The check by hand of version 2 needs `install`, `stop` and `uninstall`, so it is a criterion of 036. Suggestion: yes. Nothing starts by itself before that. What the check finds is fixed in 036, which changes the same file.
+None

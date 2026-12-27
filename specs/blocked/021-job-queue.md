@@ -19,7 +19,7 @@ Every criterion of version 2 is in one of the three:
 | AC-22 | 035, AC-2 |
 | AC-23, AC-24 | 036, AC-5 and AC-7 |
 
-The points under "Where the code goes beyond the spec's words" that make the queue safer are accepted, each in the spec it belongs to. The log of the agent, what `status` prints and the exit code 2 are open questions there, with a suggestion. The rest of this note is as it was when the question was open.
+The points under "Where the code goes beyond the spec's words" that make the queue safer are accepted, each in the spec it belongs to. The log of the agent, what `status` prints and the exit code 2 were open questions there, and the owner accepted them too. The rest of this note is as it was when the question was open.
 
 The problem is this sentence in section 4:
 
