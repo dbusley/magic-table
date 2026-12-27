@@ -422,7 +422,8 @@ class TableTest {
     String crash = "seed 1\nGAME CRASHED: " + "é".repeat(300) + "\n";
     tell(folder, "result", crash);
     Table table = table(folder, LONG);
-    assertEnded(table.play(), folder, "void", crash.substring(0, 200));
+    // The first line has the seed, which is never shown.
+    assertEnded(table.play(), folder, "void", crash.substring(7, 207));
     assertEquals("", table.shown("live", 0, 0).get("over").asString());
     // A draw, in a result that is found half written.
     Path draw = standIn(temp.resolve("draw"));

@@ -545,6 +545,8 @@ class SameAsPythonTest {
             "seed 1\nGAME OVER. Winner: Ben on turn 12 | Ada life -1 | Ben life 4 |\nseconds 3\n",
             "seed 1\nGAME OVER. Winner: draw on turn 30 | Ada life 0 | Ben life 0\n",
             "seed 1\nGAME CRASHED: java.lang.StackOverflowError é | Ada life 3\nseconds 3\n",
+            // Nothing but the seed, which is never shown.
+            "seed 1\n",
             "");
     ExecutorService pool = Executors.newCachedThreadPool();
     try {

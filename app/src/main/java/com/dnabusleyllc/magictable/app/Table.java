@@ -324,6 +324,8 @@ final class Table {
     String winner = finished ? end.group(1) : "void";
     String detail = finished ? end.group(3).replaceAll("^[ |]+|[ |]+$", "") : reason;
     if (!finished && detail.isEmpty()) {
+      // result.txt starts with the seed, which is never shown.
+      text = text.replaceFirst("^seed [^\n]*\n", "");
       int first = Math.min(200, text.codePointCount(0, text.length()));
       detail =
           text.isEmpty()
