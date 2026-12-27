@@ -2,7 +2,7 @@
 id: "034-attack-in-steps"
 title: "Test asking about attacks in steps on saved decisions"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "033-clearer-attack-menus"
 produces:
