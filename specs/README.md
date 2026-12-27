@@ -206,6 +206,25 @@ The other six decks pass the mark for dealt hands. Those are not games. `auras` 
 
 **The two sure and wrong games** are `20261224-212409-3-60671`, turn 5, and `20261224-233810-52-52818`, turn 6. In both, the opponent was `control_lantern` with that deck left out. The library then holds no copy of it, but it still holds `dimir`, which shares 32 of its 60 cards. The lands it has in common with `dimir` (Watery Grave, Gloomlake Verge, Shipwreck Marsh, Restless Reef) made the library say midrange from turn 2, and 0.98 or more from turn 3. The limit of 0.85 for one way alone held that back for some turns. Then Seasoned Cryomancer and Sphinx of False Conclusions, creatures that cost 3 and 4 or more, made the cards say midrange too, and the answer became sure.
 
+**The same deals, spec 029.** Two runs of the same thing: red with help, played by Gemma 3 4B, against Forge's AI with `control_lantern`. List 1, 100 rounds each, 1 vote, commit 55ae360, one after the other on 2026-12-27 UTC.
+
+| | Won-lost | Win rate | 95% range | Unusable replies |
+| --- | --- | --- | --- | --- |
+| First run | 37-63 | 37% | 28% to 47% | 174 of 2,445 calls |
+| Second run | 38-62 | 38% | 29% to 48% | 175 of 2,532 calls |
+
+    First:  2026-12-27 08:32  55ae360  google/gemma-3-4b (Ada)  with help, votes 1
+    Second: 2026-12-27 10:42  55ae360+  google/gemma-3-4b (Ada)  with help, votes 1
+    100 deals. Won by both 24, by neither 49, only by the first 13, only by the second 14. 0 left out.
+    Could be chance: a split this uneven comes up 100% of the time by chance.
+    Same winner in 73 of 100 deals. Unrelated deals would give about 53.
+
+**The same deals help.** 27 deals had different winners, where unrelated deals would give about 47. That is 0.57, so a comparison needs about 57% of the games it needed with random deals. The number is rough: with 100 deals it could be anywhere from about 0.4 to 0.8.
+
+**These two runs are the baseline** for later runs with help on list 1: `benchmarks/20261227-083245-google-gemma-3-4b.json` and `benchmarks/20261227-104213-google-gemma-3-4b.json`. No game was void or drawn. 2 moves had to be made for the model in the first run and 1 in the second.
+
+**Why the second run has a `+`.** The `+` means that git saw a change when the run started. The change was the result file of the first run, which had just been saved and was already staged. No other file of the project had changed, so both runs played the same code.
+
 ## Backlog
 
 Not specs yet. In the order that seems most useful.
@@ -246,4 +265,4 @@ Not specs yet. In the order that seems most useful.
 34. **What can be cast after the draw step.** Jace's trigger stops the game in the pilot's draw step, where only instants and abilities are on the menu. The pilot spends its mana there, and then cannot cast the creatures in its hand. Seen in 21 lost and 7 won games. Example: `20261224-222241-24-54060`, turn 9. The stop comes only with Jace, so part of the difference between lost and won is Jace himself. Say in that step that the main phase comes next, and which cards in hand can be cast then. The first is clearer wording, the second is a fact.
 35. **Soulstone Sanctuary.** Two mistakes, seen in 19 lost and 16 won games, so they do not separate the two. It is played before a Mountain, so no red card can be cast (15 lost, 10 won). And {4} is paid to make it a creature when it already is one, which it stays (8 and 8). Example: `20261225-014150-98-51698`, turns 2, 4, 12 and 16. The second can be a fact on the menu line: it is already a creature. The first is close to item 26.
 36. **Attack with more than one.** Tested in spec 028: other wording makes it send more, but also when it should not, so nothing went into games. Spec 033 tried clearer menu lines and a fact about the attack back: no format passed. With two or more possible attackers and no announced win, the pilot sent exactly one in 128 of 129 attacks: 60 of 60 in lost games, 68 of 69 in won ones. In 61 of them the opponent had no untapped creature. Plain games are the same: 128 of 128. Example: `20261224-213701-8-49736`, turn 14, three could attack and only Soulstone Sanctuary did. The reply example with one number is part of the cause.
-37. **Benchmarks on the same deals.** Done in spec 029. Both arms of a benchmark, and every later run, play the same list of seeds, and `bench.py` compares them deal by deal. How much this helps is not yet measured, and there is no baseline on list 1 yet (AC-13 there).
+37. **Benchmarks on the same deals.** Done in spec 029. Both arms of a benchmark, and every later run, play the same list of seeds, and `bench.py` compares them deal by deal. In two equal runs of 100 deals, 27 had different winners, where unrelated deals would give about 47. So a comparison needs about 57% of the games it needed before. Those two runs are the baseline on list 1 ("What has been measured").

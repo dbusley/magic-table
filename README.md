@@ -161,7 +161,7 @@ This is the same deal, not the same game. A seed cannot fix this:
 - The model's answers vary, even to the same prompt.
 - Games drift apart after the first different choice. The AI's thinking may also use up random numbers, so a later shuffle, a mulligan included, can come out differently.
 
-How much the same deals help has not been measured yet.
+Measured once, with two equal runs of 100 deals: a comparison needs about 57% of the games that it needs with random deals. That number is rough, and could be anywhere from about 40% to 80%.
 
 Compare runs deal by deal:
 
