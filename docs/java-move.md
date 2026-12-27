@@ -31,7 +31,7 @@ First what a person needs to play in the browser, then the pilots.
 | **L. Remove the Python app** | Deletes the seven Python files a player runs, and their tests once each has a Java twin. Our two classes leave `runtime.zip`. | One language, and rare rebuilds | `make verify` passes without them |
 | **N. Drop the text** | Pilots read the `SeatView`. The app writes the text for prompts and for Claude agents. | Pays debt 3 | The same saved prompts match |
 
-Step M is four specs. Spec 030 makes the `SeatView`, proves it against the text and saves it with the game. It does not rebuild `runtime.zip`. Part 2 is proposed as three, in the draft of spec 038: 2a sends the view over the seat's channel and asks a person about optional costs and the order of triggers, 2b asks how costs are paid, and 2c asks the rest and rebuilds the archive once for all of them.
+Step M is four specs. Spec 030 makes the `SeatView`, proves it against the text and saves it with the game. It does not rebuild `runtime.zip`. Part 2 is split in three, as spec 038 says: 2a sends the view over the seat's channel and asks a person about optional costs and the order of triggers, 2b asks how costs are paid, and 2c asks the rest and rebuilds the archive once for all of them.
 
 **Spec 005** is built, and the saved prompts of A start with it. **Spec 006** is built and measured in Python after A and before E. It can go on beside B to P, which hold no pilot code.
 

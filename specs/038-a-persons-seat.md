@@ -252,8 +252,4 @@ At the pinned commit, by reading. None of it was tried.
 
 ## 7. Open questions
 
-1. **Is the split in three right?** It decides what step O waits for: with this split, all three parts. Suggestion: yes, in the order 2a, 2b, 2c, with the rebuild in 2c.
-2. **Does a person who plays in the terminal count too?** `play.py` calls that seat `me`. You said a person, and only a person, is asked. The new questions have the same text form as the old ones, so `play.py` can show them without other changes. Suggestion: yes. `play.py` says so from 2c on, together with the new archive, because the old one would take the number for a part of the key.
-3. **Are optional costs lines on the menu, or a question after the spell is picked?** Lines show at once what can be paid, and a person cannot pick a set that then fails. A question would keep the menu shorter. Suggestion: lines. The page can still show them as one card with a choice.
-4. **May every seat ask for its view, or only a person's?** The view holds more than the text, such as keywords and card text, though nothing the seat may not know. A Claude agent that found the request could use it. Suggestion: every seat, because pilots are to read the view in step N, and `PILOT.md` does not mention it.
-5. **Should triggers that read the same be asked about?** Their order can matter in rare cases, when they come from two cards with the same name but different counters or targets. Asking each time would be tiring with several equal creatures. Suggestion: do not ask.
+None
