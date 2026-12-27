@@ -1,12 +1,14 @@
 # The move to Java
 
-Status: proposed, for the owner to edit. The decision and the reasons are in `docs/adr/0005-move-the-python-side-to-java.md`.
+Status: proposed, for the owner to edit. The decisions and the reasons are in `docs/adr/0005-move-the-python-side-to-java.md` and `docs/adr/0007-models-stay-in-python.md`, which replaces the first in part.
 
-Each step below becomes one spec, written when its turn comes. Only the first exists: `specs/008-saved-prompts.md`. The letters are names, not the order. The table is in the order of building.
+**Everything about models stays in Python for good**: the pilots, their prompts and help, benchmarks, tests on saved decisions, and later win probability and training. Java gets the app, the page, the game's process, a person's seat, friends and the deck builder. The two meet at the seat's channel. Playing without a model must never need Python.
+
+Each step below becomes one spec or more, written when its turn comes. The letters are names, not the order. Specs use them, so a dropped letter is not used again. The table is in the order of building.
 
 ## The order
 
-First what a person needs to play in the browser, then the pilots.
+First what a person needs to play in the browser, then a model in the other seat, then the Python menu and viewer go.
 
 | Step | What it does | Useful by itself because | Done when |
 | --- | --- | --- | --- |
@@ -20,24 +22,27 @@ First what a person needs to play in the browser, then the pilots.
 | **Q. Deck builder** | Backlog item 21, first version. Paste a deck in Arena's format, check it against the format's rules, edit it, save it, start a game with it, and copy it back out. | You can try your own deck without editing a file | A deck pasted from Arena is checked, saved and played, and the copied text gives the same deck when pasted again |
 | **M. Send objects too** (spec 030 is the first of four parts) | The game's process sends a `SeatView` next to the text: the public board, the seat's own hand, the question and the legal choices | The browser seat has something to read, and boards are saved in both forms | In random games (`--fuzz`), text written from the `SeatView` equals the printed text. Changing the cards in the opponent's hand changes nothing. |
 | **O. Browser seat** | A person plays one seat in the browser. Forge's AI has the other. Backlog items 8 and 12, and debt 9. It works for either seat from the start, not only for Ada, because item 20, friends over a private network, builds on it. | You can play your own deck with only Java | A person finishes a game, and a test shows that the opponent's hand never reaches the browser |
-| **P. A model to play against** (optional) | The app starts Python's `Seat` for the other seat, over the text channel that is still there | You can play against a local model before the pilots are ported | A person finishes a game against a model |
-| **E. Talk to a model** | Finds LM Studio or Ollama, asks, reads the choice from a reply | Small, and testable against a stand-in server | The tests in `Replies`, ported |
-| **F. Read the table** | Takes the printed text apart, as `Seat.parse` and `Seat.menu` do | The riskiest part, alone in one review | The menus in `*.plain.txt` match |
-| **G. Play plain** | Prompt, votes, retries, Cavern of Souls, the loop | A model plays in Java with `--plain` | All of `*.plain.txt` matches |
-| **H. Play with help** | `study`, `guard` and the help from spec 006 | A model plays at full strength in Java | All of `*.help.txt` matches |
-| **I. Sets of games** | The menu, the command line, `me`, `--compare`, `--save`, the list of results. Replaces P. | Everything `app.py`, `play.py` and `bench.py` do | Old benchmark files list the same |
-| **J. Measure, then switch** | Runs the benchmark in both languages. The `.command` files and the README then use Java. | Players no longer need Python | See "Same results" below |
-| **K. Claude agents** | The `table` and `seat` commands | Agents no longer need Python | Two agents finish a game |
-| **L. Remove the Python app** | Deletes the seven Python files a player runs, and their tests once each has a Java twin. Our two classes leave `runtime.zip`. | One language, and rare rebuilds | `make verify` passes without them |
-| **N. Drop the text** | Pilots read the `SeatView`. The app writes the text for prompts and for Claude agents. | Pays debt 3 | The same saved prompts match |
+| **P. A model in a seat** | The app starts Python's pilot for a seat, over the seat's channel. The menu lists the local models that Python finds, for either seat or both, with votes and help. | You can play against a local model, or watch one, from the app | A person finishes a game against a model, a model finishes one against Forge's AI, and without Python the app does everything else |
+| **R. Read the view** (Python) | Python's `Seat` reads the `SeatView` as JSON instead of taking the printed text apart | Ends debt 3 for the models | In games saved in both forms, the menus and prompts made from the view equal those made from the text |
+| **L. Remove the Python menu and viewer** | Deletes `app.py` and the web server in `viewer.py`, and their tests once each has a Java twin. `magic-table.command` and the README then use the app. Nothing else in Python goes. | One menu and one viewer to keep up | The app does all that the two did, and `make verify` passes without them |
 
 Step M is four specs. Spec 030 makes the `SeatView`, proves it against the text and saves it with the game. It does not rebuild `runtime.zip`. Part 2 is split in three, as spec 038 says: 2a sends the view over the seat's channel and asks a person about optional costs and the order of triggers, 2b asks how costs are paid, and 2c asks the rest and rebuilds the archive once for all of them.
 
-**Spec 005** is built, and the saved prompts of A start with it. **Spec 006** is built and measured in Python after A and before E. It can go on beside B to P, which hold no pilot code.
+**Python's pilot is never frozen.** Backlog items that change prompts or help can be built at any time, beside any step. Only while R is being built should they wait or go first, because R has to leave every prompt as it is.
 
-**Python's pilot is frozen when E starts**, and not before. Backlog items that change prompts or help (4, 6 and 7) go in before E or after J. In between they would have to be built twice.
+**What L waits for:** D2, D3, C2, O and P. C2 is needed because `play.py` then no longer serves a page, so its games are watched in the app. R can come before or after L.
 
-B can be built at any time. Several steps are close to the limit of 300 lines. Split them when the spec is written, F, I and O first.
+B can be built at any time. Several steps are close to the limit of 300 lines. Split them when the spec is written, O and P first.
+
+### Dropped by ADR 0007
+
+| Step | What it was | What happens instead |
+| --- | --- | --- |
+| **E, F, G, H** | The pilot, written again in Java | It stays in `play.py` |
+| **I** | The command line, `me`, `--compare`, `--save` and the list of results in Java | They stay in `play.py` and `bench.py`. Sets of games from the menu are step D3, and models in them are step P. |
+| **J** | Measure both pilots, then switch | There is one pilot, so there is nothing to compare. What is left of the switch is in L. |
+| **K** | The `table` and `seat` commands for Claude agents in Java | `table.py` and `seat.py` stay. A Claude agent is a model too, so it needs Python. It goes on reading the text, and `PILOT.md` does not change. |
+| **N** | Pilots in Java read the `SeatView`, and the text goes | Step R does the first half, in Python. The text stays, for Claude agents, for a person at the command line and for the saved transcripts. |
 
 ## The browser seat
 
@@ -46,7 +51,25 @@ B can be built at any time. Several steps are close to the limit of 300 lines. S
 - **Some choices are still Forge's.** A person is asked about optional costs such as kicker and the order of simultaneous triggers (spec 038). For now its AI still picks how a cost is paid unless the player taps first, and the rest of debt 4. For a person that is a real gap. The page has to say so, or the spec for O has to fix it.
 - **It cannot run without `runtime.zip` changes.** M changes the Java, so the archive has to be rebuilt, at about 30 MB of git history each time. Finish M and whatever O needs from the game's process before rebuilding.
 
-**Is P cheap?** Yes, as long as the text channel stays, and it does until N. Python's `Seat` needs only a port, a key, a name and a model, so P is one small script that gets the key on stdin. It needs Python, so the menu offers it only where Python is found. A person playing does not see the model's reasons until the game ends, so P has to pass them back for the replay.
+## A model in a seat
+
+Step P is permanent. It is how a model plays in the app, not a bridge to a Java pilot.
+
+- **The pilot is a process of its own.** Python's `Seat` needs only a port, a key, a name and a model, so P starts with a small script that gets the key on stdin. The app starts one for each seat that has a model.
+- **It begins with the text** and changes to the view in step R. The app does not notice the difference.
+- **Python finds the models.** The app asks it for the list, and never calls a model server itself.
+- **Without Python nothing breaks.** The app looks for Python 3.9 or newer. If there is none, the menu says so and offers Forge's AI and a person. The ZIP for players holds the pilot's Python files, but not Python itself.
+- **Reasons stay hidden from a person.** The pilot passes them back for the replay. The page shows them when the game is over.
+- **The files of the game stay the same**, with the decisions and the counts in the summary, so `tools/blunders.py` and the viewer can read them.
+- **A lost pilot voids the game.** If the Python process ends or its model stops answering, nobody plays on for it. Stop, Ctrl+C and a closed window end the pilot too.
+
+## Reading the view
+
+Step R changes how `Seat` learns what is on the table, and nothing about what it does with it.
+
+- **It needs step M**, with the rebuilt `runtime.zip`. Otherwise players' games do not have the channel for views.
+- **Some answers are still text.** Spec 038 gives a question as JSON, but not the answers to `deck`, `card`, `facts` and `mana`, which `Seat` asks for all the time. The spec for R decides whether they become data too or stay text requests.
+- **Old transcripts hold only text.** `tests/prompts/`, `tools/blunders.py` and `tools/readings.py` replay them through `Seat`. So the code that reads text has to stay for them, or they need another way in. The spec for R decides that as well.
 
 ## The deck builder
 
@@ -56,51 +79,53 @@ B can be built at any time. Several steps are close to the limit of 300 lines. S
 
 ## Proving it is the same
 
-**Same prompts.** Step A turns transcripts from `games/` into committed files, with the prompt and menu Python makes for each decision. Java reads the same transcripts and has to write the same files. The first files already show the prompts of spec 005. Spec 006 writes them again, on purpose, and the version after it is what Java must match.
+**Same answers.** Until step L, the app gives the same answers as `viewer.py` and `app.py`, and tests compare the two.
 
-Python does not yet agree with itself. `names_in_play` sorts a set by length, so cards whose names are equally long come out in a different order each time the program starts. Replaying one saved game in two Python processes gave different prompts at 47 of its 52 decisions. The lines were the same and only their order changed. Step A fixes that first.
+**Same prompts.** Step A turned transcripts from `games/` into committed files, with the prompt and menu Python makes for each decision. They show what a change to the pilot does. Step R has to leave them as they are.
 
-**Same results.** After step H, run the same benchmark in both languages, with the same model, decks and settings, and save both. Play 20 rounds in each language, plain and with help. That took about 36 minutes for the red mirror in Python.
+**Objects against text.** Old transcripts hold only text, so they cannot test a pilot that reads objects. That is why step M saves both for the same decision. The random games of step M prove the format. Step R needs boards from games with a pilot in both forms, so save some once M is done.
 
-The saved prompts are the proof. The benchmark looks for what they cannot show: model settings, timing, lost replies. Compare three numbers per decision: unusable replies, fallbacks and `helped`. The spec for J says how big a difference counts before any game is played. Play more games only if one of the three differs. **Never claim from this that the win rates are equal.** 20 rounds cannot show that, and overlapping ranges do not either.
-
-**Objects against text.** Old transcripts hold only text, so they cannot test a pilot that reads objects. That is why step M sends both for the same decision and saves both. The random games of step M prove the format. Step N needs boards from games with a pilot in both forms, so save some once M is done.
-
-**Saved files.** `games/` and `benchmarks/` keep their formats. JSON is compared after parsing, not byte by byte. `viewer.html` is not edited for the move before step O.
+**Saved files.** `games/` and `benchmarks/` keep their formats. JSON is compared after parsing, not byte by byte. `viewer.html` is not edited for the move before step O. `play.py` and the app both go on writing games, so a change to a format is made in both.
 
 ## Where a port goes wrong quietly
 
-Each of these goes into the spec for its step.
+Each of these goes into the spec for its step. The pilot is not ported, so this is about the app.
 
 - Python's `\s`, `\w`, `\d` and `\b` know all of Unicode, and Java's do not by default. Card text has long dashes and accents. Java also ends a line at more characters than Python does.
 - Java's `split` drops empty parts at the end.
 - Python keeps dictionaries in the order they were filled. Java needs `LinkedHashMap`.
-- Python and Java round halves differently, which shows in the percentages from `bench.py`.
-- A model on this computer must never be called through a proxy. Force HTTP/1.1 for local servers and test it with both LM Studio and Ollama.
+- Python and Java round halves differently.
 - Spring listens on every interface unless told not to, and takes one port. The viewer has to stay on 127.0.0.1 and try 8777 to 8796.
 - If Spring serves `viewer.html` as a static file, or shows its own error page, the headers can go missing.
-- Ctrl+C and a closed window must still stop the running game.
+- Ctrl+C and a closed window must still stop the running game, and from step P the pilots.
 
 ## The harness
 
-`make verify` stays the one gate, and stays in Python where it is Python now.
+`make verify` stays the one gate, and stays in Python where it is Python now. It tests both languages for good.
 
 - From step B it also runs the Java tests, last, because they are slowest. It then needs a JDK 21, and a network once to fetch libraries. A missing JDK is an error with instructions, never a skipped test.
 - Tests of the pilots and the viewer need no Forge. Tests of the combat math need Forge's classes and card data from `build/engine`, not `runtime/`. Both are part of `verify`. If loading the card data makes it slow, that spec decides what to do and says so.
 - `speccheck.py` accepts only `tests/*.py` as the place for a test. Step B teaches it names like `app/src/test/java/.../SeatTest.java::landDropComesFirst`.
 - `verify` must not write to `runtime/`, so that it cannot break a running game.
-- Step L also has to deal with two things that lean on the Python app. `build.gradle.kts` unpacks `runtime.zip` through `runtime.py`. And finished specs name Python files and tests that would be gone, which `speccheck.py` reports as errors, so those specs need new versions or successors.
-- After step L, Python is left in `tools/` and in the tests of those tools.
+- Tests on both sides of the seat's channel read the same saved views from step R on, so a change to the `SeatView` cannot break the pilot unseen.
+- Step L also has to deal with finished specs that name Python files and tests that would be gone. `speccheck.py` reports those as errors, so the specs need new versions or successors. `runtime.py` stays, so `build.gradle.kts` can go on using it.
 
 ## What happens to each file
 
-| File | Until step J | Afterwards |
+| File | Until step L | Afterwards |
 | --- | --- | --- |
-| `app.py`, `play.py`, `bench.py`, `viewer.py`, `runtime.py` | Keep working. The pilot in `play.py` is frozen from step E. | Removed in L |
-| `table.py`, `seat.py` | Keep working | `table` and `seat` commands in K, removed in L |
+| `play.py`, `bench.py`, `reading.py` | Keep working, and keep changing | Stay |
+| `table.py`, `seat.py` | Keep working | Stay |
+| `runtime.py` | Keeps working | Stays, for benchmarks, Claude agents and the build. The app unpacks for itself (D2). |
+| `app.py` | Keeps working | Removed in L |
+| `viewer.py` | Keeps working | The web server is removed in L. `play.py` still needs `Recorder` and two small functions, so they stay, there or in another file. |
+| `practice-run.command`, `mirror-test.command` | Use `play.py` | The same |
+| `magic-table.command` | Starts `app.py` | Starts the app |
 | `viewer.html` | Served by both. Step O adds the seat, and the page still works from `viewer.py`. | Served by the app |
-| `runtime.zip` | Rebuilt for step M | Still separate. Without our own classes from L on. |
+| `runtime.zip` | Rebuilt for step M | Still separate |
 | `tools/` | Unchanged | Stays in Python |
+
+Our own classes are still to move out of `runtime.zip` (ADR 0005, part 6), so that a change to them needs no rebuild. That was part of L. It now needs its own spec, and both the app and `runtime.py` have to find the new jar.
 
 ## Building during a benchmark
 
@@ -108,6 +133,6 @@ Do not switch branches, run `make java` or rebuild `runtime.zip` in this folder 
 
 ## Settled by the owner
 
-1. **Players get the app as a ZIP on GitHub Releases.** What is in it, how it is built and how it is updated is settled in detail before step J. A git clone is then for people who build it. Until J, a clone runs the Python app as it does today, and trying the Java app means building it.
-2. **"Same results" is 20 rounds in each language**, judged as described above.
-3. **The browser seat comes before the pilots**, and gives a person no guardrails.
+1. **Players get the app as a ZIP on GitHub Releases.** What is in it, how it is built and how it is updated is settled in detail before step L. A git clone is then for people who build it. Until L, a clone runs the Python app as it does today, and trying the Java app means building it.
+2. **Everything about models stays in Python for good** (ADR 0007, 2026-12-27). This replaces the earlier plan to port the pilots and to compare 20 rounds in each language.
+3. **The browser seat comes before a model in the app**, and gives a person no guardrails.

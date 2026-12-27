@@ -26,12 +26,12 @@ flowchart LR
 | `bench.py` | The interval for a win rate, the saved results of benchmark runs, the seeds of each list of deals, and the comparison of two arms deal by deal. |
 | `reading.py` | Says what kind of deck the opponent has, its colors and how sure it is, from the cards they have shown: by comparing them with the decks named in `decks/kinds.json`, and by judging the cards themselves. It reads no hand and no deck of the game. Nothing in a game calls it yet (spec 019). |
 | `viewer.py` | `Recorder` photographs the table. `Show` holds the live game and finds old ones. `serve` is the web server. |
-| `app/` | The Spring Boot app of ADR 0005, a second Gradle project with no Forge on its classpath (spec 024). `./gradlew -q :app:run` shows finished games, and with two decks plays one game and shows it live (spec 031). `viewer.py` still does everything it did, so two programs can serve the page, and until the Python app is removed a change to what `viewer.py` answers for finished games is also made here. `SameAsPythonTest` compares the two. |
+| `app/` | The Spring Boot app of ADR 0005, a second Gradle project with no Forge on its classpath (spec 024). `./gradlew -q :app:run` shows finished games, and with two decks plays one game and shows it live (spec 031). `viewer.py` still does everything it did, so two programs can serve the page, and until step L of `docs/java-move.md` removes the Python menu and viewer, a change to what `viewer.py` answers for finished games is also made here. `SameAsPythonTest` compares the two. |
 | `app/.../ViewerApp.java` | Reads the options, refuses any address but 127.0.0.1, takes the first free port from 8777 to 8796. |
 | `app/.../Games.java` | The finished games on disk: the list and one replay. No Spring. |
 | `app/.../Web.java` | The routes, the checks (a filter) and the security headers (a Tomcat valve, ADR 0006). |
 | `app/.../Engine.java` | Whether `runtime/` matches `runtime.zip`, the Java command of a game, and `Guard`, which runs in the game's process. No Spring. |
-| `app/.../Table.java` | One game of the app, from its process to `replay.json.gz` and `summary.json`, and what the page sees of it. It records as `Recorder` does, so until step L a change to what `one_game` or `Recorder` saves for two AI seats is also made here. No Spring. |
+| `app/.../Table.java` | One game of the app, from its process to `replay.json.gz` and `summary.json`, and what the page sees of it. It records as `Recorder` does. `play.py` goes on recording its own games (ADR 0007), so a change to what `one_game` or `Recorder` saves for two AI seats is also made here. No Spring. |
 | `viewer.html` | The whole front end: board, thoughts, phase strip, list of moves, log, replay controls, menu. The list is worked out from Forge's log and the feed, by the functions between `// pure:start` and `// pure:end`. `tests/test_viewer.py` runs those with Node. |
 | `table.py`, `seat.py` | The table without `play.py`, for Claude agents. Fixed port 7788. |
 | `runtime.py` | Unpacks `runtime.zip` once, safely, and builds the Java command. |
@@ -136,7 +136,7 @@ Each arm of a saved run also has `blunders`: how many ended games were counted a
 
 1. Nothing detects a `runtime.zip` that is older than the Java source. Since spec 030 it is older on purpose, until the last part of step M, 2c, rebuilds it: players get the old code, which plays the same. Whoever wants view files runs `make java`.
 2. Parts of the combat math and blocking rules in Java have no automated test: the attack and block menus. `facts` and the `BURN` line are tested on set up boards (specs 016 and 027).
-3. `ClaudeController` parses and prints text that `play.py` parses again. A change to one breaks the other quietly.
+3. `ClaudeController` parses and prints text that `play.py` parses again. A change to one breaks the other quietly. Step R of `docs/java-move.md` ends this for the models: `Seat` then reads the `SeatView`. The text stays for Claude agents and for a person at the command line.
 4. Forge's AI still makes some choices for a seat: how costs are paid unless the pilot taps first, and, for a seat that is not a person's, optional costs such as kicker and the order of simultaneous triggers. The seat is not told. Spec 030 lists them all in section 4, and spec 038 says which part of step M asks a person about each.
 5. The deal can be repeated, the game cannot. The same seed gives the same opening hands and deck order, but Forge's AI searches against a clock and a model's answers vary, so the games drift apart.
 6. `viewer.html` is dense. `ClaudeController` is long and does many jobs. Split it only behind a spec.
