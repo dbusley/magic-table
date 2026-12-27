@@ -2,7 +2,7 @@
 id: "032-faster-checks"
 title: "Faster checks"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "016-java-tests"
   - "022-approve-in-one-step"
