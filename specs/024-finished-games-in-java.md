@@ -1,7 +1,7 @@
 ---
 id: "024-finished-games-in-java"
 title: "Show finished games from the Java app"
-version: 2
+version: 3
 status: implemented
 depends_on:
   - "000-baseline"
@@ -152,6 +152,8 @@ Package `com.dnabusleyllc.magictable.app`.
 4. It takes the first free port from 8777 to 8796, on 127.0.0.1. If another program takes that port before Spring does, it goes on with the next. If none is free: `Could not start the viewer.`
 5. It prints the address with the newest game after the `#`, and opens it with `open` on a Mac and `xdg-open` elsewhere. If that fails, nothing is said, because the address is on the screen.
 
+From spec 031 on, what case 3 says about a folder without finished games, and what case 5 says about the address with the newest game after the `#`, hold when no deck is given.
+
 In cases 1 to 4 the message goes to stderr, and the app ends with exit code 1. Neither Spring's banner nor its log lines are printed, except warnings and errors. No setting from the environment changes the port. Ctrl+C stops the app and frees the port.
 
 `viewer.py` and this app can run at the same time. The second one gets the next port.
@@ -179,6 +181,7 @@ A refusal by one of these checks has a short plain text as its body. It never re
 - `winner`, `turns` and `label` come from `summary.json`, with their values unchanged. A missing one becomes `"?"`, `0` or `""`, and so do all three if the file is missing or unreadable.
 - **A game** is the saved file with three changes: `frames` and `feed` are cut, and `live` is `false`. Other fields are passed on, also ones that this app does not know. The order of the fields stays, because the page sorts the card names and leaves equal ones in the order they came.
 - `id` may hold letters, digits, `_` and `-`, from any alphabet, and is not `live`. Anything else that Tomcat lets through gets the empty answer, and no file is opened. So does a game that is not there, or a replay that is damaged, cut off or still being written.
+- From spec 031 on, what is said here about `/game` for `live` and for a game that is still being played holds when no deck is given.
 - `from` and `feed` count from 0. If the value is not only decimal digits, it is 0. A number past the end gives an empty list, also when it is too big for a Java `int` or `long`.
 - In the query, the first value that is not empty counts. Without one, `id` is `live`, and the others are 0. `+` is a space. A `%` that is not followed by two hex digits does not cause an error.
 - JSON is sent in ASCII, with `\u` for the rest, as Python does. A model's reason can hold half of an emoji, which is legal in the file but cannot be written as UTF-8.

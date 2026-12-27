@@ -21,6 +21,10 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -282,5 +286,70 @@ class WebTest {
         }
       }
     }
+  }
+
+  @Test
+  void liveGameIsGuarded() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    replay(folder, "old", "{\"frames\": [7], \"feed\": []}");
+    TableTest.tell(folder, "wait", "2");
+    Table table = TableTest.table(folder, TableTest.LONG);
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    int first = freePorts(3);
+    try (ConfigurableApplicationContext app = ViewerApp.start(folder, table, first, first + 2)) {
+      int port = ((WebServerApplicationContext) app).getWebServer().getPort();
+      Future<?> playing = pool.submit(table::play);
+      TableTest.untilFile(folder, "waiting");
+      for (String path : List.of("/start", "/stop")) {
+        String post =
+            request(
+                    "POST " + path,
+                    "Host: 127.0.0.1:%PORT%",
+                    "X-Magic-Table: 1",
+                    "Origin: http://127.0.0.1:%PORT%",
+                    "Sec-Fetch-Site: same-origin",
+                    "Content-Type: application/json",
+                    "Content-Length: 2")
+                + "{}";
+        assertEquals(403, ask(port, post).status(), path);
+        // And nothing to get there.
+        assertEquals(404, ask(port, get(path)).status(), path);
+      }
+      String id;
+      try (var games = Files.list(folder.resolve("games"))) {
+        id =
+            games
+                .map(g -> g.getFileName().toString())
+                .filter(n -> !n.equals("old"))
+                .findFirst()
+                .orElseThrow();
+      }
+      assertRefused(port, id);
+      assertRefused(port, "live");
+      assertEquals("{\"launch\":false}", ask(port, get("/options")).text());
+      // The game goes on, and the live answer is there for the page alone.
+      assertFalse(playing.isDone());
+      assertTrue(TableTest.alive(TableTest.pid(folder)));
+      for (String path : List.of("/game", "/game?id=live", "/game?id=" + id)) {
+        Answer answer = ask(port, get(path, "Sec-Fetch-Site: same-origin"));
+        assertEquals(200, answer.status(), path);
+        assertTrue(answer.text().contains("\"live\":true"), answer.text());
+      }
+      // Another game is its saved file, also now.
+      assertTrue(ask(port, get("/game?id=old")).text().contains("\"frames\":[7]"));
+      TableTest.tell(folder, "go", "");
+      playing.get(30, TimeUnit.SECONDS);
+      assertTrue(ask(port, get("/game?id=" + id)).text().contains("\"live\":false"));
+      assertFalse(ask(port, get("/game?id=" + id)).text().contains("\"record\""));
+      assertTrue(ask(port, get("/game?id=live")).text().contains("\"record\":\"Ada 1, Ben 0\""));
+    } finally {
+      table.stop();
+      pool.shutdown();
+    }
+  }
+
+  private static void assertRefused(int port, String id) throws IOException {
+    assertEquals(403, ask(port, get("/game?id=" + id, "Sec-Fetch-Site: cross-site")).status());
+    assertEquals(403, ask(port, get("/game?id=" + id, "Host: evil.example")).status());
   }
 }

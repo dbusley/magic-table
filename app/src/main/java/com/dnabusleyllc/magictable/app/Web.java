@@ -33,11 +33,14 @@ final class Web implements Filter {
 
   private final Path folder;
   private final Games games;
+  private final Table table;
   private final byte[] page;
   private final Map<String, String> headers;
 
-  Web(Path folder) {
+  /** `table` is the app's own game, or null. */
+  Web(Path folder, Table table) {
     this.folder = folder;
+    this.table = table;
     games = new Games(folder);
     String unusable = "There is no usable viewer.html in " + folder + ".";
     try {
@@ -135,12 +138,11 @@ final class Web implements Filter {
           case "/games" -> json(answer, games.list());
           case "/game" -> {
             String query = asked.getQueryString();
-            json(
-                answer,
-                games.game(
-                    value(query, "id", "live"),
-                    number(value(query, "from", "0")),
-                    number(value(query, "feed", "0"))));
+            String id = value(query, "id", "live");
+            int from = number(value(query, "from", "0"));
+            int feed = number(value(query, "feed", "0"));
+            Object live = table == null ? null : table.shown(id, from, feed);
+            json(answer, live != null ? live : games.game(id, from, feed));
           }
           default -> refuse(answer, 404, "Not found.");
         }

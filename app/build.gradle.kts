@@ -1,4 +1,5 @@
-// The Spring Boot app of ADR 0005. It shows the finished games. Forge is never on its classpath.
+// The Spring Boot app of ADR 0005. It shows games, and can play one between two of Forge's AIs.
+// Forge is never on its classpath: a game runs in a process of its own.
 
 import java.time.Duration
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
@@ -34,11 +35,22 @@ tasks.named<JavaExec>("run") {
 tasks.test {
     useJUnitPlatform()
     maxHeapSize = "512m"
+    // Many tests wait for another program. A JVM for each class keeps the gate short.
+    maxParallelForks = 8
     timeout = Duration.ofSeconds(60)
-    // The tests serve these and compare with viewer.py.
-    listOf("viewer.py", "viewer.html", "ada.svg", "ben.svg").forEach {
-        inputs.file(rootProject.file(it))
-    }
+    // The tests serve these and compare with viewer.py and play.py.
+    listOf(
+            "viewer.py",
+            "viewer.html",
+            "ada.svg",
+            "ben.svg",
+            "play.py",
+            "bench.py",
+            "runtime.py",
+        )
+        .forEach {
+            inputs.file(rootProject.file(it))
+        }
     testLogging.quiet {
         events(TestLogEvent.FAILED)
         exceptionFormat = TestExceptionFormat.FULL
