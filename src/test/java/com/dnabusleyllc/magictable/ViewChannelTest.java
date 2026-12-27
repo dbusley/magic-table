@@ -235,6 +235,8 @@ class ViewChannelTest {
       assertThrows(IllegalArgumentException.class, () -> Duel.people(bad), bad);
   }
 
+  private static final Set<Process> running = ConcurrentHashMap.newKeySet();
+
   /** The game's process, as the programs that play start it. */
   private static Process start(Path dir, int port, String lines) throws IOException {
     Process p =
@@ -254,6 +256,7 @@ class ViewChannelTest {
                 Duel.class.getName())
             .redirectError(dir.resolve("err.txt").toFile())
             .start();
+    running.add(p);
     try (var in = p.getOutputStream()) {
       in.write(lines.getBytes(StandardCharsets.UTF_8));
     }
@@ -290,10 +293,19 @@ class ViewChannelTest {
   @Test
   void playsAWholeGame(@TempDir Path first, @TempDir Path second, @TempDir Path bad)
       throws Exception {
-    Future<?> one = run(() -> play(first, 1)), refused = run(() -> badSeat(bad));
-    play(second, 2);
-    one.get(30, TimeUnit.SECONDS);
-    refused.get(30, TimeUnit.SECONDS);
+    // A game that fails must not leave the others behind, also if this JVM is told to stop.
+    Runnable end = () -> running.forEach(Process::destroyForcibly);
+    Thread stop = new Thread(end);
+    Runtime.getRuntime().addShutdownHook(stop);
+    try {
+      Future<?> one = run(() -> play(first, 1)), refused = run(() -> badSeat(bad));
+      play(second, 2);
+      one.get(30, TimeUnit.SECONDS);
+      refused.get(30, TimeUnit.SECONDS);
+    } finally {
+      end.run();
+      Runtime.getRuntime().removeShutdownHook(stop);
+    }
   }
 
   private static Void play(Path dir, int seat) throws Exception {

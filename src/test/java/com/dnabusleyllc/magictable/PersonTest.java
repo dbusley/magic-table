@@ -338,6 +338,18 @@ class PersonTest {
     assertTrue(b.text().contains("!! no option matches 'Shock'"), b.text());
   }
 
+  /** A spell that an effect casts may be in no zone. The question is still about that card. */
+  @Test
+  void theQuestionOfAnEffectDescribesItsCard() {
+    Board b = new Board(true);
+    lands(b, 5, "Mountain");
+    SpellAbility sa = b.nowhere(b.you, "Burst Lightning").getFirstSpellAbility();
+    sa.setActivatingPlayer(b.you);
+    SpellAbility free = sa.copyWithNoManaCost();
+    b.ask(p -> p.playSaFromPlayEffect(free), "#0", "#1");
+    assertTrue(map(view(b, 0).get("cards")).containsKey("Burst Lightning"), b.views().get(0));
+  }
+
   private static final String ORDER = "ORDER your triggers: the first resolves last";
   private static final String WARDEN =
       "Whenever another creature enters, you gain 1 life. [Zone Changer: Grizzly Bears (3)]";
@@ -384,6 +396,19 @@ class PersonTest {
     Board flipped = twoTriggers();
     flipped.ask(p -> p.chooseSpellAbilityToPlay(), "flip", "pass");
     assertEquals(top, order(flipped, "#0;#1"));
+  }
+
+  /** Three, in an order that is not its own inverse. */
+  @Test
+  void theAnswerIsTheOrderNotThePlaces() {
+    Board b = new Board(true);
+    b.yours("Soul Warden");
+    b.yours("Impact Tremors");
+    b.yours("Essence Warden");
+    b.enters("Grizzly Bears");
+    List<String> top = order(b, "#1;#2;#0");
+    List<String> l = choices(b, 0).stream().map(c -> str(map(c.get("card")), "name")).toList();
+    assertEquals(List.of(l.get(0), l.get(2), l.get(1)), top);
   }
 
   @Test

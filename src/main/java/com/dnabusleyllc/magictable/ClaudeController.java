@@ -1233,7 +1233,9 @@ public class ClaudeController extends PlayerControllerAi {
               sa.isLandAbility() || sa.getPayCosts() == null
                   ? ""
                   : sa.getPayCosts().toSimpleString(),
-              kind.equals("activate") ? sa.toString() : extras.getOrDefault(sa, ""),
+              kind.equals("activate")
+                  ? sa.toString()
+                  : seat.person ? extras.getOrDefault(sa, "") : "",
               "",
               0));
     }

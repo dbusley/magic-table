@@ -41,7 +41,7 @@ diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,1784 @@
+@@ -0,0 +1,1786 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -1277,7 +1277,9 @@ new file mode 100644
 +              sa.isLandAbility() || sa.getPayCosts() == null
 +                  ? ""
 +                  : sa.getPayCosts().toSimpleString(),
-+              kind.equals("activate") ? sa.toString() : extras.getOrDefault(sa, ""),
++              kind.equals("activate")
++                  ? sa.toString()
++                  : seat.person ? extras.getOrDefault(sa, "") : "",
 +              "",
 +              0));
 +    }
