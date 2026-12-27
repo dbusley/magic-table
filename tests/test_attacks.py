@@ -1,7 +1,7 @@
 """The test of spec 033, with a stand-in for the model."""
 
-import collections, contextlib, dataclasses, io, json, os, re, shutil, socket, sys, tempfile
-import unittest
+import collections, contextlib, dataclasses, io, itertools, json, os, re, runpy, shutil, socket
+import sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -402,6 +402,8 @@ class Attacks(unittest.TestCase):
             ),
             [back(3, 0, 20)],
         )
+        # ordinary lands add nothing to the sentence
+        self.assertEqual(self.facts(attack, lands='Island=3', own=here), [back(0, 0, 20)])
         # their sleeping creature lands count, tapped or not, each with its power
         self.assertEqual(
             self.facts(attack, lands='Island=3, Restless Reef=1, Restless Reef(T)=1', own=here),
@@ -458,7 +460,7 @@ class Attacks(unittest.TestCase):
             ('20261224-213701-8-49736 55', back(12, 8, 16, lands=True)),
             ('20261225-013101-94-64091 63', back(5, 3, 12)),
         ):
-            self.assertIn(f'\n{want}', self.by[name, 'help'].prompts['back'], name)
+            self.assertIn(f'\n{want}\n', self.by[name, 'help'].prompts['back'], name)
 
     def test_walkers(self):
         jace, who = walker(JACE, 4, 90), f'{JACE} (loyalty 4)'
@@ -709,6 +711,11 @@ class Attacks(unittest.TestCase):
             one('R3', 'failed', False, fmt, hold=5)
         # the other limit of R1: only 7 more than today
         one('R1', 'failed', True, today={'several': 3})
+        # plain is judged against the today of plain, not that of help
+        for fmt in ('ask', 'lines'):
+            one('R1', 'failed', True, fmt, 'plain', today={'several': 3})
+            one('R2', 'failed', True, fmt, 'plain', today={'take': 8})
+            one('R4', 'failed', False, fmt, 'plain', today={'player': 1})
         one('R1', 'passed', True, several=20, today={'several': 12})
         one('R1', 'cannot be judged', True, several=20, today={'several': 13})
         one('R2', 'passed', True, take=0, today={'take': 4})
@@ -720,6 +727,22 @@ class Attacks(unittest.TestCase):
         one('R2', 'failed', False, several=9, take=6)
         one('R1', 'cannot be judged', False, several=20, take=6, today={'several': 13})
         one('R2', 'cannot be judged', False, several=9, take=0, today={'take': 3})
+
+        # an answer that was never usable counts too: 28 such cases in today, 12 in a format
+        rows = self.marks_rows()
+        for r in rows:
+            if r['counts'] and r['label'] != 'several':
+                r.update(bad=3, replies=['x'] * 3, picks=None)
+        with mock.patch.object(attacks, 'cases', return_value=self.cases):
+            text = attacks.report(rows)
+        for line in (
+            'R2 ask, help: 5 of 10 take cases let the planeswalker live, today 9: passed',
+            'R3 ask, help: 4 of 17 hold cases sent everything: passed',
+            'R4 ask, help: 3 of 10 player cases attacked a planeswalker that cannot die, '
+            'today 2: passed',
+            'R5 ask, help: unusable replies 36 of 81 (44.4%), today 84 of 113 (74.3%): passed',
+        ):
+            self.assertIn(f'\n{line}\n', text)
 
         # R5: 3 points is allowed and anything over it is not
         def share(today, other, fmt='ask'):
@@ -848,6 +871,16 @@ class Attacks(unittest.TestCase):
         add(sev, 'plain', 'today', answer([1]))
         half = self.tables(attacks.report(rows))['Plain']['Sent two or more: cases']
         self.assertEqual(half[0], none)
+        # two of three attackers are two or more, but not everything
+        del rows[:]
+        three = '20261224-172255-5-62434 26'
+        add(three, 'plain', 'today', answer([1, 2]))
+        found = self.tables(attacks.report(rows))['Plain']
+        self.assertEqual(found['Sent two or more: answers'][0], yes)
+        self.assertEqual(found['several: sent everything'][0], none)
+        add(three, 'plain', 'today', answer([1, 2, 3]))
+        found = self.tables(attacks.report(rows))['Plain']
+        self.assertEqual(found['several: sent everything'][0], '1 of 2 (50%)')
         # no usable answer is not the same as attacking with nothing
         add(hold, 'plain', 'today', '?')
         add(hold, 'plain', 'today', answer([]))
@@ -905,6 +938,34 @@ class Attacks(unittest.TestCase):
             self.assertIn(key, rows[0])
         self.assertEqual({r['counts'] for r in rows}, {True, False})
 
+    def test_on_disk(self):
+        out = os.path.join(self.folder(), 'out.jsonl')
+        lines = []
+
+        class Looks(Stand):
+            def reply(self, prompt):
+                with open(out, encoding='utf-8') as f:
+                    lines.append(len(f.readlines()))
+                return super().reply(prompt)
+
+        # a clock that moves a second each time it is read
+        with mock.patch.object(time, 'time', side_effect=itertools.count().__next__):
+            code, said = self.command(Looks(), '--samples', '1', '--out', out)
+        self.assertEqual(code, 0, said)
+        # every answer is in the file before the next one is asked for
+        self.assertEqual(lines, list(range(456)))
+        with open(out, encoding='utf-8') as f:
+            self.assertEqual({json.loads(line)['seconds'] for line in f}, {1})
+
+    def test_script(self):
+        script = os.path.join(ROOT, 'tools', 'attacks.py')
+        with mock.patch.object(play, 'Model', return_value=Stand(stop=0)):
+            with mock.patch.object(sys, 'argv', [script, '--url', DEAD]):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    with self.assertRaises(SystemExit) as exit:
+                        runpy.run_path(script, run_name='__main__')
+        self.assertEqual(exit.exception.code, 1)
+
     def test_errors(self):
         out = os.path.join(self.folder(), 'out.jsonl')
         for error, text in ((play.Lost, 'stopped answering'), (KeyboardInterrupt, 'stopped')):
@@ -914,6 +975,7 @@ class Attacks(unittest.TestCase):
             self.assertIn('Unfinished: 456 of 912 answers.', said)
             self.assertEqual(self.tables(said)['Help']['Decisions'], ['57'] * 5)
             self.assertNotRegex(said, r'(?m)^R\d |passes|does not pass')
+            self.assertIn('does not show whether more games are won.\nThe formats were', said)
             with open(out, encoding='utf-8') as f:
                 self.assertEqual(len(f.readlines()), 456)
             os.remove(out)
