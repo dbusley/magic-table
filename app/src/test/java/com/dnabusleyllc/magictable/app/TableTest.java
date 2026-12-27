@@ -19,11 +19,16 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -236,6 +241,30 @@ class TableTest {
   }
 
   @Test
+  void eachSeatGetsItsDeckAndTheFolderTheLocalTime() throws Exception {
+    Path folder = standIn(temp.resolve("folder"));
+    // A zone of its own, where it is about three in the afternoon: a 12 hour clock and UTC both
+    // show on any computer, and neither midnight nor a change of the clocks can come.
+    int ahead = 15 - OffsetDateTime.now(ZoneOffset.UTC).getHour();
+    TimeZone usual = TimeZone.getDefault();
+    TimeZone.setDefault(TimeZone.getTimeZone(ZoneOffset.ofHours(ahead == 0 ? 1 : ahead)));
+    try {
+      LocalDateTime before = LocalDateTime.now().withNano(0);
+      table(folder, LONG).play();
+      LocalDateTime made =
+          LocalDateTime.parse(
+              game(folder).getFileName().toString().substring(0, 15),
+              DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+      assertFalse(made.isBefore(before) || made.isAfter(LocalDateTime.now()), made.toString());
+    } finally {
+      TimeZone.setDefault(usual);
+    }
+    List<String> lines = Files.readAllLines(folder.resolve("decks/stdin"));
+    assertEquals("Ada AI " + folder.resolve("decks/red.txt"), lines.get(0));
+    assertEquals("Ben AI " + folder.resolve("decks/auras.txt"), lines.get(1));
+  }
+
+  @Test
   void whenThingsGoWrong() throws Exception {
     // Most cases wait a second for Java's files, so they run side by side.
     ExecutorService pool = Executors.newCachedThreadPool();
@@ -248,6 +277,8 @@ class TableTest {
               () -> stoppedDuringTheGame(pool),
               () -> stoppedWhileAPictureHangs(pool),
               () -> stoppedWhileTheTableIsFrozen(pool),
+              () -> stoppedWhileNoAnswerComes(pool),
+              () -> noAnswerToOnePicture(pool),
               () -> stoppedButAlreadyWon(pool),
               () -> timeLimit(),
               () -> noResult(),
@@ -398,6 +429,35 @@ class TableTest {
     assertEnded(done(playing), folder, "void", "stopped");
     assertTrue(System.nanoTime() - from < TimeUnit.SECONDS.toNanos(4), "too slow for the app");
     assertEquals(1, replayOf(game(folder)).get("frames").size());
+    return null;
+  }
+
+  /** The table takes the connection and says nothing, also for the last picture. */
+  private Void stoppedWhileNoAnswerComes(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("mute"));
+    tell(folder, "pictures", picture(1) + "\nHANG\n");
+    Table table = table(folder, LONG);
+    Future<ObjectNode> playing = pool.submit(table::play);
+    untilFile(folder, "hanging");
+    long from = System.nanoTime();
+    table.stop();
+    assertEnded(done(playing), folder, "void", "stopped");
+    assertTrue(System.nanoTime() - from < TimeUnit.SECONDS.toNanos(4), "too slow for the app");
+    return null;
+  }
+
+  /** Without a stop, a picture is given up after a while and the next one is asked for. */
+  private Void noAnswerToOnePicture(ExecutorService pool) throws Exception {
+    Path folder = standIn(temp.resolve("once"));
+    tell(folder, "pictures", picture(1) + "\nHANG\n" + picture(3) + "\n");
+    Table table = table(folder, LONG);
+    try {
+      Future<ObjectNode> playing = pool.submit(table::play);
+      assertEnded(done(playing), folder, "Ada", "Ada life 20 | Ben life -2");
+    } finally {
+      table.stop();
+    }
+    assertEquals(2, replayOf(game(folder)).get("frames").size());
     return null;
   }
 

@@ -312,6 +312,8 @@ class WebTest {
                     "Content-Length: 2")
                 + "{}";
         assertEquals(403, ask(port, post).status(), path);
+        // And nothing to get there.
+        assertEquals(404, ask(port, get(path)).status(), path);
       }
       String id;
       try (var games = Files.list(folder.resolve("games"))) {
