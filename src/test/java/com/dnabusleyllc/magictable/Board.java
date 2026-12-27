@@ -16,6 +16,8 @@ import forge.game.spellability.*;
 import forge.game.zone.*;
 import forge.util.*;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 /**
@@ -55,9 +57,9 @@ final class Board {
   }
 
   private final ClaudeController.Seat seat = new ClaudeController.Seat("You", "key");
-  private final Game game;
-  private final Player you, them;
-  private final ClaudeController pilot;
+  final Game game;
+  final Player you, them;
+  final ClaudeController pilot;
 
   Board() {
     GameRules rules = new GameRules(GameType.Constructed);
@@ -98,6 +100,53 @@ final class Board {
     return put(them, ZoneType.Hand, name);
   }
 
+  Card yourExile(String name) {
+    return put(you, ZoneType.Exile, name);
+  }
+
+  Card theirExile(String name) {
+    return put(them, ZoneType.Exile, name);
+  }
+
+  Card yourGraveyard(String name) {
+    return put(you, ZoneType.Graveyard, name);
+  }
+
+  Card theirGraveyard(String name) {
+    return put(them, ZoneType.Graveyard, name);
+  }
+
+  Card yourLibrary(String name) {
+    return put(you, ZoneType.Library, name);
+  }
+
+  Card theirLibrary(String name) {
+    return put(them, ZoneType.Library, name);
+  }
+
+  /** Turns the card face down where it is. */
+  Card faceDown(Card c) {
+    c.turnFaceDownNoUpdate();
+    c.updateStateForView();
+    return c;
+  }
+
+  /** Puts a spell of theirs on the stack, aimed at these. */
+  SpellAbility theyCast(String name, GameObject... targets) {
+    Card c = Card.fromPaperCard(StaticData.instance().getCommonCards().getCard(name), them);
+    game.getStackZone().add(c);
+    SpellAbility sa = c.getFirstSpellAbility();
+    sa.setActivatingPlayer(them);
+    for (GameObject t : targets) sa.getTargets().add(t);
+    game.getStack().add(sa);
+    return sa;
+  }
+
+  /** The views the seat was given so far. */
+  List<String> views() {
+    return seat.views;
+  }
+
   /**
    * Asks the pilot through this call, with these answers ready, and returns what the call returns.
    * A question that is not answered by them would wait for ever.
@@ -107,6 +156,39 @@ final class Board {
     pilot.batchTurn = game.getPhaseHandler().getTurn();
     seat.in.addAll(List.of(answers));
     return call.apply(pilot);
+  }
+
+  /**
+   * The same over the seat's channel, one answer for each question, for answers that are refused.
+   * The table drops what is queued behind those.
+   */
+  <T> T talk(Function<ClaudeController, T> call, String... answers) throws Exception {
+    return talkAfter(call, () -> {}, answers);
+  }
+
+  /** The same, doing something while the first question waits for its answer. */
+  <T> T talkAfter(Function<ClaudeController, T> call, Runnable meanwhile, String... answers)
+      throws Exception {
+    pilot.batchTurn = game.getPhaseHandler().getTurn();
+    var result = CompletableFuture.supplyAsync(() -> call.apply(pilot));
+    for (String answer : answers) {
+      seat.request(List.of(), 10_000);
+      meanwhile.run();
+      meanwhile = () -> {};
+      seat.request(List.of("D" + seat.prompts, answer), 0);
+    }
+    return result.get(10, TimeUnit.SECONDS);
+  }
+
+  /** The same, with a command already queued that was meant for an earlier turn. */
+  <T> T talkWithStale(Function<ClaudeController, T> call, String stale, String answer)
+      throws Exception {
+    seat.in.add(stale);
+    pilot.batchTurn = -1;
+    var result = CompletableFuture.supplyAsync(() -> call.apply(pilot));
+    seat.request(List.of(), 10_000);
+    seat.request(List.of("D" + seat.prompts, answer), 0);
+    return result.get(10, TimeUnit.SECONDS);
   }
 
   /** Everything the seat has been told, its own answers included. */
@@ -143,11 +225,17 @@ final class Board {
 
   /** Attackers are declared, and these of yours attack. */
   void youAttack(Card... attackers) {
+    youAttackWith(attackers);
+  }
+
+  /** The same, with the combat to add blockers to. */
+  Combat youAttackWith(Card... attackers) {
     PhaseHandler ph = game.getPhaseHandler();
     ph.devModeSet(PhaseType.COMBAT_DECLARE_ATTACKERS, you, 3);
     Combat combat = new Combat(you);
     for (Card c : attackers) combat.addAttacker(c, them);
     ph.setCombat(combat);
+    return combat;
   }
 
   /** Moves on to this step, of your turn or of theirs. */

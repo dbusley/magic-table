@@ -1,0 +1,413 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.dnabusleyllc.magictable;
+
+import com.google.common.collect.Multiset;
+import forge.StaticData;
+import forge.card.CardStateName;
+import forge.card.mana.ManaAtom;
+import forge.game.Game;
+import forge.game.GameEntity;
+import forge.game.card.Card;
+import forge.game.card.CounterType;
+import forge.game.combat.Combat;
+import forge.game.keyword.Keyword;
+import forge.game.keyword.KeywordInterface;
+import forge.game.phase.PhaseHandler;
+import forge.game.player.Player;
+import forge.game.spellability.SpellAbilityStackInstance;
+import forge.game.zone.ZoneType;
+import java.lang.reflect.RecordComponent;
+import java.util.*;
+
+/**
+ * One question to a seat as data: what the seat may know, and nothing else. It only reads the game.
+ */
+public record SeatView(
+    int line,
+    int turn,
+    String phase,
+    boolean yourTurn,
+    Map<String, Integer> pool,
+    SeatView.Side you,
+    SeatView.Side them,
+    List<SeatView.Shown> hand,
+    List<SeatView.Fight> combat,
+    List<SeatView.OnStack> stack,
+    List<SeatView.Said> said,
+    SeatView.Question question,
+    Map<String, SeatView.Info> cards) {
+
+  /** One side of the table. It has no field for a hand, only for its size. */
+  record Side(
+      String name,
+      int life,
+      int library,
+      int handSize,
+      Map<String, Integer> counters,
+      List<Shown> battlefield,
+      List<Shown> graveyard,
+      List<Shown> exile) {}
+
+  record Shown(
+      int id,
+      String name,
+      String zone,
+      boolean mine,
+      String type,
+      boolean land,
+      boolean creature,
+      boolean planeswalker,
+      boolean token,
+      int power,
+      int toughness,
+      int damage,
+      int loyalty,
+      boolean tapped,
+      boolean sick,
+      boolean faceDown,
+      String under,
+      String chosenType,
+      int attachedTo,
+      Map<String, Integer> counters,
+      List<String> keywords) {}
+
+  /**
+   * attacked is the id of a planeswalker or battle, 0 for the player, or -1 if it has left combat.
+   */
+  record Fight(int attacker, int attacked, List<Integer> blockers) {}
+
+  record OnStack(int card, String name, String by, String text) {}
+
+  record Said(String kind, String text, String zone, List<Shown> cards, int of) {}
+
+  record Question(String kind, String title, int min, int max, List<Choice> choices) {}
+
+  record Choice(
+      String id,
+      String kind,
+      String label,
+      Shown card,
+      int other,
+      String cost,
+      String text,
+      String color,
+      int needs) {}
+
+  record Info(String cost, String type, String text, String colors) {}
+
+  static SeatView of(ClaudeController pilot, int line, List<Said> said, Question question) {
+    Game g = pilot.getGame();
+    PhaseHandler ph = g.getPhaseHandler();
+    Player player = pilot.getPlayer();
+    Player o = g.getPlayers().stream().filter(p -> p != player).findFirst().get();
+    Map<String, Integer> pool = new LinkedHashMap<>();
+    for (char c : "WUBRGC".toCharArray()) {
+      int n = player.getManaPool().getAmountOfColor(ManaAtom.fromName(c));
+      if (n > 0) pool.put(String.valueOf(c), n);
+    }
+    Iterable<Card> own = player.getCardsIn(ZoneType.Hand);
+    List<Shown> hand = shown(own, player);
+    List<Fight> combat = new ArrayList<>();
+    Combat cb = g.getCombat();
+    if (cb != null)
+      for (Card a : cb.getAttackers()) {
+        GameEntity d = cb.getDefenderByAttacker(a);
+        // For one that has left, Forge puts a card there with the id -1.
+        int attacked = d instanceof Card x ? x.getId() : d instanceof Player ? 0 : -1;
+        combat.add(
+            new Fight(a.getId(), attacked, cb.getBlockers(a).stream().map(Card::getId).toList()));
+      }
+    List<OnStack> stack = new ArrayList<>();
+    Map<String, Card> tokens = new HashMap<>();
+    for (SpellAbilityStackInstance si : g.getStack()) {
+      Card host = si.getSpellAbility().getHostCard();
+      if (host.isToken()) tokens.put(host.getName(), host);
+      stack.add(
+          new OnStack(
+              host.getId(),
+              host.getName(),
+              String.valueOf(si.getActivatingPlayer()),
+              si.getStackDescription()));
+    }
+    for (Player p : List.of(o, player))
+      for (Card c : p.getCardsIn(ZoneType.Battlefield)) if (c.isToken()) tokens.put(c.getName(), c);
+    Side you = side(player, player), them = side(o, player);
+    return new SeatView(
+        line,
+        ph.getTurn(),
+        ph.getPhase() == null ? "" : ph.getPhase().name(),
+        ph.getPlayerTurn() == player,
+        pool,
+        you,
+        them,
+        hand,
+        combat,
+        stack,
+        said,
+        question,
+        cards(tokens, List.of(you, them), hand, stack, said, question));
+  }
+
+  private static Side side(Player p, Player viewer) {
+    return new Side(
+        p.getName(),
+        p.getLife(),
+        p.getCardsIn(ZoneType.Library).size(),
+        p.getCardsIn(ZoneType.Hand).size(),
+        counts(p.getCounters()),
+        shown(p.getCardsIn(ZoneType.Battlefield), viewer),
+        shown(p.getCardsIn(ZoneType.Graveyard), viewer),
+        shown(p.getCardsIn(ZoneType.Exile), viewer));
+  }
+
+  private static List<Shown> shown(Iterable<Card> cards, Player viewer) {
+    List<Shown> r = new ArrayList<>();
+    for (Card c : cards) r.add(shown(c, viewer, false));
+    return r;
+  }
+
+  /**
+   * A card as this viewer may see it. offered: it is a choice, so the text prints it with its id.
+   */
+  static Shown shown(Card c, Player viewer, boolean offered) {
+    boolean down = c.isFaceDown();
+    boolean look = !down || c.getView().canFaceDownBeShownTo(viewer.getView());
+    ZoneType zone = c.getZone() == null ? null : c.getZone().getZoneType();
+    boolean unknown = !look && zone == ZoneType.Exile;
+    if (unknown && !offered)
+      return new Shown(
+          0, "", "", false, "", false, false, false, false, 0, 0, 0, 0, false, false, true, "", "",
+          0, Map.of(), List.of());
+    boolean creature = c.isCreature(), field = zone == ZoneType.Battlefield;
+    Card on = c.getAttachedTo();
+    return new Shown(
+        c.getId(),
+        unknown ? "" : c.getName(),
+        zone == null ? "" : zone.toString(),
+        c.getController() == viewer,
+        unknown ? "" : String.valueOf(c.getType()),
+        !unknown && c.isLand(),
+        creature,
+        c.isPlaneswalker(),
+        c.isToken(),
+        creature ? c.getNetPower() : 0,
+        creature ? c.getNetToughness() : 0,
+        c.getDamage(),
+        c.isPlaneswalker() ? c.getCurrentLoyalty() : 0,
+        c.isTapped(),
+        field && creature && c.hasSickness(),
+        down,
+        down && look ? c.getState(CardStateName.Original).getName() : "",
+        // A type chosen before it was turned face down would tell what it is.
+        look && c.hasChosenType() ? c.getChosenType() : "",
+        on == null ? 0 : on.getId(),
+        unknown ? Map.of() : counts(c.getCounters()),
+        field ? keywords(c) : List.of());
+  }
+
+  /** A revealed card: its id and name, and no more. */
+  static Shown revealed(forge.game.card.CardView c) {
+    // The text calls a card without a name by its hidden id.
+    return new Shown(
+        c.getName().isEmpty() ? c.getHiddenId() : c.getId(),
+        c.getName(),
+        "",
+        false,
+        "",
+        false,
+        false,
+        false,
+        false,
+        0,
+        0,
+        0,
+        0,
+        false,
+        false,
+        false,
+        "",
+        "",
+        0,
+        Map.of(),
+        List.of());
+  }
+
+  private static Map<String, Integer> counts(Multiset<CounterType> counters) {
+    Map<String, Integer> r = new LinkedHashMap<>();
+    for (Multiset.Entry<CounterType> e : counters.entrySet())
+      r.merge(String.valueOf(e.getElement()), e.getCount(), Integer::sum);
+    return r;
+  }
+
+  private static List<String> keywords(Card c) {
+    List<String> r = new ArrayList<>();
+    for (KeywordInterface k : c.getKeywords())
+      if (k.getKeyword() != Keyword.UNDEFINED) r.add(k.getTitle());
+      // One that Forge has no name for is a sentence, or else a line of card script for the engine.
+      else if (!k.getOriginal().matches("[^ ]*:.*"))
+        r.add(k.getOriginal().replace("CARDNAME", c.getName()));
+    // Forge hands them out in an order that changes from one run to the next.
+    Collections.sort(r);
+    return r;
+  }
+
+  private static Map<String, Info> cards(
+      Map<String, Card> tokens,
+      List<Side> sides,
+      List<Shown> hand,
+      List<OnStack> stack,
+      List<Said> said,
+      Question question) {
+    List<Shown> all = new ArrayList<>(hand);
+    for (Side s : sides) {
+      all.addAll(s.battlefield());
+      all.addAll(s.graveyard());
+      all.addAll(s.exile());
+    }
+    for (Said s : said) all.addAll(s.cards());
+    for (Choice c : question.choices()) if (c.card() != null) all.add(c.card());
+    // Whether each name belongs to tokens only.
+    Map<String, Boolean> names = new LinkedHashMap<>();
+    for (Shown s : all) {
+      names.merge(s.name(), s.token(), Boolean::logicalAnd);
+      names.putIfAbsent(s.under(), false);
+    }
+    for (OnStack s : stack) names.putIfAbsent(s.name(), tokens.containsKey(s.name()));
+    // A card may be named by its name alone.
+    if (question.title().endsWith("NAME"))
+      for (Choice c : question.choices()) names.putIfAbsent(c.label(), false);
+    Map<String, Info> r = new LinkedHashMap<>();
+    names.forEach(
+        (name, token) -> {
+          if (name.isEmpty()) return;
+          Info i = token && tokens.containsKey(name) ? info(tokens.get(name)) : printed(name);
+          if (i != null) r.put(name, i);
+        });
+    return r;
+  }
+
+  private static Info info(Card token) {
+    return new Info(
+        cost(token.getManaCost()),
+        String.valueOf(token.getType()),
+        token.getOracleText(),
+        token.getColor().toString());
+  }
+
+  private static Info printed(String name) {
+    var db = StaticData.instance().getCommonCards();
+    var f = db.getFaceByName(name);
+    if (f != null)
+      return new Info(
+          cost(f.getManaCost()),
+          String.valueOf(f.getType()),
+          f.getOracleText(),
+          f.getColor().toString());
+    // A card with two names has no face of its own.
+    var card = db.getCard(name);
+    if (card == null) return null;
+    var rules = card.getRules();
+    return new Info(
+        cost(rules.getManaCost()),
+        String.valueOf(rules.getType()),
+        rules.getOracleText(),
+        rules.getColor().toString());
+  }
+
+  private static String cost(Object mana) {
+    return String.valueOf(mana).replace("no cost", "");
+  }
+
+  /** One line of JSON. */
+  String json() {
+    StringBuilder b = new StringBuilder();
+    write(b, this);
+    return b.toString();
+  }
+
+  /** The line that is saved when a view could not be made: {"line":N,"error":"..."} */
+  static String failed(int line, Throwable why) {
+    // Not its message, which may name a card that the seat may not know.
+    StackTraceElement[] at = why.getStackTrace();
+    StringBuilder b = new StringBuilder("{\"line\":" + line + ",\"error\":");
+    write(b, why.getClass().getName() + (at.length > 0 ? " at " + at[0] : ""));
+    return b.append('}').toString();
+  }
+
+  private static void write(StringBuilder b, Object v) {
+    if (v instanceof String s) quote(b, s);
+    else if (v instanceof List<?> list) {
+      b.append('[');
+      String comma = "";
+      for (Object x : list) {
+        b.append(comma);
+        write(b, x);
+        comma = ",";
+      }
+      b.append(']');
+    } else if (v instanceof Map<?, ?> map) {
+      b.append('{');
+      String comma = "";
+      for (Map.Entry<?, ?> e : map.entrySet()) {
+        b.append(comma);
+        quote(b, String.valueOf(e.getKey()));
+        b.append(':');
+        write(b, e.getValue());
+        comma = ",";
+      }
+      b.append('}');
+    } else if (v instanceof Record r) {
+      b.append('{');
+      String comma = "";
+      for (RecordComponent c : r.getClass().getRecordComponents()) {
+        Object x;
+        try {
+          x = c.getAccessor().invoke(r);
+        } catch (ReflectiveOperationException e) {
+          throw new IllegalStateException(e);
+        }
+        if (leftOut(x)) continue;
+        b.append(comma);
+        quote(b, c.getName());
+        b.append(':');
+        write(b, x);
+        comma = ",";
+      }
+      b.append('}');
+    } else b.append(v);
+  }
+
+  private static boolean leftOut(Object x) {
+    return x == null
+        || x.equals(false)
+        || x.equals(0)
+        || x.equals("")
+        || x instanceof List<?> l && l.isEmpty()
+        || x instanceof Map<?, ?> m && m.isEmpty();
+  }
+
+  private static void quote(StringBuilder b, String s) {
+    b.append('"');
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      if (c == '"' || c == '\\') b.append('\\').append(c);
+      else if (c == '\n') b.append("\\n");
+      else if (c == '\r') b.append("\\r");
+      else if (c == '\t') b.append("\\t");
+      // Some readers end a line at more than the two above, and half a pair is not valid UTF-8.
+      else if (c < 32
+          || c >= 127 && c < 160
+          || c == 0x2028
+          || c == 0x2029
+          || Character.isSurrogate(c) && !paired(s, i)) b.append(String.format("\\u%04x", (int) c));
+      else b.append(c);
+    }
+    b.append('"');
+  }
+
+  private static boolean paired(String s, int i) {
+    return Character.isHighSurrogate(s.charAt(i))
+        ? i + 1 < s.length() && Character.isLowSurrogate(s.charAt(i + 1))
+        : i > 0 && Character.isHighSurrogate(s.charAt(i - 1));
+  }
+}
