@@ -1,6 +1,6 @@
 """Saved benchmark results. No model, no network, no Java. Run: python3 -m unittest discover tests"""
 
-import contextlib, copy, io, json, os, shutil, subprocess, sys, tempfile, types, unittest
+import contextlib, copy, io, json, os, shutil, subprocess, sys, tempfile, types, unittest, warnings
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -8,6 +8,33 @@ sys.path.insert(0, ROOT)
 import bench, play
 
 DECK = os.path.join(ROOT, 'decks', 'red.txt')
+WIN = 'seed 1\nGAME OVER. Winner: Ada on turn 5 | Ben lost\n'
+# files saved before runs had deals, and how they were listed
+OLD = [
+    '20261224-232602-google-gemma-3-4b.json',
+    '20261225-000010-google-gemma-3-4b.json',
+    '20261225-021031-google-gemma-3-4b.json',
+    '20261225-025859-google-gemma-3-4b.json',
+    '20261225-035519-google-gemma-3-4b.json',
+    '20261225-094955-google-gemma-3-4b.json',
+    '20261226-023128-google-gemma-3-4b.json',
+]
+OLD_LINES = '''
+2026-12-24 23:26  2767508  red vs red  google/gemma-3-4b (Ada)  plain, votes 1: 0-1, 0 draws, 0 void, 0% (0% to 79%)
+2026-12-24 23:26  2767508  red vs red  google/gemma-3-4b (Ada)  with help, votes 1: 0-1, 0 draws, 0 void, 0% (0% to 79%)
+2026-12-25 00:00  2767508  red vs red  google/gemma-3-4b (Ada)  plain, votes 1: 0-20, 0 draws, 0 void, 0% (0% to 16%)
+2026-12-25 00:00  2767508  red vs red  google/gemma-3-4b (Ada)  with help, votes 1: 3-17, 0 draws, 0 void, 15% (5% to 36%)
+2026-12-25 02:10  fa7e50f  red vs control_lantern  google/gemma-3-4b (Ada)  plain, votes 1: 2-18, 0 draws, 0 void, 10% (3% to 30%)
+2026-12-25 02:10  fa7e50f  red vs control_lantern  google/gemma-3-4b (Ada)  with help, votes 1: 6-14, 0 draws, 0 void, 30% (15% to 52%)
+2026-12-25 02:58  610804c  red vs red  google/gemma-3-4b (Ada)  plain, votes 1: 0-20, 0 draws, 0 void, 0% (0% to 16%)
+2026-12-25 02:58  610804c  red vs red  google/gemma-3-4b (Ada)  with help, votes 1: 3-17, 0 draws, 0 void, 15% (5% to 36%)
+2026-12-25 03:55  5a7f94e  red vs control_lantern  google/gemma-3-4b (Ada)  plain, votes 1: 1-19, 0 draws, 0 void, 5% (1% to 24%)
+2026-12-25 03:55  5a7f94e  red vs control_lantern  google/gemma-3-4b (Ada)  with help, votes 1: 11-9, 0 draws, 0 void, 55% (34% to 74%)
+2026-12-25 09:49  cc2ec8e+  red vs control_lantern  google/gemma-3-4b (Ada)  plain, votes 1: 8-92, 0 draws, 0 void, 8% (4% to 15%)
+2026-12-25 09:49  cc2ec8e+  red vs control_lantern  google/gemma-3-4b (Ada)  with help, votes 1: 42-58, 0 draws, 0 void, 42% (33% to 52%)
+2026-12-26 02:31  ea8d519  red vs control_lantern  google/gemma-3-4b (Ada)  plain, votes 1: 13-87, 0 draws, 0 void, 13% (8% to 21%)
+2026-12-26 02:31  ea8d519  red vs control_lantern  google/gemma-3-4b (Ada)  with help, votes 1: 41-59, 0 draws, 0 void, 41% (32% to 51%)
+'''
 ARM = dict(
     name='plain',
     help=False,
@@ -75,23 +102,33 @@ def game(winner='Ada', detail='', **seats):
 def run(test, *argv, games=(), model=Model, home=None):
     """play.main() with the games made up. A game that is an exception is raised."""
     home = home or folder(test)
-    games, calls = list(games), []
+    games, calls, seeds = list(games), [], []
+    shows, told = [], []
 
-    def one_game(a, k, models, show, label=''):
+    class Show(play.viewer.Show):
+        def __init__(self):
+            super().__init__()
+            shows.append(self)
+
+    def one_game(a, k, models, show, label='', seed=None):
         calls.append((label, a.plain, a.votes))
+        seeds.append(seed)
+        told.append((show.record, show.over))
         g = games.pop(0) if games else game()
         if isinstance(g, BaseException):
             raise g
         return g
 
-    out, code = io.StringIO(), None
+    out, err, code = io.StringIO(), io.StringIO(), None
     with (
         mock.patch.object(sys, 'argv', ['play.py', DECK, DECK, '--no-view', *argv]),
         mock.patch.object(play, 'H', home),
         mock.patch.object(play, 'Model', model),
         mock.patch.object(play, 'one_game', one_game),
         mock.patch.object(play.runtime, 'ready', lambda: None),
+        mock.patch.object(play.viewer, 'Show', Show),
         contextlib.redirect_stdout(out),
+        contextlib.redirect_stderr(err),
     ):
         try:
             play.main()
@@ -102,6 +139,8 @@ def run(test, *argv, games=(), model=Model, home=None):
         out=out.getvalue(),
         exit=code,
         calls=calls,
+        seeds=seeds,
+        shown=out.getvalue() + err.getvalue() + repr(told + [(x.record, x.over) for x in shows]),
         files=sorted(os.listdir(saved)) if os.path.isdir(saved) else [],
         records=bench.load(saved),
     )
@@ -342,6 +381,410 @@ class Report(unittest.TestCase):
         )
         self.assertIn('  no-git  ', self.report(dict(RECORD, commit='')))
         self.assertEqual(self.report(), 'No saved runs.\n')
+
+
+def table(test, result, seed=None, ada='ai'):
+    """play.one_game without Java: the table writes this result.txt at once."""
+    home, engine = folder(test), folder(test)
+    os.mkdir(os.path.join(engine, 'lib'))
+    seen = types.SimpleNamespace(cmd=None, seats=[], meta=None, ended=None, home=home)
+    seats, show, out = [], play.viewer.Show(), io.StringIO()
+
+    def popen(cmd, stdin, stdout, stderr):
+        seen.cmd = cmd
+        stderr.close()
+        stdout.write('ready\n')
+        stdout.close()
+        with open(os.path.join(os.path.dirname(stdout.name), 'result.txt'), 'w') as f:
+            f.write(result)
+        return types.SimpleNamespace(stdin=io.BytesIO(), poll=lambda: None, kill=lambda: None)
+
+    class Recorder:
+        def __init__(self, show, port, admin, out, meta, hide=None):
+            seen.meta = self.meta = meta
+
+        def start(self):
+            pass
+
+        def finish(self, ended):
+            seen.ended = ended
+
+    class Seat:
+        def __init__(self, *a):
+            seen.seats.append(a[1:])  # without the port
+            seats.append(self)
+            self.name, self.model, self.log, self.n, self.t = a[2], None, [], {}, 0
+
+        def play(self):
+            pass
+
+    a = types.SimpleNamespace(
+        ada=ada, ben='ai', deck_a=DECK, deck_b=DECK, show=False, plain=False, votes=1, minutes=1
+    )
+    with (
+        mock.patch.object(play, 'H', home),
+        mock.patch.object(play.runtime, 'ready', lambda: engine),
+        mock.patch.object(play.subprocess, 'Popen', popen),
+        mock.patch.object(play.viewer, 'Recorder', Recorder),
+        mock.patch.object(play, 'Seat', Seat),
+        mock.patch.object(play.time, 'sleep', lambda s: None),
+        mock.patch.dict(os.environ, JAVA='no-such-java'),
+        warnings.catch_warnings(),
+        contextlib.redirect_stdout(out),
+        contextlib.redirect_stderr(out),
+    ):
+        warnings.simplefilter('ignore', ResourceWarning)
+        seeded = () if seed is None else (seed,)
+        seen.result = play.one_game(a, 1, {}, show, '', *seeded)
+    seen.printed, seen.viewer = out.getvalue(), dict(vars(show))
+    seen.given = [dict(vars(x)) for x in seats]
+    return seen
+
+
+class Deals(unittest.TestCase):
+    def test_seeds(self):
+        self.assertEqual(bench.seed(1, 1), 236075316168197)
+        self.assertEqual(bench.seed(1, 2), 113502810311931)
+        self.assertEqual(bench.seed(2, 1), 123847488542511)
+        seeds = [bench.seed(d, k) for d in (1, 2) for k in range(1, 1001)]
+        self.assertEqual(len(set(seeds)), 2000)
+        self.assertTrue(all(0 <= x < 2**48 for x in seeds))
+
+    def test_same_list_in_every_run(self):
+        def twice(deals):
+            return [bench.seed(deals, k) for k in (1, 2, 3) for _ in range(2)]
+
+        options = ('--compare', '--save', '--games', '3')
+        self.assertEqual(run(self, *options).seeds, twice(1))
+        self.assertEqual(run(self, *options).seeds, twice(1))
+        self.assertEqual(run(self, *options, '--deals', '2').seeds, twice(2))
+        self.assertEqual(run(self, '--save', '--games', '3').seeds, twice(1)[::2])
+        # the yardstick: no model, no file, the same deals
+        yardstick = run(self, '--ada', 'ai', '--deals', '2', '--games', '3')
+        self.assertEqual((yardstick.seeds, yardstick.files), (twice(2)[::2], []))
+        self.assertEqual(run(self, '--compare', '--seed', '7').seeds, [7, 7])
+
+    def test_random_without_options(self):
+        self.assertEqual(run(self, '--games', '2').seeds, [None, None])
+        self.assertEqual(run(self, '--compare').seeds, [None, None])
+        cmd = table(self, WIN).cmd
+        self.assertEqual(cmd[0], 'no-such-java')
+        self.assertFalse([x for x in cmd if 'seed' in x])
+        for seed in (0, 7, 2**63 - 1):
+            cmd = table(self, WIN, seed).cmd
+            self.assertEqual([x for x in cmd if 'seed' in x], [f'-Dseed={seed}'])
+            self.assertLess(cmd.index(f'-Dseed={seed}'), cmd.index('-cp'))
+
+    def test_seed_never_shown(self):
+        number = '8675309123'
+        for options in (('--seed', number), ('--seed', number, '--compare')):
+            self.assertNotIn(number, run(self, *options).shown)
+        listed = str(bench.seed(1, 1))
+        for options in (('--save', '--compare'), ('--deals', '1', '--games', '2')):
+            self.assertNotIn(listed, run(self, *options).shown)
+        # also when the game crashed, and result.txt is all there is to say why
+        for result in (WIN, f'seed {number}\nGAME CRASHED: boom | Ada life 20\n'):
+            seen = table(self, result, int(number), ada='local')
+            summary = os.path.join(seen.home, 'games', seen.result['folder'], 'summary.json')
+            with open(summary) as f:
+                shown = [seen.seats, seen.given, seen.meta, seen.ended, seen.result, f.read()]
+            shown += [seen.printed, seen.viewer]
+            self.assertEqual(len(seen.seats), 1)
+            self.assertNotIn(number, repr(shown))
+        self.assertTrue(seen.result['detail'].startswith('GAME CRASHED: boom'))
+
+    def test_refused_options(self):
+        number = '--seed must be a whole number from 0 to 9223372036854775807.'
+        deals = '--deals must be a whole number, 1 or more.'
+        one = '--seed only works with one game, so use --games 1.'
+        cases = [(['--seed', x], number) for x in ('-1', '9223372036854775808', 'x', '1.5', '')]
+        cases += [(['--deals', x], deals) for x in ('0', '-1', 'x', '1.5', '')]
+        cases += [
+            (['--seed', '7', '--save'], '--seed cannot be used with --save.'),
+            (['--seed', '7', '--deals', '1'], '--seed cannot be used with --deals.'),
+            (['--seed', '7', '--games', '2'], one),
+            (['--seed', '7', '--games', '0'], one),
+        ]
+        for options, message in cases:
+            with self.subTest(options=options):
+                model = mock.Mock(side_effect=Model)
+                r = run(self, *options, model=model)
+                self.assertEqual((r.exit, r.calls, r.files), (message, [], []))
+                model.assert_not_called()
+        for options, seed in (
+            (['--seed', '0'], 0),
+            (['--seed', '9223372036854775807', '--games', '1'], 2**63 - 1),
+            (['--deals', '1'], bench.seed(1, 1)),
+            (['--deals', '12'], bench.seed(12, 1)),
+        ):
+            r = run(self, *options)
+            self.assertEqual((r.exit, r.seeds), (None, [seed]))
+
+    def test_file_keeps_games(self):
+        def kept(deals, *winners):
+            return [dict(seed=bench.seed(deals, k), winner=w) for k, w in enumerate(winners, 1)]
+
+        winners = ('Ada', 'void', 'draw', 'Ben')
+        r = run(self, '--save', '--games', '4', games=[game(w) for w in winners]).records[0]
+        self.assertEqual((r['schema'], r['deals']), (1, 1))
+        self.assertEqual(r['arms'][0]['games'], kept(1, *winners))
+        games = [game('Ada'), game('Ben'), game('void'), KeyboardInterrupt()]
+        r = run(self, '--save', '--compare', '--deals', '3', '--games', '2', games=games)
+        r = r.records[0]
+        self.assertEqual((r['deals'], r['finished']), (3, False))
+        self.assertEqual([a['games'] for a in r['arms']], [kept(3, 'Ada', 'void'), kept(3, 'Ben')])
+        lost = game('void', 'Ada: the model server stopped answering (gone)')
+        r = run(self, '--save', '--games', '3', games=[lost]).records[0]
+        self.assertEqual(r['arms'][0]['games'], kept(1, 'void'))
+
+    def test_old_files_list_the_same(self):
+        d = folder(self)
+        shutil.copy(os.path.join(ROOT, 'bench.py'), d)
+        os.mkdir(os.path.join(d, 'benchmarks'))
+        for name in OLD:
+            shutil.copy(os.path.join(ROOT, 'benchmarks', name), os.path.join(d, 'benchmarks'))
+
+        def listed():
+            return command(d).stdout.splitlines()
+
+        self.assertEqual(listed(), OLD_LINES.strip().splitlines())
+        new = os.path.join(d, 'benchmarks')
+        bench.save(dict(RECORD, date='2027-01-01T00:00:00Z', deals=1), new)
+        bench.save(dict(RECORD, date='2027-01-02T00:00:00Z', deals=12, finished=False), new)
+        self.assertTrue(listed()[-2].endswith('15% (5% to 36%), deals 1'))
+        self.assertTrue(listed()[-1].endswith('15% (5% to 36%), deals 12, unfinished'))
+
+
+def command(where, *files):
+    """python3 bench.py in that folder."""
+    return subprocess.run(
+        [sys.executable, os.path.join(where, 'bench.py'), *files],
+        capture_output=True,
+        text=True,
+        cwd=where,
+    )
+
+
+def dealt(both=0, neither=0, first=0, second=0, void=0, seats=('Ada', 'Ada'), start=0):
+    """The games of two arms that fall into these groups."""
+    games = ([], [])
+    groups = [(True, True)] * both + [(False, False)] * neither
+    groups += [(True, False)] * first + [(False, True)] * second + [(None, True)] * void
+    for seed, group in enumerate(groups, start):
+        for arm, won, seat in zip(games, group, seats):
+            other = 'Ben' if seat == 'Ada' else 'Ada'
+            arm.append(dict(seed=seed, winner={True: seat, False: other, None: 'void'}[won]))
+    return games
+
+
+def rec(*arms, **change):
+    """A record with deals. An arm is (help, games)."""
+    arms = [dict(ARM, help=h, games=g) for h, g in arms]
+    new = dict(RECORD, date='2026-12-27T20:10:00Z', commit='1a2b3c4', deals=1, arms=arms)
+    return dict(new, **change)
+
+
+def in_ben(record):
+    """The same results with the model in Ben's seat."""
+    swap = {'Ada': 'Ben', 'Ben': 'Ada'}
+    arms = [
+        dict(a, seat='Ben', games=[dict(g, winner=swap[g['winner']]) for g in a['games']])
+        for a in record['arms']
+    ]
+    return dict(record, arms=arms, pilots=record['pilots'][::-1])
+
+
+def both_arms(**groups):
+    first, second = dealt(**groups)
+    return rec((False, first), (True, second))
+
+
+HEAD = '2026-12-27 20:10  1a2b3c4  google/gemma-3-4b (Ada)  '
+
+
+class Pairs(unittest.TestCase):
+    def test_groups(self):
+        for seats in (('Ada', 'Ada'), ('Ben', 'Ben'), ('Ben', 'Ada')):
+            a, b = dealt(1, 2, 3, 4, seats=seats)
+            arms = [dict(seat=s, games=g) for s, g in zip(seats, (a, b))]
+            # void and drawn, on either side and on both
+            for seed, x, y in (
+                (100, 'void', 'Ada'),
+                (101, 'Ada', 'void'),
+                (102, 'draw', 'Ben'),
+                (103, 'Ben', 'draw'),
+                (104, 'void', 'void'),
+            ):
+                a.append(dict(seed=seed, winner=x))
+                b.append(dict(seed=seed, winner=y))
+            a.append(dict(seed=200, winner=seats[0]))  # only one arm has these
+            b.append(dict(seed=201, winner=seats[1]))
+            b.reverse()  # matched by seed, not by order
+            want = dict(both=1, neither=2, first=3, second=4, dropped=5, same=3)
+            self.assertEqual(bench.pairs(*arms), want, seats)
+
+    def test_chance(self):
+        self.assertEqual(bench.chance(0, 0), 1.0)
+        self.assertEqual(bench.chance(0, 5), 0.0625)
+        self.assertEqual(bench.chance(5, 0), 0.0625)
+        self.assertEqual(round(bench.chance(0, 6), 3), 0.031)
+        self.assertEqual(round(bench.chance(5, 15), 3), 0.041)
+        self.assertEqual(round(bench.chance(15, 5), 3), 0.041)
+        self.assertEqual(round(bench.chance(6, 14), 3), 0.115)
+        self.assertEqual(bench.chance(3, 3), 1.0)
+
+    def printed(self, *records):
+        d = folder(self)
+        shutil.copy(os.path.join(ROOT, 'bench.py'), d)
+        done = command(d, *[bench.save(r, os.path.join(d, 'in')) for r in records])
+        self.assertEqual((done.returncode, done.stderr), (0, ''))
+        return done.stdout.splitlines()
+
+    def test_printed(self):
+        sample = both_arms(both=12, neither=42, first=14, second=30, void=2)
+        self.assertEqual(
+            self.printed(sample),
+            [
+                'First:  ' + HEAD + 'plain, votes 1',
+                'Second: ' + HEAD + 'with help, votes 1',
+                '98 deals. Won by both 12, by neither 42, only by the first 14,'
+                ' only by the second 30. 2 left out.',
+                'More than chance: a split this uneven comes up 2% of the time by chance.',
+                'Same winner in 54 of 98 deals. Unrelated deals would give about 52.',
+            ],
+        )
+        for first, second, verdict in (
+            (5, 15, 'More than chance: a split this uneven comes up 4%'),
+            (0, 5, 'Could be chance: a split this uneven comes up 6%'),
+            (6, 14, 'Could be chance: a split this uneven comes up 12%'),
+            (4, 16, 'More than chance: a split this uneven comes up 1%'),
+            (0, 8, 'More than chance: a split this uneven comes up less than 1%'),
+            (0, 0, 'Could be chance: a split this uneven comes up 100%'),
+            (8, 19, 'Could be chance: a split this uneven comes up 5%'),
+            # p = 0.049983 and 0.050016, then 0.009982 and 0.010014
+            (117, 150, 'More than chance: a split this uneven comes up 5%'),
+            (125, 159, 'Could be chance: a split this uneven comes up 5%'),
+            (130, 176, 'More than chance: a split this uneven comes up less than 1%'),
+            (143, 191, 'More than chance: a split this uneven comes up 1%'),
+        ):
+            out = self.printed(both_arms(both=1, first=first, second=second))
+            self.assertEqual(out[3], verdict + ' of the time by chance.')
+        # 1.67 unrelated deals round up
+        out = self.printed(both_arms(both=1, neither=2))
+        self.assertIn(' 0 left out.', out[2])
+        self.assertEqual(out[4], 'Same winner in 3 of 3 deals. Unrelated deals would give about 2.')
+
+        # plain is the first, also when the file has the arm with help first
+        plain, helped = dealt(first=1)
+        out = self.printed(rec((True, helped), (False, plain)))
+        self.assertEqual(out[0], 'First:  ' + HEAD + 'plain, votes 1')
+        self.assertIn('only by the first 1, only by the second 0.', out[2])
+
+        # two runs: plain with plain and help with help, whatever their order, here in Ben's seat
+        plain, helped = dealt(first=1), dealt(second=2)
+        a = in_ben(rec((False, plain[0]), (True, helped[0]), pilots=['local:m', 'ai']))
+        b = in_ben(rec((True, helped[1]), (False, plain[1]), pilots=['local:x\x1b[2J', 'ai']))
+        b.update(date='2026-12-28T08:00:00Z', commit='ff', dirty=True, finished=False)
+        b['arms'][0]['votes'] = 5
+        out = self.printed(a, b)
+        self.assertEqual(len(out), 10)
+        second = 'Second: 2026-12-28 08:00  ff+  x [2J (Ben)  '
+        self.assertEqual(
+            out[:3],
+            [
+                'First:  2026-12-27 20:10  1a2b3c4  m (Ben)  plain, votes 1',
+                second + 'plain, votes 1, unfinished',
+                '1 deals. Won by both 0, by neither 0, only by the first 1,'
+                ' only by the second 0. 0 left out.',
+            ],
+        )
+        self.assertEqual(out[5], 'First:  2026-12-27 20:10  1a2b3c4  m (Ben)  with help, votes 1')
+        self.assertEqual(out[6], second + 'with help, votes 5, unfinished')
+        self.assertIn('only by the first 0, only by the second 2.', out[7])
+
+        # one run with help against two arms matches help only
+        one = rec((True, dealt(first=3)[0]))
+        out = self.printed(one, both_arms(second=3))
+        self.assertEqual(len(out), 5)
+        self.assertEqual(out[0], 'First:  ' + HEAD + 'with help, votes 1')
+        self.assertEqual(out[1], 'Second: ' + HEAD + 'with help, votes 1')
+        # one arm each: compared whatever their help
+        out = self.printed(one, rec((False, dealt(first=3)[1])))
+        self.assertEqual(len(out), 5)
+        self.assertEqual(out[1], 'Second: ' + HEAD + 'plain, votes 1')
+        self.assertIn('only by the first 3,', out[2])
+        # also the other way round: two arms first, one arm second, matched by help
+        out = self.printed(both_arms(second=3), one)
+        self.assertEqual(len(out), 5)
+        self.assertEqual(out[0], 'First:  ' + HEAD + 'with help, votes 1')
+        self.assertEqual(out[1], 'Second: ' + HEAD + 'with help, votes 1')
+
+    def test_refused(self):
+        d = folder(self)
+        shutil.copy(os.path.join(ROOT, 'bench.py'), d)
+
+        def path(r):
+            return bench.save(r, os.path.join(d, 'in'))
+
+        def refused(message, *files):
+            done = command(d, *files)
+            got = (done.returncode, done.stdout, done.stderr)
+            self.assertEqual(got, (1, '', message + '\n'), files)
+
+        games = dealt(both=1, first=1)
+        one, two = path(rec((False, games[0]))), path(both_arms(both=1))
+        missing, broken = os.path.join(d, 'missing.json'), os.path.join(d, 'broken.json')
+        with open(broken, 'w') as f:
+            f.write('{')
+        other = path(dict(rec((False, games[0])), schema=2))
+        deep = os.path.join(d, 'deep.json')
+        with open(deep, 'w') as f:
+            f.write('[' * 1000000)
+        for bad in (missing, broken, other, deep):
+            refused(f'Cannot read {bad}.', bad)
+            refused(f'Cannot read {bad}.', two, bad)
+        old = path(dict(RECORD, arms=[ARM, dict(ARM, help=True)]))
+        for files in ([old], [two, old], [old, two], [path(RECORD)]):
+            refused('A run without saved games cannot be compared.', *files)
+        for half in (0, 1):  # one arm with games, one without
+            arms = rec((False, games[0]), (True, games[1]))['arms']
+            del arms[half]['games']
+            refused('A run without saved games cannot be compared.', path(dict(RECORD, arms=arms)))
+        refused('This run has one arm, so give a second run to compare it with.', one)
+        for change, message in (
+            (dict(decks=['red', 'dimir']), 'The two runs have different decks.'),
+            (dict(decks=['dimir', 'red']), 'The two runs have different decks.'),
+            (dict(pilots=['local:a', 'local:b']), 'The two runs have different opponents.'),
+        ):
+            refused(message, one, path(rec((False, games[1]), **change)))
+        # the same two decks in the other seats are other decks
+        swapped = [
+            path(rec((False, games[i]), decks=decks))
+            for i, decks in enumerate((['red', 'dimir'], ['dimir', 'red']))
+        ]
+        refused('The two runs have different decks.', *swapped)
+        # two models: the one that is not reported is the opponent
+        models = [
+            path(rec((False, games[i]), pilots=['local:m', f'local:{x}']))
+            for i, x in enumerate('ab')
+        ]
+        refused('The two runs have different opponents.', *models)
+        ben = in_ben(rec((False, games[1])))
+        refused('The two runs report different seats.', one, path(ben))
+        helped = path(rec((True, games[0]), (True, games[1])))
+        refused('The two runs have no plain arm or arm with help in common.', one, helped)
+        none = 'No deal is left to compare.'
+        refused(none, one, path(rec((False, dealt(both=2, start=50)[0]))))
+        refused(none, path(both_arms(void=3)))
+        # one of the two comparisons has nothing left
+        refused(none, path(rec((False, games[0]), (True, []))), two)
+        done = command(d, one, one, one)
+        usage = 'Usage: python3 bench.py [FILE [FILE]]\n'
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (1, '', usage))
+        # another model, other votes and another commit are what one compares
+        changed = rec((False, games[1]), pilots=['local:new', 'ai'], commit='0000000')
+        changed['arms'][0]['votes'] = 5
+        self.assertEqual(command(d, one, path(changed)).returncode, 0)
 
 
 if __name__ == '__main__':
