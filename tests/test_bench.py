@@ -103,23 +103,32 @@ def run(test, *argv, games=(), model=Model, home=None):
     """play.main() with the games made up. A game that is an exception is raised."""
     home = home or folder(test)
     games, calls, seeds = list(games), [], []
+    shows, told = [], []
+
+    class Show(play.viewer.Show):
+        def __init__(self):
+            super().__init__()
+            shows.append(self)
 
     def one_game(a, k, models, show, label='', seed=None):
         calls.append((label, a.plain, a.votes))
         seeds.append(seed)
+        told.append((show.record, show.over))
         g = games.pop(0) if games else game()
         if isinstance(g, BaseException):
             raise g
         return g
 
-    out, code = io.StringIO(), None
+    out, err, code = io.StringIO(), io.StringIO(), None
     with (
         mock.patch.object(sys, 'argv', ['play.py', DECK, DECK, '--no-view', *argv]),
         mock.patch.object(play, 'H', home),
         mock.patch.object(play, 'Model', model),
         mock.patch.object(play, 'one_game', one_game),
         mock.patch.object(play.runtime, 'ready', lambda: None),
+        mock.patch.object(play.viewer, 'Show', Show),
         contextlib.redirect_stdout(out),
+        contextlib.redirect_stderr(err),
     ):
         try:
             play.main()
@@ -131,6 +140,7 @@ def run(test, *argv, games=(), model=Model, home=None):
         exit=code,
         calls=calls,
         seeds=seeds,
+        shown=out.getvalue() + err.getvalue() + repr(told + [(x.record, x.over) for x in shows]),
         files=sorted(os.listdir(saved)) if os.path.isdir(saved) else [],
         records=bench.load(saved),
     )
@@ -378,6 +388,7 @@ def table(test, result, seed=None, ada='ai'):
     home, engine = folder(test), folder(test)
     os.mkdir(os.path.join(engine, 'lib'))
     seen = types.SimpleNamespace(cmd=None, seats=[], meta=None, ended=None, home=home)
+    seats, show, out = [], play.viewer.Show(), io.StringIO()
 
     def popen(cmd, stdin, stdout, stderr):
         seen.cmd = cmd
@@ -401,6 +412,7 @@ def table(test, result, seed=None, ada='ai'):
     class Seat:
         def __init__(self, *a):
             seen.seats.append(a[1:])  # without the port
+            seats.append(self)
             self.name, self.model, self.log, self.n, self.t = a[2], None, [], {}, 0
 
         def play(self):
@@ -418,10 +430,14 @@ def table(test, result, seed=None, ada='ai'):
         mock.patch.object(play.time, 'sleep', lambda s: None),
         mock.patch.dict(os.environ, JAVA='no-such-java'),
         warnings.catch_warnings(),
+        contextlib.redirect_stdout(out),
+        contextlib.redirect_stderr(out),
     ):
         warnings.simplefilter('ignore', ResourceWarning)
         seeded = () if seed is None else (seed,)
-        seen.result = play.one_game(a, 1, {}, play.viewer.Show(), '', *seeded)
+        seen.result = play.one_game(a, 1, {}, show, '', *seeded)
+    seen.printed, seen.viewer = out.getvalue(), dict(vars(show))
+    seen.given = [dict(vars(x)) for x in seats]
     return seen
 
 
@@ -462,14 +478,17 @@ class Deals(unittest.TestCase):
     def test_seed_never_shown(self):
         number = '8675309123'
         for options in (('--seed', number), ('--seed', number, '--compare')):
-            self.assertNotIn(number, run(self, *options).out)
-        self.assertNotIn(str(bench.seed(1, 1)), run(self, '--save', '--compare').out)
+            self.assertNotIn(number, run(self, *options).shown)
+        listed = str(bench.seed(1, 1))
+        for options in (('--save', '--compare'), ('--deals', '1', '--games', '2')):
+            self.assertNotIn(listed, run(self, *options).shown)
         # also when the game crashed, and result.txt is all there is to say why
         for result in (WIN, f'seed {number}\nGAME CRASHED: boom | Ada life 20\n'):
             seen = table(self, result, int(number), ada='local')
             summary = os.path.join(seen.home, 'games', seen.result['folder'], 'summary.json')
             with open(summary) as f:
-                shown = [seen.seats, seen.meta, seen.ended, seen.result, f.read()]
+                shown = [seen.seats, seen.given, seen.meta, seen.ended, seen.result, f.read()]
+            shown += [seen.printed, seen.viewer]
             self.assertEqual(len(seen.seats), 1)
             self.assertNotIn(number, repr(shown))
         self.assertTrue(seen.result['detail'].startswith('GAME CRASHED: boom'))
@@ -496,6 +515,7 @@ class Deals(unittest.TestCase):
             (['--seed', '0'], 0),
             (['--seed', '9223372036854775807', '--games', '1'], 2**63 - 1),
             (['--deals', '1'], bench.seed(1, 1)),
+            (['--deals', '12'], bench.seed(12, 1)),
         ):
             r = run(self, *options)
             self.assertEqual((r.exit, r.seeds), (None, [seed]))
@@ -640,6 +660,12 @@ class Pairs(unittest.TestCase):
             (4, 16, 'More than chance: a split this uneven comes up 1%'),
             (0, 8, 'More than chance: a split this uneven comes up less than 1%'),
             (0, 0, 'Could be chance: a split this uneven comes up 100%'),
+            (8, 19, 'Could be chance: a split this uneven comes up 5%'),
+            # p = 0.049983 and 0.050016, then 0.009982 and 0.010014
+            (117, 150, 'More than chance: a split this uneven comes up 5%'),
+            (125, 159, 'Could be chance: a split this uneven comes up 5%'),
+            (130, 176, 'More than chance: a split this uneven comes up less than 1%'),
+            (143, 191, 'More than chance: a split this uneven comes up 1%'),
         ):
             out = self.printed(both_arms(both=1, first=first, second=second))
             self.assertEqual(out[3], verdict + ' of the time by chance.')
@@ -647,6 +673,12 @@ class Pairs(unittest.TestCase):
         out = self.printed(both_arms(both=1, neither=2))
         self.assertIn(' 0 left out.', out[2])
         self.assertEqual(out[4], 'Same winner in 3 of 3 deals. Unrelated deals would give about 2.')
+
+        # plain is the first, also when the file has the arm with help first
+        plain, helped = dealt(first=1)
+        out = self.printed(rec((True, helped), (False, plain)))
+        self.assertEqual(out[0], 'First:  ' + HEAD + 'plain, votes 1')
+        self.assertIn('only by the first 1, only by the second 0.', out[2])
 
         # two runs: plain with plain and help with help, whatever their order, here in Ben's seat
         plain, helped = dealt(first=1), dealt(second=2)
@@ -681,6 +713,11 @@ class Pairs(unittest.TestCase):
         self.assertEqual(len(out), 5)
         self.assertEqual(out[1], 'Second: ' + HEAD + 'plain, votes 1')
         self.assertIn('only by the first 3,', out[2])
+        # also the other way round: two arms first, one arm second, matched by help
+        out = self.printed(both_arms(second=3), one)
+        self.assertEqual(len(out), 5)
+        self.assertEqual(out[0], 'First:  ' + HEAD + 'with help, votes 1')
+        self.assertEqual(out[1], 'Second: ' + HEAD + 'with help, votes 1')
 
     def test_refused(self):
         d = folder(self)
@@ -700,12 +737,19 @@ class Pairs(unittest.TestCase):
         with open(broken, 'w') as f:
             f.write('{')
         other = path(dict(rec((False, games[0])), schema=2))
-        for bad in (missing, broken, other):
+        deep = os.path.join(d, 'deep.json')
+        with open(deep, 'w') as f:
+            f.write('[' * 1000000)
+        for bad in (missing, broken, other, deep):
             refused(f'Cannot read {bad}.', bad)
             refused(f'Cannot read {bad}.', two, bad)
         old = path(dict(RECORD, arms=[ARM, dict(ARM, help=True)]))
         for files in ([old], [two, old], [old, two], [path(RECORD)]):
             refused('A run without saved games cannot be compared.', *files)
+        for half in (0, 1):  # one arm with games, one without
+            arms = rec((False, games[0]), (True, games[1]))['arms']
+            del arms[half]['games']
+            refused('A run without saved games cannot be compared.', path(dict(RECORD, arms=arms)))
         refused('This run has one arm, so give a second run to compare it with.', one)
         for change, message in (
             (dict(decks=['red', 'dimir']), 'The two runs have different decks.'),
@@ -713,6 +757,18 @@ class Pairs(unittest.TestCase):
             (dict(pilots=['local:a', 'local:b']), 'The two runs have different opponents.'),
         ):
             refused(message, one, path(rec((False, games[1]), **change)))
+        # the same two decks in the other seats are other decks
+        swapped = [
+            path(rec((False, games[i]), decks=decks))
+            for i, decks in enumerate((['red', 'dimir'], ['dimir', 'red']))
+        ]
+        refused('The two runs have different decks.', *swapped)
+        # two models: the one that is not reported is the opponent
+        models = [
+            path(rec((False, games[i]), pilots=['local:m', f'local:{x}']))
+            for i, x in enumerate('ab')
+        ]
+        refused('The two runs have different opponents.', *models)
         ben = in_ben(rec((False, games[1])))
         refused('The two runs report different seats.', one, path(ben))
         helped = path(rec((True, games[0]), (True, games[1])))

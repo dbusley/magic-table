@@ -145,15 +145,15 @@ The summary prints the range the true win rate could fall in. 20 games per arm i
 
 ### The same deals
 
-Part of the difference between two results is who drew better. So a saved run plays a fixed list of deals. A deal is who begins, both opening hands and the order of both decks. With `--save`, round N of list 1 is dealt the same way in every arm and every run. A shorter run plays the start of a longer one.
+Part of the difference between two results is who drew better. So a saved run plays a fixed list of deals. A deal is who begins, both opening hands and the order of both decks. With `--save` the list is 1, unless `--deals` says otherwise, and round N of a list is dealt the same way in every arm and every run. A shorter run plays the start of a longer one.
 
-`--deals N` picks another list. It also works without `--save`, so Forge's AI in both seats can play the same deals. `--seed N` plays one game, or one `--compare` round, on one seed. Without these three options the deals are random. A seed is never shown while you play.
+`--deals N` picks another list. It also works without `--save`, so Forge's AI in both seats can play the same deals. `--seed N` plays one game, or one `--compare` round, on one seed. The `result.txt` of a finished game has its seed. Without these three options the deals are random. A seed is never shown while you play.
 
 This is the same deal, not the same game. A seed cannot fix this:
 
 - Forge's AI works against a clock. On a busier computer it can choose differently.
 - The model's answers vary, even to the same prompt.
-- Games drift apart after the first different choice. A later shuffle, a mulligan included, can come out differently.
+- Games drift apart after the first different choice. The AI's thinking may also use up random numbers, so a later shuffle, a mulligan included, can come out differently.
 
 How much the same deals help has not been measured yet.
 

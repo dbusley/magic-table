@@ -10,8 +10,8 @@
                   me            you, typing move numbers
 --games N       how many games (default 1). Who goes first is part of the deal.
 --seed N        deal from this seed, 0 to 9223372036854775807. Only with --games 1.
---deals N       deal from list N, 1 or more, so another run can play the same deals.
-                With --save the default is 1. Without these three options every deal is random.
+                result.txt has the seed of a finished game.
+--deals N       deal from list N, 1 or more. With --save the default is 1.
 --url URL       model server, if not LM Studio (:1234) or Ollama (:11434) on this computer
 --context N     context size to ask Ollama for (default 16384). In LM Studio, set it when loading the model.
 --max-tokens N  longest reply per decision (default 3000; raise it for models that think a lot)

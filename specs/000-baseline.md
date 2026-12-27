@@ -56,7 +56,7 @@ A model answers with JSON: `{"reason": string, "choice": [numbers from 1], "plan
 
 **Comparing.** `--compare` plays each round plain, then with help, both with `--votes` votes (default 1).
 
-**Deals** (spec 029). `--deals N` deals round k of every arm from the same seed of list N, and `--save` does so with list 1. `--seed N` deals one game or one `--compare` round from that seed. Without the three, deals are random. A seed is never shown while playing.
+**Deals** (spec 029). `--deals N` deals round k of every arm from the same seed of list N. With `--save` the list is 1, unless `--deals` says otherwise. `--seed N` deals one game or one `--compare` round from that seed. Without the three, deals are random. A seed is never shown while playing.
 
 **Failure.** If the model server stops, a seat is stuck, someone presses Stop, or the game runs over its time limit, the game is `void` and counts for nobody. The limit is 30 minutes for each vote, none with a person in a seat, and `--minutes` changes it (spec 014).
 
