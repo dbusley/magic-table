@@ -155,6 +155,22 @@ final class Board {
     return sa;
   }
 
+  /** A creature of yours enters from your hand, and what triggers on that waits for the stack. */
+  Card enters(String name) {
+    Card c = inHand(name);
+    game.getTriggerHandler().resetActiveTriggers();
+    return game.getAction().moveToPlay(c, null, AbilityKey.newMap());
+  }
+
+  /** Puts what has triggered on the stack. The names of the cards there, the top first. */
+  List<String> stackTriggers() {
+    game.getTriggerHandler().runWaitingTriggers();
+    game.getStack().addAllTriggeredAbilitiesToStack();
+    List<String> r = new ArrayList<>();
+    for (var on : game.getStack()) r.add(on.getSpellAbility().getHostCard().getName());
+    return r;
+  }
+
   /** The views the seat was given so far. */
   List<String> views() {
     return seat.views;
