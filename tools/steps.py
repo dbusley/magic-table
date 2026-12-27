@@ -97,7 +97,7 @@ def _case(old):
     asked = question.split('\n')
     if (
         asked[0] != _ASKED
-        or not asked[1].startswith('Choose ')
+        or asked[1] != f"Choose from 0 to {old.question['hi']} (use [] for none)."
         or asked[2:] != _numbered(label for label, _ in menu)
     ):
         raise ValueError("the prompt does not end with today's question and menu")

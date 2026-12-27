@@ -965,6 +965,9 @@ class Steps(unittest.TestCase):
                 with open(path, 'w', encoding='utf-8') as f:
                     json.dump(data, f)
                 stopped(f'{case["name"]} is stored as {wrong}')
+                new = os.path.join(self.folder(), 'new.jsonl')
+                stopped(f'{case["name"]} is stored as {wrong}', args=('--out', new))
+                self.assertFalse(os.path.exists(new))
                 with open(path, 'w', encoding='utf-8') as f:
                     f.write('{')
                 stopped(path, 'broken')
@@ -982,6 +985,16 @@ class Steps(unittest.TestCase):
             changed = lambda s, p, m: real(s, p, m).replace(old, new)
             with mock.patch.object(play.Seat, 'prompt', changed):
                 stopped(first, text)
+        # other words on the line that says how many, which the tool of 033 accepts
+        for old, new in (
+            (' (use [] for none).', '.'),
+            ('Choose from', 'Choose now from'),
+            (' (use [] for none).', ' (use [] for none). Attack with all you can.'),
+            ('Choose from', 'Pick from'),
+        ):
+            changed = lambda s, p, m: real(s, p, m).replace(old, new)
+            with mock.patch.object(play.Seat, 'prompt', changed):
+                stopped(f"{first}: the prompt does not end with today's question and menu")
         # a question that the tool of 033 still accepts
         for new in ('ATTACK with\nNow.\n', 'ATTACK with care\n'):
             made = attacks.cases()
