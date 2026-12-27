@@ -31,6 +31,7 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
 
 - **Hidden information.** A seat is told public information and its own hand, nothing more. In a game with a person, the live viewer, the live feed and `--show` must not reveal the opponent's hand or reasoning.
 - **Servers bind to 127.0.0.1 only.** `viewer.html` runs under a CSP that pins its one script by hash. Build page content with `textContent`, never from HTML strings: model output is untrusted. POSTs need the `X-Magic-Table` header.
+- **Models are Python, everything else a player uses is Java** (ADR 0007). Do not port pilots, prompts, help or benchmarks to Java, and do not call a model from the app. Playing without a model must never need Python. Until the steps in `docs/java-move.md` are built, it still does.
 - **Python 3.9 to 3.13, standard library only.** Shell scripts must run on macOS bash 3.2.
 - **A Java change touches four things:** the source, `runtime/`, `src/forge-changes.patch`, and `runtime.zip`. `make java` does the first three. A test compares source and patch. **Nothing catches a stale `runtime.zip`**, so rebuild it yourself. The one exception: an approved spec may leave the rebuild to a later spec, if it says so.
 - **The table is three Java files:** `ClaudeController.java`, `Duel.java` and `SeatView.java`. Only the controller is in the patch.
