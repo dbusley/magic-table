@@ -2,7 +2,7 @@
 id: "041-games-with-a-commander"
 title: "The game's process plays Brawl and two-player Commander"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "016-java-tests"
