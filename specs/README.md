@@ -105,6 +105,18 @@ No game was void or drawn, and no move had to be made for the model. About 5% of
 
 **Neither is a clear gain.** Plain won 5 games more, which can be chance. With help it won 1 game fewer. Little was expected there, because help already takes the model's own side off the menu for damage. No game was void or drawn. In the plain games 4 moves had to be made for the model, and none with help.
 
+**Blunders, spec 025.** The same matchup, 100 rounds with 1 vote, the games of the evening of 2026-12-24. Each is how many times out of how many chances. No model was asked and no game was played.
+
+| Blunder | Plain | With help |
+| --- | --- | --- |
+| Damage at its own side | 179 of 309 (58%) | 0 of 0 |
+| Turn ended with a castable creature | 94 of 597 (16%) | 44 of 663 (7%) |
+| Fanatical Firebrand sacrificed for nothing | not counted | 32 of 35 (91%) |
+
+    python3 tools/blunders.py 20261224-211958-1-58561 20261225-014852-100-54275
+
+The table is what `play.py` of the time gives, from before spec 023: all 200 games, none skipped. With today's `play.py` the plain cells are the same, but 4 games with help are skipped, so that arm has 44 of 640 and 29 of 32 in 96 games. In each of the 4 games, help now answers an opening hand differently (spec 023). These counts describe. They do not say whether the play was good.
+
 **One attacker or several, spec 028.** Gemma 3 4B, 83 saved decisions, 5 samples, 2,100 answers, one run at commit a9aea29 on 2026-12-26 UTC. No game was played. The numbers are cases, and a case counts when more than half of its answers do.
 
 | | | today | `reply` | `attack` | `both` | Mark |
@@ -194,6 +206,25 @@ The other six decks pass the mark for dealt hands. Those are not games. `auras` 
 
 **The two sure and wrong games** are `20261224-212409-3-60671`, turn 5, and `20261224-233810-52-52818`, turn 6. In both, the opponent was `control_lantern` with that deck left out. The library then holds no copy of it, but it still holds `dimir`, which shares 32 of its 60 cards. The lands it has in common with `dimir` (Watery Grave, Gloomlake Verge, Shipwreck Marsh, Restless Reef) made the library say midrange from turn 2, and 0.98 or more from turn 3. The limit of 0.85 for one way alone held that back for some turns. Then Seasoned Cryomancer and Sphinx of False Conclusions, creatures that cost 3 and 4 or more, made the cards say midrange too, and the answer became sure.
 
+**The same deals, spec 029.** Two runs of the same thing: red with help, played by Gemma 3 4B, against Forge's AI with `control_lantern`. List 1, 100 rounds each, 1 vote, commit 55ae360, one after the other on 2026-12-27 UTC.
+
+| | Won-lost | Win rate | 95% range | Unusable replies |
+| --- | --- | --- | --- | --- |
+| First run | 37-63 | 37% | 28% to 47% | 174 of 2,445 calls |
+| Second run | 38-62 | 38% | 29% to 48% | 175 of 2,532 calls |
+
+    First:  2026-12-27 08:32  55ae360  google/gemma-3-4b (Ada)  with help, votes 1
+    Second: 2026-12-27 10:42  55ae360+  google/gemma-3-4b (Ada)  with help, votes 1
+    100 deals. Won by both 24, by neither 49, only by the first 13, only by the second 14. 0 left out.
+    Could be chance: a split this uneven comes up 100% of the time by chance.
+    Same winner in 73 of 100 deals. Unrelated deals would give about 53.
+
+**The same deals help.** 27 deals had different winners, where unrelated deals would give about 47. That is 0.57, so a comparison needs about 57% of the games it needed with random deals. The number is rough: with 100 deals it could be anywhere from about 0.4 to 0.8.
+
+**These two runs are the baseline** for later runs with help on list 1: `benchmarks/20261227-083245-google-gemma-3-4b.json` and `benchmarks/20261227-104213-google-gemma-3-4b.json`. No game was void or drawn. 2 moves had to be made for the model in the first run and 1 in the second.
+
+**Why the second run has a `+`.** The `+` means that git saw a change when the run started. The change was the result file of the first run, which had just been saved and was already staged. No other file of the project had changed, so both runs played the same code.
+
 ## Backlog
 
 Not specs yet. In the order that seems most useful.
@@ -215,7 +246,7 @@ Not specs yet. In the order that seems most useful.
 15. **Four-player Commander.** Needs more than one opponent in the prompt, the help, the controller and the viewer. After item 14.
 16. **Move the Python side to Java and Spring Boot.** Planned in `docs/java-move.md`, with the decision in `docs/adr/0005-move-the-python-side-to-java.md`. The first step is spec 008. Item 3 is step B of that plan. Step C, finished games in the Java app, is spec 024. The first part of step D, one game started from the command line, is spec 031. Items 1, 8 and 12 are in step O, before the pilots move.
 17. **Name the pick.** Superseded. The model was to answer with the move as well as its number. Spec 009 tried it on saved prompts, and it made things worse: damage at its own side went from 45 of 85 answers to 73 of 85. Spelling out the targets instead brought it down to 21 of 85, and to 15 of 84 with the opponent listed first. Specs 012 and 013 follow that up.
-18. **Blunder counts in each benchmark.** Drafted as spec 025. Damage at its own side, turns ended with a castable creature, and Fanatical Firebrand sacrificed for nothing. Picks that don't match the reason are left out, because no rule can judge that.
+18. **Blunder counts in each benchmark.** Done in spec 025. Damage at its own side, turns ended with a castable creature, and Fanatical Firebrand sacrificed for nothing. Picks that don't match the reason are left out, because no rule can judge that.
 19. **Deck suggestions.** After a batch of games, report how often each card is drawn, cast and stuck in hand, and the win rate when it is drawn. Suggest swaps and test them against the same decks. List cards the pilot never plays separately, because that is about the pilot and not the card.
 20. **Play friends over a private network.** Only friends the owner invites, never open to anyone online. No accounts and no hosted server. The game runs on the owner's computer, and friends connect over a private network such as Tailscale. A setting lets the server answer other computers, and it is off by default. An invitation is a link that is good for one seat in one game. A friend sees only their own side: the other hand and the link of the other seat never reach their browser. It comes after the browser seat, item 8 and step O of `docs/java-move.md`, which must work for either seat from the start, not only for Ada. Then, in this order: invite a friend; reconnecting, a time limit and conceding; a friend's own deck. It changes the rule that servers listen on 127.0.0.1 only, so it needs a new ADR.
 21. **Deck builder in the browser.** First version: paste a deck in Arena's format, check it against the format's rules with Forge's card data, edit it, save it, start a game with it, and copy it back out in Arena's format. Later: card search, and a link to item 19 so its suggested swaps can be applied and tested. Step Q of `docs/java-move.md`, after starting a game from the browser.
@@ -233,5 +264,7 @@ Not specs yet. In the order that seems most useful.
 33. **Haste creatures cast before combat.** The pilot attacks first and casts a creature with haste afterwards, so it does not attack that turn. Seen in 27 lost and 8 won games: 36 of 227 casts in lost games and 11 of 146 in won ones. In 13 of the lost games the opponent had no untapped creature. In 2 it threw away a certain win: `20261224-231038-42-59132`, turn 16, and `20261224-225030-35-51326`, turn 14. The check for a win counts burn plus the attack, but not a creature with haste in hand. Two parts: a fact or short advice before combat, and that check. Both count as help.
 34. **What can be cast after the draw step.** Jace's trigger stops the game in the pilot's draw step, where only instants and abilities are on the menu. The pilot spends its mana there, and then cannot cast the creatures in its hand. Seen in 21 lost and 7 won games. Example: `20261224-222241-24-54060`, turn 9. The stop comes only with Jace, so part of the difference between lost and won is Jace himself. Say in that step that the main phase comes next, and which cards in hand can be cast then. The first is clearer wording, the second is a fact.
 35. **Soulstone Sanctuary.** Two mistakes, seen in 19 lost and 16 won games, so they do not separate the two. It is played before a Mountain, so no red card can be cast (15 lost, 10 won). And {4} is paid to make it a creature when it already is one, which it stays (8 and 8). Example: `20261225-014150-98-51698`, turns 2, 4, 12 and 16. The second can be a fact on the menu line: it is already a creature. The first is close to item 26.
-36. **Attack with more than one.** Tested in spec 028: other wording makes it send more, but also when it should not, so nothing went into games. Spec 033 tried clearer menu lines and a fact about the attack back: no format passed. Spec 034 drafts a test that asks about attacks in steps. With two or more possible attackers and no announced win, the pilot sent exactly one in 128 of 129 attacks: 60 of 60 in lost games, 68 of 69 in won ones. In 61 of them the opponent had no untapped creature. Plain games are the same: 128 of 128. Example: `20261224-213701-8-49736`, turn 14, three could attack and only Soulstone Sanctuary did. The reply example with one number is part of the cause.
-37. **Benchmarks on the same deals.** Done in spec 029. Both arms of a benchmark, and every later run, play the same list of seeds, and `bench.py` compares them deal by deal. How much this helps is not yet measured, and there is no baseline on list 1 yet (AC-13 there).
+36. **Attack with more than one.** Tested in spec 028: other wording makes it send more, but also when it should not, so nothing went into games. Spec 033 tried clearer menu lines and a fact about the attack back: no format passed. With two or more possible attackers and no announced win, the pilot sent exactly one in 128 of 129 attacks: 60 of 60 in lost games, 68 of 69 in won ones. In 61 of them the opponent had no untapped creature. Plain games are the same: 128 of 128. Example: `20261224-213701-8-49736`, turn 14, three could attack and only Soulstone Sanctuary did. The reply example with one number is part of the cause.
+37. **Benchmarks on the same deals.** Done in spec 029. Both arms of a benchmark, and every later run, play the same list of seeds, and `bench.py` compares them deal by deal. In two equal runs of 100 deals, 27 had different winners, where unrelated deals would give about 47. So a comparison needs about 57% of the games it needed before. Those two runs are the baseline on list 1 ("What has been measured").
+38. **Damage divided as you choose.** When a spell or ability divides damage or counters, the seat picks the targets and nothing sets the shares. By reading, dealing the damage then fails. Not reproduced. Every pilot has this, so it is a bug to fix for everyone. Found while drafting spec 030.
+39. **What card ids give away.** Forge numbers the cards of both decks when a game begins, each deck in the order of its card names. So an id says a little about the deck list, and most about a face-down card. The text and the `SeatView` both show these ids. Fix both at once, before anyone plays a deck with face-down cards. From spec 030.

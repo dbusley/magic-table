@@ -10,8 +10,10 @@ import forge.game.card.*;
 import forge.game.player.*;
 import forge.util.*;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
+import java.util.zip.GZIPOutputStream;
 
 public class Duel {
   static final String R = need("res") + "/", E = need("empty") + "/";
@@ -201,6 +203,9 @@ public class Duel {
           .append(" ")
           .append(q.getCardsIn(forge.game.zone.ZoneType.Hand))
           .append("\n");
+    // Before result.txt: whoever waits for that may stop this program a second later.
+    writeViews(Paths.get(dir, "seat1.jsonl.gz"), ai1, s1.views);
+    writeViews(Paths.get(dir, "seat2.jsonl.gz"), ai2, s2.views);
     Files.writeString(Paths.get(dir, "result.txt"), x.toString());
     Files.writeString(Paths.get(dir, "gamelog.txt"), log(g));
     Files.writeString(Paths.get(dir, "seat1.txt"), s1.all.toString());
@@ -208,6 +213,19 @@ public class Duel {
     System.out.println(f);
     if (!Boolean.getBoolean("fuzz")) Thread.sleep(Long.getLong("linger", 1200) * 1000);
     System.exit(0);
+  }
+
+  /** One view on each line, packed. A seat of Forge's AI gets no file. */
+  static void writeViews(Path file, boolean ai, List<String> views) {
+    if (ai) return;
+    try (Writer w =
+        new OutputStreamWriter(
+            new GZIPOutputStream(Files.newOutputStream(file)), StandardCharsets.UTF_8)) {
+      for (String v : views) w.write(v + "\n");
+    } catch (IOException e) {
+      // The rest of the game's files matter more.
+      System.err.println("views " + e);
+    }
   }
 
   static String q(String x) {

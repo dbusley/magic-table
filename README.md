@@ -161,7 +161,7 @@ This is the same deal, not the same game. A seed cannot fix this:
 - The model's answers vary, even to the same prompt.
 - Games drift apart after the first different choice. The AI's thinking may also use up random numbers, so a later shuffle, a mulligan included, can come out differently.
 
-How much the same deals help has not been measured yet.
+Measured once, with two equal runs of 100 deals: a comparison needs about 57% of the games that it needs with random deals. That number is rough, and could be anywhere from about 40% to 80%.
 
 Compare runs deal by deal:
 
@@ -177,6 +177,12 @@ A deal counts when both sides played it. If either game is void or a draw, the d
 ### Saved results
 
 `--save` writes each run to a new file in `benchmarks/`. It needs a local model in one of the seats. `python3 bench.py` lists every saved run. Commit these files. Only quote a run that finished and was made from committed code: its line has no `+` after the commit and does not end in `unfinished`.
+
+Under a run, a second line counts three blunders of the model: damage aimed at its own side, turns it ended while it could cast a creature, and Fanatical Firebrand sacrificed for nothing. Each is how many times out of how many chances. With help the first has no chances, and the last is only counted with help. These counts describe. They do not change a win rate or a verdict.
+
+Saved games can be counted too, from one folder name in `games/` to another:
+
+    python3 tools/blunders.py FIRST LAST
 
 A spec can name its measurement and its pass mark. `python3 tools/measure.py NNN KIND` runs it from committed code with Gemma 3 4B in LM Studio, and prints a table and a verdict (see `specs/README.md`).
 
@@ -212,6 +218,8 @@ Changes start from a spec. `INTENT.md` says what the project is for, `docs/ARCHI
 The first build needs a network. Do not run `make java` during a game or a benchmark.
 
 To rebuild `runtime.zip` from Forge's source, run `make runtime`. See `THIRD-PARTY.md`.
+
+`src/forge-changes.patch` has the changes to Forge, the controller among them. The patched Forge needs `SeatView.java`, from `src/main/java`, next to it to compile.
 
 ## Credits and licence
 

@@ -17,8 +17,8 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
     make verify      # the gate: compile, shell syntax, specs, tests. Needs a JDK 21, and a network the first time. Never touches runtime/. Seconds.
     make verify-text # only the checks that read specs and docs. make approve and make drop use it. It does not replace make verify.
     make smoke       # one real AI-vs-AI game. Needs Java 21. About a minute. Exits 0 even if the game is void, so read the output.
-    make java        # recompile the two Java files into runtime/ and sync the patch. Needs JAVA_HOME at a JDK 21.
-    make runtime     # rebuild runtime.zip, fetching Forge. Needed before committing Java changes.
+    make java        # recompile the three Java files into runtime/ and sync the patch. Needs JAVA_HOME at a JDK 21.
+    make runtime     # rebuild runtime.zip, fetching Forge. Needed before committing Java changes, see below.
     make runtime FORGE=/path/to/forge    # the same, from your own checkout
     make finish SPEC=NNN    # only after the owner merged the spec's pull request: mark it implemented, delete its branch and worktree.
     make approve SPEC=NNN   # merge a draft's docs/ branch if need be, ask about its open questions, approve on main and push. Only the owner runs it.
@@ -32,7 +32,8 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
 - **Hidden information.** A seat is told public information and its own hand, nothing more. In a game with a person, the live viewer, the live feed and `--show` must not reveal the opponent's hand or reasoning.
 - **Servers bind to 127.0.0.1 only.** `viewer.html` runs under a CSP that pins its one script by hash. Build page content with `textContent`, never from HTML strings: model output is untrusted. POSTs need the `X-Magic-Table` header.
 - **Python 3.9 to 3.13, standard library only.** Shell scripts must run on macOS bash 3.2.
-- **A Java change touches four things:** the source, `runtime/`, `src/forge-changes.patch`, and `runtime.zip`. `make java` does the first three. A test compares source and patch. **Nothing catches a stale `runtime.zip`**, so rebuild it yourself.
+- **A Java change touches four things:** the source, `runtime/`, `src/forge-changes.patch`, and `runtime.zip`. `make java` does the first three. A test compares source and patch. **Nothing catches a stale `runtime.zip`**, so rebuild it yourself. The one exception: an approved spec may leave the rebuild to a later spec, if it says so.
+- **The table is three Java files:** `ClaudeController.java`, `Duel.java` and `SeatView.java`. Only the controller is in the patch.
 - **Never commit** `runtime/`, `games/`, keys, or paths from your own computer. The repository is public. The one place for a copied transcript from `games/` is `tests/prompts/`.
 - **Saved prompts** must not change unless an approved spec changes prompts, menus or help. See `tests/prompts/README.md`.
 

@@ -36,9 +36,11 @@ flowchart LR
 | `table.py`, `seat.py` | The table without `play.py`, for Claude agents. Fixed port 7788. |
 | `runtime.py` | Unpacks `runtime.zip` once, safely, and builds the Java command. |
 | `src/main/java/com/dnabusleyllc/magictable/Duel.java` | Loads the card data, seats two players, serves the socket, answers `spectate`, writes the results. |
+| `src/main/java/com/dnabusleyllc/magictable/SeatView.java` | One question to a seat as data (spec 030): the public board, the seat's own hand, the question and every choice with the command that picks it. It depends only on what the seat may know. Nothing sends it to the seat yet. |
 | `src/main/java/com/dnabusleyllc/magictable/ClaudeController.java` | A Forge player whose decisions come from its seat's channel. Anything it does not handle falls back to Forge's AI. |
 | `src/forge-changes.patch` | Every change to Forge, including the controller, against one pinned commit. |
 | `tools/build_runtime.py` | Rebuilds `runtime.zip` from Forge's source. |
+| `tools/blunders.py` | Counts three blunders in ended games: damage at the model's own side, turns ended with a castable creature, and Fanatical Firebrand sacrificed for nothing. Replays each transcript through `Seat` and reads the decisions file for the moves the model was not asked or could not answer. `play.py --save` uses it on the games of each arm, and on the command line it counts saved games. Asks no model and writes no file (spec 025). |
 | `tools/prompts.py` | Replays the transcripts in `tests/prompts/` through `Seat` and compares every menu and prompt with a committed file (spec 008). |
 | `tools/formats.py` | Asks a local model some of those saved decisions in several formats and counts blunders. Plays no game (spec 012). The three wordings it tested are now in `play.py` (spec 013), so every format sends the game's own prompt and a run compares nothing until a later spec adds a wording. |
 | `tools/several.py` | Asks a local model the saved decisions of `tests/prompts/several.json` with another reply example, another attack question or both, and counts how many attackers and cards it picks. Uses `Case` and `run` of `tools/formats.py`. Plays no game and changes no prompt of a game (spec 028). |
@@ -48,7 +50,7 @@ flowchart LR
 | `tools/measure.py` | Runs a job that a spec names in `jobs`, a format test or a benchmark, and judges the result against the spec's mark (spec 020). `tools/speccheck.py` reads the jobs with it. |
 | `tools/run_tests.py` | The Python tests of `make verify`. Runs every test method on its own, in up to 8 processes, those of `test_finish` first, and shows what a test printed only when it fails (spec 032). A test must not write into the repository or use a fixed port or path, because others run beside it. |
 | `tools/java_tests.py` | The last step of `make verify`. Finds a JDK 21 and runs the Java tests with it (spec 016). |
-| `src/test/java/` | The Java tests. `Board` sets up a game that is never started, `CombatMathTest` compares `facts` with answers worked out by hand, and `EngineTest` checks that the source is what is tested. |
+| `src/test/java/` | The Java tests. `Board` sets up a game that is never started, `CombatMathTest` compares `facts` with answers worked out by hand, `EngineTest` checks that the source is what is tested, and `SeatViewTest` checks the views of set up boards. `RandomGamesTest` plays whole games with random answers in processes of their own, and `SeatText` writes the text again from their views, which must give what was printed. |
 | `tools/finish.py` | `make finish`, once the owner has merged a spec's pull request: marks the spec implemented and deletes its branch and worktree (spec 010). `make approve` and `make drop`, which only the owner runs: set a draft to approved or dropped on `main`, commit and push (spec 015). `make approve` first merges the draft's `docs/` branch if it is not on `main`, and asks once whether to accept the suggestions for its open questions (spec 022). Both run `make verify` before they commit, or only `make verify-text` when every changed file is text on the list at `_TEXT` (spec 032). GitHub then runs the rest. |
 | `.github/workflows/verify.yml` | Runs `make verify` on GitHub, on Python 3.9 and 3.13 with Java 21, for pull requests and pushes to `main`. |
 | `.claude/skills/review-spec/SKILL.md` | `/review-spec`: a new agent compares a built branch with its spec and changes nothing. |
@@ -60,6 +62,7 @@ flowchart LR
 2. `Duel` prints `ready`. The recorder and one thread per non-AI seat connect.
 3. Forge asks a seat for a decision. `ClaudeController` prints the question into that seat's private buffer and waits.
 4. `Seat` reads it, narrows it, asks its model, and sends back a command.
+   The controller also keeps each question as a `SeatView`, made next to the text and not from it.
 5. At the end `Duel` writes its files, `play.py` writes the decisions and summary, and the recorder writes the replay.
 
 The Java app does the same for two AI seats, with `Table` in the place of `one_game` and `Recorder`. It never unpacks `runtime/`. It starts `Engine$Guard`, which hands the three lines on to `Duel`. The app keeps the process's stdin open. When the app is gone, also after `kill -9`, the system closes it, and `Guard` ends the process. When the app stops in an ordinary way, a shutdown hook ends the game and writes it as `void`.
@@ -104,6 +107,7 @@ Seat commands: `#n` or text to choose, `;` between several, `none`, `ok`, `pass`
 | `decisions-NAME.txt` | Every choice with its reason, and every bad reply. Not written for Forge's AI |
 | `replay.json.gz` | Frames, feed and card text for the viewer |
 | `seat1.txt`, `seat2.txt` | Everything each seat was shown and sent |
+| `seat1.jsonl.gz`, `seat2.jsonl.gz` | One `SeatView` on each line, for each question of that seat. Not written for Forge's AI |
 | `gamelog.txt`, `result.txt` | Forge's log, the outcome and the seed |
 | `out.txt`, `err.txt` | What Java printed |
 
@@ -115,6 +119,8 @@ A game that is stopped or stuck may lack the files Java writes: `result.txt`, `g
 
 A saved run also has `deals`, the number of its list of seeds, and each arm has `games`: the `seed` and `winner` of every game in the order played, void ones included. Round k of a list has the seed `bench.seed(deals, k)`. `play.py` passes it to the table as `-Dseed`. `python3 bench.py FILE` and `python3 bench.py FILE FILE` match two arms by seed. Older files have no seeds and can only be listed. See spec 029.
 
+Each arm of a saved run also has `blunders`: how many ended games were counted and skipped, and `[blunders, chances]` for `own_side`, `ended` and `wasted`, or null for a count that cannot be made in that arm. The whole field is null if no game could be counted. `play.py` loads `tools/blunders.py` before the first game, so the code that played also counts, and no failure in it stops the record from being saved. `bench.py` lists it on a second line. Nothing else reads it. See spec 025.
+
 ## Trust boundaries
 
 - **Between seats:** the key. `play.py` keeps both in one process, so models cannot cross. Two Claude agents using `seat.py` could find each other's key in the process list. We ask them not to and count their calls.
@@ -124,10 +130,10 @@ A saved run also has `deals`, the number of its list of seeds, and each arm has 
 
 ## Known debts
 
-1. Nothing detects a `runtime.zip` that is older than the Java source.
+1. Nothing detects a `runtime.zip` that is older than the Java source. Since spec 030 it is older on purpose, until part 2 of step M rebuilds it: players get the old code, which plays the same. Whoever wants view files runs `make java`.
 2. Parts of the combat math and blocking rules in Java have no automated test: the attack and block menus. `facts` and the `BURN` line are tested on set up boards (specs 016 and 027).
 3. `ClaudeController` parses and prints text that `play.py` parses again. A change to one breaks the other quietly.
-4. Forge's AI still makes some choices for a pilot: the order of simultaneous triggers, optional costs such as kicker, and how costs are paid unless the pilot taps first. The seat is not told.
+4. Forge's AI still makes some choices for a pilot: the order of simultaneous triggers, optional costs such as kicker, and how costs are paid unless the pilot taps first. The seat is not told. Spec 030 lists them all in section 4.
 5. The deal can be repeated, the game cannot. The same seed gives the same opening hands and deck order, but Forge's AI searches against a clock and a model's answers vary, so the games drift apart.
 6. `viewer.html` is dense. `ClaudeController` is long and does many jobs. Split it only behind a spec.
 

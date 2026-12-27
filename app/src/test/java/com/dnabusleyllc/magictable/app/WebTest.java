@@ -298,7 +298,7 @@ class WebTest {
     int first = freePorts(3);
     try (ConfigurableApplicationContext app = ViewerApp.start(folder, table, first, first + 2)) {
       int port = ((WebServerApplicationContext) app).getWebServer().getPort();
-      Future<?> playing = pool.submit(table::play);
+      Future<?> playing = pool.submit(() -> TableTest.play(table, folder));
       TableTest.untilFile(folder, "waiting");
       for (String path : List.of("/start", "/stop")) {
         String post =
