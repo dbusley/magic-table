@@ -35,8 +35,8 @@ tasks.named<JavaExec>("run") {
 tasks.test {
     useJUnitPlatform()
     maxHeapSize = "512m"
-    // Many tests wait for another program. Side by side they keep the gate short.
-    maxParallelForks = 4
+    // Many tests wait for another program. A JVM for each class keeps the gate short.
+    maxParallelForks = 8
     timeout = Duration.ofSeconds(60)
     // The tests serve these and compare with viewer.py and play.py.
     listOf(
