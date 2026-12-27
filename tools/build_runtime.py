@@ -27,7 +27,10 @@ JARS = [
     'failureaccess.jar',
     'guava.jar',
 ]
-TABLE = 'src/main/java/com/dnabusleyllc/magictable/Duel.java'
+OURS = [  # our Java that is not in the patch
+    'src/main/java/com/dnabusleyllc/magictable/Duel.java',
+    'src/main/java/com/dnabusleyllc/magictable/SeatView.java',
+]
 REPLACED = 'forge-core/src/main/java/forge/util/RSSReader.java'  # stubs/ has a version that never goes online
 
 
@@ -102,7 +105,7 @@ def main():
         files = (
             [f for m in MODULES for f in java_files(os.path.join(src, m, 'src', 'main', 'java'))]
             + java_files(os.path.join(H, 'stubs'))
-            + [os.path.join(H, *TABLE.split('/'))]
+            + [os.path.join(H, *f.split('/')) for f in OURS]
         )
         with open(os.path.join(w, 'files'), 'w', encoding='utf-8') as f:
             f.write('\n'.join('"' + x.replace('\\', '/') + '"' for x in files))

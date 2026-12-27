@@ -213,6 +213,8 @@ The first build needs a network. Do not run `make java` during a game or a bench
 
 To rebuild `runtime.zip` from Forge's source, run `make runtime`. See `THIRD-PARTY.md`.
 
+`src/forge-changes.patch` has the changes to Forge, the controller among them. The patched Forge needs `SeatView.java`, from `src/main/java`, next to it to compile.
+
 ## Credits and licence
 
 The engine and card data are the work of the [Forge](https://github.com/Card-Forge/forge) team and its contributors. This project adds the pilots, the viewer and a small patch.

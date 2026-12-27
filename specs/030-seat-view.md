@@ -285,7 +285,7 @@ Until then the archive is older than the source, on purpose. Players get the old
 - **AC-2** In random games, the text written from each view equals the printed text, for both seats, and no line is one that `failed` wrote. If it fails, the message names the decks, the line and both texts, and the game's files are kept.
   Check: src/test/java/com/dnabusleyllc/magictable/RandomGamesTest.java::viewsSayWhatTheTextSays
 - **AC-3** The same holds for 24 random games, and they include every kind of question and choice in section 3 except `tap`, `pass`, `ok`, `next` and `turn`, which the text does not list.
-  Check: manual: run `SEATVIEW_GAMES=12 ./gradlew test --rerun --tests '*RandomGamesTest'` twice, with `JAVA_HOME` at a JDK 21. It passes both times. Put `build/random-games.txt` of both runs in the pull request. For a kind with 0 in both, add a board to `SeatViewTest`.
+  Check: manual: run `SEATVIEW_GAMES=12 ./gradlew :test --rerun --tests '*RandomGamesTest'` twice, with `JAVA_HOME` at a JDK 21. It passes both times. Put `build/random-games.txt` of both runs in the pull request. For a kind with 0 in both, add a board to `SeatViewTest`.
 
 **Enough to play from**
 

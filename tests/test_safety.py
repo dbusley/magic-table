@@ -10,6 +10,7 @@ from tools import build_runtime
 
 JAVA = os.path.join(ROOT, 'src', 'main', 'java')
 CONTROLLER = os.path.join(JAVA, 'com', 'dnabusleyllc', 'magictable', 'ClaudeController.java')
+VIEW = os.path.join(JAVA, 'com', 'dnabusleyllc', 'magictable', 'SeatView.java')
 
 
 def archive(folder, entries, name='a.zip'):
@@ -143,15 +144,24 @@ class Hidden(unittest.TestCase):
 
 
     def test_controller_reads_only_its_own_hand(self):
-        with open(CONTROLLER, encoding='utf-8') as f:
+        for path in (CONTROLLER, VIEW):
+            with open(path, encoding='utf-8') as f:
+                src = f.read()
+            reads = re.findall(
+                r'([\w()]*)\s*\.getCardsIn\(\s*ZoneType\.Hand\s*\)(\s*\.size\(\))?', src
+            )
+            # a hand reached any other way would slip past the check below
+            self.assertEqual(len(reads), src.count('ZoneType.Hand'), path)
+            self.assertTrue(reads, path)
+            for who, size in reads:
+                self.assertTrue(who == 'player' or size, f'{who} reads the cards in another hand')
+        # of a library the view takes the size alone, and there is no other way in
+        with open(VIEW, encoding='utf-8') as f:
             src = f.read()
-        reads = re.findall(
-            r'([\w()]*)\s*\.getCardsIn\(\s*ZoneType\.Hand\s*\)(\s*\.size\(\))?', src
-        )
-        # a hand reached any other way would slip past the check below
-        self.assertEqual(len(reads), src.count('ZoneType.Hand'))
-        for who, size in reads:
-            self.assertTrue(who == 'player' or size, f'{who} reads the cards in another hand')
+        sized = re.findall(r'\.getCardsIn\(\s*ZoneType\.Library\s*\)\s*\.size\(\)', src)
+        self.assertEqual(len(sized), src.count('ZoneType.Library'))
+        for way in ('getAllCards', 'getCardsInGame', 'getZone(ZoneType', 'ZoneType.values'):
+            self.assertNotIn(way, src)
 
 
 class Sources(unittest.TestCase):
@@ -173,6 +183,12 @@ class Sources(unittest.TestCase):
                 self.assertEqual(
                     runtime.command('out', 1)[-1], 'com.dnabusleyllc.magictable.Duel'
                 )
+
+    def test_archive_gets_every_class(self):
+        ours = [os.path.normpath(os.path.join(ROOT, f)) for f in build_runtime.OURS]
+        for d, _, fs in os.walk(JAVA):
+            for p in (os.path.join(d, f) for f in fs if f.endswith('.java')):
+                self.assertIn(os.path.normpath(p), ours + [CONTROLLER], p)
 
     def test_patch_holds_the_same_controller(self):
         with open(os.path.join(ROOT, 'src', 'forge-changes.patch'), encoding='utf-8') as f:

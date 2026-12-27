@@ -262,7 +262,42 @@ class ViewerAppTest {
   /** The app with a game between red and auras. */
   static Process playing(Path folder, Map<String, String> environment)
       throws IOException, InterruptedException {
-    return listening(folder, environment, "--folder=" + folder, "--deck-a=red", "--deck-b=auras");
+    for (int again = 3; ; again--) {
+      List<Path> before = TableTest.games(folder);
+      Process app =
+          listening(folder, environment, "--folder=" + folder, "--deck-a=red", "--deck-b=auras");
+      boolean keep = false;
+      try {
+        // The table starts after the app listens.
+        TableTest.until(
+            "the table, or the end of the app",
+            () -> !app.isAlive() || said(folder, before, "out.txt").contains("ready"));
+        if (again == 0 || !TableTest.portTaken(said(folder, before, "err.txt"))) {
+          keep = true;
+          return app;
+        }
+        TableTest.deleteNewGames(folder, before);
+      } finally {
+        if (!keep) {
+          app.destroyForcibly().waitFor();
+        }
+      }
+    }
+  }
+
+  /** What the table of the game made since `before` has written to this file. */
+  private static String said(Path folder, List<Path> before, String name) {
+    try {
+      StringBuilder said = new StringBuilder();
+      for (Path game : TableTest.games(folder)) {
+        if (!before.contains(game) && Files.exists(game.resolve(name))) {
+          said.append(new String(Files.readAllBytes(game.resolve(name)), StandardCharsets.UTF_8));
+        }
+      }
+      return said.toString();
+    } catch (IOException e) {
+      return "";
+    }
   }
 
   /**
