@@ -1323,6 +1323,42 @@ class SeatViewTest {
   }
 
   @Test
+  void aSpellIsByWhoeverCastIt() {
+    Board b = new Board();
+    b.yours("Mountain");
+    b.inHand("Shock");
+    // Each casts a card that the other owns. Theirs is on top, so you are asked.
+    for (Player caster : List.of(b.you, b.them)) {
+      Card c = b.nowhere(caster == b.you ? b.them : b.you, "Shock");
+      b.game.getStackZone().add(c);
+      SpellAbility sa = c.getFirstSpellAbility();
+      sa.setActivatingPlayer(caster);
+      sa.getTargets().add(b.you);
+      b.game.getStack().add(sa);
+    }
+    priority(b, "ok");
+    assertEquals(
+        List.of("Them", "You"), cards(view(b), "stack").stream().map(x -> str(x, "by")).toList());
+  }
+
+  @Test
+  void onlyWhatHasACostOrATextSaysIt() {
+    Board b = new Board();
+    b.yours("Mountain");
+    b.yours("Prodigal Pyromancer");
+    b.inHand("Mountain");
+    b.inHand("Shock");
+    priority(b, "pass");
+    Map<String, Map<String, Object>> by = new LinkedHashMap<>();
+    for (Map<String, Object> c : choices(b)) by.put(str(c, "kind"), c);
+    assertFalse(by.get("play").containsKey("cost"), by.get("play").toString());
+    assertFalse(by.get("play").containsKey("text"), by.get("play").toString());
+    assertEquals("{R}", str(by.get("cast"), "cost"));
+    assertFalse(by.get("cast").containsKey("text"), by.get("cast").toString());
+    assertTrue(str(by.get("activate"), "text").contains("1 damage"), by.get("activate").toString());
+  }
+
+  @Test
   void aTokenWithRulesTextKeepsIt() {
     Board b = new Board();
     b.inHand("Mountain");
