@@ -1,6 +1,6 @@
 """Blunder counts (spec 025), from made-up transcripts and saved ones. No model and no table."""
 
-import contextlib, io, json, os, re, shutil, sys, tempfile, unittest
+import contextlib, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -511,6 +511,20 @@ class Command(Made):
 
     def test_errors(self):
         top = self.games()
+
+        def command(name):
+            script = os.path.join(ROOT, 'tools', 'blunders.py')
+            return subprocess.run(
+                [sys.executable, '-B', script, name, '--games', top], capture_output=True, text=True
+            )
+
+        done = command('a-9')
+        self.assertEqual(
+            (done.returncode, done.stdout, done.stderr),
+            (1, f'There is no folder a-9 in {top}.\n', ''),
+        )
+        done = command('a-2')
+        self.assertEqual((done.returncode, done.stderr), (0, ''))
         for args, message in (
             (('a-9',), f'There is no folder a-9 in {top}.'),
             (('a-9', 'b-1'), f'There is no folder a-9 in {top}.'),
