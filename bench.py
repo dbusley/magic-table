@@ -118,6 +118,45 @@ def _line(r, a):
     )
 
 
+_BLUNDERS = (
+    ('own_side', 'own side'),
+    ('ended', 'ended turn with castable creature'),
+    ('wasted', 'Firebrand wasted'),
+)
+
+
+def blunders(b: dict | None) -> str:
+    """The counts as one line. '' if there are none, or if they cannot be read."""
+    try:
+        games, skipped = b['games'], b['skipped']
+        if not (type(games) is type(skipped) is int and games > 0 and skipped >= 0):
+            return ''
+        parts = []
+        for key, words in _BLUNDERS:
+            count = 'not counted'
+            if b[key] is not None:
+                n, of = b[key]
+                if not (type(n) is type(of) is int and 0 <= n <= of):
+                    return ''
+                count = f'{n} of {of}' + (f' ({n / of:.0%})' if of else '')
+            parts.append(f'{words} {count}')
+        more = f', {skipped} skipped' if skipped else ''
+        return f'blunders in {games} games{more}: ' + ', '.join(parts)
+    except (TypeError, KeyError, ValueError, OverflowError):
+        return ''
+
+
+def _listed(r):
+    """The lines of the listing for one run."""
+    lines = []
+    for a in r['arms']:
+        lines.append(_line(r, a))
+        counts = blunders(a.get('blunders'))
+        if counts:
+            lines.append('    ' + counts)
+    return lines
+
+
 def seed(deals: int, k: int) -> int:
     """The seed of round k in a list: the first 6 bytes, big-endian, of the SHA-256 of f'{deals}:{k}'."""
     # hashed, because Java's Random starts out alike for seeds that are close together
@@ -208,5 +247,5 @@ if __name__ == '__main__':
         except ValueError as e:
             sys.exit(str(e))
     else:
-        lines = [_line(r, a) for r in load(os.path.join(H, 'benchmarks')) for a in r['arms']]
+        lines = [line for r in load(os.path.join(H, 'benchmarks')) for line in _listed(r)]
         print('\n'.join(lines) or 'No saved runs.')

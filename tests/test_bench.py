@@ -1,11 +1,14 @@
 """Saved benchmark results. No model, no network, no Java. Run: python3 -m unittest discover tests"""
 
-import contextlib, copy, io, json, os, shutil, subprocess, sys, tempfile, types, unittest, warnings
+import contextlib, copy, io, json, os, shutil, signal, subprocess, sys, tempfile, types, unittest, warnings
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import bench, play
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+sys.path.insert(0, os.path.join(ROOT, 'tests'))
+import bench, blunders, play
+import test_blunders as made
 
 DECK = os.path.join(ROOT, 'decks', 'red.txt')
 WIN = 'seed 1\nGAME OVER. Winner: Ada on turn 5 | Ben lost\n'
@@ -100,7 +103,8 @@ def game(winner='Ada', detail='', **seats):
 
 
 def run(test, *argv, games=(), model=Model, home=None):
-    """play.main() with the games made up. A game that is an exception is raised."""
+    """play.main() with the games made up. A game that is an exception is raised, and one that is a
+    function is called."""
     home = home or folder(test)
     games, calls, seeds = list(games), [], []
     shows, told = [], []
@@ -115,6 +119,8 @@ def run(test, *argv, games=(), model=Model, home=None):
         seeds.append(seed)
         told.append((show.record, show.over))
         g = games.pop(0) if games else game()
+        if callable(g):
+            g = g()
         if isinstance(g, BaseException):
             raise g
         return g
@@ -339,6 +345,150 @@ class Run(unittest.TestCase):
         os.mkdir(inside)
         self.assertEqual(state(inside), ('', False))
 
+    def test_blunders(self):
+        home = folder(self)
+
+        def saved(name, winner, steps):
+            made.game_files(os.path.join(home, 'games', name), steps)
+            return dict(game(winner), folder=name)
+
+        own = made.damage('#2', *made.ADA_BOTH)
+        other = made.damage('#1', *made.ADA_BOTH)
+        end = made.act(3, 'turn', made.CAST_BEAR)
+        games = [
+            saved('p1', 'Ada', [own, end]),
+            saved('h1', 'Ben', [other]),
+            saved('p2', 'void', [own]),
+            saved('h2', 'draw', [other, other]),
+            saved('p3', 'Ben', [other]),
+            saved('h3', 'void', [other]),
+        ]
+        with mock.patch.object(blunders, 'arm', wraps=blunders.arm) as arm:
+            r = run(self, '--save', '--compare', '--games', '3', games=games, home=home)
+        where = lambda *names: [os.path.join(home, 'games', n) for n in names]
+        self.assertEqual(
+            arm.call_args_list,
+            [
+                mock.call(where('p1', 'p3'), 'Ada', False),
+                mock.call(where('h1', 'h2'), 'Ada', True),
+            ],
+        )
+        self.assertEqual(
+            [a['blunders'] for a in r.records[0]['arms']],
+            [
+                dict(games=2, skipped=0, own_side=[1, 2], ended=[1, 1], wasted=None),
+                dict(games=2, skipped=0, own_side=[0, 0], ended=[0, 0], wasted=None),
+            ],
+        )
+        # the file is saved first, and then the lines of bench.py for its arms
+        lines = r.out.splitlines()
+        at = next(i for i, l in enumerate(lines) if l.startswith('Saved: '))
+        self.assertEqual(lines[at + 1 :], bench._listed(r.records[0]))
+        self.assertEqual(
+            lines[at + 2],
+            '    blunders in 2 games: own side 1 of 2 (50%), ended turn with castable creature '
+            '1 of 1 (100%), Firebrand wasted not counted',
+        )
+        self.assertNotIn('could not be counted', r.out)
+        # a model in Ben's seat, and a game that cannot be counted
+        with mock.patch.object(blunders, 'arm', wraps=blunders.arm) as arm:
+            r = run(self, '--save', '--plain', '--ada', 'ai', '--ben', 'local', games=[game('Ben')])
+        self.assertEqual(arm.call_args.args[1:], ('Ben', False))
+        self.assertIsNone(r.records[0]['arms'][0]['blunders'])
+        self.assertIn('Blunders could not be counted, so the record has null for them.', r.out)
+        # no ended game: nothing to count, and nothing failed
+        r = run(self, '--save', games=[game('void')])
+        self.assertIsNone(r.records[0]['arms'][0]['blunders'])
+        self.assertNotIn('could not be counted', r.out)
+        # a run stopped early has counts for the games that ended
+        with mock.patch.object(blunders, 'arm', return_value=None) as arm:
+            stopped = [dict(game(), folder='g1'), KeyboardInterrupt()]
+            run(self, '--save', '--games', '3', games=stopped)
+        self.assertEqual([os.path.basename(x) for x in arm.call_args.args[0]], ['g1'])
+        # without --save nothing is counted or even loaded
+        with mock.patch.dict(sys.modules, blunders=None):
+            self.assertNotIn('counted', run(self).out)
+
+    def test_blunders_loaded_before_the_first_game(self):
+        def loaded():
+            self.assertIn('blunders', sys.modules)
+            return game()
+
+        with mock.patch.dict(sys.modules):
+            del sys.modules['blunders']
+            run(self, '--save', games=[loaded])
+
+    def test_blunders_fail(self):
+        field = dict(games=1, skipped=0, own_side=[0, 0], ended=[0, 0], wasted=None)
+        options = ('--save', '--compare', '--games', '2')
+        games = [dict(game(w), folder='g') for w in ('Ada', 'Ben', 'draw', 'Ada')]
+
+        def counted():
+            r = run(self, *options, games=games)
+            rec = dict(r.records[0], date='')
+            arms = [dict(a) for a in rec['arms']]
+            fields = [a.pop('blunders') for a in arms]
+            said = [l for l in r.out.splitlines() if 'could not be counted' in l]
+            return dict(rec, arms=arms), fields, said
+
+        with mock.patch.object(blunders, 'arm', return_value=field):
+            as_before, fields, said = counted()
+        self.assertEqual((fields, said), ([field, field], []))
+        line = 'Blunders could not be counted ({}), so the record has null for them.'
+
+        def fails(name):
+            rec, fields, said = counted()
+            self.assertEqual(rec, as_before)
+            self.assertEqual(fields, [None, None])
+            self.assertEqual(said, [line.format(name)])
+
+        for error in (RuntimeError, KeyboardInterrupt, SystemExit, MemoryError, OSError):
+            with mock.patch.object(blunders, 'arm', side_effect=[field, error('x')]):
+                fails(error.__name__)
+        # what json cannot write would leave half a file
+        with mock.patch.object(blunders, 'arm', return_value={'games': {1}}):
+            fails('TypeError')
+
+        # its code cannot be loaded
+        with mock.patch.dict(sys.modules, blunders=None):
+            fails('ModuleNotFoundError')
+
+        class Broken:
+            def __init__(self, error):
+                self.error = error
+
+            def find_spec(self, name, path=None, target=None):
+                if name == 'blunders':
+                    raise self.error('broken')
+
+        for error in (SyntaxError, SystemExit):
+            with (
+                mock.patch.dict(sys.modules),
+                mock.patch.object(sys, 'meta_path', [Broken(error), *sys.meta_path]),
+            ):
+                del sys.modules['blunders']
+                fails(error.__name__)
+
+        # Ctrl+C twice while counting, and once more while the file is written
+        def twice(*args):
+            try:
+                signal.raise_signal(signal.SIGINT)
+            finally:
+                signal.raise_signal(signal.SIGINT)
+
+        def pressed(rec, folder, save=bench.save):
+            signal.raise_signal(signal.SIGINT)
+            return save(rec, folder)
+
+        before = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, before)
+        with mock.patch.object(blunders, 'arm', twice):
+            fails('KeyboardInterrupt')
+        with mock.patch.object(blunders, 'arm', return_value=field):
+            with mock.patch.object(bench, 'save', pressed):
+                self.assertEqual(counted(), (as_before, [field, field], []))
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+
 
 class Compare(unittest.TestCase):
     def test_same_votes_in_both_arms(self):
@@ -381,6 +531,53 @@ class Report(unittest.TestCase):
         )
         self.assertIn('  no-git  ', self.report(dict(RECORD, commit='')))
         self.assertEqual(self.report(), 'No saved runs.\n')
+
+    def test_blunders(self):
+        helped = dict(games=100, skipped=0, own_side=[0, 0], ended=[44, 663], wasted=[32, 35])
+        plain = dict(games=100, skipped=0, own_side=[179, 309], ended=[94, 597], wasted=None)
+        listed = (
+            '2026-12-24 22:40  9ff65ba  red vs red  google/gemma-3-4b (Ada)  plain, votes 1: '
+            '3-17, 0 draws, 0 void, 15% (5% to 36%)'
+        )
+
+        def report(*fields):
+            arms = [dict(ARM, blunders=b) for b in fields]
+            return self.report(dict(RECORD, arms=arms)).splitlines()
+
+        first = (
+            'own side 0 of 0, ended turn with castable creature 44 of 663 (7%), '
+            'Firebrand wasted 32 of 35 (91%)'
+        )
+        second = (
+            'own side 179 of 309 (58%), ended turn with castable creature 94 of 597 (16%), '
+            'Firebrand wasted not counted'
+        )
+        self.assertEqual(
+            report(helped, plain),
+            [
+                listed,
+                '    blunders in 100 games: ' + first,
+                listed,
+                '    blunders in 100 games: ' + second,
+            ],
+        )
+        self.assertEqual(
+            bench.blunders(dict(helped, games=97, skipped=3)),
+            'blunders in 97 games, 3 skipped: ' + first,
+        )
+        broken = [None, {}, [], 'x', 3]
+        broken += [{k: v for k, v in helped.items() if k != gone} for gone in helped]
+        for key, values in (
+            ('games', (None, '100', 0, -1, 1.5, True)),
+            ('skipped', (None, -1, '0')),
+            ('own_side', (3, [], [1], [1, 2, 3], ['1', '2'], 'ab', [3, 2], [-1, 2], [1.0, 2])),
+            ('wasted', ({'a': 1, 'b': 2}, [True, True])),
+        ):
+            broken += [dict(helped, **{key: value}) for value in values]
+        for b in broken:
+            self.assertEqual(bench.blunders(b), '', b)
+        self.assertEqual(report(*broken), [listed] * len(broken))
+        self.assertEqual(self.report(RECORD), listed + '\n')
 
 
 def table(test, result, seed=None, ada='ai'):
