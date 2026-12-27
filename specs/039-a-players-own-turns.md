@@ -157,7 +157,7 @@ Forge's number is never shown in its place. The text leaves the turn out:
 - `docs/ARCHITECTURE.md`: `on` in `/games`, where the counting is, and that `turns`, `T7` and the transcripts have Forge's number.
 - `specs/007-readable-viewer.md`, one version up: its two examples of a turn's heading.
 - `docs/viewer.png`: a new picture, of a saved game with a similar board, 1280 x 900.
-- `specs/README.md`: the turns below, and backlog item 40 from "What a model reads".
+- `specs/README.md`: the turns below, and backlog item 43 from "What a model reads".
 
 These turns in `specs/README.md` are Forge's. They were converted with the games' logs:
 
@@ -190,7 +190,11 @@ Nothing changes in this spec. A later one could change the prompt, in `Seat.you`
 - The test asks whether it does harm: the same saved decisions with today's words and the new ones, and marks for unusable replies and for blunders that must not go up. That costs no game.
 - If it passes, it goes into games together with the next wording that passes a test, so the baseline is played again once and not twice.
 
-This becomes backlog item 40.
+This becomes backlog item 43. Items 40 to 42 are taken.
+
+### Settled by the owner
+
+On 2026-12-27 the owner decided five things: the turn lines in "Full game log" change too, the page works out a turn that the recorder lost, a result always has the form "Ben wins on Ben's turn 5", the backlog's turns and the README's picture change while built specs stay, and the model's wording is tested on saved decisions before it goes into games.
 
 ### Size
 
@@ -260,8 +264,4 @@ About 90 lines of code in five files: 30 in `viewer.html`, 25 in `viewer.py`, 20
 
 ## 7. Open questions
 
-1. **Should "Full game log" change too?** It is Forge's own log, but it is on the page and people read it. Suggestion: yes, only its turn lines. The file `gamelog.txt` stays as Forge wrote it.
-2. **May the page work out a turn that the recorder lost?** The other way is to leave the number out, in 52 of 1,022 saved games. Suggestion: yes, with the rule of section 4, which was right in every saved game that could be checked.
-3. **How should a result read?** "Ben wins on Ben's turn 5" repeats the name, but it is clear when a player dies on their own turn: "Ben wins on Ada's turn 4". Suggestion: keep this one form everywhere.
-4. **Should the backlog and the picture in the README change as well?** Built specs are records and stay. Suggestion: yes. The backlog's games are looked up on the page, where the old numbers would no longer be found.
-5. **Test the model's wording before it goes into games?** Suggestion: yes, as a backlog item for now. Test it for harm on saved decisions, and put it into games together with the next wording that passes, so the baseline is played again only once.
+None
