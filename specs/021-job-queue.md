@@ -1,7 +1,7 @@
 ---
 id: "021-job-queue"
 title: "A queue that runs the measurements unattended"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "010-pull-request-checks"
@@ -144,7 +144,7 @@ A job has its turn **once for each pull request**, whatever comes out. A later c
 
 If one is wrong, nothing starts, and the next round looks again. `status` and the log give the reason. For `measure.ready()` there is also one macOS notification, and no second one until the reason changes. Nothing is posted on the pull request, because the job has not failed.
 
-`games` looks at the program and its first arguments: a Python running `play.py` or `formats.py`, or a Java running `com.dnabusleyllc.magictable.Duel`. The last one also finds games started from the browser menu or `table.py`. A shell whose command only mentions those names does not count. `pgrep -f` gets that wrong.
+`games` looks at the program and its first arguments: a Python running `play.py` or `formats.py`, or a Java running `com.dnabusleyllc.magictable.Duel`. The last one also finds games started from the browser menu or `table.py`. A shell whose command only mentions those names does not count. `pgrep -f` gets that wrong. A Java whose main class is `com.dnabusleyllc.magictable.app.Engine$Guard`, with `com.dnabusleyllc.magictable.Duel` as its first argument, also counts (spec 031).
 
 ### 4.4 The run
 

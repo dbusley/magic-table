@@ -111,11 +111,17 @@ Each battlefield scrolls by itself, so both players' life and hands stay in view
 
 You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.
 
-A Java version of that is being built. It shows finished games only, with the same page, and you do not need it: `python3 viewer.py` still works. It needs a JDK 21 with `JAVA_HOME` set to it, and a network the first time:
+A Java version of that is being built. It shows finished games with the same page, and you do not need it: `python3 viewer.py` still works. It needs a JDK 21 with `JAVA_HOME` set to it, and a network the first time:
 
     ./gradlew -q :app:run
 
 Add `--args="--no-browser"` to keep it from opening the browser. Ctrl+C stops it.
+
+It can also play one game and show it live. Forge's AI has both seats, so no model is needed. Name a deck from `decks/` for each:
+
+    ./gradlew -q :app:run --args="--deck-a=red --deck-b=auras"
+
+The game is saved in `games/` like any other. The card data has to be unpacked first, which playing any game does. If it is not, the app says how.
 
 If the server stops answering, the page says that it is not live, dims the board and keeps trying to reconnect. When a set of games ends, the page shows the final score.
 

@@ -19,9 +19,12 @@ import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +68,8 @@ class ViewerAppTest {
                 "--no-browser"));
     command.addAll(List.of(args));
     ProcessBuilder builder = new ProcessBuilder(command).directory(in.toFile());
+    // The game would be started with it.
+    builder.environment().remove("JAVA");
     builder.environment().putAll(environment);
     return builder.start();
   }
@@ -190,12 +195,12 @@ class ViewerAppTest {
     // Read from the source: the owner may hold any port of the range, so running main cannot tell.
     assertTrue(
         Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"))
-            .contains("app = start(folder, 8777, 8796, args);"),
+            .contains("app = start(folder, table, 8777, 8796, args);"),
         "main has to use 8777 to 8796");
     // main: its range, the newest game, two lines and nothing else. No setting moves the port.
     WebTest.replay(folder, "g2", "{\"frames\": [], \"feed\": []}");
     Process process =
-        child(
+        listening(
             folder,
             Map.of("SERVER_PORT", "1", "DEBUG", "true", "SERVER_SERVLET_CONTEXT_PATH", "/x"));
     try (BufferedReader out =
@@ -240,5 +245,190 @@ class ViewerAppTest {
   private static String message(Path folder, int port) {
     return assertThrows(IllegalStateException.class, () -> ViewerApp.start(folder, port, port))
         .getMessage();
+  }
+
+  /** The app with a game between red and auras. */
+  static Process playing(Path folder, Map<String, String> environment)
+      throws IOException, InterruptedException {
+    return listening(folder, environment, "--folder=" + folder, "--deck-a=red", "--deck-b=auras");
+  }
+
+  /**
+   * An app that gets as far as listening. Two test JVMs that start one at once can want the same
+   * port, and Spring then says so on stdout. So one starts at a time.
+   */
+  private static synchronized Process listening(
+      Path in, Map<String, String> environment, String... args)
+      throws IOException, InterruptedException {
+    Path lock = Path.of(System.getProperty("java.io.tmpdir"), "magic-table-app-tests.lock");
+    try (FileChannel file =
+            FileChannel.open(lock, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+        FileLock held = file.lock()) {
+      Process app = child(in, environment, args);
+      // It has said something, or it has ended.
+      TableTest.until("the app", () -> !app.isAlive() || available(app) > 0);
+      return app;
+    }
+  }
+
+  private static int available(Process app) {
+    try {
+      return app.getInputStream().available();
+    } catch (IOException e) {
+      return 1;
+    }
+  }
+
+  static BufferedReader lines(Process app) {
+    return new BufferedReader(new InputStreamReader(app.getInputStream(), StandardCharsets.UTF_8));
+  }
+
+  /** The port from the first two lines, which are added to `said`. */
+  static int port(BufferedReader out, StringBuilder said) throws IOException {
+    String line = out.readLine();
+    assertNotNull(line, "nothing was printed");
+    var address =
+        java.util.regex.Pattern.compile("Watch it here: http://127\\.0\\.0\\.1:(\\d+)/")
+            .matcher(line);
+    assertTrue(address.matches(), line);
+    assertEquals("Press Ctrl+C to stop.", out.readLine());
+    said.append(line);
+    return Integer.parseInt(address.group(1));
+  }
+
+  /** For a game that does not start: exit code 1 and the message, after the address. */
+  static void assertEndsWith(Process app, String message) throws Exception {
+    try {
+      assertTrue(app.waitFor(30, TimeUnit.SECONDS), "still running: " + message);
+      assertEquals(
+          message + "\n", new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+      assertEquals(
+          2,
+          new String(app.getInputStream().readAllBytes(), StandardCharsets.UTF_8).lines().count());
+      assertEquals(1, app.exitValue());
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  @Test
+  void unknownDecks() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    Files.writeString(folder.resolve("decks/kinds.json"), "{}");
+    Files.writeString(folder.resolve("decks/.txt"), "");
+    Files.createDirectories(folder.resolve("decks/folder.txt"));
+    assertEquals(List.of("auras", "control", "my_deck", "red"), Table.decks(folder));
+    String message =
+        "Pick a deck for both players, with --deck-a=NAME and --deck-b=NAME. There are: auras,"
+            + " control, my_deck, red.";
+    for (String wrong :
+        List.of(
+            "../decks/red",
+            "",
+            "Red",
+            "red.txt",
+            "kinds.json",
+            "folder",
+            folder.resolve("decks/red").toString())) {
+      for (boolean first : new boolean[] {true, false}) {
+        Table.Player bad = new Table.Player("Ada", "ai", wrong);
+        Table.Player good = new Table.Player("Ben", "ai", "red");
+        assertEquals(
+            message,
+            assertThrows(
+                    IllegalStateException.class,
+                    () ->
+                        new Table(
+                            folder, 1, first ? bad : good, first ? good : bad, TableTest.LONG))
+                .getMessage(),
+            wrong);
+      }
+    }
+    // One option alone, an unknown name and an empty one, as the person types them.
+    String in = "--folder=" + folder;
+    List<Process> apps =
+        List.of(
+            child(folder, Map.of(), in, "--deck-a=red"),
+            child(folder, Map.of(), in, "--deck-b=red"),
+            child(folder, Map.of(), in, "--deck-a=red", "--deck-b=../decks/red"),
+            child(folder, Map.of(), in, "--deck-a=", "--deck-b="));
+    for (Process app : apps) {
+      // Nothing on stdout, so it never came as far as listening.
+      assertStops(app, message);
+    }
+    // The decks come first, then the card data, before anything listens or is made.
+    Files.writeString(folder.resolve("runtime/.stamp"), "old\n");
+    assertStops(child(folder, Map.of(), in, "--deck-a=red"), message);
+    assertStops(
+        playing(folder, Map.of()),
+        "The card data is not unpacked, or does not match runtime.zip. In "
+            + folder
+            + ", run: python3 -c \"import runtime; runtime.ready()\"");
+    assertTrue(!Files.exists(folder.resolve("games")));
+  }
+
+  @Test
+  void playsAGame() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    Process app = playing(folder, Map.of());
+    try (BufferedReader out = lines(app)) {
+      int port = port(out, new StringBuilder());
+      assertEquals("Game 1: Ada, turn 9 (Ada life 20 | Ben life -2)", out.readLine());
+      assertTrue(app.isAlive());
+      assertTrue(!TableTest.alive(TableTest.pid(folder)));
+      assertTrue(WebTest.ask(port, get("/games")).text().contains("\"winner\":\"Ada\""));
+      assertTrue(WebTest.ask(port, get("/game?id=live")).text().contains("\"live\":false"));
+      app.getOutputStream().close();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+      assertEquals(null, out.readLine());
+      assertEquals("", new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  /** The app and the game's process, in the middle of a game. */
+  private Process midGame(Path folder) throws Exception {
+    TableTest.tell(TableTest.standIn(folder), "wait", "2");
+    Process app = playing(folder, Map.of());
+    TableTest.untilFile(folder, "waiting");
+    assertTrue(TableTest.alive(TableTest.pid(folder)));
+    return app;
+  }
+
+  @Test
+  void stoppedAppEndsTheGame() throws Exception {
+    Path folder = temp.resolve("folder");
+    Process app = midGame(folder);
+    try (BufferedReader out = lines(app)) {
+      port(out, new StringBuilder());
+      // SIGTERM. Process.destroy() would close the pipes too.
+      app.toHandle().destroy();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+      assertTrue(!TableTest.alive(TableTest.pid(folder)), "the game outlived the app");
+      assertEquals("Game 1: void, turn 0 (stopped)", out.readLine());
+      Path game = TableTest.game(folder);
+      assertEquals("void", TableTest.summary(game).get("winner").asString());
+      assertEquals("stopped", TableTest.summary(game).get("detail").asString());
+      assertEquals(2, TableTest.replayOf(game).get("frames").size());
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  @Test
+  void killedAppEndsTheGame() throws Exception {
+    Path folder = temp.resolve("folder");
+    Process app = midGame(folder);
+    ProcessHandle game = ProcessHandle.of(TableTest.pid(folder)).orElseThrow();
+    try {
+      app.toHandle().destroyForcibly(); // SIGKILL, with the pipes left open.
+      game.onExit().get(5, TimeUnit.SECONDS);
+      assertTrue(!Files.exists(TableTest.game(folder).resolve("replay.json.gz")));
+      assertTrue(!Files.exists(TableTest.game(folder).resolve("summary.json")));
+    } finally {
+      app.destroyForcibly();
+      game.destroyForcibly();
+    }
   }
 }
