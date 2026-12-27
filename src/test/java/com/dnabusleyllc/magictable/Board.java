@@ -17,6 +17,8 @@ import forge.game.zone.*;
 import forge.util.*;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
@@ -56,12 +58,18 @@ final class Board {
     AiProfileUtil.loadAllProfiles(R + "ai/");
   }
 
-  private final ClaudeController.Seat seat = new ClaudeController.Seat("You", "key");
+  final ClaudeController.Seat seat;
   final Game game;
   final Player you, them;
   final ClaudeController pilot;
 
   Board() {
+    this(false);
+  }
+
+  /** person: whether a person plays your seat. */
+  Board(boolean person) {
+    seat = new ClaudeController.Seat("You", "key", person);
     GameRules rules = new GameRules(GameType.Constructed);
     RegisteredPlayer p1 = new RegisteredPlayer(new Deck("you")),
         p2 = new RegisteredPlayer(new Deck("them"));
@@ -221,6 +229,18 @@ final class Board {
     seat.request(List.of(), 10_000);
     seat.request(List.of("D" + seat.prompts, answer), 0);
     return result.get(10, TimeUnit.SECONDS);
+  }
+
+  /**
+   * Asks the pilot on a thread of its own, as a game does, and leaves the answers to the caller.
+   */
+  <T> Future<T> start(Function<ClaudeController, T> call) {
+    pilot.batchTurn = game.getPhaseHandler().getTurn();
+    FutureTask<T> task = new FutureTask<>(() -> call.apply(pilot));
+    Thread thread = new Thread(task);
+    thread.setDaemon(true);
+    thread.start();
+    return task;
   }
 
   /** Everything the seat has been told, its own answers included. */
