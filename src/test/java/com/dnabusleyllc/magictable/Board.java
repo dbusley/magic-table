@@ -16,6 +16,7 @@ import forge.game.spellability.*;
 import forge.game.zone.*;
 import forge.util.*;
 import java.util.*;
+import java.util.function.Function;
 
 /**
  * A game that is never started, set up by hand. It begins in your first main phase, where "you" are
@@ -93,6 +94,26 @@ final class Board {
     return put(you, ZoneType.Hand, name);
   }
 
+  Card theirHand(String name) {
+    return put(them, ZoneType.Hand, name);
+  }
+
+  /**
+   * Asks the pilot through this call, with these answers ready, and returns what the call returns.
+   * A question that is not answered by them would wait for ever.
+   */
+  <T> T ask(Function<ClaudeController, T> call, String... answers) {
+    // A queue from an earlier turn would be dropped.
+    pilot.batchTurn = game.getPhaseHandler().getTurn();
+    seat.in.addAll(List.of(answers));
+    return call.apply(pilot);
+  }
+
+  /** Everything the seat has been told, its own answers included. */
+  String text() {
+    return seat.all.toString();
+  }
+
   void yourLife(int n) {
     you.setLife(n, null);
   }
@@ -102,12 +123,22 @@ final class Board {
   }
 
   /** Makes it their turn, with these attacking you. */
-  void theyAttack(Card... attackers) {
+  Combat theyAttack(Card... attackers) {
     PhaseHandler ph = game.getPhaseHandler();
     ph.devModeSet(PhaseType.COMBAT_DECLARE_ATTACKERS, them, 4);
     Combat combat = new Combat(them);
     for (Card c : attackers) combat.addAttacker(c, you);
     ph.setCombat(combat);
+    return combat;
+  }
+
+  /** Your declare attackers step, with nothing declared yet. */
+  Combat attacking() {
+    PhaseHandler ph = game.getPhaseHandler();
+    ph.devModeSet(PhaseType.COMBAT_DECLARE_ATTACKERS, you, 3);
+    Combat combat = new Combat(you);
+    ph.setCombat(combat);
+    return combat;
   }
 
   /** Attackers are declared, and these of yours attack. */
