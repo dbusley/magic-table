@@ -265,7 +265,8 @@ class Runs(Base):
 
 class Start(Runs):
     def refused(self, message, *argv, **kw):
-        server = Server(self)
+        # one stand-in serves every case: starting one each time is slow
+        server = self.server = getattr(self, 'server', None) or Server(self)
         kw.setdefault('url', server.url)
         r = self.play(*argv, **kw)
         self.assertEqual(r.exit, message, (argv, kw))
@@ -954,8 +955,9 @@ for body in (
 
 class Wrong(Runs):
     def test_each_row(self):
+        server = Server(self)
         for step, message, calls, waits in ROWS:
-            server = Server(self, step)
+            server.script, server.requests = [step], []
             cloud = self.cloud(server.url)
             del self.waits[:]
             r = self.ask(cloud)
