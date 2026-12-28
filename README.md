@@ -153,6 +153,10 @@ The games are saved in `games/` like any other. The card data has to be unpacked
 
 **Playing in the browser.** Pick `Me` as the pilot of one seat and Forge's AI for the other, and press Start. You are at the bottom of the board. Every legal choice is a button in words, under the board. Pass and End turn stand at the right, each with what it will skip. If you would end your turn with a land left to play, the page asks first. Everything also works with Tab and Enter.
 
+**Clicking the cards.** A card with a gold edge can be clicked, and does what its button does, with one difference: for a lone attacker or block the button sends at once, and a click on the card only picks it. A card in your hand with one choice is played at once. Every other card opens a small list first, so a wrong click sacrifices nothing. A target takes one click. So does an attacker or a block: to block, click your creature and then the attacker. The same again takes it back, and "Done" sends it, also when there is only one. To pick a player, click the name beside their life. Lands can be tapped by clicking after "Tap lands yourself".
+
+**Following the opponent.** Each move of the opponent, and each new turn of theirs, is shown by itself, and the question waits for them. A move stays for twice the time set at "Replay speed": 1.6 seconds at Normal, 3.2 at Slow and 0.6 at Fast. "Skip" or the space bar ends them at once. With each question, "Since your last choice" lists what happened, and the page says so when a turn went by without one.
+
 Forge still decides some things for you, and "What Forge decides for you" lists them on the page. Above all, it picks the lands that pay, unless you tap them first with "Tap lands yourself". It also picks what you sacrifice, exile, tap, return or reveal to pay a cost. A spell cannot be taken back halfway.
 
 While you play, Concede gives up the game, which counts as a loss, and Stop throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your computer can ask for your seat.
