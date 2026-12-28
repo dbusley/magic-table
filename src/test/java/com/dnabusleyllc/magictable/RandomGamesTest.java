@@ -122,8 +122,9 @@ class RandomGamesTest {
 
   private void playWithACommander(String format, String deck) throws Exception {
     String file = "decks/" + format + "/" + deck + ".txt";
-    // Always the same game, the answers too, so it cannot be long one day and short the next.
-    // SEATVIEW_SEED plays another one.
+    // The deal and the answers have the same seed on every run, so the game is not long by chance
+    // one day. It may still differ, above all on another computer, because Forge also depends on
+    // Java's object hashes. SEATVIEW_SEED plays with another seed.
     long seed =
         Long.parseLong(
             System.getenv().getOrDefault("SEATVIEW_SEED", format.equals("brawl") ? "7" : "6"));

@@ -440,55 +440,88 @@ class CommanderTest {
     return p;
   }
 
-  private void refused(Process p, String name, String last) throws Exception {
-    assertTrue(p.waitFor(15, TimeUnit.SECONDS), "still running: " + name);
-    List<String> err = Files.readAllLines(temp.resolve(name).resolve("err.txt"));
-    assertEquals(last, err.isEmpty() ? "" : err.get(err.size() - 1), name);
-    assertEquals(1, p.exitValue(), name);
-    assertFalse(Files.readString(temp.resolve(name).resolve("out.txt")).contains("ready"), name);
+  /** A process to start. last is its last line on stderr, or null if it is to be let in. */
+  private record Start(String name, String seat1, String seat2, String referee, String last) {}
+
+  /** Waits until the process has ended or said ready, and checks which it was. */
+  private void expect(Start start, Process p, long end) throws Exception {
+    Path dir = temp.resolve(start.name());
+    boolean ready = false;
+    while (p.isAlive() && !ready) {
+      assertTrue(System.nanoTime() < end, "still running: " + start.name());
+      Thread.sleep(20);
+      ready = Files.readString(dir.resolve("out.txt")).contains("ready");
+    }
+    ready = Files.readString(dir.resolve("out.txt")).contains("ready");
+    List<String> err = Files.readAllLines(dir.resolve("err.txt"));
+    String told = start.name() + ": " + String.join("\n", err);
+    if (start.last() == null) {
+      assertTrue(ready, "not let in, " + told);
+      return;
+    }
+    assertFalse(ready, "printed ready: " + start.name());
+    assertEquals(start.last(), err.isEmpty() ? "" : err.get(err.size() - 1), start.name());
+    assertEquals(1, p.exitValue(), told);
   }
 
+  // More than the class allows: the processes may take turns, and one that hangs is to be named.
   @Test
+  @Timeout(50)
   void refusedBeforeTheGame() throws Exception {
     Path good = Path.of("decks/brawl/torbran.txt").toAbsolutePath();
+    Path other = Path.of("decks/commander/danitha.txt").toAbsolutePath();
     Path bad =
         Files.writeString(temp.resolve("Jötun.txt"), with("1 " + TORBRAN + "\n", "99 Jötun\n"));
-    List<Process> started = new ArrayList<>();
-    try {
-      // The first seat's deck is fine, so it is the second's that is named.
-      started.add(duel("deck", "Ada AI " + good, "Ben AI " + bad, "admin brawl"));
-      started.add(duel("format", "Ada AI " + good, "Ben AI " + good, "admin"));
-      started.add(duel("seat", "Ada AI " + good, "Ben b " + good, "admin brawl 1"));
-      Path other = Path.of("decks/commander/danitha.txt").toAbsolutePath();
-      started.add(duel("first", "Ada a " + other, "Ben AI " + other, "admin commander 2"));
-      // Forge's AI may play both seats.
-      started.add(duel("ai", "Ada AI " + other, "Ben AI " + other, "admin commander"));
-      Path worse = Files.writeString(temp.resolve("first.txt"), "Sideboard\n");
-      started.add(duel("both", "Ada AI " + worse, "Ben AI " + bad, "admin brawl"));
-      refused(
-          started.get(0),
-          "deck",
-          "Refused: Jötun.txt does not fit Brawl: there is no card \"Jötun\"");
-      refused(
-          started.get(1),
-          "format",
-          "Refused: torbran.txt has a commander. It needs the format brawl or commander.");
-      refused(
-          started.get(2), "seat", "Refused: Only Forge's AI and people can play Brawl for now.");
-      refused(
-          started.get(3),
-          "first",
-          "Refused: Only Forge's AI and people can play Commander for now.");
-      // The first seat's deck is reported before the second's.
-      refused(
-          started.get(5),
-          "both",
-          "Refused: first.txt does not fit Brawl: line 1 is not understood: Sideboard");
-      Path out = temp.resolve("ai").resolve("out.txt");
-      for (int i = 0; i < 1500 && !Files.readString(out).contains("ready"); i++) Thread.sleep(10);
-      assertTrue(Files.readString(out).contains("ready"), "Forge's AI was not let in");
-    } finally {
-      started.forEach(Process::destroyForcibly);
+    Path worse = Files.writeString(temp.resolve("first.txt"), "Sideboard\n");
+    String only = "Refused: Only Forge's AI and people can play ";
+    List<Start> all =
+        List.of(
+            // The first seat's deck is fine, so it is the second's that is named.
+            new Start(
+                "deck",
+                "Ada AI " + good,
+                "Ben AI " + bad,
+                "admin brawl",
+                "Refused: Jötun.txt does not fit Brawl: there is no card \"Jötun\""),
+            new Start(
+                "format",
+                "Ada AI " + good,
+                "Ben AI " + good,
+                "admin",
+                "Refused: torbran.txt has a commander. It needs the format brawl or commander."),
+            new Start(
+                "seat",
+                "Ada AI " + good,
+                "Ben b " + good,
+                "admin brawl 1",
+                only + "Brawl for now."),
+            new Start(
+                "first",
+                "Ada a " + other,
+                "Ben AI " + other,
+                "admin commander 2",
+                only + "Commander for now."),
+            // The first seat's deck is reported before the second's.
+            new Start(
+                "both",
+                "Ada AI " + worse,
+                "Ben AI " + bad,
+                "admin brawl",
+                "Refused: first.txt does not fit Brawl: line 1 is not understood: Sideboard"),
+            // Forge's AI may play both seats.
+            new Start("ai", "Ada AI " + other, "Ben AI " + other, "admin commander", null));
+    // Each one loads the card data, so a small computer starts few at a time.
+    int atOnce = Math.max(2, Runtime.getRuntime().availableProcessors() / 2);
+    for (int from = 0; from < all.size(); from += atOnce) {
+      List<Start> some = all.subList(from, Math.min(all.size(), from + atOnce));
+      List<Process> started = new ArrayList<>();
+      try {
+        for (Start s : some) started.add(duel(s.name(), s.seat1(), s.seat2(), s.referee()));
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(25);
+        for (int i = 0; i < some.size(); i++) expect(some.get(i), started.get(i), end);
+      } finally {
+        started.forEach(Process::destroyForcibly);
+      }
     }
   }
 
@@ -570,8 +603,11 @@ class CommanderTest {
                 true));
     b.game.getAction().checkStaticAbilities();
     var before = broken.getCastFrom();
+    var seat = b.them.getController();
     assertEquals(List.of(new SeatView.Commander(TORBRAN, 0, "")), SeatView.commanders(b.them));
     assertEquals(before, broken.getCastFrom());
+    // The controller that stood in is gone, also after a cost that failed.
+    assertSame(seat, b.them.getController());
   }
 
   private static void hit(Board b, Player to, Card from, int amount, boolean combat) {
