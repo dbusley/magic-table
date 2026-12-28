@@ -2,7 +2,7 @@
 id: "037-new-game-in-java"
 title: "New game, Stop and sets of games in the Java app"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "011-lost-connection"
