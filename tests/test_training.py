@@ -7,8 +7,8 @@ import data, evaluate, games_db
 GEMMA = 'google/gemma-3-4b'
 FORGE = "Forge's AI"
 MIRROR = ('Mono-Red', 'Mono-Red')
-# By the SHA-256 of 048:SEED, these of the seeds 1 to 20 are in the test set.
-TEST_SEEDS = (5, 8, 10, 13, 14, 17, 24, 26, 27)  # of 1 to 30
+# By the SHA-256 of 048:SEED, these of the seeds 1 to 30 are in the test set.
+TEST_SEEDS = (5, 8, 10, 13, 14, 17, 24, 26, 27)
 TRAIN_SEEDS = tuple(s for s in range(1, 31) if s not in TEST_SEEDS)
 COUNTS = 'life library hand graveyard exile lands creatures walkers power'.split()
 NO_MODEL = 'There is no training/model.py, so this is only the baseline.'
@@ -240,6 +240,10 @@ class Splitting(unittest.TestCase):
         parts = data.split(got)
         self.assertEqual(parts.held_out, [got[0], got[3]])
         self.assertEqual((parts.train, parts.test, parts.dropped), ([got[5]], [], 2))
+        # games are counted: not their 2 deals, 4 turn numbers or 6 examples
+        got += [example(deal=1, gid='d', turn=n) for n in (3, 4)]
+        got += [example(deal=1, gid='second', turn=1)]
+        self.assertEqual(data.split(got).dropped, 3)
 
     def test_stable(self):
         got = self.examples()
@@ -378,6 +382,15 @@ class Judging(unittest.TestCase):
         self.assertAlmostEqual(low, 0.5908685306365259, 12)
         self.assertAlmostEqual(high, 0.760291493158834, 12)
 
+        # deals of unequal weight: deal i has i % 4 + 1 games. Worked out the same way, as the
+        # drawn gains over the drawn weights. A mean of each deal's mean would give other ends.
+        uneven = [example(deal=i, gid=f'{i}-{n}') for i in range(1, 41) for n in range(i % 4 + 1)]
+        said = [e.deal / 41 for e in uneven]
+        middle, low, high = evaluate.gain(said, [0.0] * len(uneven), uneven)
+        self.assertAlmostEqual(middle, 0.6685306365258775, 12)
+        self.assertAlmostEqual(low, 0.5749787780146915, 12)
+        self.assertAlmostEqual(high, 0.7670553242117788, 12)
+
     def test_too_few(self):
         def made(deals):
             # the first 12 of each deal lose, and the model knows who wins
@@ -429,14 +442,15 @@ class Judging(unittest.TestCase):
         self.assertEqual(evaluate.report('T', [], [], None), ['T', 'No games.'])
         # a line for each matchup and pilot, in order, each with its own chances: all won, so
         # the Brier score of a line is (1 - chance) squared
-        mixed = [example(my_pilot='b'), example(my_pilot='a'), example(matchup=MIRROR)]
+        mixed = [example(my_pilot=f'a, {x}') for x in ('with help', 'plain')]
+        mixed.append(example(matchup=MIRROR))
         one = '1 games, 1 deals. Brier:'
         few = 'too few deals to judge'
         self.assertEqual(
             evaluate.report('T', mixed, [0.9, 0.8, 0.7], [0.6, 0.5, 0.4])[2:],
             [
-                f'Dimir Deceit / Mono-Red, seen by a: {one} baseline 0.040, model 0.250. {few}',
-                f'Dimir Deceit / Mono-Red, seen by b: {one} baseline 0.010, model 0.160. {few}',
+                f'Dimir Deceit / Mono-Red, seen by a, plain: {one} baseline 0.040, model 0.250. {few}',
+                f'Dimir Deceit / Mono-Red, seen by a, with help: {one} baseline 0.010, model 0.160. {few}',
                 f'Mono-Red / Mono-Red, seen by {GEMMA}: {one} baseline 0.090, model 0.360. {few}',
             ],
         )
@@ -620,6 +634,23 @@ class Command(unittest.TestCase):
         self.assertEqual(stand_in.asked, backwards.asked)
         self.assertEqual(stand_in.fitted[0][0], backwards.fitted[0][0])
         self.assertNotEqual(stand_in.asked[0], [e.view for e in parts.train])
+        # nor who won, how long a game was, or which game, deal or matchup an example is of
+        some = [example(i % 2, 1.0, i, turn=i) for i in range(40)]
+        other = [
+            e._replace(
+                won=int(i % 3 == 0),
+                weight=1 / (1 + i * 7 % 40),
+                game=f'z{99 - i}',
+                deal=99 - i,
+                matchup=(f'm{99 - i}', 'n'),
+            )
+            for i, e in enumerate(some)
+        ]
+        one, two = Fixed(), Fixed()
+        evaluate.predict(one, some, some)
+        evaluate.predict(two, other, other)
+        self.assertEqual(one.asked, two.asked)
+        self.assertEqual(one.fitted[0][0], two.fitted[0][0])
         views, won, weights = stand_in.fitted[0]
         self.assertEqual(
             sorted(zip(views, won, weights)), sorted((e.view, e.won, e.weight) for e in parts.train)
@@ -678,8 +709,8 @@ class Command(unittest.TestCase):
         for said, why in (
             ([0.5, 0.5], '2 values for 3 views'),
             ([0.5] * 4, '4 values for 3 views'),
-            ([0.5, 1.5, 0.5], 'Value 2 of 3 .*1.5'),
-            ([0.5, 0.5, -0.1], 'Value 3 of 3 .*-0.1'),
+            ([0.5, 1.000001, 0.5], 'Value 2 of 3 .*1.000001'),
+            ([0.5, 0.5, -0.000001], 'Value 3 of 3 .*-1e-06'),
             ([float('nan'), 0.5, 0.5], 'Value 1 of 3 .*nan'),
             ([None, 0.5, 0.5], 'Value 1 of 3 .*None'),
             (['0.5', 0.5, 0.5], "Value 1 of 3 .*'0.5'"),
