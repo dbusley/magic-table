@@ -144,11 +144,21 @@ If the app itself does not start, it says why and Gradle ends without an error, 
 
 **bash 3.2.** The file uses nothing newer: no `declare -A`, `mapfile`, `readarray`, `${x,,}`, `|&`, `&>>` or `readlink -f`, and no empty array under `set -u`.
 
+### Settled by the owner
+
+On 2026-12-28 the owner decided:
+
+- The start file is called `magic-table-java.command`. Step L of `docs/java-move.md` makes `magic-table.command` start the Java app, and then removes this file.
+- It unpacks with the JDK's own `jar`, not with `runtime.py`, so that playing without a model needs no Python. `make verify` already checks that the archive in the repository is safe.
+- It offers to install Java with Homebrew, with the question of `magic-table.command`. Nothing is installed without `y`.
+- On a `spec/` branch the files in `produces` are checked too, not only the tests, because `make finish` refuses for both.
+- A line without a number in a Constructed deck, such as `Deck` or `Sideboard`, still ends in Java's own error text. Item 21, the deck builder, needs a reader for Arena's format anyway.
+
 ### Other files
 
 - `README.md`: the start file, under the Java app and beside `magic-table.command`. What it says about unpacking first and about `JAVA_HOME` holds only for `./gradlew`.
 - `docs/ARCHITECTURE.md`: rows for the start file and `tools/speccheck.py`, and that a Constructed deck with an unknown card is refused.
-- `docs/java-move.md`: the start file in "What happens to each file". Step D2 is still open, for the app itself.
+- `docs/java-move.md`: the start file in "What happens to each file". Step D2 is still open, for the app itself. Step L removes the start file.
 - `specs/README.md`: items 43, 44 and 46 are done, and "What `make spec` checks" names the branch.
 
 About 120 lines of code in four files: 70 in the start file, 35 in `tools/speccheck.py`, and a few each in `viewer.html` and `Duel.java`.
@@ -211,8 +221,4 @@ The tests run a copy in a temporary folder whose name has a space, with stand-in
 
 ## 7. Open questions
 
-1. **Is `magic-table-java.command` the right name?** Step L makes `magic-table.command` start the Java app, and then this file is not needed any more. Suggestion: yes, and step L removes it.
-2. **May the start file unpack without `runtime.py`?** Then there are two programs that unpack. `runtime.py` also refuses an archive with unsafe names, which `jar` is not asked to do here. But using it would mean that playing without a model needs Python. Suggestion: yes, with the JDK's `jar`. `make verify` already checks that the archive in the repository is safe.
-3. **Should the start file offer to install Java with Homebrew?** `magic-table.command` does. Suggestion: yes, with the same question, and nothing is installed without `y`.
-4. **Should the branch check also look for the files in `produces`?** Item 44 names only the tests, but `make finish` refuses for both. Suggestion: yes.
-5. **Should a Constructed deck also be refused in plain words for a line without a number, such as `Deck` or `Sideboard`?** Today it ends in Java's own error text. Suggestion: not here. Item 21, the deck builder, needs a reader for Arena's format anyway.
+None
