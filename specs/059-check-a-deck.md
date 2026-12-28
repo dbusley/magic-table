@@ -2,7 +2,7 @@
 id: "059-check-a-deck"
 title: "Read a deck in Arena's format, and check it against a format's rules"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "041-games-with-a-commander"
   - "055-small-fixes-and-a-double-click"
