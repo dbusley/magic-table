@@ -50,6 +50,7 @@ flowchart LR
 | `tools/steps.py` | Asks a local model the attacks of `tools/attacks.py` with the planeswalker lines first, with a question for the target and then one for the creatures, or with a question for each creature, and counts what it chooses. Uses the cases, rules and marks of `tools/attacks.py` and `run` of `tools/formats.py`. Plays no game and changes no prompt of a game (spec 034). |
 | `tools/readings.py` | Measures `reading.py` on saved games and on dealt hands, and prints a report with the pass marks. Takes card text from `tests/readings/cards.txt`, asks no model and writes no file (spec 019). |
 | `tools/measure.py` | Runs a job that a spec names in `jobs`, a format test or a benchmark, and judges the result against the spec's mark (spec 020). `tools/speccheck.py` reads the jobs with it. |
+| `tools/games_db.py` | Reads the saved games into one SQLite file, `build/games.sqlite`, with a row for each game and one for each turn. `read` gives the rows back. It is the only Python file outside the tests that imports `sqlite3` or holds SQL. Only reads `games/`, and nothing else uses it yet (spec 047). |
 | `tools/run_tests.py` | The Python tests of `make verify`. Runs every test method on its own, in up to 8 processes, those of `test_finish` first, and shows what a test printed only when it fails (spec 032). A test must not write into the repository or use a fixed port or path, because others run beside it. |
 | `tools/java_tests.py` | The last step of `make verify`. Finds a JDK 21 and runs the Java tests with it (spec 016). |
 | `src/test/java/` | The Java tests. `Board` sets up a game that is never started, `CombatMathTest` compares `facts` with answers worked out by hand, `EngineTest` checks that the source is what is tested, `SeatViewTest` checks the views of set up boards, `ViewChannelTest` asks for them as a seat does, and `PersonTest` checks what only a person is asked. `RandomGamesTest` plays whole games with random answers in processes of their own, and `SeatText` writes the text again from their views, which must give what was printed. |
@@ -118,6 +119,8 @@ A person's seat is asked two things that Forge's AI decides for the others (spec
 | `out.txt`, `err.txt` | What Java printed |
 
 A game that is stopped or stuck may lack the files Java writes: `result.txt`, `gamelog.txt` and the seat files.
+
+`python3 tools/games_db.py` puts these files into `build/games.sqlite`: a table `games`, and a table `turns` with one picture of each turn that the replay has, the first after the draw. Ada is `a` and Ben is `b` in the column names. `hand_cards_a` and `hand_cards_b` hold what is hidden from the other player. The database is never committed and can be deleted: every run reads all the games again, writes `games.sqlite.part` and then puts it in place of the old file. A folder without a summary or a replay is counted, and a game that cannot be read is named and left out whole. Run one at a time. See spec 047.
 
 ## Saved results
 
