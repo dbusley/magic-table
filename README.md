@@ -119,7 +119,7 @@ A Java version of that is being built. It has the same page, and you do not need
 
 Add `--args="--no-browser"` to keep it from opening the browser. Ctrl+C stops it.
 
-The page opens with the New game menu. New game and Stop work, and one Start can play up to 100 games in a row. Finished games are in the list after Cancel. Only Forge's AI can play in the Java app so far, so no model is needed. The votes and help settings change nothing, because they only affect local models. The menu also says that no local model was found and tells you to start a server. That does not help here: the Java app does not use models yet. For a local model, start Magic Table with `python3 app.py`.
+The page opens with the New game menu. New game and Stop work, and one Start can play up to 100 games in a row. Finished games are in the list after Cancel. You can play a seat against Forge's AI, or watch it play both, so no model is needed. The votes and help settings change nothing, because they only affect local models. The menu also says that no local model was found and tells you to start a server. That does not help here: the Java app does not use models yet. For a local model, start Magic Table with `python3 app.py`.
 
 You can also name a deck from `decks/` for each seat, to play one game without the menu:
 
@@ -127,13 +127,17 @@ You can also name a deck from `decks/` for each seat, to play one game without t
 
 The games are saved in `games/` like any other. The card data has to be unpacked first, which playing any game with Python does. If it is not, the app says how.
 
+**Playing in the browser.** Pick `Me` as the pilot of one seat and Forge's AI for the other, and press Start. You are at the bottom of the board. Every legal choice is a button in words, under the board. Pass and End turn stand at the right, each with what it will skip. If you would end your turn with a land left to play, the page asks first. Everything also works with Tab and Enter.
+
+Forge still decides some things for you, and "What Forge decides for you" lists them on the page. Above all, it picks the lands that pay, unless you tap them first with "Tap lands yourself". It also picks what you sacrifice, exile, tap, return or reveal to pay a cost. A spell cannot be taken back halfway.
+
+While you play, Concede gives up the game, which counts as a loss, and Stop throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your computer can ask for your seat.
+
 The same command plays Brawl and two-player Commander, with `--format=brawl` or `--format=commander`. The decks then come from `decks/brawl/` or `decks/commander/`:
 
     ./gradlew -q :app:run --args="--format=brawl --deck-a=torbran --deck-b=torbran"
 
 Only Forge's AI plays these formats in the app, and only from the command line. The menu, `play.py`, `table.py` and `app.py` play 60-card games only. The page shows each commander, what it costs to cast now, and commander damage. The cost is in mana: convoke, delve and the like are not taken off.
-
-Until `runtime.zip` is rebuilt, run `make java` once before the first such game. Without it the game does not start.
 
 If the server stops answering, the page says that it is not live, dims the board and keeps trying to reconnect. When a set of games ends, the page shows the final score.
 

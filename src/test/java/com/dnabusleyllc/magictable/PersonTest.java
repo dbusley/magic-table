@@ -154,6 +154,48 @@ class PersonTest {
     assertEquals(18, b.them.getLife());
   }
 
+  @Test
+  void alternativeCostsHaveNames() {
+    Board b = new Board(true);
+    lands(b, 3, "Island");
+    lands(b, 3, "Mountain");
+    lands(b, 3, "Plains");
+    Card bounced = b.yours("Grizzly Bears");
+    bounced.setTapped(true);
+    b.inHand("Deceit");
+    b.inHand("Nova Hellkite");
+    b.inHand("Spider-Man, Web-Slinger");
+    b.yourGraveyard("Think Twice");
+    List<String> lines = casts(b);
+    for (String line :
+        List.of(
+            "Deceit: Evoke",
+            "Nova Hellkite: Warp",
+            "Nova Hellkite: ",
+            "Think Twice: Flashback",
+            "Spider-Man, Web-Slinger: Web Slinging",
+            "Spider-Man, Web-Slinger: ")) assertTrue(lines.contains(line), line + " in " + lines);
+    // With a kicker the alternative cost comes first.
+    Board both = new Board(true);
+    lands(both, 6, "Island");
+    Card deceit = both.inHand("Deceit");
+    deceit
+        .getCurrentState()
+        .addStaticAbility(
+            StaticAbility.create(
+                "Mode$ OptionalCost | EffectZone$ All | ValidCard$ Card.Self | ValidSA$ Spell"
+                    + " | Cost$ 1",
+                deceit,
+                deceit.getCurrentState(),
+                true));
+    assertTrue(casts(both).containsAll(List.of("Deceit: Evoke", "Deceit: Evoke, {1}")));
+    // Another seat reads nothing new.
+    Board pilot = new Board();
+    lands(pilot, 6, "Island");
+    pilot.inHand("Deceit");
+    assertEquals(List.of("Deceit: ", "Deceit: "), casts(pilot));
+  }
+
   private static final String RED = "Kicker – {R}", WHITE = "Kicker – {W}";
 
   private static List<String> battlemage(String... texts) {

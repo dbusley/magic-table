@@ -34,7 +34,7 @@ flowchart LR
 | `app/.../Engine.java` | Whether `runtime/` matches `runtime.zip`, the Java command of a game, and `Guard`, which runs in the game's process. No Spring. |
 | `app/.../Table.java` | One game of the app, from its process to `replay.json.gz` and `summary.json`, and what the page sees of it. It records as `Recorder` does. `play.py` goes on recording its own games (ADR 0007), so a change to what `one_game` or `Recorder` saves for two AI seats is also made here. No Spring. It also plays Brawl and Commander, with the decks in that folder of `decks/` (spec 041). A seat can be a person's (spec 044): `seen` and `open` decide what a viewer may see while the game is on, and a concession is saved as a loss. |
 | `app/.../Person.java` | One seat that a person plays: it asks the table for the seat's questions over the `json` channel on a thread of its own, checks an answer against the open question and passes it on. No Spring. |
-| `viewer.html` | The whole front end: board, thoughts, phase strip, list of moves, log, replay controls, menu. The list is worked out from Forge's log and the feed, by the functions between `// pure:start` and `// pure:end`. `tests/test_viewer.py` runs those with Node. |
+| `viewer.html` | The whole front end: board, thoughts, phase strip, list of moves, log, replay controls, menu, and the seat of a person in the Java app (spec 045), with every choice as a button in words, made from the seat's `SeatView`. The list is worked out from Forge's log and the feed, by the functions between `// pure:start` and `// pure:end`. `tests/test_viewer.py` runs those with Node. |
 | `table.py`, `seat.py` | The table without `play.py`, for Claude agents. Fixed port 7788. |
 | `runtime.py` | Unpacks `runtime.zip` once, safely, and builds the Java command. |
 | `src/main/java/com/dnabusleyllc/magictable/Duel.java` | Loads the card data, seats two players, serves the socket, answers `spectate`, writes the results. For Brawl and Commander it reads and checks the decks, refuses a game that does not fit before `ready`, and keeps each commander's cost at every priority, because only the game's thread may work it out (spec 041). |
@@ -149,10 +149,10 @@ Each arm of a saved run also has `blunders`: how many ended games were counted a
 
 ## Known debts
 
-1. Nothing detects a `runtime.zip` that is older than the Java source. Since spec 030 it is older on purpose, until the last part of step M, 2c, rebuilds it: players get the old code, which plays the same. Whoever wants view files runs `make java`.
+1. Nothing detects a `runtime.zip` that is older than the Java source. Spec 045 rebuilt it, so it is current until the next change to the Java source. Whoever makes one rebuilds it, or says in the spec which later one does.
 2. Parts of the combat math and blocking rules in Java have no automated test: the attack and block menus. `facts` and the `BURN` line are tested on set up boards (specs 016 and 027).
 3. `ClaudeController` parses and prints text that `play.py` parses again. A change to one breaks the other quietly. Step R of `docs/java-move.md` ends this for the models: `Seat` then reads the `SeatView`. The text stays for Claude agents and for a person at the command line.
-4. Forge's AI still makes some choices for a seat: how costs are paid unless the pilot taps first, and, for a seat that is not a person's, optional costs such as kicker and the order of simultaneous triggers. The seat is not told. Spec 030 lists them all in section 4, and spec 038 says which part of step M asks a person about each.
+4. Forge's AI still makes some choices for a seat: how costs are paid unless the pilot taps first, and, for a seat that is not a person's, optional costs such as kicker and the order of simultaneous triggers. The seat is not told. Spec 030 lists them all in section 4, and spec 038 says which part of step M asks a person about each. In the browser a person can read what is left to Forge (spec 045).
 5. The deal can be repeated, the game cannot. The same seed gives the same opening hands and deck order, but Forge's AI searches against a clock and a model's answers vary, so the games drift apart.
 6. `viewer.html` is dense. `ClaudeController` is long and does many jobs. Split it only behind a spec.
 
