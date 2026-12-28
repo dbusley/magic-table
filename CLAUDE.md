@@ -17,7 +17,7 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
     make verify      # the gate: compile, shell syntax, specs, tests. Needs a JDK 21, and a network the first time. Never touches runtime/. Seconds.
     make verify-text # only the checks that read specs and docs. make approve and make drop use it. It does not replace make verify.
     make smoke       # one real AI-vs-AI game. Needs Java 21. About a minute. Exits 0 even if the game is void, so read the output.
-    make java        # recompile the three Java files into runtime/ and sync the patch. Needs JAVA_HOME at a JDK 21.
+    make java        # recompile the four Java files into runtime/ and sync the patch. Needs JAVA_HOME at a JDK 21.
     make runtime     # rebuild runtime.zip, fetching Forge. Needed before committing Java changes, see below.
     make runtime FORGE=/path/to/forge    # the same, from your own checkout
     make finish SPEC=NNN    # only after the owner merged the spec's pull request: mark it implemented, delete its branch and worktree.
@@ -35,7 +35,7 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
 - **Models are Python, everything else a player uses is Java** (ADR 0007). Do not port pilots, prompts, help or benchmarks to Java, and do not call a model from the app. Playing without a model must never need Python. Until the steps in `docs/java-move.md` are built, it still does.
 - **Python 3.9 to 3.13, standard library only**, except `training/model.py` (spec 048). Shell scripts must run on macOS bash 3.2.
 - **A Java change touches four things:** the source, `runtime/`, `src/forge-changes.patch`, and `runtime.zip`. `make java` does the first three. A test compares source and patch. **Nothing catches a stale `runtime.zip`**, so rebuild it yourself. The one exception: an approved spec may leave the rebuild to a later spec, if it says so.
-- **The table is three Java files:** `ClaudeController.java`, `Duel.java` and `SeatView.java`. Only the controller is in the patch.
+- **The table is four Java files:** `ClaudeController.java`, `Duel.java`, `SeatView.java` and `OpenLog.java`. Only the controller is in the patch. The app compiles `OpenLog.java` too, so it must not import Forge or Spring.
 - **Never commit** `runtime/`, `games/`, keys, or paths from your own computer. The repository is public. The one place for a copied transcript from `games/` is `tests/prompts/`.
 - **Saved prompts** must not change unless an approved spec changes prompts, menus or help. See `tests/prompts/README.md`.
 

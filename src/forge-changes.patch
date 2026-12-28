@@ -41,7 +41,7 @@ diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,1786 @@
+@@ -0,0 +1,1787 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -499,7 +499,8 @@ new file mode 100644
 +      String s = l.get(i).toString();
 +      if (!s.matches(
 +          "(?s)(Phase|Mana|Resolve Stack|Replacement Effect|Damage|Game Outcome|Match Result|Player"
-+              + " Control):?.*|.* didn.t block .*")) {
++              + " Control):?.*|.* didn.t block .*")
++          && OpenLog.open(s)) {
 +        out.println("  | " + s);
 +        say("log", s);
 +      }

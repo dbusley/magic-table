@@ -257,6 +257,17 @@ The other six decks pass the mark for dealt hands. Those are not games. `auras` 
 
 **Why the second run has a `+`.** The `+` means that git saw a change when the run started. The change was the result file of the first run, which had just been saved and was already staged. No other file of the project had changed, so both runs played the same code.
 
+**Log lines that name a hidden card, spec 049.** Counted on 2026-12-27, before the table left them out, in every saved game that has a transcript of a model's seat:
+
+| | |
+| --- | --- |
+| Games in which Gemma 3 4B had a seat, with a transcript | 973 |
+| Log lines it was told | 94,794 |
+| Lines that the rule would have left out | 35, in 13 games |
+| Of these, about a card in the opponent's hand | **0** |
+
+All 35 are a card of the model's own that came back to its hand, in games where it played `control_lantern`. None is in a benchmark run, so the old results still hold.
+
 ## Backlog
 
 Not specs yet. In the order that seems most useful.
@@ -310,5 +321,5 @@ Not specs yet. In the order that seems most useful.
 47. **A face-down commander can be recognized.** While it is face down on the battlefield, the damage list names it when it hits (`commanderDamage`), and its card id is the same as in the command zone. Neither deck in the repository can turn a commander face down. To be solved before friends play with their own decks. See item 39 for ids. From spec 041.
 48. **The cost shown for Liesa is too high.** Liesa, Shroud of Dusk replaces her commander tax with life by an effect that works only on the stack. So the page shows {2} too much for each time she was cast before. From spec 041.
 49. **Cloud models with your own key.** Drafted as specs 051 and 052. A player names a model of any service that speaks the OpenAI chat format and gives their own API key, in `play.py` first and then in the tools that ask saved decisions. The menu of the Java app gets its own spec after 043.
-50. **Seats of models are told about cards in the opponent's hand.** Some lines of Forge's log name a card in a hand, such as a spell that Forge's AI could not cast. Spec 044 keeps them from a person in the Java app. A model and a Claude agent still get them.
+50. **Seats of models are told about cards in the opponent's hand.** Some lines of Forge's log name a card in a hand, such as a spell that Forge's AI could not cast. Spec 044 keeps them from a person in the Java app. A model and a Claude agent still get them. Done in spec 049. `runtime.zip` has it from the rebuild of spec 045.
 51. **`Discard` names a card that goes to the library.** A card such as Library of Leng can put a discarded card back into the library, and Forge's `Discard` line names it all the same. No deck here has one. From spec 044.
