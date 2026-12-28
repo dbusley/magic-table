@@ -43,8 +43,21 @@ Advice from here may only reach the pilot after a test on saved decisions, as pr
 
 **An opening hand needs a good chance to win by turn 4 or 5,** above all when going second. Without that it is unlikely to win, unless it can burn away what the opponent wins with.
 
+## Red against red
+
+Added on 2026-12-27.
+
+**On the play I attack. On the draw I defend at first,** but only by making a trade that puts me in a better spot to kill them. If no trade does that, I attack.
+
+**I keep creatures home** only when their board and burn could kill me within a turn or two. Before that, my life total is a resource.
+
+**Burn clears the way for my creatures.** I use it on a blocker when the attack then does more damage than the burn would do to the face. It goes to the face only when that wins the game, or when I would otherwise waste too much mana.
+
+**I cast Nova Hellkite for its warp cost** when its 1 damage kills a creature, or when the attack matters. Otherwise I build my board and cast it when it can stay.
+
+**Their Nova Hellkite:** if I am ahead, I race it. If I am behind, I spend my burn on it.
+
 ## Not covered yet
 
-- Red against red
 - Playing the blue and black deck, rather than playing against it
 - Decks that are none of the three, such as reanimator
