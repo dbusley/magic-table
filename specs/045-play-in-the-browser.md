@@ -2,7 +2,7 @@
 id: "045-play-in-the-browser"
 title: "Play a seat in the browser: the page, and a new runtime.zip"
 version: 2
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "030-seat-view"
