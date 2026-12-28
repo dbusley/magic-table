@@ -114,6 +114,14 @@ Between `// pure:start` and `// pure:end`:
 - The space bar, Return and Escape do nothing to the game behind the window while the builder is open.
 - In a window 600 pixels wide everything can be reached, and the text keeps at least 8 lines.
 
+### Settled by the owner
+
+On 2026-12-28 the owner decided:
+
+- The deck is edited as text, and the problems jump to their line.
+- The builder opens from a button in the New game window, because that is where you pick a deck.
+- After "Play it", Ada gets the deck, with `Me` as the pilot. Both can be changed before Start.
+
 ### Other files
 
 - `README.md`: a part "Your own decks" with the steps from Arena and back, the formats, and what is not checked.
@@ -157,6 +165,4 @@ About 130 lines in one code file.
 
 ## 7. Open questions
 
-1. **Is the deck edited as text?** The other way is a list with plus and minus buttons for each card, which is more to build and needs card search to be useful. Suggestion: text. It is what you paste, and the problems jump to their line.
-2. **Where does the builder open from?** Suggestion: a button in the New game window, because that is where you pick a deck. The bar at the top is already full, and stays free for the game.
-3. **Who gets the deck after "Play it"?** Suggestion: Ada, with `Me` as the pilot. You can change both before Start.
+None

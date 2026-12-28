@@ -192,6 +192,15 @@ With throwaway code on today's `runtime.zip`, the lists of the pinned commit, Ja
 
 **Not checked against Arena:** the form of the text. The four headings with cards and their order are from a description by others, `About` is from memory, and how Arena writes cards with two names is not known. That is why `card` takes several ways. AC-13 checks it.
 
+### Settled by the owner
+
+On 2026-12-28 the owner decided:
+
+- `runtime.zip` is rebuilt for this alone, once. 060 and 061 need no rebuild.
+- The formats are Standard, Pioneer, Modern, Historic, Brawl, Commander, and "Any cards", which checks only the size and the number of copies.
+- A sideboard is kept in the deck's text and checked, but left out of the game. Games are single games, and Forge could ask about a companion, which no seat knows how to answer.
+- In a list without headings, an empty line before the sideboard means nothing. All cards go into the deck, and the counts show 75 cards.
+
 ### Other files
 
 - `README.md`, "Decks": the format, that sideboards are read and not played, and what a game checks and does not.
@@ -257,7 +266,4 @@ About 230 lines of code in three files: 190 in `DeckCheck.java`, 30 in `Duel.jav
 
 ## 7. Open questions
 
-1. **Is `runtime.zip` rebuilt for this alone?** It adds about 30 MB to git's history. `docs/java-move.md` leaves this to the spec for Q. 058 also rebuilds, but it is finished as a draft and is about something else. Suggestion: yes, rebuild once here. 060 and 061 need no rebuild.
-2. **Which formats?** Forge also has Legacy, Vintage, Pauper and others, and each is one more file. Suggestion: Standard, Pioneer, Modern, Historic, Brawl, Commander, and "Any cards", which checks only the size and the number of copies.
-3. **What happens to a sideboard?** Games are single games, so there is no sideboarding. If Forge got the sideboard, cards that fetch from outside the game would work, but Forge could also ask about a companion, which no seat knows how to answer. Suggestion: keep it in the deck's text and check it, but leave it out of the game.
-4. **What about lists without headings, where an empty line stands before the sideboard?** Some websites write them so. Guessing could split a deck that only has an empty line in it. Suggestion: do not guess. All cards go into the deck, and the counts show 75 cards, so it is easy to see and to fix.
+None

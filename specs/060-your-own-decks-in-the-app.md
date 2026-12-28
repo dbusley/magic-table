@@ -165,7 +165,7 @@ Then:
 - If a deck does not fit, the game does not start: `Burn does not fit Standard: line 3: Black Lotus is not legal in Standard.` Only the first problem is named. If there are more, ` There are 4 more problems.` follows, or ` There is 1 more problem.` For the format `any` it says `Burn cannot be played: ` instead.
 - The check takes seconds, and another set could start meanwhile. So `running` is asked after it, as today.
 
-A game from the command line does not call `problem`. The table's own checks hold there, as for every deck: a card that does not exist, and in Brawl and Commander the deck rules, but not banned cards.
+A game from the command line does not call `problem`. Spec 041 left banned cards and legal sets to step Q, and only the menu checks them. The table's own checks hold there, as for every deck: a card that does not exist, and in Brawl and Commander the deck rules, but not banned cards.
 
 ### Who may see what
 
@@ -173,9 +173,14 @@ A game from the command line does not call `problem`. The table's own checks hol
 - While a person plays, the opponent's deck name is not shown at the table (spec 053). Nothing here changes that.
 - A deck's name and text are never written to the page as HTML, and are not printed by the app.
 
-### Settled already
+### Settled by the owner
 
-Spec 041 left banned cards and legal sets to step Q. For a player's own decks in the menu they are now checked.
+On 2026-12-28 the owner decided:
+
+- A player's own decks are in `decks/mine/`, which git ignores, because the repository is public and the tests read every `decks/*.txt`. So git does not back them up either.
+- A deck that breaks the format's rules can be saved, if every line is understood and every card exists. It cannot start a game from the menu until it fits. Whoever wants to play it anyway saves it as "Any cards".
+- The menu does not start Brawl and Commander games yet. These decks play from the command line, between two of Forge's AIs.
+- Decks cannot be deleted in the app in this first version. The README says where the files are.
 
 ### Tests without Forge
 
@@ -244,7 +249,4 @@ About 260 lines in five code files: 160 in `Decks`, 30 in `Web`, 25 in `Launcher
 
 ## 7. Open questions
 
-1. **Are your own decks kept out of git?** The repository is public, and `make verify` and the random games read every `decks/*.txt`. Suggestion: yes, in `decks/mine/`, which git ignores. That also means that git does not back them up.
-2. **Can a deck that breaks the format's rules be saved?** Suggestion: yes, if every line is understood and every card exists. It cannot start a game from the menu until it fits. Whoever wants to play it anyway saves it as "Any cards".
-3. **Can the menu start Brawl and Commander games?** The app can check and save these decks. But the menu plays Constructed only, and a person's seat in these formats is the second part of backlog item 14. Suggestion: not here. They play from the command line, as today, between two of Forge's AIs.
-4. **Can a deck be deleted in the app?** You did not ask for it. Suggestion: not in the first version. The README says where the files are.
+None
