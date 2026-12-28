@@ -14,7 +14,7 @@ TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
 const [name, args] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice,
-    ownTurns, ending, logLine};
+    ownTurns, ending, logLine, commanders};
 process.stdout.write(JSON.stringify(f[name](...args)));
 """
 
@@ -120,9 +120,7 @@ def said(who, pick, why, at, q=''):
 def run(logs, feed=(), cards=(), **kw):
     """Actions for one frame a second, each holding the given log entries."""
     frames = [frame(i, l, **kw) for i, l in enumerate(logs)]
-    return Page.call(
-        'actions', frames, list(feed), {c: {} for c in cards}, max(len(frames) - 1, 0)
-    )
+    return Page.call('actions', frames, list(feed), {c: {} for c in cards}, max(len(frames) - 1, 0))
 
 
 def card(cost='', type='Instant', text=''):
@@ -713,6 +711,52 @@ class Page(unittest.TestCase):
         grey = 'var(--tint-n)'
         self.assertEqual(json.loads(r.stdout), [[green, grey], [green, red], [green, grey]])
 
+    def test_commanders(self):
+        def says(player):
+            return [(x['text'], x['name']) for x in self.call('commanders', player)]
+
+        danitha, ardenn = 'Danitha Capashen, Paragon', 'Ardenn, Intrepid Archaeologist'
+        there = {'i': 1, 'n': danitha}
+
+        def player(cz=(), cmd=(), cd=()):
+            return dict(name='Ada', cz=list(cz), cmd=list(cmd), cd=list(cd))
+
+        def of(name, cost='', cast=0):
+            return {'n': name, 'cast': cast, 'cost': cost}
+
+        self.assertEqual(
+            says(player([there], [of(danitha, '{4}{W}', 1)])),
+            [(f'Commander: {danitha}, {{4}}{{W}} to cast', danitha)],
+        )
+        self.assertEqual(
+            says(player(cmd=[of(danitha, cast=1)])), [(f'Commander: {danitha}', danitha)]
+        )
+        self.assertEqual(
+            says(player([there], [of(danitha, '{2}{W}'), of(ardenn)])),
+            [
+                (f'Commander: {danitha}, {{2}}{{W}} to cast', danitha),
+                (f'Commander: {ardenn}', ardenn),
+            ],
+        )
+        self.assertEqual(
+            says(player(cd=[{'by': 'Ben', 'n': danitha, 'd': 10}])),
+            [(f'10 commander damage from {danitha} (Ben)', danitha)],
+        )
+        self.assertEqual(
+            says(player([there, {'i': 9, 'n': 'Emblem — Ajani'}], [of(danitha)])),
+            [
+                (f'Commander: {danitha}', danitha),
+                ('Command zone: Emblem — Ajani', 'Emblem — Ajani'),
+            ],
+        )
+        # a replay from before this has none of the keys
+        self.assertEqual(says(dict(name='Ada', life=20, hand=[], bf=[])), [])
+        # and the page writes them as text, with the card to point at
+        side = page_part('function side(', 'let held=')
+        self.assertIn('for(const x of commanders(p)){', side)
+        self.assertIn("el('span','meta',x.text)", side)
+        self.assertIn('dataset.n=x.name', side)
+
     def test_counters(self):
         self.assertEqual(self.call('counters', ''), '')
         self.assertEqual(self.call('counters', 'LORE'), 'LORE')
@@ -773,7 +817,6 @@ class Page(unittest.TestCase):
         )
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout, 'ok')
-
 
     def test_own_turns(self):
         owners = ('Ada', 'Ben', 'Ben', 'Ada')

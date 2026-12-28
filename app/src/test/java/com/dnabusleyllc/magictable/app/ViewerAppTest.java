@@ -59,7 +59,7 @@ class ViewerAppTest {
     }
   }
 
-  private static Process child(Path in, Map<String, String> environment, String... args)
+  static Process child(Path in, Map<String, String> environment, String... args)
       throws IOException {
     List<String> command =
         new ArrayList<>(
@@ -78,7 +78,7 @@ class ViewerAppTest {
   }
 
   /** For a start that fails: exit code 1, the message on stderr and nothing on stdout. */
-  private static void assertStops(Process process, String message) throws Exception {
+  static void assertStops(Process process, String message) throws Exception {
     try {
       assertTrue(process.waitFor(20, TimeUnit.SECONDS), "still running: " + message);
       assertEquals("", new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
@@ -284,10 +284,17 @@ class ViewerAppTest {
   /** The app with a game between red and auras. */
   static Process playing(Path folder, Map<String, String> environment)
       throws IOException, InterruptedException {
+    return playing(folder, environment, "--deck-a=red", "--deck-b=auras");
+  }
+
+  /** The same, with these arguments after the folder's. */
+  static Process playing(Path folder, Map<String, String> environment, String... args)
+      throws IOException, InterruptedException {
+    List<String> all = new ArrayList<>(List.of("--folder=" + folder));
+    all.addAll(List.of(args));
     for (int again = 3; ; again--) {
       List<Path> before = TableTest.games(folder);
-      Process app =
-          listening(folder, environment, "--folder=" + folder, "--deck-a=red", "--deck-b=auras");
+      Process app = listening(folder, environment, all.toArray(String[]::new));
       boolean keep = false;
       try {
         // The table starts after the app listens.

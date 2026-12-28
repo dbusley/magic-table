@@ -81,7 +81,9 @@ public class Duel {
             ? Files.readAllLines(decks.resolve("pictures"))
             : List.of(SMALL.formatted(1, 1, 1), SMALL.formatted(2, 2, 2));
     CountDownLatch shown = new CountDownLatch(1);
-    Thread serving = new Thread(() -> serve(server, admin, shown, out));
+    // The key is the first word, as in the real class.
+    String key = admin.split(" ")[0];
+    Thread serving = new Thread(() -> serve(server, key, shown, out));
     serving.setDaemon(true);
     serving.start();
     // In two halves, as a reader may find it.

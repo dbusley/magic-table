@@ -3,21 +3,34 @@ package com.dnabusleyllc.magictable;
 
 import com.google.common.collect.Multiset;
 import forge.StaticData;
+import forge.ai.PlayerControllerAi;
 import forge.card.CardStateName;
 import forge.card.mana.ManaAtom;
+import forge.card.mana.ManaCost;
+import forge.card.mana.ManaCostShard;
 import forge.game.Game;
 import forge.game.GameEntity;
+import forge.game.GameType;
 import forge.game.card.Card;
+import forge.game.card.CardCollection;
+import forge.game.card.CardCollectionView;
 import forge.game.card.CounterType;
 import forge.game.combat.Combat;
+import forge.game.cost.CostAdjustment;
+import forge.game.cost.CostPartMana;
 import forge.game.keyword.Keyword;
 import forge.game.keyword.KeywordInterface;
+import forge.game.mana.ManaCostBeingPaid;
 import forge.game.phase.PhaseHandler;
 import forge.game.player.Player;
+import forge.game.spellability.SpellAbility;
 import forge.game.spellability.SpellAbilityStackInstance;
+import forge.game.zone.Zone;
 import forge.game.zone.ZoneType;
+import forge.util.collect.FCollectionView;
 import java.lang.reflect.RecordComponent;
 import java.util.*;
+import java.util.function.Function;
 
 /**
  * One question to a seat as data: what the seat may know, and nothing else. It only reads the game.
@@ -46,7 +59,16 @@ public record SeatView(
       Map<String, Integer> counters,
       List<Shown> battlefield,
       List<Shown> graveyard,
-      List<Shown> exile) {}
+      List<Shown> exile,
+      List<Shown> command,
+      List<Commander> commanders,
+      List<Struck> commanderDamage) {}
+
+  /** cost: to cast it now from the command zone, or empty if it is not there. */
+  record Commander(String name, int cast, String cost) {}
+
+  /** Combat damage that this side has taken from one commander in this game. */
+  record Struck(String by, String name, int damage) {}
 
   record Shown(
       int id,
@@ -161,7 +183,126 @@ public record SeatView(
         counts(p.getCounters()),
         shown(p.getCardsIn(ZoneType.Battlefield), viewer),
         shown(p.getCardsIn(ZoneType.Graveyard), viewer),
-        shown(p.getCardsIn(ZoneType.Exile), viewer));
+        shown(p.getCardsIn(ZoneType.Exile), viewer),
+        shown(command(p), viewer),
+        commanders(p),
+        commanderDamage(p));
+  }
+
+  /** Not rules.hasCommander(), which a card can change in the middle of a Constructed game. */
+  static boolean commanderGame(Game g) {
+    GameType type = g.getRules().getGameType();
+    return type == GameType.Commander || type == GameType.Brawl;
+  }
+
+  /** The command zone without the helpers that Forge keeps there. It is public. */
+  static List<Card> command(Player p) {
+    if (!commanderGame(p.getGame())) return List.of();
+    List<Card> r = new ArrayList<>();
+    for (Card c : p.getCardsIn(ZoneType.Command)) if (!c.isImmutable() || c.isEmblem()) r.add(c);
+    return r;
+  }
+
+  /** Only for the game's own thread: working out a cost changes the card for a moment. */
+  static List<Commander> commanders(Player p) {
+    return commanders(p, c -> castCost(p, c));
+  }
+
+  /** cost is asked only about a commander that is in the command zone, with the card there. */
+  static List<Commander> commanders(Player p, Function<Card, String> cost) {
+    if (!commanderGame(p.getGame())) return List.of();
+    List<Commander> r = new ArrayList<>();
+    for (Card c : p.getCommanders()) {
+      // Where it is may be hidden, so nothing else depends on the zone.
+      String now = "";
+      for (Card there : p.getCardsIn(ZoneType.Command))
+        if (there.equals(c)) now = cost.apply(there);
+      r.add(new Commander(commanderName(c), p.getCommanderCast(c), now));
+    }
+    return r;
+  }
+
+  /** The same face down or turned into a copy of something else. */
+  static String commanderName(Card c) {
+    return c.getPaperCard().getName();
+  }
+
+  private static String castCost(Player p, Card c) {
+    // Without a mana cost there is none to pay, though Forge would still add the tax.
+    if (c.getManaCost().isNoCost()) return "";
+    Zone from = c.getCastFrom();
+    // Forge asks the payer's controller what to tap or exile, and Forge's AI looks at hidden cards
+    // and draws random numbers to answer. So another controller answers for it, and chooses
+    // nothing.
+    // With the last timestamp there is, so no timestamp of the game is used up.
+    p.addController(Long.MAX_VALUE, p, new NoChoices(p), false);
+    try {
+      // The commander tax depends on this.
+      c.setCastFrom(c.getLastKnownZone());
+      SpellAbility sa = c.getFirstSpellAbility().copy(p);
+      // What ComputerUtilMana.calculateManaCost does, but that one leaves {X} out.
+      CostPartMana part = CostAdjustment.adjust(sa.getPayCosts(), sa, false).getCostMana();
+      ManaCost raised = part == null ? ManaCost.ZERO : part.getManaCostFor(sa);
+      ManaCostBeingPaid due = new ManaCostBeingPaid(raised);
+      CostAdjustment.adjust(due, sa, p, null, true, false);
+      // Forge calls a cost of nothing no cost.
+      return cost(due.toManaCost().isNoCost() ? ManaCost.ZERO : due.toManaCost());
+    } catch (RuntimeException e) {
+      return "";
+    } finally {
+      c.setCastFrom(from);
+      p.removeController(Long.MAX_VALUE, false);
+    }
+  }
+
+  /**
+   * Taps, exiles and sacrifices nothing, and asks nobody for help. What Forge's AI does with the
+   * other choices in a cost, the order of reductions and how much of an optional one, looks at
+   * nothing.
+   */
+  private static final class NoChoices extends PlayerControllerAi {
+    NoChoices(Player p) {
+      super(p.getGame(), p, p.getLobbyPlayer());
+    }
+
+    @Override
+    public CardCollectionView chooseCardsToDelve(int genericAmount, CardCollection grave) {
+      return new CardCollection();
+    }
+
+    @Override
+    public Map<Card, ManaCostShard> chooseCardsForConvokeOrImprovise(
+        SpellAbility sa,
+        ManaCost manaCost,
+        CardCollectionView untappedCards,
+        boolean artifacts,
+        boolean creatures,
+        Integer maxReduction) {
+      return Map.of();
+    }
+
+    @Override
+    public Player choosePlayerToAssistPayment(
+        FCollectionView<Player> options, SpellAbility sa, String title, int max) {
+      return null;
+    }
+
+    @Override
+    public CardCollectionView choosePermanentsToSacrifice(
+        SpellAbility sa, int min, int max, CardCollectionView valid, String message) {
+      return new CardCollection();
+    }
+  }
+
+  static List<Struck> commanderDamage(Player p) {
+    if (!commanderGame(p.getGame())) return List.of();
+    List<Struck> r = new ArrayList<>();
+    // In the order of the players and their commanders, not of Forge's map.
+    for (Player owner : p.getGame().getRegisteredPlayers())
+      for (Card c : owner.getCommanders())
+        if (p.getCommanderDamage(c) > 0)
+          r.add(new Struck(owner.getName(), commanderName(c), p.getCommanderDamage(c)));
+    return r;
   }
 
   private static List<Shown> shown(Iterable<Card> cards, Player viewer) {
@@ -270,6 +411,7 @@ public record SeatView(
       all.addAll(s.battlefield());
       all.addAll(s.graveyard());
       all.addAll(s.exile());
+      all.addAll(s.command());
     }
     for (Said s : said) all.addAll(s.cards());
     for (Choice c : question.choices()) if (c.card() != null) all.add(c.card());

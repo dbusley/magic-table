@@ -127,6 +127,11 @@ return [...'WUBRG'].filter(x=>all.has(x)).join('')}
 function backdrop(colors){const t=[...colors].map(c=>`var(--tint-${c.toLowerCase()})`);return t.length>1?`linear-gradient(90deg,${t.join(',')})`:t[0]||'var(--tint-n)'}
 // A card's counters as text: 'P1P1, P1P1, LORE' gives '2 +1/+1, LORE'.
 function counters(text){const n=new Map();for(const k of text?text.split(', '):[])n.set(k,(n.get(k)||0)+1);return [...n].map(([k,x])=>(x>1?x+' ':'')+(k=='P1P1'?'+1/+1':k)).join(', ')}
+// What to say about a player's commanders: [{text, name}], or [] without any.
+function commanders(player){const own=player.cmd||[],mine=new Set(own.map(c=>c.n));
+return[...own.map(c=>({text:`Commander: ${c.n}`+(c.cost?`, ${c.cost} to cast`:''),name:c.n})),
+...(player.cd||[]).map(d=>({text:`${d.d} commander damage from ${d.n} (${d.by})`,name:d.n})),
+...(player.cz||[]).filter(c=>!mine.has(c.n)).map(c=>({text:`Command zone: ${c.n}`,name:c.n}))]}
 // The message to show, or ''. All arguments are strings except the booleans lost and idle.
 // since: the time of the last answer, or '' if no position was ever received.
 function notice(lost,idle,since,over){
@@ -159,6 +164,7 @@ const[bar,h,field]=box.children,[img,say,b]=bar.children;b.textContent='';h.text
 // the bubble stays in the page between redraws, so focus and an open reason survive them
 const why=bubble(p.name);say.hidden=!G.feed.some(x=>x.who==p.name&&reason(x));say.style.visibility=why?'':'hidden';say.firstChild.textContent=why;say.dataset.why=why;const l=el('span','life',p.life),was=lastLife[p.name];if(was!=null&&was!=p.life){l.classList.add(p.life<was?'hit':'up');setTimeout(()=>l.classList.remove('hit','up'),900)}lastLife[p.name]=p.life;
 img.hidden=!/^(Ada|Ben)$/.test(p.name);img.alt='';if(!img.hidden&&img.getAttribute('src')!='/'+p.name.toLowerCase()+'.svg')img.src='/'+p.name.toLowerCase()+'.svg';b.append(l,el('span','who',p.name+(G.decks?', '+G.decks[first?0:1]:'')),el('span','meta',(G.pilots?G.pilots[first?0:1]+' · ':'')+`${p.hand.length} in hand · ${p.lib} in library`));const gy=el('span','meta',`graveyard ${p.gy.length}`+(p.ex.length?` · exile ${p.ex.length}`:''));gy.dataset.list=[...p.gy].reverse().map(c=>c.n).join('\n');gy.dataset.h='Graveyard, newest first';b.append(gy);
+for(const x of commanders(p)){const s=el('span','meta',x.text);s.dataset.n=x.name;b.append(s)}
 const cr=el('div','row'),ot=el('div','row');const L=[];for(const c of p.bf){if(c.l&&!c.pt)L.push(c);else (c.pt?cr:ot).append(card(c,!ids.has(c.i)&&ids.size))}
 for(const c of p.hand)h.append(hands?card(c):el('div','c x'));const rows=[lands(L),ot,cr].filter(r=>r.firstChild);if(first)rows.reverse();field.append(...rows)}
 let held={},drawn='';
