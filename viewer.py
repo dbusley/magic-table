@@ -27,6 +27,34 @@ def title(path):
     return NAMES.get(n) or n.replace('_', ' ')
 
 
+# a line of Forge's log that begins a turn, as it is in gamelog.txt or in a seat's transcript
+TURN = r'(?:  \| )?Turn: Turn ([1-9][0-9]{0,3}) \((Ada|Ben)\)'
+
+
+def turn_owners(log):
+    """Whose turn each was, from Forge's log or a seat's transcript: {7: 'Ben'}."""
+    found = (re.fullmatch(TURN, line) for line in re.split(r'\r\n?|\n', log))
+    return {int(m[1]): m[2] for m in found if m}
+
+
+def own_turn(owners, n):
+    """Forge's turn n as that player counts it, "Ben's turn 4", or '' if a turn up to n is missing."""
+    if n < 1 or any(k not in owners for k in range(1, n + 1)):
+        return ''
+    own = sum(owners[k] == owners[n] for k in range(1, n + 1))
+    return f"{owners[n]}'s turn {own}"
+
+
+def last_turn(folder):
+    """The last turn of the game in this folder, "Ben's turn 5", from its gamelog.txt, or ''."""
+    try:
+        with open(os.path.join(folder, 'gamelog.txt'), encoding='utf-8', errors='replace') as f:
+            owners = turn_owners(f.read())
+    except OSError:
+        return ''
+    return own_turn(owners, max(owners, default=0))
+
+
 def final(wins, games):
     """The sentence that ends a set, or '' if no game was finished."""
     played = sum(sum(w.values()) for w in wins.values())
@@ -68,6 +96,7 @@ class Show:
                     winner=s.get('winner', '?'),
                     turns=s.get('turns', 0),
                     label=s.get('label', ''),
+                    on='' if s.get('winner') == 'void' else last_turn(d),
                 )
             )
         return r

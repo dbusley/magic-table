@@ -96,7 +96,10 @@ class Launcher:
                 if r['winner'] not in ('Ada', 'Ben') and not self.show.stop:
                     self.error = f"Game {k} was not finished: {r['detail']}"
                 if not self.show.stop:
-                    print(f"Game {k}: {r['winner']}, turn {r['turns']} ({r['detail']})", flush=True)
+                    folder = os.path.join(play.H, 'games', r.get('folder', ''))
+                    last = '' if r['winner'] == 'void' else viewer.last_turn(folder)
+                    on = ', ' + last if last else ''
+                    print(f"Game {k}: {r['winner']}{on} ({r['detail']})", flush=True)
                 self.show.record = f"Ada {wins['Ada']}, Ben {wins['Ben']}"
                 if r['winner'] == 'void' and 'server stopped' in r['detail']:
                     break

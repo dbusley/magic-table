@@ -251,6 +251,7 @@ class Seat:
         self.plan, self.events, self.state, self.cards, self.seen = '', [], '', {}, {}
         self.shown = set()  # names the opponent has shown in this game
         self.facts, self.lethal, self.win = [], set(), None
+        self.turns = {}  # as viewer.turn_owners gives
         self.n = dict(decisions=0, asked=0, bad=0, fallback=0, helped=0)
         self.t = 0.0
         self.log = []
@@ -291,6 +292,7 @@ class Seat:
 
     def parse(self, t):
         """Split a server printout into events, board and the question being asked."""
+        self.turns.update(viewer.turn_owners(t))
         lines = [l for l in t.split('\n') if not l.startswith('>>>')]
         if any(l.startswith('  | ') for l in lines):  # something happened
             self._given.clear()
@@ -337,6 +339,21 @@ class Seat:
                 ([int(x) for x in l.split()[1:]] for l in lines if l.startswith('  BURN ')), None
             ),
         )
+
+    def own(self, text):
+        """The text as a person reads it: turns are the players' own."""
+        foe = 'Ben' if self.name == 'Ada' else 'Ada'
+
+        def line(m):
+            return viewer.own_turn(self.turns, int(m[1])) or f"{m[2]}'s turn"
+
+        def board(m):
+            whose = self.name if m[2] == 'MINE' else foe
+            on = viewer.own_turn(self.turns, int(m[1])) or f"{whose}'s turn"
+            return f'== {on} ({m[2]})'
+
+        text = re.sub(f'(?m)^{viewer.TURN}$', line, text)
+        return re.sub(r'(?m)^== Turn ([0-9]+) \((MINE|THEIRS)\)', board, text)
 
     def _has_type(self, name, types):
         """Whether the type line of the card's rules text has one of these types."""
@@ -848,7 +865,7 @@ class Seat:
             return a, 'automatic'
         text = self.prompt(p, m)
         if self.model is None:  # a person
-            print('\n' + '\n'.join(self.events[-10:]) + '\n\n' + self.state)
+            print('\n' + self.own('\n'.join(self.events[-10:]) + '\n\n' + self.state))
             self.events = []
             print(
                 '\n'
@@ -990,10 +1007,11 @@ class Seat:
                 k = (p['q'], tuple(sorted(m[i][0] for i in c)))
                 self._given[k] = self._given.get(k, 0) + 1
             what = '; '.join(m[i][0] for i in c) or 'none'
-            line = f"T{turn} {self.name}: {(p['q'][:60] + ' -> ') if p['q'] else ''}{what}  [{why}]"
-            self.log.append(line)
+            done = f"{self.name}: {(p['q'][:60] + ' -> ') if p['q'] else ''}{what}  [{why}]"
+            self.log.append(f'T{turn} {done}')
             if self.show and why != 'automatic':
-                print(line, flush=True)
+                on = viewer.own_turn(self.turns, int(turn))
+                print(f'{on}, {done}' if on else done, flush=True)
             if (
                 self.rec
                 and why not in ('automatic', 'you')
@@ -1372,6 +1390,7 @@ def main():
                 a.plain, a.votes = plain, votes
                 t0 = time.time()
                 r = one_game(a, k, models, show, n, seed)
+                last = viewer.last_turn(os.path.join(H, 'games', r.get('folder', '')))
                 wins[n][r['winner']] = wins[n].get(r['winner'], 0) + 1
                 played[n].append(dict(seed=seed, winner=r['winner']))
                 if r['winner'] != 'void':
@@ -1383,7 +1402,7 @@ def main():
                     + (f' ({n})' if n else '')
                     + ': '
                     + (
-                        f"{r['winner']} won on turn {r['turns']} ({r['detail']})"
+                        f"{r['winner']} won{' on ' + last if last else ''} ({r['detail']})"
                         if r['winner'] not in ('void', 'draw')
                         else f"{r['winner']}: {r['detail']}"
                     )

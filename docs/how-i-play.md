@@ -2,6 +2,8 @@
 
 Written by the owner on 2026-12-26, from a set of questions and answers. It is the source for the advice in backlog item 23, reading the opponent. Nothing in the program reads this file yet.
 
+Turns here are a player's own: turn 4 is the fourth turn that player takes.
+
 Advice from here may only reach the pilot after a test on saved decisions, as principle 3 of `INTENT.md` says. Spec 018 is a warning: Gemma 3 4B did the opposite of the first advice it was given.
 
 ## Against aggro
