@@ -2,7 +2,7 @@
 id: "054-more-time-for-the-java-tests"
 title: "More time for the Java tests"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "016-java-tests"
   - "024-finished-games-in-java"
