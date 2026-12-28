@@ -121,6 +121,7 @@ Each of these goes into the spec for its step. The pilot is not ported, so this 
 | `viewer.py` | Keeps working | The web server is removed in L. `play.py` still needs `Recorder` and two small functions, so they stay, there or in another file. |
 | `practice-run.command`, `mirror-test.command` | Use `play.py` | The same |
 | `magic-table.command` | Starts `app.py` | Starts the app |
+| `magic-table-java.command` | Starts the app, and unpacks for it with the JDK's `jar` (spec 055). Step D2 is still open, for the app itself. | Removed in L |
 | `viewer.html` | Served by both. Step O adds the seat, and the page still works from `viewer.py`. | Served by the app |
 | `runtime.zip` | Rebuilt for step M | Still separate |
 | `tools/` | Unchanged | Stays in Python |

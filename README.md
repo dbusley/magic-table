@@ -64,6 +64,8 @@ On a Mac, double-click `magic-table.command`. Anywhere else:
 
 It opens a page in your browser with a menu. Pick a deck and a pilot for Ada and Ben, and press Start. Leave the Terminal window open while you play. The Mac file also starts LM Studio's server if it can.
 
+`magic-table-java.command` starts the Java app instead. It needs a JDK 21 and no Python. See below.
+
 If you downloaded a ZIP instead of cloning, macOS may block the file the first time. Right-click it and choose Open.
 
 To skip the menu:
@@ -137,7 +139,11 @@ You can pause, step back and replay. Finished games stay in `games/`, and `pytho
 
 Turns are counted for each player, as players do: "Ada's turn 3" is the third turn Ada takes. The files in `games/` keep Forge's number, which counts the turns of both players in one row.
 
-A Java version of that is being built. It has the same page, and you do not need it: `python3 app.py` and `python3 viewer.py` still work. It needs a JDK 21 with `JAVA_HOME` set to it, and a network the first time:
+A Java version of that is being built. It has the same page, and you do not need it: `python3 app.py` and `python3 viewer.py` still work. It needs a JDK 21, and a network the first time.
+
+On a Mac, double-click `magic-table-java.command`. It finds the JDK, unpacks the card data if needed and starts the app. Without a JDK 21 it asks before it installs one with Homebrew. It does not start LM Studio's server. It also runs on Linux, as `./magic-table-java.command`. It takes the options of the app, such as `--no-browser`, without spaces in them.
+
+Or start it yourself, with `JAVA_HOME` set to the JDK:
 
     ./gradlew -q :app:run
 
@@ -151,7 +157,7 @@ You can also name a deck from `decks/` for each seat, to play one game without t
 
     ./gradlew -q :app:run --args="--deck-a=red --deck-b=auras"
 
-The games are saved in `games/` like any other. The card data has to be unpacked first, which playing any game with Python does. If it is not, the app says how.
+The games are saved in `games/` like any other. With `./gradlew`, the card data has to be unpacked first, which `magic-table-java.command` or playing any game with Python does. If it is not, the app says how.
 
 **Playing in the browser.** Pick `Me` as the pilot of one seat and Forge's AI for the other, and press Start. You are at the bottom of the board. Every legal choice is a button in words, under the board. Pass and End turn stand at the right, each with what it will skip. If you would end your turn with a land left to play, the page asks first. Everything also works with Tab and Enter.
 
@@ -236,7 +242,7 @@ The prompt has changed since some results were saved. It now calls the two playe
 
 ## Decks
 
-Decks are text files in `decks/`, with one `count card name` per line and 60 cards in total. Names must match Forge's. The card data is a copy from December 2026, so newer cards are missing.
+Decks are text files in `decks/`, with one `count card name` per line and 60 cards in total. Names must match Forge's, and a deck with an unknown card is refused. The card data is a copy from December 2026, so newer cards are missing.
 
 Brawl and Commander decks are in `decks/brawl/` and `decks/commander/`. A line `Commander` comes before the commander, or before two partners, and a line `Deck` before the other cards:
 
