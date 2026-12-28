@@ -2,7 +2,7 @@
 id: "038-a-persons-seat"
 title: "Send a seat its view, and ask a person about optional costs and triggers"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "016-java-tests"
