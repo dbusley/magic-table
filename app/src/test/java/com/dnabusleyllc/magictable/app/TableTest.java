@@ -41,6 +41,8 @@ import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -418,6 +420,167 @@ class TableTest {
       }
     }
     assertNoRecord(folder);
+  }
+
+  /** A folder with a deck of each format beside the Constructed ones. */
+  private static Path withFormats(Path folder) throws IOException {
+    standIn(folder);
+    for (String deck : List.of("brawl/torbran", "brawl/krenko", "commander/danitha")) {
+      Files.createDirectories(folder.resolve("decks/" + deck).getParent());
+      Files.writeString(folder.resolve("decks/" + deck + ".txt"), "Commander\n1 A card\n");
+    }
+    return folder;
+  }
+
+  private static List<String> stdin(Path decks) throws IOException {
+    return Files.readAllLines(decks.resolve("stdin"));
+  }
+
+  /** Runs the app until its game is saved. */
+  private static void playInTheApp(Path folder, String... args) throws Exception {
+    Process app = ViewerAppTest.playing(folder, Map.of(), args);
+    try {
+      until(
+          "the summary",
+          () -> {
+            try {
+              return !games(folder).isEmpty()
+                  && Files.exists(game(folder).resolve("summary.json"))
+                  && Files.size(game(folder).resolve("summary.json")) > 2;
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      app.getOutputStream().close();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS), "still running");
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void constructedIsAsBefore() throws Exception {
+    Path folder = withFormats(temp.resolve("folder"));
+    playInTheApp(folder, "--deck-a=red", "--deck-b=auras");
+    List<String> lines = stdin(folder.resolve("decks"));
+    assertEquals(3, lines.size(), lines.toString());
+    assertEquals("Ada AI " + folder.resolve("decks/red.txt"), lines.get(0));
+    assertEquals("Ben AI " + folder.resolve("decks/auras.txt"), lines.get(1));
+    assertTrue(lines.get(2).matches("[0-9a-f]{16}"), "more than the key");
+    assertFalse(replayOf(game(folder)).has("format"));
+    assertEquals(
+        List.of("label", "game", "winner", "turns", "detail", "folder", "seats"),
+        List.copyOf(((ObjectNode) summary(game(folder))).propertyNames()));
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void refusedGameSaysWhy() throws Exception {
+    Path folder = withFormats(temp.resolve("folder"));
+    Files.writeString(folder.resolve("decks/brawl/.hidden.txt"), "");
+    assertEquals(List.of("krenko", "torbran"), Table.decks(folder, "brawl"));
+    assertEquals(List.of("danitha"), Table.decks(folder, "commander"));
+    assertEquals(Table.decks(folder), Table.decks(folder, ""));
+    assertEquals(List.of("auras", "control", "my_deck", "red"), Table.decks(folder, ""));
+    String unknown = "There is no format \"modern\". There are: brawl, commander.";
+    String decks =
+        "Pick a deck for both players, with --deck-a=NAME and --deck-b=NAME. There are: krenko,"
+            + " torbran.";
+    Table.Player ada = new Table.Player("Ada", "ai", "torbran");
+    for (String format : List.of("modern", "Brawl", "../decks")) {
+      var e =
+          assertThrows(
+              IllegalStateException.class, () -> new Table(folder, 1, format, ada, ada, LONG));
+      assertEquals(unknown.replace("modern", format), e.getMessage());
+    }
+    Table.Player red = new Table.Player("Ben", "ai", "red");
+    var e =
+        assertThrows(
+            IllegalStateException.class, () -> new Table(folder, 1, "brawl", ada, red, LONG));
+    assertEquals(decks, e.getMessage());
+    // The same in the app, which makes nothing. Side by side, because each is a Java of its own.
+    Map<String, List<String>> wrong =
+        Map.of(
+            unknown,
+            List.of("--format=modern", "--deck-a=red"),
+            decks,
+            List.of("--format=brawl", "--deck-a=torbran", "--deck-b=red"),
+            // A format alone does not open the menu.
+            decks + " ",
+            List.of("--format=brawl"));
+    ExecutorService pool = Executors.newFixedThreadPool(wrong.size());
+    try {
+      List<Future<?>> all = new ArrayList<>();
+      for (var each : wrong.entrySet()) {
+        List<String> args = new ArrayList<>(List.of("--folder=" + folder));
+        args.addAll(each.getValue());
+        all.add(
+            pool.submit(
+                () -> {
+                  ViewerAppTest.assertStops(
+                      ViewerAppTest.child(folder, Map.of(), args.toArray(String[]::new)),
+                      each.getKey().strip());
+                  return null;
+                }));
+      }
+      for (Future<?> each : all) {
+        done(each);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+    assertFalse(Files.exists(folder.resolve("games")));
+
+    String why = "torbran.txt does not fit Brawl: there is no card \"Jötun\"";
+    Path brawl = folder.resolve("decks/brawl");
+    Files.writeString(brawl.resolve("early"), "noise\nRefused: " + why + "\n");
+    ViewerAppTest.assertEndsWith(
+        ViewerAppTest.playing(
+            folder, Map.of(), "--format=brawl", "--deck-a=torbran", "--deck-b=torbran"),
+        "The table did not start: " + why);
+    assertNoRecord(folder);
+    // Only the last line counts.
+    Path other = standIn(temp.resolve("other"));
+    String said = "Refused: nothing\nat Somewhere\n";
+    tell(other, "early", said);
+    Table table = table(other, LONG);
+    assertEquals(
+        "The table did not start:\n" + said,
+        assertThrows(IOException.class, table::play).getMessage());
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void formatIsSaved() throws Exception {
+    Path folder = withFormats(temp.resolve("folder"));
+    String picture =
+        "{\"turn\":1,\"phase\":\"MAIN1\",\"active\":\"Ada\",\"players\":[{\"name\":\"Ada\",\"cz\":[{\"i\":1,\"n\":\"A"
+            + " card\"}],\"cmd\":[{\"n\":\"A"
+            + " card\",\"cast\":0,\"cost\":\"{R}\"}],\"cd\":%s}],\"stack\":[],\"nlog\":0,\"log\":[],\"cards\":{\"A"
+            + " card\":{}}}";
+    String first = picture.formatted("[]");
+    String second = picture.formatted("[{\"by\":\"Ben\",\"n\":\"A card\",\"d\":3}]");
+    Path decks = folder.resolve("decks/commander");
+    Files.writeString(decks.resolve("pictures"), first + "\n" + second + "\n");
+    playInTheApp(folder, "--format=commander", "--deck-a=danitha", "--deck-b=danitha");
+    List<String> lines = stdin(decks);
+    assertEquals("Ada AI " + decks.resolve("danitha.txt"), lines.get(0));
+    assertEquals("Ben AI " + decks.resolve("danitha.txt"), lines.get(1));
+    assertTrue(lines.get(2).matches("[0-9a-f]{16} commander"), "the format is after the key");
+    JsonNode replay = replayOf(game(folder));
+    assertEquals("commander", replay.get("format").asString());
+    assertEquals("commander", summary(game(folder)).get("format").asString());
+    assertEquals("danitha vs danitha", summary(game(folder)).get("label").asString());
+    assertEquals(2, replay.get("frames").size());
+    for (int i = 0; i < 2; i++) {
+      JsonNode saved = replay.get("frames").get(i).get("players").get(0);
+      JsonNode sent = Games.JSON.readTree(i == 0 ? first : second).get("players").get(0);
+      for (String key : List.of("cz", "cmd", "cd")) {
+        assertEquals(sent.get(key), saved.get(key), key);
+      }
+    }
+    assertTrue(replay.get("cards").has("A card"));
   }
 
   private Void stoppedDuringTheGame(ExecutorService pool) throws Exception {

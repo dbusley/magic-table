@@ -52,12 +52,14 @@ final class Table {
   private static final Pattern WON = Pattern.compile("(?U)Winner: (\\w+) on turn (\\d+)");
   private static final Pattern GAME_OVER =
       Pattern.compile("(?Ud)GAME OVER\\. Winner: (\\w+) on turn (\\d+)(.*)");
+  private static final List<String> FORMATS = List.of("brawl", "commander");
   private static final List<String> WATCHED =
       List.of("turn", "phase", "active", "players", "stack");
 
   private final Path folder;
   private final Path runtime;
   private final int number;
+  private final String format;
   private final Player ada;
   private final Player ben;
   private final Duration limit;
@@ -77,7 +79,12 @@ final class Table {
 
   /** The names of the decks in folder/decks, sorted. */
   static List<String> decks(Path folder) {
-    try (Stream<Path> all = Files.list(folder.resolve("decks"))) {
+    return decks(folder, "");
+  }
+
+  /** The names of the decks for this format, sorted. "" is Constructed. */
+  static List<String> decks(Path folder, String format) {
+    try (Stream<Path> all = Files.list(folder.resolve("decks").resolve(format))) {
       return all.filter(Files::isRegularFile)
           .map(f -> f.getFileName().toString())
           .filter(f -> f.endsWith(".txt") && !f.startsWith("."))
@@ -99,7 +106,15 @@ final class Table {
    * It makes no file and starts nothing.
    */
   Table(Path folder, int number, Player ada, Player ben, Duration limit) {
-    List<String> decks = decks(folder);
+    this(folder, number, "", ada, ben, limit);
+  }
+
+  Table(Path folder, int number, String format, Player ada, Player ben, Duration limit) {
+    if (!format.isEmpty() && !FORMATS.contains(format)) {
+      throw new IllegalStateException(
+          "There is no format \"" + format + "\". There are: " + String.join(", ", FORMATS) + ".");
+    }
+    List<String> decks = decks(folder, format);
     if (!decks.contains(ada.deck()) || !decks.contains(ben.deck())) {
       throw new IllegalStateException(
           "Pick a deck for both players, with --deck-a=NAME and --deck-b=NAME. There are: "
@@ -109,6 +124,7 @@ final class Table {
     this.folder = folder.toAbsolutePath();
     this.runtime = Engine.ready(this.folder);
     this.number = number;
+    this.format = format;
     this.ada = ada;
     this.ben = ben;
     this.limit = limit;
@@ -163,7 +179,8 @@ final class Table {
     byte[] secret = new byte[8];
     new SecureRandom().nextBytes(secret);
     String key = HexFormat.of().formatHex(secret);
-    process = Engine.start(runtime, out, port, line(ada) + line(ben) + key + "\n");
+    String third = format.isEmpty() ? key : key + " " + format;
+    process = Engine.start(runtime, out, port, line(ada) + line(ben) + third + "\n");
     String reason = "";
     String result;
     try {
@@ -199,7 +216,7 @@ final class Table {
   }
 
   private String line(Player player) {
-    Path deck = folder.resolve("decks").resolve(player.deck() + ".txt");
+    Path deck = folder.resolve("decks").resolve(format).resolve(player.deck() + ".txt");
     return player.name() + " AI " + deck + "\n";
   }
 
@@ -224,6 +241,11 @@ final class Table {
           break;
         }
         String said = read(out.resolve("err.txt"));
+        String why = said.strip();
+        why = why.substring(why.lastIndexOf('\n') + 1);
+        if (why.startsWith("Refused: ")) {
+          throw new IOException("The table did not start: " + why.substring("Refused: ".length()));
+        }
         int last = Math.min(1500, said.codePointCount(0, said.length()));
         throw new IOException(
             "The table did not start:\n"
@@ -239,6 +261,9 @@ final class Table {
     began = System.nanoTime();
     List<String> decks = List.of(title(ada.deck()), title(ben.deck()));
     meta.put("label", String.join(" vs ", decks));
+    if (!format.isEmpty()) {
+      meta.put("format", format);
+    }
     decks.forEach(meta.putArray("decks")::add);
     meta.putArray("pilots").add("Forge's AI").add("Forge's AI");
     meta.put("result", "");
@@ -342,6 +367,9 @@ final class Table {
             .put("detail", detail)
             .put("folder", id);
     summary.putObject("seats");
+    if (!format.isEmpty()) {
+      summary.put("format", format);
+    }
     try {
       try (OutputStream file =
           new GZIPOutputStream(Files.newOutputStream(out.resolve("replay.json.gz")))) {

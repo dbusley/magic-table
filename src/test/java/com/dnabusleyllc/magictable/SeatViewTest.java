@@ -70,7 +70,7 @@ class SeatViewTest {
         "none");
     b.ask(p -> p.chooseCardsToDiscardToMaximumHandSize(1), "#1");
     assertEquals(
-        """
+"""
 == Turn 3 (MINE) MAIN1 | me 20 life, lib 0 | them 20 life, hand 1 | pool 0
   THEIRS {} | Hill Giant 3/3 [theirs] id3
   MINE {Mountain=1} | Grizzly Bears 2/2 [mine] id2
@@ -576,7 +576,10 @@ class SeatViewTest {
         "q\" b\\ n\n r\r t\t c\u0001 d\u007f e\u0085 s\u2028\u2029 é 中 😀 h\ud800 l\udc00";
     var said = new SeatView.Said(hard, "", null, List.of(), 0);
     var question = new SeatView.Question("", "", 0, 0, List.of());
-    var side = new SeatView.Side("", 0, 0, 0, Map.of(), List.of(), List.of(), List.of());
+    var side =
+        new SeatView.Side(
+            "", 0, 0, 0, Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+            List.of());
     var view =
         new SeatView(
             7,
