@@ -36,6 +36,9 @@ def fetch(req, timeout):
 
 play.fetch = fetch
 play.time = types.SimpleNamespace(sleep=lambda s: None, time=time.time)
+if os.environ.get('TABLE_WAIT'):  # how long Seat waits for the table
+    connect, wait = play.socket.create_connection, float(os.environ['TABLE_WAIT'])
+    play.socket = types.SimpleNamespace(create_connection=lambda to, timeout: connect(to, wait))
 leave = os._exit
 
 def dump(code):
@@ -145,9 +148,10 @@ class Table:
 
 class Server:
     """A stand-in model server. replies: a text or an error status for each call, again from the
-    start when they run out. A call from number `hold` on is not answered until release()."""
+    start when they run out. A call from number `hold` on is not answered until release(), and
+    the first is answered after `slow` seconds."""
 
-    def __init__(self, test, replies=REPLIES, models=(MODEL,), ollama=False, hold=None):
+    def __init__(self, test, replies=REPLIES, models=(MODEL,), ollama=False, hold=None, slow=0):
         self.replies, self.models, self.ollama, self.hold = replies, models, ollama, hold
         self.paths, self.bodies, self.state = [], [], 'loaded'
         self.called, self.released = queue.Queue(), threading.Event()
@@ -176,6 +180,8 @@ class Server:
                 server.bodies.append(body)
                 n = len(server.bodies) - 1
                 server.called.put(n)
+                if n == 0:
+                    time.sleep(slow)
                 if server.hold is not None and n >= server.hold:
                     server.released.wait(60)
                 said = server.replies[n % len(server.replies)]
@@ -335,9 +341,9 @@ class Case(unittest.TestCase):
 
 
 class SeatTest(Case):
-    def in_a_thread(self, votes, coach):
+    def in_a_thread(self, votes, coach, slow):
         """What a Seat in this process does on the same printouts and replies."""
-        table, server, said = Table(self), Server(self), []
+        table, server, said = Table(self), Server(self, slow=slow), []
         model = play.Model(server.url, 'tiny', 16384, 3000)
         seat = play.Seat(table.port, KEY, 'Ada', model, False, coach, votes)
 
@@ -351,6 +357,7 @@ class SeatTest(Case):
         t.join(WAIT)
         self.assertFalse(t.is_alive())
         counts = dict(seat.n, model=model.name, seconds=round(seat.t))
+        self.assertGreaterEqual(counts['seconds'], round(slow))
         return table.got, server, said, list(counts.items()), seat.log
 
     def test_plays_like_a_seat_in_a_thread(self):
@@ -358,8 +365,9 @@ class SeatTest(Case):
         for votes in (1, 5):
             for coach in (True, False):
                 with self.subTest(votes=votes, coach=coach):
-                    sent, there, said, counts, log = self.in_a_thread(votes, coach)
-                    table, server = Table(self), Server(self)
+                    slow = 0.7 if (votes, coach) == (1, True) else 0  # rounds to 1 second
+                    sent, there, said, counts, log = self.in_a_thread(votes, coach, slow)
+                    table, server = Table(self), Server(self, slow=slow)
                     p = self.seat(table, server, dict(model='tiny', votes=votes, help=coach))
                     end = self.ended(p)  # with stdin still open
                     self.assertEqual(table.got, sent)
@@ -369,7 +377,12 @@ class SeatTest(Case):
                     self.assertEqual(
                         [list(x.items()) for x in says], [list(x.items()) for x in said]
                     )
-                    self.assertEqual(list(end['seat'].items()), counts)
+                    # how long the calls took differs between two runs, above all on a slow computer
+                    seconds = end['seat']['seconds']
+                    self.assertIsInstance(seconds, int)
+                    self.assertGreaterEqual(seconds, round(slow))
+                    same = dict(end['seat'], seconds=dict(counts)['seconds'])
+                    self.assertEqual(list(same.items()), counts)
                     self.assertEqual(end['log'], log)
                     self.assertEqual(end['problem'], '')
                     self.assertTrue(says and len(log) >= 4)
@@ -548,6 +561,16 @@ class SeatTest(Case):
             table = Table(self)
             table.port = 9
             self.assertRegex(problem(table, Server(self))['problem'], r'^lost the table \(')
+
+        with self.subTest('the table does not answer'):
+            answer = threading.Event()
+            self.addCleanup(answer.set)
+
+            def hang(table, command):
+                answer.wait(WAIT)
+
+            p = self.seat(Table(self, then=hang), Server(self), env=dict(TABLE_WAIT='3'))
+            self.assertEqual(self.ended(p)['problem'], 'lost the table (timed out)')
 
         with self.subTest('stuck'):
 
@@ -767,6 +790,12 @@ class Lines(Case):
         os.close(write)
         with os.fdopen(read, 'rb') as f:
             self.assertEqual(f.read(), b'{"say": {"q": "", "pick": "x"}}\n{"end": 1}\n')
+
+    def test_models_ends_its_output(self):
+        with open(os.devnull, 'wb') as f:
+            out = pilot._Out(f.fileno())
+            pilot._models([], out)
+            self.assertTrue(out.written.wait(WAIT))
 
     def test_a_line_is_written_whole_or_not_at_all(self):
         read, write = os.pipe()
