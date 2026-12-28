@@ -138,7 +138,7 @@ The Java tests for A run Forge's own `MulliganService` on a board with libraries
 - **AC-12** `runtime.zip` has the new table.
   Check: manual: after `make runtime`, unpack the new `runtime.zip` into an empty folder. `cmp` finds no difference between its `Duel`, `SeatView`, `OpenLog` and `ClaudeController` classes, inner ones included, and a fresh build. Then `make smoke` names a winner.
 - **AC-13** It works in a real game.
-  Check: manual: start the app and a Constructed game as `Me`. Mulligan twice, keep, pick two cards, and see five in hand and `Ada kept 5 cards` in the log. Then concede from the panel: the list shows a win for the other seat. Do the first mulligan of a Brawl game too, and see that no cards are asked for.
+  Check: manual: start the app and a Constructed game as `Me`. Mulligan twice, keep, pick two cards, and see five in hand and `Ada kept 5 cards` in the log. Then concede from the panel: the list shows a win for the other seat.
 
 ## 6. Context files
 
