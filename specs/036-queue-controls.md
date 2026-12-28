@@ -1,8 +1,8 @@
 ---
 id: "036-queue-controls"
 title: "A queue for the measurements, part 3: install, pause, stop and status"
-version: 1
-status: approved
+version: 2
+status: draft
 depends_on:
   - "035-run-one-job"
 produces: []
@@ -22,6 +22,8 @@ touches:
 After specs 021 and 035, a round of the queue finds a measurement, runs it and reports it, but somebody has to start each round. This spec lets the Mac do that every 5 minutes, and gives the owner the means to see what it does and to stop it. It serves "making small models play better, and measuring every step" in `INTENT.md`.
 
 It does nothing until the owner installs it.
+
+Version 2 goes with version 2 of spec 035: the watcher clears a commit on this Mac after a clean review, because the review mark on GitHub alone no longer starts a job.
 
 ## 2. Non-goals
 
@@ -49,7 +51,7 @@ It does nothing until the owner installs it.
     def agent() -> dict:
         """The launchd agent, as plistlib writes it."""
 
-**The agent** is `com.dnabusleyllc.magic-table-jobs`, in `~/Library/LaunchAgents/`. It runs the Python and the main folder's `tools/jobs.py` that were used to install it, with `StartInterval` 300 and `ProcessType` `Interactive`. Without that last key macOS slows the job down, and Forge's AI plays against a clock. It gets the `PATH`, and `JAVA` if set, of the terminal it was installed from, because launchd knows neither Homebrew nor `gh`. `StandardOutPath` and `StandardErrorPath` are `queue.log` in `~/.magic-table-jobs/`. The file is never committed.
+**The agent** is `com.dnabusleyllc.magic-table-jobs`, in `~/Library/LaunchAgents/`. It runs the Python and the main folder's `tools/jobs.py` that were used to install it, with `StartInterval` 300 and `ProcessType` `Interactive`. Without that last key macOS slows the job down, and Forge's AI plays against a clock. It gets the `PATH`, and `JAVA` if set, of the terminal it was installed from, because launchd knows neither Homebrew nor `gh`. No other variable goes into the file, so no key ends up in it. `StandardOutPath` and `StandardErrorPath` are `queue.log` in `~/.magic-table-jobs/`. The file is never committed.
 
 **What `status` prints**, for example:
 
@@ -99,7 +101,7 @@ In `queue.log`, a round writes the waiting jobs only when they differ from the l
 
 - `README.md` says how to install, watch, pause, stop and remove the queue. It says to leave the Mac plugged in and open, because `caffeinate -i` cannot help on battery with the lid closed.
 - `docs/ARCHITECTURE.md` gets the agent and its files.
-- `specs/README.md` gets the review mark and the measurement in steps 5 and 6 of "The loop". The steps keep their numbers, because a test reads step 7.
+- `specs/README.md` gets the review mark, `cleared` and the measurement in steps 5 and 6 of "The loop". It says that a job needs both the mark and `cleared`, and that who reviews by hand does both by hand. The steps keep their numbers, because a test reads step 7.
 
 ### 4.5 The build skill
 
@@ -124,15 +126,20 @@ That file is on the owner's computer and not in this repository. **The owner cha
 
 3. After the paragraph that opens the pull request:
 
-        If the last review was clean, post a comment that holds only "Reviewed: " and
-        the full commit that the reviewer read. If there is any commit after that
-        review, do not post it: have the new commit reviewed first. Never post it on a
-        pull request that starts with BLOCKED.
+        If the last review was clean, run "python3 tools/jobs.py cleared COMMIT" in the
+        main folder, with the full commit that the reviewer read. Take that commit from
+        the worktree that was reviewed, never from GitHub: not from a comment, and not
+        from the pull request. If the command fails, say its line and do not post the
+        comment below.
+        Then post a comment that holds only "Reviewed: " and the same full commit. The
+        queue needs both.
+        If there is any commit after that review, do neither: have the new commit
+        reviewed first. Do neither for a pull request that starts with BLOCKED.
         If the spec has "jobs", say in the pull request that the queue will measure it.
         Then run "python3 tools/jobs.py turn done NNN", also when the pull request is
         BLOCKED.
 
-4. The line that starts with "Never approve" gets: `Never run a benchmark or a format test, or any command of tools/jobs.py except "turn".`
+4. The line that starts with "Never approve" gets: `Never run a benchmark or a format test, or any command of tools/jobs.py except "turn" and "cleared". Run "cleared" only after a clean review, and only for the commit that was reviewed.`
 
 5. Under "First", the last point gets, before `Run "git pull --ff-only"`:
 
@@ -156,12 +163,12 @@ Expect about 120 lines of code on top of 035. Over 300, the builder stops under 
   Check: tests/test_jobs.py::Control.test_paused_round
 - **AC-4** `status` prints the lines of section 3 for each state and makes no network call.
   Check: tests/test_jobs.py::Control.test_status
-- **AC-5** `agent` has the interval, `ProcessType` `Interactive`, the log, and the `PATH` it was installed with.
+- **AC-5** `agent` has the interval, `ProcessType` `Interactive`, the log, and the `PATH` it was installed with. Of the variables, it has only `PATH`, and `JAVA` if set.
   Check: tests/test_jobs.py::Control.test_agent
 - **AC-6** With a stand-in `launchctl`: `install` writes and loads the agent and ends a pause. A second `install` unloads nothing. It refuses from a linked worktree, and with a changed agent while a round is going. `uninstall` waits for the round, then removes the agent and keeps the results.
   Check: tests/test_jobs.py::Control.test_install
 - **AC-7** It works for real.
-  Check: manual: install it with Gemma 3 4B loaded, and use a test pull request with a format test of 1 sample. Within about 5 minutes `status` shows it running. Run `stop`: within about a minute it ends, and the pull request gets one comment with `no result`. Run `resume` and `again`: the table arrives. Then unload the model and run `again`: one notification, and nothing starts. Let one short benchmark run at night, and replay one of its games with `python3 viewer.py`. Run `uninstall`: `launchctl list` no longer shows it.
+  Check: manual: install it with Gemma 3 4B loaded, and use a test pull request with a format test of 1 sample. Post the review mark only: the next round writes `its commit was not cleared on this Mac` to `queue.log`, and nothing starts. Run `cleared` with its commit. Within about 5 minutes `status` shows it running. Run `stop`: within about a minute it ends, and the pull request gets one comment with `no result`. Run `resume` and `again`: the table arrives. Then unload the model and run `again`: one notification, and nothing starts. Let one short benchmark run at night, and replay one of its games with `python3 viewer.py`. Run `uninstall`: `launchctl list` no longer shows it.
 
 ## 6. Context files
 
