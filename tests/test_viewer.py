@@ -1094,7 +1094,7 @@ async function serve(S,url,o){
     if(path=='/games')return json([]);
     if(path=='/options')return json(Object.assign({launch:true,running:S.running,note:'',error:'',
         decks:[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{}));
-    S.asked.push(url);
+    S.asked.push(url);if(url.includes('from=1000000')){S.limit=o&&o.signal&&o.signal.ms;if(S.hold)await S.hold}
     const q=new URLSearchParams(query),as=q.get('as'),from=+q.get('from');
     const hide=S.people&&S.live;
     const frames=S.frames.slice(from).map(f=>!hide?f:Object.assign({},f,{players:f.players.map(p=>
@@ -1121,7 +1121,7 @@ async function page(S,more){
     const later=(f,ms,every)=>{const id=++P.seq;P.timers.push({id,f,at:P.now+ms,every});return id};
     class Clock{static now(){return P.now}toLocaleTimeString(){return'1:00'}}
     await start(document,(u,o)=>serve(S,u,o),(f,ms)=>later(f,ms||0),(f,ms)=>later(f,ms,ms),Clock,
-        {timeout:()=>0},(t,f,c)=>{if(t=='keydown')P.keys.push(f);if(t=='mousemove')P.moves.push(f)},{hash:''},{replaceState(){}},
+        {timeout:ms=>({ms})},(t,f,c)=>{if(t=='keydown')P.keys.push(f);if(t=='mousemove')P.moves.push(f)},{hash:''},{replaceState(){}},
         class{observe(){}},()=>({matches:!!more}),1280,800);
     P.$=s=>root.querySelector(s);
     P.pass=async ms=>{const end=P.now+ms;await settle();
@@ -1246,6 +1246,10 @@ async keys(){
     const b=P.button('Pass');
     eq([await P.key('Enter',true,b),await P.key(' ',true,b),await P.key('Enter',false,b),await P.key('Tab',true,b)],
         [true,true,false,false],'a held key presses once');
+    // Space in the panel scrolls what is there, and does not pause the pictures
+    let plays=0;P.$('#play').click=()=>plays++;
+    const inside=P.$('#forge').querySelector('ul');assert(inside);
+    await P.key(' ',false,inside);await P.key(' ',false,P.$('#q'));eq(plays,0);await P.key(' ');eq(plays,1);
     // the focus is not moved to a new question, nor left on a button that is gone
     const outside=P.$('#prev');outside.focus();await comes(P,V('ok'),6);eq(P.document.activeElement,outside);
     P.button('Let it resolve').focus();await comes(P,V('land'),7);eq(P.document.activeElement,P.$('#ask'))},
@@ -1473,11 +1477,16 @@ async stopOverAReplay(){
     eq([S.posts,P.$('#sure').open,P.$('#st').textContent],[[],true,'Throw this game out? It counts for nobody.']);
     assert(S.asked.some(u=>u.startsWith('/game?id=live&')),S.asked);
     await P.pass(500);await P.press(P.$('#yes'));eq(S.posts.map(p=>p[0]),['/stop']);
+    // the question to the server has a time limit, and a second press while it is out does nothing
+    eq(S.limit,2000);await P.press(P.$('#back'));
+    let free;S.hold=new Promise(r=>free=r);S.asked=[];await P.press(P.$('#stop'));await P.press(P.$('#stop'));
+    Object.assign(S,{people:null});S.hold=null;free();await settle();await settle();
+    eq([S.posts.length,S.asked.filter(u=>u.includes('from=1000000')).length],[2,1]);Object.assign(S,{people:['Ada']});
     // nor without an answer from the server
-    S.down=true;await P.press(P.$('#stop'));eq([S.posts.length,P.$('#sure').open],[1,true]);
+    S.down=true;await P.press(P.$('#stop'));eq([S.posts.length,P.$('#sure').open],[2,true]);
     await P.press(P.$('#back'));S.down=false;await P.pass(2000);
     // a game of Forge's AIs is stopped at once, as before
-    Object.assign(S,{people:null});await P.press(P.$('#stop'));eq([S.posts.length,P.$('#sure').open],[2,false])},
+    Object.assign(S,{people:null});await P.press(P.$('#stop'));eq([S.posts.length,P.$('#sure').open],[3,false])},
 async refusedConcede(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
     S.refuse='You have no seat in a game that is on.';
@@ -1486,8 +1495,9 @@ async refusedConcede(){
     S.refuse='';await comes(P,V('ok'),6);eq(P.$('#told').textContent,'')},
 async scrolled(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
-    P.$('#ask').scrollTop=200;await P.pass(1000);eq(P.$('#ask').scrollTop,200);
-    await comes(P,V('ok'),6);eq(P.$('#ask').scrollTop,0)},
+    const parts=['#told','#q','#ch'].map(x=>P.$(x));
+    for(const x of parts)x.scrollTop=200;await P.pass(1000);eq(parts.map(x=>x.scrollTop),[200,200,200]);
+    await comes(P,V('ok'),6);eq(parts.map(x=>x.scrollTop),[0,0,0])},
 async other(){
     // served by viewer.py or app.py: no person in /options and no people in /game
     const S=server({people:null,person:false,frames:[picture()]});const P=await page(S);
@@ -1681,6 +1691,33 @@ class Seat(unittest.TestCase):
             got = two('activate', differs)
             self.assertEqual([ids for _, _, ids in got], [['#0'], ['#1']], word)
             self.assertIn(word, got[0][1])
+        # two cards alike but for one thing that the text or the number then tells
+        for differs in (
+            dict(power=1),
+            dict(toughness=1),
+            dict(under='Shock'),
+            dict(faceDown=True),
+            dict(loyalty=3),
+            dict(zone='Graveyard'),
+        ):
+            got = two('activate', differs)
+            self.assertEqual([ids for _, _, ids in got], [['#0'], ['#1']], differs)
+            self.assertNotEqual(got[0][:2], got[1][:2], differs)
+        # an attacker by the planeswalker it attacks, and by who blocks it
+        walkers = dict(them=dict(name='Ben', battlefield=[dict(id=i, name='Jace', planeswalker=True) for i in (8, 9)]))
+        got = two('card', combat=[dict(attacker=1, attacked=8), dict(attacker=2, attacked=9)], **walkers)
+        self.assertEqual([i for _, _, i in got], [['#0'], ['#1']])
+        walls = dict(them=dict(name='Ben', battlefield=[dict(id=8, name='Wall'), dict(id=9, name='Bear')]))
+        got = two('card', combat=[dict(attacker=1, blockers=[8]), dict(attacker=2, blockers=[9])], **walls)
+        self.assertEqual([h for _, h, _ in got], ['attacking, blocked by Wall', 'attacking, blocked by Bear'])
+        # the source of what is on the stack is not named by it
+        got = two('card', stack=[dict(card=1, name='Claw', by='Ada', text='Fight.')])
+        self.assertEqual([h for _, h, _ in got], ['Claw on the stack', ''])
+        # two equal Auras on different creatures
+        bears = [dict(claw, id=i) for i in (1, 2)]
+        auras = [dict(id=i + 5, name='Pacifism', zone='Battlefield', mine=True, attachedTo=i) for i in (1, 2)]
+        got = told(bears + auras, [dict(id='#%d' % i, kind='card', card=c) for i, c in enumerate(auras)])
+        self.assertEqual([i for _, _, i in got], [['#0'], ['#1']])
         attack = dict(combat=[dict(attacker=1, blockers=[])])
         for kind in ('activate', 'card'):
             got = two(kind, **attack)
@@ -1692,7 +1729,7 @@ class Seat(unittest.TestCase):
         got = told(cards, [dict(id='#%d' % i, kind='card', card=c) for i, c in enumerate(cards)])
         self.assertEqual([h for _, h, _ in got], ['with Pacifism', '', 'on Hired Claw'])
         targeted = dict(stack=[dict(card=9, name='Shock', by='Ben', text='Shock deals 2 damage to Hired Claw (2).')])
-        self.assertEqual([h for _, h, _ in two('card', **targeted)], ['', 'in Shock on the stack'])
+        self.assertEqual([h for _, h, _ in two('card', **targeted)], ['', 'named by Shock on the stack'])
         # two of one spell on the stack are told apart, though nothing but their place differs
         spell = dict(name='Shock', zone='Stack')
         stack = [dict(card=i, name='Shock', by='Ben', text='Shock deals 2 damage to Ada.') for i in (1, 2)]
@@ -1961,6 +1998,23 @@ class Seat(unittest.TestCase):
 
     def test_other_games_are_unchanged(self):
         self.played('other')
+
+    def test_nothing_lies_over_the_choices(self):
+        # what a page without a browser can hold of the layout: only the choices scroll, and the
+        # passes are beside them, not in them and not stuck over them
+        css = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
+        rules = re.findall(r'([^{}]+)\{([^{}]*)\}', css)
+
+        def style(name):
+            return ';'.join(body for head, body in rules if name in [h.strip() for h in head.split(',')])
+
+        for part in ('#ask', '#moves', '#pass', '#pass>div'):
+            self.assertNotRegex(style(part), 'overflow|sticky|absolute|fixed|max-height', part)
+        self.assertNotRegex(style('#ch'), 'sticky|absolute|fixed')
+        self.assertIn('overflow:auto', style('#ch'))
+        # at every width, so in its first rule
+        self.assertIn('max-height', next(body for head, body in rules if head.strip() == '#ch'))
+        self.assertIn('<div id="moves"><div id="ch"></div><div id="pass"></div></div>', HTML)
 
     def test_builds_no_html_from_text(self):
         self.assertEqual(len(re.findall(r'<script\b', HTML)), 1)
