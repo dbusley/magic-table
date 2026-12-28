@@ -2,7 +2,7 @@
 id: "042-a-pilot-of-its-own"
 title: "A model's pilot as a program of its own"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "011-lost-connection"

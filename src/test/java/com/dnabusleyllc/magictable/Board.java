@@ -69,8 +69,17 @@ final class Board {
 
   /** person: whether a person plays your seat. */
   Board(boolean person) {
-    seat = new ClaudeController.Seat("You", "key", person);
-    GameRules rules = new GameRules(GameType.Constructed);
+    this(GameType.Constructed, person);
+  }
+
+  Board(GameType format, boolean person) {
+    this(format, person, "You");
+  }
+
+  /** name: what your player is called. The log is told only under the names of a real game. */
+  Board(GameType format, boolean person, String name) {
+    seat = new ClaudeController.Seat(name, "key", person);
+    GameRules rules = Duel.rules(format);
     RegisteredPlayer p1 = new RegisteredPlayer(new Deck("you")),
         p2 = new RegisteredPlayer(new Deck("them"));
     p1.setPlayer(new ClaudeController.Lobby(seat));
@@ -89,6 +98,22 @@ final class Board {
     // After the card has arrived, because arriving makes it sick.
     c.setSickness(false);
     game.getAction().checkStaticAbilities();
+    return c;
+  }
+
+  /** A commander of this player, in the command zone. */
+  Card commander(Player owner, String name) {
+    Card c = put(owner, ZoneType.Command, name);
+    owner.addCommander(c);
+    return c;
+  }
+
+  /** An emblem, or another helper that Forge keeps in the command zone. */
+  Card effect(Player owner, String name) {
+    Card c =
+        SpellAbilityEffect.createEffect(
+            null, nowhere(owner, "Island"), owner, name, null, game.getNextTimestamp());
+    owner.getZone(ZoneType.Command).add(c);
     return c;
   }
 

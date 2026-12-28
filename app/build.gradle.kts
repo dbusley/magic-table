@@ -26,6 +26,11 @@ tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
 }
 
+// The one class of the table that the app compiles too. It needs nothing of Forge.
+tasks.compileJava {
+    source(rootProject.file("src/main/java/com/dnabusleyllc/magictable/OpenLog.java"))
+}
+
 tasks.named<JavaExec>("run") {
     workingDir = rootDir
     // The app says itself why it stopped. Gradle should not add its own error.

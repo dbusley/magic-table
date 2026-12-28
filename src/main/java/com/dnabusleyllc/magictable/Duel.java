@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.dnabusleyllc.magictable;
 
+import com.google.common.eventbus.Subscribe;
 import forge.*;
 import forge.ai.*;
 import forge.card.*;
 import forge.deck.*;
 import forge.game.*;
 import forge.game.card.*;
+import forge.game.event.GameEventPlayerPriority;
 import forge.game.player.*;
 import forge.util.*;
 import java.io.*;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
 
 public class Duel {
@@ -37,11 +42,25 @@ public class Duel {
     return k.equals("AI") ? UUID.randomUUID().toString() : k;
   }
 
+  /** The format on the third line of stdin: Constructed, Brawl or Commander. */
+  static GameType format(String line) {
+    people(line); // It refuses whatever else is on the line.
+    String[] words = line.trim().split(" ");
+    return words.length > 1 ? named(words[1]) : GameType.Constructed;
+  }
+
+  private static GameType named(String word) {
+    return word.equals("brawl")
+        ? GameType.Brawl
+        : word.equals("commander") ? GameType.Commander : GameType.Constructed;
+  }
+
   /** Whether seat 1 and seat 2 are played by people, from the third line on stdin. */
   static boolean[] people(String line) {
     String[] words = line.trim().split(" ");
     boolean[] r = new boolean[2];
-    for (int i = 1; i < words.length; i++) {
+    int first = words.length > 1 && named(words[1]) != GameType.Constructed ? 2 : 1;
+    for (int i = first; i < words.length; i++) {
       if (!words[i].equals("1") && !words[i].equals("2"))
         throw new IllegalArgumentException("a person's seat is 1 or 2, not '" + words[i] + "'");
       r[words[i].equals("1") ? 0 : 1] = true;
@@ -49,11 +68,79 @@ public class Duel {
     return r;
   }
 
+  /** A game that must not start. The message is for the person. */
+  static final class Refused extends Exception {
+    Refused(String message) {
+      super(message);
+    }
+  }
+
+  // A count, a name, and then maybe a set in brackets with a number, which are left out.
+  private static final Pattern CARD =
+      Pattern.compile("(\\d{1,4}) (.+?)(?: \\([A-Za-z0-9]+\\)(?: \\S+)?)?");
+
+  /**
+   * A deck of this format, checked. Refused, with the reason for the person, if it does not fit.
+   */
+  static Deck load(String f, GameType type) throws Exception {
+    String file = new File(f).getName(), no = file + " does not fit " + type.name() + ": ";
+    Deck d = new Deck(file.replace(".txt", ""));
+    DeckSection into = DeckSection.Main;
+    boolean about = false;
+    int at = 0;
+    for (String l : text(f, file)) {
+      l = l.trim();
+      at++;
+      if (l.equals("Commander") || l.equals("Deck")) {
+        into = l.equals("Deck") ? DeckSection.Main : DeckSection.Commander;
+        about = false;
+        continue;
+      }
+      boolean heading = l.equals("Sideboard") || l.equals("Companion");
+      about = l.equals("About") || about && !heading;
+      if (about || l.isEmpty()) continue;
+      Matcher card = CARD.matcher(l);
+      if (!card.matches()) throw new Refused(no + "line " + at + " is not understood: " + l);
+      String name = card.group(2);
+      // Forge would make an empty card of a name it does not know.
+      if (!StaticData.instance().getCommonCards().contains(name))
+        throw new Refused(no + "there is no card \"" + name + "\"");
+      d.getOrCreate(into).add(name, Integer.parseInt(card.group(1)));
+    }
+    String problem = type.getDeckFormat().getDeckConformanceProblem(d);
+    if (problem == null) return d;
+    // In one line, with the cards that Forge lists one below the other.
+    String[] lines = problem.strip().split("\n+");
+    String why = lines[0];
+    if (lines.length > 1)
+      why += " " + String.join(", ", Arrays.copyOfRange(lines, 1, lines.length));
+    if (why.startsWith("should have")) why += " besides the commander";
+    throw new Refused(no + why);
+  }
+
+  /** The lines of a deck of a format, without the byte order mark that some editors write. */
+  private static List<String> text(String f, String file) throws Refused {
+    try {
+      String all = Files.readString(Paths.get(f));
+      // Binary files and UTF-16 can pass for UTF-8, but not without these.
+      if (all.indexOf(0) >= 0) throw new Refused(file + " is not a text file in UTF-8.");
+      return all.replaceFirst("^\\uFEFF", "").lines().toList();
+    } catch (CharacterCodingException e) {
+      throw new Refused(file + " is not a text file in UTF-8.");
+    } catch (IOException e) {
+      // What Java says here has the path of a folder of this computer in it.
+      throw new Refused(file + " cannot be read.");
+    }
+  }
+
   static Deck load(String f) throws Exception {
     Deck d = new Deck(new File(f).getName().replace(".txt", ""));
     int n = 0;
     for (String l : Files.readAllLines(Paths.get(f))) {
       l = l.trim();
+      if (l.replace("\uFEFF", "").equals("Commander"))
+        throw new Refused(
+            new File(f).getName() + " has a commander. It needs the format brawl or commander.");
       if (l.isEmpty()) continue;
       int k = l.indexOf(' ');
       int c = Integer.parseInt(l.substring(0, k));
@@ -69,6 +156,29 @@ public class Duel {
   static long seed() {
     String s = System.getProperty("seed");
     return s == null ? System.nanoTime() : Long.parseLong(s);
+  }
+
+  /** The last word of a process that does not start a game. */
+  private static void refuse(Refused why) throws IOException {
+    // As bytes, so that a card's name arrives whatever the computer's own encoding is.
+    System.err.write(("Refused: " + why.getMessage() + "\n").getBytes(StandardCharsets.UTF_8));
+    System.err.flush();
+    System.exit(1);
+  }
+
+  /** The commanders of both players as they were at the last priority, with their costs. */
+  private static final Map<Player, List<SeatView.Commander>> COSTS =
+      Collections.synchronizedMap(new IdentityHashMap<>());
+
+  /** Keeps the costs, which only the game's own thread may work out. */
+  static void watch(Game g) {
+    g.subscribeToEvents(
+        new Object() {
+          @Subscribe
+          void priority(GameEventPlayerPriority event) {
+            for (Player p : g.getRegisteredPlayers()) COSTS.put(p, SeatView.commanders(p));
+          }
+        });
   }
 
   public static void main(String[] a) throws Exception {
@@ -101,14 +211,24 @@ public class Duel {
     Scanner in = new Scanner(System.in);
     String[] A = in.nextLine().split(" ", 3), B = in.nextLine().split(" ", 3);
     String third = in.nextLine(), dir = need("dir");
+    GameType type = format(third);
     boolean[] person = people(third);
     String admin = third.trim().split(" ")[0];
     ClaudeController.Seat s1 = new ClaudeController.Seat(A[0], key(A[1]), person[0]),
         s2 = new ClaudeController.Seat(B[0], key(B[1]), person[1]);
-    GameRules rules = new GameRules(GameType.Constructed);
+    GameRules rules = rules(type);
     rules.setGamesPerMatch(1);
-    RegisteredPlayer p1 = new RegisteredPlayer(load(A[2])), p2 = new RegisteredPlayer(load(B[2]));
     boolean ai1 = A[1].equals("AI"), ai2 = B[1].equals("AI");
+    boolean commanders = type != GameType.Constructed;
+    RegisteredPlayer p1 = null, p2 = null;
+    try {
+      if (commanders && (!ai1 && !person[0] || !ai2 && !person[1]))
+        throw new Refused("Only Forge's AI and people can play " + type.name() + " for now.");
+      p1 = player(A[2], type);
+      p2 = player(B[2], type);
+    } catch (Refused e) {
+      refuse(e);
+    }
     LobbyPlayerAi l1 = ai1 ? new LobbyPlayerAi(A[0], null) : new ClaudeController.Lobby(s1),
         l2 = ai2 ? new LobbyPlayerAi(B[0], null) : new ClaudeController.Lobby(s2);
     l1.setAiProfile("Hardest");
@@ -118,6 +238,7 @@ public class Duel {
     Match m = new Match(rules, List.of(p1, p2), "Duel");
     Game g = m.createGame();
     g.setNoGUIUser();
+    if (commanders) watch(g);
     if (ai1 || ai2) {
       g.AI_FLAT_MONTE_CARLO = true;
       g.AI_FLAT_MONTE_CARLO_MAX = true;
@@ -235,6 +356,18 @@ public class Duel {
     System.out.println(f);
     if (!Boolean.getBoolean("fuzz")) Thread.sleep(Long.getLong("linger", 1200) * 1000);
     System.exit(0);
+  }
+
+  private static RegisteredPlayer player(String file, GameType type) throws Exception {
+    if (type == GameType.Constructed) return new RegisteredPlayer(load(file));
+    // Two players. Forge sets the life and the commanders.
+    return RegisteredPlayer.forVariants(2, Set.of(type), load(file, type), null, false, null, null);
+  }
+
+  static GameRules rules(GameType type) {
+    GameRules rules = new GameRules(type);
+    if (type != GameType.Constructed) rules.addAppliedVariant(type);
+    return rules;
   }
 
   /** One view on each line, packed. A seat of Forge's AI gets no file. */
@@ -357,6 +490,7 @@ public class Duel {
                       + zone(p, forge.game.zone.ZoneType.Exile, null, info)
                       + ",\"bf\":"
                       + zone(p, forge.game.zone.ZoneType.Battlefield, cb, info)
+                      + commanders(g, p, info)
                       + "}");
         b.append("],\"stack\":[");
         boolean f = true;
@@ -393,6 +527,37 @@ public class Duel {
         }
       }
     return "{}";
+  }
+
+  /** A player's three more keys in the formats with a commander, and nothing in Constructed. */
+  private static String commanders(Game g, Player p, Map<String, String> info) {
+    if (!SeatView.commanderGame(g)) return "";
+    StringJoiner cz = new StringJoiner(",", ",\"cz\":[", "]");
+    for (forge.game.card.Card c : SeatView.command(p)) cz.add(js(c, null, info));
+    // This is not the game's thread, so the costs are those that were kept.
+    List<SeatView.Commander> kept = COSTS.getOrDefault(p, List.of());
+    StringJoiner cmd = new StringJoiner(",", ",\"cmd\":[", "]");
+    for (SeatView.Commander now :
+        SeatView.commanders(
+            p,
+            c ->
+                kept.stream()
+                    .filter(k -> k.name().equals(SeatView.commanderName(c)))
+                    .map(SeatView.Commander::cost)
+                    .findFirst()
+                    .orElse("")))
+      cmd.add(
+          "{\"n\":"
+              + q(now.name())
+              + ",\"cast\":"
+              + now.cast()
+              + ",\"cost\":"
+              + q(now.cost())
+              + "}");
+    StringJoiner cd = new StringJoiner(",", ",\"cd\":[", "]");
+    for (SeatView.Struck s : SeatView.commanderDamage(p))
+      cd.add("{\"by\":" + q(s.by()) + ",\"n\":" + q(s.name()) + ",\"d\":" + s.damage() + "}");
+    return cz.toString() + cmd + cd;
   }
 
   static String st(ClaudeController.Seat s) {

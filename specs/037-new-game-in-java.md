@@ -1,7 +1,7 @@
 ---
 id: "037-new-game-in-java"
 title: "New game, Stop and sets of games in the Java app"
-version: 1
+version: 3
 status: implemented
 depends_on:
   - "000-baseline"
@@ -42,7 +42,7 @@ The page is the same `viewer.html`. It gets the same answers as from `app.py`, a
 ## 2. Non-goals
 
 - Any change to `viewer.html`, `viewer.py`, `app.py`, `play.py` or `runtime.py`.
-- A model or a person in a seat, and looking for model servers. Any pilot but Forge's AI is refused.
+- A model or a person in a seat, and looking for model servers. Any pilot but Forge's AI is refused. Spec 044 later gave a person a seat: `me` is no longer refused.
 - Unpacking `runtime.zip`. That is step D2, which can be built before or after this.
 - Two sets at once, a queue, or going on with a set that was stopped.
 - A new page, new addresses, new command-line options, or new libraries.
@@ -57,7 +57,7 @@ There are no new options. Without decks, `./gradlew -q :app:run` now serves the 
 
     Watch it here: http://127.0.0.1:8777/
     Press Ctrl+C to stop.
-    Game 1: Ben, turn 13 (Ada life -1 | Ben life 13)
+    Game 1: Ben, Ben's turn 7 (Ada life -1 | Ben life 13)
 
 The first two lines come at the start. The address has no `#`. Then comes one line for each game, in the form of spec 031, when the game is over. A game that ends after Stop was pressed has no line, as in `app.py`.
 
@@ -67,7 +67,7 @@ These are added to those of spec 024. They work only when the app was started wi
 
 | Request | Answer |
 | --- | --- |
-| `GET /options` | `{"launch": true, "running", "note", "error", "decks", "models"}`, in this order |
+| `GET /options` | `{"launch": true, "running", "note", "error", "decks", "models", "person"}`, in this order. `person` is true, since spec 044. |
 | `POST /start` | `{"error": ""}`, or the reason why nothing was started |
 | `POST /stop` | `{"error": ""}`, always |
 
@@ -152,8 +152,10 @@ The values are checked in this order. The first that fails gives its message, an
 | Value | Message |
 | --- | --- |
 | `deck_a` and `deck_b` are texts in `Table.decks`. A body that is not an object fails here. | `Pick a deck for both players.` |
-| `ada` and `ben` are the text `ai` | `Only Forge's AI can play in the Java app so far. For a local model, start Magic Table with python3 app.py.` |
+| `ada` and `ben` are the text `ai`, or `me` for a person (spec 044) | `Only Forge's AI can play in the Java app so far. For a local model, start Magic Table with python3 app.py.` |
+| Not both are `me` (spec 044) | `Only one seat can be yours for now.` |
 | `games` is a whole number from 1 to 100. `1.0`, `"1"` and `true` are not. | `Choose between 1 and 100 games.` |
+| With `me`, `games` is 1 (spec 044) | `With a person in a seat, play one game at a time.` |
 | `votes` is the whole number 1, 3 or 5 | `Choose 1, 3 or 5 votes.` |
 | `Engine.ready` | its own message |
 | No set is running | `A game is already running. Stop it first.` |
@@ -206,7 +208,8 @@ These are the only differences for `/options`, `/start` and `/stop`. Those of sp
 
 | | `app.py` | This app |
 | --- | --- | --- |
-| A pilot other than `ai` | Accepts a model that is there. Otherwise: `That pilot is not available. If it is a local model, check that its server is running.` | The message above. That of `app.py` would send people looking for a server that does not help. |
+| `person` in `/options` | Not there | `true` |
+| A pilot other than `ai` and `me` | Accepts a model that is there. Otherwise: `That pilot is not available. If it is a local model, check that its server is running.` | The message above. That of `app.py` would send people looking for a server that does not help. |
 | `models` | The models that a server offers | `[]` |
 | The card data is not unpacked | Unpacks it, with a `note` | Start gives the message of `Engine.ready`, until step D2 |
 | The time limit of a game | 30 minutes for each vote, so 150 with the page's 5 votes | 30 minutes |
@@ -268,7 +271,7 @@ The tests use the stand-in for Forge of spec 031. `app.py` runs in them with `Mo
 
 **Start and sets**
 
-- **AC-7** Each wrong value of the table under "Start" gives its message, and the first wrong one decides. So do a local model, `me`, and card data that does not match. After each, nothing runs and no folder is made.
+- **AC-7** Each wrong value of the table under "Start" gives its message, and the first wrong one decides. So do a local model and card data that does not match. After each, nothing runs and no folder is made.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/LauncherTest.java::wrongValues
 - **AC-8** Twenty requests to start at the same moment start one set. The other 19 get `A game is already running. Stop it first.`
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/LauncherTest.java::oneSetAtATime

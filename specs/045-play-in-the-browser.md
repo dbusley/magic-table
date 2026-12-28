@@ -1,7 +1,7 @@
 ---
 id: "045-play-in-the-browser"
 title: "Play a seat in the browser: the page, and a new runtime.zip"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "000-baseline"
@@ -10,6 +10,7 @@ depends_on:
   - "039-a-players-own-turns"
   - "041-games-with-a-commander"
   - "044-a-persons-seat-in-the-app"
+  - "049-open-log-lines"
 produces: []
 touches:
   - "viewer.html"
@@ -179,7 +180,7 @@ All text comes from the table or the server and is set with `textContent`. The p
 
 ### `runtime.zip`
 
-The archive is older than the source since spec 030. It knows neither the `json` channel nor people's seats, so nobody who only cloned the repository could play. **It is rebuilt here once**, after spec 041 is merged, with everything of 030, 038, 041 and the names of alternative costs. 2c rebuilds it a second time. That is about 30 MB of history for each.
+The archive is older than the source since spec 030. It knows neither the `json` channel nor people's seats, so nobody who only cloned the repository could play. **It is rebuilt here once**, after spec 041 is merged, with everything of 030, 038, 041, the names of alternative costs and `OpenLog` of 049. 2c rebuilds it a second time. That is about 30 MB of history for each.
 
 - Until this spec is merged, whoever wants to try a seat runs `make java`.
 - After it, a clone can play as soon as the card data is unpacked. The app asks for that, and until step D2 it takes Python once.
@@ -242,7 +243,7 @@ The functions run in Node, as those of spec 007 do. The views in the tests come 
 - **AC-12** The saved prompts match, and no file in `tests/prompts/` is changed.
   Check: tests/test_prompts.py::Prompts.test_saved_prompts
 - **AC-13** The archive is that of the source.
-  Check: manual: after `make runtime`, unpack the new `runtime.zip` into an empty folder. `cmp` finds no difference between its `Duel`, `SeatView` and `ClaudeController` classes, inner ones included, and a fresh build. Then `make smoke` names a winner.
+  Check: manual: after `make runtime`, unpack the new `runtime.zip` into an empty folder. `cmp` finds no difference between its `Duel`, `SeatView`, `OpenLog` and `ClaudeController` classes, inner ones included, and a fresh build. Then `make smoke` names a winner.
 
 **By hand**
 

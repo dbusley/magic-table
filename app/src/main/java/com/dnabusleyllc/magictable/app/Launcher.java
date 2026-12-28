@@ -41,6 +41,7 @@ final class Launcher {
     ArrayNode decks = answer.putArray("decks");
     Table.decks(folder).forEach(d -> decks.addObject().put("id", d).put("name", Table.title(d)));
     answer.putArray("models");
+    answer.put("person", true);
     return answer;
   }
 
@@ -52,14 +53,21 @@ final class Launcher {
     if (!decks.contains(deckA) || !decks.contains(deckB)) {
       return "Pick a deck for both players.";
     }
-    if (!asked.path("ada").stringValue("").equals("ai")
-        || !asked.path("ben").stringValue("").equals("ai")) {
+    String ada = asked.path("ada").stringValue("");
+    String ben = asked.path("ben").stringValue("");
+    if (!(ada.equals("ai") || ada.equals("me")) || !(ben.equals("ai") || ben.equals("me"))) {
       return "Only Forge's AI can play in the Java app so far. For a local model, start Magic Table"
           + " with python3 app.py.";
+    }
+    if (ada.equals("me") && ben.equals("me")) {
+      return "Only one seat can be yours for now.";
     }
     int games = whole(asked.path("games"));
     if (games < 1 || games > 100) {
       return "Choose between 1 and 100 games.";
+    }
+    if (games != 1 && (ada.equals("me") || ben.equals("me"))) {
+      return "With a person in a seat, play one game at a time.";
     }
     int votes = whole(asked.path("votes"));
     if (votes != 1 && votes != 3 && votes != 5) {
@@ -78,7 +86,9 @@ final class Launcher {
       stopping = false;
       record = over = error = "";
       note = "Getting ready";
-      set = new Thread(() -> play(deckA, deckB, games), "games");
+      Table.Player first = new Table.Player("Ada", ada, deckA);
+      Table.Player second = new Table.Player("Ben", ben, deckB);
+      set = new Thread(() -> play(first, second, games), "games");
       set.setDaemon(true);
       set.start();
     }
@@ -86,7 +96,7 @@ final class Launcher {
   }
 
   /** -1 for anything but a whole number that fits an int. */
-  private static int whole(JsonNode value) {
+  static int whole(JsonNode value) {
     return value.isIntegralNumber() && value.canConvertToInt() ? value.intValue() : -1;
   }
 
@@ -124,17 +134,32 @@ final class Launcher {
   }
 
   /** What the page may see of the set's newest game, or null if `id` does not mean it. */
-  synchronized ObjectNode shown(String id, int from, int feed) {
+  ObjectNode shown(String id, int from, int feed) {
+    return shown(id, from, feed, "", 0);
+  }
+
+  /** The same, for the seat `as`. `decision` is the question that the page has already. */
+  synchronized ObjectNode shown(String id, int from, int feed, String as, int decision) {
     // null until the game has begun.
-    ObjectNode answer = playing == null ? null : playing.shown(id, from, feed);
+    ObjectNode answer = playing == null ? null : playing.shown(id, from, feed, as, decision);
     if (answer == null && before != null) {
-      answer = before.shown(id, from, feed);
+      answer = before.shown(id, from, feed, as, decision);
     }
     return answer == null ? null : answer.put("record", record).put("over", over);
   }
 
+  /** The answer to POST /answer, for the game that is on. */
+  synchronized String answer(String as, String game, int decision, String answer) {
+    return playing == null ? Table.NO_SEAT : playing.answer(as, game, decision, answer);
+  }
+
+  /** The answer to POST /concede, for the game that is on. */
+  synchronized String concede(String as, String game) {
+    return playing == null ? Table.NO_SEAT : playing.concede(as, game);
+  }
+
   /** The thread of a set. */
-  private void play(String deckA, String deckB, int games) {
+  private void play(Table.Player ada, Table.Player ben, int games) {
     Map<String, Integer> wins = new HashMap<>();
     String problem = "";
     try {
@@ -147,13 +172,9 @@ final class Launcher {
         }
         Table table;
         try {
-          table =
-              new Table(
-                  folder,
-                  number,
-                  new Table.Player("Ada", "ai", deckA),
-                  new Table.Player("Ben", "ai", deckB),
-                  LIMIT);
+          // A person can think as long as they like, also against a model.
+          boolean person = ada.pilot().equals("me") || ben.pilot().equals("me");
+          table = new Table(folder, number, ada, ben, person ? null : LIMIT);
         } catch (IllegalStateException e) {
           problem = e.getMessage();
           break;
@@ -191,6 +212,11 @@ final class Launcher {
   private void count(ObjectNode game, int number, Map<String, Integer> wins) {
     String winner = game.get("winner").asString();
     String detail = game.get("detail").asString();
+    // The log is read before `said` is decided, so that there is no line after a Stop meanwhile,
+    // and
+    // outside the lock, so that Stop does not wait for it.
+    Path files = folder.resolve("games").resolve(game.get("folder").asString());
+    String line = ViewerApp.told(game, Games.lastTurn(files));
     boolean said;
     synchronized (this) {
       // A game that Stop cut off does not count. One that had its result does.
@@ -205,7 +231,7 @@ final class Launcher {
       keep();
     }
     if (said) {
-      ViewerApp.say(game);
+      System.out.println(line);
     }
   }
 

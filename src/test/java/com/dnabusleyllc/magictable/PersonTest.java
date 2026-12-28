@@ -5,6 +5,7 @@ import static com.dnabusleyllc.magictable.SeatText.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import forge.card.GamePieceType;
+import forge.game.GameType;
 import forge.game.card.Card;
 import forge.game.spellability.SpellAbility;
 import forge.game.staticability.StaticAbility;
@@ -35,7 +36,7 @@ class PersonTest {
 
   @Test
   void othersAreAskedNothingNew() {
-    Board b = new Board();
+    Board b = new Board(GameType.Constructed, false, "Ada");
     kickerAndTwoTriggers(b);
     b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
     b.enters("Grizzly Bears");
@@ -54,8 +55,8 @@ class PersonTest {
     #0 cast Burst Lightning {{4}{R}}  id8
     #1 cast Burst Lightning {{R}}  id8
   > pass
-  | Add To Stack: You triggered Soul Warden
-  | Add To Stack: You triggered Impact Tremors
+  | Add To Stack: Ada triggered Soul Warden
+  | Add To Stack: Ada triggered Impact Tremors
 ? Pay optional cost [Kicker – {4}] for Burst Lightning (10)?  [choose 1]
     #0 yes
     #1 no
@@ -63,7 +64,7 @@ class PersonTest {
   HARMFUL
   BURN 2 1 20
 ? TARGET for Burst Lightning: CARDNAME deals 2 damage to any target. If CARDNAME was kicked, it deals 4 damage instead. (without paying its mana cost)  [choose 1]
-    #0 You
+    #0 Ada
     #1 Them
     #2 Soul Warden 1/1 [mine] id6
     #3 Grizzly Bears 2/2 [mine,sick] id9

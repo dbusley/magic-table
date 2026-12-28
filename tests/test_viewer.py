@@ -14,7 +14,7 @@ TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
 const [name, args] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice,
-    ownTurns, ending, logLine};
+    ownTurns, ending, logLine, commanders, heading};
 process.stdout.write(JSON.stringify(f[name](...args)));
 """
 
@@ -106,6 +106,23 @@ const lose=async()=>{answer='down';await poll();await poll()};
 """
 
 
+# what the title says as games come and go. `seen` is the title at each moment the page asks the server
+TITLES = """
+const eq=(got,want,say)=>{if(JSON.stringify(got)!==JSON.stringify(want))throw Error(say+': '+JSON.stringify(got))};
+const game=(id,live,label)=>({id,live,label,frames:[{}],feed:[],cards:{},over:''});
+const title=()=>$('#title').textContent,seen=[],push=asked.push.bind(asked);
+asked.push=x=>{seen.push(title());return push(x)};
+(async()=>{
+    answer=game('a',true,'red vs auras');await poll();eq(title(),'Magic table','a game that is on');
+    answer=game('a',false,'red vs auras');await poll();eq(title(),'red vs auras','the game is over');
+    // the next game of a set has the same decks: the title must not wait for its second answer
+    seen.length=0;answer=game('b',true,'red vs auras');await poll();eq(seen,['red vs auras','Magic table'],'the next game');
+    answer='down';await poll();await poll();eq(title(),'Magic table','the server is gone');
+    answer=game('c',false,'auras vs red');await poll();eq(title(),'auras vs red','a finished game');
+    process.stdout.write('ok')})().catch(e=>{console.error(e.message);process.exit(1)});
+"""
+
+
 def frame(at, log=(), turn=1, active='Ada', phase='MAIN1', bf=None, **more):
     players = [dict(name=n, bf=(bf or {}).get(n, [])) for n in ('Ada', 'Ben')]
     return dict(
@@ -120,9 +137,7 @@ def said(who, pick, why, at, q=''):
 def run(logs, feed=(), cards=(), **kw):
     """Actions for one frame a second, each holding the given log entries."""
     frames = [frame(i, l, **kw) for i, l in enumerate(logs)]
-    return Page.call(
-        'actions', frames, list(feed), {c: {} for c in cards}, max(len(frames) - 1, 0)
-    )
+    return Page.call('actions', frames, list(feed), {c: {} for c in cards}, max(len(frames) - 1, 0))
 
 
 def card(cost='', type='Instant', text=''):
@@ -713,6 +728,52 @@ class Page(unittest.TestCase):
         grey = 'var(--tint-n)'
         self.assertEqual(json.loads(r.stdout), [[green, grey], [green, red], [green, grey]])
 
+    def test_commanders(self):
+        def says(player):
+            return [(x['text'], x['name']) for x in self.call('commanders', player)]
+
+        danitha, ardenn = 'Danitha Capashen, Paragon', 'Ardenn, Intrepid Archaeologist'
+        there = {'i': 1, 'n': danitha}
+
+        def player(cz=(), cmd=(), cd=()):
+            return dict(name='Ada', cz=list(cz), cmd=list(cmd), cd=list(cd))
+
+        def of(name, cost='', cast=0):
+            return {'n': name, 'cast': cast, 'cost': cost}
+
+        self.assertEqual(
+            says(player([there], [of(danitha, '{4}{W}', 1)])),
+            [(f'Commander: {danitha}, {{4}}{{W}} to cast', danitha)],
+        )
+        self.assertEqual(
+            says(player(cmd=[of(danitha, cast=1)])), [(f'Commander: {danitha}', danitha)]
+        )
+        self.assertEqual(
+            says(player([there], [of(danitha, '{2}{W}'), of(ardenn)])),
+            [
+                (f'Commander: {danitha}, {{2}}{{W}} to cast', danitha),
+                (f'Commander: {ardenn}', ardenn),
+            ],
+        )
+        self.assertEqual(
+            says(player(cd=[{'by': 'Ben', 'n': danitha, 'd': 10}])),
+            [(f'10 commander damage from {danitha} (Ben)', danitha)],
+        )
+        self.assertEqual(
+            says(player([there, {'i': 9, 'n': 'Emblem — Ajani'}], [of(danitha)])),
+            [
+                (f'Commander: {danitha}', danitha),
+                ('Command zone: Emblem — Ajani', 'Emblem — Ajani'),
+            ],
+        )
+        # a replay from before this has none of the keys
+        self.assertEqual(says(dict(name='Ada', life=20, hand=[], bf=[])), [])
+        # and the page writes them as text, with the card to point at
+        side = page_part('function side(', 'let held=')
+        self.assertIn('for(const x of commanders(p)){', side)
+        self.assertIn("el('span','meta',x.text)", side)
+        self.assertIn('dataset.n=x.name', side)
+
     def test_counters(self):
         self.assertEqual(self.call('counters', ''), '')
         self.assertEqual(self.call('counters', 'LORE'), 'LORE')
@@ -774,6 +835,30 @@ class Page(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout, 'ok')
 
+    def test_title_hides_the_decks_until_the_end(self):
+        label = 'red vs control lantern'
+        for game, want in (
+            (dict(live=True, label=label), 'Magic table'),
+            (dict(live=True), 'Magic table'),
+            (dict(live=False, label=label), label),
+            (dict(live=False, label=''), 'Magic table'),
+            (dict(live=False), 'Magic table'),
+            # no answer says that the game is over, so no deck is named
+            (dict(label=label), 'Magic table'),
+        ):
+            self.assertEqual(self.call('heading', game), want, game)
+        block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
+        code = re.search(r'(?s)\n// what the page knows about.*?(?=\nasync function list\()', HTML)
+        state = re.search(r'\nlet fails=0,.*;\n', HTML)[0]
+        r = subprocess.run(
+            [NODE, '-e', block + SERVER_HEAD + state + code[0] + TITLES],
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            timeout=30,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, 'ok')
 
     def test_own_turns(self):
         owners = ('Ada', 'Ben', 'Ben', 'Ada')
@@ -1082,6 +1167,14 @@ class Source(unittest.TestCase):
         # below the title: the strip takes a whole line of the header
         self.assertIn('flex:0 0 100%', rule('#notice'))
         self.assertIn('flex-wrap:wrap', rule('header.told'))
+
+    def test_no_deck_name_at_the_table(self):
+        # /game still sends the decks and, while a game is on, a label that names them
+        self.assertNotRegex(HTML, r'\bG\.(decks|label)\b')
+        self.assertIn("el('span','who',p.name),", HTML)
+        # only the New game menu has decks, and nothing renames the browser's tab
+        self.assertNotRegex(HTML, r'(?<!\bO)\.decks\b')
+        self.assertNotIn('document.title', HTML)
 
     def test_contrast_on_every_tint(self):
         least = {

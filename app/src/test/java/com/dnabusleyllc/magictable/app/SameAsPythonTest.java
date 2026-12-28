@@ -179,9 +179,14 @@ class SameAsPythonTest {
     }
     if (ours.header("Content-Type").equals("application/json")) {
       // Parsed, and written again in the order of the fields.
+      JsonNode mine = PLAIN.readTree(ours.text());
+      if (request.startsWith("GET /options")) {
+        // Only this app says that a person can have a seat.
+        assertTrue(((ObjectNode) mine).remove("person").asBoolean(), about);
+      }
       assertEquals(
           PLAIN.writeValueAsString(PLAIN.readTree(theirs.text())),
-          PLAIN.writeValueAsString(PLAIN.readTree(ours.text())),
+          PLAIN.writeValueAsString(mine),
           about);
       assertTrue(ours.text().chars().allMatch(c -> c < 128), about);
     } else {
@@ -1115,7 +1120,7 @@ class SameAsPythonTest {
 
           // Where it differs: a pilot other than ai.
           for (String pilot : List.of("ada", "ben")) {
-            for (String value : new String[] {null, "\"me\"", "\"local:tiny\"", "1"}) {
+            for (String value : new String[] {null, "\"ME\"", "\"local:tiny\"", "1"}) {
               String request = WebTest.post("/start", set(pilot, value));
               assertEquals(THEIRS, body(python, request).replace("\": \"", "\":\""), request);
               assertEquals(OURS, body(app, request), request);
@@ -1188,8 +1193,11 @@ class SameAsPythonTest {
     }
   }
 
+  /** Only this app says that a person can have a seat. */
   private String options(int port) throws IOException {
-    return text(PLAIN.readTree(body(port, get("/options"))));
+    ObjectNode options = (ObjectNode) PLAIN.readTree(body(port, get("/options")));
+    options.remove("person");
+    return text(options);
   }
 
   @Test

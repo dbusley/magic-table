@@ -190,6 +190,16 @@ class Sources(unittest.TestCase):
             for p in (os.path.join(d, f) for f in fs if f.endswith('.java')):
                 self.assertIn(os.path.normpath(p), ours + [CONTROLLER], p)
 
+    def test_one_rule_for_the_log(self):
+        has = []
+        for top in (JAVA, os.path.join(ROOT, 'app', 'src', 'main')):
+            for d, _, fs in os.walk(top):
+                for p in (os.path.join(d, f) for f in fs if f.endswith('.java')):
+                    with open(p, encoding='utf-8') as f:
+                        if 'Add To Stack' in f.read():
+                            has.append(os.path.basename(p))
+        self.assertEqual(has, ['OpenLog.java'])
+
     def test_patch_holds_the_same_controller(self):
         with open(os.path.join(ROOT, 'src', 'forge-changes.patch'), encoding='utf-8') as f:
             p = f.read()
