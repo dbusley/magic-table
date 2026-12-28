@@ -111,17 +111,33 @@ Each battlefield scrolls by itself, so both players' life and hands stay in view
 
 You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.
 
-A Java version of that is being built. It shows finished games with the same page, and you do not need it: `python3 viewer.py` still works. It needs a JDK 21 with `JAVA_HOME` set to it, and a network the first time:
+Turns are counted for each player, as players do: "Ada's turn 3" is the third turn Ada takes. The files in `games/` keep Forge's number, which counts the turns of both players in one row.
+
+A Java version of that is being built. It has the same page, and you do not need it: `python3 app.py` and `python3 viewer.py` still work. It needs a JDK 21 with `JAVA_HOME` set to it, and a network the first time:
 
     ./gradlew -q :app:run
 
 Add `--args="--no-browser"` to keep it from opening the browser. Ctrl+C stops it.
 
-It can also play one game and show it live. Forge's AI has both seats, so no model is needed. Name a deck from `decks/` for each:
+The page opens with the New game menu. New game and Stop work, and one Start can play up to 100 games in a row. Finished games are in the list after Cancel. You can play a seat against Forge's AI, or watch it play both, so no model is needed. The votes and help settings change nothing, because they only affect local models. The menu also says that no local model was found and tells you to start a server. That does not help here: the Java app does not use models yet. For a local model, start Magic Table with `python3 app.py`.
+
+You can also name a deck from `decks/` for each seat, to play one game without the menu:
 
     ./gradlew -q :app:run --args="--deck-a=red --deck-b=auras"
 
-The game is saved in `games/` like any other. The card data has to be unpacked first, which playing any game does. If it is not, the app says how.
+The games are saved in `games/` like any other. The card data has to be unpacked first, which playing any game with Python does. If it is not, the app says how.
+
+**Playing in the browser.** Pick `Me` as the pilot of one seat and Forge's AI for the other, and press Start. You are at the bottom of the board. Every legal choice is a button in words, under the board. Pass and End turn stand at the right, each with what it will skip. If you would end your turn with a land left to play, the page asks first. Everything also works with Tab and Enter.
+
+Forge still decides some things for you, and "What Forge decides for you" lists them on the page. Above all, it picks the lands that pay, unless you tap them first with "Tap lands yourself". It also picks what you sacrifice, exile, tap, return or reveal to pay a cost. A spell cannot be taken back halfway.
+
+While you play, Concede gives up the game, which counts as a loss, and Stop throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your computer can ask for your seat.
+
+The same command plays Brawl and two-player Commander, with `--format=brawl` or `--format=commander`. The decks then come from `decks/brawl/` or `decks/commander/`:
+
+    ./gradlew -q :app:run --args="--format=brawl --deck-a=torbran --deck-b=torbran"
+
+Only Forge's AI plays these formats in the app, and only from the command line. The menu, `play.py`, `table.py` and `app.py` play 60-card games only. The page shows each commander, what it costs to cast now, and commander damage. The cost is in mana: convoke, delve and the like are not taken off.
 
 If the server stops answering, the page says that it is not live, dims the board and keeps trying to reconnect. When a set of games ends, the page shows the final score.
 
@@ -191,6 +207,19 @@ The prompt has changed since some results were saved. It now calls the two playe
 ## Decks
 
 Decks are text files in `decks/`, with one `count card name` per line and 60 cards in total. Names must match Forge's. The card data is a copy from December 2026, so newer cards are missing.
+
+Brawl and Commander decks are in `decks/brawl/` and `decks/commander/`. A line `Commander` comes before the commander, or before two partners, and a line `Deck` before the other cards:
+
+    Commander
+    1 Danitha Capashen, Paragon
+
+    Deck
+    1 Sol Ring (C21) 263
+    98 Plains
+
+A set in brackets and a number after it are ignored, and so is an `About` part, as Arena exports it. `Sideboard` and `Companion` are not read. There are 100 cards with the commander, in both formats. The 60-card Brawl of Arena is not supported.
+
+A game does not start with a deck that breaks these rules: a commander that can be one, partners, 100 cards, one of each card except basic lands and cards that allow more, the commander's colors, and cards that Forge knows. **Banned cards are not checked, and neither are the sets that are legal in Brawl.**
 
 ## Limitations
 

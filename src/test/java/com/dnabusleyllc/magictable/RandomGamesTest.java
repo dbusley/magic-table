@@ -4,20 +4,26 @@ package com.dnabusleyllc.magictable;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.*;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
 /**
- * Whole games in which both seats answer at random. SEATVIEW_GAMES says how many, 2 without it. How
- * often each kind of question and choice came up is in build/random-games.txt.
+ * Whole games in which both seats answer at random. SEATVIEW_GAMES says how many, 2 without it. In
+ * every second one a person has both seats. How often each kind of question and choice came up is
+ * in build/random-games.txt.
  */
 class RandomGamesTest {
   private static final List<String> QUESTIONS =
-      List.of("priority", "attack", "block", "choose", "name");
+      List.of("priority", "attack", "block", "choose", "order", "name");
   private static final List<String> CHOICES =
       List.of(
           "play",
@@ -31,6 +37,7 @@ class RandomGamesTest {
           "attack",
           "block",
           "card",
+          "trigger",
           "player",
           "text");
 
@@ -38,6 +45,7 @@ class RandomGamesTest {
   private final Set<Process> running = ConcurrentHashMap.newKeySet();
 
   @Test
+  @Execution(ExecutionMode.CONCURRENT)
   void viewsSayWhatTheTextSays() throws Exception {
     int games = Integer.parseInt(System.getenv().getOrDefault("SEATVIEW_GAMES", "2"));
     List<String> decks = new ArrayList<>();
@@ -65,10 +73,11 @@ class RandomGamesTest {
       }
       for (int i = 0; i < games; i++) {
         String a = decks.get(2 * i % decks.size()), b = decks.get((2 * i + 1) % decks.size());
+        boolean people = i % 2 == 1;
         all.add(
             pool.submit(
                 () -> {
-                  play(a, b);
+                  play(a, b, people);
                   return null;
                 }));
       }
@@ -87,6 +96,94 @@ class RandomGamesTest {
     assertEquals("", String.join("\n\n", failed));
   }
 
+  /** A game in each format, with people in both seats and the decks of this repository. */
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void gamesWithACommander() throws Exception {
+    Thread stop = new Thread(() -> running.forEach(Process::destroyForcibly));
+    Runtime.getRuntime().addShutdownHook(stop);
+    var pool = Executors.newFixedThreadPool(2);
+    try {
+      List<Future<?>> all = new ArrayList<>();
+      for (String mine : List.of("brawl torbran", "commander danitha"))
+        all.add(
+            pool.submit(
+                () -> {
+                  playWithACommander(mine.split(" ")[0], mine.split(" ")[1]);
+                  return null;
+                }));
+      for (Future<?> game : all) game.get();
+    } finally {
+      pool.shutdownNow();
+      running.forEach(Process::destroyForcibly);
+      Runtime.getRuntime().removeShutdownHook(stop);
+    }
+  }
+
+  private void playWithACommander(String format, String deck) throws Exception {
+    String file = "decks/" + format + "/" + deck + ".txt";
+    // The deal and the answers have the same seed on every run, so the game is not long by chance
+    // one day. It may still differ, above all on another computer, because Forge also depends on
+    // Java's object hashes. SEATVIEW_SEED plays with another seed.
+    long seed =
+        Long.parseLong(
+            System.getenv().getOrDefault("SEATVIEW_SEED", format.equals("brawl") ? "7" : "6"));
+    for (int again = 3; ; again--) {
+      Path dir = Files.createTempDirectory("seatview");
+      String where = format + ", seed " + seed + ", files kept in " + dir;
+      int port;
+      try (var any = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+        port = any.getLocalPort();
+      }
+      List<String> frames = new ArrayList<>();
+      String referee = "admin " + format + " 1 2";
+      run(dir, seed, "Ada a " + file, "Ben b " + file, referee, where, port, frames);
+      // Another program took the port between the two.
+      if (again > 0 && Files.readString(dir.resolve("err.log")).contains("Address already in use"))
+        continue;
+      Path result = dir.resolve("result.txt");
+      if (!Files.exists(result))
+        fail("no result: " + where + "\n" + Files.readString(dir.resolve("err.log")));
+      String told = Files.readString(result);
+      if (!told.contains("GAME OVER")) fail("the game failed: " + where + "\n" + told);
+      for (int seat = 1; seat <= 2; seat++) compare(dir, seat, where + "\n" + told);
+      // The first question of the game is whether to keep the hand.
+      Map<String, Object> you =
+          SeatText.map(SeatText.map(Json.read(views(dir, 1).get(0))).get("you"));
+      assertEquals(format.equals("brawl") ? 25 : 40, you.get("life"), where);
+      assertEquals(1, SeatText.list(you, "command").size(), where + "\n" + you);
+      assertEquals(1, SeatText.list(you, "commanders").size(), where + "\n" + you);
+      assertFalse(frames.isEmpty(), "no frame: " + where);
+      Set<Integer> costed = new HashSet<>();
+      for (String frame : frames) {
+        List<Object> players = SeatText.list(SeatText.map(Json.read(frame)), "players");
+        assertEquals(2, players.size(), where + "\n" + frame);
+        for (int i = 0; i < players.size(); i++) {
+          Map<String, Object> player = SeatText.map(players.get(i));
+          assertTrue(player.keySet().containsAll(List.of("cz", "cmd", "cd")), where + "\n" + frame);
+          for (Object commander : SeatText.list(player, "cmd"))
+            if (!"".equals(SeatText.map(commander).get("cost"))) costed.add(i);
+        }
+      }
+      assertEquals(Set.of(0, 1), costed, "a cost was never shown: " + where);
+      delete(dir);
+      return;
+    }
+  }
+
+  /** The table as the referee sees it now, or nothing if it does not answer. */
+  private static Optional<String> spectate(int port) {
+    try (var socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
+      socket.setSoTimeout(2000);
+      socket.getOutputStream().write("admin\nspectate\n\u0004\n".getBytes(StandardCharsets.UTF_8));
+      String answer = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+      // {} is a table that was changing while it was read.
+      return Optional.of(answer).filter(a -> a.startsWith("{\"turn\"") && a.endsWith("}}"));
+    } catch (IOException e) {
+      return Optional.empty();
+    }
+  }
+
   private void report(int games) throws IOException {
     StringBuilder b = new StringBuilder(games + " random games\n");
     for (String k : QUESTIONS)
@@ -101,12 +198,20 @@ class RandomGamesTest {
     Files.writeString(Path.of("build", "random-games.txt"), b.toString());
   }
 
-  private void play(String deckA, String deckB) throws Exception {
+  private void play(String deckA, String deckB, boolean people) throws Exception {
     Path dir = Files.createTempDirectory("seatview");
     // Given, so that a game that never ends can still say how it was dealt.
     long seed = ThreadLocalRandom.current().nextLong();
-    String where = deckA + " against " + deckB + ", seed " + seed + ", files kept in " + dir;
-    run(dir, seed, "Ada a " + deckA, "Ben b " + deckB, where);
+    String where =
+        deckA
+            + " against "
+            + deckB
+            + (people ? ", played by people" : "")
+            + ", seed "
+            + seed
+            + ", files kept in "
+            + dir;
+    run(dir, seed, "Ada a " + deckA, "Ben b " + deckB, people ? "admin 1 2" : "admin", where);
     Path result = dir.resolve("result.txt");
     if (!Files.exists(result))
       fail("no result: " + where + "\n" + Files.readString(dir.resolve("err.log")));
@@ -117,8 +222,23 @@ class RandomGamesTest {
   }
 
   /** Plays one game in a process of its own. */
-  private void run(Path dir, long seed, String seat1, String seat2, String where) throws Exception {
+  private void run(Path dir, long seed, String seat1, String seat2, String referee, String where)
+      throws Exception {
     // Port 0 is any free one.
+    run(dir, seed, seat1, seat2, referee, where, 0, new ArrayList<>());
+  }
+
+  /** With a port, the table is looked at while the game runs. */
+  private void run(
+      Path dir,
+      long seed,
+      String seat1,
+      String seat2,
+      String referee,
+      String where,
+      int port,
+      List<String> frames)
+      throws Exception {
     ProcessBuilder command =
         new ProcessBuilder(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
@@ -129,27 +249,55 @@ class RandomGamesTest {
                 "-Dfuzz=true",
                 "-Dstdout.encoding=UTF-8",
                 "-Dfile.encoding=UTF-8",
-                "-Dport=0",
+                "-Dport=" + port,
                 "-Dseed=" + seed,
                 "-Ddir=" + dir,
                 "-Dres=" + System.getProperty("res"),
                 "-Dempty=" + System.getProperty("empty"),
                 "-cp",
                 System.getProperty("java.class.path"),
-                Duel.class.getName())
+                Seeded.class.getName())
             .redirectOutput(dir.resolve("out.log").toFile())
             .redirectError(dir.resolve("err.log").toFile());
     Process p = command.start();
     running.add(p);
     try {
       try (var in = p.getOutputStream()) {
-        in.write((seat1 + "\n" + seat2 + "\nadmin\n").getBytes(StandardCharsets.UTF_8));
+        in.write((seat1 + "\n" + seat2 + "\n" + referee + "\n").getBytes(StandardCharsets.UTF_8));
       }
       // Before Gradle gives up on the tests, which would not say which game it was.
-      if (!p.waitFor(40, TimeUnit.SECONDS)) fail("the game did not end: " + where);
+      long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(40);
+      while (!p.waitFor(100, TimeUnit.MILLISECONDS)) {
+        // With what every thread was doing, to tell a long game from one that hangs.
+        if (System.nanoTime() > end) fail("the game did not end: " + where + "\n" + threads(p));
+        if (port != 0) spectate(port).ifPresent(frames::add);
+      }
     } finally {
       p.destroyForcibly();
       running.remove(p);
+    }
+  }
+
+  private static String threads(Process p) throws Exception {
+    Path out = Files.createTempFile("threads", ".txt");
+    Process jstack =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "jstack").toString(),
+                Long.toString(p.pid()))
+            .redirectErrorStream(true)
+            .redirectOutput(out.toFile())
+            .start();
+    if (!jstack.waitFor(5, TimeUnit.SECONDS)) jstack.destroyForcibly();
+    String all = Files.readString(out);
+    Files.delete(out);
+    return all;
+  }
+
+  /** The game, with random answers that the seed decides too. */
+  static final class Seeded {
+    public static void main(String[] a) throws Exception {
+      ClaudeController.RND.setSeed(Long.getLong("seed"));
+      Duel.main(a);
     }
   }
 
@@ -160,7 +308,8 @@ class RandomGamesTest {
     Path deck = Files.writeString(dir.resolve("lands.txt"), "7 Island\n");
     String where = "Forge's AI in seat " + ai + ", files kept in " + dir;
     String seat1 = (ai == 1 ? "Ada AI " : "Ada a ") + deck;
-    run(dir, 1, seat1, (ai == 2 ? "Ben AI " : "Ben b ") + deck, where);
+    // Both seats are named as people's, and Forge's AI stays Forge's AI.
+    run(dir, 1, seat1, (ai == 2 ? "Ben AI " : "Ben b ") + deck, "admin 1 2", where);
     assertTrue(Files.exists(dir.resolve("seat" + (3 - ai) + ".jsonl.gz")), "no views: " + where);
     assertFalse(Files.exists(dir.resolve("seat" + ai + ".jsonl.gz")), "views of an AI: " + where);
     delete(dir);
@@ -173,15 +322,18 @@ class RandomGamesTest {
     Files.delete(dir);
   }
 
-  private void compare(Path dir, int seat, String where) throws IOException {
-    List<String> views;
+  private static List<String> views(Path dir, int seat) throws IOException {
     try (var in =
         new BufferedReader(
             new InputStreamReader(
                 new GZIPInputStream(Files.newInputStream(dir.resolve("seat" + seat + ".jsonl.gz"))),
                 StandardCharsets.UTF_8))) {
-      views = in.lines().toList();
+      return in.lines().toList();
     }
+  }
+
+  private void compare(Path dir, int seat, String where) throws IOException {
+    List<String> views = views(dir, seat);
     assertFalse(views.isEmpty(), "no views: " + where);
     String transcript = Files.readString(dir.resolve("seat" + seat + ".txt"));
     int from = SeatText.check(transcript, views, where + "\nseat " + seat);

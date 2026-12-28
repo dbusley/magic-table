@@ -29,6 +29,7 @@ public final class ViewerApp {
     boolean browser = true;
     String deckA = null;
     String deckB = null;
+    String format = null;
     for (String arg : args) {
       if (arg.startsWith("--folder=")) {
         folder = Path.of(arg.substring("--folder=".length()));
@@ -38,35 +39,41 @@ public final class ViewerApp {
         deckA = arg.substring("--deck-a=".length());
       } else if (arg.startsWith("--deck-b=")) {
         deckB = arg.substring("--deck-b=".length());
+      } else if (arg.startsWith("--format=")) {
+        format = arg.substring("--format=".length());
       }
     }
     folder = folder.toAbsolutePath().normalize();
     Table table = null;
+    Launcher launcher = null;
     ConfigurableApplicationContext app = null;
     try {
-      if (deckA != null || deckB != null) {
+      // The menu plays Constructed only, so a format asks for decks too.
+      if (deckA != null || deckB != null || format != null) {
         table =
             new Table(
                 folder,
                 1,
+                Objects.toString(format, ""),
                 new Table.Player("Ada", "ai", Objects.toString(deckA, "")),
                 new Table.Player("Ben", "ai", Objects.toString(deckB, "")),
                 Duration.ofMinutes(30));
+        app = start(folder, table, 8777, 8796, args);
+      } else {
+        launcher = new Launcher(folder);
+        app = start(folder, launcher, 8777, 8796, args);
       }
-      app = start(folder, table, 8777, 8796, args);
     } catch (IllegalStateException e) {
       System.err.println(e.getMessage());
       System.exit(1);
     }
     int port = ((WebServerApplicationContext) app).getWebServer().getPort();
-    // With a game of its own the page follows that one. Without, it opens the newest.
     String url = "http://" + HERE + ":" + port + "/";
-    if (table == null) {
-      url += "#" + new Games(folder).list().get(0).get("id").asString();
-    }
     CountDownLatch over = new CountDownLatch(1);
     if (table != null) {
       endWithTheApp(table, over);
+    } else {
+      endWithTheApp(launcher);
     }
     System.out.println("Watch it here: " + url);
     System.out.println("Press Ctrl+C to stop.");
@@ -74,8 +81,22 @@ public final class ViewerApp {
       open(url);
     }
     if (table != null) {
-      play(table, over);
+      play(folder, table, over);
     }
+  }
+
+  /** On Ctrl+C, a closed window or SIGTERM: stop the set and wait for its files. */
+  private static void endWithTheApp(Launcher launcher) {
+    Runtime.getRuntime()
+        .addShutdownHook(
+            new Thread(
+                () -> {
+                  try {
+                    launcher.close();
+                  } catch (InterruptedException e) {
+                    // The game's process ends all the same, when its stdin closes.
+                  }
+                }));
   }
 
   /** On Ctrl+C, a closed window or SIGTERM: stop the game and wait for its files. */
@@ -96,21 +117,13 @@ public final class ViewerApp {
   }
 
   /** Plays the game and says how it ended. `over` is counted down when its files are written. */
-  private static void play(Table table, CountDownLatch over) {
+  private static void play(Path folder, Table table, CountDownLatch over) {
     String problem = null;
     try {
       ObjectNode game = table.play();
       if (game != null) {
-        System.out.println(
-            "Game "
-                + game.get("game").asInt()
-                + ": "
-                + game.get("winner").asString()
-                + ", turn "
-                + game.get("turns").asInt()
-                + " ("
-                + game.get("detail").asString()
-                + ")");
+        Path files = folder.resolve("games").resolve(game.get("folder").asString());
+        System.out.println(told(game, Games.lastTurn(files)));
       }
     } catch (IOException e) {
       problem = e.getMessage();
@@ -127,6 +140,22 @@ public final class ViewerApp {
     }
   }
 
+  /**
+   * The line for a game that is over. `game` is its summary, `on` is Games.lastTurn of its folder.
+   */
+  static String told(ObjectNode game, String on) {
+    String winner = game.get("winner").asString();
+    String turn = on.isEmpty() || winner.equals("void") ? "" : ", " + on;
+    return "Game "
+        + game.get("game").asInt()
+        + ": "
+        + winner
+        + turn
+        + " ("
+        + game.get("detail").asString()
+        + ")";
+  }
+
   static InetAddress here() {
     try {
       return InetAddress.getByName(HERE);
@@ -140,14 +169,25 @@ public final class ViewerApp {
    * if it cannot.
    */
   static ConfigurableApplicationContext start(Path folder, int first, int last, String... args) {
-    return start(folder, null, first, last, args);
+    return start(folder, new Launcher(folder), first, last, args);
+  }
+
+  /** Starts the server with the menu of `launcher`. */
+  static ConfigurableApplicationContext start(
+      Path folder, Launcher launcher, int first, int last, String... args) {
+    return start(folder, null, launcher, first, last, args);
   }
 
   /** The same, showing the game of `table` live. It does not play it. */
   static ConfigurableApplicationContext start(
       Path folder, Table table, int first, int last, String... args) {
+    return start(folder, table, null, first, last, args);
+  }
+
+  private static ConfigurableApplicationContext start(
+      Path folder, Table table, Launcher launcher, int first, int last, String[] args) {
     for (int port = first; port <= last; port++) {
-      ConfigurableApplicationContext app = tryPort(folder, table, port, args);
+      ConfigurableApplicationContext app = tryPort(folder, table, launcher, port, args);
       if (app != null) {
         return app;
       }
@@ -157,14 +197,14 @@ public final class ViewerApp {
 
   /** null if the port is taken. */
   private static ConfigurableApplicationContext tryPort(
-      Path folder, Table table, int port, String[] args) {
+      Path folder, Table table, Launcher launcher, int port, String[] args) {
     AtomicReference<String> problem = new AtomicReference<>();
     SpringApplication spring = new SpringApplication(ViewerApp.class);
     // Runs when Spring has read every setting, and before anything listens.
     spring.addInitializers(
         context -> {
           try {
-            Web web = check(context.getEnvironment(), folder, table);
+            Web web = check(context.getEnvironment(), folder, table, launcher);
             // Asked first, because Spring logs an error for a port it finds taken.
             new ServerSocket(port, 1, here()).close();
             ((GenericApplicationContext) context)
@@ -206,7 +246,7 @@ public final class ViewerApp {
     }
   }
 
-  private static Web check(Environment settings, Path folder, Table table) {
+  private static Web check(Environment settings, Path folder, Table table, Launcher launcher) {
     String address = settings.getProperty("server.address");
     if (address != null && !address.equals(HERE)) {
       throw new IllegalStateException(
@@ -214,11 +254,7 @@ public final class ViewerApp {
               + address
               + "\".");
     }
-    Web web = new Web(folder, table);
-    if (table == null && new Games(folder).list().isEmpty()) {
-      throw new IllegalStateException("No recorded games yet. Play one with play.py first.");
-    }
-    return web;
+    return new Web(folder, table, launcher);
   }
 
   private static void open(String url) {

@@ -190,6 +190,16 @@ class Sources(unittest.TestCase):
             for p in (os.path.join(d, f) for f in fs if f.endswith('.java')):
                 self.assertIn(os.path.normpath(p), ours + [CONTROLLER], p)
 
+    def test_one_rule_for_the_log(self):
+        has = []
+        for top in (JAVA, os.path.join(ROOT, 'app', 'src', 'main')):
+            for d, _, fs in os.walk(top):
+                for p in (os.path.join(d, f) for f in fs if f.endswith('.java')):
+                    with open(p, encoding='utf-8') as f:
+                        if 'Add To Stack' in f.read():
+                            has.append(os.path.basename(p))
+        self.assertEqual(has, ['OpenLog.java'])
+
     def test_patch_holds_the_same_controller(self):
         with open(os.path.join(ROOT, 'src', 'forge-changes.patch'), encoding='utf-8') as f:
             p = f.read()
@@ -267,6 +277,49 @@ class Menu(unittest.TestCase):
             l.work(got[0])
         self.assertEqual(played, [1, 2])
         self.assertEqual(l.show.record, 'Ada 1, Ben 0')
+
+    def test_result_line(self):
+        import app
+
+        log = 'Turn: Turn 1 (Ada)\nTurn: Turn 2 (Ben)\nTurn: Turn 3 (Ben)\n'
+        games = [
+            ('Ben', 'won', log, 'x'),
+            ('Ben', 'lost', None, 'x'),
+            ('draw', 'drawn', log, 'x'),
+            ('draw', 'gone', None, 'x'),
+            ('void', 'void', log, 'stopped'),
+        ]
+        todo = list(games)
+
+        def one_game(a, k, models, show, label=''):
+            winner, folder, _, detail = todo.pop(0)
+            return dict(winner=winner, turns=3, detail=detail, folder=folder)
+
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as root:
+            for _, folder, text, _ in games:
+                os.makedirs(os.path.join(root, 'games', folder))
+                if text:
+                    with open(os.path.join(root, 'games', folder, 'gamelog.txt'), 'w') as f:
+                        f.write(text)
+            _, got = self.ask(ada='ai', games=5)
+            with (
+                mock.patch.object(app.play, 'H', root),
+                mock.patch.object(app.play, 'one_game', one_game),
+                mock.patch.object(app.runtime, 'ready'),
+                contextlib.redirect_stdout(out),
+            ):
+                app.Launcher(viewer.Show()).work(got[0])
+        self.assertEqual(
+            out.getvalue().splitlines(),
+            [
+                "Game 1: Ben, Ben's turn 2 (x)",
+                'Game 2: Ben (x)',
+                "Game 3: draw, Ben's turn 2 (x)",
+                'Game 4: draw (x)',
+                'Game 5: void (stopped)',
+            ],
+        )
 
     def test_end_of_set(self):
         import app

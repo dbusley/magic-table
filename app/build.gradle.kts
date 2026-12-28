@@ -1,4 +1,4 @@
-// The Spring Boot app of ADR 0005. It shows games, and can play one between two of Forge's AIs.
+// The Spring Boot app of ADR 0005. It shows games, and plays sets of games between Forge's AIs.
 // Forge is never on its classpath: a game runs in a process of its own.
 
 import java.time.Duration
@@ -26,6 +26,11 @@ tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
 }
 
+// The one class of the table that the app compiles too. It needs nothing of Forge.
+tasks.compileJava {
+    source(rootProject.file("src/main/java/com/dnabusleyllc/magictable/OpenLog.java"))
+}
+
 tasks.named<JavaExec>("run") {
     workingDir = rootDir
     // The app says itself why it stopped. Gradle should not add its own error.
@@ -34,12 +39,17 @@ tasks.named<JavaExec>("run") {
 
 tasks.test {
     useJUnitPlatform()
+    // For the classes that ask for it. The others run one test at a time.
+    systemProperty("junit.jupiter.execution.parallel.enabled", "true")
     maxHeapSize = "512m"
     // Many tests wait for another program. A JVM for each class keeps the gate short.
     maxParallelForks = 8
+    // Gradle deals the classes to the JVMs in turn, helpers too. Without this, two slow ones can share.
+    include("**/*Test.class")
     timeout = Duration.ofSeconds(60)
-    // The tests serve these and compare with viewer.py and play.py.
+    // The tests serve these and compare with app.py, viewer.py and play.py.
     listOf(
+            "app.py",
             "viewer.py",
             "viewer.html",
             "ada.svg",

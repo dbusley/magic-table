@@ -1,7 +1,7 @@
 ---
 id: "031-start-a-game-in-java"
 title: "Start a game from the Java app and watch it live"
-version: 1
+version: 3
 status: implemented
 depends_on:
   - "000-baseline"
@@ -76,13 +76,13 @@ These options are added to those of spec 024:
 | `--deck-a=NAME` | Ada's deck: a file in `decks/`, without `.txt` |
 | `--deck-b=NAME` | Ben's deck |
 
-With neither, the app does exactly what it does today. With both, it prints:
+With neither, the app does exactly what it does today, until spec 037, which opens the menu then. With both, it prints:
 
     Watch it here: http://127.0.0.1:8777/
     Press Ctrl+C to stop.
-    Game 1: Ada, turn 9 (Ada life 20 | Ben life -2)
+    Game 1: Ada, Ada's turn 5 (Ada life 20 | Ben life -2)
 
-The last line comes when the game is over. It has the winner, or `draw` or `void`, then the turn and the detail from `summary.json`. The app stays open, so the game can be replayed.
+The last line comes when the game is over. It has the winner, or `draw` or `void`, then the last turn as that player counts it (spec 040) and the detail from `summary.json`. The app stays open, so the game can be replayed.
 
 ### The game's process
 
@@ -286,7 +286,7 @@ Expect about 330 lines of code without blank lines, comments and imports, in fiv
 
 - **AC-12** During a game, `POST /start` and `POST /stop` get 403, also with every header the page sends, and the game goes on. `/game?id=live` gets 403 with `Sec-Fetch-Site: cross-site` and with another `Host`. `/options` is `{"launch": false}`.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/WebTest.java::liveGameIsGuarded
-- **AC-13** `app/build.gradle.kts` names the same libraries as before, and the seven files are inputs of its tests.
+- **AC-13** `app/build.gradle.kts` names the same libraries as before, and the eight files are inputs of its tests. `app.py` is the eighth, from spec 037 on.
   Check: tests/test_gradle.py::App.test_libraries_and_inputs
 
 **By hand**

@@ -1,7 +1,8 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Magic table</title><link rel="icon" href="data:,">
 <style>
 :root{--bg:#15201d;--felt:#1b2a26;--line:#2f433d;--ink:#e9ece4;--dim:#9db0a8;--gold:#e2b45c;--red:#e2674f;--card:#f3eee1;--cink:#22201b;--tint-w:#423c26;--tint-u:#16344f;--tint-b:#30203f;--tint-r:#4a211b;--tint-g:#1b3d25;--tint-n:#2b2f31;--edge:#8ea39a;--hit:#ff8a73;--up:#8fd19a;--block:#6fa8dc}
-*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 340px;height:100vh}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) 340px;height:100vh}
+main{grid-column:1;grid-row:2}aside{grid-column:2;grid-row:2/4}#ask{grid-column:1;grid-row:3}footer{grid-row:4}
 button,select{font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}button:hover,select:hover{border-color:var(--dim)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button[aria-pressed=true]{background:var(--gold);color:#241a06;border-color:var(--gold)}
 header{grid-column:1/-1;display:flex;gap:14px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line)}header b{font-size:15px}#turn{color:var(--dim)}#rec{margin-left:auto;color:var(--dim)}
 header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;padding:5px 10px;border:1px solid var(--gold);border-radius:6px;background:var(--felt);overflow-wrap:anywhere}#table.lost{opacity:.5}
@@ -23,14 +24,19 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}aside section{display:flex;flex-direction:column;flex:1;min-height:0;border-bottom:1px solid var(--line)}h2,summary{font-size:13px;margin:0;padding:9px 14px 5px;color:var(--dim);font-weight:600}summary{cursor:pointer}summary:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}.sc{overflow:auto;padding:0 14px 10px;flex:1;overflow-anchor:none}#log{max-height:40vh}
 .act{display:block;width:100%;padding:3px 2px;border:0;background:none;text-align:left;font-size:13px}.act:focus-visible{outline-offset:-2px}.why,.tag{font-style:normal;font-size:11px;margin-left:6px}.why{color:var(--gold);border-bottom:1px dotted}.tag{border:1px solid var(--red);border-radius:4px;padding:0 5px;white-space:nowrap}.l{font-size:12.5px;padding:2px 0;color:var(--dim)}.l.T{color:var(--ink);font-weight:650;padding-top:8px}
 footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px;border-top:1px solid var(--line)}#pos{flex:1;accent-color:var(--gold);min-width:80px}#at{color:var(--dim);font-variant-numeric:tabular-nums;min-width:92px;text-align:right}
+#foes{display:flex}#foes>.side{flex:1;min-width:0}
+#ask{border-top:1px solid var(--gold);background:var(--felt);padding:6px 16px}#ask.off{opacity:.6}#told{max-height:3.6em;overflow:auto;color:#ffab98;white-space:pre-line;overflow-wrap:anywhere}#q{max-height:4.4em;overflow:auto;margin:0 0 6px;font-weight:650;font-size:15px;overflow-wrap:anywhere}
+#moves{display:flex;flex-direction:column;gap:8px}#ch{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start;min-width:0;max-height:max(156px,calc(45vh - 190px));overflow:auto;padding:4px 16px 4px 4px;margin:-4px}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch [aria-pressed=true]::before{content:"\2713  "}#taps{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}
+#pass{display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--edge);padding-top:6px}#pass:empty{display:none}#pass>div{flex:0 1 220px;min-width:0}#pass button{width:100%;font-weight:650}#pass p{margin:3px 0 0;font-size:11.5px;line-height:1.25;color:var(--dim)}#forge{font-size:12.5px;color:var(--dim)}#forge summary{padding:5px 0 0}#forge ul{margin:3px 0;padding-left:18px;max-height:12vh;overflow:auto}
+@media(min-width:1150px){#moves{flex-direction:row;align-items:flex-start;gap:12px}#ch{flex:1;max-height:max(160px,calc(40vh - 90px))}#pass{border-top:0;padding-top:0;border-left:1px solid var(--edge);padding-left:12px}#pass>div{flex:0 0 132px}}
 #tip{position:fixed;z-index:9;max-width:310px;background:var(--card);color:var(--cink);border-radius:8px;padding:10px 12px;font-size:13px;box-shadow:0 8px 28px #0009;pointer-events:none;display:none;white-space:pre-line}#tip b{display:block}#tip i{font-style:normal;color:#6b6557;display:block;margin-bottom:5px}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:22px 24px;width:min(620px,94vw)}dialog::backdrop{background:#0009}h1{font-size:19px;margin:0 0 14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}fieldset{border:1px solid var(--line);border-radius:10px;padding:4px 14px 14px;margin:0;min-width:0}legend{display:flex;align-items:center;gap:9px;font-weight:650;font-size:16px;padding:0 6px}legend img{width:46px;height:46px;border-radius:50%}dialog label{display:block;color:var(--dim);font-size:13px;margin-top:9px}dialog select,dialog input[type=number]{display:block;width:100%;margin-top:4px;font-size:14px}input[type=number]{font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}.opts{display:grid;grid-template-columns:90px 130px 1fr;gap:14px;align-items:end;margin-top:6px}.ck{display:flex!important;gap:8px;align-items:center;color:var(--ink)!important;padding-bottom:7px}.ck input{accent-color:var(--gold)}.hint,#nomodel{color:var(--dim);font-size:13px;margin:12px 0 0}#bad{color:#ffab98;margin:10px 0 0;white-space:pre-line}#bad:empty{display:none}.end{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}#go,#new{background:var(--gold);color:#241a06;border-color:var(--gold);font-weight:650}
 [hidden]{display:none!important}@media(max-width:560px){.two,.opts{grid-template-columns:1fr}#whose{flex-basis:100%;margin:0;text-align:center}#phases button{flex:1 1 0;max-width:58px}}
-@media(max-width:860px){html,body{height:auto}body{grid-template:auto auto auto auto/minmax(0,1fr)}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
+@media(max-width:860px){html,body{height:auto}body{grid-template:auto auto auto auto auto/minmax(0,1fr)}main,aside,#ask,footer{grid-column:1}#ask{grid-row:3}aside{grid-row:4}footer{grid-row:5}.seated #table{height:max(300px,calc(100vh - 470px))}.seated footer{position:static}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-<header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><p id="notice" role="status" hidden></p></header>
-<main id="table"><div class="side them"></div>
+<header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><button id="concede" hidden>Concede</button><select id="pick" aria-label="Choose a game"></select><p id="notice" role="status" hidden></p></header>
+<main id="table"><div id="foes"><div class="side them"></div></div>
 <div id="phases"><b id="whose"></b><button data-p="Draw" aria-label="Draw" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v8M8.5 12.5 12 16l3.5-3.5"/></svg><span>Draw</span></button>
 <button data-p="Main 1" aria-label="Main 1" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 12 12 21 3 12Z"/><path d="M12 9v6"/></svg><span>Main 1</span></button>
 <button data-p="Attack" aria-label="Attack" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M11 5h8v8M5 13l6 6"/></svg><span>Attack</span></button>
@@ -41,6 +47,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 </div>
 <div id="mid"></div><div class="side me"></div></main>
 <aside><section><h2>What happened</h2><div class="sc" id="acts" tabindex="0"></div></section><details><summary>Full game log</summary><div class="sc" id="log" tabindex="0"></div></details></aside>
+<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="told" role="alert"></div><p id="q" role="status"></p><div id="moves"><div id="ch"></div><div id="pass"></div></div><details id="forge"><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details></section>
 <footer><button id="prev" aria-label="Back one step">Back</button><button id="play">Pause</button><button id="next" aria-label="Forward one step">Next</button><input id="pos" type="range" min="0" max="0" value="0" aria-label="Position in the game"><span id="at"></span><select id="speed" aria-label="Replay speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="300">Fast</option></select><button id="hands" aria-pressed="true">Hands</button><button id="live" aria-pressed="true">Live</button></footer>
 <dialog id="menu" aria-labelledby="mt"><form method="dialog"><h1 id="mt">New game</h1>
 <div class="two"><fieldset><legend><img src="/ada.svg" alt="">Ada</legend><label>Deck<select id="deck_a"></select></label><label>Pilot<select id="ada"></select></label></fieldset>
@@ -49,6 +56,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 <div class="opts"><label>Games<input id="games" type="number" min="1" max="100" value="1"></label><label>Votes per move<select id="votes"><option>1</option><option>3</option><option selected>5</option></select></label><label class="ck"><input id="help" type="checkbox" checked>Help the model with combat math and obvious moves</label></div>
 <p class="hint">Votes and help only affect local models. More votes play a little better and take longer.</p><p id="bad" role="alert"></p>
 <div class="end"><button type="button" id="cancel">Cancel</button><button type="button" id="go">Start</button></div></form></dialog>
+<dialog id="sure" aria-labelledby="st"><p id="st"></p><div class="end"><button type="button" id="back">Go back</button><button type="button" id="yes"></button></div></dialog>
 <div id="tip" role="tooltip"></div>
 <script>
 const $=q=>document.querySelector(q),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -58,6 +66,24 @@ let fails=0,lost=false,idle=false,since='',over='';
 // pure:start
 const STEPS={UNTAP:'Draw',UPKEEP:'Draw',DRAW:'Draw',MAIN1:'Main 1',COMBAT_BEGIN:'Attack',COMBAT_DECLARE_ATTACKERS:'Attack',COMBAT_DECLARE_BLOCKERS:'Block',COMBAT_FIRST_STRIKE_DAMAGE:'Damage',COMBAT_DAMAGE:'Damage',COMBAT_END:'Damage',MAIN2:'Main 2',END_OF_TURN:'End',CLEANUP:'End'};
 const reason=x=>x.why&&x.why!='you'?x.why:'';
+// Forge numbers the turns of both players in one row. A player counts only their own.
+const TURN=/^Turn: Turn ([1-9]\d{0,3}) \((Ada|Ben)\)$/;
+// The players' own turns by Forge's number: ownTurns(frames)[7] is "Ben's turn 4". Index 0 is ''.
+function ownTurns(frames){
+const told={},seen={},names=frames.length?frames[0].players.map(p=>p.name):[],other=w=>names.find(n=>n!=w);let last=0;
+for(const f of frames){for(const l of f.log){const m=TURN.exec(l);if(m){told[m[1]]=m[2];last=Math.max(last,+m[1])}}
+if(f.active){seen[f.turn]=f.active;last=Math.max(last,f.turn)}}
+// the recorder can lose a turn's line: then whose turn it was comes from the pictures, or they took turns
+const owner=[];let first=0;for(let n=1;n<=last;n++){owner[n]=told[n]||seen[n];if(owner[n])first=first||n}
+for(let n=first-1;n>0;n--)owner[n]=other(owner[n+1]);
+const count={},turns=[''];for(let n=1;n<=last;n++){const who=owner[n]=owner[n]||other(owner[n-1]);count[who]=(count[who]||0)+1;turns[n]=`${who}'s turn ${count[who]}`}
+return turns}
+// A saved result as a person reads it: 'Ben wins on turn 9' gives "Ben wins on Ben's turn 5".
+function ending(result,turns){const m=/^(\w+) wins on turn (\d+)$/.exec(result);if(!m)return result;const on=turns[+m[2]];return(m[1]=='draw'?'Draw':m[1]+' wins')+(on?' on '+on:'')}
+// The title at the top for an answer of /game. The decks are named only when the game is over.
+function heading(game){return game.live===false&&game.label||'Magic table'}
+// A line of Forge's log as a person reads it: 'Turn: Turn 7 (Ben)' gives "Ben's turn 4". Other lines are unchanged.
+function logLine(line,turns){const m=TURN.exec(line);return m?turns[+m[1]]||m[2]+"'s turn":line}
 function phaseOf(frame){return Object.prototype.hasOwnProperty.call(STEPS,frame.phase)?STEPS[frame.phase]:''}
 function frameOf(frames,x){for(let i=frames.length-1;i>0;i--)if(frames[i].at<=x.at)return i;return 0}
 function thought(frames,feed,at,name){for(let i=feed.length-1;i>=0;i--){const x=feed[i];if(x.who!=name||!reason(x))continue;const f=frameOf(frames,x);if(f<=at)return frames[f].turn==frames[at].turn?x.why:''}return''}
@@ -111,6 +137,11 @@ return [...'WUBRG'].filter(x=>all.has(x)).join('')}
 function backdrop(colors){const t=[...colors].map(c=>`var(--tint-${c.toLowerCase()})`);return t.length>1?`linear-gradient(90deg,${t.join(',')})`:t[0]||'var(--tint-n)'}
 // A card's counters as text: 'P1P1, P1P1, LORE' gives '2 +1/+1, LORE'.
 function counters(text){const n=new Map();for(const k of text?text.split(', '):[])n.set(k,(n.get(k)||0)+1);return [...n].map(([k,x])=>(x>1?x+' ':'')+(k=='P1P1'?'+1/+1':k)).join(', ')}
+// What to say about a player's commanders: [{text, name}], or [] without any.
+function commanders(player){const own=player.cmd||[],mine=new Set(own.map(c=>c.n));
+return[...own.map(c=>({text:`Commander: ${c.n}`+(c.cost?`, ${c.cost} to cast`:''),name:c.n})),
+...(player.cd||[]).map(d=>({text:`${d.d} commander damage from ${d.n} (${d.by})`,name:d.n})),
+...(player.cz||[]).filter(c=>!mine.has(c.n)).map(c=>({text:`Command zone: ${c.n}`,name:c.n}))]}
 // The message to show, or ''. All arguments are strings except the booleans lost and idle.
 // since: the time of the last answer, or '' if no position was ever received.
 function notice(lost,idle,since,over){
@@ -120,12 +151,121 @@ if(lost)return'Cannot reach the server. Trying to reconnect.';
 if(over)return over;
 if(idle&&since)return `Not live: the server is back, but no game is playing. This is the last position received, at ${since}.`;
 return''}
+// A seat's view (SeatView, spec 030) as a picture like the recorder's. players[0] is you, and `h` is what pointing at a card adds.
+function pictured(view){
+const you=view.you,sides=[you,...[view.them].flat()],field={},on=sides.flatMap(s=>s.battlefield||[]),fights=view.combat||[];
+for(const c of on)field[c.id]=c;
+const named=ids=>ids.map(i=>(field[i]||{}).name||'a face-down card').join(', '),plain=c=>({i:c.id||0,n:c.name||''});
+const inPlay=(c,side)=>{const o=plain(c),has=on.filter(a=>a.attachedTo==c.id).map(a=>a.id),h=[(c.keywords||[]).join(', ')];
+if(c.creature)o.pt=`${c.power||0}/${c.toughness||0}`;
+for(const[k,x]of[['l',c.land],['k',c.token],['t',c.tapped],['s',c.sick]])if(x)o[k]=1;
+if(c.planeswalker)o.lo=c.loyalty||0;if(c.damage)o.d=c.damage;if(c.chosenType)o.ct=c.chosenType;
+const marks=Object.entries(c.counters||{}).flatMap(([k,n])=>k=='LOYALTY'?[]:Array(n).fill(k));if(marks.length)o.c=marks.join(', ');
+const hit=fights.find(f=>f.attacker==c.id),blocks=fights.filter(f=>(f.blockers||[]).includes(c.id)).map(f=>f.attacker);
+if(hit){const d=hit.attacked,p=side==you?sides[1].name:you.name;o.a=d>0?`${named([d])} (${d})`:d<0?'?':p;if(d>=0)h.push('Attacks '+(d?named([d]):p))}
+if(blocks.length){o.b=blocks;h.push('Blocks '+named(blocks))}
+if(c.attachedTo)h.push('Attached to '+named([c.attachedTo]));
+if(hit&&(hit.blockers||[]).length)h.push('Blocked by '+named(hit.blockers));
+if(has.length)h.push('Has '+named(has));
+if(h.some(x=>x))o.h=h.filter(x=>x).join('\n');return o};
+const players=sides.map(s=>({name:s.name,life:s.life||0,lib:s.library||0,hand:s==you?(view.hand||[]).map(plain):Array.from({length:s.handSize||0},()=>({i:0,n:''})),gy:(s.graveyard||[]).map(plain),ex:(s.exile||[]).map(plain),bf:(s.battlefield||[]).map(c=>inPlay(c,s))}));
+return{turn:view.turn||0,phase:view.phase||'',active:view.yourTurn?you.name:sides[1].name,players,stack:(view.stack||[]).map(s=>({n:s.name,by:s.by,d:s.text})),log:(view.said||[]).filter(s=>s.kind=='log').map(s=>s.text)}}
+const PARTS={UPKEEP:'upkeep',DRAW:'draw step',MAIN1:'first main phase',COMBAT_BEGIN:'start of combat',COMBAT_DECLARE_ATTACKERS:'after attacks',COMBAT_DECLARE_BLOCKERS:'after blocks',COMBAT_FIRST_STRIKE_DAMAGE:'first strike damage',COMBAT_DAMAGE:'combat damage',COMBAT_END:'end of combat',MAIN2:'second main phase',END_OF_TURN:'end step',CLEANUP:'cleanup step'};
+// the table's titles that read badly as they are
+const TITLES=[[/^KEEP\? \(on the (\w+)\) bottom 0 .*$/,'Keep this hand? You are on the $1.'],[/^KEEP\? \(on the (\w+)\) bottom (\d+) .*$/,'Keep this hand? You are on the $1. $2 of these cards would go to the bottom.'],
+[/^TARGET for ([^:]+): (?:CARDNAME)?$/,'Choose a target for $1.'],[/^Use trigger\? ([^:]+): *$/,'Use the trigger of $1?'],[/^TARGET for ([^:]+): /,'Choose a target for $1: '],[/^MODE for ([^:]+): $/,'Choose a mode for $1.'],
+[/^DISCARD to hand size$/,'Discard down to your hand size.'],[/^DISCARD (\d+), or 1 of type (.*)$/,'Discard $1 cards, or 1 $2.'],[/^DISCARD from (\w+) - (.*?): $/,'Choose what $1 discards for $2.'],[/^DISCARD (.*?): $/,'Choose what to discard for $1.'],
+[/^BOTTOM after mulligan$/,'Choose what goes to the bottom of your library.'],[/^Put into BOTTOM.*$/,'Choose what goes to the bottom. The rest stays on top.'],[/^Put into GRAVEYARD.*$/,'Choose what goes to your graveyard. The rest stays on top.'],
+[/^ORDER your triggers.*$/,'Put your triggers in order. The first one you pick resolves last.'],[/^NAME a card for ([^:]+): .*$/,'Name a card for $1.'],[/^X for (.*)$/,'Choose X for $1.'],[/^Pay (?=(?:Pay|Sacrifice|Discard|Return|Exile|Tap|Reveal|Remove) )(.*?) for (.+?): \?$/,'$1 for $2?'],[/^(Pay .*?) for (.+?): \?$/,'$1 for $2?'],[/^: /,'']];
+// the card that a title names, or words for it
+const about=title=>(/^(?:TARGET for |MODE for |Use trigger\? )?([^:?]+): /.exec(title)||['','this card'])[1];
+const unnumbered=x=>x.replace(/ \(\d+\)| id\d+/g,'');
+// The question in words. from and to are how many choices it takes.
+function question(view){
+const q=view.question||{},top=(view.stack||[])[0],foe=[view.them].flat()[0].name,pool=Object.entries(view.pool||{}).flatMap(([k,n])=>Array(n).fill(k));
+let text=q.title||'';
+if(q.kind=='priority'){const part=PARTS[view.phase]||'turn';
+text=top?top.by==view.you.name?`Your ${top.name} is on the stack.`:`${top.by} has ${top.name} on the stack.`:!view.yourTurn?`${foe}'s turn: ${part}.`:view.phase=='COMBAT_DECLARE_ATTACKERS'?'Your attack, after attackers.':`Your ${part}.`;
+if(pool.length)text+=` You have ${pool.join(' ')} floating.`}
+else if(q.kind=='attack')text='Which creatures attack?';
+else if(q.kind=='block')text='Which creatures block?';
+else{const name=about(text),rule=TITLES.find(([re])=>re.test(text));if(rule)text=text.replace(...rule);text=unnumbered(text.replace(/CARDNAME|NICKNAME/g,name))}
+return{text,from:q.min||0,to:q.max||0}}
+// The choices in words, in the table's order. Only those that the view says the same about are one entry.
+function choices(view){
+const q=view.question||{},sides=[view.you,...[view.them].flat()],foe=sides[1].name,field={},found=new Map(),seen={},on=sides.flatMap(s=>s.battlefield||[]),fights=view.combat||[],stack=view.stack||[];
+for(const c of on)field[c.id]=c;
+const name=c=>c.name||(c.under?`a face-down card (${c.under})`:'a face-down card'),pt=c=>c.creature?` ${c.power||0}/${c.toughness||0}`:'',named=ids=>ids.map(i=>name(field[i]||{})).join(' and ');
+const hit=c=>fights.find(f=>f.attacker==c.id),blocks=c=>fights.filter(f=>(f.blockers||[]).includes(c.id)).map(f=>f.attacker),attached=c=>on.filter(a=>a.attachedTo==c.id);
+// the things on the stack that are this card or name it
+const stacked=c=>stack.flatMap((s,i)=>s.card==c.id||(s.text||'').includes(`(${c.id})`)?[i]:[]),sorted=l=>l.map(x=>JSON.stringify(x)).sort();
+// all that a view says about a card but its id. What it is linked to counts too
+const own=c=>[c.name,c.under,c.faceDown,c.zone,c.mine,c.type,c.creature,c.land,c.planeswalker,c.token,c.power,c.toughness,c.damage,c.loyalty,c.tapped,c.sick,c.chosenType,sorted(Object.entries(c.counters||{})),c.keywords,stacked(c)];
+const facts=c=>{const f=hit(c);return[own(c),c.attachedTo,sorted(attached(c).map(own)),f&&[f.attacked,sorted((f.blockers||[]).map(i=>own(field[i]||{})))],blocks(c).sort()]};
+// what may set apart two cards of one name. An attacker to block is tapped and attacking as they all are
+const state=(c,attacker,tapped)=>{const f=hit(c);return[tapped&&c.tapped?'tapped':'',!attacker&&f?'attacking'+(f.attacked>0?' '+named([f.attacked]):''):'',!attacker&&f&&(f.blockers||[]).length?'blocked by '+named(f.blockers):'',blocks(c).length?'blocking '+named(blocks(c)):'',
+c.sick?'new':'',c.token&&!/Token/.test(c.name)?'token':'',c.damage?c.damage+' damage':'',counters(Object.entries(c.counters||{}).flatMap(([k,n])=>k=='LOYALTY'?[]:Array(n).fill(k)).join(', ')),c.planeswalker&&c.zone=='Battlefield'?'loyalty '+(c.loyalty||0):'',(c.keywords||[]).join(', '),c.chosenType,
+...attached(c).map(a=>'with '+name(a)),c.attachedTo&&field[c.attachedTo]?'on '+name(field[c.attachedTo]):'',...stacked(c).map(i=>c.zone=='Stack'?stack[i].text:stack[i].card==c.id?`${stack[i].name} on the stack`:`named by ${stack[i].name} on the stack`)].filter(x=>x).join(', ')};
+// attackers and planeswalkers that are called the same are numbered: blocking one is not blocking another
+const targets=[...new Set((q.choices||[]).map(c=>c.other).filter(x=>x))],called=c=>name(c)+pt(c);
+const target=c=>{const same=targets.filter(i=>field[i]&&called(field[i])==called(c));return called(c)+(same.length>1?` (${same.indexOf(c.id)+1} of ${same.length})`:'')};
+const places={Hand:'in hand',Graveyard:'in the graveyard',Exile:'in exile',Library:'in the library',Stack:'on the stack'};
+for(const c of q.choices||[]){const card=c.card||{},n=c.card?name(card):about(q.title||''),other=field[c.other]||{};let text=c.label,hint=c.card?state(card,false,c.kind!='card'):'';
+if(c.kind=='play'||c.kind=='cast'){text=c.kind=='play'?`Play ${n}`:`Cast ${n}`+(c.text?' with '+c.text:'')+(c.cost?', '+c.cost:'');hint=card.zone=='Hand'?'':`From ${card.mine?'your':foe+"'s"} ${(card.zone||'').toLowerCase()}`.replace(/From .* exile/,'From exile')}
+else if(c.kind=='activate')text=`Use ${n}: ${c.text||c.cost}`;
+else if(c.kind=='tap')text=`Tap ${n} for ${c.color}`;
+else if(c.kind=='attack')text=`${n}${pt(card)} attacks `+(c.other?target(other)+(other.planeswalker?` (loyalty ${other.loyalty||0})`:''):foe);
+else if(c.kind=='block'){text=`${n}${pt(card)} blocks ${target(other)}`+(c.needs>1?`, needs ${c.needs} blockers`:'');const its=state(other,true);hint=[hint,its&&`${name(other)}: ${its}`].filter(x=>x).join('; ')}
+else if(c.kind=='card')text=`${n}${pt(card)}, ${card.mine?'yours':foe+"'s"}`+(card.zone=='Battlefield'?card.tapped?', tapped':'':places[card.zone]?', '+places[card.zone]:'');
+else if(c.kind=='trigger'){text=`${n}: ${c.text}`;hint=''}
+else if(c.id=='pass'||c.id=='next'||c.id=='turn'||c.id=='ok'){text={pass:'Pass',next:view.yourTurn?'Pass this phase':'Pass until my turn',turn:'End turn',ok:'Let it resolve'}[c.id];hint=skips(c.id,view)}
+if(forgePays(c.cost))hint=[hint,'Forge picks what pays'].filter(x=>x).join('. ');
+text=unnumbered(text.replace(/CARDNAME|NICKNAME/g,n));hint=unnumbered(hint.replace(/CARDNAME|NICKNAME/g,n));
+// cards on the stack and in exile can differ in ways that no field tells
+const base=JSON.stringify([c.kind,c.cost,(c.text||'').split(`(${card.id})`).join(''),c.color,c.needs,c.other,c.card?[facts(card),/Stack|Exile/.test(card.zone)&&card.id]:c.label]);
+// two choices about one card are never one
+const mine=base+card.id,k=c.card?seen[mine]=(seen[mine]||0)+1:0,key=base+k,same=found.get(key);
+if(same){same.ids.push(c.id);same.count++}else found.set(key,{id:c.id,ids:[c.id],kind:c.kind,text,hint,count:1,base,card})}
+// entries that still read the same get their type and zone, and a number
+const reads=new Map();for(const e of found.values()){const k=e.kind+'\n'+e.text+'\n'+e.hint;reads.set(k,[...reads.get(k)||[],e])}
+for(const group of reads.values())if(group.length>1){const differs=f=>new Set(group.map(e=>e.card[f])).size>1,why=new Set(group.map(e=>e.base)).size<group.length;
+const extra=['type','zone'].filter(differs);group.forEach((e,i)=>{e.hint=[e.hint,...extra.map(f=>e.card[f]),why?'The table does not tell these apart':''].filter(x=>x).join('. ');e.text+=` (${i+1} of ${group.length})`})}
+return[...found.values()].map(({base,card,...e})=>e)}
+// What this pass will do now.
+function skips(id,view){
+const top=(view.stack||[])[0];if(top)return id=='ok'?`${top.name} resolves.`:'Lets your spell resolve.';
+const mine=view.yourTurn;
+const text=id=='next'?mine?'The same, and you are not asked again in this phase, unless something is on the stack.':'You can no longer play anything this turn, unless something is on the stack. You are still asked about blocks, triggers and targets.'
+:id=='turn'?'Skips everything you could still play this turn. You are still asked about attacking, and about triggers and targets.'
+:!mine?'Lets this step go. You may be asked again this turn.':{MAIN1:'Goes to combat. You can still play cards in your second main phase.',COMBAT_DECLARE_ATTACKERS:'Goes on to blocks.',MAIN2:'Ends your turn.'}[view.phase]||'Goes on to the next step.';
+return Object.keys(view.pool||{}).length?text+' Your floating mana is lost.':text}
+// Whether this choice ends your turn while you can still play a land.
+function landLeft(id,view){const main2=view.phase=='MAIN2';
+return!!view.yourTurn&&!(view.stack||[]).length&&(view.question.choices||[]).some(c=>c.kind=='play')&&(id=='turn'?main2||view.phase=='MAIN1':(id=='pass'||id=='next')&&main2)}
+// The answer for these picked ids, or '' if it cannot be sent yet. For a card name, picked holds the name.
+function reply(view,picked){
+const q=view.question||{},from=q.min||0,to=q.max||0;
+if(view.error)return'';
+if(q.kind=='name'){const name=(picked[0]||'').trim();return[...name].length<=200&&!/[\u0000-\u001f\u007f-\u009f]/.test(name)?name:''}
+const ids=new Set((q.choices||[]).map(c=>c.id));
+if(picked.length<from||picked.length>to||new Set(picked).size<picked.length||!picked.every(i=>ids.has(i)))return'';
+return picked.join(';')||(from?'':'none')}
+// Whether Forge's AI picks what pays this cost: not when a card pays with itself.
+function forgePays(cost){return(cost||'').split(', ').some(p=>/^(sacrifice|exile|tap|return|reveal|remove)\b/i.test(p)&&!/^\w+ (CARDNAME|this \w+)\b|from (CARDNAME|this \w+)$/i.test(p))}
+// What Forge's AI still decides for you (spec 038).
+const FORGE=['Which lands and other mana pay, unless you tap them first.',
+'What you sacrifice, exile, tap, return or reveal to pay a cost, and which counters you remove. You choose what to discard.',
+'Convoke, improvise and delve, and how often to pay a cost that can be paid many times. X goes up to 10.',
+'How combat damage is divided, colors, kinds of counters, new targets for a copy, and the order of cards you put back.',
+'Who begins: whoever wins the coin flip.',
+'When only one choice is legal, it is taken without asking.',
+'When you are asked: in your main phases and after your attack, and in the other turn after attacks, after blocks and at the end, and only if you have something to play. Always when you can respond to something on the stack.'];
 // pure:end
 const COL={W:'#d9c98c',U:'#4f8fc4',B:'#5a4f63',R:'#cf5a3f',G:'#4f8f5b'};
-function tint(n){const c=G.cards[n]||{};let s=((c.cost||'').match(/[WUBRG]/g)||[]);if(!s.length&&/Land/.test(c.type||'')){s=((c.text||'').match(/\{[WUBRG]\}/g)||[]).map(x=>x[1]);const b={Plains:'W',Island:'U',Swamp:'B',Mountain:'R',Forest:'G'};for(const k in b)if((c.type||'').includes(k))s.push(b[k])}s=[...new Set(s)];if(!s.length)return'#a9a392';if(s.length==1)return COL[s[0]];return s.length>2?'#c9a24b':null||`linear`+s.slice(0,2).join('')}
-function paint(e,n){const k=tint(n);if(k.startsWith('linear')){const[a,b]=k.slice(6);e.style.borderImage=`linear-gradient(${COL[a]} 50%,${COL[b]} 50%) 1`}else e.style.setProperty('--k',k);e.dataset.n=n}
-function card(c,fresh){if(!c.n)return el('div','c x');const e=el('div','c'+(c.t?' t':'')+(c.a?' a':'')+(c.b?' b':'')+(fresh?' new':''));paint(e,c.n);e.append(el('span','n',c.n+(c.k&&!/Token/.test(c.n)?' (token)':'')));const f=el('span','f'),i=[];if(c.a)i.push('attacking');if(c.b)i.push('blocking');if(c.t&&!c.a)i.push('tapped');if(c.s&&!c.a)i.push('new');if(c.c)i.push(counters(c.c).replace(/\//g,'/\u2060'));if(c.d)i.push(c.d+' damage');if(!c.pt&&c.lo==null&&!i.length)i.push((G.cards[c.n]||{}).cost||'');f.append(el('i','',i.join(', ')));if(c.pt)f.append(el('span','pt',c.pt));if(c.lo!=null)f.append(el('span','pt',c.lo+' loyalty'));e.append(f);return e}
-function lands(L){const m={};for(const c of L){const k=c.n+'|'+(c.ct||'');(m[k]=m[k]||{c,n:0,t:0}).n++;if(c.t)m[k].t++}const r=el('div','row');for(const k in m){const x=m[k],e=el('span','ld',(x.n>1?x.n+' ':'')+x.c.n+(x.c.ct?' ('+x.c.ct+')':''));if(x.t)e.append(el('em','',x.t==x.n?' tapped':` ${x.t} tapped`));paint(e,x.c.n);r.append(e)}return r}
+function tint(n,ct){const c=ct?{type:'Land '+ct}:G.cards[n]||{};let s=((c.cost||'').match(/[WUBRG]/g)||[]);if(!s.length&&/Land/.test(c.type||'')){s=((c.text||'').match(/\{[WUBRG]\}/g)||[]).map(x=>x[1]);const b={Plains:'W',Island:'U',Swamp:'B',Mountain:'R',Forest:'G'};for(const k in b)if((c.type||'').includes(k))s.push(b[k])}s=[...new Set(s)];if(!s.length)return'#a9a392';if(s.length==1)return COL[s[0]];return s.length>2?'#c9a24b':null||`linear`+s.slice(0,2).join('')}
+function paint(e,n,ct){const k=tint(n,ct);if(k.startsWith('linear')){const[a,b]=k.slice(6);e.style.borderImage=`linear-gradient(${COL[a]} 50%,${COL[b]} 50%) 1`}else e.style.setProperty('--k',k);e.dataset.n=n}
+function card(c,fresh){if(!c.n)return el('div','c x');const e=el('div','c'+(c.t?' t':'')+(c.a?' a':'')+(c.b?' b':'')+(fresh?' new':''));paint(e,c.n,G.me&&c.l&&c.ct);if(c.h)e.dataset.more=c.h;e.append(el('span','n',c.n+(c.k&&!/Token/.test(c.n)?' (token)':'')));const f=el('span','f'),i=[];if(c.a)i.push('attacking');if(c.b)i.push('blocking');if(c.t&&!c.a)i.push('tapped');if(c.s&&!c.a)i.push('new');if(c.c)i.push(counters(c.c).replace(/\//g,'/\u2060'));if(c.d)i.push(c.d+' damage');if(!c.pt&&c.lo==null&&!i.length)i.push((G.cards[c.n]||{}).cost||'');f.append(el('i','',i.join(', ')));if(c.pt)f.append(el('span','pt',c.pt));if(c.lo!=null)f.append(el('span','pt',c.lo+' loyalty'));e.append(f);return e}
+function lands(L){const m={};for(const c of L){const k=c.n+'|'+(c.ct||'');(m[k]=m[k]||{c,n:0,t:0}).n++;if(c.t)m[k].t++}const r=el('div','row');for(const k in m){const x=m[k],e=el('span','ld',(x.n>1?x.n+' ':'')+x.c.n+(x.c.ct?' ('+x.c.ct+')':''));if(x.t)e.append(el('em','',x.t==x.n?' tapped':` ${x.t} tapped`));paint(e,x.c.n,G.me&&x.c.ct);if(x.c.h)e.dataset.more=x.c.h;r.append(e)}return r}
 // a field's distance from its inner edge, the one nearest the phase bar
 const upper=x=>x.parentNode.classList.contains('them'),away=x=>upper(x)?x.scrollHeight-x.clientHeight-x.scrollTop:x.scrollTop;
 const size=x=>x.clientHeight+'/'+x.scrollHeight;
@@ -137,12 +277,13 @@ function fit(){const narrow=matchMedia('(max-width:860px)').matches;
 for(const h of document.querySelectorAll('.side>.h')){h.classList.toggle('small',narrow);if(!narrow&&h.firstChild&&h.lastChild.offsetTop>h.firstChild.offsetTop)h.classList.add('small')}
 for(const x of document.querySelectorAll('.field')){x.classList.remove('small');if(x.scrollHeight>x.clientHeight)x.classList.add('small');place(x)}}
 // a redraw calls fit itself. The table is what changes size between redraws, for example with the window
-new ResizeObserver(fit).observe($('#table'));
-function side(box,p,f,first){if(!box.firstChild){const bar=el('div','bar'),say=el('button','say'),field=el('div','field');say.type='button';say.append(el('span'));bar.append(el('img','av'),say,el('div','info'));box.append(bar,el('div','row h'),field);field.tabIndex=0;field.setAttribute('role','group');field.away=0;field.onscroll=()=>scrolled(field)}
+new ResizeObserver(()=>{fit();if(G.part)$('#table').scrollTop=$('#table').scrollHeight}).observe($('#table'));
+function side(box,p,f,first){if(!box.firstChild){const bar=el('div','bar'),say=el('button','say'),field=el('div','field');say.type='button';say.append(el('span'));bar.append(el('img','av'),say,el('div','info'));box.append(bar,el('div','row h'),field);field.tabIndex=0;field.setAttribute('role','group');field.away=0;field.onscroll=()=>scrolled(field);const zone=el('div','cz');zone.hidden=true;box.append(zone)}
 const[bar,h,field]=box.children,[img,say,b]=bar.children;b.textContent='';h.textContent='';field.textContent='';field.setAttribute('aria-label',p.name+"'s battlefield");bar.className='bar'+(f.active==p.name?' on':'');
 // the bubble stays in the page between redraws, so focus and an open reason survive them
 const why=bubble(p.name);say.hidden=!G.feed.some(x=>x.who==p.name&&reason(x));say.style.visibility=why?'':'hidden';say.firstChild.textContent=why;say.dataset.why=why;const l=el('span','life',p.life),was=lastLife[p.name];if(was!=null&&was!=p.life){l.classList.add(p.life<was?'hit':'up');setTimeout(()=>l.classList.remove('hit','up'),900)}lastLife[p.name]=p.life;
-img.hidden=!/^(Ada|Ben)$/.test(p.name);img.alt='';if(!img.hidden&&img.getAttribute('src')!='/'+p.name.toLowerCase()+'.svg')img.src='/'+p.name.toLowerCase()+'.svg';b.append(l,el('span','who',p.name+(G.decks?', '+G.decks[first?0:1]:'')),el('span','meta',(G.pilots?G.pilots[first?0:1]+' · ':'')+`${p.hand.length} in hand · ${p.lib} in library`));const gy=el('span','meta',`graveyard ${p.gy.length}`+(p.ex.length?` · exile ${p.ex.length}`:''));gy.dataset.list=[...p.gy].reverse().map(c=>c.n).join('\n');gy.dataset.h='Graveyard, newest first';b.append(gy);
+img.hidden=!/^(Ada|Ben)$/.test(p.name);img.alt='';if(!img.hidden&&img.getAttribute('src')!='/'+p.name.toLowerCase()+'.svg')img.src='/'+p.name.toLowerCase()+'.svg';b.append(l,el('span','who',p.name),el('span','meta',(G.pilots?G.pilots[p.name=='Ben'?1:0]+' · ':'')+`${p.hand.length} in hand · ${p.lib} in library`));const gy=el('span','meta',`graveyard ${p.gy.length}`+(p.ex.length?` · exile ${p.ex.length}`:''));gy.dataset.list=[...p.gy].reverse().map(c=>c.n).join('\n');gy.dataset.h='Graveyard, newest first';b.append(gy);
+for(const x of commanders(p)){const s=el('span','meta',x.text);s.dataset.n=x.name;b.append(s)}
 const cr=el('div','row'),ot=el('div','row');const L=[];for(const c of p.bf){if(c.l&&!c.pt)L.push(c);else (c.pt?cr:ot).append(card(c,!ids.has(c.i)&&ids.size))}
 for(const c of p.hand)h.append(hands?card(c):el('div','c x'));const rows=[lands(L),ot,cr].filter(r=>r.firstChild);if(first)rows.reverse();field.append(...rows)}
 let held={},drawn='';
@@ -151,49 +292,122 @@ function bubble(name){const h=held[name];return h&&Date.now()<h.until?h.why:thou
 function keep(box,nodes){const want=new Set(nodes),top=box.getBoundingClientRect().top,ref=[...box.children].find(e=>want.has(e)&&e.getBoundingClientRect().bottom>top),y=ref&&ref.getBoundingClientRect().top;
 for(const e of [...box.children])if(!want.has(e))e.remove();nodes.forEach((e,i)=>{if(box.children[i]!==e)box.insertBefore(e,box.children[i]||null)});
 if(ref&&box.scrollTop)box.scrollTop+=ref.getBoundingClientRect().top-y}
-function happened(){const box=$('#acts'),have=new Map([...box.children].map(e=>[e.dataset.key,e])),turns=new Map(),nodes=[];
+function happened(own){const box=$('#acts'),have=new Map([...box.children].map(e=>[e.dataset.key,e])),turns=new Map(),nodes=[];
 const node=(key,tag,cls,sig,fill)=>{let e=have.get(key);if(!e||e.tagName!=tag){e=el(tag.toLowerCase(),cls);e.dataset.key=key;if(tag=='BUTTON')e.type='button'}if(e.sig!==sig){e.sig=sig;e.textContent='';fill(e)}return e};
-for(const a of actions(G.frames,G.feed,G.cards,at)){if(!turns.has(a.turn))turns.set(a.turn,[]);turns.get(a.turn).push(a)}
-for(const[turn,lines]of [...turns].reverse()){const title=turn?`Turn ${turn}, ${lines[0].active}`:'Opening hands';nodes.push(node('h'+turn,'DIV','l T',title,e=>e.textContent=title));
+const list=actions(G.frames,G.feed,G.cards,at);
+// what the person was shown has no line in the log
+for(const[i,x]of(G.shown||[]).entries()){const f=G.frames[x.pictures-1];if(!f||x.pictures>at+1)continue;const k=list.findIndex(a=>parseInt(a.key)>=x.pictures);list.splice(k<0?list.length:k,0,{key:'r'+i,turn:f.turn,active:f.active,text:shownLine(x,other()),why:'',label:''})}
+for(const a of list){if(!turns.has(a.turn))turns.set(a.turn,[]);turns.get(a.turn).push(a)}
+for(const[turn,lines]of [...turns].reverse()){const title=turn?own[turn]||`${lines[0].active}'s turn`:'Opening hands';nodes.push(node('h'+turn,'DIV','l T',title,e=>e.textContent=title));
 for(const a of lines)nodes.push(node(a.key,a.why?'BUTTON':'DIV','act',[a.text,a.why,a.label].join('\n'),e=>{e.append(el('span','',a.text));if(a.why){e.dataset.why=a.why;e.append(el('i','why','why'))}if(a.label)e.append(el('em','tag',a.label))}))}
 keep(box,nodes)}
 function phases(f){const now=f.turn?phaseOf(f):'';$('#whose').textContent=f.turn?`${f.active}'s turn`:'Opening hands';
 for(const b of document.querySelectorAll('#phases button')){if(b.dataset.p==now)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');b.setAttribute('aria-disabled',nextPhase(G.frames,at,b.dataset.p)<0)}}
 const nice=s=>(s||'').toLowerCase().replace(/^main1$/,'first main phase').replace(/^main2$/,'second main phase').replace(/_/g,' ').replace(/combat declare (\w+)/,'declare $1');
-function draw(){if(G.id!=drawn){drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field'))x.away=0}if(!(live&&playing))held={};const f=G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();if(!f)return;
-$('#turn').textContent=f.turn?`Turn ${f.turn}, ${f.active}: ${nice(f.phase)}`:'Opening hands';side($('.them'),f.players[1],f,false);side($('.me'),f.players[0],f,true);
+function draw(){if(G.id!=drawn){drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field'))x.away=0}if(!(live&&playing))held={};
+// while a question is open the board is that of its view, which says more than a picture
+const q=G.q,asked=G.part&&live&&playing&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();if(!f)return;
+const own=ownTurns(G.frames);$('#turn').textContent=f.turn?`${own[f.turn]||f.active+"'s turn"}: ${nice(f.phase)}`:'Opening hands';
+// you are at the bottom
+const[near,...far]=G.me?[...f.players].sort((a,b)=>(b.name==G.me)-(a.name==G.me)):f.players;far.forEach((p,i)=>side(i?$('#foes').children[i]||$('#foes').appendChild(el('div','side them')):$('.them'),p,f,false));side($('.me'),near,f,true);
 // kept on G, which is replaced whenever frames arrive or another game is picked: a finished game has the id and length of the live one
-if(!G.tints)G.tints=f.players.map(p=>backdrop(deckColors(G.frames,G.cards,p.name)));[$('.me').style.background,$('.them').style.background]=G.tints;ids=new Set(f.players.flatMap(p=>p.bf.map(c=>c.i)));
-const m=$('#mid');m.textContent='';const end=at==G.frames.length-1&&G.result;if(end)m.append(el('span','',null)),m.lastChild.id='big',m.lastChild.textContent=G.result;else if(!f.stack.length)m.append(el('span','meta','Nothing on the stack'));for(const s of f.stack){const e=el('div','st',s.n);e.append(el('em','',` by ${s.by}`));e.dataset.n=s.n;m.append(e)}
-phases(f);happened();
-const O=$('#log'),was=O.scrollTop,tall=O.scrollHeight;O.textContent='';for(let i=at;i>=0;i--)for(const l of [...G.frames[i].log].reverse()){const t=l.startsWith('Turn:');if(/^(Player Control|Match Result|Replacement Effect)|Match Duration/.test(l))continue;O.append(el('div','l'+(t?' T':''),l.replace(/^(Add To Stack|Turn|Land|Combat|Zone Change|Resolve Stack|Life|Mulligan): (Life: )?/,(_,k)=>k=='Resolve Stack'?'Resolves: ':'')))}if(was)O.scrollTop=was+O.scrollHeight-tall;
-fit();sync()}
+if(!G.tints)G.tints=[near,...far].map(p=>backdrop(deckColors(G.frames,G.cards,p.name)));[$('.me').style.background,$('.them').style.background]=G.tints;ids=new Set(f.players.flatMap(p=>p.bf.map(c=>c.i)));
+const m=$('#mid');m.textContent='';const end=!asked&&at==G.frames.length-1&&G.result;if(end)m.append(el('span','',null)),m.lastChild.id='big',m.lastChild.textContent=ending(G.result,own);else if(!f.stack.length)m.append(el('span','meta','Nothing on the stack'));for(const s of f.stack){const e=el('div','st',s.n);e.append(el('em','',` by ${s.by}`));e.dataset.n=s.n;m.append(e)}
+phases(f);happened(own);
+const O=$('#log'),was=O.scrollTop,tall=O.scrollHeight;O.textContent='';for(let i=at;i>=0;i--)for(const l of [...G.frames[i].log].reverse()){const t=l.startsWith('Turn:');if(/^(Player Control|Match Result|Replacement Effect)|Match Duration/.test(l))continue;O.append(el('div','l'+(t?' T':''),logLine(l,own).replace(/^(Add To Stack|Turn|Land|Combat|Zone Change|Resolve Stack|Life|Mulligan): (Life: )?/,(_,k)=>k=='Resolve Stack'?'Resolves: ':'')))}if(was)O.scrollTop=was+O.scrollHeight-tall;
+fit();sync();if(G.part)$('#table').scrollTop=$('#table').scrollHeight}
 function go(i){at=Math.max(0,Math.min(G.frames.length-1,i));draw()}
+// a person's seat: one question, and what has been picked for it
+function seated(s){const q=G.q,n=s.decision||0;let news=(G.problem||'')!=(s.problem||'')||(G.shown||[]).length!=(s.revealed||[]).length;G.problem=s.problem;G.shown=s.revealed||[];
+if(s.view){G.q={n,view:s.view,picked:[],done:0,had:0,gone:false,sent:false,why:''};news=true}
+// answered elsewhere, such as in another tab
+else if(q&&!n&&!q.done&&!q.sent&&!q.gone){q.gone=true;news=true}
+return news}
+const other=()=>G.me=='Ben'?'Ada':'Ben';
+const shownLine=(x,name)=>`You were shown ${name}'s ${(x.zone||'').toLowerCase()}: ${(x.cards||[]).map(c=>c.name||c).join(', ')}`+(x.of>(x.cards||[]).length?` (${x.cards.length} of ${x.of} cards)`:'');
+// built is when the question on the page changed: a press that soon after was meant for what was there before
+let built=0,key=null,sure=null,refused='',refresh=()=>{};
+const read=()=>Date.now()-built>=400&&!lost&&!idle;
+async function respond(q,answer){if(q!==G.q||q.sent||q.done||q.gone||!answer)return;const body={as:G.me,game:G.id,decision:q.n,answer};q.sent=true;q.why='';panel();let r;
+try{r=await send('/answer',body)}catch(e){r={error:'The server gave no answer.'}}
+q.sent=false;if(r.error){q.why=r.error;panel();return}
+q.done=Date.now();q.had=G.frames.length;draw();soon(q)}
+// what follows an answer comes quickly
+function soon(q){setTimeout(()=>{if(G.q!==q||Date.now()-q.done>2000)return;poll();soon(q)},150)}
+function sureTo(text,yes,holds,then){sure={holds,then,at:Date.now()};$('#st').textContent=text;$('#yes').textContent=yes;$('#sure').showModal();$('#back').focus()}
+function panel(){const box=$('#ask'),on=!!(G.me&&!G.old&&!idle&&(G.part||G.result)),q=G.q;
+box.hidden=!on;box.classList.toggle('off',!!lost);$('#concede').hidden=!G.part||!!G.old;document.body.classList.toggle('seated',on);
+if(sure&&!sure.holds()){sure=null;$('#sure').close()}
+if(!on){key=null;return}
+const now=!G.part?'over':!(live&&playing)?'back':q&&!q.done&&!q.gone?q:'wait';
+// a new question takes the focus from no one, and a button that goes leaves it on the panel
+if(now!==key){const had=box.contains(document.activeElement);key=now;built=Date.now();refused='';build(now);if(had)box.focus();for(const x of ['#told','#q','#ch'])$(x).scrollTop=0}
+const told=[now===q&&q.why,refused,G.problem,...(now===q&&q.view.said||[]).map(x=>x.kind=='error'?x.text:x.kind=='revealed'?shownLine(x,[q.view.them].flat()[0].name):'')].filter(x=>x).join('\n');
+if($('#told').textContent!=told)$('#told').textContent=told;
+refresh()}
+function wording(view){const w=question(view),kind=view.question.kind;
+return w.text+(w.to>1&&!/attack|block|order/.test(kind)?w.from==w.to?` Pick ${w.to}.`:w.from?` Pick ${w.from} to ${w.to}.`:` Pick up to ${w.to}.`:'')}
+function build(q){const ch=$('#ch'),pass=$('#pass');ch.textContent='';pass.textContent='';refresh=()=>{};
+$('#q').textContent=q=='over'?ending(G.result,ownTurns(G.frames))||'The game is over.':q=='back'?'You are looking back. The game waits. Press Live to go on.':q=='wait'?`Waiting for ${other()}`:q.view.error?'Forge could not describe this question. Only Stop and Concede are left.':wording(q.view);
+if(typeof q=='string'||q.view.error)return;
+const view=q.view,{from,to}=question(view),kind=view.question.kind,many=to>1||kind=='order',offered=view.question.choices||[],cardOf=new Map(offered.map(c=>[c.id,c.card?c.card.id:c.id])),marks=[],texts={};
+const add=(box,text,hint,act)=>{const b=el('button');b.type='button';b.append(el('span','',text));if(hint)b.append(el('em','',hint));b.onclick=act;box.append(b);return b};
+const answer=(e,a)=>{if(read()&&!(e&&e.detail>1))respond(q,a)};
+const change=picked=>{if(!read()||q.sent)return;q.picked=picked;panel()};
+// a press picks one more of those that read the same, and after the last takes them back. A creature attacks or blocks once
+function toggle(e){if(kind=='order'){const next=e.ids.find(i=>!q.picked.includes(i));return change(next?q.picked.concat(next):q.picked)}
+const mine=new Set(q.picked.filter(i=>e.ids.includes(i)).map(i=>cardOf.get(i))),taken=new Set(q.picked.map(i=>cardOf.get(i))),free=i=>!mine.has(cardOf.get(i));
+const next=e.ids.find(i=>free(i)&&!taken.has(cardOf.get(i)))||e.ids.find(free);
+change(next?q.picked.filter(i=>cardOf.get(i)!==cardOf.get(next)).concat(next):q.picked.filter(i=>!e.ids.includes(i)))}
+const taps=el('div');taps.id='taps';taps.hidden=true;
+for(const e of choices(view)){for(const i of e.ids)texts[i]=e.text;
+if(/^(pass|next|turn|ok)$/.test(e.id)){const w=el('div'),p=el('p','',e.hint);p.id='skip-'+e.id;
+add(w,e.text,'',ev=>{if(!read()||ev.detail>1)return;if(!landLeft(e.id,view))return respond(q,e.id);
+sureTo('You can still play a land this turn. End your turn anyway?','End turn',()=>G.q===q&&!q.done&&!q.gone&&live&&playing,()=>respond(q,e.id))}).setAttribute('aria-describedby',p.id);
+w.append(p);pass.append(w);continue}
+const all=e.text+(e.count>1?' ×'+e.count:''),b=add(e.kind=='tap'?taps:ch,all,e.hint,ev=>many?toggle(e):answer(ev,e.id));
+if(many){const size=new Set(e.ids.map(i=>cardOf.get(i))).size;marks.push(()=>{const n=e.ids.filter(i=>q.picked.includes(i)).length;b.setAttribute('aria-pressed',n>0);b.firstChild.textContent=n?e.text+(size>1?`, ${n} of ${size} picked`:''):all})}}
+if(taps.firstChild){const open=add(ch,'Tap lands yourself','',()=>{taps.hidden=!taps.hidden;open.setAttribute('aria-expanded',!taps.hidden)});open.setAttribute('aria-expanded',false);ch.append(taps)}
+if(kind=='order'){const ol=el('ol');ol.id='picked';ch.append(ol);marks.push(()=>{ol.textContent='';ol.append(...q.picked.map(i=>el('li','',texts[i])))})}
+if(kind=='name'){const i=el('input');i.id='card';i.setAttribute('aria-label','Card name');i.value=q.picked[0]||'';i.oninput=()=>{q.picked=[i.value];panel()};i.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();if(!e.repeat)answer(null,reply(view,q.picked))}};ch.append(i)}
+if(many||kind=='name')add(ch,'Done','',e=>answer(e,reply(view,q.picked))).no=()=>!reply(view,q.picked);
+if(!from&&offered.length)add(ch,kind=='attack'?'No attack':kind=='block'?'No block':'None','',e=>answer(e,'none'));
+if(kind=='order')add(ch,'Start over','',()=>change([]));
+if(kind=='attack'&&many)add(ch,'Attack with all','',()=>{const seen=new Set();change(offered.filter(c=>!c.other&&!seen.has(c.card.id)&&seen.add(c.card.id)).map(c=>c.id))});
+refresh=()=>{for(const mark of marks)mark();for(const b of $('#moves').querySelectorAll('button'))b.setAttribute('aria-disabled',!!(lost||idle||q.sent||b.no&&b.no()))}}
 // what the page knows about its server: the notice, the dimmed board and the Live button
 function status(){const n=$('#notice'),t=notice(lost,idle,since,over),off=lost||idle;
 // written only when it changes, so a screen reader does not repeat it
 if(n.textContent!=t){n.textContent=t;n.hidden=!t;$('header').classList.toggle('told',!!t)}
-$('#table').classList.toggle('lost',lost);$('#live').setAttribute('aria-pressed',live&&!off);$('#live').disabled=off||!G.live}
+$('#table').classList.toggle('lost',lost);$('#live').setAttribute('aria-pressed',live&&!off);$('#live').disabled=off||!G.live;panel()}
 async function poll(){if(busy)return;busy=true;let again;try{again=await ask()}finally{busy=false}if(again)return poll()}
 // one try. True when the answer is for another game, which is then asked for from its start
-async function ask(){const wanted=want;let r;
+async function ask(){const wanted=want,me=G.me,asked=G.q;let r;
 // only this may count as a failed try: an error while drawing says nothing about the server
-try{const q=await fetch(`/game?id=${encodeURIComponent(wanted)}&from=${G.frames.length}&feed=${G.feed.length}`,{signal:AbortSignal.timeout(10000)});if(q.status!=200)throw 0;r=await q.json()}
+try{const q=await fetch(`/game?id=${encodeURIComponent(wanted)}&from=${G.frames.length}&feed=${G.feed.length}`+(me?`&as=${me}&decision=${asked&&!asked.done?asked.n:0}`:''),{signal:AbortSignal.timeout(10000)});if(q.status!=200)throw 0;r=await q.json()}
 catch(e){if(++fails>1){lost=true;status()}return}
 if(wanted!=want)return;fails=0;
-if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};ids=new Set();over='';return true}
+// another game is named at once: the last one's label may be of the same decks
+if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};ids=new Set();over='';$('#title').textContent=heading(r);return true}
 // idle: a server with no game, after a loss or after a live position. A server never forgets its game, so that is a new one
 const none=!r.id&&!!(idle||lost||since),changed=lost||idle!=none;lost=false;idle=none;
 // a replay's frames are no position of a live game, so they leave no time behind
 if(r.id){since=r.live||wanted=='live'?new Date().toLocaleTimeString():'';if(r.over!=null)over=r.over;
-const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe});$('#title').textContent=G.label||'Magic table';$('#rec').textContent=G.record||'';if(live&&playing)at=G.frames.length-1;if(more||changed)draw()}
+// the one person of a game is you: the game is asked for again, now as your seat
+const who=wanted=='live'&&!G.me&&r.people&&r.people.length==1&&r.people[0];
+if(who){if(r.live){G={id:r.id,frames:[],feed:[],cards:{},me:who};at=0;return true}G.me=who}
+// a game that is over hides nothing, so all of it is asked for again
+if(G.part&&!r.live){G={id:G.id,frames:[],feed:[],cards:{},me:G.me,q:G.q,old:G.old,shown:G.shown};return true}
+const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe,me:G.me,q:G.q,old:G.old,shown:G.shown,problem:G.problem,part:!!(G.me&&r.live)});$('#title').textContent=heading(G);$('#rec').textContent=G.record||'';if(live&&playing)at=G.frames.length-1;
+const news=!!r.seat&&seated(r.seat);if(G.q)for(const[n,c]of Object.entries(G.q.view.cards||{}))if(!G.cards[n])G.cards[n]={cost:c.cost,type:c.type,text:c.text,col:c.colors};
+if(more||changed||news)draw()}
 else{G.live=false;if(changed)draw()}
 status()}
-async function list(){try{const g=await(await fetch('/games')).json(),s=$('#pick');s.textContent='';const o=el('option','','Current game');o.value='live';s.append(o);for(const x of g){const o=el('option','',`${x.id.slice(4,6)}/${x.id.slice(6,8)} ${x.id.slice(9,11)}:${x.id.slice(11,13)} · ${x.winner} · turn ${x.turns}`);o.value=x.id;s.append(o)}s.value=want}catch(e){}}
+async function list(){try{const g=await(await fetch('/games')).json(),s=$('#pick');s.textContent='';const o=el('option','','Current game');o.value='live';s.append(o);for(const x of g){const won=x.winner=='Ada'||x.winner=='Ben',on=(won||x.winner=='draw')&&x.on?' on '+x.on:'',o=el('option','',`${x.id.slice(4,6)}/${x.id.slice(6,8)} ${x.id.slice(9,11)}:${x.id.slice(11,13)} · ${x.winner}${won?' won':''}${on}`);o.value=x.id;s.append(o)}s.value=want}catch(e){}}
 $('#pick').onfocus=list;$('#pick').onchange=e=>{want=e.target.value;live=want=='live';playing=true;G={id:'',frames:[],feed:[],cards:{}};at=0;lastLife={};idle=false;since=over='';status();history.replaceState(0,'',live?'#':'#'+want);poll()};
 $('#prev').onclick=()=>{live=playing=false;go(at-1)};$('#next').onclick=()=>{live=playing=false;go(at+1)};$('#play').onclick=()=>{playing=!playing;if(!playing)live=false;else if(!live&&at>=G.frames.length-1)at=0;draw()};$('#pos').oninput=e=>{live=playing=false;go(+e.target.value)};$('#hands').onclick=e=>{hands=!hands;e.target.setAttribute('aria-pressed',hands);draw()};$('#live').onclick=()=>{live=playing=true;go(G.frames.length-1)};
 for(const b of document.querySelectorAll('#phases button'))b.onclick=()=>{const i=nextPhase(G.frames,at,b.dataset.p);if(i>=0){live=playing=false;go(i)}};
-addEventListener('keydown',e=>{if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)&&e.key==' '||e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;if(e.key=='ArrowLeft')$('#prev').click();if(e.key=='ArrowRight')$('#next').click();if(e.key==' '){e.preventDefault();$('#play').click()}});
+addEventListener('keydown',e=>{if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)&&e.key==' '||e.target.closest&&e.target.closest('#ask')||e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;if(e.key=='ArrowLeft')$('#prev').click();if(e.key=='ArrowRight')$('#next').click();if(e.key==' '){e.preventDefault();$('#play').click()}});
 // a reason opens on hover or focus, and a click pins it
 let pin=null,foc=null,shown=null;
 function hide(){$('#tip').style.display='none';if(shown)shown.removeAttribute('aria-describedby');shown=null}
@@ -206,17 +420,30 @@ addEventListener('focusout',e=>{if(e.target==foc){foc=null;rest()}});
 addEventListener('click',e=>{const n=e.target.closest('[data-why]');if(n&&n!=pin)tell(pin=n);else if(n||pin){pin=foc=null;hide()}});
 addEventListener('keydown',e=>{if(e.key=='Escape'){pin=foc=null;hide()}});
 addEventListener('scroll',()=>{if(shown)tell(shown)},true);
-addEventListener('mousemove',e=>{const t=$('#tip'),x=e.target.closest&&e.target.closest('[data-why],[data-n],[data-list]');if(x&&x.dataset.why){tell(x);return}if(!x||(!x.dataset.n&&!x.dataset.list)){rest();return}hide();t.textContent='';if(x.dataset.n){const c=G.cards[x.dataset.n]||{};t.append(el('b','',x.dataset.n+(c.cost?'  '+c.cost:'')),el('i','',c.type||''),el('span','',(c.text||'').replace(/\\n/g,'\n').replace(/CARDNAME/g,x.dataset.n)))}else t.append(el('b','',x.dataset.h),el('span','',x.dataset.list));t.style.display='block';const w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.min(innerWidth-w-8,e.clientX+14)+'px';t.style.top=(e.clientY+16+h>innerHeight?Math.max(8,e.clientY-h-12):e.clientY+16)+'px'});
+addEventListener('mousemove',e=>{const t=$('#tip'),x=e.target.closest&&e.target.closest('[data-why],[data-n],[data-list]');if(x&&x.dataset.why){tell(x);return}if(!x||(!x.dataset.n&&!x.dataset.list)){rest();return}hide();t.textContent='';if(x.dataset.n){const c=G.cards[x.dataset.n]||{};t.append(el('b','',x.dataset.n+(c.cost?'  '+c.cost:'')),el('i','',c.type||''),el('span','',(c.text||'').replace(/\\n/g,'\n').replace(/CARDNAME/g,x.dataset.n)));if(x.dataset.more)t.append(el('i','',x.dataset.more))}else t.append(el('b','',x.dataset.h),el('span','',x.dataset.list));t.style.display='block';const w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.min(innerWidth-w-8,e.clientX+14)+'px';t.style.top=(e.clientY+16+h>innerHeight?Math.max(8,e.clientY-h-12):e.clientY+16)+'px'});
 let last=0;setInterval(()=>{if(G.live||!G.id||want=='live'||idle||lost)poll()},500);setInterval(()=>{if(playing&&!live&&Date.now()-last>=+$('#speed').value){last=Date.now();if(at<G.frames.length-1)go(at+1);else if(!G.live&&G.frames.length){playing=false;draw()}}},50);
 const M=$('#menu');let O={launch:false},asked=false,touched=false;
 function fill(s,items,def){const was=s.value;s.textContent='';for(const[v,n]of items){const o=el('option','',n);o.value=v;s.append(o)}const has=v=>items.some(x=>x[0]==v);s.value=touched&&has(was)?was:has(def)?def:items[0]?items[0][0]:''}
 async function options(refill){try{O=await(await fetch('/options')).json()}catch(e){return}$('#new').hidden=!O.launch||O.running;$('#stop').hidden=!O.launch||!O.running;if(!O.launch)return;
-if(refill){const d=O.decks.map(x=>[x.id,x.name]),p=O.models.map(m=>['local:'+m,m]).concat([['ai',"Forge's AI"]]);const gem=O.models.find(m=>/gemma/i.test(m))||O.models[0];fill($('#deck_a'),d,'control_lantern');fill($('#deck_b'),d,'red');fill($('#ada'),p,gem?'local:'+gem:'ai');fill($('#ben'),p,'ai');$('#nomodel').hidden=O.models.length>0;touched=true}
+if(refill){const d=O.decks.map(x=>[x.id,x.name]),p=(O.person?[['me','Me']]:[]).concat(O.models.map(m=>['local:'+m,m]),[['ai',"Forge's AI"]]);const gem=O.models.find(m=>/gemma/i.test(m))||O.models[0];fill($('#deck_a'),d,'control_lantern');fill($('#deck_b'),d,'red');fill($('#ada'),p,gem?'local:'+gem:'ai');fill($('#ben'),p,'ai');$('#nomodel').hidden=O.models.length>0;touched=true;alone()}
 if(O.error&&!O.running&&!M.open&&O.error!=O.seen){$('#bad').textContent=O.error;M.showModal()}if(O.running&&!G.live)$('#turn').textContent=O.note||'Starting';if(!asked&&!O.running&&!G.id&&want=='live'){asked=true;menu()}}
+// a person plays one game at a time
+function alone(){const me=[$('#ada').value,$('#ben').value].includes('me');if(me)$('#games').value=1;$('#games').disabled=me}
+$('#ada').onchange=$('#ben').onchange=alone;
 async function menu(){$('#bad').textContent='';await options(true);if(!M.open)M.showModal()}
 async function send(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Magic-Table':'1'},body:JSON.stringify(body||{})});return r.json()}
-$('#new').onclick=menu;$('#again').onclick=()=>options(true);$('#cancel').onclick=()=>M.close();$('#stop').onclick=async()=>{$('#stop').disabled=true;try{await send('/stop')}catch(e){}$('#stop').disabled=false;options()};
-$('#go').onclick=async()=>{const b={deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked};$('#go').disabled=true;let r;try{r=await send('/start',b)}catch(e){r={error:'Magic Table is not running any more. Start it again.'}}$('#go').disabled=false;if(r.error){$('#bad').textContent=r.error;return}M.close();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options()};
+$('#new').onclick=menu;$('#again').onclick=()=>options(true);$('#cancel').onclick=()=>M.close();const stop=async()=>{$('#stop').disabled=true;try{await send('/stop')}catch(e){}$('#stop').disabled=false;options()};
+$('#stop').onclick=async()=>{const id=G.id,shown=G.part,button=$('#stop');
+// a saved game may be on the screen, so the server says what is on. Without an answer the page asks to be safe
+if(!shown){if(!O.person)return stop();button.disabled=true;let g;try{g=await(await fetch('/game?id=live&from=1000000&feed=0',{signal:AbortSignal.timeout(2000)})).json()}catch(e){}button.disabled=false;if(g&&!(g.live&&g.people&&g.people.length))return stop()}
+sureTo('Throw this game out? It counts for nobody.','Stop',shown?()=>G.id==id&&G.part:()=>true,stop)};
+$('#concede').onclick=()=>{const as=G.me,id=G.id;sureTo('Give up this game? It counts as a loss.','Concede',()=>G.id==id&&G.part,async()=>{let r;try{r=await send('/concede',{as,game:id})}catch(e){r={error:'The server gave no answer.'}}if(r.error){refused=r.error;panel()}})};
+$('#back').onclick=()=>{sure=null;$('#sure').close()};
+$('#yes').onclick=e=>{const s=sure;if(!s||Date.now()-s.at<400||e.detail>1||lost||idle||!s.holds())return;sure=null;$('#sure').close();s.then()};
+for(const text of FORGE)$('#forge ul').append(el('li','',text));
+// a key that is held down presses once
+addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure'))e.preventDefault()},true);
+$('#go').onclick=async()=>{const b={deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked};$('#go').disabled=true;let r;try{r=await send('/start',b)}catch(e){r={error:'Magic Table is not running any more. Start it again.'}}$('#go').disabled=false;if(r.error){$('#bad').textContent=r.error;return}M.close();G.old=true;panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options()};
 let wasOn=false;setInterval(async()=>{if(!O.launch)return;await optionsQuiet()},1500);async function optionsQuiet(){const e=O.error;await options(false);if(O.running!=wasOn){wasOn=O.running;list()}}
 M.addEventListener('close',()=>{O.seen=O.error});
 list();poll().then(()=>options(false));

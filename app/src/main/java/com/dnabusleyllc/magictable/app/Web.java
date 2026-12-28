@@ -26,6 +26,7 @@ import org.apache.catalina.connector.Response;
 import org.apache.catalina.valves.ErrorReportValve;
 import org.apache.catalina.valves.ValveBase;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+import tools.jackson.databind.JsonNode;
 
 /** The routes, the checks and the headers. */
 final class Web implements Filter {
@@ -34,13 +35,15 @@ final class Web implements Filter {
   private final Path folder;
   private final Games games;
   private final Table table;
+  private final Launcher launcher;
   private final byte[] page;
   private final Map<String, String> headers;
 
-  /** `table` is the app's own game, or null. */
-  Web(Path folder, Table table) {
+  /** `table` is the game of the command line, `launcher` the menu. At most one of them is there. */
+  Web(Path folder, Table table, Launcher launcher) {
     this.folder = folder;
     this.table = table;
+    this.launcher = launcher;
     games = new Games(folder);
     String unusable = "There is no usable viewer.html in " + folder + ".";
     try {
@@ -125,7 +128,7 @@ final class Web implements Filter {
     } else if (!name.equals("127.0.0.1") && !name.equals("localhost")) {
       refuse(answer, 403, "Forbidden.");
     } else if (method.equals("POST")) {
-      refuse(answer, 403, "Forbidden.");
+      post(asked, answer, host);
     } else if ("cross-site".equals(asked.getHeader("Sec-Fetch-Site")) && !path.equals("/")) {
       refuse(answer, 403, "Forbidden.");
     } else {
@@ -134,14 +137,24 @@ final class Web implements Filter {
           case "/" -> send(answer, "text/html; charset=utf-8", page);
           case "/ada.svg", "/ben.svg" ->
               send(answer, "image/svg+xml", Files.readAllBytes(folder.resolve(path.substring(1))));
-          case "/options" -> json(answer, Games.JSON.createObjectNode().put("launch", false));
+          case "/options" ->
+              json(
+                  answer,
+                  launcher == null
+                      ? Games.JSON.createObjectNode().put("launch", false)
+                      : launcher.options());
           case "/games" -> json(answer, games.list());
           case "/game" -> {
             String query = asked.getQueryString();
             String id = value(query, "id", "live");
             int from = number(value(query, "from", "0"));
             int feed = number(value(query, "feed", "0"));
-            Object live = table == null ? null : table.shown(id, from, feed);
+            String as = value(query, "as", "");
+            int decision = number(value(query, "decision", "0"));
+            Object live =
+                launcher != null
+                    ? launcher.shown(id, from, feed, as, decision)
+                    : table != null ? table.shown(id, from, feed) : null;
             json(answer, live != null ? live : games.game(id, from, feed));
           }
           default -> refuse(answer, 404, "Not found.");
@@ -149,6 +162,68 @@ final class Web implements Filter {
       } catch (IOException | RuntimeException e) {
         refuse(answer, 500, "Something went wrong.");
       }
+    }
+  }
+
+  /**
+   * Start, Stop, and a person's answer and concession, with the checks of do_POST in viewer.py, in
+   * its order.
+   */
+  private void post(HttpServletRequest asked, HttpServletResponse answer, String host)
+      throws IOException {
+    String origin = asked.getHeader("Origin");
+    String site = asked.getHeader("Sec-Fetch-Site");
+    // Other sites cannot send X-Magic-Table without a permission that nobody gives them.
+    if (launcher == null
+        || !"1".equals(asked.getHeader("X-Magic-Table"))
+        || origin != null && !origin.equals("http://" + host)
+        || site != null && !site.equals("same-origin")) {
+      refuse(answer, 403, "Forbidden.");
+      return;
+    }
+    String size = asked.getHeader("Content-Length");
+    if (size == null || !size.matches("[0-9]+") || number(size) > 4096) {
+      refuse(answer, 413, "Too large.");
+      return;
+    }
+    try {
+      JsonNode body;
+      try {
+        byte[] raw = asked.getInputStream().readNBytes(number(size));
+        body = raw.length == 0 ? Games.JSON.createObjectNode() : Games.JSON.readTree(raw);
+      } catch (RuntimeException e) {
+        body = null;
+      }
+      // Only spaces is read as no value.
+      if (body == null || body.isMissingNode()) {
+        refuse(answer, 400, "Bad request.");
+        return;
+      }
+      String path = asked.getRequestURI();
+      // viewer.py compares the path with its query.
+      boolean plain = asked.getQueryString() == null;
+      String error =
+          switch (plain ? path : "") {
+            case "/start" -> launcher.start(body);
+            case "/stop" -> launcher.stop();
+            case "/answer" ->
+                launcher.answer(
+                    body.path("as").stringValue(""),
+                    body.path("game").stringValue(""),
+                    Launcher.whole(body.path("decision")),
+                    body.path("answer").stringValue(null));
+            case "/concede" ->
+                launcher.concede(
+                    body.path("as").stringValue(""), body.path("game").stringValue(""));
+            default -> null;
+          };
+      if (error == null) {
+        refuse(answer, 404, "Not found.");
+      } else {
+        json(answer, Games.JSON.createObjectNode().put("error", error));
+      }
+    } catch (RuntimeException e) {
+      refuse(answer, 500, "Something went wrong.");
     }
   }
 

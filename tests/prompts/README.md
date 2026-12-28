@@ -1,6 +1,6 @@
 # Saved prompts
 
-Games replayed through the pilot. Every menu and prompt is committed, so a change to them shows in a diff. The Java pilot has to write the same files (`docs/java-move.md`). Spec 008 has the reasons.
+Games replayed through the pilot. Every menu and prompt is committed, so a change to them shows in a diff. They also have to stay the same when the pilot reads the `SeatView` instead of the text (step R of `docs/java-move.md`). Spec 008 has the reasons.
 
     python3 tools/prompts.py            compare, print a diff, exit 1 if anything differs
     python3 tools/prompts.py --write    write the expected files again
@@ -24,7 +24,9 @@ Every `.txt` file is a transcript, except `system.txt` and names that end in `.p
 
 Nor is `advice.json`. It holds 50 single decisions, taken from saved games with help, with only what their prompts are made from: the deck list of the model's side as the table answered `deck`, the rules text of the other cards, and for each decision its board, its last 18 events, its facts, the names seen and shown, and the question. Each has a label that says what is counted for it. Spec 018 has the rules for the labels, and `tools/advice.py` reads the file. It may not hold paths, web addresses or keys either.
 
-`tools/attacks.py` reads both `several.json` and `advice.json`, and takes the attacks with a clear label from each (spec 033). A change to either file changes what it measures.
+`tools/attacks.py` reads both `several.json` and `advice.json`, and takes the attacks with a clear label from each (spec 033). A change to either file changes what it measures. `tools/steps.py` reads both through `tools/attacks.py` (spec 034).
+
+`walkers.json` has the format of `advice.json`. It holds 30 attacks with a planeswalker on the menu, from games that gave no case to the two other files: 10 where a planeswalker can be killed, 10 where none can, and 10 certain wins. Spec 050 has the rules for the labels and what it is for.
 
 A transcript holds only what one seat was shown. It may not hold paths, web addresses or keys.
 

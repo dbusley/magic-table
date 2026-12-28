@@ -1,5 +1,26 @@
 # 021: the queue does not fit the size limit
 
+**Settled on 2026-12-27.** The owner chose to split the spec in three, along other lines than option 2 below: 021, version 3, says what would run and starts nothing. 035 runs one job, reports it and takes turns with builds. 036 has install, uninstall, pause, stop and status. Counted by function, the 551 lines on the branch divide into about 215, 220 and 120.
+
+Every criterion of version 2 is in one of the three:
+
+| Version 2 | Now |
+| --- | --- |
+| AC-1 to AC-8 | 021, AC-1 to AC-8 |
+| AC-9 | 035, AC-1 |
+| AC-10 | 021, AC-9 |
+| AC-11, AC-12 | 035, AC-3 and AC-4 |
+| AC-13 | 035, AC-6 |
+| AC-14, AC-15, AC-16 | 035, AC-9, AC-10 and AC-11. The reason `The owner stopped it.` is in 036, AC-2, because `stop` is there. |
+| AC-17 | 036, AC-1 |
+| AC-18 | 035, AC-7 |
+| AC-19, AC-20 | 035, AC-12 and AC-13 |
+| AC-21 | 036, AC-4 |
+| AC-22 | 035, AC-2 |
+| AC-23, AC-24 | 036, AC-5 and AC-7 |
+
+The points under "Where the code goes beyond the spec's words" that make the queue safer are accepted, each in the spec it belongs to. The log of the agent, what `status` prints and the exit code 2 were open questions there, and the owner accepted them too. The rest of this note is as it was when the question was open.
+
 The problem is this sentence in section 4:
 
 > Expect about 290 lines of code. That is close to the limit, so the builder stops under rule 8 rather than go over it.

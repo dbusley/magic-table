@@ -1,6 +1,7 @@
 """The viewer page: its pure functions, run by node, and its markup."""
 
-import gzip, json, os, re, shutil, subprocess, sys, tempfile, unittest
+import functools, gzip, json, os, re, shutil, subprocess, sys, tempfile, unittest
+from html.parser import HTMLParser
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,7 +14,8 @@ import viewer
 TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
 const [name, args] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice};
+const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice,
+    ownTurns, ending, logLine, commanders, heading};
 process.stdout.write(JSON.stringify(f[name](...args)));
 """
 
@@ -31,6 +33,7 @@ const made={},node=()=>{const c=new Set(),a={};let t='';return{hidden:true,disab
     setAttribute(n,v){a[n]=String(v)},a}};
 const $=q=>made[q]||(made[q]=node());
 function draw(){draws++;status();if(breaks)throw Error('drawing')}
+const panel=()=>{};
 const fetch=async(url,o)=>{asked.push([url,o]);const a=answer;if(a==='down')throw Error('no');
     return{status:a==='500'?500:200,json:async()=>{if(a==='text')throw Error('not JSON');return JSON.parse(JSON.stringify(a))}}};
 """
@@ -105,6 +108,23 @@ const lose=async()=>{answer='down';await poll();await poll()};
 """
 
 
+# what the title says as games come and go. `seen` is the title at each moment the page asks the server
+TITLES = """
+const eq=(got,want,say)=>{if(JSON.stringify(got)!==JSON.stringify(want))throw Error(say+': '+JSON.stringify(got))};
+const game=(id,live,label)=>({id,live,label,frames:[{}],feed:[],cards:{},over:''});
+const title=()=>$('#title').textContent,seen=[],push=asked.push.bind(asked);
+asked.push=x=>{seen.push(title());return push(x)};
+(async()=>{
+    answer=game('a',true,'red vs auras');await poll();eq(title(),'Magic table','a game that is on');
+    answer=game('a',false,'red vs auras');await poll();eq(title(),'red vs auras','the game is over');
+    // the next game of a set has the same decks: the title must not wait for its second answer
+    seen.length=0;answer=game('b',true,'red vs auras');await poll();eq(seen,['red vs auras','Magic table'],'the next game');
+    answer='down';await poll();await poll();eq(title(),'Magic table','the server is gone');
+    answer=game('c',false,'auras vs red');await poll();eq(title(),'auras vs red','a finished game');
+    process.stdout.write('ok')})().catch(e=>{console.error(e.message);process.exit(1)});
+"""
+
+
 def frame(at, log=(), turn=1, active='Ada', phase='MAIN1', bf=None, **more):
     players = [dict(name=n, bf=(bf or {}).get(n, [])) for n in ('Ada', 'Ben')]
     return dict(
@@ -119,9 +139,7 @@ def said(who, pick, why, at, q=''):
 def run(logs, feed=(), cards=(), **kw):
     """Actions for one frame a second, each holding the given log entries."""
     frames = [frame(i, l, **kw) for i, l in enumerate(logs)]
-    return Page.call(
-        'actions', frames, list(feed), {c: {} for c in cards}, max(len(frames) - 1, 0)
-    )
+    return Page.call('actions', frames, list(feed), {c: {} for c in cards}, max(len(frames) - 1, 0))
 
 
 def card(cost='', type='Instant', text=''):
@@ -182,6 +200,56 @@ process.stdout.write(JSON.stringify(games.map(game => {
   G = game; draw(); return ['.me', '.them'].map(q => $(q).style.background);
 })));
 """
+
+
+# a page that keeps what draw() and list() write into it
+PAGE = """
+function node(tag) {
+    return {tagName: tag.toUpperCase(), children: [], dataset: {}, style: {}, scrollTop: 0,
+        scrollHeight: 0, own: '', parent: null,
+        get textContent() { return this.own + this.children.map(c => c.textContent).join('') },
+        set textContent(x) { this.own = String(x); this.children = [] },
+        get lastChild() { return this.children[this.children.length - 1] },
+        setAttribute() {}, getBoundingClientRect() { return {top: 0, bottom: 0} },
+        append(...all) { for (const c of all) this.insertBefore(c, null) },
+        insertBefore(c, ref) {
+            c.remove(); c.parent = this;
+            const i = ref ? this.children.indexOf(ref) : this.children.length;
+            this.children.splice(i, 0, c) },
+        remove() {
+            if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1);
+            this.parent = null }};
+}
+const nodes = {}, document = {createElement: node, querySelectorAll: () => [],
+    querySelector: q => nodes[q] || (nodes[q] = node('div'))};
+"""
+
+
+def page_line(start):
+    """The line of the page's script that begins so."""
+    return re.search(r'(?m)^%s.*$' % re.escape(start), HTML)[0] + '\n'
+
+
+def page_part(start, end):
+    return re.search(r'(?s)\n(%s.*?)\n%s' % (re.escape(start), re.escape(end)), HTML)[1] + '\n'
+
+
+def page_run(code, data):
+    r = subprocess.run(
+        [NODE, '-e', code],
+        input=json.dumps(data),
+        capture_output=True,
+        text=True,
+        encoding='utf-8',
+        timeout=30,
+    )
+    if r.returncode:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+def turn(n, who):
+    return f'Turn: Turn {n} ({who})'
 
 
 def page_side_padding(half, narrow):
@@ -662,6 +730,52 @@ class Page(unittest.TestCase):
         grey = 'var(--tint-n)'
         self.assertEqual(json.loads(r.stdout), [[green, grey], [green, red], [green, grey]])
 
+    def test_commanders(self):
+        def says(player):
+            return [(x['text'], x['name']) for x in self.call('commanders', player)]
+
+        danitha, ardenn = 'Danitha Capashen, Paragon', 'Ardenn, Intrepid Archaeologist'
+        there = {'i': 1, 'n': danitha}
+
+        def player(cz=(), cmd=(), cd=()):
+            return dict(name='Ada', cz=list(cz), cmd=list(cmd), cd=list(cd))
+
+        def of(name, cost='', cast=0):
+            return {'n': name, 'cast': cast, 'cost': cost}
+
+        self.assertEqual(
+            says(player([there], [of(danitha, '{4}{W}', 1)])),
+            [(f'Commander: {danitha}, {{4}}{{W}} to cast', danitha)],
+        )
+        self.assertEqual(
+            says(player(cmd=[of(danitha, cast=1)])), [(f'Commander: {danitha}', danitha)]
+        )
+        self.assertEqual(
+            says(player([there], [of(danitha, '{2}{W}'), of(ardenn)])),
+            [
+                (f'Commander: {danitha}, {{2}}{{W}} to cast', danitha),
+                (f'Commander: {ardenn}', ardenn),
+            ],
+        )
+        self.assertEqual(
+            says(player(cd=[{'by': 'Ben', 'n': danitha, 'd': 10}])),
+            [(f'10 commander damage from {danitha} (Ben)', danitha)],
+        )
+        self.assertEqual(
+            says(player([there, {'i': 9, 'n': 'Emblem — Ajani'}], [of(danitha)])),
+            [
+                (f'Commander: {danitha}', danitha),
+                ('Command zone: Emblem — Ajani', 'Emblem — Ajani'),
+            ],
+        )
+        # a replay from before this has none of the keys
+        self.assertEqual(says(dict(name='Ada', life=20, hand=[], bf=[])), [])
+        # and the page writes them as text, with the card to point at
+        side = page_part('function side(', 'let held=')
+        self.assertIn('for(const x of commanders(p)){', side)
+        self.assertIn("el('span','meta',x.text)", side)
+        self.assertIn('dataset.n=x.name', side)
+
     def test_counters(self):
         self.assertEqual(self.call('counters', ''), '')
         self.assertEqual(self.call('counters', 'LORE'), 'LORE')
@@ -722,6 +836,1304 @@ class Page(unittest.TestCase):
         )
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout, 'ok')
+
+    def test_title_hides_the_decks_until_the_end(self):
+        label = 'red vs control lantern'
+        for game, want in (
+            (dict(live=True, label=label), 'Magic table'),
+            (dict(live=True), 'Magic table'),
+            (dict(live=False, label=label), label),
+            (dict(live=False, label=''), 'Magic table'),
+            (dict(live=False), 'Magic table'),
+            # no answer says that the game is over, so no deck is named
+            (dict(label=label), 'Magic table'),
+        ):
+            self.assertEqual(self.call('heading', game), want, game)
+        block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
+        code = re.search(r'(?s)\n// what the page knows about.*?(?=\nasync function list\()', HTML)
+        state = re.search(r'\nlet fails=0,.*;\n', HTML)[0]
+        r = subprocess.run(
+            [NODE, '-e', block + SERVER_HEAD + state + code[0] + TITLES],
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            timeout=30,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, 'ok')
+
+    def test_own_turns(self):
+        owners = ('Ada', 'Ben', 'Ben', 'Ada')
+        frames = [frame(n, [turn(n, who)], turn=n, active=who) for n, who in enumerate(owners, 1)]
+        want = ['', "Ada's turn 1", "Ben's turn 1", "Ben's turn 2", "Ada's turn 2"]
+        self.assertEqual(self.call('ownTurns', frames), want)
+        # Ben begins, and the hands before turn 1 are no turn
+        frames = [
+            frame(0, ['Mulligan: Ada has kept a hand of 7 cards'], turn=0, active=None),
+            frame(1, [turn(1, 'Ben')], active='Ben'),
+            frame(2, [turn(2, 'Ada')], turn=2),
+        ]
+        self.assertEqual(self.call('ownTurns', frames), ['', "Ben's turn 1", "Ada's turn 1"])
+        self.assertEqual(self.call('ownTurns', frames[:1]), [''])
+        self.assertEqual(self.call('ownTurns', []), [''])
+
+    def test_own_turns_with_gaps(self):
+        def owners(*frames):
+            return [t.split("'")[0] for t in self.call('ownTurns', list(frames))[1:]]
+
+        # a line of a later frame, also when `active` says otherwise
+        self.assertEqual(
+            owners(frame(0, active='Ada'), frame(1, [turn(1, 'Ben')], turn=2, active='Ben')),
+            ['Ben', 'Ben'],
+        )
+        self.assertEqual(owners(frame(0, [turn(1, 'Ben')], active='Ada')), ['Ben'])
+        # `active` of the last frame with the number, before taking turns
+        self.assertEqual(
+            owners(
+                frame(0, [turn(1, 'Ada')]),
+                frame(1, turn=2, active='Ben'),
+                frame(2, turn=2, active='Ada'),
+            ),
+            ['Ada', 'Ada'],
+        )
+        # taking turns, for several in a row
+        self.assertEqual(
+            owners(frame(0, [turn(1, 'Ada')]), frame(1, [turn(5, 'Ada')], turn=5)),
+            ['Ada', 'Ben', 'Ada', 'Ben', 'Ada'],
+        )
+        # and counted back from the first known turn
+        self.assertEqual(owners(frame(0, turn=4, active='Ben')), ['Ada', 'Ben', 'Ada', 'Ben'])
+        self.assertEqual(owners(frame(0, [turn(3, 'Ben')], turn=0)), ['Ben', 'Ada', 'Ben'])
+        # only all of a line has the form
+        for line in (
+            'Add To Stack: Ada cast Turn: Turn 2 (Ada)',
+            'Turn: Turn 2 (Ada) again',
+            'Turn 2 (Ada)',
+            'Turn: Turn 02 (Ada)',
+            'Turn: Turn 10000 (Ada)',
+            'Turn: Turn \u0662 (Ada)',
+        ):
+            self.assertEqual(owners(frame(0, [turn(1, 'Ada'), line])), ['Ada'], line)
+
+    def test_turns_are_the_players_own(self):
+        def land(n, who):
+            return [turn(n, who), f'Land: {who} played Card {n} ({n})']
+
+        frames = [frame(0, ['Mulligan: Ada has kept a hand of 7 cards'], turn=0, active='')]
+        for n, who in enumerate(('Ada', 'Ben', 'Ben', 'Ada'), 1):
+            frames.append(frame(n, land(n, who), turn=n, active=who))
+        for f in frames:  # as draw() reads them
+            f['players'] = [dict(p, hand=[], gy=[]) for p in f['players']]
+        code = (
+            PAGE
+            + page_line("const $=q=>")
+            + page_part('// pure:start', '// pure:end')
+            + page_line('const nice=')
+            + page_line('let held={},drawn=')
+            + page_part('function keep(', 'function phases(')
+            + page_part('function draw(){', 'function go(')
+            + """
+let G, at, playing = false, live = false, hands = true, pin, foc, ids, lastLife = {};
+const side = () => {}, phases = side, fit = side, sync = side, hide = side, status = side;
+const [game, steps] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const seen = steps.map(step => {
+    G = game; at = step; draw();
+    return {top: $('#turn').textContent, mid: $('#mid').textContent,
+        heads: $('#acts').children.filter(e => e.className == 'l T').map(e => e.textContent),
+        log: $('#log').children.map(e => [e.className, e.textContent])};
+});
+process.stdout.write(JSON.stringify(seen));
+"""
+        )
+        game = dict(id='g', frames=frames, feed=[], cards={}, result='Ben wins on turn 3')
+        hands, first, last = page_run(code, [game, [0, 1, 4]])
+        self.assertEqual((hands['top'], hands['heads']), ('Opening hands', ['Opening hands']))
+        self.assertEqual(first['top'], "Ada's turn 1: first main phase")
+        self.assertEqual(last['top'], "Ada's turn 2: first main phase")
+        self.assertEqual(
+            last['heads'],
+            ["Ada's turn 2", "Ben's turn 2", "Ben's turn 1", "Ada's turn 1", 'Opening hands'],
+        )
+        turns = [text for kind, text in last['log'] if kind == 'l T']
+        self.assertEqual(turns, ["Ada's turn 2", "Ben's turn 2", "Ben's turn 1", "Ada's turn 1"])
+        self.assertIn(['l', 'Ben played Card 3 (3)'], last['log'])
+        self.assertEqual(last['mid'], "Ben wins on Ben's turn 2")
+        self.assertNotRegex(json.dumps([hands, first, last]), r'Turn \d')
+        # a turn's line counts also when only a later frame than the one shown has it
+        late = [
+            frame(0, turn=1, active='Ada'),
+            frame(1, [turn(1, 'Ben')], turn=2, active='Ada'),
+        ]
+        for f in late:
+            f['players'] = [dict(p, hand=[], gy=[]) for p in f['players']]
+        (shown,) = page_run(code, [dict(game, frames=late), [0]])
+        self.assertEqual(shown['top'], "Ben's turn 1: first main phase")
+
+    def test_ending(self):
+        turns = [''] + [f"{('Ben', 'Ada')[n % 2 == 0]}'s turn {(n + 1) // 2}" for n in range(1, 31)]
+        for result, want in (
+            ('Ben wins on turn 9', "Ben wins on Ben's turn 5"),
+            ('draw wins on turn 30', "Draw on Ada's turn 15"),
+            ('Ben wins on turn 31', 'Ben wins'),
+            ('draw wins on turn 31', 'Draw'),
+            ('Ada wins on turn 0', 'Ada wins'),
+            ('Game not finished', 'Game not finished'),
+            ('', ''),
+        ):
+            self.assertEqual(self.call('ending', result, turns), want, result)
+        for line, want in (
+            ('Turn: Turn 9 (Ben)', "Ben's turn 5"),
+            ('Turn: Turn 31 (Ben)', "Ben's turn"),
+            ('Land: Ben played Swamp (9)', 'Land: Ben played Swamp (9)'),
+            ('Game Outcome: Turn 9', 'Game Outcome: Turn 9'),
+        ):
+            self.assertEqual(self.call('logLine', line, turns), want, line)
+
+
+# one Node process for many calls of the page's pure functions
+SEAT_RUN = """
+const calls = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE: () => FORGE};
+process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args))));
+"""
+
+
+def pure(*calls):
+    """The results of these calls, each a name and its arguments."""
+    block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
+    return page_run(block + SEAT_RUN, calls)
+
+
+def views():
+    """Views of real games: by name, [view] or [view, the referee's picture of the same moment]."""
+    with open(os.path.join(ROOT, 'tests', 'seat_views.json'), encoding='utf-8') as f:
+        return json.load(f)
+
+
+def view(kind='priority', choices=(), **more):
+    """A small view made by hand, for what no saved one has."""
+    q = dict(kind=kind, min=1, max=1, choices=list(choices))
+    more.setdefault('you', dict(name='Ada'))
+    more.setdefault('them', dict(name='Ben'))
+    return dict(more, question=q)
+
+
+def offer(id, kind, name='', zone='Hand', mine=True, creature=False, **more):
+    card = dict(id=int(id[1:] or 0) + 1, name=name, zone=zone, mine=mine, creature=creature)
+    for key in ('power', 'toughness', 'tapped', 'sick', 'damage', 'counters', 'under'):
+        if key in more:
+            card[key] = more.pop(key)
+    return dict(more, id=id, kind=kind, card=card)
+
+
+PAGE_HARNESS = r"""
+const assert=require('assert'),INPUT=JSON.parse(require('fs').readFileSync(0,'utf8'));
+let H={};
+class El{
+    constructor(tag,attrs={}){this.tagName=tag.toUpperCase();this.children=[];this.parent=null;this.own='';
+        this.attrs={};this.dataset={};this.value='';this.disabled=false;this.hidden=false;this.open=false;
+        this.scrollTop=this.scrollHeight=this.clientHeight=this.offsetTop=this.offsetWidth=this.offsetHeight=0;
+        this.style={setProperty(k,v){this[k]=v}};this.className='';this.id='';
+        for(const[k,v]of Object.entries(attrs))this.setAttribute(k,v===null?'':v)}
+    get classList(){const e=this,has=()=>e.className.split(' ').filter(x=>x);
+        return{contains:n=>has().includes(n),add(...n){e.className=[...new Set([...has(),...n])].join(' ')},
+        remove(...n){e.className=has().filter(x=>!n.includes(x)).join(' ')},
+        toggle(n,on){const want=on===undefined?!has().includes(n):!!on;this[want?'add':'remove'](n);return want}}}
+    setAttribute(n,v){this.attrs[n]=String(v);if(n=='id')this.id=String(v);if(n=='class')this.className=String(v);
+        if(n=='hidden')this.hidden=true;if(n.startsWith('data-'))this.dataset[n.slice(5)]=String(v);
+        if(n=='value')this.value=String(v)}
+    getAttribute(n){return n in this.attrs?this.attrs[n]:null}
+    removeAttribute(n){delete this.attrs[n]}
+    get textContent(){return this.own+this.children.map(c=>c.textContent).join('')}
+    set textContent(x){for(const c of this.children)c.parent=null;this.own=String(x);this.children=[]}
+    get firstChild(){return this.children[0]||null}
+    get lastChild(){return this.children[this.children.length-1]||null}
+    get parentNode(){return this.parent}
+    get isConnected(){let e=this;while(e.parent)e=e.parent;return e.tagName=='ROOT'}
+    append(...all){for(const c of all)this.insertBefore(c,null)}
+    insertBefore(c,ref){c.remove();c.parent=this;const i=ref?this.children.indexOf(ref):this.children.length;
+        this.children.splice(i,0,c)}
+    remove(){if(this.parent){this.parent.children.splice(this.parent.children.indexOf(this),1);this.parent=null}}
+    contains(e){for(;e;e=e.parent)if(e==this)return true;return false}
+    matches(sel){return sel.split(',').some(one=>{const parts=one.trim().split(/\s*(>)\s*|\s+/).filter(x=>x);
+        const fits=(e,s)=>[...s.matchAll(/([#.]?)([\w-]+)|\[([\w-]+)\]/g)].every(m=>m[3]?m[3] in e.attrs||
+            e.dataset[m[3].slice(5)]!==undefined:m[1]=='#'?e.id==m[2]:m[1]=='.'?e.classList.contains(m[2]):
+            e.tagName==m[2].toUpperCase());
+        const up=(e,i,direct)=>{if(i<0)return true;if(parts[i]=='>')return up(e,i-1,true);
+            for(let p=e.parent;p;p=p.parent){if(fits(p,parts[i])&&up(p,i-1,false))return true;if(direct)return false}
+            return false};
+        return fits(this,parts[parts.length-1])&&up(this,parts.length-2,false)})}
+    all(){return this.children.flatMap(c=>[c,...c.all()])}
+    querySelectorAll(sel){return this.all().filter(e=>e.matches(sel))}
+    querySelector(sel){return this.querySelectorAll(sel)[0]||null}
+    closest(sel){for(let e=this;e&&e.matches;e=e.parent)if(e.matches(sel))return e;return null}
+    getBoundingClientRect(){return{top:0,bottom:0,left:0,right:0}}
+    focus(){H.document.activeElement=this}
+    showModal(){this.open=true}
+    close(){this.open=false;(this.listeners||[]).forEach(f=>f())}
+    addEventListener(type,f){if(type=='close')(this.listeners=this.listeners||[]).push(f)}
+}
+const tree=([tag,attrs,children,text])=>{const e=new El(tag,attrs);e.own=text;
+    for(const c of children)e.append(tree(c));return e};
+
+// the app's server: one game. A seat is told its question unless it says it has it
+const SEATS=['Ada','Ben'];
+function server(more){return Object.assign({id:'g1',live:true,people:['Ada'],frames:[picture()],
+    decision:0,view:null,problem:'',revealed:[],pictures:1,posts:[],asked:[],refuse:'',down:false,
+    hold:null,result:'',record:'',over:'',person:true,running:true,models:[]},more)}
+function picture(more){const side=name=>({name,life:20,lib:50,hand:[{i:name=='Ada'?1:2,n:name=='Ada'?'Mountain':'Island'}],
+    gy:[],ex:[],bf:[]});
+    return Object.assign({turn:1,phase:'MAIN1',active:'Ada',players:SEATS.map(side),stack:[],nlog:0,log:[],at:0},more)}
+async function serve(S,url,o){
+    if(S.down)throw Error('down');
+    const json=x=>({status:200,json:async()=>JSON.parse(JSON.stringify(x))});
+    if(o&&o.method=='POST'){const body=JSON.parse(o.body);S.posts.push([url,body]);
+        if(S.hold)await S.hold;
+        const error=S.refuse;if(!error&&url=='/answer')S.decision=0;return json({error})}
+    const[path,query]=url.split('?');
+    if(path=='/games')return json([]);
+    if(path=='/options')return json(Object.assign({launch:true,running:S.running,note:'',error:'',
+        decks:[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{}));
+    S.asked.push(url);if(url.includes('from=1000000')){S.limit=o&&o.signal&&o.signal.ms;if(S.hold)await S.hold}
+    const q=new URLSearchParams(query),as=q.get('as'),from=+q.get('from');
+    const hide=S.people&&S.live;
+    const frames=S.frames.slice(from).map(f=>!hide?f:Object.assign({},f,{players:f.players.map(p=>
+        p.name==as?p:Object.assign({},p,{hand:p.hand.map(()=>({i:0,n:''}))}))}));
+    const a={id:S.id,live:S.live,frames,feed:[],cards:{},result:S.result,record:S.record,over:S.over};
+    if(!S.id)a.live=false;
+    if(S.people)a.people=S.people;
+    if(S.pilots)a.pilots=S.pilots;
+    if(hide&&S.people.includes(as)){a.seat={name:as,decision:S.decision,pictures:S.pictures,problem:S.problem,
+        revealed:S.revealed};
+        if(S.decision&&S.decision!=+q.get('decision')){a.seat.view=JSON.parse(JSON.stringify(S.view));
+            // a saved view may be of the other seat
+            if(a.seat.view.you){a.seat.view.you.name=as;a.seat.view.them.name=as=='Ben'?'Ada':'Ben'}}}
+    return json(a)}
+
+const settle=()=>new Promise(r=>setImmediate(()=>setImmediate(r)));
+// one load of the page
+async function page(S,more){
+    const root=new El('root');root.append(tree(INPUT.tree));
+    const P={S,now:1000,timers:[],keys:[],moves:[],seq:0};H=P;
+    const document={activeElement:null,body:root.querySelector('body')||root,
+        createElement:t=>new El(t),querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
+    P.document=document;P.root=root;
+    const later=(f,ms,every)=>{const id=++P.seq;P.timers.push({id,f,at:P.now+ms,every});return id};
+    class Clock{static now(){return P.now}toLocaleTimeString(){return'1:00'}}
+    await start(document,(u,o)=>serve(S,u,o),(f,ms)=>later(f,ms||0),(f,ms)=>later(f,ms,ms),Clock,
+        {timeout:ms=>({ms})},(t,f,c)=>{if(t=='keydown')P.keys.push(f);if(t=='mousemove')P.moves.push(f)},{hash:''},{replaceState(){}},
+        class{observe(){}},()=>({matches:!!more}),1280,800);
+    P.$=s=>root.querySelector(s);
+    P.pass=async ms=>{const end=P.now+ms;await settle();
+        for(;;){const due=P.timers.filter(t=>t.at<=end).sort((a,b)=>a.at-b.at||a.id-b.id)[0];if(!due)break;
+            P.now=due.at;if(due.every)due.at+=due.every;else P.timers.splice(P.timers.indexOf(due),1);
+            due.f();await settle()}
+        P.now=end;await settle()};
+    // every button the person can see, by its words
+    const seen=e=>{for(;e;e=e.parent)if(e.hidden)return false;return true};
+    P.buttons=where=>root.querySelector(where||'#ask').querySelectorAll('button').filter(seen);
+    P.words=b=>b.firstChild?b.firstChild.textContent:b.textContent;
+    P.names=where=>P.buttons(where).map(P.words);
+    P.button=(name,where)=>{const b=P.buttons(where).find(b=>P.words(b)==name);
+        assert(b,'no button '+name+' in '+JSON.stringify(P.names(where)));return b};
+    P.press=async(name,detail,where)=>{const b=typeof name=='string'?P.button(name,where):name;
+        if(!b.disabled&&b.onclick)b.onclick({target:b,detail:detail===undefined?1:detail});await settle()};
+    P.off=b=>b.getAttribute('aria-disabled')=='true';
+    P.key=async(key,repeat,target)=>{let stopped=false;
+        for(const f of P.keys)f({key,repeat,target:target||P.document.body,preventDefault(){stopped=true}});
+        await settle();return stopped};
+    P.q=()=>P.$('#q').textContent;
+    P.panel=()=>!P.$('#ask').hidden;
+    P.posts=()=>S.posts.map(p=>p[1]);
+    await P.pass(1000);
+    return P}
+// a question comes, and the person has had the time to read it
+async function comes(P,view,decision,more){Object.assign(P.S,{view,decision},more);await P.pass(1000)}
+"""
+PAGE_SCENARIOS = r"""
+const V=name=>JSON.parse(JSON.stringify(INPUT.views[name][0])),eq=assert.deepStrictEqual;
+// a small question made by hand
+const ask=(kind,choices,more)=>Object.assign({phase:'MAIN1',yourTurn:true,you:{name:'Ada'},them:{name:'Ben'},
+    question:{kind,title:'',min:1,max:1,choices}},more);
+const way=(id,kind)=>({id,kind:kind||id,label:id});
+const creature=(id,card,name,other)=>({id,kind:'attack',label:id,other,card:{id:card,name,zone:'Battlefield',mine:true,creature:true,power:2,toughness:2}});
+const SCENARIOS={
+async loads(){
+    const view=V('land');view.hand=[{id:1,name:'Mountain'},{id:2,name:'Shock'}];
+    const S=server({decision:5,view});const P=await page(S);
+    eq(S.asked.slice(0,2),['/game?id=live&from=0&feed=0','/game?id=live&from=0&feed=0&as=Ada&decision=0']);
+    eq(S.asked.at(-1),'/game?id=live&from=1&feed=0&as=Ada&decision=5');
+    eq([P.panel(),P.q()],[true,'Your first main phase.']);
+    assert(P.names('#ch').includes('Play Mountain ×5'),P.names('#ch'));
+    eq(P.names('#pass'),['Pass','Pass this phase','End turn']);
+    assert(P.$('#pass').textContent.includes('Goes to combat.'));
+    // the board is that of the view: the lands there are those of the view, not of the picture
+    assert(P.$('.me').textContent.includes('Mountain'));
+    eq(P.$('.me').querySelectorAll('.h > .c').map(c=>c.dataset.n),['Mountain','Shock'],'your hand');
+    assert(!P.$('.them').textContent.includes('Island in'),'their hand');
+    // a reload asks the same way and shows the same question
+    S.asked=[];const again=await page(S);
+    eq(S.asked.slice(0,2),['/game?id=live&from=0&feed=0','/game?id=live&from=0&feed=0&as=Ada&decision=0']);
+    eq(again.q(),'Your first main phase.')},
+async answers(){
+    const view=V('land');view.hand=[{id:1,name:'Mountain'},{id:2,name:'Shock'}];
+    const S=server({decision:5,view});const P=await page(S);
+    let free;S.hold=new Promise(r=>free=r);
+    const play=P.button('Play Mountain ×5'),pass=P.button('Pass');
+    await P.press(play);await P.press(play,2);await P.press(pass);await P.press(play);
+    eq(S.posts,[['/answer',{as:'Ada',game:'g1',decision:5,answer:'#0'}]]);
+    eq(P.buttons('#moves').map(P.off),P.buttons('#moves').map(()=>true),'all off while it is on its way');
+    S.hold=null;free();await settle();
+    await P.press(play);eq(S.posts.length,1,'off until the next question');
+    // without a new picture the board stays that of the view
+    await P.pass(1000);
+    eq(P.$('.me').querySelectorAll('.h > .c').length,2,'the hand of the view');
+    // the next question
+    S.asked=[];await comes(P,V('ok'),6);
+    eq(P.q(),'Ben has Raging Goblin on the stack. You have R floating.');
+    assert(!P.off(P.button('Let it resolve')));
+    await P.press('Let it resolve');
+    eq(P.posts().at(-1),{as:'Ada',game:'g1',decision:6,answer:'ok'})},
+async soon(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    await P.press('Pass');S.asked=[];await P.pass(1900);
+    assert(S.asked.length>=12&&S.asked.length<=18,'every 0.15 s: '+S.asked.length);
+    assert(S.asked[0].endsWith('&decision=0'));
+    eq(P.q(),'Waiting for Ben');S.asked=[];await P.pass(2000);S.asked=[];await P.pass(2000);
+    eq(S.asked.length,4,'then every 0.5 s')},
+async refused(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    S.refuse='That question is no longer open.';
+    await P.press('Pass');
+    assert(P.$('#told').textContent.includes('That question is no longer open.'));
+    assert(!P.off(P.button('Pass')),'on again');
+    await P.pass(1000);assert(P.$('#told').textContent.includes('no longer open'),'it stays');
+    S.refuse='';await P.press('Pass');eq(S.posts.length,2);
+    // refused by the game: the table asks again with the reason, under the same number
+    const view=V('land');view.said=[{kind:'error',text:'illegal discard'}];
+    await comes(P,view,5);
+    assert(P.$('#told').textContent.includes('illegal discard'),P.$('#told').textContent);
+    assert(!P.off(P.button('Pass')));
+    // and a card name that the table rejected opens the question again
+    await P.press('Pass');await comes(P,V('land'),5,{problem:'not an answer: deck'});
+    assert(P.$('#told').textContent.includes('not an answer: deck'));assert(!P.off(P.button('Pass')))},
+async lostAnswer(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    S.down=true;await P.press('Pass');
+    assert(P.$('#told').textContent.includes('no answer'),P.$('#told').textContent);
+    await P.pass(2000);assert(P.off(P.button('Pass')),'off without a server');
+    await P.press('Pass');S.down=false;await P.press('Pass');eq(S.posts.length,0,'still not live');
+    await P.pass(1000);assert(!P.off(P.button('Pass')));
+    await P.press('Pass');eq(S.posts.length,1);
+    // a server that is back with no game has no question
+    Object.assign(S,{id:'',people:null,frames:[]});await P.pass(2000);eq(P.panel(),false)},
+async readFirst(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    Object.assign(S,{decision:6,view:V('ok')});
+    while(!P.names().includes('Let it resolve'))await P.pass(50);
+    await P.press('Let it resolve');eq(S.posts,[],'within 0.4 s of the question');
+    await P.pass(300);await P.press('Let it resolve');eq(S.posts,[]);
+    await P.pass(200);await P.press('Let it resolve',2);eq(S.posts,[],'the second press of a double click');
+    await P.press('Let it resolve');eq(S.posts.length,1);
+    // a choice about a card is held to the same
+    Object.assign(S,{decision:7,view:V('words')});
+    while(!P.names().includes('Cast Duress, {B}'))await P.pass(50);
+    await P.press('Cast Duress, {B}');eq(S.posts.length,1);
+    await P.pass(500);await P.press('Cast Duress, {B}',2);eq(S.posts.length,1);
+    await P.press('Cast Duress, {B}');eq(S.posts.length,2)},
+async keys(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    const b=P.button('Pass');
+    eq([await P.key('Enter',true,b),await P.key(' ',true,b),await P.key('Enter',false,b),await P.key('Tab',true,b)],
+        [true,true,false,false],'a held key presses once');
+    // Space in the panel scrolls what is there, and does not pause the pictures
+    let plays=0;P.$('#play').click=()=>plays++;
+    const inside=P.$('#forge').querySelector('ul');assert(inside);
+    await P.key(' ',false,inside);await P.key(' ',false,P.$('#q'));eq(plays,0);await P.key(' ');eq(plays,1);
+    // the focus is not moved to a new question, nor left on a button that is gone
+    const outside=P.$('#prev');outside.focus();await comes(P,V('ok'),6);eq(P.document.activeElement,outside);
+    P.button('Let it resolve').focus();await comes(P,V('land'),7);eq(P.document.activeElement,P.$('#ask'))},
+async land(){
+    const S=server({decision:5,view:V('land2')});const P=await page(S);
+    for(const name of ['Pass','Pass this phase','End turn']){
+        await P.press(name);
+        eq([P.$('#sure').open,P.$('#st').textContent],[true,'You can still play a land this turn. End your turn anyway?']);
+        eq(P.document.activeElement,P.$('#back'));eq(P.$('#yes').textContent,'End turn');
+        await P.pass(500);await P.press(P.$('#back'));eq(P.$('#sure').open,false)}
+    eq(S.posts,[]);
+    await P.press('End turn');await P.press(P.$('#yes'));eq(S.posts,[],'too soon');
+    await P.pass(500);await P.press(P.$('#yes'),2);eq(S.posts,[],'a double click');
+    await P.press(P.$('#yes'));eq(P.posts(),[{as:'Ada',game:'g1',decision:5,answer:'turn'}]);
+    eq(P.$('#sure').open,false);
+    // without a land to play there is nothing to ask
+    await comes(P,V('chosen'),6);await P.press('End turn');eq(P.$('#sure').open,false);eq(S.posts.length,2);
+    // the dialog goes with its question, and its button answers no other
+    await comes(P,V('land2'),7);await P.press('Pass');eq(P.$('#sure').open,true);
+    await comes(P,V('land'),8);eq(P.$('#sure').open,false);await P.press(P.$('#yes'));eq(S.posts.length,2)},
+async twoTabs(){
+    const S=server({decision:5,view:V('land')});const A=await page(S),B=await page(S);
+    H=A;await A.press('Pass');H=B;await B.pass(1000);
+    eq([B.q(),B.names('#ch')],['Waiting for Ben',[]])},
+async attack(){
+    const view=ask('attack',[creature('#0',1,'Bear'),creature('#1',1,'Bear',9),creature('#2',2,'Bear'),creature('#3',2,'Bear',9),creature('#4',3,'Ox')],
+        {phase:'COMBAT_DECLARE_ATTACKERS'});
+    view.you.battlefield=[];view.them.battlefield=[{id:9,name:'Jace',planeswalker:true,loyalty:4,zone:'Battlefield'}];
+    Object.assign(view.question,{min:0,max:3});
+    const S=server({decision:5,view});const P=await page(S);
+    eq(P.names('#moves'),['Bear 2/2 attacks Ben ×2','Bear 2/2 attacks Jace (loyalty 4) ×2','Ox 2/2 attacks Ben','Done','No attack','Attack with all']);
+    const pressed=()=>P.buttons('#ch').filter(b=>b.getAttribute('aria-pressed')=='true').map(P.words);
+    const face=P.buttons('#ch')[0],jace=P.buttons('#ch')[1];
+    assert(!P.off(P.button('Done')),'none is enough');
+    // each press picks one more, and after the last takes them back
+    await P.press(face);eq(pressed(),['Bear 2/2 attacks Ben, 1 of 2 picked']);
+    await P.press(face,2);eq(pressed(),['Bear 2/2 attacks Ben, 2 of 2 picked']);
+    await P.press(face,3);eq(pressed(),[]);
+    await P.press(face);await P.press(face);
+    // an attacker has one target: picking it for another moves it
+    await P.press(jace);eq(pressed(),['Bear 2/2 attacks Ben, 1 of 2 picked','Bear 2/2 attacks Jace (loyalty 4), 1 of 2 picked']);
+    eq(S.posts,[]);await P.press('Done');eq(P.posts()[0].answer,'#2;#1');
+    // a creature that attacks nobody yet goes first
+    await comes(P,view,6);await P.press(P.buttons('#ch')[1]);await P.press(P.buttons('#ch')[0]);
+    await P.press('Done');eq(P.posts()[1].answer,'#1;#2');
+    const other=JSON.parse(JSON.stringify(view));other.question.choices.reverse();
+    Object.assign(S,{decision:7,view:other});
+    while(!P.names().includes('Ox 2/2 attacks Ben'))await P.pass(50);
+    await P.press(P.buttons('#ch')[0]);eq(pressed(),[],'too soon to pick');
+    await P.pass(500);await P.press('Attack with all');await P.press('Done');eq(P.posts()[2].answer,'#4;#2;#0');
+    await comes(P,view,8);await P.press('Attack with all');eq(S.posts.length,3,'it only picks');
+    await P.press('Attack with all');await P.press('Done');eq(P.posts()[3].answer,'#0;#2;#4');
+    await comes(P,view,9);await P.press('No attack');eq(P.posts()[4].answer,'none')},
+async block(){
+    const hit=(id,card,other)=>({id,kind:'block',label:id,other,card:{id:card,name:'Wall',mine:true,creature:true,toughness:4,zone:'Battlefield'}});
+    const view=ask('block',[hit('#0',1,8),hit('#1',1,9)],{});
+    view.them.battlefield=[8,9].map(id=>({id,name:'Goblin',creature:true,power:1,toughness:1,zone:'Battlefield'}));
+    Object.assign(view.question,{min:0,max:2});
+    const S=server({decision:5,view});const P=await page(S);
+    eq(P.names('#moves'),['Wall 0/4 blocks Goblin 1/1 (1 of 2)','Wall 0/4 blocks Goblin 1/1 (2 of 2)','Done','No block']);
+    const [one]=P.buttons('#ch');
+    await P.press(one);await P.press(one);await P.press('Done');eq(P.posts()[0].answer,'none');
+    // one creature blocks one attacker
+    await comes(P,view,6);const [c,d]=P.buttons('#ch');await P.press(c);await P.press(d);eq(P.buttons('#ch').map(x=>x.getAttribute('aria-pressed')).slice(0,2),['false','true']);
+    await P.press('Done');eq(P.posts()[1].answer,'#1')},
+async several(){
+    const view=V('discard');Object.assign(view.question,{min:2,max:2});
+    Object.assign(view.said[0],{cards:view.said[0].cards.slice(0,2),of:4});
+    const S=server({decision:5,view,revealed:[{pictures:1,zone:'Hand',cards:['Shock'],of:3}]});const P=await page(S);
+    assert(P.q().endsWith('Pick 2.'),P.q());
+    eq(P.names('#moves').slice(-1),['Done'],'no None when some must be picked');
+    assert(P.off(P.button('Done')));await P.press('Done');eq(S.posts,[]);
+    const two=P.buttons('#ch')[0];await P.press(two);assert(P.off(P.button('Done')));await P.press(two);
+    assert(!P.off(P.button('Done')));await P.press(P.buttons('#ch')[1]);
+    assert(P.off(P.button('Done')),'one too many');await P.press(P.buttons('#ch')[1]);
+    assert(P.$('#told').textContent.includes("You were shown Ben's hand: Raise the Alarm, Boggart Brute (2 of 4 cards)"),P.$('#told').textContent);
+    assert(P.$('#acts').textContent.includes("You were shown Ben's hand: Shock (1 of 3 cards)"),P.$('#acts').textContent);
+    await P.press('Done');eq(P.posts()[0].answer,'#0;#2');
+    // one of at most one, or none of it
+    await comes(P,V('targets'),6);eq(P.names('#moves').at(-1),'None');
+    await P.press('None');eq(P.posts()[1].answer,'none');
+    await comes(P,V('targets'),7);await P.press(P.buttons('#ch')[1]);eq(P.posts()[2].answer,'#1')},
+async order(){
+    const S=server({decision:5,view:V('order')});const P=await page(S);
+    const all=P.buttons('#ch');
+    await P.press(all[1]);assert(P.off(P.button('Done')));
+    eq(P.$('#picked').children.map(c=>c.textContent.slice(0,13)),['Nova Hellkite']);
+    await P.press('Start over');eq(P.$('#picked').children,[]);
+    await P.press(all[1]);await P.press(all[1]);await P.press(all[0]);
+    eq(P.$('#picked').children.map(c=>c.textContent.slice(0,6)),['Nova H','Impact']);
+    await P.press('Done');eq(P.posts()[0].answer,'#1;#0')},
+async name(){
+    const S=server({decision:5,view:V('name')});const P=await page(S);
+    const box=P.$('#card');assert(P.off(P.button('Done')));
+    box.value='  Watery Grave ';box.oninput();assert(!P.off(P.button('Done')));
+    box.onkeydown({key:'Enter',repeat:true,preventDefault(){}});await settle();eq(S.posts,[],'held down');
+    box.onkeydown({key:'Enter',preventDefault(){}});await settle();eq(P.posts()[0].answer,'Watery Grave')},
+async taps(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    assert(!P.names('#ch').some(n=>n.startsWith('Tap Mountain')));
+    await P.press('Tap lands yourself');eq(S.posts,[]);
+    await P.press('Tap Mountain for R ×2');eq(P.posts()[0].answer,'#5')},
+async unseen(){
+    const S=server({decision:5,view:{line:3,error:'x'}});const P=await page(S);
+    eq(P.q(),'Forge could not describe this question. Only Stop and Concede are left.');
+    eq(P.names('#moves'),[]);assert(P.buttons('header').some(b=>P.words(b)=='Concede'))},
+async lookingBack(){
+    const S=server({decision:5,view:V('land'),frames:[picture(),picture({at:1,nlog:1})],pictures:2});const P=await page(S);
+    await P.press(P.$('#prev'));
+    eq([P.q(),P.names('#moves')],['You are looking back. The game waits. Press Live to go on.',[]]);
+    eq(P.$('.me').querySelectorAll('.c').length,1,'the older picture');
+    S.asked=[];await P.pass(2000);eq(P.q().slice(0,20),'You are looking back');
+    await P.press(P.$('#live'));eq(P.q(),'Your first main phase.');
+    await P.press('Pass');eq(S.posts,[],'the question is new on the page');
+    await P.pass(500);await P.press('Pass');eq(S.posts.length,1)},
+async ends(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    await P.press('Pass');
+    Object.assign(S,{live:false,result:'Ben wins on turn 1',over:'Finished.'});S.asked=[];await P.pass(1000);
+    eq(S.asked[1].replace(/&as.*/,''),'/game?id=live&from=0&feed=0','everything from 0');
+    eq([P.panel(),P.q(),P.names('#moves')],[true,"Ben wins on Ada's turn 1",[]]);
+    assert(P.$('.them').querySelectorAll('.c').some(c=>c.textContent.includes('Island')),'both hands');
+    assert(!P.buttons('header').some(b=>P.words(b)=='Concede'));
+    // Start: nothing of the last game stands there as the next one's
+    await P.press(P.$('#go'));await P.pass(1000);eq(P.panel(),false,'after Start');
+    Object.assign(S,{id:'g2',live:true,result:'',over:'',decision:0,view:null});await P.pass(2000);
+    eq([P.panel(),P.q(),P.$('#told').textContent],[true,'Waiting for Ben','']);
+    // and a game of Forge's AIs after it has no panel
+    Object.assign(S,{id:'g3',people:null});await P.pass(2000);
+    eq([P.panel(),P.buttons('header').map(P.words).includes('Concede')],[false,false])},
+async replayFromTheList(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    Object.assign(S,{id:'old',live:false,result:'Ada wins on turn 1'});
+    P.$('#pick').onchange({target:{value:'old'}});await P.pass(1000);
+    eq(P.panel(),false)},
+async stopAndConcede(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    for(const[button,text,yes,path]of [['#concede','Give up this game? It counts as a loss.','Concede','/concede'],
+        ['#stop','Throw this game out? It counts for nobody.','Stop','/stop']]){
+        await P.press(P.$(button));eq([P.$('#sure').open,P.$('#st').textContent,P.$('#yes').textContent],[true,text,yes]);
+        await P.pass(500);await P.press(P.$('#back'));eq(S.posts.filter(p=>p[0]==path),[]);
+        await P.press(P.$(button));await P.pass(500);await P.press(P.$('#yes'));
+        eq(S.posts.filter(p=>p[0]==path).length,1,path)}
+    eq(S.posts.find(p=>p[0]=='/concede')[1],{as:'Ada',game:'g1'})},
+async asBen(){
+    const S=server({people:['Ben'],decision:5,view:V('land'),frames:[picture({active:'Ben'})],pilots:["Forge's AI",'you']});
+    const P=await page(S);
+    eq(S.asked[1],'/game?id=live&from=0&feed=0&as=Ben&decision=0');
+    const who=side=>P.$(side).querySelector('.who').textContent;
+    eq([who('.me'),who('.them')],['Ben','Ada']);
+    await P.press('Pass');eq(P.posts()[0].as,'Ben');
+    await P.pass(1000);eq([who('.me'),who('.them'),P.q()],['Ben','Ada','Waiting for Ada'],'between questions');
+    // the command zone has a place beside each hand, empty and hidden
+    S.frames.push(picture({active:'Ben',at:1,nlog:1}));await P.pass(1000);
+    eq([who('.me'),who('.them')],['Ben','Ada'],'a new picture');
+    assert(P.$('.me').querySelector('.bar').textContent.includes('you · '),P.$('.me').textContent);
+    for(const side of ['.me','.them'])eq([P.$(side).querySelector('.cz').hidden,P.$(side).querySelector('.cz').textContent],[true,''])},
+async menu(){
+    const S=server({id:'',people:null,frames:[],running:false});const P=await page(S);
+    for(const pilot of ['#ada','#ben'])eq(P.$(pilot).children.map(o=>[o.value,o.textContent]),[['me','Me'],['ai',"Forge's AI"]]);
+    eq([P.$('#ada').value,P.$('#ben').value,P.$('#games').disabled],['ai','ai',false],'as before');
+    for(const pilot of ['#ada','#ben']){
+        P.$('#games').value='7';P.$(pilot).value='me';P.$(pilot).onchange();
+        eq([String(P.$('#games').value),P.$('#games').disabled],['1',true]);
+        P.$(pilot).value='ai';P.$(pilot).onchange();eq(P.$('#games').disabled,false)}},
+async forge(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    eq(P.$('#forge').querySelectorAll('li').length,7);
+    eq(P.$('#forge').querySelector('summary').textContent,'What Forge decides for you')},
+async twoPeople(){
+    const S=server({people:['Ada','Ben'],decision:5,view:V('land')});const P=await page(S);await P.pass(1000);
+    eq([P.panel(),[...new Set(S.asked.map(u=>u.includes('&as=')))]],[false,[false]])},
+async cards(){
+    const land={id:1,name:'Passage',zone:'Battlefield',mine:true,land:true,type:'Land - Swamp',chosenType:'Swamp',keywords:['Indestructible']};
+    const bird={id:2,name:'Bird',zone:'Battlefield',mine:true,creature:true,power:1,toughness:1,keywords:['Flying']};
+    const view=ask('priority',[way('pass')],{you:{name:'Ada',battlefield:[land,bird]},hand:[{id:3,name:'Shock'}],
+        cards:{Shock:{cost:'{R}',type:'Instant',text:'Deals 2 damage.'}}});
+    const S=server({decision:5,view});const P=await page(S);
+    // the text of a card can come with the view alone
+    assert(P.$('.me').querySelector('.h > .c').textContent.includes('{R}'));
+    const ld=P.$('.me').querySelector('.ld'),c=P.$('.me').querySelector('.field').querySelector('.c');
+    eq([ld.style['--k'],ld.dataset.more,c.dataset.more],['#5a4f63','Indestructible','Flying']);
+    for(const f of P.moves)f({target:c,clientX:1,clientY:1});
+    assert(P.$('#tip').textContent.includes('Flying'),P.$('#tip').textContent)},
+async twoAndTwo(){
+    const soldier=id=>({id,name:'Soldier Token',zone:'Battlefield',mine:true,creature:true,token:true,power:1,toughness:1});
+    const goblin=id=>({id,name:'Goblin Token',zone:'Battlefield',creature:true,token:true,power:1,toughness:1,tapped:true});
+    for(const needs of [0,2]){
+        const view=ask('block',[],{you:{name:'Ada',battlefield:[soldier(1),soldier(2)]},them:{name:'Ben',battlefield:[goblin(8),goblin(9)]},
+            combat:[{attacker:8},{attacker:9}]});
+        for(const s of [1,2])for(const g of [8,9])view.question.choices.push({id:'#'+view.question.choices.length,kind:'block',other:g,needs,card:soldier(s)});
+        Object.assign(view.question,{min:0,max:4});
+        const S=server({decision:5,view});const P=await page(S);
+        const more=needs?', needs 2 blockers':'';
+        const one='Soldier Token 1/1 blocks Goblin Token 1/1 (1 of 2)'+more,two='Soldier Token 1/1 blocks Goblin Token 1/1 (2 of 2)'+more;
+        eq(P.names('#ch').slice(0,2),[one+' ×2',two+' ×2']);
+        const [a,b]=P.buttons('#ch'),sent=async()=>{await P.press('Done');const x=P.posts().at(-1).answer;await comes(P,view,++S.n);return x};S.n=5;
+        await P.press(a);await P.press(b);eq(await sent(),'#0;#3','one on each');
+        const [c,d]=P.buttons('#ch');await P.press(c);await P.press(c);eq(await sent(),'#0;#2','both on one');
+        const [e,f]=P.buttons('#ch');await P.press(f);await P.press(f);eq(await sent(),'#1;#3','both on the other');
+        const [g,h]=P.buttons('#ch');await P.press(g);await P.press(g);await P.press(g);eq(await sent(),'none','taken back');
+        const [i,j]=P.buttons('#ch');await P.press(i);await P.press(i);await P.press(j);eq(await sent(),'#2;#1','one moved over');
+        const [k,l]=P.buttons('#ch');await P.press(k);await P.press(l);await P.press(k);eq(await sent(),'#0;#2','both again')}},
+async twoWalkers(){
+    const jace=id=>({id,name:'Jace',zone:'Battlefield',planeswalker:true,loyalty:4});
+    const view=ask('attack',[creature('#0',1,'Bear',8),creature('#1',1,'Bear',9),creature('#2',2,'Bear',8),creature('#3',2,'Bear',9)]);
+    view.them.battlefield=[jace(8),jace(9)];Object.assign(view.question,{min:0,max:2});
+    const S=server({decision:5,view});const P=await page(S);
+    eq(P.names('#ch').slice(0,2),['Bear 2/2 attacks Jace (1 of 2) (loyalty 4) ×2','Bear 2/2 attacks Jace (2 of 2) (loyalty 4) ×2']);
+    const [a,b]=P.buttons('#ch');await P.press(a);await P.press(b);await P.press('Done');eq(P.posts()[0].answer,'#0;#3')},
+async movedOn(){
+    // after an answer, here or in another tab, a new picture is the board
+    for(const elsewhere of [false,true]){
+        const view=V('land');view.hand=[{id:1,name:'Mountain'},{id:2,name:'Shock'}];
+        const S=server({decision:5,view});const P=await page(S);
+        const hand=()=>P.$('.me').querySelectorAll('.h > .c').length;eq(hand(),2);
+        if(elsewhere){S.decision=0;await P.pass(1000);eq([P.q(),hand()],['Waiting for Ben',1])}
+        else{await P.press('Pass');await P.pass(1000);eq(hand(),2);
+            S.frames.push(picture({at:1,nlog:1}));await P.pass(1000);eq(hand(),1)}}},
+async stopOverAReplay(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    const replay=async()=>{const id=S.id,live=S.live;Object.assign(S,{id:'old',live:false});P.$('#pick').onchange({target:{value:'old'}});await P.pass(1000);Object.assign(S,{id,live})};
+    await replay();eq([P.panel(),P.buttons('header').map(P.words)],[false,['Stop']]);
+    S.asked=[];await P.press(P.$('#stop'));
+    eq([S.posts,P.$('#sure').open,P.$('#st').textContent],[[],true,'Throw this game out? It counts for nobody.']);
+    assert(S.asked.some(u=>u.startsWith('/game?id=live&')),S.asked);
+    await P.pass(500);await P.press(P.$('#yes'));eq(S.posts.map(p=>p[0]),['/stop']);
+    // the question to the server has a time limit, and a second press while it is out does nothing
+    eq(S.limit,2000);await P.press(P.$('#back'));
+    let free;S.hold=new Promise(r=>free=r);S.asked=[];await P.press(P.$('#stop'));await P.press(P.$('#stop'));
+    Object.assign(S,{people:null});S.hold=null;free();await settle();await settle();
+    eq([S.posts.length,S.asked.filter(u=>u.includes('from=1000000')).length],[2,1]);Object.assign(S,{people:['Ada']});
+    // nor without an answer from the server
+    S.down=true;await P.press(P.$('#stop'));eq([S.posts.length,P.$('#sure').open],[2,true]);
+    await P.press(P.$('#back'));S.down=false;await P.pass(2000);
+    // a game of Forge's AIs is stopped at once, as before
+    Object.assign(S,{people:null});await P.press(P.$('#stop'));eq([S.posts.length,P.$('#sure').open],[3,false])},
+async refusedConcede(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    S.refuse='You have no seat in a game that is on.';
+    await P.press(P.$('#concede'));await P.pass(500);await P.press(P.$('#yes'));
+    await P.pass(3000);assert(P.$('#told').textContent.includes('no seat'),P.$('#told').textContent);
+    S.refuse='';await comes(P,V('ok'),6);eq(P.$('#told').textContent,'')},
+async scrolled(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    const parts=['#told','#q','#ch'].map(x=>P.$(x));
+    for(const x of parts)x.scrollTop=200;await P.pass(1000);eq(parts.map(x=>x.scrollTop),[200,200,200]);
+    await comes(P,V('ok'),6);eq(parts.map(x=>x.scrollTop),[0,0,0])},
+async other(){
+    // served by viewer.py or app.py: no person in /options and no people in /game
+    const S=server({people:null,person:false,frames:[picture()]});const P=await page(S);
+    S.asked=[];await P.pass(2000);
+    eq([...new Set(S.asked)],['/game?id=live&from=1&feed=0']);
+    eq([P.panel(),P.buttons('header').map(P.words)],[false,['Stop']]);
+    eq(P.$('#ada').children.length,0);
+    await P.press(P.$('#new'));await P.pass(100);
+    eq(P.$('#ada').children.map(o=>o.value),['ai']);
+    S.asked=[];await P.press(P.$('#stop'));eq([P.$('#sure').open,S.posts.map(p=>p[0]),S.asked.filter(u=>u.includes('from=1000000'))],[false,['/stop'],[]]);
+    assert(!P.document.body.classList.contains('seated'))},
+};
+(async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
+    try{await f();out[name]='ok'}catch(e){out[name]=String(e&&e.stack||e).split('\n').slice(0,30).join('\n')}}
+    process.stdout.write(JSON.stringify(out))})();
+"""
+
+class Tree(HTMLParser):
+    """The page's markup as [tag, attributes, children, own text], for the stand-in browser."""
+
+    def __init__(self):
+        super().__init__()
+        self.root = ['html', {}, [], '']
+        self.open = [self.root]
+        self.feed(re.sub(r'(?s)<(style|script)>.*?</\1>', '', HTML))
+
+    def handle_starttag(self, tag, attrs):
+        node = [tag, dict(attrs), [], '']
+        self.open[-1][2].append(node)
+        if tag not in ('meta', 'link', 'img', 'input', 'br'):
+            self.open.append(node)
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.open) - 1, 0, -1):
+            if self.open[i][0] == tag:
+                del self.open[i:]
+                return
+
+    def handle_data(self, data):
+        self.open[-1][3] += data.strip()
+
+
+@functools.lru_cache(maxsize=None)
+def played():
+    """How each scenario went. One Node process runs them all."""
+    script = re.search(r'(?s)<script>(.*)</script>', HTML)[1]
+    start = (
+        'async function start(document,fetch,setTimeout,setInterval,Date,AbortSignal,addEventListener,'
+        'location,history,ResizeObserver,matchMedia,innerWidth,innerHeight){\n' + script + '\n}\n'
+    )
+    return page_run(PAGE_HARNESS + start + PAGE_SCENARIOS, dict(tree=Tree().root, views=views()))
+
+
+@unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 045 by hand')
+class Seat(unittest.TestCase):
+    def test_every_choice_in_words(self):
+        saved = views()
+        got = dict(zip(saved, pure(*[('choices', v[0]) for v in saved.values()])))
+        for name, entries in got.items():
+            offered = [c['id'] for c in saved[name][0]['question'].get('choices', [])]
+            self.assertEqual(sorted(i for e in entries for i in e['ids']), sorted(offered), name)
+            for e in entries:
+                self.assertEqual((e['id'], e['count']), (e['ids'][0], len(e['ids'])), name)
+                self.assertNotRegex(e['text'] + e['hint'], 'CARDNAME|NICKNAME| id\\d|\\(\\d+\\)')
+
+        def says(name, *want):
+            have = [(e['text'], e['hint'], e['count']) for e in got[name]]
+            for text, hint, count in want:
+                self.assertIn((text, hint, count), have, name)
+
+        says('land', ('Play Mountain', '', 5), ('Tap Mountain for R', '', 2))
+        says('stacked', ('Cast Shock, {R}', '', 2), ('Let it resolve', 'Raging Goblin resolves.', 1))
+        says('words', ('Play Multiversal Passage', '', 1))
+        says('attack', ('Raging Goblin 1/1 attacks Ada', 'Haste', 2))
+        says('kick', ('Cast Burst Lightning with Kicker – {4}, {4}{R}', '', 1))
+        says('evoke', ('Cast Deceit with Evoke, {U/B}{U/B}', '', 1))
+        says('warp', ('Cast Nova Hellkite with Warp, {2}{R}', '', 1))
+        says('flashback', ('Cast Think Twice with Flashback, {2}{U}', 'From your graveyard', 1))
+        web = "{W}, Return a Creature.tapped you control to its owner's hand"
+        text = 'Cast Spider-Man, Web-Slinger with Web Slinging, ' + web
+        says('web', (text, 'Forge picks what pays', 1))
+        says('words', ('Cast Bitter Triumph, {1}{B}, Pay 3 life', '', 1))
+        says('words', ('Cast Bitter Triumph, {1}{B}, Discard a card', '', 1))
+        firebrand = 'Use Fanatical Firebrand: {T}, Sacrifice Fanatical Firebrand: It deals 1 damage'
+        self.assertTrue(got['sacrifice'][0]['text'].startswith(firebrand))
+        self.assertIn('Haste', got['sacrifice'][0]['hint'])
+        self.assertNotIn('Forge picks', got['sacrifice'][0]['hint'])
+        says('walker', ('Raging Goblin 1/1 attacks Ben', 'Haste', 1))
+        jace = 'attacks The Theorist, Jace Beleren (loyalty '
+        self.assertIn(jace, got['walker'][1]['text'])
+        needs = [e['text'] for e in got['needs']]
+        self.assertTrue(all(t.endswith(', needs 2 blockers') for t in needs), needs)
+        self.assertRegex(got['block'][0]['text'], r'^Walking Corpse 2/2 blocks .+ \d+/\d+ \(1 of 3\)$')
+        says('targets', ('Walking Corpse 2/2, yours', '', 1), ('Gravedigger 2/2, yours', '', 1))
+        says('discard', ("Raise the Alarm, Ada's, in hand", '', 2), ("Shock, Ada's, in hand", '', 1))
+        says('target', ('Ada', '', 1), ('Ben', '', 1))
+        says('keep', ('yes', '', 1), ('no', '', 1))
+        self.assertTrue(got['order'][0]['text'].startswith('Impact Tremors: Whenever a creature'))
+        says('land', ('Pass', 'Goes to combat. You can still play cards in your second main phase.', 1))
+        self.assertEqual(got['name'], [])
+        # what the saved views do not have: state that tells two cards apart, and a face-down card
+        claw = dict(name='Hired Claw', zone='Battlefield', creature=True, power=1, toughness=2)
+        entries, hidden, mode = pure(
+            (
+                'choices',
+                view(
+                    'choose',
+                    [
+                        offer('#0', 'card', tapped=True, **claw),
+                        offer('#1', 'card', **claw),
+                        offer('#2', 'card', damage=1, **claw),
+                        offer('#3', 'card', counters={'P1P1': 2}, **claw),
+                        offer('#4', 'card', mine=False, **claw),
+                        offer('#5', 'card', **claw),
+                        offer('#6', 'card', sick=True, **claw),
+                    ],
+                ),
+            ),
+            (
+                'choices',
+                view('choose', [offer('#0', 'card', zone='Exile', under='Shock')]),
+            ),
+            (
+                'choices',
+                dict(
+                    view('choose', [dict(id='#0', kind='text', label='CARDNAME deals 2 damage.')]),
+                    question=dict(
+                        kind='choose',
+                        title='MODE for Abrade: ',
+                        min=1,
+                        max=1,
+                        choices=[dict(id='#0', kind='text', label='CARDNAME deals 3 damage.')],
+                    ),
+                ),
+            ),
+        )
+        self.assertEqual(
+            [(e['text'], e['hint'], e['ids']) for e in entries],
+            [
+                ('Hired Claw 1/2, yours, tapped', '', ['#0']),
+                ('Hired Claw 1/2, yours', '', ['#1', '#5']),
+                ('Hired Claw 1/2, yours', '1 damage', ['#2']),
+                ('Hired Claw 1/2, yours', '2 +1/+1', ['#3']),
+                ("Hired Claw 1/2, Ben's", '', ['#4']),
+                ('Hired Claw 1/2, yours', 'new', ['#6']),
+            ],
+        )
+        self.assertEqual(hidden[0]['text'], 'a face-down card (Shock), yours, in exile')
+        self.assertEqual(mode[0]['text'], 'Abrade deals 3 damage.')
+
+    def test_only_cards_alike_are_one_button(self):
+        for name, saved in views().items():
+            v = saved[0]
+            offered = {c['id']: c for c in v['question'].get('choices', [])}
+            (entries,) = pure(('choices', v))
+            for e in entries:
+                alike, ids = set(), []
+                for i in e['ids']:
+                    c = json.loads(json.dumps(offered[i]))
+                    ids.append(c.get('card', {}).pop('id', i))
+                    del c['id']
+                    c.pop('label', None) if 'card' in c else None
+                    alike.add(json.dumps(c, sort_keys=True))
+                self.assertEqual(len(alike), 1, (name, e['text']))
+                self.assertEqual(len(ids), len(set(ids)), (name, e['text']))
+
+        def told(cards, choices, **more):
+            you = dict(name='Ada', battlefield=cards)
+            (entries,) = pure(('choices', view('choose', choices, you=you, **more)))
+            return [(e['text'], e['hint'], e['ids']) for e in entries]
+
+        claw = dict(name='Hired Claw', zone='Battlefield', creature=True, mine=True, type='Creature')
+
+        def two(kind, first=None, second=None, **more):
+            cards = [dict(claw, id=1, **(first or {})), dict(claw, id=2, **(second or {}))]
+            offered = [dict(id='#%d' % i, kind=kind, card=c, text='Ping.') for i, c in enumerate(cards)]
+            return told(cards, offered, **more)
+
+        self.assertEqual(two('activate')[0][2], ['#0', '#1'])
+        rows = [
+            (dict(tapped=True), 'tapped'),
+            (dict(sick=True), 'new'),
+            (dict(damage=1), '1 damage'),
+            (dict(counters={'P1P1': 1}), '+1/+1'),
+            (dict(keywords=['Flying']), 'Flying'),
+            (dict(chosenType='Goblin'), 'Goblin'),
+            (dict(token=True), 'token'),
+            (dict(type='Legendary Creature'), 'Legendary Creature'),
+        ]
+        for differs, word in rows:
+            got = two('activate', differs)
+            self.assertEqual([ids for _, _, ids in got], [['#0'], ['#1']], word)
+            self.assertIn(word, got[0][1])
+        # two cards alike but for one thing that the text or the number then tells
+        for differs in (
+            dict(power=1),
+            dict(toughness=1),
+            dict(under='Shock'),
+            dict(faceDown=True),
+            dict(loyalty=3),
+            dict(zone='Graveyard'),
+        ):
+            got = two('activate', differs)
+            self.assertEqual([ids for _, _, ids in got], [['#0'], ['#1']], differs)
+            self.assertNotEqual(got[0][:2], got[1][:2], differs)
+        # an attacker by the planeswalker it attacks, and by who blocks it
+        walkers = dict(them=dict(name='Ben', battlefield=[dict(id=i, name='Jace', planeswalker=True) for i in (8, 9)]))
+        got = two('card', combat=[dict(attacker=1, attacked=8), dict(attacker=2, attacked=9)], **walkers)
+        self.assertEqual([i for _, _, i in got], [['#0'], ['#1']])
+        walls = dict(them=dict(name='Ben', battlefield=[dict(id=8, name='Wall'), dict(id=9, name='Bear')]))
+        got = two('card', combat=[dict(attacker=1, blockers=[8]), dict(attacker=2, blockers=[9])], **walls)
+        self.assertEqual([h for _, h, _ in got], ['attacking, blocked by Wall', 'attacking, blocked by Bear'])
+        # the source of what is on the stack is not named by it
+        got = two('card', stack=[dict(card=1, name='Claw', by='Ada', text='Fight.')])
+        self.assertEqual([h for _, h, _ in got], ['Claw on the stack', ''])
+        # two equal Auras on different creatures
+        bears = [dict(claw, id=i) for i in (1, 2)]
+        auras = [dict(id=i + 5, name='Pacifism', zone='Battlefield', mine=True, attachedTo=i) for i in (1, 2)]
+        got = told(bears + auras, [dict(id='#%d' % i, kind='card', card=c) for i, c in enumerate(auras)])
+        self.assertEqual([i for _, _, i in got], [['#0'], ['#1']])
+        attack = dict(combat=[dict(attacker=1, blockers=[])])
+        for kind in ('activate', 'card'):
+            got = two(kind, **attack)
+            self.assertEqual([(h, i) for _, h, i in got], [('attacking', ['#0']), ('', ['#1'])])
+        blocking = dict(combat=[dict(attacker=9, blockers=[2])])
+        self.assertEqual([h for _, h, _ in two('card', **blocking)], ['', 'blocking a face-down card'])
+        aura = dict(id=7, name='Pacifism', zone='Battlefield', attachedTo=1)
+        cards = [dict(claw, id=1), dict(claw, id=2), aura]
+        got = told(cards, [dict(id='#%d' % i, kind='card', card=c) for i, c in enumerate(cards)])
+        self.assertEqual([h for _, h, _ in got], ['with Pacifism', '', 'on Hired Claw'])
+        targeted = dict(stack=[dict(card=9, name='Shock', by='Ben', text='Shock deals 2 damage to Hired Claw (2).')])
+        self.assertEqual([h for _, h, _ in two('card', **targeted)], ['', 'named by Shock on the stack'])
+        # two of one spell on the stack are told apart, though nothing but their place differs
+        spell = dict(name='Shock', zone='Stack')
+        stack = [dict(card=i, name='Shock', by='Ben', text='Shock deals 2 damage to Ada.') for i in (1, 2)]
+        got = told([], [dict(id='#%d' % i, kind='card', card=dict(spell, id=i + 1)) for i in (0, 1)], stack=stack)
+        self.assertEqual([i for _, _, i in got], [['#0'], ['#1']])
+        self.assertTrue(got[0][0].endswith('(1 of 2)'))
+        # each of these two can block one of two equal attackers only
+        goblin = dict(name='Goblin', zone='Battlefield', creature=True)
+        walls = [dict(claw, id=1), dict(claw, id=2)]
+        them = dict(name='Ben', battlefield=[dict(goblin, id=8), dict(goblin, id=9)])
+        hits = [dict(id='#%d' % i, kind='block', card=walls[i], other=8 + i) for i in (0, 1)]
+        self.assertEqual([i for _, _, i in told(walls, hits, them=them)], [['#0'], ['#1']])
+        # two in exile may differ in what lets them be cast
+        flame = dict(name='Shock', zone='Exile', mine=True)
+        got = told([], [dict(id='#%d' % i, kind='cast', card=dict(flame, id=i + 1)) for i in (0, 1)])
+        self.assertEqual([i for _, _, i in got], [['#0'], ['#1']])
+        # an adventure and its creature: one card, one cost, and nothing in the view between them
+        rider = dict(name='Murderous Rider', zone='Hand', mine=True)
+        cast = [dict(id='#%d' % i, kind='cast', card=dict(rider, id=i // 2), cost='{1}{B}{B}') for i in range(4)]
+        same = 'The table does not tell these apart'
+        self.assertEqual(
+            told([], cast),
+            [
+                ('Cast Murderous Rider, {1}{B}{B} (1 of 2)', same, ['#0', '#2']),
+                ('Cast Murderous Rider, {1}{B}{B} (2 of 2)', same, ['#1', '#3']),
+            ],
+        )
+
+    def test_the_question_in_words(self):
+        saved = views()
+        got = dict(zip(saved, pure(*[('question', v[0]) for v in saved.values()])))
+        want = {
+            'land': ('Your first main phase.', 1, 1),
+            'land2': ('Your second main phase.', 1, 1),
+            'ok': ('Ben has Raging Goblin on the stack. You have R floating.', 1, 1),
+            'attack': ('Which creatures attack?', 0, 3),
+            'block': ('Which creatures block?', 0, 3),
+            'target': ('Choose a target for Shock: Shock deals 2 damage to any target.', 1, 1),
+            'targets': ('Choose a target for Deceit.', 0, 1),
+            'discard': ('Choose what Ada discards for Duress.', 1, 1),
+            'tohand': ('Discard down to your hand size.', 1, 1),
+            'order': ('Put your triggers in order. The first one you pick resolves last.', 2, 2),
+            'name': ('Name a card for Petrified Hamlet.', 1, 1),
+            'type': ('Multiversal Passage: choose Basic Land', 1, 1),
+            'keep': ('Keep this hand? You are on the draw.', 1, 1),
+        }
+        for name, (text, low, high) in want.items():
+            self.assertEqual(got[name], dict(text=text, **{'from': low, 'to': high}), name)
+        titles = {
+            'Pay Pay 2 life for Multiversal Passage: ?': 'Pay 2 life for Multiversal Passage?',
+            'Pay {1} for Soul Warden: ?': 'Pay {1} for Soul Warden?',
+            'Pay Sacrifice a creature for X: ?': 'Sacrifice a creature for X?',
+            'KEEP? (on the draw) bottom 2 | Shock': 'Keep this hand? You are on the draw. 2 of these cards would go to the bottom.',
+            'MODE for Abrade: ': 'Choose a mode for Abrade.',
+            'TARGET for Feather of Flight: CARDNAME': 'Choose a target for Feather of Flight.',
+            'Use trigger? Spellbook Vendor: ': 'Use the trigger of Spellbook Vendor?',
+            'DISCARD 2, or 1 of type Creature': 'Discard 2 cards, or 1 Creature.',
+            'DISCARD Faithless Looting: ': 'Choose what to discard for Faithless Looting.',
+            'BOTTOM after mulligan': 'Choose what goes to the bottom of your library.',
+            'Put into BOTTOM (rest stays on top)': 'Choose what goes to the bottom. The rest stays on top.',
+            'Put into GRAVEYARD (rest stays on top)': 'Choose what goes to your graveyard. The rest stays on top.',
+            'SACRIFICE Sheoldred: pick one (33)': 'SACRIFICE Sheoldred: pick one',
+            ': You have multiple legendary permanents named "X" (4) id7': 'You have multiple legendary permanents named "X"',
+            'Use trigger? Soul Warden: CARDNAME gains 1.': 'Use trigger? Soul Warden: Soul Warden gains 1.',
+        }
+        asked = []
+        for title in titles:
+            v = view('choose')
+            v['question']['title'] = title
+            asked.append(('question', v))
+        self.assertEqual([q['text'] for q in pure(*asked)], list(titles.values()))
+        theirs = view(phase='COMBAT_DECLARE_BLOCKERS')
+        mine = view(yourTurn=True, stack=[dict(name='Shock', by='Ada')])
+        self.assertEqual(
+            [q['text'] for q in pure(('question', theirs), ('question', mine))],
+            ["Ben's turn: after blocks.", 'Your Shock is on the stack.'],
+        )
+
+    def test_reply(self):
+        one = view(choices=[offer('#0', 'play'), offer('#1', 'pass')])
+
+        def asks(low, high, kind='choose'):
+            q = [offer('#%d' % i, 'card') for i in range(3)]
+            v = view(kind, q)
+            v['question'].update(min=low, max=high)
+            return v
+
+        rows = [
+            (one, ['#1'], '#1'),
+            (one, [], ''),
+            (one, ['#0', '#1'], ''),
+            (one, ['#7'], ''),
+            (asks(1, 2), ['#2', '#0'], '#2;#0'),
+            (asks(2, 3), ['#0'], ''),
+            (asks(1, 2), ['#0', '#1', '#2'], ''),
+            (asks(1, 2), ['#0', '#0'], ''),
+            (asks(3, 3, 'order'), ['#2', '#0', '#1'], '#2;#0;#1'),
+            (asks(3, 3, 'order'), ['#2', '#0'], ''),
+            (asks(0, 3, 'attack'), [], 'none'),
+            (view('name'), ['Shock'], 'Shock'),
+            (view('name'), [' Shock '], 'Shock'),
+            (view('name'), [''], ''),
+            (view('name'), [], ''),
+            (view('name'), ['a\nb'], ''),
+            (view('name'), ['x' * 201], ''),
+            (view('name'), ['x' * 200], 'x' * 200),
+            (dict(view(choices=[offer('#0', 'pass')]), error='x'), ['#0'], ''),
+        ]
+        got = pure(*[('reply', v, picked) for v, picked, _ in rows])
+        self.assertEqual(got, [want for _, _, want in rows])
+
+    def test_what_forge_pays(self):
+        yes = [
+            'Sacrifice a creature',
+            '{1}{B}, Exile a card from your graveyard',
+            '{T}, Tap an untapped creature you control',
+            "{W}, Return a Creature.tapped you control to its owner's hand",
+            'Reveal a card from your hand',
+            'Remove 2 counters from among creatures you control',
+            'Sacrifice a creature other than CARDNAME',
+        ]
+        no = [
+            '',
+            '{2}{R}',
+            '{T}, Sacrifice CARDNAME',
+            'Pay 3 life',
+            '{1}{B}, Discard a card',
+            '{T}',
+            '-2',
+            'Exile CARDNAME from your graveyard',
+            "Return CARDNAME to its owner's hand",
+            'Remove 2 LORE counters from CARDNAME',
+            'Sacrifice this creature',
+        ]
+        got = pure(*[('forgePays', cost) for cost in yes + no])
+        self.assertEqual(got, [True] * len(yes) + [False] * len(no))
+        forge = pure(('FORGE',))[0]
+        self.assertEqual(len(forge), 7)
+        self.assertEqual(forge[0], 'Which lands and other mana pay, unless you tap them first.')
+        self.assertIn('Forge picks', 'Forge picks what pays')
+
+    def test_what_each_pass_skips(self):
+        lost = ' Your floating mana is lost.'
+        ok = 'Fanatical Firebrand resolves.'
+        rows = [
+            (True, 'MAIN1', 'pass', 'Goes to combat. You can still play cards in your second main phase.'),
+            (True, 'COMBAT_DECLARE_ATTACKERS', 'pass', 'Goes on to blocks.'),
+            (True, 'MAIN2', 'pass', 'Ends your turn.'),
+            (True, 'UPKEEP', 'pass', 'Goes on to the next step.'),
+            (True, 'MAIN1', 'next', 'The same, and you are not asked again in this phase, unless something is on the stack.'),
+            (True, 'MAIN2', 'turn', 'Skips everything you could still play this turn. You are still asked about attacking, and about triggers and targets.'),
+            (None, 'END_OF_TURN', 'pass', 'Lets this step go. You may be asked again this turn.'),
+            (None, 'END_OF_TURN', 'next', 'You can no longer play anything this turn, unless something is on the stack. You are still asked about blocks, triggers and targets.'),
+        ]
+        calls, want = [], []
+        for mine, phase, id, text in rows:
+            for pool in ({}, {'R': 1}):
+                calls.append(('skips', id, view(yourTurn=mine, phase=phase, pool=pool)))
+                want.append(text + (lost if pool else ''))
+        stacks = (('Ben', 'ok', ok), ('Ada', 'pass', 'Lets your spell resolve.'))
+        for by, id, text in stacks:
+            for pool in ({}, {'R': 1}):
+                stack = [dict(name='Fanatical Firebrand', by=by), dict(name='Shock', by='Ada')]
+                calls.append(('skips', id, view(stack=stack, pool=pool, yourTurn=True)))
+                want.append(text)
+        self.assertEqual(pure(*calls), want)
+
+    def test_land_question(self):
+        land = offer('#0', 'play', 'Mountain')
+        calls, want = [], []
+        for phase in ('MAIN1', 'COMBAT_DECLARE_ATTACKERS', 'MAIN2'):
+            for mine in (True, None):
+                for held in (True, False):
+                    for id in ('pass', 'next', 'turn', 'ok', '#0'):
+                        v = view(choices=[land] if held else [], yourTurn=mine, phase=phase)
+                        calls.append(('landLeft', id, v))
+                        ends = (
+                            id == 'turn'
+                            and phase in ('MAIN1', 'MAIN2')
+                            or id in ('pass', 'next')
+                            and phase == 'MAIN2'
+                        )
+                        want.append(bool(mine and held and ends))
+        # with something on the stack no pass ends the turn
+        stack = [dict(name='Shock', by='Ada')]
+        calls.append(('landLeft', 'pass', view(choices=[land], yourTurn=True, phase='MAIN2', stack=stack)))
+        spell = offer('#0', 'cast', 'Shock')
+        calls.append(('landLeft', 'turn', view(choices=[spell], yourTurn=True, phase='MAIN2')))
+        self.assertEqual(pure(*calls), want + [False, False])
+
+    def test_pictured(self):
+        saved = {k: v for k, v in views().items() if len(v) == 2}
+        got = dict(zip(saved, pure(*[('pictured', v[0]) for v in saved.values()])))
+        seats, kinds = set(), set()
+        for name, (v, referee) in saved.items():
+            me = v['you']['name']
+            seats.add(me)
+            mine = got[name]
+            self.assertEqual(mine['players'][0]['name'], me, name)
+            self.assertEqual(
+                [mine[k] for k in ('turn', 'phase', 'active')],
+                [referee[k] for k in ('turn', 'phase', 'active')],
+                name,
+            )
+            self.assertEqual(mine['stack'], referee['stack'], name)
+            players = {p['name']: p for p in mine['players']}
+            for want in referee['players']:
+                have = players[want['name']]
+                self.assertEqual((have['life'], have['lib']), (want['life'], want['lib']), name)
+                if want['name'] != me:
+                    want = dict(want, hand=[dict(i=0, n='')] * len(want['hand']))
+                for zone in ('hand', 'gy', 'ex', 'bf'):
+                    cards = [{k: x for k, x in c.items() if k != 'h'} for c in have[zone]]
+                    self.assertEqual(cards, want[zone], (name, want['name'], zone))
+                    kinds.update(k for c in cards for k in c)
+        self.assertEqual(seats, {'Ada', 'Ben'})
+        self.assertLessEqual({'i', 'n', 'pt', 'l', 't', 's', 'a', 'b', 'c', 'ct'}, kinds)
+        # what you see when you point at a card
+        bear = dict(id=5, name='Grizzly Bears', creature=True, keywords=['Flying', 'Lifelink'])
+        aura = dict(id=6, name='Pacifism', attachedTo=5)
+        thief = dict(id=7, name='Thief', creature=True, token=True, damage=1, loyalty=3, planeswalker=True)
+        thief['counters'] = dict(LOYALTY=3, P1P1=2)
+        v = view(
+            turn=4,
+            yourTurn=True,
+            combat=[dict(attacker=5, attacked=7, blockers=[9]), dict(attacker=7, attacked=-1)],
+            you=dict(name='Ada', battlefield=[bear, aura]),
+            them=[
+                dict(name='Ben', handSize=2, battlefield=[thief, dict(id=9, name='Wall', creature=True)]),
+                dict(name='Cy', exile=[dict(faceDown=True)]),
+            ],
+            said=[dict(kind='log', text='Land: Ada played X'), dict(kind='note', text='n')],
+        )
+        (three,) = pure(('pictured', v))
+        self.assertEqual([p['name'] for p in three['players']], ['Ada', 'Ben', 'Cy'])
+        self.assertEqual(three['players'][1]['hand'], [dict(i=0, n='')] * 2)
+        self.assertEqual(three['players'][2]['ex'], [dict(i=0, n='')])
+        self.assertEqual(three['players'][2]['life'], 0)
+        self.assertEqual(three['log'], ['Land: Ada played X'])
+        cards = {c['n']: c for p in three['players'] for c in p['bf']}
+        self.assertEqual(cards['Grizzly Bears']['h'], 'Flying, Lifelink\nAttacks Thief\nBlocked by Wall\nHas Pacifism')
+        self.assertEqual(cards['Pacifism']['h'], 'Attached to Grizzly Bears')
+        self.assertEqual(cards['Wall']['h'], 'Blocks Grizzly Bears')
+        self.assertEqual((cards['Wall']['b'], cards['Grizzly Bears']['a']), ([5], 'Thief (7)'))
+        self.assertEqual(
+            {k: cards['Thief'][k] for k in ('k', 'd', 'lo', 'c', 'a')},
+            dict(k=1, d=1, lo=3, c='P1P1, P1P1', a='?'),
+        )
+
+    def played(self, *names):
+        got = played()
+        for name in names:
+            self.assertEqual(got[name], 'ok', name + ': ' + got[name])
+
+    def test_asks_and_answers(self):
+        self.played('loads', 'answers', 'soon', 'refused', 'lostAnswer', 'ends', 'movedOn')
+
+    def test_one_press_one_answer(self):
+        self.played('readFirst', 'keys', 'land', 'twoTabs', 'lookingBack')
+
+    def test_every_kind_of_question_is_answered(self):
+        self.played('attack', 'block', 'twoAndTwo', 'twoWalkers', 'scrolled', 'several', 'order', 'name', 'taps', 'unseen', 'forge')
+
+    def test_the_game_and_the_menu(self):
+        self.played('stopAndConcede', 'replayFromTheList', 'asBen', 'menu', 'twoPeople', 'cards', 'stopOverAReplay', 'refusedConcede')
+
+    def test_other_games_are_unchanged(self):
+        self.played('other')
+
+    def test_nothing_lies_over_the_choices(self):
+        # what a page without a browser can hold of the layout: only the choices scroll, and the
+        # passes are beside them, not in them and not stuck over them
+        css = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
+        rules = re.findall(r'([^{}]+)\{([^{}]*)\}', css)
+
+        def style(name):
+            return ';'.join(body for head, body in rules if name in [h.strip() for h in head.split(',')])
+
+        for part in ('#ask', '#moves', '#pass', '#pass>div'):
+            self.assertNotRegex(style(part), 'overflow|sticky|absolute|fixed|max-height', part)
+        self.assertNotRegex(style('#ch'), 'sticky|absolute|fixed')
+        self.assertIn('overflow:auto', style('#ch'))
+        # at every width, so in its first rule
+        self.assertIn('max-height', next(body for head, body in rules if head.strip() == '#ch'))
+        self.assertIn('<div id="moves"><div id="ch"></div><div id="pass"></div></div>', HTML)
+
+    def test_builds_no_html_from_text(self):
+        self.assertEqual(len(re.findall(r'<script\b', HTML)), 1)
+        made = r'innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment|\beval\(|new Function|setAttribute\([\'"](on|href|src|style)'
+        self.assertNotRegex(HTML, made)
+
+
+def game_folder(root, name, log=None, summary=None):
+    """A finished game under root/games. log: the bytes of gamelog.txt."""
+    d = os.path.join(root, 'games', name)
+    os.makedirs(d)
+    with gzip.open(os.path.join(d, 'replay.json.gz'), 'wt') as f:
+        f.write('{}')
+    if log is not None:
+        with open(os.path.join(d, 'gamelog.txt'), 'wb') as f:
+            f.write(log)
+    if summary is not None:
+        with open(os.path.join(d, 'summary.json'), 'w') as f:
+            json.dump(summary, f)
+    return d
+
+
+def log_of(*owners):
+    return ''.join(turn(n, who) + '\n' for n, who in enumerate(owners, 1)).encode()
+
+
+class OwnTurns(unittest.TestCase):
+    def test_from_the_log(self):
+        with tempfile.TemporaryDirectory() as root:
+
+            def last(name, log):
+                return viewer.last_turn(game_folder(root, name, log))
+
+            extra = log_of('Ada', 'Ben', 'Ben', 'Ada')
+            owners = viewer.turn_owners(extra.decode())
+            self.assertEqual(owners, {1: 'Ada', 2: 'Ben', 3: 'Ben', 4: 'Ada'})
+            self.assertEqual(
+                [viewer.own_turn(owners, n) for n in range(1, 5)],
+                ["Ada's turn 1", "Ben's turn 1", "Ben's turn 2", "Ada's turn 2"],
+            )
+            self.assertEqual(last('extra', extra), "Ada's turn 2")
+            for n in (0, 5, -1, 10**12):
+                self.assertEqual(viewer.own_turn(owners, n), '', n)
+            self.assertEqual(last('missing', None), '')
+            self.assertEqual(last('empty', b''), '')
+            gap = f"{turn(1, 'Ada')}\n{turn(3, 'Ada')}\n"
+            self.assertEqual(last('gap', gap.encode()), '')
+            self.assertEqual(viewer.own_turn(viewer.turn_owners(gap), 1), "Ada's turn 1")
+            self.assertEqual(viewer.own_turn(viewer.turn_owners(gap), 3), '')
+            os.mkdir(os.path.join(game_folder(root, 'folder'), 'gamelog.txt'))
+            self.assertEqual(viewer.last_turn(os.path.join(root, 'games', 'folder')), '')
+            # bytes that are not UTF-8 do no harm, and neither do the line ends of Windows
+            odd = b'Zone Change: \xff\xfe\r\n' + extra.replace(b'\n', b'\r\n')
+            self.assertEqual(last('odd', odd), "Ada's turn 2")
+            self.assertEqual(last('old-mac', extra.replace(b'\n', b'\r')), "Ada's turn 2")
+
+        for line in (
+            'Turn 3 (Ada)',
+            'Add To Stack: Ada cast Turn 3 (Ada)',
+            'Add To Stack: Ada cast Turn: Turn 3 (Ada)',
+            'Turn: Turn 3 (Ada) and more',
+            'Turn: Turn 03 (Ada)',
+            'Turn: Turn 10000 (Ada)',
+            'Turn: Turn \u0663 (Ada)',
+            'Turn: Turn 3 (Eve)',
+            '  > Turn: Turn 3 (Ada)',
+        ):
+            self.assertEqual(viewer.turn_owners(line), {}, line)
+        self.assertEqual(viewer.turn_owners('Turn: Turn 9999 (Ada)'), {9999: 'Ada'})
+        # a seat's transcript
+        transcript = f"? KEEP?\n  > #0\n  | {turn(1, 'Ben')}\n  | {turn(2, 'Ada')}\n== Turn 2\n"
+        self.assertEqual(viewer.turn_owners(transcript), {1: 'Ben', 2: 'Ada'})
+
+    def test_list_of_games(self):
+        log = log_of('Ada', 'Ben', 'Ben')
+        with tempfile.TemporaryDirectory() as root:
+            for name, game, won in (
+                ('5-win', log, 'Ben'),
+                ('4-draw', log, 'draw'),
+                ('3-void', log, 'void'),
+                ('2-unknown', log, None),
+                ('1-no-log', None, 'Ada'),
+            ):
+                summary = None if won is None else dict(winner=won, turns=3, label='L')
+                game_folder(root, name, game, summary)
+            with mock.patch.object(viewer, 'H', root):
+                games = viewer.Show().games()
+        self.assertEqual(
+            [(g['winner'], g['turns'], g['on']) for g in games],
+            [
+                ('Ben', 3, "Ben's turn 2"),
+                ('draw', 3, "Ben's turn 2"),
+                ('void', 3, ''),
+                ('?', 0, "Ben's turn 2"),
+                ('Ada', 3, ''),
+            ],
+        )
+        self.assertEqual(list(games[0]), ['id', 'winner', 'turns', 'label', 'on'])
+        if NODE:
+            self.page_list(games)
+
+    def page_list(self, games):
+        code = (
+            PAGE
+            + page_line("const $=q=>")
+            + page_line('async function list(){')
+            + """
+const want = 'live', games = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const fetch = async () => ({json: async () => games});
+list().then(() => process.stdout.write(JSON.stringify($('#pick').children.map(o => o.textContent))));
+"""
+        )
+        games = [dict(g, id=f'20261225-18280{i}-1-5') for i, g in enumerate(games)]
+        games.append(dict(games[0], on="Ben's turn 2", winner='void'))
+        self.assertEqual(
+            [text.split(' · ', 1)[-1] for text in page_run(code, games)[1:]],
+            ["Ben won on Ben's turn 2", "draw on Ben's turn 2", 'void', '?', 'Ada won', 'void'],
+        )
+        self.assertEqual(page_run(code, games)[1], "12/25 18:28 · Ben won on Ben's turn 2")
 
 
 class Final(unittest.TestCase):
@@ -789,6 +2201,14 @@ class Source(unittest.TestCase):
         # below the title: the strip takes a whole line of the header
         self.assertIn('flex:0 0 100%', rule('#notice'))
         self.assertIn('flex-wrap:wrap', rule('header.told'))
+
+    def test_no_deck_name_at_the_table(self):
+        # /game still sends the decks and, while a game is on, a label that names them
+        self.assertNotRegex(HTML, r'\bG\.(decks|label)\b')
+        self.assertIn("el('span','who',p.name),", HTML)
+        # only the New game menu has decks, and nothing renames the browser's tab
+        self.assertNotRegex(HTML, r'(?<!\bO)\.decks\b')
+        self.assertNotIn('document.title', HTML)
 
     def test_contrast_on_every_tint(self):
         least = {
