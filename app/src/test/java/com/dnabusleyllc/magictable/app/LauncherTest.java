@@ -530,8 +530,17 @@ class LauncherTest {
           String error = text(launcher, "error");
           assertTrue(error.startsWith("Something went wrong: "), error);
           assertTrue(error.contains("summary.json"), error);
-          assertFalse(live(launcher).get("live").asBoolean(), "the set has ended");
           assertEquals("", live(launcher).get("over").asString());
+          // While the next game is prepared, the page still has the one that failed.
+          String failed = live(launcher).get("id").asString();
+          Files.delete(folder.resolve("decks/pid-1"));
+          tell(folder, "hold-1", "");
+          assertEquals("", launcher.start(asked(1)));
+          untilFile(folder, "pid-1");
+          assertEquals(failed, live(launcher).get("id").asString());
+          launcher.stop();
+          untilOver(launcher);
+          Files.delete(folder.resolve("decks/hold-1"));
           TableTest.deleteNewGames(folder, List.of());
           assertWorks(folder, launcher);
         });

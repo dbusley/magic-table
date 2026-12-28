@@ -195,15 +195,7 @@ final class Table {
       process.destroyForcibly();
       process.waitFor();
     }
-    try {
-      return save(out, result, reason);
-    } finally {
-      // Also when the files cannot be written: the game has ended all the same. Not before, so
-      // that the page does not ask for files that are not there yet.
-      synchronized (this) {
-        done = true;
-      }
-    }
+    return save(out, result, reason);
   }
 
   private String line(Player player) {
