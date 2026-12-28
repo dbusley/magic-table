@@ -120,7 +120,7 @@ A person's seat is asked two things that Forge's AI decides for the others (spec
 
 A game that is stopped or stuck may lack the files Java writes: `result.txt`, `gamelog.txt` and the seat files.
 
-`python3 tools/games_db.py` puts these files into `build/games.sqlite`: a table `games`, and a table `turns` with one picture of each turn that the replay has, the first after the draw. Ada is `a` and Ben is `b` in the column names. `hand_cards_a` and `hand_cards_b` hold what is hidden from the other player. The database is never committed and can be deleted: every run reads all the games again, writes `games.sqlite.part` and then puts it in place of the old file. A folder without a summary or a replay is counted, and a game that cannot be read is named and left out whole. Run one at a time. See spec 047.
+`python3 tools/games_db.py` puts these files into `build/games.sqlite`: a table `games`, and a table `turns` with one picture of each turn that the replay has, the first after the draw. Ada is `a` and Ben is `b` in the column names. `hand_cards_a` and `hand_cards_b` hold what is hidden from the other player. The database is never committed and can be deleted: every run reads all the games again, writes `games.sqlite.part` and then puts it in place of the old file. A folder without a summary or a replay is counted, and a game that cannot be read is named and left out whole. A second run that writes into the same folder waits for the first. See spec 047.
 
 ## Saved results
 

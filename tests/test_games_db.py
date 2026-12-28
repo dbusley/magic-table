@@ -1,6 +1,7 @@
 """The index of the saved games (spec 047). Every game here is made up."""
 
-import ast, contextlib, gzip, io, json, os, signal, sqlite3, subprocess, sys, tempfile, unittest
+import ast, contextlib, fcntl, gzip, io, json, os, signal, sqlite3, subprocess, sys, tempfile
+import threading, unittest
 from unittest import mock
 
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -99,7 +100,7 @@ class Build(Case):
                 bear,
                 dict(i=2, n='Mountain', l=1),
                 dict(i=3, n='Wall', pt='-3/4'),
-                dict(i=4, n='Dryad Arbor', l=1, pt='1/1'),
+                dict(i=4, n='Dryad Arbor', l=1, pt='1/-1'),
                 dict(i=5, n='Gideon', pt='5/5', lo=0),
             ],
         )
@@ -268,6 +269,7 @@ class Build(Case):
 
     def test_games_that_cannot_be_used(self):
         game(self.games, 'good')
+        game(self.games, 'drawn', summary=dict(winner='draw'))
         game(self.games, 'void', summary=dict(winner='void', turns=0), frames=[picture(0)])
         game(self.games, 'no-replay', replay=None)
         game(self.games, 'no-summary', summary=None)
@@ -280,10 +282,12 @@ class Build(Case):
         write(folder, 'summary.json', '{"label": "x", "game": 1, "turns": 2, "detail": ""}')
         write(self.games, 'formats-012.txt', 'not a game\n')
         said, games, turns = self.build()
-        self.assertEqual([g['id'] for g in games], ['good', 'void'])
-        self.assertEqual(games[1]['winner'], 'void')
-        self.assertEqual({t['game'] for t in turns}, {'good'})
-        self.assertEqual((said['games'], said['turns'], said['missing']), (2, 2, 3))
+        self.assertEqual(
+            [(g['id'], g['winner']) for g in games],
+            [('drawn', 'draw'), ('good', 'Ada'), ('void', 'void')],
+        )
+        self.assertEqual({t['game'] for t in turns}, {'drawn', 'good'})
+        self.assertEqual((said['games'], said['turns'], said['missing']), (3, 4, 3))
         self.assertEqual(
             said['unreadable'],
             [
@@ -434,7 +438,12 @@ class Build(Case):
 
     def test_seed_and_starter(self):
         big = 9223372036854775807
-        game(self.games, 'a', seed=f'seed {big}\nrest\n', log='Turn: Turn 1 (Ben)\r\n')
+        game(
+            self.games,
+            'a',
+            seed=f'seed {big}\nrest\n',
+            log='Turn: Turn 1 (Ben)\r\nTurn: Turn 1 (Ada)\n',
+        )
         game(self.games, 'b', seed=None, log=None)
         game(self.games, 'c', seed=f'seed {-big - 1}', log='Turn: Turn 2 (Ben)\n')
         game(self.games, 'd', seed=f'seed {big + 1}\n', log='x Turn: Turn 1 (Ben)\n')
@@ -511,6 +520,84 @@ class Build(Case):
         self.assertEqual([g['id'] for g in games], ['b', 'c'])
         self.assertEqual([t['game'] for t in turns], ['b', 'b', 'c', 'c'])
         self.assertEqual(os.listdir(os.path.dirname(self.db)), ['games.sqlite'])
+
+    def test_two_runs_at_once(self):
+        """A second run waits, so no run can put the other's unfinished file in place."""
+        game(self.games, 'a')
+        self.build()
+        old = contents(self.db)
+        game(self.games, 'b')
+        # says when it has to wait for the lock, and stops with its first row written
+        code = (
+            'import fcntl, sys; sys.path.insert(0, sys.argv[1]); import games_db\n'
+            'add, flock = games_db._add, fcntl.flock\n'
+            'def one(*args):\n'
+            '    add(*args)\n'
+            '    games_db._add = add\n'
+            '    print("inside", flush=True)\n'
+            '    sys.stdin.readline()\n'
+            'def lock(fd, how):\n'
+            '    try: flock(fd, how | fcntl.LOCK_NB)\n'
+            '    except BlockingIOError:\n'
+            '        print("waiting", flush=True)\n'
+            '        flock(fd, how)\n'
+            'games_db._add, fcntl.flock = one, lock\n'
+            'games_db.build(sys.argv[2], sys.argv[3])\n'
+        )
+        args = [sys.executable, '-c', code, os.path.join(H, 'tools'), self.games, self.db]
+
+        def start():
+            run = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            # only so that a fault cannot hang the tests
+            guard = threading.Timer(20, run.kill)
+            guard.start()
+            self.addCleanup(run.communicate)
+            self.addCleanup(run.kill)
+            self.addCleanup(guard.cancel)
+            return run
+
+        first = start()
+        self.assertEqual(first.stdout.readline(), 'inside\n')
+        second = start()
+        said = second.stdout.readline()
+        self.assertEqual(contents(self.db), old)
+        first.stdin.write('\n')
+        first.stdin.flush()
+        self.assertEqual(first.wait(), 0)
+        if said == 'waiting\n':
+            self.assertEqual(second.stdout.readline(), 'inside\n')
+        second.kill()
+        second.wait()
+        self.assertEqual([g['id'] for g in games_db.read(self.db)[0]], ['a', 'b'])
+        self.assertEqual(said, 'waiting\n')
+        # the killed run holds nothing any more
+        self.assertEqual(self.build()[0]['games'], 2)
+
+    def test_the_lock_is_let_go(self):
+        def free():
+            fd = os.open(os.path.dirname(self.db), os.O_RDONLY)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(fd)
+
+        game(self.games, 'a')
+        replace = os.replace
+
+        def held(*args):
+            # still locked while the new file takes the old one's place
+            self.assertRaises(BlockingIOError, free)
+            replace(*args)
+
+        with mock.patch('os.replace', side_effect=held) as replaced:
+            games_db.build(self.games, self.db)
+        replaced.assert_called_once()
+        free()
+        for error in (OSError('the disk is full'), KeyboardInterrupt()):
+            with mock.patch.object(games_db, '_add', side_effect=error):
+                with self.assertRaises(type(error)):
+                    games_db.build(self.games, self.db)
+            free()
 
     def test_no_folder(self):
         game(self.games, 'a')
@@ -607,6 +694,13 @@ class Command(Case):
         with mock.patch('sqlite3.connect', side_effect=full), contextlib.redirect_stderr(err):
             self.assertEqual(games_db._main(['--games', self.games, '--db', self.db]), 1)
         self.assertEqual(err.getvalue(), f'Cannot write {self.db}: database or disk is full\n')
+
+    def test_a_folder_that_cannot_be_opened(self):
+        denied = PermissionError(13, 'Permission denied')
+        err = io.StringIO()
+        with mock.patch('os.open', side_effect=denied), contextlib.redirect_stderr(err):
+            self.assertEqual(games_db._main(['--games', self.games, '--db', self.db]), 1)
+        self.assertEqual(err.getvalue(), f'Cannot write {self.db}: Permission denied\n')
 
     def test_defaults(self):
         self.assertEqual(games_db.DB, os.path.join(H, 'build', 'games.sqlite'))

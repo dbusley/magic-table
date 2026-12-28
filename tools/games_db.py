@@ -8,7 +8,7 @@ makes it again from the start. It only reads FOLDER. Spec 047 has the columns.""
 
 from __future__ import annotations
 
-import argparse, contextlib, errno, gzip, json, os, pathlib, re, sqlite3, stat, sys, zlib
+import argparse, contextlib, errno, fcntl, gzip, json, os, pathlib, re, sqlite3, stat, sys, zlib
 
 _H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB = os.path.join(_H, 'build', 'games.sqlite')
@@ -279,21 +279,36 @@ def _remove(path):
         os.remove(path)
 
 
+@contextlib.contextmanager
+def _alone(folder):
+    """Only one run at a time writes into this folder. The system lets go when a run dies."""
+    fd = os.open(folder, os.O_RDONLY)
+    try:
+        # on the folder, so that no file is left over
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
 def build(games: str, db: str) -> dict:
     """Read every game in `games` into a new database, which then takes the place of `db`."""
     os.listdir(games)  # without the folder, nothing is made
     part = db + '.part'
-    os.makedirs(os.path.dirname(os.path.abspath(db)), exist_ok=True)
-    _remove(part)  # a killed run leaves one behind
-    try:
-        with contextlib.closing(sqlite3.connect(part)) as con:
-            with con:
-                said = _fill(con, games)
-        os.replace(part, db)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            _remove(part)
-        raise
+    folder = os.path.dirname(os.path.abspath(db))
+    os.makedirs(folder, exist_ok=True)
+    # runs share the name of the new file: one could put another's unfinished file in place
+    with _alone(folder):
+        _remove(part)  # a killed run leaves one behind
+        try:
+            with contextlib.closing(sqlite3.connect(part)) as con:
+                with con:
+                    said = _fill(con, games)
+            os.replace(part, db)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                _remove(part)
+            raise
     return said
 
 
