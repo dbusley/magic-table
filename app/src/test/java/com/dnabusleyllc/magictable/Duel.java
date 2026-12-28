@@ -17,11 +17,14 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A stand-in with the name of the real class. It plays no Magic: it answers spectate with prepared
  * pictures. Files in the folder of Ada's deck tell it what to do. NAME-2 tells only the second game
- * of a set.
+ * of a set. It leaves a gamelog.txt that fits its result, or a copy of the file gamelog. One that a
+ * test has put in the game's folder stays.
  */
 public class Duel {
   private static final String SMALL =
@@ -110,11 +113,42 @@ public class Duel {
         has("result")
             ? read("result")
             : "seed 1\nGAME OVER. Winner: Ada on turn 9 | Ada life 20 | Ben life -2\nseconds 1\n";
+    // Forge writes it after the result. Before it here, so that no test depends on the wait.
+    log(out, text);
     if (has("half")) {
       Files.writeString(out.resolve("result.txt"), text.substring(0, 12));
       Thread.sleep(400);
     }
     Files.writeString(out.resolve("result.txt"), text);
+  }
+
+  /**
+   * The winner has the last turn, and Ada that of a draw. The players take turns before it, so
+   * Forge's number is not the player's own.
+   */
+  private static void log(Path out, String result) throws IOException {
+    Path file = out.resolve("gamelog.txt");
+    if (Files.exists(file)) {
+      return;
+    }
+    if (has("gamelog")) {
+      Files.copy(decks.resolve(own("gamelog")), file);
+      return;
+    }
+    Matcher end = Pattern.compile("Winner: (\\w+) on turn (\\d{1,4})\\b").matcher(result);
+    if (!end.find()) {
+      return;
+    }
+    String last = end.group(1).equals("Ben") ? "Ben" : "Ada";
+    String other = last.equals("Ben") ? "Ada" : "Ben";
+    int turns = Integer.parseInt(end.group(2));
+    StringBuilder log = new StringBuilder();
+    for (int n = 1; n <= turns; n++) {
+      String owner = (turns - n) % 2 == 0 ? last : other;
+      log.append("Turn: Turn " + n + " (" + owner + ")\n");
+      log.append("Phase: " + owner + "'s Untap step\n");
+    }
+    Files.writeString(file, log);
   }
 
   private static void serve(ServerSocket server, String admin, CountDownLatch shown, Path out) {

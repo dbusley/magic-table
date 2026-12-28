@@ -76,7 +76,7 @@ public final class ViewerApp {
       open(url);
     }
     if (table != null) {
-      play(table, over);
+      play(folder, table, over);
     }
   }
 
@@ -112,12 +112,13 @@ public final class ViewerApp {
   }
 
   /** Plays the game and says how it ended. `over` is counted down when its files are written. */
-  private static void play(Table table, CountDownLatch over) {
+  private static void play(Path folder, Table table, CountDownLatch over) {
     String problem = null;
     try {
       ObjectNode game = table.play();
       if (game != null) {
-        say(game);
+        Path files = folder.resolve("games").resolve(game.get("folder").asString());
+        System.out.println(told(game, Games.lastTurn(files)));
       }
     } catch (IOException e) {
       problem = e.getMessage();
@@ -134,18 +135,20 @@ public final class ViewerApp {
     }
   }
 
-  /** The line for a game that is over. */
-  static void say(ObjectNode game) {
-    System.out.println(
-        "Game "
-            + game.get("game").asInt()
-            + ": "
-            + game.get("winner").asString()
-            + ", turn "
-            + game.get("turns").asInt()
-            + " ("
-            + game.get("detail").asString()
-            + ")");
+  /**
+   * The line for a game that is over. `game` is its summary, `on` is Games.lastTurn of its folder.
+   */
+  static String told(ObjectNode game, String on) {
+    String winner = game.get("winner").asString();
+    String turn = on.isEmpty() || winner.equals("void") ? "" : ", " + on;
+    return "Game "
+        + game.get("game").asInt()
+        + ": "
+        + winner
+        + turn
+        + " ("
+        + game.get("detail").asString()
+        + ")";
   }
 
   static InetAddress here() {

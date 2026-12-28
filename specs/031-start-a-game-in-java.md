@@ -1,7 +1,7 @@
 ---
 id: "031-start-a-game-in-java"
 title: "Start a game from the Java app and watch it live"
-version: 2
+version: 3
 status: implemented
 depends_on:
   - "000-baseline"
@@ -80,9 +80,9 @@ With neither, the app does exactly what it does today, until spec 037, which ope
 
     Watch it here: http://127.0.0.1:8777/
     Press Ctrl+C to stop.
-    Game 1: Ada, turn 9 (Ada life 20 | Ben life -2)
+    Game 1: Ada, Ada's turn 5 (Ada life 20 | Ben life -2)
 
-The last line comes when the game is over. It has the winner, or `draw` or `void`, then the turn and the detail from `summary.json`. The app stays open, so the game can be replayed.
+The last line comes when the game is over. It has the winner, or `draw` or `void`, then the last turn as that player counts it (spec 040) and the detail from `summary.json`. The app stays open, so the game can be replayed.
 
 ### The game's process
 

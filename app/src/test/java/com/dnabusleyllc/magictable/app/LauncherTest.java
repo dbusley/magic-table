@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -30,6 +31,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -548,6 +551,7 @@ class LauncherTest {
 
   /** Not only exceptions: an Error too is said, and the next Start works. */
   @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
   void anErrorEndsTheSet() throws Exception {
     with(
         (folder, launcher) -> {
@@ -574,6 +578,101 @@ class LauncherTest {
               "Something went wrong: java.lang.AssertionError: broken", text(launcher, "error"));
           Files.delete(folder.resolve("decks/result"));
           assertWorks(folder, launcher);
+        });
+  }
+
+  @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
+  void printsThePlayersOwnTurn() throws Exception {
+    with(
+        (folder, launcher) -> {
+          // The detail marks the lines of this test's games: others print beside them.
+          tell(folder, "result-1", "GAME OVER. Winner: Ben on turn 13 | own turns |\n");
+          // Ada takes an extra turn, so only the log can tell that this is Ada's third.
+          tell(folder, "result-2", "GAME OVER. Winner: Ben on turn 3 | own turns |\n");
+          tell(folder, "gamelog-2", "Turn: Turn 1 (Ada)\nTurn: Turn 2 (Ada)\nTurn: Turn 3 (Ada)\n");
+          // No turns in the log.
+          tell(folder, "result-3", "GAME OVER. Winner: Ada on turn 8 | own turns |\n");
+          tell(folder, "gamelog-3", "");
+          List<String> lines =
+              printed(
+                  () -> {
+                    assertEquals("", launcher.start(asked(3)));
+                    untilOver(launcher);
+                  });
+          assertEquals(
+              List.of(
+                  "Game 1: Ben, Ben's turn 7 (own turns)",
+                  "Game 2: Ben, Ada's turn 3 (own turns)",
+                  "Game 3: Ada (own turns)"),
+              lines);
+          assertEquals(
+              "Finished: 3 of 3 games. Final score: Ada 1, Ben 2.",
+              live(launcher).get("over").asString());
+        });
+  }
+
+  private interface Act {
+    void run() throws Exception;
+  }
+
+  /** The lines that are printed meanwhile and contain "own turns". */
+  private static List<String> printed(Act act) throws Exception {
+    List<String> lines = new CopyOnWriteArrayList<>();
+    PrintStream out = System.out;
+    System.setOut(
+        new PrintStream(out, true) {
+          @Override
+          public void println(String line) {
+            if (line.contains("own turns")) {
+              lines.add(line);
+            }
+            super.println(line);
+          }
+        });
+    try {
+      act.run();
+    } finally {
+      System.setOut(out);
+    }
+    return lines;
+  }
+
+  /** Stop while the log of a game that is over is being read: the game counts, without a line. */
+  @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
+  void noLineAfterStopWhileTheLogIsRead() throws Exception {
+    with(
+        (folder, launcher) -> {
+          tell(folder, "wait", "2");
+          tell(folder, "result", "GAME OVER. Winner: Ben on turn 4 | own turns |\n");
+          ExecutorService pool = Executors.newSingleThreadExecutor();
+          try {
+            List<String> lines =
+                printed(
+                    () -> {
+                      startWaiting(folder, launcher, 3);
+                      // A pipe: whoever reads the log waits until it is written.
+                      Path log = games(folder).get(0).resolve("gamelog.txt");
+                      assertEquals(
+                          0, new ProcessBuilder("mkfifo", log.toString()).start().waitFor());
+                      tell(folder, "go", "");
+                      // Opens when the log is being read.
+                      try (OutputStream pipe =
+                          pool.submit(() -> Files.newOutputStream(log)).get(20, TimeUnit.SECONDS)) {
+                        pool.submit(launcher::stop).get(20, TimeUnit.SECONDS);
+                        pipe.write("Turn: Turn 1 (Ben)\n".getBytes(StandardCharsets.UTF_8));
+                      }
+                      untilOver(launcher);
+                    });
+            assertEquals(List.of(), lines);
+          } finally {
+            pool.shutdownNow();
+          }
+          assertEquals(
+              "Stopped early: 1 of 3 games. Final score: Ada 0, Ben 1.",
+              live(launcher).get("over").asString());
+          assertEquals(1, games(folder).size());
         });
   }
 
