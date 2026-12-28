@@ -72,6 +72,8 @@ const count={},turns=[''];for(let n=1;n<=last;n++){const who=owner[n]=owner[n]||
 return turns}
 // A saved result as a person reads it: 'Ben wins on turn 9' gives "Ben wins on Ben's turn 5".
 function ending(result,turns){const m=/^(\w+) wins on turn (\d+)$/.exec(result);if(!m)return result;const on=turns[+m[2]];return(m[1]=='draw'?'Draw':m[1]+' wins')+(on?' on '+on:'')}
+// The title at the top for an answer of /game. The decks are named only when the game is over.
+function heading(game){return game.live===false&&game.label||'Magic table'}
 // A line of Forge's log as a person reads it: 'Turn: Turn 7 (Ben)' gives "Ben's turn 4". Other lines are unchanged.
 function logLine(line,turns){const m=TURN.exec(line);return m?turns[+m[1]]||m[2]+"'s turn":line}
 function phaseOf(frame){return Object.prototype.hasOwnProperty.call(STEPS,frame.phase)?STEPS[frame.phase]:''}
@@ -163,7 +165,7 @@ function side(box,p,f,first){if(!box.firstChild){const bar=el('div','bar'),say=e
 const[bar,h,field]=box.children,[img,say,b]=bar.children;b.textContent='';h.textContent='';field.textContent='';field.setAttribute('aria-label',p.name+"'s battlefield");bar.className='bar'+(f.active==p.name?' on':'');
 // the bubble stays in the page between redraws, so focus and an open reason survive them
 const why=bubble(p.name);say.hidden=!G.feed.some(x=>x.who==p.name&&reason(x));say.style.visibility=why?'':'hidden';say.firstChild.textContent=why;say.dataset.why=why;const l=el('span','life',p.life),was=lastLife[p.name];if(was!=null&&was!=p.life){l.classList.add(p.life<was?'hit':'up');setTimeout(()=>l.classList.remove('hit','up'),900)}lastLife[p.name]=p.life;
-img.hidden=!/^(Ada|Ben)$/.test(p.name);img.alt='';if(!img.hidden&&img.getAttribute('src')!='/'+p.name.toLowerCase()+'.svg')img.src='/'+p.name.toLowerCase()+'.svg';b.append(l,el('span','who',p.name+(G.decks?', '+G.decks[first?0:1]:'')),el('span','meta',(G.pilots?G.pilots[first?0:1]+' · ':'')+`${p.hand.length} in hand · ${p.lib} in library`));const gy=el('span','meta',`graveyard ${p.gy.length}`+(p.ex.length?` · exile ${p.ex.length}`:''));gy.dataset.list=[...p.gy].reverse().map(c=>c.n).join('\n');gy.dataset.h='Graveyard, newest first';b.append(gy);
+img.hidden=!/^(Ada|Ben)$/.test(p.name);img.alt='';if(!img.hidden&&img.getAttribute('src')!='/'+p.name.toLowerCase()+'.svg')img.src='/'+p.name.toLowerCase()+'.svg';b.append(l,el('span','who',p.name),el('span','meta',(G.pilots?G.pilots[first?0:1]+' · ':'')+`${p.hand.length} in hand · ${p.lib} in library`));const gy=el('span','meta',`graveyard ${p.gy.length}`+(p.ex.length?` · exile ${p.ex.length}`:''));gy.dataset.list=[...p.gy].reverse().map(c=>c.n).join('\n');gy.dataset.h='Graveyard, newest first';b.append(gy);
 for(const x of commanders(p)){const s=el('span','meta',x.text);s.dataset.n=x.name;b.append(s)}
 const cr=el('div','row'),ot=el('div','row');const L=[];for(const c of p.bf){if(c.l&&!c.pt)L.push(c);else (c.pt?cr:ot).append(card(c,!ids.has(c.i)&&ids.size))}
 for(const c of p.hand)h.append(hands?card(c):el('div','c x'));const rows=[lands(L),ot,cr].filter(r=>r.firstChild);if(first)rows.reverse();field.append(...rows)}
@@ -203,12 +205,13 @@ async function ask(){const wanted=want;let r;
 try{const q=await fetch(`/game?id=${encodeURIComponent(wanted)}&from=${G.frames.length}&feed=${G.feed.length}`,{signal:AbortSignal.timeout(10000)});if(q.status!=200)throw 0;r=await q.json()}
 catch(e){if(++fails>1){lost=true;status()}return}
 if(wanted!=want)return;fails=0;
-if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};ids=new Set();over='';return true}
+// another game is named at once: the last one's label may be of the same decks
+if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};ids=new Set();over='';$('#title').textContent=heading(r);return true}
 // idle: a server with no game, after a loss or after a live position. A server never forgets its game, so that is a new one
 const none=!r.id&&!!(idle||lost||since),changed=lost||idle!=none;lost=false;idle=none;
 // a replay's frames are no position of a live game, so they leave no time behind
 if(r.id){since=r.live||wanted=='live'?new Date().toLocaleTimeString():'';if(r.over!=null)over=r.over;
-const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe});$('#title').textContent=G.label||'Magic table';$('#rec').textContent=G.record||'';if(live&&playing)at=G.frames.length-1;if(more||changed)draw()}
+const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe});$('#title').textContent=heading(G);$('#rec').textContent=G.record||'';if(live&&playing)at=G.frames.length-1;if(more||changed)draw()}
 else{G.live=false;if(changed)draw()}
 status()}
 async function list(){try{const g=await(await fetch('/games')).json(),s=$('#pick');s.textContent='';const o=el('option','','Current game');o.value='live';s.append(o);for(const x of g){const won=x.winner=='Ada'||x.winner=='Ben',on=(won||x.winner=='draw')&&x.on?' on '+x.on:'',o=el('option','',`${x.id.slice(4,6)}/${x.id.slice(6,8)} ${x.id.slice(9,11)}:${x.id.slice(11,13)} · ${x.winner}${won?' won':''}${on}`);o.value=x.id;s.append(o)}s.value=want}catch(e){}}
