@@ -1116,7 +1116,7 @@ const settle=()=>new Promise(r=>setImmediate(()=>setImmediate(r)));
 // one load of the page
 async function page(S,more){
     const root=new El('root');root.append(tree(INPUT.tree));
-    const P={S,now:1000,timers:[],keys:[],ups:[],clicks:[],moves:[],seq:0};H=P;
+    const P={S,now:1000,timers:[],keys:[],ups:[],clicks:[],moves:[],sized:new Map(),seq:0};H=P;
     root.querySelector('#speed').value='800';
     const document={activeElement:null,body:root.querySelector('body')||root,
         createElement:t=>new El(t),querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
@@ -1125,7 +1125,7 @@ async function page(S,more){
     class Clock{static now(){return P.now}toLocaleTimeString(){return'1:00'}}
     await start(document,(u,o)=>serve(S,u,o),(f,ms)=>later(f,ms||0),(f,ms)=>later(f,ms,ms),Clock,
         {timeout:ms=>({ms})},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves}[t];if(to)c?to.unshift(f):to.push(f)},{hash:''},{replaceState(){}},
-        class{observe(){}},()=>({matches:!!more}),1280,800);
+        class{constructor(f){this.f=f}observe(e){P.sized.set(e,this.f)}},()=>({matches:!!more}),1280,800);
     P.$=s=>root.querySelector(s);
     P.pass=async ms=>{const end=P.now+ms;await settle();
         for(;;){const due=P.timers.filter(t=>t.at<=end).sort((a,b)=>a.at-b.at||a.id-b.id)[0];if(!due)break;
@@ -1715,6 +1715,9 @@ async oneBlock(){
     await block();await P.press('Done');eq(P.posts().map(x=>x.answer),['#0']);
     // the button in the panel still sends with one press
     await comes(P,view,6);await P.press(goblin);eq(P.posts()[1].answer,'#0');
+    // but a marked one takes the pick back, and the second press of a double click does nothing
+    await comes(P,view,6.5);await block();await P.press(goblin);eq([S.posts.length,line(),P.names('#ch')],[2,null,[goblin,'No block']]);
+    await block();await P.press(goblin,2);eq([S.posts.length,line()],[2,'true']);
     // one blocker of two attackers: the second takes the place of the first
     const two=JSON.parse(JSON.stringify(view));two.question.choices=[hit('#0',8),hit('#1',9)];
     await comes(P,two,7);await block();await block('Ogre');
@@ -1730,15 +1733,18 @@ async oneAttacker(){
     await P.click(ox());eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],null,[],[words,'No attack']],'a second click takes it back');
     await P.click(ox());await P.press('Done');eq(P.posts().map(x=>x.answer),['#0']);
     await comes(P,view,6);await P.press(words);eq(P.posts()[1].answer,'#0','one press, as before');
+    await comes(P,view,6.5);await P.click(ox());await P.press(words,0);
+    eq([S.posts.length,line(),ox().getAttribute('aria-pressed'),P.names('#ch')],[2,null,'false',[words,'No attack']],'taken back, also by key');
+    await P.press(words);eq(P.posts()[2].answer,'#0');
     // the same through the list, where a planeswalker can be attacked too
     const two=ask('attack',[creature('#0',1,'Ox'),creature('#1',1,'Ox',9)],{phase:'COMBAT_DECLARE_ATTACKERS'});
     two.you.battlefield=[bear(1,'Ox')];two.them.battlefield=[{id:9,name:'Jace',planeswalker:true,loyalty:4,zone:'Battlefield'}];
     Object.assign(two.question,{min:0,max:1});await comes(P,two,7);
     const at='Ox 2/2 attacks Jace (loyalty 4)',marked=()=>P.$('#opts').querySelectorAll('button').map(b=>b.getAttribute('aria-pressed'));
-    await P.click(ox());await P.option(at);eq([S.posts.length,P.pressed()],[2,['Ox']]);
-    await P.click(ox());eq(marked(),['false','true']);await P.option(at);eq([S.posts.length,P.pressed()],[2,[]]);
+    await P.click(ox());await P.option(at);eq([S.posts.length,P.pressed()],[3,['Ox']]);
+    await P.click(ox());eq(marked(),['false','true']);await P.option(at);eq([S.posts.length,P.pressed()],[3,[]]);
     await P.click(ox());await P.option(words);await P.click(ox());await P.option(at);await P.press('Done');
-    eq(P.posts()[2].answer,'#1')},
+    eq(P.posts()[3].answer,'#1')},
 async twoTriggers(){
     const trigger=(id,text)=>({id,kind:'trigger',label:id,text,card:bear(1,'Ox')});
     const view=ask('order',[trigger('#0','Draw.'),trigger('#1','Ping.')],{});view.you.battlefield=[bear(1,'Ox')];
@@ -1861,10 +1867,14 @@ async skips(){
         eq(await P.key(' ',false,focus?P.$(focus):undefined),true,'taken');eq(P.q(),'Your first main phase.');
         eq(await P.key(' ',true),true,'still held down');eq(await P.up(' ',focus?P.$(focus):undefined),true,'nor when it comes up')}
     eq(plays,0);
-    // once it is up, space pauses again
-    await P.key(' ');eq(plays,1);eq(await P.up(' '),false);
+    // the second of two quick presses was meant for the steps, after the space bar or Skip
+    await turn(S.decision+1,2);await P.key(' ');await P.up(' ');await P.pass(300);
+    eq(await P.key(' '),true);await P.up(' ');eq(plays,0);
+    await turn(S.decision+1,2);await P.press('Skip');await P.pass(300);await P.key(' ');await P.up(' ');eq(plays,0);
+    // later, space pauses again
+    await P.pass(500);await P.key(' ');eq(plays,1);eq(await P.up(' '),false);
     // and so it does when the page never heard it come up
-    await turn(S.decision+1,2);await P.key(' ');eq(P.q(),'Your first main phase.');await P.key(' ');eq(plays,2);
+    await turn(S.decision+1,2);await P.key(' ');eq(P.q(),'Your first main phase.');await P.pass(500);await P.key(' ');eq(plays,2);
     // not in a field or a list to choose from
     await turn(S.decision+1,2);for(const at of ['#speed','#pick'])eq(await P.key(' ',false,P.$(at)),false);
     eq(P.q(),'Ben played Swamp 0');await P.press('Skip')},
@@ -1920,6 +1930,26 @@ async farBack(){
     await P.press(P.$('#prev'));eq(P.$('#pos').value,0);await P.press(P.$('#live'));
     eq([P.q(),P.$('#pos').value],['Ben played Swamp 1',1],'Live goes to the step, not past it');
     await P.press('Skip');eq([P.q(),P.$('#pos').value],['Your first main phase.',3],'Skip goes to the end')},
+async newestInSight(){
+    const view=shown('land');view.said=[{kind:'log',text:'Land: Ben played Swamp (3)'}];
+    const S=server({decision:5,view});const P=await page(S);const box=P.$('#since');
+    // the column shows 60 px of the 200 that the lines take
+    box.scrollHeight=200;box.clientHeight=60;
+    const at=()=>[box.scrollTop,box.dataset.cut];
+    await P.press('Pass');await comes(P,view,6);eq(at(),[200,'up'],'a new question shows its newest line');
+    const to=top=>{box.scrollTop=top;box.onscroll();return box.dataset.cut};
+    eq([to(50),to(0),to(140),to(138),to(1)],['both','down','up','both','down']);
+    box.open=false;eq(to(50),'','folded, the title says that there is more');box.open=true;
+    // unfolded by hand, or a column that changes its height
+    for(const change of [()=>box.ontoggle(),()=>P.sized.get(box)()]){to(0);change();eq(at(),[200,'up'])}
+    box.scrollHeight=box.clientHeight=0;box.ontoggle();eq(box.dataset.cut,'','all of it shows')},
+async eachPicture(){
+    // the board is that of the picture the move is in, at every step
+    const S=server({decision:5,view:shown('land')});const P=await page(S);await P.press('Pass');
+    const step=n=>picture({at:n,nlog:n,log:[`Land: Ben played Swamp ${n}`]});
+    S.frames.push(step(1),step(2),step(3),picture({at:4,nlog:3}));Object.assign(S,{decision:6,view:shown('words'),pictures:5});
+    for(const n of [1,2,3]){await P.until('Ben played Swamp '+n);eq(P.$('#pos').value,n)}
+    await P.until('Your first main phase.');eq(P.$('#pos').value,4)},
 async endTurnAsked(){
     const S=server({decision:5,view:shown('land')});const P=await page(S);
     await P.press('End turn');eq(P.$('#sure').open,true);
@@ -1973,6 +2003,8 @@ async tells(){
     const many=shown('words');Object.assign(many,{turn:3,yourTurn:true,
         said:[1,2,3,4,5].map(i=>({kind:'log',text:'Land: Ada played Swamp '+i}))});
     await comes(P,many,7);eq([since.open,since.querySelectorAll('li').length,P.$('#went').textContent],[false,5,'']);
+    await P.press('Pass');many.said=many.said.slice(1);await comes(P,many,8);
+    eq([since.open,since.querySelectorAll('li').length],[true,4],'four are not folded');await P.press('Pass');many.said.push(many.said[0]);await comes(P,many,7.5);
     since.open=true;await P.pass(1000);eq(since.open,true,'left as the person has it');
     // answered elsewhere: the page does not know what was sent, so it says nothing
     S.decision=0;await P.pass(1000);eq([since.hidden,P.$('#went').textContent],[true,'']);
@@ -2592,7 +2624,7 @@ class Seat(unittest.TestCase):
         )
 
     def test_question_waits_for_the_steps(self):
-        self.played('waits', 'speeds', 'skips', 'pauses', 'reloads', 'lastMoves', 'newGame', 'asBenSteps', 'moreComes', 'farBack', 'endTurnAsked', 'spaces', 'late')
+        self.played('waits', 'speeds', 'skips', 'pauses', 'reloads', 'lastMoves', 'newGame', 'asBenSteps', 'moreComes', 'farBack', 'eachPicture', 'newestInSight', 'endTurnAsked', 'spaces', 'late')
 
     def test_since_your_last_choice(self):
         lands = ['Land: Ben played Swamp (%d)' % i for i in range(45)]
