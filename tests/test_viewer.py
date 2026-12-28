@@ -1453,7 +1453,8 @@ async errorOnce(){
 async sameError(){
     const E='The table did not start.',S=server({id:'',people:null,frames:[],running:false,error:E});
     const P=await page(S),M=P.$('#menu');
-    M.close=function(){this.open=false;setImmediate(()=>this.listeners.forEach(f=>f()))};
+    // said after what is running now, and before any answer of the server
+    M.close=function(){if(!this.open)return;this.open=false;queueMicrotask(()=>this.listeners.forEach(f=>f()))};
     const state=()=>[M.open,P.$('#bad').textContent];
     const cancel=async()=>{await P.press(P.$('#cancel'));await P.pass(1500);eq(M.open,false)};
     await cancel();
@@ -1462,6 +1463,10 @@ async sameError(){
     // it fails before the page has seen it run
     await cancel();await P.press(P.$('#new'));
     await P.press(P.$('#go'));await P.pass(1500);eq([state(),S.posts.length],[[true,E],1]);
+    // Escape while Start is on its way does not keep the old error closed
+    await cancel();await P.press(P.$('#new'));
+    let go;S.hold=new Promise(r=>go=r);await P.press(P.$('#go'));M.close();await settle();S.hold=null;go();
+    await P.pass(1500);eq(state(),[true,E]);
     // an answer that was asked for before Start says nothing any more
     await cancel();await P.press(P.$('#new'));
     let late;S.slow=new Promise(r=>late=r);await P.pass(1500);S.slow=null;

@@ -132,7 +132,7 @@ def building(root: str, env: dict) -> str:
             ).stdout.strip()
         except OSError:
             return ''
-        branch = branch[len('refs/heads/') :] if branch.startswith('refs/heads/') else ''
+        branch = branch.removeprefix('refs/heads/')
     m = re.fullmatch(r'spec/(.+)', branch)
     return m[1] if m else ''
 

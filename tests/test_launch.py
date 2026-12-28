@@ -49,7 +49,7 @@ class Launch(unittest.TestCase):
         self.out, self.java_ran, self.brewed = self.at('gradlew.log'), self.at('java'), self.at('brew')
         self.tools, self.fixed = self.at('tools'), self.at('fixed')
         # Only these are on the PATH, so no Java and no brew of this computer is found.
-        for tool in 'dirname readlink sed head shasum mktemp mv rm cat mkdir rmdir sleep'.split():
+        for tool in 'dirname readlink sed head shasum mktemp mv rm cat mkdir rmdir sleep ln'.split():
             self.tool(tool, f'exec "{which(tool)}" "$@"')
         self.env = dict(
             PATH=self.tools,
@@ -73,7 +73,9 @@ class Launch(unittest.TestCase):
         write(self.script, text, run=True)
         write(
             os.path.join(self.folder, 'gradlew'),
-            '#!/bin/sh\nprintf \'%s\\n\' "$PWD" "$JAVA_HOME" "$JAVA" "$@" >"$OUT"\nexit ${GRADLE:-0}\n',
+            '#!/bin/sh\nprintf \'%s\\n\' "$PWD" "$JAVA_HOME" "$JAVA" "$@" >"$OUT"\n'
+            '[ "$GRADLE" != hang ] || { trap \'exit 130\' INT; echo >"$MARK"; sleep 30; }\n'
+            'exit ${GRADLE:-0}\n',
             run=True,
         )
         self.zip = os.path.join(self.folder, 'runtime.zip')
@@ -97,6 +99,7 @@ class Launch(unittest.TestCase):
         jar = """unzip() { "$PY" -I -m zipfile -e "$1" .; }
 case $JAR in
 fail) echo part >part; exit 1 ;;
+full) unzip "$2"; ln -s /dev/null .stamp ;;
 hang) echo part >part; trap 'exit 130' INT; echo >"$MARK"; sleep 30 ;;
 both) echo >"$MARK.$$"; while [ "$(echo "$MARK".* | wc -w)" -lt 2 ]; do sleep 0.05; done; unzip "$2" ;;
 other) unzip "$2"; mkdir -p ../../runtime; cp -R . ../../runtime; echo theirs >../../runtime/theirs
@@ -154,6 +157,33 @@ esac"""
     def assert_no_leftovers(self):
         self.assertEqual([x for x in os.listdir(self.folder) if x.startswith('runtime.tmp-')], [])
 
+    def interrupted(self, **env):
+        """Press Ctrl+C, which reaches every program of the terminal, once MARK says it is time."""
+        if os.path.exists(self.at('mark')):
+            os.remove(self.at('mark'))
+        p = subprocess.Popen(
+            ['/bin/bash', self.script],
+            env=dict(self.env, **env),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding='utf-8',
+            start_new_session=True,
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
+        )
+        try:
+            end = time.monotonic() + 20
+            while not os.path.exists(self.at('mark')):
+                self.assertLess(time.monotonic(), end)
+                time.sleep(0.02)
+            os.killpg(p.pid, signal.SIGINT)
+            said = p.communicate(timeout=20)[0].splitlines()
+        finally:
+            if p.poll() is None:
+                os.killpg(p.pid, signal.SIGKILL)
+                p.communicate()
+        return p.returncode, said
+
     def test_finds_java(self):
         self.old_runtime()
         os.remove(self.zip)
@@ -190,6 +220,19 @@ esac"""
                 self.jdk(home, version='22')
         code, said = self.run_it(JAVA_HOME=given)
         self.assertEqual((code, said[0]), (1, NO_JAVA))
+        # The folder with the java on the PATH may be a link of its own.
+        home = self.jdk(linked)
+        os.symlink(os.path.join(home, 'bin'), self.at('bin'))
+        self.env['PATH'] = self.at('bin') + os.pathsep + self.tools
+        self.assertEqual(self.run_it()[0], 0)
+        self.assertEqual(self.started()[1], home)
+        # A JAVA_HOME from where this file is, which jar is started from another folder than.
+        relative = os.path.relpath(home, self.folder)
+        shutil.rmtree(self.runtime)
+        with zipfile.ZipFile(self.zip, 'w') as z:
+            z.writestr('app/a.class', 'one')
+        self.assertEqual(self.run_it(JAVA_HOME=relative)[0], 0)
+        self.assertEqual(self.started()[1], os.path.join(self.folder, relative))
         self.assertFalse(os.path.exists(self.java_ran), 'a java was started')
 
     def test_unpacks(self):
@@ -241,29 +284,14 @@ esac"""
         self.assertEqual(self.tree(self.runtime), was)
         self.assert_no_leftovers()
 
-        # The same for Ctrl+C, which reaches every program of the terminal.
-        p = subprocess.Popen(
-            ['/bin/bash', self.script],
-            env=dict(self.env, JAR='hang'),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            encoding='utf-8',
-            start_new_session=True,
-            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
-        )
-        try:
-            end = time.monotonic() + 20
-            while not os.path.exists(self.at('mark')):
-                self.assertLess(time.monotonic(), end)
-                time.sleep(0.02)
-            os.killpg(p.pid, signal.SIGINT)
-            said = p.communicate(timeout=20)[0].splitlines()
-        finally:
-            if p.poll() is None:
-                os.killpg(p.pid, signal.SIGKILL)
-                p.communicate()
-        self.assertEqual((p.returncode, said, self.started()), (130, [UNPACKING], None))
+        # The same when the stamp cannot be written, as on a full disk.
+        self.assertEqual(self.run_it(JAR='full'), (1, [UNPACKING, NOT_UNPACKED]))
+        self.assertEqual(self.tree(self.runtime), was)
+        self.assert_no_leftovers()
+
+        # And for Ctrl+C.
+        self.assertEqual(self.interrupted(JAR='hang'), (130, [UNPACKING]))
+        self.assertIsNone(self.started())
         self.assertEqual(self.tree(self.runtime), was)
         self.assert_no_leftovers()
 
@@ -285,6 +313,14 @@ esac"""
         self.assertEqual(self.run_it()[0], 0)
         self.assertEqual([x for x in os.listdir(self.runtime) if x.startswith('runtime.tmp-')], [])
         self.assertIn('theirs', os.listdir(self.runtime))
+        # A link that leads nowhere goes back too.
+        shutil.rmtree(self.runtime)
+        os.symlink('nowhere', self.runtime)
+        self.tool('mv', f'case $1 in *-new) exit 1 ;; esac\n{mv}')
+        self.assertEqual(self.run_it()[0], 1)
+        self.assertEqual(os.readlink(self.runtime), 'nowhere')
+        os.remove(self.runtime)
+        self.assert_no_leftovers()
         self.tool('mv', mv)
 
         # Another program finished the same unpacking meanwhile: that one stays.
@@ -320,6 +356,11 @@ esac"""
         self.assert_no_leftovers()
         self.assertNotIn('runtime.tmp-lock', os.listdir(self.folder))
 
+        # Ctrl+C ends the app without another message, also right after the unpacking.
+        self.old_runtime()
+        self.assertEqual(self.interrupted(GRADLE='hang'), (130, [UNPACKING, STARTING]))
+        self.assertEqual(self.interrupted(GRADLE='hang'), (130, [STARTING]))
+
         # A lock that was left behind holds nothing up for good.
         os.mkdir(os.path.join(self.folder, 'runtime.tmp-lock'))
         self.old_runtime()
@@ -333,6 +374,8 @@ esac"""
             code, said = self.run_it(answer=answer, **env)
             self.assertEqual((code, said, self.started()), (1, list(lines), None))
 
+        # A folder that does not say its version is not listed.
+        write(f'{self.fixed}/jvm/nothing/release', 'OS_NAME="x"\n')
         stops(NO_JAVA, ADOPTIUM)
         old = self.jdk(self.at('old'), version='17.0.2')
         bare = self.jdk(f'{self.fixed}/jvm/bare', javac=False)
@@ -391,6 +434,8 @@ esac"""
         stops(UNPACKING, NOT_UNPACKED, JAR='fail')
         os.remove(self.zip)
         stops(NO_ZIP)
+        os.makedirs(os.path.join(self.runtime, 'lib'))
+        stops(NO_ZIP)
         os.makedirs(os.path.join(self.runtime, 'app'))
         self.assertEqual(self.run_it(), (0, [STARTING]), 'runtime/ alone will do')
 
@@ -401,6 +446,20 @@ esac"""
         self.assertEqual(self.started(), run)
         self.assertEqual(self.run_it('--no-browser', '--deck-a=red', '--deck-b=$x*')[0], 0)
         self.assertEqual(self.started(), run + ['--args=--no-browser --deck-a=red --deck-b=$x*'])
+        # Started by a name without "./", with a CDPATH that has a folder of the same name.
+        other = self.at('other', os.path.basename(self.folder))
+        os.makedirs(other)
+        done = subprocess.run(
+            ['/bin/bash', os.path.join(os.path.basename(self.folder), NAME)],
+            cwd=self.base,
+            env=dict(self.env, CDPATH=self.at('other')),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=60,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(self.started()[0], self.folder)
 
     def test_file(self):
         if os.path.exists(os.path.join(ROOT, '.git')):

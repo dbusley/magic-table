@@ -310,6 +310,14 @@ class Checker(unittest.TestCase):
                 self.run_on(text, command='spec/001-thing'),
                 (0, ['specs: 001-thing (implemented)', told]),
             )
+        # Only the files were there to check.
+        self.assertEqual(
+            self.run_on(
+                GOOD.replace('tests/test_x.py::T.test_ok', 'manual: open it and look at the title'),
+                command='spec/001-thing',
+            ),
+            (0, ['specs: 001-thing (implemented)', line('0 tests exist')]),
+        )
         # Nothing was checked: no test is named and no file is produced.
         none = GOOD.replace('tests/test_x.py::T.test_ok', 'manual: open it and look at the title')
         none = none.replace('produces:\n  - "thing.py"', 'produces: []')
