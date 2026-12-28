@@ -1,14 +1,15 @@
-"""Cloud models with your own key (spec 051). Stand-in servers on free ports of this computer and a
+"""Cloud models with your own key (specs 051 and 052). Stand-in servers on free ports of this computer and a
 made up key. Nothing here may reach a real service, LM Studio or Ollama."""
 
-import contextlib, glob, gzip, http.client, io, json, os, socket, ssl, sys, tempfile, threading
+import contextlib, glob, gzip, http.client, io, json, os, re, socket, ssl, sys, tempfile, threading
 import time, types, unittest, urllib.error, urllib.parse, urllib.request, warnings
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import bench, play
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import advice, attacks, bench, formats, measure, play, prompts, several, steps
 
 DECK = os.path.join(ROOT, 'decks', 'red.txt')
 # made up, and unlike the key of any service
@@ -685,7 +686,11 @@ class Key(Runs):
             answer(f'no json, but {KEY} and {part}'),
             answer('{"choice": [9], "plan": "' + escaped + '"}'),
             answer(
-                '{"choice": [1], "reason": "see ' + KEY + ' ' + escaped + '", "plan": "keep '
+                '{"choice": [1], "reason": "see '
+                + KEY
+                + ' '
+                + escaped
+                + '", "plan": "keep '
                 + part
                 + ' and '
                 + KEY[:4]
@@ -1030,6 +1035,7 @@ class Wrong(Runs):
             # after that nothing more goes out
             self.assertEqual(self.ask(cloud).lost, message)
             self.assertEqual(len(server.requests), calls, step)
+
         # the body of an error cannot be read
         def broken(*a):
             raise http.client.IncompleteRead(b'')
@@ -1123,6 +1129,7 @@ class Wrong(Runs):
             self.assertIn(said[0].removeprefix('Stopping: '), r.summaries[-1]['detail'])
             self.assertFalse(r.records[0]['finished'])
             self.assertEqual(r.records[0]['arms'][1]['void'], 1)
+
         # a certificate
         def open(*a, **k):
             raise urllib.error.URLError(ssl.SSLCertVerificationError())
@@ -1389,9 +1396,7 @@ class Limit(Runs):
         # Ctrl+C
         server = Server(self)
         r = self.play(url=server.url, one_game=mock.Mock(side_effect=KeyboardInterrupt))
-        self.assertIn(
-            '\nCloud: 0 calls to a server on this computer, at most 300.\n', r.out
-        )
+        self.assertIn('\nCloud: 0 calls to a server on this computer, at most 300.\n', r.out)
         # a lost model
         server = Server(self, refuse(401))
         r = self.play(url=server.url)
@@ -1404,6 +1409,282 @@ class Limit(Runs):
         for argv in (('--save',), ('--compare',)):
             r = self.play(*argv, ada='ai', key=None)
             self.assertEqual(r.exit, f'{argv[0]} needs a local model in one of the seats.')
+
+
+class Tools(Base):
+    """The five tools that ask saved decisions (spec 052), each with a few of its real decisions."""
+
+    ALL = (formats, several, advice, attacks, steps)
+    # the decisions of a whole run with --samples 5
+    WHOLE = {formats: 845, several: 2100, advice: 800, attacks: 2280, steps: 2280}
+    ROW = ['case', 'format', 'sample']
+    ASKED = ['replies', 'bad', 'picks', 'command', 'reason', 'plan']
+    MARKS = ['strays', 'theirs', 'own_side', 'ended', 'seconds']
+    LINE = {
+        formats: ROW + ASKED + MARKS,
+        several: ROW + ['label', 'mode'] + ASKED + MARKS + ['counts'],
+        advice: ROW + ['label'] + ASKED + MARKS + ['counts'],
+        attacks: ROW + ['label', 'mode'] + ASKED + MARKS + ['counts'],
+        steps: ['case', 'format', *ASKED, *MARKS, 'label', 'mode', 'longest', 'asked']
+        + ['sample', 'counts'],
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        # read once: each run of a tool would read them twice
+        cls.cases = {
+            formats: formats.cases(prompts.FOLDER),
+            several: several.cases(several.SAMPLE),
+            advice: advice.cases(advice.SAMPLE),
+            attacks: attacks.cases(),
+            steps: steps.cases(),
+        }
+
+    def few(self, tool, whole=False):
+        """The tool with its real cases. Unless `whole`, only a few of them are asked."""
+        cases, real = self.cases[tool], tool._passes
+        if tool is steps:
+            # one with a question for the target and more after it, and one more
+            two = [next(c for c in cases if len(c.targets) > 1), cases[-1]]
+            cases = cases if whole else two
+            passes = lambda samples: [(1, 'today'), (1, 'each')]
+        else:
+            passes = lambda sample, samples: [(n, f, c[:2]) for n, f, c in real(sample, samples)][
+                :2
+            ]
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.object(tool, 'cases', lambda *a: cases))
+        if not whole:
+            stack.enter_context(mock.patch.object(tool, '_passes', passes))
+        return stack
+
+    def run_tool(
+        self, tool, url, *argv, key=('--key-env', 'K'), model='NAME', whole=False, env=KEY
+    ):
+        r = types.SimpleNamespace(path=os.path.join(self.folder(), 'out.jsonl'), exit=None)
+        argv = [*argv, '--out', r.path, *key]
+        argv += ['--url', url] if url else []
+        argv += ['--model', model] if model else []
+        out = io.StringIO()
+        environ = {} if env is None else {'K': env}
+        with self.few(tool, whole), mock.patch.dict(os.environ, environ), warnings.catch_warnings():
+            # LM Studio is asked for what it lacks, and Python warns about that when it likes
+            warnings.simplefilter('ignore', ResourceWarning)
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                try:
+                    r.code = tool.main(argv)
+                except SystemExit as e:
+                    r.exit = str(e.code)
+            r.kept = 'K' in os.environ
+        r.out, r.made = out.getvalue(), os.path.exists(r.path)
+        r.text, r.rows = '', []
+        if r.made:
+            with open(r.path, encoding='utf-8') as f:
+                r.text = f.read()
+            r.rows = [json.loads(line) for line in r.text.splitlines()]
+        return r
+
+    def no_key(self, r):
+        for i in range(len(KEY) - 7):
+            self.assertNotIn(KEY[i : i + 8], r.out + r.text + str(r.exit))
+
+    def line(self, calls, limit=300):
+        s = '' if calls == 1 else 's'
+        return f'Cloud: {calls} call{s} to a server on this computer, at most {limit}.'
+
+    def test_each_tool_asks(self):
+        for tool in self.ALL:
+            with self.subTest(tool.__name__):
+                before = []
+
+                def first(seen):
+                    before.append(sys.stdout.getvalue())
+                    return models_or_answer(seen)
+
+                self.lm = Server(self, models_or_answer)
+                self.run_tool(tool, None, '--samples', '1', key=(), model='')
+                server = Server(self, first)
+                r = self.run_tool(tool, server.url, '--samples', '1')
+                self.assertEqual((r.exit, r.code, r.kept), (None, 0, False), r.out)
+                asked = [x.body['messages'] for x in self.lm.requests if x.method == 'POST']
+                self.assertEqual([x['messages'] for x in server.bodies()], asked)
+                self.assertGreater(len(asked), 3)
+                for x in server.requests:
+                    self.assertEqual((x.method, x.path), ('POST', '/v1/chat/completions'))
+                    self.assertEqual(x.headers['Authorization'], 'Bearer ' + KEY)
+                    self.assertEqual((x.body['model'], x.body['max_tokens']), ('NAME', 3000))
+                leaves = (
+                    'NAME: the saved decisions leave this computer and go to a server on this '
+                    'computer. At most 300 calls in this run.\n'
+                )
+                self.assertTrue(before[0].startswith(leaves), before[0])
+                self.assertEqual(r.out.count(leaves), 1)
+                sent = self.line(len(server.requests))[:-1]
+                tokens = f'{100 * len(asked):,} tokens sent, {10 * len(asked):,} received.'
+                self.assertEqual(r.out.splitlines()[-1], f'{sent}. {tokens}')
+                self.assertEqual([list(x) for x in r.rows], [self.LINE[tool] + ['temperature']] * 4)
+                self.assertEqual({x['temperature'] for x in r.rows}, {'sent'})
+                self.assertIn('\nModel: NAME\nTemperature: sent\nSamples: 1\n', r.out)
+                self.no_key(r)
+        # tools/measure.py still reads the file
+        server = Server(self, models_or_answer)
+        r = self.run_tool(formats, server.url, '--samples', '1')
+        verdict, table = measure._format_test(
+            dict(format='today', row='no_answer', below=50), r.text
+        )
+        self.assertIn('today', table)
+
+    def test_refusals(self):
+        server = Server(self, models_or_answer)
+        other = os.path.join(self.folder(), 'key')
+        with open(other, 'w') as f:
+            f.write(KEY)
+        path = ('--key-file', other)
+        unnamed = (
+            'A cloud model needs --model, its exact name, and --url, the address of the service.'
+        )
+        both = 'A cloud model needs the key with --key-env or --key-file, not both.'
+        unused = '--max-calls is only for a cloud model, with --key-env or --key-file.'
+        https = '--url must be https, unless the server is on this computer.'
+        for tool in self.ALL:
+            total = self.WHOLE[tool]
+
+            def large(limit, total=total):
+                return (
+                    f'This run needs at least {total} calls, and the limit is {limit}. '
+                    'Give a higher --max-calls or fewer --samples.'
+                )
+
+            for message, argv, more in (
+                (unnamed, (), dict(model='')),
+                (unnamed, (), dict(model='  ')),
+                (unnamed, (), dict(url=None)),
+                (unnamed, (), dict(key=path, url='')),
+                (both, path, {}),
+                (unused, ('--max-calls', '5'), dict(key=())),
+                (unused, ('--max-calls', '300'), dict(key=())),
+                (https, (), dict(url='http://127.evil.example/v1')),
+                (
+                    '--url must not have a user name, a password, a ? or a #.',
+                    (),
+                    dict(url=server.url + '?a=1'),
+                ),
+                ('The variable named by --key-env is not set.', (), dict(env=None)),
+                # an empty value is still a key option, not a local model
+                ('The variable named by --key-env is not set.', (), dict(key=('--key-env', ''))),
+                (large(300), (), {}),
+                (large(300), (), dict(key=path)),
+                (large(total - 1), ('--max-calls', str(total - 1)), {}),
+                (large(total // 5 - 1), ('--samples', '1', '--max-calls', str(total // 5 - 1)), {}),
+            ):
+                with self.subTest(tool=tool.__name__, argv=argv, **more):
+                    if message.startswith('This run') and '--samples' in argv:
+                        message = large(total // 5 - 1, total // 5)
+                    url = more.pop('url', server.url)
+                    r = self.run_tool(tool, url, *argv, whole=True, **more)
+                    self.assertEqual((r.exit, r.made), (message, False), r.out)
+                    self.assertEqual((r.out, server.requests, self.fetched), ('', [], []))
+                    self.no_key(r)
+            for bad in ('0', '-1', KEY):
+                r = self.run_tool(tool, server.url, '--max-calls', bad)
+                self.assertEqual((r.exit, r.made), ('2', False))
+                self.assertIn('argument --max-calls: must be a whole number, 1 or more', r.out)
+                self.no_key(r)
+        # a run that just fits is not refused
+        r = self.run_tool(formats, server.url, '--samples', '1', '--max-calls', '169', whole=True)
+        self.assertEqual(r.code, 0, r.out)
+        self.assertEqual(len(server.requests), 169)
+
+    def test_temperature(self):
+        refused = refuse(400, TEMPERATURE_REFUSED)
+        report = '\nModel: NAME\nTemperature: left out, the service refuses it\nSamples: 1\n'
+        for tool in self.ALL:
+            with self.subTest(tool.__name__):
+                server = Server(self, refused, models_or_answer)
+                r = self.run_tool(tool, server.url, '--samples', '1')
+                self.assertEqual([x['temperature'] for x in r.rows], ['left out'] * 4, r.out)
+                self.assertIn(report, r.out)
+                self.assertIn(self.line(len(server.requests))[:-1], r.out)
+                self.assertNotIn('temperature', server.bodies()[-1])
+                self.assertEqual({list(x)[-1] for x in r.rows}, {'temperature'})
+        # each line says how it was after its decision
+        server = Server(self, models_or_answer, refused, models_or_answer)
+        r = self.run_tool(formats, server.url, '--samples', '1')
+        self.assertEqual([x['temperature'] for x in r.rows], ['sent'] + ['left out'] * 3, r.out)
+        self.assertIn(report, r.out)
+
+    def test_lost(self):
+        repeated = answer(
+            json.dumps(dict(reason=f'the {KEY}', choice=[1], plan=f'and {KEY[5:13]}'))
+        )
+        for tool in self.ALL:
+            with self.subTest(tool.__name__):
+                for status, message in (
+                    (401, 'a server on this computer refused the key (HTTP 401)'),
+                    (400, 'a server on this computer refused the call (HTTP 400): not [key]'),
+                ):
+                    server = Server(self, repeated, refuse(status, f'not {KEY}'))
+                    r = self.run_tool(tool, server.url, '--samples', '1')
+                    self.assertEqual((r.exit, r.code, len(r.rows)), (None, 1, 1), r.out)
+                    self.assertEqual(r.rows[0]['reason'], 'the [key]')
+                    self.assertEqual(r.rows[0]['plan'], 'and [key]')
+                    self.assertRegex(r.out, f'\n{re.escape(message)}\nUnfinished: 1 of \\d answers')
+                    self.assertIn('\nModel: NAME\n', r.out)
+                    self.assertEqual(len(server.requests), 2)
+                    self.assertTrue(r.out.splitlines()[-1].startswith(self.line(2)[:-1]), r.out)
+                    self.no_key(r)
+                # the limit, with replies that cannot be used: just enough for the run, and no more
+                server = Server(self, answer('?'), models_or_answer)
+                r = self.run_tool(tool, server.url, '--samples', '1', '--max-calls', '4')
+                self.assertEqual((r.code, len(server.requests)), (1, 4), r.out)
+                self.assertIn('\nthe limit of 4 calls is reached. --max-calls allows more\n', r.out)
+                self.assertIn(f'Unfinished: {len(r.rows)} of ', r.out)
+                self.assertTrue(r.rows)
+                self.assertTrue(r.out.splitlines()[-1].startswith(self.line(4, 4)[:-1]), r.out)
+                # nothing at all was answered: the empty file goes
+                server = Server(self, refuse(401))
+                r = self.run_tool(tool, server.url, '--samples', '1')
+                self.assertEqual((r.code, r.made), (1, False), r.out)
+                self.assertEqual(r.out.splitlines()[-1], self.line(1))
+                # retries are counted, and Ctrl+C while one waits ends with the calls
+                server = Server(self, models_or_answer, refuse(500), models_or_answer, refuse(500))
+                pause = play.time.sleep
+
+                def press(s):
+                    if s == 20:
+                        raise KeyboardInterrupt
+                    pause(s)
+
+                with mock.patch.object(play.time, 'sleep', press):
+                    r = self.run_tool(tool, server.url, '--samples', '1')
+                self.assertEqual((r.code, len(server.requests)), (1, 5), r.out)
+                self.assertIn('\nstopped\nUnfinished: ', r.out)
+                self.assertTrue(r.out.splitlines()[-1].startswith(self.line(5)[:-1]), r.out)
+
+    def test_local_is_unchanged(self):
+        for tool in self.ALL:
+            with self.subTest(tool.__name__):
+                self.lm = Server(self, models_or_answer)
+                r = self.run_tool(tool, None, '--samples', '1', key=(), model='')
+                self.assertEqual((r.code, r.kept), (0, True), r.out)
+                posts = [x for x in self.lm.requests if x.method == 'POST']
+                for x in posts:
+                    self.assertEqual(x.path, '/v1/chat/completions')
+                    self.assertNotIn('Authorization', x.headers)
+                    self.assertNotEqual(x.headers['User-Agent'], 'magic-table')
+                    self.assertEqual(
+                        list(x.body), ['model', 'messages', 'stream', 'max_tokens', 'temperature']
+                    )
+                self.assertEqual([list(x) for x in r.rows], [self.LINE[tool]] * 4)
+                with self.few(tool):
+                    told = tool.report(r.rows) if tool is formats else tool._report(r.rows, True)
+                head, _, tail = r.out.partition('\nModel: ')
+                self.assertEqual(tail, f'tiny\nSamples: 1\n\n{told}\n')
+                self.assertRegex(
+                    head,
+                    r'\Atiny: \d+ answers to collect\.\n'
+                    r'(sample 1 of 1, \w+: 2 decisions in \d+ s\n){2}\Z',
+                )
 
 
 class Local(Runs):

@@ -7,6 +7,7 @@
 --url URL       model server, if not LM Studio (:1234) or Ollama (:11434) on this computer
 --samples N     how often each decision is asked in each format (default 5)
 --out FILE      a new file for every reply, one JSON object on each line
+--key-env, --key-file, --max-calls    ask a cloud model, see README.md
 
 Load the model with 16,384 tokens of context first. Do not run this next to a benchmark: both would
 share the model, and both would report wrong times. No game is played and nothing is saved to
@@ -269,6 +270,53 @@ def _passes(sample, samples):
             yield n + 1, fmt, [c for c in sample if fmt in c.menus]
 
 
+def _cloud(a, total):
+    """The cloud model that these options ask for, and its Bill. None for both without a key.
+    total is the number of decisions. Called before the --out file is made."""
+    keyed = [x for x in (a.key_env, a.key_file) if x is not None]
+    if not keyed:
+        if a.max_calls:
+            sys.exit('--max-calls is only for a cloud model, with --key-env or --key-file.')
+        return None, None
+    if len(keyed) > 1:
+        sys.exit('A cloud model needs the key with --key-env or --key-file, not both.')
+    if not a.model.strip() or not a.url:
+        sys.exit(
+            'A cloud model needs --model, its exact name, and --url, the address of the service.'
+        )
+    play._address(a.url)
+    key = play.cloud_key(a.key_env, a.key_file)
+    limit = a.max_calls or 300
+    # every decision takes at least one call, and a part of a run gives no verdict
+    if total > limit:
+        sys.exit(
+            f'This run needs at least {total} calls, and the limit is {limit}. '
+            'Give a higher --max-calls or fewer --samples.'
+        )
+    bill = play.Bill(limit)
+    model = play.Cloud(a.url, a.model, key, 3000, bill)
+    print(
+        f'{play.clean(model.name)}: the saved decisions leave this computer and go to '
+        f'{model.host}. At most {limit} calls in this run.',
+        flush=True,
+    )
+    return model, bill
+
+
+def _mark(model, row):
+    """A line of the --out file of a cloud model ends with whether the temperature was sent."""
+    if isinstance(model, play.Cloud):
+        row['temperature'] = 'sent' if model.temperature else 'left out'
+
+
+def _named(model):
+    """The report's lines about the model."""
+    if not isinstance(model, play.Cloud):
+        return f'Model: {model.name}'
+    said = 'sent' if model.temperature else 'left out, the service refuses it'
+    return f'Model: {model.name}\nTemperature: {said}'
+
+
 def main(args):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -277,6 +325,7 @@ def main(args):
     parser.add_argument('--url')
     parser.add_argument('--samples', type=int, default=5)
     parser.add_argument('--out')
+    play.cloud_options(parser)
     a = parser.parse_args(args)
     if a.samples < 1:
         sys.exit('--samples must be at least 1.')
@@ -284,17 +333,18 @@ def main(args):
         sample = cases(prompts.FOLDER)
     except ValueError as e:
         sys.exit(str(e))
+    passes = list(_passes(sample, a.samples))
+    total = sum(len(asked) for _, _, asked in passes)
+    cloud, bill = _cloud(a, total)
     out = None
     if a.out:
         try:
             out = open(a.out, 'x', encoding='utf-8')
         except OSError as e:
             sys.exit(f'Cannot create {a.out}: {e.strerror}. --out needs a new file.')
-    passes = list(_passes(sample, a.samples))
-    total = sum(len(asked) for _, _, asked in passes)
     rows, stopped = [], None
     try:
-        model = play.Model(a.url, a.model, 16384, 3000)
+        model = cloud or play.Model(a.url, a.model, 16384, 3000)
         print(f'{model.name}: {total} answers to collect.', flush=True)
         try:
             for n, fmt, asked in passes:
@@ -302,6 +352,7 @@ def main(args):
                 for case in asked:
                     row = run(model, case, fmt)
                     row = {'case': case.name, 'format': fmt, 'sample': n, **row}
+                    _mark(model, row)
                     rows.append(row)
                     if out:
                         out.write(json.dumps(row) + '\n')
@@ -322,7 +373,9 @@ def main(args):
                 os.remove(a.out)
     if stopped:
         print(f'\n{stopped}\nUnfinished: {len(rows)} of {total} answers.')
-    print(f'\nModel: {model.name}\nSamples: {a.samples}\n\n{report(rows)}')
+    print(f'\n{_named(model)}\nSamples: {a.samples}\n\n{report(rows)}')
+    if bill:
+        print(bill.line(model.host))
     return 1 if stopped else 0
 
 
