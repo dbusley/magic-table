@@ -24,11 +24,13 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TimeZone;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -44,6 +46,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 class TableTest {
@@ -342,7 +345,8 @@ class TableTest {
     } finally {
       pool.shutdownNow();
     }
-    assertThrows(IllegalArgumentException.class, () -> new Table.Player("Ada", "me", "red"));
+    assertThrows(
+        IllegalArgumentException.class, () -> new Table.Player("Ada", "local:tiny", "red"));
     assertThrows(IllegalArgumentException.class, () -> new Table.Player("Ada", "AI", "red"));
     assertTrue(
         Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"))
@@ -355,7 +359,8 @@ class TableTest {
     assertTrue(
         Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/Table.java"))
             .contains(
-                "snap(port, key, false);\n        stopped.await(200, TimeUnit.MILLISECONDS);"),
+                "snap(port, key, false);\n        fresh.forEach(this::publish);\n"
+                    + "        wake.tryAcquire(200, TimeUnit.MILLISECONDS);"),
         "a picture every 0.2 seconds");
   }
 
@@ -811,6 +816,459 @@ class TableTest {
       app.destroyForcibly();
     }
     return null;
+  }
+
+  // Names, ids and texts of hidden things.
+  private static final String HIDDEN =
+      "{\"turn\":6,\"phase\":\"MAIN1\",\"active\":\"Ben\",\"at\":2.5,\"nlog\":9,"
+          + "\"players\":[{\"name\":\"Ada\",\"life\":19,\"lib\":51,"
+          + "\"hand\":[{\"i\":%1$s,\"n\":\"%2$s\",\"ct\":\"%3$s\"}],"
+          + "\"gy\":[{\"i\":18,\"n\":\"Hired Claw\"}],"
+          + "\"ex\":[{\"i\":%1$s,\"n\":\"\",\"pt\":\"%3$s\"},{\"i\":5,\"n\":\"Duress\"}],"
+          + "\"bf\":[{\"i\":47,\"n\":\"Rockface Village\",\"pt\":\"1/1\",\"l\":1,\"k\":1,"
+          + "\"t\":1,\"s\":1,\"lo\":3,\"d\":2,\"c\":\"P1P1\",\"a\":\"Ben\",\"b\":[1],"
+          + "\"ct\":\"%3$s\"}],\"cz\":[{\"i\":1,\"n\":\"Torbran\",\"ct\":\"%3$s\"}],"
+          + "\"cmd\":[{\"n\":\"Torbran\",\"cast\":1,\"cost\":\"{R}\"}],"
+          + "\"cd\":[{\"by\":\"Ben\",\"n\":\"Torbran\",\"d\":3}]},"
+          + "{\"name\":\"Ben\",\"life\":17,\"lib\":50,"
+          + "\"hand\":[{\"i\":%4$s,\"n\":\"%5$s\"},{\"i\":%1$s,\"n\":\"%2$s\"}],"
+          + "\"gy\":[],\"ex\":[],\"bf\":[]}],"
+          + "\"stack\":[{\"n\":\"Hired Claw\",\"by\":\"Ben\",\"d\":\"deals 1 damage\"}],"
+          + "\"log\":[\"Turn: Turn 6 (Ben)\",\"Add To Stack: %5$s (%4$s) - returned to Hand\"]}";
+
+  private static ObjectNode hidden(Object... of) {
+    return (ObjectNode) Games.JSON.readTree(HIDDEN.formatted(of));
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void seenHidesTheRest() {
+    ObjectNode one = hidden(111, "Alpha", "Goblin", 222, "Beta");
+    ObjectNode two = hidden(333, "Gamma", "Elf", 444, "Delta");
+    // For nobody and for a name that is not there, every hand is hidden.
+    for (String viewer : List.of("", "Nobody", "ada")) {
+      assertEquals(Table.seen(one, viewer).toString(), Table.seen(two, viewer).toString(), viewer);
+    }
+    // For Ben, Ada's hand, the card in exile and the chosen type are.
+    ObjectNode other = hidden(333, "Gamma", "Elf", 222, "Beta");
+    other.withArray("players").get(1).withArray("hand").remove(1);
+    other.withArray("players").get(1).withArray("hand").addObject().put("i", 111).put("n", "Alpha");
+    assertEquals(Table.seen(one, "Ben").toString(), Table.seen(other, "Ben").toString());
+    String base =
+        "{\"turn\":6,\"phase\":\"MAIN1\",\"active\":\"Ben\",\"at\":2.5,\"nlog\":9,"
+            + "\"players\":[{\"name\":\"Ada\",\"life\":19,\"lib\":51,\"hand\":[%s],"
+            + "\"gy\":[{\"i\":18,\"n\":\"Hired Claw\"}],"
+            + "\"ex\":[{\"i\":0,\"n\":\"\"},{\"i\":5,\"n\":\"Duress\"}],"
+            + "\"bf\":[{\"i\":47,\"n\":\"Rockface Village\",\"pt\":\"1/1\",\"l\":1,\"k\":1,"
+            + "\"t\":1,\"s\":1,\"lo\":3,\"d\":2,\"c\":\"P1P1\",\"a\":\"Ben\",\"b\":[1]}],"
+            + "\"cz\":[{\"i\":1,\"n\":\"Torbran\"}],"
+            + "\"cmd\":[{\"n\":\"Torbran\",\"cast\":1,\"cost\":\"{R}\"}],"
+            + "\"cd\":[{\"by\":\"Ben\",\"n\":\"Torbran\",\"d\":3}]},"
+            + "{\"name\":\"Ben\",\"life\":17,\"lib\":50,\"hand\":[%s],"
+            + "\"gy\":[],\"ex\":[],\"bf\":[]}],"
+            + "\"stack\":[{\"n\":\"Hired Claw\",\"by\":\"Ben\",\"d\":\"deals 1 damage\"}],"
+            + "\"log\":[\"Turn: Turn 6 (Ben)\"]}";
+    String back = "{\"i\":0,\"n\":\"\"}";
+    String two0 = back + "," + back;
+    assertEquals(base.formatted(back, two0), Table.seen(one, "").toString());
+    // The viewer's own hand, without the type that was chosen.
+    assertEquals(
+        base.formatted("{\"i\":111,\"n\":\"Alpha\"}", two0), Table.seen(one, "Ada").toString());
+    assertEquals(
+        base.formatted(back, "{\"i\":222,\"n\":\"Beta\"},{\"i\":111,\"n\":\"Alpha\"}"),
+        Table.seen(one, "Ben").toString());
+    // A field that is not on the list is left out, on a picture, a player and a card.
+    ObjectNode more = hidden(111, "Alpha", "Goblin", 222, "Beta");
+    more.put("why", "SECRET").put("feed", "SECRET").putObject("cards").put("SECRET", 1);
+    for (JsonNode player : more.get("players")) {
+      ((ObjectNode) player).put("library", "SECRET");
+      for (String zone : List.of("hand", "gy", "ex", "bf", "cz")) {
+        for (JsonNode card : player.path(zone)) {
+          ((ObjectNode) card).put("top", "SECRET");
+        }
+      }
+    }
+    for (String viewer : List.of("", "Ada", "Ben")) {
+      assertEquals(Table.seen(one, viewer), Table.seen(more, viewer), viewer);
+    }
+    // What has another shape than a card or a player is not copied.
+    ObjectNode odd =
+        (ObjectNode)
+            Games.JSON.readTree(
+                "{\"players\":[\"SECRET\",{\"name\":\"Ben\",\"hand\":\"SECRET\","
+                    + "\"gy\":[\"SECRET\"],\"cz\":{\"n\":\"SECRET\"}}],"
+                    + "\"log\":[{\"x\":\"SECRET\"}]}");
+    assertEquals(
+        "{\"players\":[{\"name\":\"Ben\",\"gy\":[]}],\"log\":[]}",
+        Table.seen(odd, "Ada").toString());
+    assertEquals(
+        "{}",
+        Table.seen(
+                (ObjectNode) Games.JSON.readTree("{\"players\":\"SECRET\",\"log\":\"SECRET\"}"), "")
+            .toString());
+  }
+
+  /** One line of each open kind and each form of Zone Change. */
+  private static final List<String> OPEN =
+      List.of(
+          "Turn: Turn 1 (Ada)",
+          "Mulligan: Ada has kept a hand of 7 cards",
+          "Land: Ada played Rockface Village (47)",
+          "Combat: Ben didn't block Hired Claw (18).",
+          "Discard: Ben discards Duress (5).",
+          "Life: Life: Ben 20 > 19",
+          "Damage: Hired Claw (18) deals 2 combat damage to Ben.",
+          "Add To Stack: Ada cast Hired Claw",
+          "Add To Stack: Ben activated Rockface Village targeting [Hired Claw (18)]",
+          "Add To Stack: Ben triggered Hired Claw targeting [Ada]",
+          "Add To Stack: Ben cast Three Steps Ahead\n• Counter target spell.",
+          "Zone Change: Hired Claw (18) was put into Graveyard from Battlefield.",
+          "Zone Change: Spider Token (124) was put into Exile from Battlefield.",
+          "Zone Change: Ada milled Mountain (8), Duress (9) and Opt (10).",
+          "Zone Change: Ben milled Chandra, Torch of Defiance (6).",
+          "Zone Change: Send countered spell to Graveyard",
+          "Zone Change: Send countered spell to Exile",
+          "Zone Change: Torbran (1) has moved from Command Zone to Ada's hand.");
+
+  private static final List<String> SHUT =
+      List.of(
+          "Zone Change: Duress (9) was put into Hand from Battlefield.",
+          "Zone Change: Duress (9) was put into Library from Battlefield.",
+          "Zone Change: Duress (9) was put into Hand from Library.",
+          "Zone Change: Duress (9) was put into Library from Hand.",
+          "Zone Change: Duress (9) was put into Graveyard from Hand.",
+          "Zone Change: Ada milled Mountain (8) and Duress (9) (to Exile).",
+          "Zone Change: Ada milled Mountain (8) and Duress (9) (Exile).",
+          "Zone Change: Ada milled Mountain (8) and Duress (9). (Exile)",
+          "Zone Change: Duress (9) has moved from Library to Ada's hand.",
+          "Zone Change: Duress (9) has moved from Command Zone to Ada's library.",
+          "Zone Change: Send countered spell to Ben's hand, Duress (9)",
+          "Zone Change: Ben draws Duress (9).",
+          "Zone Change: Duress (9) was put into Graveyard from Battlefield. Ben draws Opt (10).",
+          "Zone Change: Duress (9) was put into Graveyard from Battlefield.\nBen draws Opt (10).",
+          "Add To Stack: Three Steps Ahead (55) - returned to Hand (could not be put on the stack)",
+          "Add To Stack: Duress (9) - [AI did not cast, no legal targets] - x",
+          "Add To Stack: Duress (9) cast",
+          "Add To Stack: Duress cast",
+          "Resolve Stack: Hired Claw - Creature 1 / 2",
+          "Turns: x",
+          "Ada didn't block Duress (9).",
+          "");
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void logNamesNoHiddenCard() throws Exception {
+    for (String line : OPEN) {
+      assertTrue(Table.open(line), line);
+    }
+    for (String line : SHUT) {
+      assertFalse(Table.open(line), line);
+    }
+    // The words of a card's text are not a player who casts.
+    assertFalse(
+        Table.open(
+            "Add To Stack: Shock (5) - [AI did not cast, no legal targets] - Whenever you cast a"
+                + " spell"));
+    assertFalse(Table.open("Add To Stack: cast Duress"));
+    // An entry of more than one line is not one of the forms because its last line is.
+    assertFalse(
+        Table.open(
+            "Zone Change: Duress (9) was put into Hand from Library.\n"
+                + "Opt (3) was put into Graveyard from Battlefield."));
+    // The same for the pictures of /game and for what the seat was told.
+    List<String> all = new ArrayList<>(OPEN);
+    all.addAll(SHUT);
+    ObjectNode view = PersonTest.object(PersonTest.PRIORITY);
+    ArrayNode said = view.putArray("said");
+    ObjectNode picture = PersonTest.object(PersonTest.EARLY);
+    ArrayNode log = picture.putArray("log");
+    for (String line : all) {
+      said.addObject().put("kind", "log").put("text", line);
+      log.add(line);
+    }
+    picture.put("nlog", all.size());
+    Path folder = PersonTest.asks(temp.resolve("log"), view.toString());
+    tell(folder, "pictures", picture + "\n");
+    try (PersonTest.Game game = PersonTest.play(folder)) {
+      game.waitFor(1);
+      for (String as : List.of("Ada", "")) {
+        ObjectNode shown = game.table().shown("live", 0, 0, as, 0);
+        assertEquals(Games.JSON.valueToTree(OPEN), shown.get("frames").get(0).get("log"), as);
+      }
+      List<String> told = new ArrayList<>();
+      for (JsonNode each : game.seat().get("view").get("said")) {
+        told.add(each.get("text").asString());
+      }
+      assertEquals(OPEN, told);
+    }
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void cardTextsAreThoseOfTheSeatsView() throws Exception {
+    String picture =
+        "{\"turn\":%d,\"phase\":\"MAIN1\",\"active\":\"Ben\",\"nlog\":0,\"log\":[],"
+            + "\"stack\":[{\"n\":\"Fire // Ice\",\"by\":\"Ben\",\"d\":\"\"}],"
+            + "\"players\":[{\"name\":\"Ada\",\"hand\":[],\"gy\":[{\"i\":5,\"n\":\"Jace\"}],"
+            + "\"ex\":[],\"bf\":[{\"i\":1,\"n\":\"Passage\"},{\"i\":2,\"n\":\"Goblin Token\"}]},"
+            + "{\"name\":\"Ben\",\"hand\":[],\"gy\":[],\"ex\":[{\"i\":3,\"n\":\"\"}],"
+            + "\"bf\":[{\"i\":4,\"n\":\"Bear\"}]}],"
+            // None of what the referee says is used.
+            + "\"cards\":{\"Passage\":{\"type\":\"%s\"},\"Jace\":{},\"Bear\":{},\"\":{}}}";
+    // As SeatView writes them: what is empty is left out.
+    ObjectNode view = PersonTest.object(PersonTest.KEEP);
+    view.set(
+        "cards",
+        PersonTest.object(
+            "{\"Passage\":{\"type\":\"Land\",\"text\":\"As this enters.\",\"colors\":\"C\"},"
+                + "\"Goblin Token\":{\"type\":\"Creature - Goblin\",\"colors\":\"R\"},"
+                + "\"Bear\":{\"cost\":\"{1}{G}\",\"type\":\"Creature - Bear\",\"colors\":\"G\"},"
+                + "\"Jace\":{\"cost\":\"{2}{U}{U}\",\"type\":\"Legendary Planeswalker - Jace\","
+                + "\"text\":\"[+2]: Look.\",\"colors\":\"U\"},"
+                + "\"Fire // Ice\":{\"cost\":\"{1}{R} // {1}{U}\",\"type\":\"Instant\","
+                + "\"text\":\"Two.\",\"colors\":\"UR\"},"
+                + "\"Unseen\":{\"type\":\"Instant\",\"colors\":\"U\"}}"));
+    Path folder = PersonTest.asks(temp.resolve("texts"), view.toString());
+    tell(folder, "pictures", picture.formatted(1, "Land - Island") + "\n");
+    try (PersonTest.Game game = PersonTest.play(folder)) {
+      game.waitFor(1);
+      JsonNode cards =
+          Games.JSON.readTree(
+              "{\"Jace\":{\"cost\":\"{2}{U}{U}\",\"type\":\"Legendary Planeswalker - Jace\","
+                  + "\"text\":\"[+2]: Look.\",\"col\":\"U\"},"
+                  + "\"Passage\":{\"cost\":\"\",\"type\":\"Land\",\"text\":\"As this enters.\","
+                  + "\"col\":\"C\"},"
+                  + "\"Goblin Token\":{\"cost\":\"\",\"type\":\"Creature - Goblin\",\"text\":\"\","
+                  + "\"col\":\"R\"},"
+                  + "\"Bear\":{\"cost\":\"{1}{G}\",\"type\":\"Creature - Bear\",\"text\":\"\","
+                  + "\"col\":\"G\"},"
+                  + "\"Fire // Ice\":{\"cost\":\"{1}{R} // {1}{U}\",\"type\":\"Instant\","
+                  + "\"text\":\"Two.\",\"col\":\"UR\"}}");
+      assertEquals(cards, game.shown().get("cards"));
+      // The fields come in the referee's order.
+      assertEquals(
+          "[cost, type, text, col]",
+          List.copyOf(game.shown().get("cards").get("Bear").propertyNames()).toString());
+      // What is handed out is a copy.
+      ((ObjectNode) game.shown().get("cards").get("Bear")).removeAll();
+      ((ObjectNode) game.shown().get("cards")).remove("Jace");
+      assertEquals(cards, game.shown().get("cards"));
+      // A later picture, without a question, changes nothing.
+      tell(folder, "now", picture.formatted(2, "Land - Swamp"));
+      until("the second picture", () -> game.shown().get("frames").size() == 2);
+      assertEquals(cards, game.shown().get("cards"));
+    }
+  }
+
+  /**
+   * A picture as the referee's: its card texts are those of the cards in the zones, the hidden
+   * hands too, and never of the stack. There is one for each name, of the first card with it, with
+   * the type it has there: a Passage on the battlefield has taken a type. `zones` are the cards of
+   * the hand, graveyard, exile and battlefield, of Ada and then of Ben.
+   */
+  private static String referees(int turn, String secret, String stack, String... zones) {
+    ObjectNode picture = Games.JSON.createObjectNode().put("turn", turn).put("phase", "MAIN1");
+    picture.put("active", "Ben").put("nlog", turn);
+    picture
+        .putArray("log")
+        .add("Zone Change: " + secret + " was put into Hand from Library.")
+        .add("Turn: Turn " + turn + " (Ben)");
+    ObjectNode texts = Games.JSON.createObjectNode();
+    ArrayNode players = picture.putArray("players");
+    List<String> where = List.of("hand", "gy", "ex", "bf");
+    for (int seat = 0; seat < 2; seat++) {
+      ObjectNode player = players.addObject().put("name", seat == 0 ? "Ada" : "Ben");
+      player.put("life", 20).put("lib", 40);
+      for (int z = 0; z < where.size(); z++) {
+        ArrayNode zone = player.putArray(where.get(z));
+        for (String card : zones[seat * 4 + z].split(",")) {
+          if (card.isEmpty()) {
+            continue;
+          }
+          ObjectNode one = zone.addObject().put("i", card.length()).put("n", card);
+          boolean entered = where.get(z).equals("bf");
+          if (entered) {
+            one.put("ct", secret);
+          }
+          if (!texts.has(card)) {
+            texts
+                .putObject(card)
+                .put("cost", "")
+                .put("type", entered && card.equals("Passage") ? "Land - Island" : "Land")
+                .put("text", "Text of " + card)
+                .put("col", "C");
+          }
+        }
+      }
+    }
+    ArrayNode spells = picture.putArray("stack");
+    if (!stack.isEmpty()) {
+      spells.addObject().put("n", stack).put("by", "Ben").put("d", stack);
+    }
+    picture.set("cards", texts);
+    return picture.toString();
+  }
+
+  /** The zones of referees(), with those of the seat that the person has first. */
+  private static String[] seats(boolean adaSits, String[] mine, String[] theirs) {
+    return Stream.concat(
+            Arrays.stream(adaSits ? mine : theirs), Arrays.stream(adaSits ? theirs : mine))
+        .toArray(String[]::new);
+  }
+
+  /** A question, with the printed texts of these cards. */
+  private static String knows(String... names) {
+    ObjectNode view = PersonTest.object(PersonTest.KEEP);
+    ObjectNode cards = view.putObject("cards");
+    for (String name : names) {
+      cards.putObject(name).put("type", "Land").put("text", "Text of " + name).put("colors", "C");
+    }
+    return view.toString();
+  }
+
+  /**
+   * Everything /game says during a game, to each seat and to nobody, picture for picture. Picture i
+   * comes with the question views.get(i), or without one if that is null.
+   */
+  private Map<String, List<String>> answers(
+      String folder, boolean adaSits, List<String> views, List<String> pictures) throws Exception {
+    String[] asked = views.stream().filter(Objects::nonNull).toArray(String[]::new);
+    Path made = PersonTest.asks(temp.resolve(folder), asked);
+    tell(made, "pictures", pictures.get(0) + "\n");
+    String me = adaSits ? "Ada" : "Ben";
+    Map<String, List<String>> all = new LinkedHashMap<>();
+    try (PersonTest.Game game =
+        PersonTest.play(made, adaSits ? "me" : "ai", adaSits ? "ai" : "me")) {
+      int questions = 0;
+      for (int i = 0; i < pictures.size(); i++) {
+        if (i > 0) {
+          tell(made, "now", pictures.get(i));
+        }
+        int count = i + 1;
+        until("picture " + count, () -> frames(game) == count);
+        if (views.get(i) != null) {
+          if (questions > 0) {
+            assertEquals("", game.table().answer(me, game.id(), questions, "#0"));
+          }
+          int question = ++questions;
+          until(
+              "question " + question,
+              () ->
+                  game.table().shown("live", 0, 0, me, 0).path("seat").path("decision").asInt()
+                      == question);
+        }
+        for (String as : List.of("Ada", "Ben", "")) {
+          String answer = Games.JSON.writeValueAsString(game.table().shown("live", 0, 0, as, 0));
+          all.computeIfAbsent(as, k -> new ArrayList<>())
+              .add(answer.replace(game.id(), "ID").replaceAll("\"at\":[0-9.]+", "\"at\":0"));
+        }
+      }
+    }
+    return all;
+  }
+
+  private static int frames(PersonTest.Game game) {
+    ObjectNode shown = game.table().shown("live", 0, 0);
+    return shown == null ? 0 : shown.get("frames").size();
+  }
+
+  private static JsonNode cards(String answer) {
+    return Games.JSON.readTree(answer).get("cards");
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void cardTextsSayNothingOfAHiddenHand() throws Exception {
+    for (boolean adaSits : new boolean[] {true, false}) {
+      String hidden = adaSits ? "Ben" : "Ada";
+      String me = adaSits ? "Ada" : "Ben";
+      String question = knows("Mountain", "Plains", "Island", "Bolt", "Passage", "Dragon");
+      List<String> views = List.of(question, question, question, question);
+      List<Map<String, List<String>>> runs = new ArrayList<>();
+      // In the first run the hidden hand holds what is cast and copied later, and a second Passage.
+      // In the second it holds none of them: the spell is drawn and cast between two pictures.
+      for (String[] held :
+          new String[][] {{"Bolt", "Dragon", "Passage"}, {"Opt", "Duress", "Shock"}}) {
+        String secret = hidden + " " + held[0];
+        String[] mine = {"Mountain", "", "", "Plains"};
+        String two = held[1] + "," + held[2];
+        String[] last = {"Mountain", "", "", "Plains,Dragon"};
+        runs.add(
+            answers(
+                hidden + held[0],
+                adaSits,
+                views,
+                List.of(
+                    referees(
+                        1,
+                        secret,
+                        "",
+                        seats(
+                            adaSits,
+                            mine,
+                            new String[] {String.join(",", held), "", "", "Island"})),
+                    referees(
+                        2,
+                        secret,
+                        "Bolt",
+                        seats(adaSits, mine, new String[] {two, "", "", "Island"})),
+                    // A Passage enters and takes a type.
+                    referees(
+                        3,
+                        secret,
+                        "",
+                        seats(adaSits, mine, new String[] {two, "Bolt", "", "Island,Passage"})),
+                    // A card of the person comes in as a copy of one that may be held.
+                    referees(
+                        4,
+                        secret,
+                        "",
+                        seats(adaSits, last, new String[] {two, "Bolt", "", "Island,Passage"})))));
+      }
+      assertEquals(runs.get(0), runs.get(1), hidden);
+      for (String as : List.of(me, "")) {
+        // On the stack, and never seen before.
+        assertEquals(
+            "{\"cost\":\"\",\"type\":\"Land\",\"text\":\"Text of Bolt\",\"col\":\"C\"}",
+            cards(runs.get(1).get(as).get(1)).path("Bolt").toString(),
+            as);
+        assertEquals(
+            "Land", cards(runs.get(1).get(as).get(2)).path("Passage").path("type").asString());
+      }
+    }
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void cardTextsForNobodySayNothingOfThePersonsHand() throws Exception {
+    for (boolean adaSits : new boolean[] {true, false}) {
+      String me = adaSits ? "Ada" : "Ben";
+      List<Map<String, List<String>>> runs = new ArrayList<>();
+      for (String held : new String[] {"Bolt", "Shock"}) {
+        String[] mine = {held, "", "", ""};
+        String[] none = {"", "", "", ""};
+        String[] shown = {"", "Bolt", "", ""};
+        String question = knows(held, "Bolt");
+        // The person has the text of Bolt in their view only while they hold it, or it is public.
+        String own = knows(held);
+        runs.add(
+            answers(
+                me + held,
+                adaSits,
+                Arrays.asList(own, null, own, question),
+                List.of(
+                    referees(1, "", "", seats(adaSits, mine, none)),
+                    // Bolt comes and goes between two questions.
+                    referees(2, "", "", seats(adaSits, mine, shown)),
+                    referees(3, "", "", seats(adaSits, mine, none)),
+                    referees(4, "", "", seats(adaSits, mine, shown)))));
+      }
+      assertEquals(runs.get(0).get(""), runs.get(1).get(""), me);
+      assertEquals("{}", cards(runs.get(0).get("").get(2)).toString());
+      assertTrue(cards(runs.get(0).get("").get(3)).has("Bolt"));
+      // The person has the text of the card they held.
+      assertTrue(cards(runs.get(0).get(me).get(0)).has("Bolt"));
+    }
   }
 
   /** What the person sees, and the exit code. */

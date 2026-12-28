@@ -25,6 +25,13 @@ import java.util.regex.Pattern;
  * pictures. Files in the folder of Ada's deck tell it what to do. NAME-2 tells only the second game
  * of a set. It leaves a gamelog.txt that fits its result, or a copy of the file gamelog. One that a
  * test has put in the game's folder stays.
+ *
+ * <p>A person's seat is asked with json requests. The file views has a view on each line, and the
+ * answers go into the file answers. A line may also be WAIT, DROP, DROPPING, HANG, EXIT, RAW text
+ * or, after a view, REJECT why, which refuses its first answer. While the file think is there, no
+ * question comes. The pictures wait while the file block holds the number of a question that has
+ * been asked, and are dropped while the file blind does. The file now is the picture, if it is
+ * there.
  */
 public class Duel {
   private static final String SMALL =
@@ -35,6 +42,14 @@ public class Duel {
   private static List<String> pictures;
   private static String number;
   private static final List<Socket> HELD = new ArrayList<>();
+  // Of the person's seat. All that follows is used by the serving thread only.
+  private static final List<String> PEOPLE = new ArrayList<>();
+  private static final StringBuilder ANSWERS = new StringBuilder();
+  private static List<String> views = List.of();
+  private static int line;
+  private static int decision;
+  private static boolean over;
+  private static String view = "";
 
   public static void main(String[] args) throws Exception {
     // A test that fails must not leave this behind.
@@ -46,6 +61,11 @@ public class Duel {
     String ada = in.readLine();
     String ben = in.readLine();
     String admin = in.readLine();
+    for (String seat : List.of(ada, ben)) {
+      if (!seat.split(" ", 3)[1].equals("AI")) {
+        PEOPLE.add(seat.split(" ", 3)[1]);
+      }
+    }
     decks = Path.of(ada.split(" ", 3)[2]).getParent();
     Path out = Path.of(System.getProperty("dir"));
     String[] name = out.getFileName().toString().split("-");
@@ -80,6 +100,9 @@ public class Duel {
         has("pictures")
             ? Files.readAllLines(decks.resolve("pictures"))
             : List.of(SMALL.formatted(1, 1, 1), SMALL.formatted(2, 2, 2));
+    if (has("views")) {
+      views = Files.readAllLines(decks.resolve(own("views")));
+    }
     CountDownLatch shown = new CountDownLatch(1);
     // The key is the first word, as in the real class.
     String key = admin.split(" ")[0];
@@ -168,10 +191,20 @@ public class Duel {
           commands.add(x);
         }
         String answer = "bad key\n";
-        if (admin.equals(key) && has("after") && Files.exists(out.resolve("result.txt"))) {
+        if (PEOPLE.contains(key) && !commands.isEmpty() && commands.get(0).equals("json")) {
+          answer = json(commands.subList(1, commands.size()));
+        } else if (admin.equals(key) && commands.equals(List.of("spectate")) && blind()) {
+          answer = "DROP";
+        } else if (admin.equals(key) && has("after") && Files.exists(out.resolve("result.txt"))) {
           answer = read("after").strip();
         } else if (admin.equals(key) && commands.equals(List.of("spectate"))) {
-          if (has("forever")) {
+          while (asked("block")) {
+            put("blocked", "");
+            Thread.sleep(20);
+          }
+          if (has("now")) {
+            answer = read("now").strip();
+          } else if (has("forever")) {
             answer = SMALL.formatted(++next, next, next);
           } else if (waiting(next)) {
             answer = pictures.get(waitsAt() - 1);
@@ -191,6 +224,11 @@ public class Duel {
           put("hanging", "");
           continue;
         }
+        if (admin.equals(key) && has("late")) {
+          // As it is now, and sent when the test says. Others are served meanwhile.
+          sendLater(socket, answer);
+          continue;
+        }
         if (!answer.equals("DROP")) {
           socket.getOutputStream().write(answer.getBytes(StandardCharsets.UTF_8));
         }
@@ -199,13 +237,109 @@ public class Duel {
           freeze(server.getLocalPort());
         }
         // While it waits, the game is not over, although the picture it shows may be the last.
-        if (!has("forever") && !waiting(next) && next >= pictures.size()) {
+        if (!has("forever") && !waiting(next) && next >= pictures.size() && answered()) {
           shown.countDown();
         }
       } catch (IOException | InterruptedException e) {
         System.err.println(e);
       }
     }
+  }
+
+  private static void sendLater(Socket socket, String answer) throws IOException {
+    put("held", "");
+    new Thread(
+            () -> {
+              try (socket) {
+                while (has("late")) {
+                  Thread.sleep(20);
+                }
+                socket.getOutputStream().write(answer.getBytes(StandardCharsets.UTF_8));
+              } catch (IOException | InterruptedException e) {
+                System.err.println(e);
+              }
+            })
+        .start();
+  }
+
+  /** What the table answers a json request. A line that is no JSON ends with a line break too. */
+  private static String json(List<String> commands) throws IOException {
+    if (over) {
+      put("again", "");
+    }
+    if (line < views.size()) {
+      String next = views.get(line);
+      if (next.equals("EXIT")) {
+        System.exit(1);
+      }
+      if (next.equals("HANG")) {
+        put("hanging", "");
+        return "HANG";
+      }
+      if (next.equals("DROPPING")) {
+        put("dropping", "");
+        return "DROP";
+      }
+      if (next.equals("DROP")) {
+        line++;
+        return "DROP";
+      }
+    }
+    String refused = "";
+    if (!commands.isEmpty()) {
+      if (!commands.get(0).equals("D" + decision) || view.isEmpty() || commands.size() != 2) {
+        refused = "not the current decision";
+      } else if (line < views.size() && views.get(line).startsWith("REJECT ")) {
+        refused = views.get(line++).substring(7);
+      } else {
+        ANSWERS.append(decision).append(' ').append(commands.get(1)).append('\n');
+        put("answers", ANSWERS.toString());
+        view = "";
+      }
+    }
+    if (view.isEmpty() && !has("think")) {
+      if (line < views.size() && views.get(line).equals("WAIT")) {
+        line++;
+        put("waited", "");
+        return "{\"waiting\":true}\n";
+      }
+      if (line < views.size() && views.get(line).startsWith("CUT ")) {
+        // Without the line break, as of a connection that ends too soon.
+        return views.get(line++).substring(4);
+      }
+      if (line < views.size() && views.get(line).startsWith("RAW ")) {
+        return views.get(line++).substring(4) + "\n";
+      }
+      if (line < views.size()) {
+        view = views.get(line++);
+        put("asked-" + ++decision, "");
+      }
+    }
+    String open = view.isEmpty() ? "" : "\"decision\":" + decision + ",\"view\":" + view;
+    if (!refused.isEmpty()) {
+      return "{\"rejected\":\"" + refused + "\"" + (open.isEmpty() ? "" : "," + open) + "}\n";
+    }
+    if (!open.isEmpty()) {
+      return "{" + open + "}\n";
+    }
+    if (has("think") || line < views.size() || views.isEmpty()) {
+      return "{\"waiting\":true}\n";
+    }
+    over = true;
+    return "{\"over\":\"GAME OVER. Winner: Ada on turn 9\"}\n";
+  }
+
+  /** Whether the person's last question has had its answer. */
+  private static boolean answered() {
+    return views.isEmpty() || PEOPLE.isEmpty() || line >= views.size() && view.isEmpty();
+  }
+
+  private static boolean asked(String name) {
+    return has(name) && decision >= Integer.parseInt(read(name).strip());
+  }
+
+  private static boolean blind() {
+    return asked("blind");
   }
 
   /** Takes no more questions, and fills its own queue, so that nobody else can even connect. */

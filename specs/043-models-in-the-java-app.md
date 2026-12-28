@@ -1,7 +1,7 @@
 ---
 id: "043-models-in-the-java-app"
 title: "Local models in the Java app, in either seat or both"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "000-baseline"
@@ -43,7 +43,7 @@ Spec 042 says how step P is split and has the pilot, `pilot.py`. The app starts 
 
 ## 2. Non-goals
 
-- A person's seat. `me` is still refused. Step O brings it, and "When a person plays" says what stays hidden then.
+- A person's seat. Spec 044 built it, and `me` is accepted against Forge's AI. "When a person plays" says what this spec adds to it.
 - Any change to prompts, help, guardrails, the pilots' menus or votes, or to any Python file.
 - Models on the command line. `--deck-a` and `--deck-b` still play two of Forge's AIs.
 - A model server on another computer, as with `--url` of `app.py`. It has to come before step L removes `app.py`.
@@ -200,13 +200,13 @@ Nobody plays on for a lost pilot (principle 4 of `INTENT.md`).
 
 ### When a person plays
 
-There is no person's seat in the app yet, but the rule is decided, built and tested here, in `Table.feed`:
+Spec 044 built a person's seat against Forge's AI. The rule for reasons is decided, built and tested here, in `Table.feed`:
 
 - **While a person plays, the page gets no reasons at all**: `feed` is empty until the game is over. A reason names the cards in the model's hand, and even the number of entries would tell when it was thinking.
 - **When the game is over, the page gets the whole feed**, also under `live`. The page asks from the number of entries it has, which is 0, so none is missed. `over` is true only when the files are complete.
 - The replay has all of it, as today.
 
-`Table` passes `person` as false for now. Whichever of step O and this spec is built second passes the right value, lets Start accept a person against a model, and tests that no answer of the app during such a game contains a reason. The opponent's hand and the card text that gives it away belong to step O. So does the time limit, which `play.py` does not have when a person plays.
+Spec 044 was built first, so this spec puts the two together. `/start` accepts `me` against `local:` and a name. `Table` passes `person` as true to `feed` when a person plays, and `over` once the files are complete. A model that loads, a lost pilot and a lost model server do what this spec says. A test shows that no answer of the app during such a game contains a reason. The opponent's hand, the card text that gives it away and the missing time limit are done in spec 044.
 
 ### Where it differs from `app.py`
 
@@ -249,7 +249,7 @@ Expect about 240 lines of code in five files: about 125 in `Pilots`, 75 in `Tabl
 
 - **AC-1** `play.py`'s `one_game` and `Table` play the same stand-in game with a model in Ada's seat, in Ben's, and in both, with 1 vote and with 5. `replay.json.gz`, `summary.json` and the decisions files are equal after parsing, with the order of the fields, except for `id`, `folder`, `at` and `seconds`. The commands that each seat sent to the table are the same.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/SameAsPythonTest.java::sameGameWithModels
-- **AC-2** `app.py` and this app, with the same stand-in for the model server, give the same answers to `/options` and to a `/start` with a model that is there, one that is not, `local:` alone and `me`.
+- **AC-2** `app.py` and this app, with the same stand-in for the model server, give the same answers to `/options` and to a `/start` with a model that is there, one that is not and `local:` alone.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/SameAsPythonTest.java::sameMenuWithModels
 
 **Watching**

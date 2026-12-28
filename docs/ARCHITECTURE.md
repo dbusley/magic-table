@@ -29,10 +29,11 @@ flowchart LR
 | `app/` | The Spring Boot app of ADR 0005, a second Gradle project with no Forge on its classpath (spec 024). `./gradlew -q :app:run` serves the menu, shows finished games and plays sets of games between two of Forge's AIs (spec 037). With two decks it plays one game and shows it live (spec 031). `viewer.py` still does everything it did, so two programs can serve the page, and until step L of `docs/java-move.md` removes the Python menu and viewer, a change to what `viewer.py` answers for finished games, or to the menu's requests in `app.py` or `viewer.py`, is also made here. `SameAsPythonTest` compares the two. |
 | `app/.../ViewerApp.java` | Reads the options, refuses any address but 127.0.0.1, takes the first free port from 8777 to 8796. Without decks it serves the menu. |
 | `app/.../Games.java` | The finished games on disk: the list and one replay. No Spring. |
-| `app/.../Web.java` | The routes, the checks (a filter), with those of `do_POST` for Start and Stop, and the security headers (a Tomcat valve, ADR 0006). |
-| `app/.../Launcher.java` | One set of games at a time, as the menu asks: the checks of each value, the thread of a set, Stop, and what the page sees of the newest game. No Spring. |
+| `app/.../Web.java` | The routes, the checks (a filter), with those of `do_POST` for Start, Stop, `/answer` and `/concede`, and the security headers (a Tomcat valve, ADR 0006). |
+| `app/.../Launcher.java` | One set of games at a time, as the menu asks: the checks of each value, the thread of a set, Stop, and what the page sees of the newest game. With a person it plays one game without a time limit, and passes on the answer and the concession (spec 044). No Spring. |
 | `app/.../Engine.java` | Whether `runtime/` matches `runtime.zip`, the Java command of a game, and `Guard`, which runs in the game's process. No Spring. |
-| `app/.../Table.java` | One game of the app, from its process to `replay.json.gz` and `summary.json`, and what the page sees of it. It records as `Recorder` does. `play.py` goes on recording its own games (ADR 0007), so a change to what `one_game` or `Recorder` saves for two AI seats is also made here. No Spring. It also plays Brawl and Commander, with the decks in that folder of `decks/` (spec 041). |
+| `app/.../Table.java` | One game of the app, from its process to `replay.json.gz` and `summary.json`, and what the page sees of it. It records as `Recorder` does. `play.py` goes on recording its own games (ADR 0007), so a change to what `one_game` or `Recorder` saves for two AI seats is also made here. No Spring. It also plays Brawl and Commander, with the decks in that folder of `decks/` (spec 041). A seat can be a person's (spec 044): `seen` and `open` decide what a viewer may see while the game is on, and a concession is saved as a loss. |
+| `app/.../Person.java` | One seat that a person plays: it asks the table for the seat's questions over the `json` channel on a thread of its own, checks an answer against the open question and passes it on. No Spring. |
 | `viewer.html` | The whole front end: board, thoughts, phase strip, list of moves, log, replay controls, menu. The list is worked out from Forge's log and the feed, by the functions between `// pure:start` and `// pure:end`. `tests/test_viewer.py` runs those with Node. |
 | `table.py`, `seat.py` | The table without `play.py`, for Claude agents. Fixed port 7788. |
 | `runtime.py` | Unpacks `runtime.zip` once, safely, and builds the Java command. |
@@ -63,14 +64,14 @@ flowchart LR
 
 ## One game
 
-1. `one_game` picks a free port, makes a folder in `games/`, and starts Java. Names, seat keys, deck paths and the referee key go in on **stdin**, so they never appear in the process list. The referee key is on the third line. The numbers of the seats that people play may follow it, such as `KEY 1 2`. Without a number no seat is a person's, which is what every program sends today. A format, `brawl` or `commander`, may stand between the key and the numbers, such as `KEY brawl 1`. Without one the game is Constructed. Only the Java app sends a format.
+1. `one_game` picks a free port, makes a folder in `games/`, and starts Java. Names, seat keys, deck paths and the referee key go in on **stdin**, so they never appear in the process list. The referee key is on the third line. The numbers of the seats that people play may follow it, such as `KEY 1 2`. Without a number no seat is a person's, which is what every program but the Java app sends. The app gives a person's seat a key of its own in the place of `AI`, and names the seat with its number. A format, `brawl` or `commander`, may stand between the key and the numbers, such as `KEY brawl 1`. Without one the game is Constructed. Only the Java app sends a format.
 2. `Duel` prints `ready`. The recorder and one thread per non-AI seat connect.
 3. Forge asks a seat for a decision. `ClaudeController` prints the question into that seat's private buffer and waits.
 4. `Seat` reads it, narrows it, asks its model, and sends back a command.
    The controller also keeps each question as a `SeatView`, made next to the text and not from it.
 5. At the end `Duel` writes its files, `play.py` writes the decisions and summary, and the recorder writes the replay.
 
-The Java app does the same for two AI seats, with `Table` in the place of `one_game` and `Recorder`. It never unpacks `runtime/`. It starts `Engine$Guard`, which hands the three lines on to `Duel`. The app keeps the process's stdin open. When the app is gone, also after `kill -9`, the system closes it, and `Guard` ends the process. When the app stops in an ordinary way, a shutdown hook ends the game and writes it as `void`. From the menu, `Launcher` makes one `Table` for each game of a set, and the hook ends the set.
+The Java app does the same for two AI seats, with `Table` in the place of `one_game` and `Recorder`. For a person, `Person` gets each question, `Table` takes a picture at once and only then shows the question in `/game`, and the answer comes back by `POST /answer`. It never unpacks `runtime/`. It starts `Engine$Guard`, which hands the three lines on to `Duel`. The app keeps the process's stdin open. When the app is gone, also after `kill -9`, the system closes it, and `Guard` ends the process. When the app stops in an ordinary way, a shutdown hook ends the game and writes it as `void`. From the menu, `Launcher` makes one `Table` for each game of a set, and the hook ends the set.
 
 If a model server stops answering, a seat gets stuck, someone presses Stop, or the game runs over its time limit (`--minutes`), the game is recorded as `void`. It is never finished by a stand-in.
 
@@ -140,6 +141,7 @@ Each arm of a saved run also has `blunders`: how many ended games were counted a
 
 - **Between seats:** the key. `play.py` keeps both in one process, so models cannot cross. Two Claude agents using `seat.py` could find each other's key in the process list. We ask them not to and count their calls.
 - **Model output** is untrusted text. It is stripped of control characters, shown with `textContent`, and can only choose numbers.
+- **A person's seat in the Java app** (spec 044). While such a game is on, what the app answers depends only on what the asker may know. Every picture goes through `Table.seen`, which copies a list of fields and nothing else: a field added to the pictures stays hidden until it is added there. Other hands are only counted, a face-down card in exile and a type chosen in secret are left out, and `Table.open` keeps the lines of Forge's log that name no hidden card. The card texts come from the person's own `SeatView`, which has the printed cards, and a viewer gets those of the cards it sees when a question comes. A card that comes and goes between two questions has no text until the game is over. There are no reasons. `/game` shows a seat's own hand only if `as` names it. Anyone who can open the page can ask for any seat, so a game between two people needs a secret for each (backlog item 20). Once the game is over and its files are written, `/game` shows everything.
 - **Other web pages:** Host, Origin and fetch-site checks, a custom header on POST, and a strict CSP.
 - **`runtime.zip`** is checked for unsafe names, duplicates and size before anything is written.
 
@@ -155,5 +157,5 @@ Each arm of a saved run also has `blunders`: how many ended games were counted a
 <!-- Debt 7 is paid. This comment keeps the numbers below from shifting. -->
 
 8. `make smoke` exits 0 when the game is void. Read its output.
-9. No test checks that a person playing cannot see the opponent's hand in the viewer. Only the feed is tested.
+9. No test checks that a person playing cannot see the opponent's hand in `viewer.py`. Only the feed is tested. The Java app has such tests (spec 044).
 10. Only the app asks LM Studio for a big enough context. `play.py` never calls `Model.warm`, so `--context` only works with Ollama there.

@@ -18,6 +18,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -55,8 +56,12 @@ class LauncherTest {
 
   /** Again, if another process took a game's port. Tests run side by side, so that can happen. */
   private void with(Scenario scenario) throws Exception {
+    with("folder", scenario);
+  }
+
+  private void with(String name, Scenario scenario) throws Exception {
     for (int again = 3; ; again--) {
-      Path folder = TableTest.standIn(temp.resolve("folder" + again));
+      Path folder = TableTest.standIn(temp.resolve(name + again));
       Launcher launcher = new Launcher(folder);
       try {
         scenario.run(folder, launcher);
@@ -173,7 +178,7 @@ class LauncherTest {
                 "1",
                 "\"\"",
                 "\"AI\"",
-                "\"me\"",
+                "\"ME\"",
                 "\"local:tiny\"",
                 "[\"ai\"]",
                 "{\"ai\": 1}");
@@ -210,7 +215,7 @@ class LauncherTest {
               "\"1\"",
               "4294967297");
           // The first wrong one decides.
-          ObjectNode all = asked(0).put("votes", 2).put("ada", "me").put("deck_a", "x");
+          ObjectNode all = asked(0).put("votes", 2).put("ada", "local:x").put("deck_a", "x");
           assertEquals(DECKS, launcher.start(all));
           assertEquals(PILOTS, launcher.start(all.put("deck_a", "red")));
           assertEquals(GAMES, launcher.start(all.put("ada", "ai")));
@@ -306,7 +311,7 @@ class LauncherTest {
                   + "{\"id\":\"auras\",\"name\":\"Mono-White Auras\"},"
                   + "{\"id\":\"control\",\"name\":\"Dimir Control\"},"
                   + "{\"id\":\"my_deck\",\"name\":\"my deck\"},"
-                  + "{\"id\":\"red\",\"name\":\"Mono-Red\"}],\"models\":[]}",
+                  + "{\"id\":\"red\",\"name\":\"Mono-Red\"}],\"models\":[],\"person\":true}",
               launcher.options().toString());
           assertNull(live(launcher));
           tell(folder, "wait", "2");
@@ -884,6 +889,254 @@ class LauncherTest {
           } finally {
             pool.shutdownNow();
           }
+        });
+  }
+
+  private static ObjectNode person(String ada, String ben) {
+    ObjectNode asked = asked(1);
+    asked.put("ada", ada).put("ben", ben);
+    return asked;
+  }
+
+  private static final String ONE_SEAT = "Only one seat can be yours for now.";
+  private static final String ONE_GAME = "With a person in a seat, play one game at a time.";
+
+  private static String[] stdin(Path folder) throws IOException {
+    return Files.readString(folder.resolve("decks/stdin")).split("\n");
+  }
+
+  @Test
+  void startsWithAPerson() throws Exception {
+    with(
+        (folder, launcher) -> {
+          assertTrue(launcher.options().get("person").asBoolean());
+          assertEquals(
+              List.of("launch", "running", "note", "error", "decks", "models", "person"),
+              List.copyOf(launcher.options().propertyNames()));
+          // The order of the checks.
+          ObjectNode both = person("me", "me").put("games", 2);
+          assertEquals(ONE_SEAT, launcher.start(both));
+          assertEquals(PILOTS, launcher.start(both.deepCopy().put("ben", "x")));
+          assertEquals(PILOTS, launcher.start(person("mine", "ai")));
+          assertEquals(PILOTS, launcher.start(person("ai", "mine")));
+          assertEquals(ONE_SEAT, launcher.start(both.deepCopy().put("games", 0)));
+          assertEquals(ONE_SEAT, launcher.start(person("me", "me")));
+          assertEquals(ONE_GAME, launcher.start(person("me", "ai").put("games", 2)));
+          assertEquals(ONE_GAME, launcher.start(person("ai", "me").put("games", 100)));
+          assertEquals(
+              ONE_GAME, launcher.start(person("ai", "me").put("games", 2).put("votes", 2)));
+          assertEquals(GAMES, launcher.start(person("me", "ai").put("games", 0)));
+          assertEquals(GAMES, launcher.start(person("me", "ai").put("games", 101)));
+          assertEquals(VOTES, launcher.start(person("me", "ai").put("votes", 2)));
+          assertFalse(Files.exists(folder.resolve("games")));
+          tell(folder, "views", PersonTest.KEEP + "\n");
+          for (String[] each :
+              new String[][] {{"me", "ai", " 1"}, {"ai", "me", " 2"}, {"ai", "ai", ""}}) {
+            assertEquals("", launcher.start(person(each[0], each[1])));
+            if (!each[2].isEmpty()) {
+              String mine = each[0].equals("me") ? "Ada" : "Ben";
+              until(
+                  "the question",
+                  () -> {
+                    ObjectNode shown = launcher.shown("live", 0, 0, mine, 0);
+                    return shown != null && shown.path("seat").path("decision").asInt() == 1;
+                  });
+              assertEquals("", launcher.answer(mine, live(launcher).get("id").asString(), 1, "#0"));
+            }
+            untilOver(launcher);
+            String[] lines = stdin(folder);
+            assertEquals(3, lines.length);
+            assertTrue(lines[2].matches("[0-9a-f]{16}" + each[2]), lines[2]);
+            for (int seat = 0; seat < 2; seat++) {
+              String key = each[seat].equals("me") ? "[0-9a-f]{16}" : "AI";
+              String name = seat == 0 ? "Ada " : "Ben ";
+              assertTrue(lines[seat].matches(name + key + " .*\\.txt"), lines[seat]);
+            }
+            ObjectNode live = live(launcher);
+            assertEquals(!each[2].isEmpty(), live.has("people"));
+            assertEquals(
+                "["
+                    + (each[0].equals("me") ? "\"you\"" : "\"Forge's AI\"")
+                    + ","
+                    + (each[1].equals("me") ? "\"you\"" : "\"Forge's AI\"")
+                    + "]",
+                live.get("pilots").toString());
+            assertEquals("", text(launcher, "error"));
+            Files.deleteIfExists(folder.resolve("decks/answers"));
+          }
+        });
+  }
+
+  /** For PersonTest.noTimeLimit: the limit of the table that plays. */
+  void onlyAPersonHasNoLimit(Path at) throws Exception {
+    temp = at;
+    with(
+        (folder, launcher) -> {
+          for (String mine : List.of("Ada", "Ben")) {
+            startAsking(folder, launcher, mine, PersonTest.KEEP);
+            assertNull(PersonTest.field(PersonTest.field(launcher, "playing"), "limit"), mine);
+            launcher.stop();
+            untilOver(launcher);
+          }
+          assertEquals("", launcher.start(person("ai", "ai")));
+          untilOver(launcher);
+          assertEquals(
+              Duration.ofMinutes(30),
+              PersonTest.field(PersonTest.field(launcher, "before"), "limit"));
+        });
+  }
+
+  /** Starts a game with a person and waits for the first question. Returns the game's id. */
+  private static String startAsking(Path folder, Launcher launcher, String name, String... views)
+      throws Exception {
+    tell(folder, "views", String.join("\n", views) + "\n");
+    tell(folder, "pictures", PersonTest.EARLY + "\n");
+    Files.deleteIfExists(folder.resolve("decks/asked-1"));
+    String ada = name.equals("Ada") ? "me" : "ai";
+    assertEquals("", launcher.start(person(ada, ada.equals("me") ? "ai" : "me")));
+    until(
+        "the question",
+        () -> {
+          ObjectNode shown = launcher.shown("live", 0, 0, name, 0);
+          return shown != null && shown.path("seat").path("decision").asInt() == 1;
+        });
+    return live(launcher).get("id").asString();
+  }
+
+  private static void assertConceded(
+      Path folder, Launcher launcher, String id, String winner, String loser) throws Exception {
+    untilOver(launcher);
+    Path game = folder.resolve("games").resolve(id);
+    JsonNode summary = TableTest.summary(game);
+    assertEquals(winner, summary.get("winner").asString(), summary.toString());
+    assertEquals(loser + " conceded", summary.get("detail").asString());
+    assertEquals(4, summary.get("turns").asInt());
+    JsonNode replay = TableTest.replayOf(game);
+    assertEquals(winner + " wins on turn 4", replay.get("result").asString());
+    assertEquals(winner + " wins on turn 4", live(launcher).get("result").asString());
+    String score = winner.equals("Ada") ? "Ada 1, Ben 0" : "Ada 0, Ben 1";
+    assertEquals(score, live(launcher).get("record").asString());
+    assertEquals(
+        "Finished: 1 of 1 games. Final score: " + score + ".",
+        live(launcher).get("over").asString());
+    assertEquals("", text(launcher, "error"));
+    assertFalse(alive(Long.parseLong(Files.readString(folder.resolve("decks/pid")))));
+  }
+
+  @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
+  void concedeIsALoss() throws Exception {
+    // Three games that have nothing to do with each other, side by side.
+    Scenario conceded =
+        (folder, launcher) -> {
+          assertEquals(PersonTest.NO_SEAT, launcher.concede("Ada", "x"));
+          assertEquals(PersonTest.NO_SEAT, launcher.answer("Ada", "x", 1, "#0"));
+          PrintStream out = System.out;
+          List<String> lines = new CopyOnWriteArrayList<>();
+          System.setOut(
+              new PrintStream(out, true) {
+                @Override
+                public void println(String line) {
+                  if (line.contains("conceded")) {
+                    lines.add(line);
+                  }
+                  super.println(line);
+                }
+              });
+          try {
+            // During a question.
+            String id = startAsking(folder, launcher, "Ada", PersonTest.KEEP);
+            assertEquals(PersonTest.NO_SEAT, launcher.concede("Ben", id));
+            assertEquals(PersonTest.NO_SEAT, launcher.concede("Ada", "x"));
+            assertEquals("", launcher.concede("Ada", id));
+            assertEquals(PersonTest.NO_SEAT, launcher.concede("Ada", id));
+            assertEquals(PersonTest.NO_SEAT, launcher.answer("Ada", id, 1, "#0"));
+            assertConceded(folder, launcher, id, "Ben", "Ada");
+            assertEquals(PersonTest.NO_SEAT, launcher.concede("Ada", id));
+            // While the opponent thinks, and in the other seat. The next Start works.
+            id = startAsking(folder, launcher, "Ben", PersonTest.KEEP, PersonTest.PRIORITY);
+            tell(folder, "think", "");
+            assertEquals("", launcher.answer("Ben", id, 1, "#0"));
+            until("the answer", () -> Files.exists(folder.resolve("decks/answers")));
+            assertEquals("", launcher.concede("Ben", id));
+            assertConceded(folder, launcher, id, "Ada", "Ben");
+            assertEquals(
+                List.of("Game 1: Ben (Ada conceded)", "Game 1: Ada (Ben conceded)"), lines);
+          } finally {
+            System.setOut(out);
+          }
+        };
+    Scenario stopped =
+        (folder, launcher) -> {
+          // Stop came first: the game is thrown out.
+          String id = startAsking(folder, launcher, "Ada", PersonTest.KEEP);
+          synchronized (launcher) {
+            launcher.stop();
+            assertEquals(PersonTest.NO_SEAT, launcher.concede("Ada", id));
+            assertEquals(PersonTest.NO_SEAT, launcher.answer("Ada", id, 1, "#0"));
+          }
+          untilOver(launcher);
+          assertEquals(
+              "stopped",
+              TableTest.summary(folder.resolve("games").resolve(id)).get("detail").asString());
+        };
+    // The game had its result before Concede came. The table stands still meanwhile.
+    Scenario finished =
+        (folder, launcher) -> {
+          tell(folder, "block", "1");
+          String id = startAsking(folder, launcher, "Ada", PersonTest.KEEP);
+          untilFile(folder, "blocked");
+          Files.writeString(
+              folder.resolve("games").resolve(id).resolve("result.txt"),
+              "seed 1\nGAME OVER. Winner: Ada on turn 7 | Ada life 3 | Ben life 0\n");
+          assertEquals("", launcher.concede("Ada", id));
+          untilOver(launcher);
+          JsonNode summary = TableTest.summary(folder.resolve("games").resolve(id));
+          assertEquals("Ada", summary.get("winner").asString(), summary.toString());
+          assertEquals("Ada life 3 | Ben life 0", summary.get("detail").asString());
+          assertEquals("Ada 1, Ben 0", live(launcher).get("record").asString());
+        };
+    ExecutorService pool = Executors.newFixedThreadPool(3);
+    try {
+      List<Future<Void>> all = new ArrayList<>();
+      for (var each : List.of(conceded, stopped, finished)) {
+        String name = "folder" + all.size() + "-";
+        all.add(
+            pool.submit(
+                () -> {
+                  with(name, each);
+                  return null;
+                }));
+      }
+      for (Future<Void> each : all) {
+        each.get(60, TimeUnit.SECONDS);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  void stopWhileAPersonThinks() throws Exception {
+    with(
+        (folder, launcher) -> {
+          String id = startAsking(folder, launcher, "Ada", PersonTest.KEEP);
+          long pid = Long.parseLong(Files.readString(folder.resolve("decks/pid")));
+          long from = System.nanoTime();
+          launcher.stop();
+          untilOver(launcher);
+          assertTrue(System.nanoTime() - from < TimeUnit.SECONDS.toNanos(5));
+          JsonNode summary = TableTest.summary(folder.resolve("games").resolve(id));
+          assertEquals("void", summary.get("winner").asString());
+          assertEquals("stopped", summary.get("detail").asString());
+          assertEquals("Ada 0, Ben 0", live(launcher).get("record").asString());
+          assertEquals("", text(launcher, "error"));
+          assertFalse(alive(pid));
+          until(
+              "the end of the seat's thread",
+              () ->
+                  Thread.getAllStackTraces().keySet().stream()
+                      .noneMatch(t -> t.getName().equals("seat Ada " + id)));
         });
   }
 }
