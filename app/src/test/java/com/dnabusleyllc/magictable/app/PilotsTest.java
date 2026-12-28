@@ -49,7 +49,7 @@ class PilotsTest {
   // model: the stand-in server knows no way to, and warm() is replaced besides.
   private static final String GUARD =
       """
-      import json, os, sys, time, types
+      import glob, json, os, sys, time, types
       sys.dont_write_bytecode = True
       sys.path.insert(0, ROOT)
       import pilot, play
@@ -133,11 +133,12 @@ class PilotsTest {
           if has('shout'):
               sys.stderr.write('pilot of %s says why\\n' % name)
               sys.stderr.flush()
-          if has('slow-' + name):  # its last line comes late, when the table has ended
-              wait, ended = float(once('slow-' + name)), pilot._Out.end
+          if has('after-result-' + name):  # its last line waits for the table's result
+              ended, games = pilot._Out.end, os.path.join(os.path.dirname(decks), 'games')
 
               def later(out, last=None):
-                  time.sleep(wait)
+                  while not glob.glob(os.path.join(games, '*', 'result.txt')):
+                      time.sleep(0.02)
                   ended(out, last)
 
               pilot._Out.end = later

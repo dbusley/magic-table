@@ -1401,17 +1401,33 @@ class TableTest {
             assertFalse(shown.toString().contains("reason "), shown.toString());
           }
         }
-        tell(folder, "slow-Ben", "1.5");
-        assertEquals("", table.answer("Ada", id, 1, "#0"));
-        // Until the files are written the game is on, also when the table has ended.
-        while (!playing.isDone()) {
-          JsonNode shown = table.shown("live", 0, 0, "Ada", 0);
-          if (shown.get("live").asBoolean()) {
+        // A pipe in the place of Ben's log holds the writing of the files up until it is read.
+        Path log = game(folder).resolve("decisions-Ben.txt");
+        assertEquals(0, new ProcessBuilder("mkfifo", log.toString()).start().waitFor());
+        Callable<String> read = () -> Files.readString(log);
+        ExecutorService reader = Executors.newSingleThreadExecutor();
+        boolean released = false;
+        try {
+          assertEquals("", table.answer("Ada", id, 1, "#0"));
+          until(
+              "the files are being written",
+              () -> Files.exists(log.resolveSibling("replay.json.gz")));
+          assertFalse(playing.isDone(), "the writing was not held up");
+          for (String which : List.of("live", id)) {
+            JsonNode shown = table.shown(which, 0, 0, "Ada", 0);
+            assertTrue(shown.get("live").asBoolean(), shown.toString());
             assertEquals("[]", shown.get("feed").toString());
+            assertFalse(shown.toString().contains("reason "), shown.toString());
           }
-          Thread.sleep(5);
+          released = true;
+          assertFalse(reader.submit(read).get(30, TimeUnit.SECONDS).isEmpty());
+          done(playing);
+        } finally {
+          if (!released) {
+            reader.submit(read);
+          }
+          reader.shutdown();
         }
-        done(playing);
       } finally {
         table.stop();
       }
@@ -1534,14 +1550,46 @@ class TableTest {
           assertFiles(folder, summary, "Ada");
         });
     cases.put(
+        "hangs-when-stopped",
+        (folder, server, pool) -> {
+          tell(folder, "mute-Ada", ""); // It sleeps, and does not see that its stdin is closed.
+          Pilots pilots = new Pilots(folder, server.url());
+          Table table = modelled(folder, server, pilots, LOCAL, "ai", LONG);
+          tell(folder, "wait", "1");
+          Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
+          until(
+              "the pilot has its line",
+              () -> {
+                try {
+                  return !PilotsTest.notes(folder, "stdin-").isEmpty();
+                } catch (IOException e) {
+                  return false;
+                }
+              });
+          long from = System.nanoTime();
+          table.stop();
+          ObjectNode summary = done(playing);
+          long waited = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
+          // It waits 2 seconds. A slow computer has 6 more, and 10 seconds is too long.
+          assertTrue(waited < 8000, "Stop took " + waited + " ms");
+          assertDetail(summary, "void", "stopped");
+          assertFiles(folder, summary);
+        });
+    cases.put(
         "time-limit",
         (folder, server, pool) -> {
           PilotsTest.asks(folder, "Ada");
           tell(folder, "late-Ada", "stuck: late");
           server.hold = 0;
           Pilots pilots = new Pilots(folder, server.url());
-          Duration limit = Duration.ofSeconds(8);
-          ObjectNode summary = play(modelled(folder, server, pilots, LOCAL, "ai", limit), folder);
+          Table table = modelled(folder, server, pilots, LOCAL, "ai", LONG);
+          Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
+          until("the model is asked", () -> server.calls.get() > 0);
+          // The time is up only now, however long the pilot took to start.
+          var limit = Table.class.getDeclaredField("limit");
+          limit.setAccessible(true);
+          limit.set(table, Duration.ofMillis(1));
+          ObjectNode summary = done(playing);
           assertDetail(summary, "void", "time limit of 0 minutes; Ada: stuck: late");
           assertFiles(folder, summary, "Ada");
         });
@@ -1632,7 +1680,7 @@ class TableTest {
         (folder, server, pool) -> {
           PilotsTest.asks(folder, "Ada");
           tell(folder, "late-Ada", "lost the table (gone)");
-          tell(folder, "slow-Ada", "1"); // And only after the table has its result.
+          tell(folder, "after-result-Ada", ""); // And only after the table has its result.
           tell(folder, "result", "no winner here");
           Pilots pilots = new Pilots(folder, server.url());
           ObjectNode summary = play(modelled(folder, server, pilots, LOCAL, "ai", LONG), folder);

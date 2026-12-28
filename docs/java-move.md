@@ -85,7 +85,7 @@ Step R changes how `Seat` learns what is on the table, and nothing about what it
 
 **Objects against text.** Old transcripts hold only text, so they cannot test a pilot that reads objects. That is why step M saves both for the same decision. The random games of step M prove the format. Step R needs boards from games with a pilot in both forms, so save some once M is done.
 
-**Saved files.** `games/` and `benchmarks/` keep their formats. JSON is compared after parsing, not byte by byte. `viewer.html` was edited for the move before step O, by spec 043, so that the menu can say why there is no local model. `play.py` and the app both go on writing games, so a change to a format is made in both.
+**Saved files.** `games/` and `benchmarks/` keep their formats. JSON is compared after parsing, not byte by byte. For the move, `viewer.html` was edited by step O, and after it by spec 043, so that the menu can say why there is no local model. `play.py` and the app both go on writing games, so a change to a format is made in both.
 
 ## Where a port goes wrong quietly
 

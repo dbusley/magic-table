@@ -1305,6 +1305,27 @@ class LauncherTest {
         PilotsTest.MODEL);
   }
 
+  @Test
+  void personAgainstAModelHasNoTimeLimit() throws Exception {
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          tell(folder, "views", PersonTest.KEEP + "\n"); // The person never answers.
+          String before = "";
+          for (String[] seats : new String[][] {{"me", LOCAL}, {LOCAL, "me"}}) {
+            assertEquals("", launcher.start(asked(1).put("ada", seats[0]).put("ben", seats[1])));
+            String old = before;
+            until(
+                "the game",
+                () -> live(launcher) != null && !live(launcher).get("id").asString().equals(old));
+            before = live(launcher).get("id").asString();
+            assertNull(limit(launcher), seats[0] + " against " + seats[1]);
+            launcher.stop();
+            untilOver(launcher);
+          }
+        },
+        PilotsTest.MODEL);
+  }
+
   private static String over(Launcher launcher) {
     return live(launcher).get("over").asString();
   }
