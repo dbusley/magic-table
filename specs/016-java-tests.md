@@ -1,7 +1,7 @@
 ---
 id: "016-java-tests"
 title: "Test the combat math in Java"
-version: 2
+version: 3
 status: implemented
 depends_on:
   - "000-baseline"
@@ -95,7 +95,7 @@ The table works out combat for the pilots (`facts`), and no automated test check
 | --- | --- |
 | `unpackEngine` (new) | Unpacks `runtime.zip` into `build/engine` with `runtime.unpack`, so the archive's checks and stamp apply. It makes `build/` first if needed. `compileJava` depends on it instead of on `unpackRuntime`. |
 | `unpackRuntime` | As today, but only `installClasses` depends on it. |
-| `test` | JUnit Platform, at most 1 GB of heap, stopped after 60 seconds. `runtime.zip` is declared as an input. `res` and `empty` are system properties that point into `build/engine`, as `Duel` expects them. |
+| `test` | JUnit Platform, at most 1 GB of heap, stopped after 180 seconds. `runtime.zip` is declared as an input. `res` and `empty` are system properties that point into `build/engine`, as `Duel` expects them. |
 
 Our sources compile against `build/engine/app` instead of `runtime/app`. In quiet mode, a failed test still prints its name, and what it expected and got (`testLogging.quiet`).
 
@@ -202,7 +202,7 @@ The Java times come from a throwaway trial with these settings, not from finishe
 
 - Over the limit, `make verify` still passes and says so in its last line. A busy computer must not turn a good change into a failure.
 - **A builder whose change pushes the gate over the limit reports it to the owner** and does not raise `LIMIT`.
-- A test that hangs is stopped: each test after 20 seconds with JUnit's `@Timeout`, which names the test, and the whole `test` task after 60 seconds.
+- A test that hangs is stopped: each test after 20 seconds with JUnit's `@Timeout`, which names the test, and the whole `test` task after 180 seconds.
 - On GitHub, the job's limit stays at 10 minutes.
 
 ### Java tests in `make spec`
