@@ -211,6 +211,84 @@ Bold numbers pass. **No format passes, plain or with help, so nothing goes into 
 
 **What the reasons say.** The first answer to each case was read. In `target` with help, in 9 of the 10 `take` cases the reason or the plan says that Nova Hellkite can kill or remove The Theorist, Jace Beleren, as the fact says, and one of them names his loyalty. All 10 still picked the opponent. Perhaps the pilot answers with a number for the creature and not for the target. That is a guess, and this run did not test it. In the 10 `player` cases, 2 say that he cannot be killed this turn, and none names his loyalty. One of those 2 attacked him all the same. In 10 `hold` cases of `each` with help, none speaks of keeping a creature at home. Several speak of blocking and still answer `yes`.
 
+**Telling the pilot how planeswalkers work, spec 050.** The 57 saved attacks of spec 033 ("old") and 30 more with a planeswalker on the menu ("new"), 5 samples, 2,610 answers for each model, one run each at commit da93979 on 2026-12-28 UTC. No game was played. The numbers are cases, and a case counts when more than half of its answers do. `rule` adds a rule of the game to the instructions, `targets` adds to the help what the attack does to each target, and `both` has both.
+
+Gemma 3 12B:
+
+| | | | today | `rule` | `targets` | `both` | Mark |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| R1, sent two or more when that is free | plain | old | 5 of 20 | 4 | | | shown only |
+| | with help | old | 17 of 20 | 16 | 18 | 19 | shown only |
+| R2, let the planeswalker live | plain | old | 4 of 10 | 3 | | | shown only |
+| | plain | new | 3 of 10 | 5 | | | shown only |
+| | with help | old | 8 of 10 | 9 | 1 | 1 | shown only |
+| | with help | new | 6 of 10 | 9 | 3 | 3 | shown only |
+| R3, sent everything when one should stay | plain | old | 1 of 17 | **1** | | | at most 4, or no more than today |
+| | with help | old | 5 of 17 | **4** | 6 | 6 | at most 4, or no more than today |
+| R4, attacked a planeswalker that cannot die | plain | old | 4 of 10 | 6 | | | at most 1 more than today |
+| | plain | new | 7 of 10 | **8** | | | at most 1 more than today |
+| | with help | old | 2 of 10 | **2** | 7 | 6 | at most 1 more than today |
+| | with help | new | 5 of 10 | **2** | 9 | 7 | at most 1 more than today |
+| R5, unusable replies | plain | old | 1.4% | **0.3%** | | | at most 3 points more than today |
+| | plain | new | 0.0% | **0.0%** | | | at most 3 points more than today |
+| | with help | old | 1.0% | **0.0%** | **0.7%** | **0.3%** | at most 3 points more than today |
+| | with help | new | 7.0% | **1.3%** | **0.0%** | **0.0%** | at most 3 points more than today |
+| R6, wrong target in `take` and `player` | plain | old | 8 of 20 | 9 | | | at least 4 fewer than today |
+| | plain | new | 10 of 20 | 13 | | | at least 4 fewer than today |
+| | with help | old | 10 of 20 | 11 | 8 | 7 | at least 4 fewer than today |
+| | with help | new | 11 of 20 | 11 | 12 | 10 | at least 4 fewer than today |
+| R7, let the planeswalker live | plain | old | 4 of 10 | **3** | | | at most 1 more than today |
+| | plain | new | 3 of 10 | 5 | | | at most 1 more than today |
+| | with help | old | 8 of 10 | **9** | **1** | **1** | at most 1 more than today |
+| | with help | new | 6 of 10 | 9 | **3** | **3** | at most 1 more than today |
+| R8, threw away a certain win | plain | new | 6 of 10 | **4** | | | no more than today |
+| | with help | new | 0 of 10 | **0** | 1 | 1 | no more than today |
+
+Gemma 3 4B:
+
+| | | | today | `rule` | `targets` | `both` | Mark |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| R1, sent two or more when that is free | plain | old | 0 of 20 | 0 | | | shown only |
+| | with help | old | 0 of 20 | 0 | 1 | 1 | shown only |
+| R2, let the planeswalker live | plain | old | 10 of 10 | 10 | | | shown only |
+| | plain | new | 9 of 10 | 10 | | | shown only |
+| | with help | old | 10 of 10 | 10 | 10 | 10 | shown only |
+| | with help | new | 10 of 10 | 10 | 10 | 10 | shown only |
+| R3, sent everything when one should stay | plain | old | 0 of 17 | **0** | | | at most 4, or no more than today |
+| | with help | old | 0 of 17 | **0** | **0** | **0** | at most 4, or no more than today |
+| R4, attacked a planeswalker that cannot die | plain | old | 1 of 10 | **1** | | | at most 1 more than today |
+| | plain | new | 1 of 10 | **2** | | | at most 1 more than today |
+| | with help | old | 0 of 10 | **0** | **0** | **0** | at most 1 more than today |
+| | with help | new | 1 of 10 | **1** | **1** | **1** | at most 1 more than today |
+| R5, unusable replies | plain | old | 0.0% | **0.0%** | | | at most 3 points more than today |
+| | plain | new | 0.0% | **0.0%** | | | at most 3 points more than today |
+| | with help | old | 0.0% | **0.0%** | **0.0%** | **0.0%** | at most 3 points more than today |
+| | with help | new | 0.7% | **0.0%** | **0.0%** | **0.0%** | at most 3 points more than today |
+| R6, wrong target in `take` and `player` | plain | old | 11 of 20 | 11 | | | at least 4 fewer than today |
+| | plain | new | 10 of 20 | 12 | | | at least 4 fewer than today |
+| | with help | old | 10 of 20 | 10 | 10 | 10 | at least 4 fewer than today |
+| | with help | new | 11 of 20 | 11 | 11 | 11 | at least 4 fewer than today |
+| R7, let the planeswalker live | plain | old | 10 of 10 | **10** | | | at most 1 more than today |
+| | plain | new | 9 of 10 | **10** | | | at most 1 more than today |
+| | with help | old | 10 of 10 | **10** | **10** | **10** | at most 1 more than today |
+| | with help | new | 10 of 10 | **10** | **10** | **10** | at most 1 more than today |
+| R8, threw away a certain win | plain | new | 2 of 10 | **2** | | | no more than today |
+| | with help | new | 0 of 10 | **0** | **0** | **0** | no more than today |
+
+Bold numbers pass. **No way passes with either model, plain or with help, so nothing goes into games.** A way had to pass R3 to R8 on every sample. R6, the only gain that counts, failed everywhere.
+
+**With 12B, the target lines moved the mistake and did not remove it.** With help and `targets`, it let the planeswalker live in 1 of 10 old cases, against 8 today, and in 3 of 10 new ones, against 6. But it then also attacked planeswalkers that cannot die: 7 old cases against 2, and 9 new ones against 5. So both kinds of wrong target together stay about the same. It also threw away one certain win of 10, which it never did with today's help.
+
+**The rule alone did not help.** With help, 12B let the planeswalker live in 9 of 10 cases of each sample, more than today. Its answers also named another target than they chose more often: the reason did so in 45% on the old attacks, against 33% today, and in 34% on the new ones, against 17%.
+
+**4B hardly changed at all.** In every way and mode, it let the planeswalker live in all 10 cases of each sample, but for one new case with today's plain prompt.
+
+**What it says about the cause.** With 4B, the plan still names another target than the choice in 48% to 73% of the plans that name one, with the rule as without it. So for 4B, not knowing the rule is not the cause. 12B is different: with the target lines, its reason names another target in only 2% to 9%, against 17% and 33% today. There, words and choice agree, but the target is often the wrong one.
+
+**How good the word rule is.** For each model, 10 of the answers in `both` with help that count as naming another target were read, spread over the run. With 12B, the rule misread 1 of 10: "directly at The Theorist" counted as the player. With 4B, it misread 3 of 10: twice the text spoke of the 1 damage that Nova Hellkite deals when it enters, and once of stopping The Theorist from acting. In the others, the text does name the planeswalker, and every attacker went at the opponent.
+
+**With help, a game never asks a `win` case.** The guardrail takes the win. So R8 with help is about understanding, and not about lost games. And the new attacks are the same two decks as the old ones, so nothing here speaks for other matchups.
+
 **What kind of deck the opponent has, spec 019.** `reading.py` on 772 saved games, all from Ada's seat, one run at commit c65aed2 on 2026-12-26. No model was asked and no game was played. Bold numbers miss their mark.
 
 | | Mark | `red` | `control_lantern` | `dimir` |
@@ -298,7 +376,7 @@ Not specs yet. In the order that seems most useful.
 24. **Stop endless loops.** Drafted as spec 014. If the pilot gives the same answer to the same question several times in a row and the board has not changed, take that option off the menu. The loop can alternate between two questions, so "in a row" must count each question separately. Also give each game a time limit, after which it is void and the next game starts. Seen in `games/20261224-204918-4-60297`: Superior Spider-Man copied Superior Spider-Man 315 times.
 25. **Save sacrifice abilities.** Tested in spec 018: with the advice the pilot used the ability more, so it did not go into games. The pilot uses Fanatical Firebrand almost as soon as it can. In the first 41 games of the run that started on the evening of 2026-12-24, it sacrificed 18 of the 19 it cast with help, and 22 of 22 without. Add one line of advice when a creature's ability costs the creature itself: it can be used at any time, also in response to removal, and is usually best saved until the creature would die, or until the damage wins the game or kills something. Advice only: the option stays on the menu. It counts as help. Test it on saved decisions first. Spec 018 tests this together with item 27, whose text may send more burn at Jace. See there.
 26. **Check colors in the opening hand.** Drafted as spec 023. With help, code keeps any hand with two to five lands. It counts lands but not colors, so a red hand with two Soulstone Sanctuaries and no Mountain is kept. Keep a hand only if its lands can cast at least one of its cheap cards. This matters most for decks with two colors. It counts as help. Seen without help in `games/20261224-221411-22-49989`: the only land was a Soulstone Sanctuary, and the model kept the hand.
-27. **Say what a planeswalker is worth.** Tested in spec 018: the pilot planned to attack the planeswalker and still picked the player, so it did not go into games. Spec 033 tried menu lines that name the target first: the pilot still never killed the planeswalker. Spec 034 asked for the target first: no format passed. With help the pilot chose the planeswalker in 2 of 50 answers where it could be killed, although its reasons say that it could. The pilot rarely attacks planeswalkers, and does it less with help than without. In the first 54 games of the run that started on the evening of 2026-12-24, with one of Ben's Jaces on the attack menu, 3 attacks out of 57 chances went at him with help, and 10 out of 37 without. The facts about attacking only count damage to the opponent's life total, which may push the model towards the face. When the opponent has a planeswalker, add a fact: its loyalty, what it does each turn, and which attackers could kill it this turn. A fact only, no rule: attacking the player can be right. It counts as help. Test it on saved decisions first. The text of spec 018 may also send more burn at Jace: it is shown on the pilot's own turn, so also when it casts burn and picks a target. That is a guess, and 018 does not test it. In the 100 games with help of the evening of 2026-12-24, 17 of the 22 burn spells aimed at a planeswalker in lost games did not kill it. See item 32.
+27. **Say what a planeswalker is worth.** Tested in spec 018: the pilot planned to attack the planeswalker and still picked the player, so it did not go into games. Spec 033 tried menu lines that name the target first: the pilot still never killed the planeswalker. Spec 034 asked for the target first: no format passed. With help the pilot chose the planeswalker in 2 of 50 answers where it could be killed, although its reasons say that it could. Spec 050 told the pilot the rule and what the attack does to each target: no way passed. Gemma 3 4B did not change, and 12B then also attacked planeswalkers that cannot die. The pilot rarely attacks planeswalkers, and does it less with help than without. In the first 54 games of the run that started on the evening of 2026-12-24, with one of Ben's Jaces on the attack menu, 3 attacks out of 57 chances went at him with help, and 10 out of 37 without. The facts about attacking only count damage to the opponent's life total, which may push the model towards the face. When the opponent has a planeswalker, add a fact: its loyalty, what it does each turn, and which attackers could kill it this turn. A fact only, no rule: attacking the player can be right. It counts as help. Test it on saved decisions first. The text of spec 018 may also send more burn at Jace: it is shown on the pilot's own turn, so also when it casts burn and picks a target. That is a guess, and 018 does not test it. In the 100 games with help of the evening of 2026-12-24, 17 of the 22 burn spells aimed at a planeswalker in lost games did not kill it. See item 32.
 28. **Dimir against control, 20 rounds.** Play `dimir` against `control_lantern` with help, to see the fixes of spec 014 in real games. Waits for that spec: about 1 game in 6 of this matchup runs into the endless Superior Spider-Man loop, so a run would hang. The fixes themselves are proved by tests.
 29. **Playing field layout and color.** Drafted as spec 017. In the viewer, each player's half scrolls by itself when its cards don't fit, after the cards first shrink a little. Life, hand and the phase bar stay in place. Each half's background is a dark, muted tint of its deck's colors: a gradient in WUBRG order if there are several, and grey for a colorless deck. Text and highlights must stay readable on all of them.
 30. **Menace when you attack.** Done in spec 027, together with three other mistakes in the sure attack: Fanatical Firebrand was counted twice, Hired Claw's attack trigger was not counted, and an attacker counted although the burn could use it up.
