@@ -1323,6 +1323,18 @@ class TableTest {
     try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
       server.hold = 8;
       Pilots pilots = new Pilots(folder, server.url());
+      // A model that with() was not told about is refused before anything is made.
+      Table untold =
+          new Table(
+              folder,
+              1,
+              new Table.Player("Ada", LOCAL, "red"),
+              new Table.Player("Ben", "ai", "auras"),
+              LONG);
+      assertThrows(IllegalStateException.class, untold::play);
+      assertThrows(
+          IllegalStateException.class, () -> untold.with(pilots, Map.of(), 1, true).play());
+      assertFalse(Files.exists(folder.resolve("games")));
       Table table = modelled(folder, server, pilots, LOCAL, LOCAL, LONG);
       Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
       try {
@@ -1354,12 +1366,20 @@ class TableTest {
               texts(table.shown("live", 0, from).get("feed"), "why"),
               "from " + from);
         }
+        // The game's clock is put 100 seconds back, and the reasons that follow say so.
+        var began = Table.class.getDeclaredField("began");
+        began.setAccessible(true);
+        synchronized (table) {
+          began.setLong(table, began.getLong(table) - TimeUnit.SECONDS.toNanos(100));
+        }
       } finally {
         server.hold = Integer.MAX_VALUE;
       }
       done(playing);
       JsonNode replay = replayOf(game(folder));
       assertEquals(table.shown("live", 0, 0).get("feed"), replay.get("feed"));
+      JsonNode last = replay.get("feed").get(replay.get("feed").size() - 1);
+      assertTrue(last.get("at").asDouble() >= 100, last.toString());
     } finally {
       pool.shutdownNow();
     }
@@ -1380,19 +1400,40 @@ class TableTest {
       assertEquals(rest, Table.feed(all, from, false, true), "from " + from);
     }
 
-    Path folder = PersonTest.asks(temp.resolve("folder"), PersonTest.KEEP);
-    PilotsTest.asks(folder, "Ben");
+    // The person in either seat.
+    ExecutorService both = Executors.newFixedThreadPool(2);
+    try {
+      Future<Void> ada = both.submit(() -> hiddenFrom("Ada", "Ben"));
+      Future<Void> ben = both.submit(() -> hiddenFrom("Ben", "Ada"));
+      ada.get(90, TimeUnit.SECONDS);
+      ben.get(90, TimeUnit.SECONDS);
+    } finally {
+      both.shutdownNow();
+    }
+  }
+
+  /** A game of the person `mine` against a model. No reason is told until its files are whole. */
+  private Void hiddenFrom(String mine, String theirs) throws Exception {
+    Path folder = PersonTest.asks(temp.resolve(mine), PersonTest.KEEP);
+    PilotsTest.asks(folder, theirs);
     ExecutorService pool = Executors.newSingleThreadExecutor();
     try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
       Pilots pilots = new Pilots(folder, server.url());
-      Table table = modelled(folder, server, pilots, "me", LOCAL, null);
+      Table table =
+          modelled(
+              folder,
+              server,
+              pilots,
+              mine.equals("Ada") ? "me" : LOCAL,
+              mine.equals("Ada") ? LOCAL : "me",
+              null);
       Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
       try {
         ArrayNode feed = (ArrayNode) PersonTest.field(table, "feed");
         until("a reason has come", () -> size(table, feed) > 0);
         until(
             "the question",
-            () -> table.shown("live", 0, 0, "Ada", 0).path("seat").path("decision").asInt() == 1);
+            () -> table.shown("live", 0, 0, mine, 0).path("seat").path("decision").asInt() == 1);
         String id = table.shown("live", 0, 0).get("id").asString();
         for (String as : List.of("Ada", "Ben", "")) {
           for (String which : List.of("live", id)) {
@@ -1402,19 +1443,19 @@ class TableTest {
           }
         }
         // A pipe in the place of Ben's log holds the writing of the files up until it is read.
-        Path log = game(folder).resolve("decisions-Ben.txt");
+        Path log = game(folder).resolve("decisions-" + theirs + ".txt");
         assertEquals(0, new ProcessBuilder("mkfifo", log.toString()).start().waitFor());
         Callable<String> read = () -> Files.readString(log);
         ExecutorService reader = Executors.newSingleThreadExecutor();
         boolean released = false;
         try {
-          assertEquals("", table.answer("Ada", id, 1, "#0"));
+          assertEquals("", table.answer(mine, id, 1, "#0"));
           until(
               "the files are being written",
               () -> Files.exists(log.resolveSibling("replay.json.gz")));
           assertFalse(playing.isDone(), "the writing was not held up");
           for (String which : List.of("live", id)) {
-            JsonNode shown = table.shown(which, 0, 0, "Ada", 0);
+            JsonNode shown = table.shown(which, 0, 0, mine, 0);
             assertTrue(shown.get("live").asBoolean(), shown.toString());
             assertEquals("[]", shown.get("feed").toString());
             assertFalse(shown.toString().contains("reason "), shown.toString());
@@ -1431,18 +1472,19 @@ class TableTest {
       } finally {
         table.stop();
       }
-      JsonNode after = table.shown("live", 0, 0, "Ada", 0);
+      JsonNode after = table.shown("live", 0, 0, mine, 0);
       assertFalse(after.get("live").asBoolean());
       assertTrue(after.get("feed").size() > 0);
       assertEquals(replayOf(game(folder)).get("feed"), after.get("feed"));
       // A line that a pilot sent too late for the files is not shown either.
       var say = Table.class.getDeclaredMethod("say", String.class, JsonNode.class);
       say.setAccessible(true);
-      say.invoke(table, "Ben", Games.JSON.createObjectNode().put("why", "late"));
+      say.invoke(table, theirs, Games.JSON.createObjectNode().put("why", "late"));
       assertEquals(after.get("feed"), table.shown("live", 0, 0).get("feed"));
     } finally {
       pool.shutdownNow();
     }
+    return null;
   }
 
   private static int size(Table table, ArrayNode feed) {
@@ -1552,25 +1594,34 @@ class TableTest {
     cases.put(
         "hangs-when-stopped",
         (folder, server, pool) -> {
-          tell(folder, "mute-Ada", ""); // It sleeps, and does not see that its stdin is closed.
+          // Both sleep, and do not see that their stdin is closed.
+          tell(folder, "mute-Ada", "");
+          tell(folder, "mute-Ben", "");
           Pilots pilots = new Pilots(folder, server.url());
-          Table table = modelled(folder, server, pilots, LOCAL, "ai", LONG);
+          Table table = modelled(folder, server, pilots, LOCAL, LOCAL, LONG);
           tell(folder, "wait", "1");
           Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
           until(
-              "the pilot has its line",
+              "the pilots have their lines",
               () -> {
                 try {
-                  return !PilotsTest.notes(folder, "stdin-").isEmpty();
+                  return PilotsTest.notes(folder, "stdin-").size() == 2;
                 } catch (IOException e) {
                   return false;
                 }
               });
+          List<Long> hanging = PilotsTest.pids(folder, "seat");
           long from = System.nanoTime();
           table.stop();
+          until("one is killed", () -> !hanging.stream().allMatch(TableTest::alive));
+          long first = System.nanoTime();
+          until("both are killed", () -> hanging.stream().noneMatch(TableTest::alive));
+          long apart = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - first);
           ObjectNode summary = done(playing);
           long waited = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
-          // It waits 2 seconds. A slow computer has 6 more, and 10 seconds is too long.
+          // The 2 seconds are for both together. Each with its own would put 2 between them.
+          assertTrue(apart < 1500, "killed " + apart + " ms apart");
+          // A slow computer has 6 seconds more, and 10 seconds is too long.
           assertTrue(waited < 8000, "Stop took " + waited + " ms");
           assertDetail(summary, "void", "stopped");
           assertFiles(folder, summary);

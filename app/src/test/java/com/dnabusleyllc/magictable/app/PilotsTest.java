@@ -442,6 +442,12 @@ class PilotsTest {
         for (int i = 0; i < 20; i++) {
           assertEquals("[\"" + MODEL + "\"]", launcher.options().get("models").toString());
         }
+        // "Look again" finds a model that was loaded meanwhile.
+        server.names.add("later/model");
+        assertEquals(List.of(MODEL, "later/model"), pilots.models());
+        assertEquals(
+            "[\"" + MODEL + "\",\"later/model\"]", launcher.options().get("models").toString());
+        server.names.remove("later/model");
         assertEquals(1, pids(folder, "models").size());
         long first = pids(folder, "models").get(0);
 
