@@ -15,6 +15,7 @@ flowchart LR
   R[viewer.py<br>Recorder] -->|referee key, every 0.2 s| J
   P --> R
   P <-->|HTTP| M[LM Studio or Ollama]
+  P -->|HTTPS, your API key| C2[A cloud service<br>only with a cloud: seat]
   J --- F[Forge engine<br>runtime/]
   T[table.py + seat.py] <-->|seat key| J
 ```
@@ -22,7 +23,7 @@ flowchart LR
 | File | Job |
 | --- | --- |
 | `app.py` | Browser menu. `Launcher` checks every value against known lists and runs one set of games at a time. |
-| `play.py` | `Model` talks to a model server. `Seat` is one pilot's loop. `one_game` owns a game from start to files on disk. `main` is the command line. |
+| `play.py` | `Model` talks to a model server, and `Cloud` to a service with the player's own API key, whose calls `Bill` counts and limits (spec 051). `Seat` is one pilot's loop. `one_game` owns a game from start to files on disk. `main` is the command line. |
 | `pilot.py` | For a program that started a table itself: plays one seat in a process of its own with `Model` and `Seat`, lists the local models, or loads one (spec 042). It takes and gives one JSON object a line on stdin and stdout, and a seat ends when stdin closes. Nothing starts it yet. Spec 043 makes the Java app do so. |
 | `bench.py` | The interval for a win rate, the saved results of benchmark runs, the seeds of each list of deals, and the comparison of two arms deal by deal. |
 | `reading.py` | Says what kind of deck the opponent has, its colors and how sure it is, from the cards they have shown: by comparing them with the decks named in `decks/kinds.json`, and by judging the cards themselves. It reads no hand and no deck of the game. Nothing in a game calls it yet (spec 019). |
@@ -76,6 +77,8 @@ flowchart LR
 
 The Java app does the same for two AI seats, with `Table` in the place of `one_game` and `Recorder`. For a person, `Person` gets each question, `Table` takes a picture at once and only then shows the question in `/game`, and the answer comes back by `POST /answer`. It never unpacks `runtime/`. It starts `Engine$Guard`, which hands the three lines on to `Duel`. The app keeps the process's stdin open. When the app is gone, also after `kill -9`, the system closes it, and `Guard` ends the process. When the app stops in an ordinary way, a shutdown hook ends the game and writes it as `void`. From the menu, `Launcher` makes one `Table` for each game of a set, and the hook ends the set.
 
+**Cloud seats** (spec 051). The address is `--url` with `/chat/completions` behind it, and `/v1` in between if `--url` has no path. The request is the one that goes to LM Studio. A service that refuses `temperature`, or wants `max_completion_tokens` for `max_tokens`, is asked again at once without or with it. `Cloud.ask` has a table of the other errors: which are tried again, after 5, 20 and 60 seconds, and what the message says. When it gives up, it sets `problem`, raises `Lost`, and `Bill` lets nothing more be sent, so the set ends. A seat of a game that has ended also sends nothing more.
+
 If a model server stops answering, a seat gets stuck, someone presses Stop, or the game runs over its time limit (`--minutes`), the game is recorded as `void`. It is never finished by a stand-in.
 
 ## How a seat decides
@@ -116,7 +119,7 @@ A person's seat is asked two things that Forge's AI decides for the others (spec
 
 | File | What it holds |
 | --- | --- |
-| `summary.json` | Label (deck names), game number, winner, turns, detail, folder, and per seat that is not Forge's AI: model, decisions, model calls, unusable replies, fallbacks, decisions where help removed choices, seconds |
+| `summary.json` | Label (deck names), game number, winner, turns, detail, folder, and per seat that is not Forge's AI: model, decisions, model calls, unusable replies, fallbacks, decisions where help removed choices, seconds. A cloud model's seat also has `temperature`, `sent` or `left out` |
 | `decisions-NAME.txt` | Every choice with its reason, and every bad reply. Not written for Forge's AI |
 | `replay.json.gz` | Frames, feed and card text for the viewer |
 | `seat1.txt`, `seat2.txt` | Everything each seat was shown and sent |
@@ -136,6 +139,8 @@ A game that is stopped or stuck may lack the files Java writes: `result.txt`, `g
 
 `play.py --save` writes one JSON file to `benchmarks/` when a run ends, also after Ctrl+C or a lost model server (`finished` is then false). These files are committed. A file holds, for each arm, the wins, the win rate of the local model's seat with its interval, and that seat's counts. It also holds the commit, deck names and pilots, and no paths or server addresses. `python3 bench.py` lists them. Spec 001 has the format.
 
+`pilots` names a cloud model `cloud:NAME`. A file has `cloud` only when a cloud model played: `calls` (requests sent, refused and repeated ones too), `sent` and `received` tokens, `unknown` (answers that did not say), `cut` (replies cut off by `--max-tokens`) and `no_temperature` (the names of the models that refused one). No file names the service.
+
 A saved run also has `deals`, the number of its list of seeds, and each arm has `games`: the `seed` and `winner` of every game in the order played, void ones included. Round k of a list has the seed `bench.seed(deals, k)`. `play.py` passes it to the table as `-Dseed`. `python3 bench.py FILE` and `python3 bench.py FILE FILE` match two arms by seed. Older files have no seeds and can only be listed. See spec 029.
 
 Each arm of a saved run also has `blunders`: how many ended games were counted and skipped, and `[blunders, chances]` for `own_side`, `ended` and `wasted`, or null for a count that cannot be made in that arm. The whole field is null if no game could be counted. `play.py` loads `tools/blunders.py` before the first game, so the code that played also counts, and no failure in it stops the record from being saved. `bench.py` lists it on a second line. Nothing else reads it. See spec 025.
@@ -144,6 +149,7 @@ Each arm of a saved run also has `blunders`: how many ended games were counted a
 
 - **Between seats:** the key. `play.py` keeps both in one process, so models cannot cross. Two Claude agents using `seat.py` could find each other's key in the process list. We ask them not to and count their calls. A process of `pilot.py` knows one key, that of its own seat, and gets it on stdin.
 - **The log** (spec 049). Forge writes it for everyone at the table, and some lines name a card in a hand. A seat is told only the lines that `OpenLog.open` lets through, a model, a Claude agent and a person alike. The referee's picture, `gamelog.txt` and replays keep the whole log.
+- **The API key** of a cloud seat (spec 051) is read from a variable or from a file outside the folder, kept in memory only, and its variable is taken out of the environment before Java or git starts. It is sent in one header to `--url` and nowhere else: the address is `https` unless it is this computer, no redirect is followed, a server on this computer is not called through a proxy, and the local model's server is looked for without `--url`. In every reply and error text of the service, a stretch of 8 or more characters of the key becomes `[key]` before the text is cut, logged or put into a prompt, also in other letters, escaped as JSON or across a `<think>` block. The text of an exception is shown only for a failed connection, hidden the same way.
 - **Model output** is untrusted text. It is stripped of control characters, shown with `textContent`, and can only choose numbers.
 - **A person's seat in the Java app** (spec 044). While such a game is on, what the app answers depends only on what the asker may know. Every picture goes through `Table.seen`, which copies a list of fields and nothing else: a field added to the pictures stays hidden until it is added there. Other hands are only counted, a face-down card in exile and a type chosen in secret are left out, and `Table.open` keeps the lines of Forge's log that name no hidden card. The card texts come from the person's own `SeatView`, which has the printed cards, and a viewer gets those of the cards it sees when a question comes. A card that comes and goes between two questions has no text until the game is over. There are no reasons. `/game` shows a seat's own hand only if `as` names it. Anyone who can open the page can ask for any seat, so a game between two people needs a secret for each (backlog item 20). Once the game is over and its files are written, `/game` shows everything.
 - **Other web pages:** Host, Origin and fetch-site checks, a custom header on POST, and a strict CSP.

@@ -2,31 +2,38 @@
 """Play Magic games between any two of: a local model, Forge's built-in AI, or you.
 
   python3 play.py decks/control_lantern.txt decks/reanimator.txt --ada local --ben ai --games 5
+  python3 play.py DECK DECK --ada cloud:NAME --url https://api.example.com/v1 --key-env EXAMPLE_KEY
 
 --ada / --ben   who pilots each deck (Ada has the first deck, Ben the second):
                   local         the model loaded in LM Studio or Ollama
                   local:NAME    a specific local model
+                  cloud:NAME    the model with exactly that name at --url, with your own API key
                   ai            Forge's built-in AI
                   me            you, typing move numbers
 --games N       how many games (default 1). Who goes first is part of the deal.
 --seed N        deal from this seed, 0 to 9223372036854775807. Only with --games 1.
                 result.txt has the seed of a finished game.
 --deals N       deal from list N, 1 or more. With --save the default is 1.
---url URL       model server, if not LM Studio (:1234) or Ollama (:11434) on this computer
+--url URL       model server, if not LM Studio (:1234) or Ollama (:11434) on this computer.
+                With a cloud: seat it is that service's address, and a local seat looks here.
+--key-env NAME  the environment variable that holds the key of a cloud: seat
+--key-file PATH a file outside this folder that holds only that key
+--max-calls N   at most N calls to the cloud service in this run (default 300)
 --context N     context size to ask Ollama for (default 16384). In LM Studio, set it when loading the model.
 --max-tokens N  longest reply per decision (default 3000; raise it for models that think a lot)
 --votes N       ask N times per decision and take the most common answer (default 1; try 5 for small models)
 --minutes N     time limit for each game, a whole number, 0 for none (default 30 for each vote; none if you play)
 --plain         turn off the help given to the model (combat arithmetic and basic guardrails)
 --compare       play each game twice, once plain and once with help, with the same --votes, and compare
---save          write the results to a new file in benchmarks/ (needs a local model; list them with bench.py)
+--save          write the results to a new file in benchmarks/ (needs a local or cloud model; list them with bench.py)
 --show          print each decision as it happens (never the opponent's, if you are playing)
 --no-view       don't open the browser viewer (games are still recorded for viewer.py)
-No Claude usage. Everything stays on this computer, unless --url points somewhere else."""
+Nothing leaves this computer and nothing costs money, unless you use a cloud:NAME seat or --url
+points somewhere else."""
 
 from __future__ import annotations
 
-import argparse, json, os, re, secrets, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import argparse, ipaddress, json, os, re, secrets, shutil, signal, socket, ssl, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 import bench, runtime, viewer
 
 H = os.path.dirname(os.path.abspath(__file__))
@@ -61,6 +68,10 @@ def _cards(n):
 
 class Lost(Exception):
     """The model server went away; the game is void rather than played badly."""
+
+
+class _Ended(Lost):
+    """A seat of a game that has ended asked a cloud model. Nothing is wrong with the model."""
 
 
 # ---------- talking to the model ----------
@@ -217,6 +228,391 @@ class Model:
             except Exception as e:
                 err = str(e)
         raise Lost(f'the model server stopped answering ({err})')
+
+
+# ---------- a model behind an API key ----------
+_HERE = 'a server on this computer'
+_WAITS = (5, 20, 60)
+_NO_CREDIT = ('quota', 'billing', 'credit', 'spend_limit', 'usage_limit')
+_UNREADABLE = 'the answer was not in the expected format'
+_KEY_FILE = 1 << 16  # a longer file holds something else than a key
+
+
+def _calls(text):
+    # argparse quotes a value that it cannot read, unless this error is raised. It may be the key.
+    if not re.fullmatch(r'[0-9]{1,9}', text) or not int(text):
+        raise argparse.ArgumentTypeError('must be a whole number, 1 or more')
+    return int(text)
+
+
+def cloud_options(parser) -> None:
+    """Adds --key-env, --key-file and --max-calls."""
+    parser.add_argument('--key-env', metavar='NAME')
+    parser.add_argument('--key-file', metavar='PATH')
+    parser.add_argument('--max-calls', type=_calls, metavar='N')
+
+
+def _inside(folder):
+    while not os.path.samefile(folder, H):  # names differ in capitals on some disks
+        up = os.path.dirname(folder)
+        if up == folder:
+            return False
+        folder = up
+    return True
+
+
+def cloud_key(env, path) -> str:
+    """The key, from a variable or a file. Leaves with a message that never quotes env, path or the
+    key."""
+    if env is not None:
+        key = os.environ.pop(env, None)  # so that Java and git do not get it
+        if key is None:
+            sys.exit('The variable named by --key-env is not set.')
+    else:
+        try:
+            # where the file is, and where a link to it is
+            places = (os.path.realpath(path), os.path.realpath(os.path.dirname(path) or '.'))
+            if _inside(os.path.dirname(places[0])) or _inside(places[1]):
+                sys.exit(
+                    'The file given with --key-file is in this folder. Keep the key outside it.'
+                )
+            with open(path, 'rb') as f:
+                data = f.read(_KEY_FILE + 1)
+        except (OSError, ValueError):
+            sys.exit('The file given with --key-file cannot be read.')
+        key = '' if len(data) > _KEY_FILE else data.decode('utf-8', 'replace')
+    key = key.strip()
+    if len(key) < 8 or not all('!' <= c <= '~' for c in key):
+        sys.exit(
+            'That is not a key: it needs at least 8 characters, '
+            'all printable ASCII and without spaces.'
+        )
+    return key
+
+
+def _unescaped(text, spans):
+    """The text with one level of JSON escapes read, and where each character of it came from."""
+    out, at, last = [], [], 0
+    for m in re.finditer(r'\\(u[0-9a-fA-F]{4}|["\\/bfnrt])', text):
+        e = m[1]
+        # a key has no white space, so any white space stands for \n and the like
+        c = chr(int(e[1:], 16)) if len(e) > 1 else ' ' if e in 'bfnrt' else e
+        out += [text[last : m.start()], c]
+        at += spans[last : m.start()] + [(spans[m.start()][0], spans[m.end() - 1][1])]
+        last = m.end()
+    return ''.join(out) + text[last:], at + spans[last:]
+
+
+def _hide(text: str, key: str) -> str:
+    """Every stretch of 8 or more characters that is also in the key becomes [key]. That counts in
+    other letters, escaped as JSON or by repr, and across a <think> block, which read_choice takes
+    out."""
+    parts = {key[i : i + 8].lower() for i in range(len(key) - 7)}
+    whole = (text, [(i, i + 1) for i in range(len(text))])
+    thought = set()
+    for m in re.finditer(r'(?s)<think>.*?(</think>|$)', text):
+        thought.update(range(*m.span()))
+    kept = [i for i in range(len(text)) if i not in thought]
+    views = [whole, (''.join(text[i] for i in kept), [whole[1][i] for i in kept])]
+    for view in views[:]:
+        while True:
+            read = _unescaped(*view)
+            if read[0] == view[0]:
+                break
+            views.append(read)
+            view = read
+    shown = [(x, i) for i, c in enumerate(text) for x in repr(c)[1:-1]]  # as the log writes it
+    views.append((''.join(x for x, _ in shown), [(i, i + 1) for _, i in shown]))
+    hidden = bytearray(len(text))
+    for view, at in views:
+        for i in range(len(view) - 7):
+            if view[i : i + 8].lower() in parts:
+                a, b = at[i][0], at[i + 7][1]
+                hidden[a:b] = b'\1' * (b - a)
+    out, i = [], 0
+    while i < len(text):
+        j = i
+        while j < len(text) and hidden[j] == hidden[i]:
+            j += 1
+        out.append('[key]' if hidden[i] else text[i:j])
+        i = j
+    return ''.join(out)
+
+
+def _address(url):
+    """Where the calls go, the host for people, and whether it is this computer. Leaves with a
+    message if a key could not be sent there safely."""
+    bad = '--url must be https, unless the server is on this computer.'
+    try:
+        u = urllib.parse.urlsplit(url)
+        if '?' in url or '#' in url or '@' in u.netloc:
+            sys.exit('--url must not have a user name, a password, a ? or a #.')
+        host, _ = u.hostname, u.port  # a port that is no number raises
+    except ValueError:
+        sys.exit(bad)
+    # urllib reads % escapes in a host, and urlsplit drops tabs:
+    # what is checked must be what is called
+    if any(c <= ' ' or '\x7f' <= c <= '\x9f' for c in url) or not re.fullmatch(
+        r'(\[[0-9A-Fa-f:.]+\]|[^\[\]:%\\]+)(:[0-9]*)?', u.netloc
+    ):
+        sys.exit(bad)
+    try:
+        here = host == 'localhost' or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        here = False
+    if u.scheme != 'https' and not (here and u.scheme == 'http'):
+        sys.exit(bad)
+    base = url.rstrip('/') + ('' if u.path.strip('/') else '/v1')
+    return base + '/chat/completions', _HERE if here else host, here
+
+
+class _Stays(urllib.request.HTTPRedirectHandler):
+    """No redirect is followed: another address must never get the key."""
+
+    def _stay(self, *a):
+        return None
+
+    http_error_301 = http_error_302 = http_error_303 = http_error_307 = http_error_308 = _stay
+
+
+def _opener(local):
+    direct = [urllib.request.ProxyHandler({})] if local else []
+    return urllib.request.build_opener(_Stays, *direct)
+
+
+def _game_over():
+    """Whether this thread is a seat of a game that has ended. See _end."""
+    return getattr(threading.current_thread(), '_game_over', False)
+
+
+class Bill:
+    """What the cloud calls of one run may use, and have used. Both seats share it."""
+
+    def __init__(self, limit: int):
+        self.calls = 0  # requests sent, also refused and repeated ones
+        self._limit = limit
+        self._sent = self._received = self._unknown = self._cut = 0
+        self._stopped = ''  # why nothing more may be sent
+        self._lock = threading.Lock()
+
+    def take(self) -> None:
+        """Counts one request before it is sent. Lost if the limit is reached."""
+        with self._lock:
+            if _game_over():
+                raise _Ended('the game is over')
+            if self._stopped:
+                raise Lost(self._stopped)
+            if self.calls >= self._limit:
+                raise Lost(f'the limit of {self._limit} calls is reached. --max-calls allows more')
+            self.calls += 1
+
+    def _stop(self, why):
+        with self._lock:
+            self._stopped = self._stopped or why
+
+    def add(self, usage, cut: bool) -> None:
+        """The `usage` of an answer, and whether --max-tokens cut it off."""
+        usage = usage if isinstance(usage, dict) else {}
+        n = [usage.get('prompt_tokens'), usage.get('completion_tokens')]
+        with self._lock:
+            if all(type(x) is int and x >= 0 for x in n):
+                self._sent += n[0]
+                self._received += n[1]
+            else:
+                self._unknown += 1
+            self._cut += bool(cut)
+
+    def _counts(self):
+        return dict(
+            calls=self.calls,
+            sent=self._sent,
+            received=self._received,
+            unknown=self._unknown,
+            cut=self._cut,
+        )
+
+    def line(self, host: str) -> str:
+        """For the end of a run."""
+        calls = f'{self.calls} call' + ('' if self.calls == 1 else 's')
+        s = f'Cloud: {calls} to {host}, at most {self._limit}.'
+        if self._sent or self._received:
+            s += f' {self._sent:,} tokens sent, {self._received:,} received.'
+        if self._cut:
+            were = 'reply was' if self._cut == 1 else 'replies were'
+            s += f' {self._cut} {were} cut off by --max-tokens.'
+        if self._unknown:
+            one = self._unknown == 1
+            s += (
+                f' {self._unknown} answer{"" if one else "s"} did not say how many tokens '
+                f'{"it" if one else "they"} used.'
+            )
+        return s
+
+
+def _refusal(body):
+    """The message of an error from a service, and its type and codes."""
+    try:
+        d = json.loads(body)
+        d = d[0] if isinstance(d, list) else d
+        e = d['error'] if isinstance(d.get('error'), dict) else d
+        details = e.get('details')
+        codes = [e.get('type'), e.get('code')]
+        codes.append(details.get('error_code') if isinstance(details, dict) else None)
+        text = e.get('message')
+        return text if isinstance(text, str) else '', [str(c).lower() for c in codes]
+    except Exception:
+        return '', []
+
+
+class Cloud:
+    """A model behind an API key. Used in place of a Model."""
+
+    ollama = False
+
+    def __init__(self, url: str, name: str, key: str, max_tokens: int, bill: Bill):
+        self._url, self.host, local = _address(url)
+        self.name, self._key, self._max_tokens, self._bill = name, key, max_tokens, bill
+        self.temperature = True  # False once the service has refused one
+        self.problem = ''  # why it gave up, or ''
+        self._field = 'max_tokens'
+        self._open = _opener(local).open
+        self._lock = threading.Lock()
+
+    def _plain(self, text):
+        """A text of the service or of an exception, fit to be shown: one line, without the key."""
+        text = _hide(str(text), self._key).encode('utf-8', 'replace').decode()
+        return ' '.join(clean(text).splitlines())[:200]
+
+    def _give_up(self, why):
+        self.problem = why
+        self._bill._stop(why)
+
+    def _refused(self, e):
+        """For an HTTP error: the message, whether to try again, the wait that was asked for, and
+        the error text if it may be about a field of the request."""
+        try:
+            body = e.read()
+        except Exception:
+            body = b''
+        e.close()
+        status = e.code
+        text, codes = _refusal(body)
+        said = self._plain(text)
+        said = f': {said}' if said else ''
+        low, wait = text.lower(), None
+        if (
+            status == 402
+            or any(w in c for c in codes for w in _NO_CREDIT)
+            or status == 400
+            and ('credit balance' in low or 'spend limit' in low)
+        ):
+            message = 'says that this key has no credit left, or has reached its spending limit'
+        elif status in (401, 403):
+            message = f'refused the key (HTTP {status})'
+        elif status == 404 or 'model_not_found' in codes:
+            message = f'has no model named {self.name}, or --url is not its address (HTTP {status})'
+        elif status == 429:
+            asked = (e.headers.get('Retry-After') or '').strip()
+            if re.fullmatch(r'[0-9]+(\.[0-9]+)?', asked):
+                wait = float(asked)
+            message = 'limits how fast this key may ask, and waiting did not help'
+            return f'{self.host} {message}', True, wait, ''
+        elif 300 <= status < 400:
+            message = 'sent the call to another address, which is never followed. Check --url'
+        elif 400 <= status < 500 and status != 408:
+            about = low if status in (400, 422) else ''
+            return f'{self.host} refused the call (HTTP {status}){said}', False, None, about
+        else:
+            return f'the model server stopped answering (HTTP {status}{said})', True, None, ''
+        return f'{self.host} {message}', False, None, ''
+
+    def _send(self, body):
+        """One request. The reply and None, or None and what _refused gives."""
+        q = urllib.request.Request(
+            self._url,
+            json.dumps(body).encode(),
+            {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + self._key,
+                'User-Agent': 'magic-table',
+            },
+        )
+
+        def stopped(why):
+            return None, (f'the model server stopped answering ({why})', True, None, '')
+
+        try:
+            with self._open(q, timeout=300) as r:
+                raw = r.read()
+        except urllib.error.HTTPError as e:
+            return None, self._refused(e)
+        except OSError as e:  # urllib's URLError is one
+            reason = getattr(e, 'reason', e)
+            if isinstance(reason, ssl.SSLCertVerificationError):
+                message = (
+                    f'the certificate of {self.host} could not be checked. With Python from '
+                    'python.org, run "Install Certificates.command" once'
+                )
+                return None, (message, False, None, '')
+            if isinstance(reason, socket.timeout):
+                return stopped('no answer in time')
+            return stopped(self._plain(reason))
+        except Exception:  # its text can quote what was sent or received
+            return stopped(_UNREADABLE)
+        d = choice = reply = None
+        try:
+            d = json.loads(raw)
+            choice = d['choices'][0]
+            reply = choice['message'].get('content') or ''
+        except Exception:
+            pass
+        d, choice = (x if isinstance(x, dict) else {} for x in (d, choice))
+        self._bill.add(d.get('usage'), choice.get('finish_reason') == 'length')
+        if not isinstance(reply, str):
+            return stopped(_UNREADABLE)
+        # hidden here, before anything cuts or logs it
+        return _hide(reply, self._key).encode('utf-8', 'replace').decode(), None
+
+    def ask(self, messages, temp=0.3):
+        tries = 0
+        while True:
+            try:
+                self._bill.take()
+            except Lost as e:
+                if not _game_over():
+                    self._give_up(str(e))
+                raise
+            field, warm = self._field, self.temperature
+            body = {'model': self.name, 'messages': messages, 'stream': False}
+            body[field] = self._max_tokens
+            if warm:
+                body['temperature'] = temp
+            reply, trouble = self._send(body)
+            if trouble is None:
+                return reply
+            message, again, wait, about = trouble
+            changed = False
+            with self._lock:
+                if warm and 'temperature' in about:
+                    if self.temperature:
+                        self.temperature = False
+                        print(
+                            f'{clean(self.name)} does not take a temperature, so it is left out. '
+                            'Its answers may vary more or less than those of other models.',
+                            flush=True,
+                        )
+                    changed = True
+                if field == 'max_tokens' and 'max_completion_tokens' in about:
+                    self._field = 'max_completion_tokens'
+                    changed = True
+            if changed:
+                continue
+            if again and tries < len(_WAITS) and (wait is None or wait <= 60):
+                time.sleep(_WAITS[tries] if wait is None else wait)
+                tries += 1
+                continue
+            self._give_up(message)
+            raise Lost(message)
 
 
 def read_choice(text):
@@ -1094,6 +1490,12 @@ def minutes(a) -> int:
     return 0 if 'me' in (a.ada, a.ben) else 30 * a.votes
 
 
+def _end(seats):
+    """A seat still waiting for a cloud model sends nothing more for a game that has ended."""
+    for x in seats:
+        x._game_over = True
+
+
 def one_game(a, k, models, show, label='', seed=None):
     s = socket.socket()
     s.bind(('127.0.0.1', 0))
@@ -1115,6 +1517,7 @@ def one_game(a, k, models, show, label='', seed=None):
     except FileNotFoundError:
         sys.exit('Java was not found. Install it with: brew install openjdk@21')
     seats, fail, rec, admin = [], [], None, secrets.token_hex(8)
+    th = []
     try:
         proc.stdin.write(
             (
@@ -1151,6 +1554,8 @@ def one_game(a, k, models, show, label='', seed=None):
         def run(x):
             try:
                 x.play()
+            except _Ended:
+                pass
             except (ConnectionError, socket.timeout) as e:
                 if not os.path.exists(out + '/result.txt'):
                     fail.append(f'{x.name}: lost the table ({e})')
@@ -1189,8 +1594,10 @@ def one_game(a, k, models, show, label='', seed=None):
             time.sleep(0.5)
         if show.stop:
             fail.append('stopped')
+        _end(th)
         time.sleep(1)
     finally:
+        _end(th)  # also after Ctrl+C
         res = open(out + '/result.txt').read() if os.path.exists(out + '/result.txt') else ''
         m = re.search(r'Winner: (\w+) on turn (\d+)', res)
         if rec:
@@ -1217,6 +1624,9 @@ def one_game(a, k, models, show, label='', seed=None):
             for x in seats
         },
     )
+    for x in seats:
+        if isinstance(x.model, Cloud):
+            r['seats'][x.name]['temperature'] = 'sent' if x.model.temperature else 'left out'
     json.dump(r, open(out + '/summary.json', 'w'), indent=1)
     return r
 
@@ -1233,6 +1643,7 @@ def main():
     p.add_argument('--seed')
     p.add_argument('--deals')
     p.add_argument('--url')
+    cloud_options(p)
     p.add_argument('--context', type=int, default=16384)
     p.add_argument('--max-tokens', type=int, default=3000)
     p.add_argument('--votes', type=int, default=1)
@@ -1266,21 +1677,53 @@ def main():
     for d in (a.deck_a, a.deck_b):
         if not os.path.isfile(d):
             sys.exit(f'No such deck file: {d}')
+    kind = lambda w: w.split(':')[0]
+    cloud = [(n, w) for n, w in (('Ada', a.ada), ('Ben', a.ben)) if kind(w) == 'cloud']
+    keyed = [x for x in (a.key_env, a.key_file) if x is not None]
+    key = bill = None
+    if cloud:
+        if not all(w.partition(':')[2].strip() for _, w in cloud):
+            sys.exit(
+                "Name the model, for example --ada cloud:NAME. The service's website lists them."
+            )
+        if not a.url:
+            sys.exit('A cloud: seat needs --url, the address of the service.')
+        if len(keyed) != 1:
+            sys.exit('A cloud: seat needs the key, with --key-env or --key-file, not both.')
+        _address(a.url)
+        key = cloud_key(a.key_env, a.key_file)
+        bill = Bill(a.max_calls or 300)
+    elif keyed or a.max_calls:
+        sys.exit('--key-env, --key-file and --max-calls are only for a cloud: seat.')
     runtime.ready()
     models = {}
     for w in {a.ada, a.ben}:
-        if w.split(':')[0] == 'local':
-            models[w] = Model(a.url, w.partition(':')[2], a.context, a.max_tokens)
+        if kind(w) == 'local':
+            # with a cloud seat, --url is the service's, and it gets nothing for a local one
+            url = None if cloud else a.url
+            models[w] = Model(url, w.partition(':')[2], a.context, a.max_tokens)
             print(f'{w}: {models[w].name} at {models[w].url}')
+        elif kind(w) == 'cloud':
+            models[w] = Cloud(a.url, w.partition(':')[2], key, a.max_tokens, bill)
         elif w not in ('ai', 'me'):
             sys.exit(f'Unknown pilot "{w}": use local, local:NAME, ai or me.')
+    clouds = [models[w] for _, w in cloud]
+    for n, w in cloud:
+        host = models[w].host + (', which may pass it on' if models[w].host == _HERE else '')
+        print(
+            f'{n}: {clean(models[w].name)}. Every prompt of this seat leaves this computer and goes '
+            f"to {host}: the board, {n}'s hand and {n}'s deck. At most {bill._limit} calls "
+            'in this run.',
+            flush=True,
+        )
     if a.ada == a.ben == 'me':
         sys.exit('Only one seat can be you.')
     show = viewer.Show()
     srv = None if a.no_view else viewer.serve(show)
-    if a.compare and 'local' not in (a.ada + a.ben):
+    modelled = [w for w in (a.ada, a.ben) if kind(w) in ('local', 'cloud')]
+    if a.compare and not modelled:
         sys.exit('--compare needs a local model in one of the seats.')
-    if a.save and 'local' not in (a.ada + a.ben):
+    if a.save and not modelled:
         sys.exit('--save needs a local model in one of the seats.')
     sets = (
         [('plain', True, a.votes), ('with help', False, a.votes)]
@@ -1289,8 +1732,8 @@ def main():
     )
     wins = {n: {'Ada': 0, 'Ben': 0, 'draw': 0, 'void': 0} for n, _, _ in sets}
     stop, finished = False, True
-    # the seat whose results are saved: the local model's, or Ada if both are
-    seat = 'Ada' if a.ada.split(':')[0] == 'local' else 'Ben'
+    # the seat whose results are saved: a model's, or Ada if both are
+    seat = 'Ada' if kind(a.ada) in ('local', 'cloud') else 'Ben'
     counted = ('decisions', 'asked', 'bad', 'fallback', 'helped', 'seconds')
     totals = {n: dict.fromkeys(counted, 0) for n, _, _ in sets}
     played = {n: [] for n, _, _ in sets}
@@ -1346,7 +1789,7 @@ def main():
                     games=played[n],
                 )
             )
-        pilots = [f'local:{models[x].name}' if x in models else x for x in (a.ada, a.ben)]
+        pilots = [f'{kind(x)}:{models[x].name}' if x in models else x for x in (a.ada, a.ben)]
         ctrl_c = signal.getsignal(signal.SIGINT)
 
         def once(*_):
@@ -1378,6 +1821,10 @@ def main():
                 arm['blunders'] = count
             rec = bench.record(a, pilots, commit, dirty, finished, arms)
             rec['deals'] = a.deals
+            if clouds:
+                # the names as the pilots have them, so that no record holds a path
+                refused = {bench._pilot('cloud:' + m.name)[6:] for m in clouds if not m.temperature}
+                rec['cloud'] = dict(bill._counts(), no_temperature=sorted(refused))
             path = bench.save(rec, os.path.join(H, 'benchmarks'))
         finally:
             if ctrl_c is not None:
@@ -1423,18 +1870,23 @@ def main():
                     (f'{q}: ' if q else '') + f"Ada {w['Ada']}, Ben {w['Ben']}"
                     for q, w in wins.items()
                 )
-                if r['winner'] == 'void' and 'server stopped' in r['detail']:
-                    print('Stopping: the model server is not answering.')
+                problem = next((m.problem for m in clouds if m.problem), '')
+                if problem or r['winner'] == 'void' and 'server stopped' in r['detail']:
+                    print(f'Stopping: {problem or "the model server is not answering."}')
                     stop, finished = True, False
                     break
             if stop:
                 break
     except KeyboardInterrupt:
+        if bill:
+            bill._stop('stopped early')
         finished = False
         print('\nStopped early.')
     show.over = viewer.final(wins, a.games * len(sets))
     print()
     report()
+    if bill:
+        print(bill.line(clouds[0].host))
     print(f'Logs: {H}/games')
     if a.save:
         save()

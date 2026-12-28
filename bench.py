@@ -50,7 +50,15 @@ def record(
 
 def _model(rec, arm):
     """The name of the model in the seat an arm reports."""
-    return rec['pilots'][('Ada', 'Ben').index(arm['seat'])].removeprefix('local:')
+    return re.sub(r'^(local|cloud):', '', rec['pilots'][('Ada', 'Ben').index(arm['seat'])])
+
+
+def _unheated(r, a):
+    """Whether the arm's model is a cloud model that was asked without a temperature."""
+    cloud = r.get('cloud')
+    names = cloud.get('no_temperature') if isinstance(cloud, dict) else None
+    pilot = r['pilots'][('Ada', 'Ben').index(a['seat'])]
+    return isinstance(names, list) and pilot.startswith('cloud:') and _model(r, a) in names
 
 
 def save(rec: dict, folder: str) -> str:
@@ -99,6 +107,7 @@ def _arm(r, a, decks=''):
         f"{(r['commit'] + ('+' if r['dirty'] else '')) or 'no-git'}  {decks}"
         f"{_model(r, a)} ({a['seat']})  "
         f"{'with help' if a['help'] else 'plain'}, votes {a['votes']}"
+        + (', no temperature' if _unheated(r, a) else '')
     )
 
 
