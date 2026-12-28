@@ -134,6 +134,7 @@ public record SeatView(
     // The card that asks may be in none of the zones, as one that is being cast.
     Card asks = pilot.source;
     if (asks != null && asks.isToken()) tokens.putIfAbsent(asks.getName(), asks);
+    for (Card c : pilot.triggering) if (c.isToken()) tokens.putIfAbsent(c.getName(), c);
     Side you = side(player, player), them = side(o, player);
     return new SeatView(
         line,
@@ -341,6 +342,13 @@ public record SeatView(
     StringBuilder b = new StringBuilder("{\"line\":" + line + ",\"error\":");
     write(b, why.getClass().getName() + (at.length > 0 ? " at " + at[0] : ""));
     return b.append('}').toString();
+  }
+
+  /** x as a JSON string, quotes included. */
+  static String text(String x) {
+    StringBuilder b = new StringBuilder();
+    quote(b, x);
+    return b.toString();
   }
 
   private static void write(StringBuilder b, Object v) {

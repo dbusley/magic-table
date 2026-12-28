@@ -78,8 +78,8 @@ final class SeatText {
             line(b, "    " + str(c, "id") + " " + label(c));
         }
       }
-      case "attack", "block", "choose" -> {
-        if (!again && !kind.equals("choose")) {
+      case "attack", "block", "choose", "order" -> {
+        if (!again && !kind.equals("choose") && !kind.equals("order")) {
           table(b);
           if (kind.equals("block")) attackers(b);
         }
@@ -216,6 +216,7 @@ final class SeatText {
       case "activate" ->
           "activate " + name + " {" + str(c, "cost") + "} " + str(c, "text") + " id" + id;
       case "card" -> desc(card);
+      case "trigger" -> name + ": " + str(c, "text");
       case "attack" -> desc(card) + " -> " + (other == 0 ? "player" : desc(find(other)));
       case "block" ->
           desc(card)
