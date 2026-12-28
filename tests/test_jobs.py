@@ -654,6 +654,40 @@ class Round(Queue):
                 self.assertEqual((len(said), said[0][: len(no)]), (1, no))
                 self.git('update-ref', '-d', ref, at=origin)
 
+    def test_a_fetch_that_fails_alone(self):
+        self.another_mark()
+        clone = self.clone()
+        with mock.patch.object(jobs, 'H', clone):
+            self.assertEqual(
+                self.wake(), ['Would run: format test for spec 001 (pull request 5)']
+            )
+            # origin answers, but the fetch cannot write the queue's ref, which holds the old main
+            self.spec('001-a', [FORMAT], 'draft')
+            lock = os.path.join(clone, '.git', 'refs', 'magic-table', 'main.lock')
+            _write(lock, '')
+            said = self.wake()
+            self.assertEqual(len(said), 1, said)
+            self.assertTrue(said[0].startswith('GitHub does not answer. '), said)
+            os.remove(lock)
+            self.assertIn('its spec is not approved', self.wake()[0])
+
+    def test_not_the_default_branch(self):
+        self.another_mark()
+        self.git('symbolic-ref', 'HEAD', 'refs/heads/other', at=self.path('origin.git'))
+        with mock.patch.object(jobs, 'H', self.clone()):
+            self.assertEqual(
+                self.wake(), ['Would run: format test for spec 001 (pull request 5)']
+            )
+
+    def test_not_what_was_fetched_last(self):
+        self.another_mark()
+        clone = self.clone()
+        with mock.patch.object(jobs, 'H', clone):
+            with self.after_the_fetch('fetch', '-q', 'origin', 'other', at=clone):
+                self.assertEqual(
+                    self.wake(), ['Would run: format test for spec 001 (pull request 5)']
+                )
+
     def test_fetch_brings_only_main(self):
         self.pr(5, '001-a', [FORMAT])
         # in a fresh clone, and in a worktree of it, as the builds have them
