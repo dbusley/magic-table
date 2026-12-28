@@ -715,6 +715,56 @@ def table(test, result, seed=None, ada='ai'):
     return seen
 
 
+class Cloud(unittest.TestCase):
+    """Records with a cloud model (spec 051)."""
+
+    def test_listed_and_compared(self):
+        games = [dict(seed=1, winner='Ada'), dict(seed=2, winner='Ben')]
+        plain = dict(ARM, games=games)
+        helped = dict(plain, name='with help', help=True)
+        numbers = dict(calls=9, sent=100, received=10, unknown=1, cut=2)
+        old = dict(RECORD, arms=[plain, helped])
+        cloud = dict(
+            old,
+            pilots=['cloud:some/model-1', 'ai'],
+            cloud=dict(numbers, no_temperature=['some/model-1']),
+        )
+        takes_it = dict(cloud, cloud=dict(numbers, no_temperature=['another']))
+        start = '2026-12-24 22:40  9ff65ba  '
+        line = start + 'red vs red  some/model-1 (Ada)  plain, votes 1, no temperature: 3-17, '
+        self.assertTrue(bench._listed(cloud)[0].startswith(line), bench._listed(cloud)[0])
+        self.assertIn('with help, votes 1, no temperature: ', bench._listed(cloud)[1])
+        for r in (takes_it, old):
+            self.assertNotIn('temperature', '\n'.join(bench._listed(r)))
+        self.assertIn('some/model-1 (Ada)  plain, votes 1: ', bench._listed(takes_it)[0])
+        # one run, and a cloud model against a local one
+        first, second = bench.compare(cloud)[:2]
+        self.assertEqual(
+            (first, second),
+            (
+                'First:  ' + start + 'some/model-1 (Ada)  plain, votes 1, no temperature',
+                'Second: ' + start + 'some/model-1 (Ada)  with help, votes 1, no temperature',
+            ),
+        )
+        lines = bench.compare(old, cloud)
+        self.assertEqual(
+            lines[0], 'First:  ' + start + 'google/gemma-3-4b (Ada)  plain, votes 1'
+        )
+        self.assertTrue(lines[1].endswith('some/model-1 (Ada)  plain, votes 1, no temperature'))
+        # a local model of the same name takes a temperature
+        mixed = dict(cloud, pilots=['local:some/model-1', 'cloud:some/model-1'])
+        self.assertNotIn('temperature', bench._listed(mixed)[0])
+        # Ben's seat
+        bens = dict(cloud, pilots=['ai', 'cloud:some/model-1'], arms=[dict(plain, seat='Ben')])
+        self.assertIn('some/model-1 (Ben)  plain, votes 1, no temperature', bench._listed(bens)[0])
+        # a file that someone has changed by hand is still listed
+        for broken in (None, 3, {}, dict(no_temperature=None), dict(no_temperature='some/model-1')):
+            self.assertNotIn('temperature', bench._listed(dict(cloud, cloud=broken))[0])
+        # the file is named after the model
+        saved = bench.save(cloud, folder(self))
+        self.assertEqual(os.path.basename(saved), '20261224-224000-some-model-1.json')
+
+
 class Deals(unittest.TestCase):
     def test_seeds(self):
         self.assertEqual(bench.seed(1, 1), 236075316168197)

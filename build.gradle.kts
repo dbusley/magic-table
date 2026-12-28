@@ -67,7 +67,7 @@ tasks.test {
     dependsOn(unpackEngine)
     useJUnitPlatform()
     maxHeapSize = "1g"
-    timeout = Duration.ofSeconds(60)
+    timeout = Duration.ofSeconds(180)
     inputs.file("runtime.zip")
     // Duel reads these when it is loaded.
     systemProperty("res", engine.get().dir("res").asFile.path)

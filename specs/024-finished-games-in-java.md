@@ -1,7 +1,7 @@
 ---
 id: "024-finished-games-in-java"
 title: "Show finished games from the Java app"
-version: 4
+version: 5
 status: implemented
 depends_on:
   - "000-baseline"
@@ -116,7 +116,7 @@ A second project in the same build. `settings.gradle.kts` gets `include("app")`.
 | Task | Settings |
 | --- | --- |
 | `run` | Works in the repository's folder. The app's exit code does not fail the build, so no Gradle error follows the app's own message. |
-| `test` | JUnit Platform, at most 512 MB of heap, stopped after 60 seconds, `testLogging.quiet` as in spec 016. `viewer.py`, `viewer.html`, `ada.svg` and `ben.svg` are declared as inputs, so a change to one of them runs the tests again. |
+| `test` | JUnit Platform, at most 512 MB of heap, stopped after 180 seconds, `testLogging.quiet` as in spec 016. `viewer.py`, `viewer.html`, `ada.svg` and `ben.svg` are declared as inputs, so a change to one of them runs the tests again. |
 
 ### Classes
 

@@ -2,7 +2,7 @@
 id: "050-how-planeswalkers-work"
 title: "Test telling the pilot how planeswalkers work, on saved attacks"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "034-attack-in-steps"
 produces:

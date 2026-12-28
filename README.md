@@ -82,6 +82,7 @@ The menu covers most of this. The command line does more, such as letting you pl
 | --- | --- |
 | `local` | whatever model is loaded in LM Studio or Ollama |
 | `local:NAME` | a particular local model |
+| `cloud:NAME` | a model of a service on the internet, with your own API key. See [Cloud models](#cloud-models) |
 | `ai` | Forge's own AI |
 | `me` | you, typing move numbers |
 
@@ -92,6 +93,29 @@ Useful options: `--games 5` plays several games, `--show` prints each decision, 
 **LM Studio:** load the model with a context length of at least 16,000 and start the server in the Developer tab.
 
 **Ollama:** have it running with a model pulled. The context size is set for you.
+
+### Cloud models
+
+With an API key of your own, a model of a service on the internet can take a seat of `play.py`. It can be any service that speaks OpenAI's chat format. Give the model's exact name, the base address from the service's manual, and your key:
+
+    read -rs EXAMPLE_KEY && export EXAMPLE_KEY    # type or paste the key. It is not shown.
+    python3 play.py decks/red.txt decks/auras.txt --ada cloud:NAME --ben ai --url https://api.example.com/v1 --key-env EXAMPLE_KEY
+
+For Claude the address is `https://api.anthropic.com/v1`. The menu and the other programs that play games do not offer cloud models yet.
+
+The tools that ask a model saved decisions without playing a game take a cloud model too: `tools/formats.py`, `tools/several.py`, `tools/advice.py`, `tools/attacks.py` and `tools/steps.py`. Give the model's exact name with `--model`, without `cloud:`, and `--url` and the key as above:
+
+    python3 tools/formats.py --model NAME --url https://api.example.com/v1 --key-env EXAMPLE_KEY --max-calls 2500
+
+A run with more decisions than `--max-calls` (default 300) does not start, because each decision takes at least one call. A full run has hundreds or thousands of decisions. `tools/steps.py` asks more than one question for some of them, so it needs more calls than it has decisions.
+
+- **What leaves your computer.** Every prompt of that seat goes to the service: the board, that seat's hand, its deck and the rules text of cards. The program says so before the first call. The address must be `https`, unless the server is on this computer.
+- **It costs money.** The service charges your account for every call. A run of `play.py` makes at most 300 calls, unless `--max-calls` says otherwise, and then stops, even in the middle of a game. That game counts for nobody. 300 calls are about one game with `--votes 5`, or about 8 to 15 games with 1 vote. The last lines of a run say how many calls and tokens it used. Set a spending limit at the service too.
+- **Where to keep the key.** In an environment variable, as above, or in a file that holds only the key, given with `--key-file PATH`. The file must be outside this folder. Keep it readable only by you. Never put the key on the command line. The program sends it only to the address in `--url`, and writes `[key]` where the service repeats it.
+- **Long answers.** Some models think a lot before they answer and use up `--max-tokens` (default 3000). The last lines then say that replies were cut off. Give a higher number.
+- **Temperature.** Some models, newer Claude models among them, do not take one. The program then leaves it out and says so.
+
+If the service refuses the key or the model's name, has no credit left, or stops answering, the game is void and the run ends. A local model can play against a cloud model. `--url` then belongs to the service, and the local model is looked for on this computer.
 
 ### Two Claude agents
 
@@ -196,7 +220,7 @@ A deal counts when both sides played it. If either game is void or a draw, the d
 
 ### Saved results
 
-`--save` writes each run to a new file in `benchmarks/`. It needs a local model in one of the seats. `python3 bench.py` lists every saved run. Commit these files. Only quote a run that finished and was made from committed code: its line has no `+` after the commit and does not end in `unfinished`.
+`--save` writes each run to a new file in `benchmarks/`. It needs a local or a cloud model in one of the seats. A file names a cloud model and counts its calls and tokens, and does not name the service. `python3 bench.py` lists every saved run. Commit these files. Only quote a run that finished and was made from committed code: its line has no `+` after the commit and does not end in `unfinished`.
 
 Under a run, a second line counts three blunders of the model: damage aimed at its own side, turns it ended while it could cast a creature, and Fanatical Firebrand sacrificed for nothing. Each is how many times out of how many chances. With help the first has no chances, and the last is only counted with help. These counts describe. They do not change a win rate or a verdict.
 

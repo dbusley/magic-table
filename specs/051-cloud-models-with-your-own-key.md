@@ -2,7 +2,7 @@
 id: "051-cloud-models-with-your-own-key"
 title: "Play with a cloud model, using your own API key"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "001-benchmark-records"

@@ -7,6 +7,7 @@
 --url URL       model server, if not LM Studio (:1234) or Ollama (:11434) on this computer
 --samples N     how often each decision is asked in each format (default 5)
 --out FILE      a new file for every reply, one JSON object on each line
+--key-env, --key-file, --max-calls    ask a cloud model, see README.md
 
 Load the model with 16,384 tokens of context first. Do not run this next to a benchmark: both would
 share the model, and both would report wrong times. No game is played and nothing is saved to
@@ -481,6 +482,7 @@ def main(args):
     parser.add_argument('--url')
     parser.add_argument('--samples', type=int, default=5)
     parser.add_argument('--out')
+    play.cloud_options(parser)
     a = parser.parse_args(args)
     if a.samples < 1:
         sys.exit('--samples must be at least 1.')
@@ -489,17 +491,18 @@ def main(args):
         sample = cases(SAMPLE)
     except ValueError as e:
         sys.exit(str(e))
+    passes = list(_passes(sample, a.samples))
+    total = sum(len(asked) for _, _, asked in passes)
+    cloud, bill = formats._cloud(a, total)
     out = None
     if a.out:
         try:
             out = open(a.out, 'x', encoding='utf-8')
         except OSError as e:
             sys.exit(f'Cannot create {a.out}: {e.strerror}. --out needs a new file.')
-    passes = list(_passes(sample, a.samples))
-    total = sum(len(asked) for _, _, asked in passes)
     rows, stopped = [], None
     try:
-        model = play.Model(a.url, a.model, 16384, 3000)
+        model = cloud or play.Model(a.url, a.model, 16384, 3000)
         print(f'{model.name}: {total} answers to collect.', flush=True)
         try:
             for n, fmt, asked in passes:
@@ -516,6 +519,7 @@ def main(args):
                         **row,
                     }
                     row['counts'] = counts(case, row)
+                    formats._mark(model, row)
                     rows.append(row)
                     if out:
                         out.write(json.dumps(row) + '\n')
@@ -537,7 +541,9 @@ def main(args):
     if stopped:
         print(f'\n{stopped}\nUnfinished: {len(rows)} of {total} answers.')
     told = _report(rows, not stopped)
-    print(f'\nModel: {model.name}\nSamples: {a.samples}\n\n{told}')
+    print(f'\n{formats._named(model)}\nSamples: {a.samples}\n\n{told}')
+    if bill:
+        print(bill.line(model.host))
     return 1 if stopped else 0
 
 

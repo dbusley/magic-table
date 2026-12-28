@@ -2,7 +2,7 @@
 id: "052-cloud-models-in-the-tools"
 title: "Cloud models in the tools that ask saved decisions"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "051-cloud-models-with-your-own-key"
