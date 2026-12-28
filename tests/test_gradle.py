@@ -162,6 +162,20 @@ class App(unittest.TestCase):
         self.assertEqual(re.findall(r'(?m)^include\((.*)\)$', read('settings.gradle.kts')), ['"app"'])
 
 
+class JavaTests(unittest.TestCase):
+    def test_time_limit(self):
+        for path in (('build.gradle.kts',), ('app', 'build.gradle.kts')):
+            # Strings are kept, so that "**/*Test.class" does not start a comment.
+            code = re.sub(
+                r'("(?:\\.|[^"\\\n])*")|//[^\n]*|/\*(?s:.*?)\*/', lambda m: m[1] or '', read(*path)
+            )
+            tests = [b for b in blocks(code) if b.startswith('tasks.test ')]
+            self.assertEqual(len(tests), 1, path)
+            # Four spaces: the task's own setting, not one of a block inside it.
+            self.assertRegex(tests[0], r'(?m)^ {4}timeout *= *Duration\.ofSeconds\(180\) *$')
+            self.assertEqual(len(re.findall(r'(?i)\b(?:set)?timeout\b', code)), 1, path)
+
+
 class Forge(unittest.TestCase):
     def test_commit_is_set_once(self):
         found = re.findall(r"(?m)^COMMIT = '([0-9a-f]{40})'$", read('tools', 'build_runtime.py'))
