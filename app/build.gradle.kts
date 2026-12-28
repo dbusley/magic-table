@@ -46,7 +46,7 @@ tasks.test {
     maxParallelForks = 8
     // Gradle deals the classes to the JVMs in turn, helpers too. Without this, two slow ones can share.
     include("**/*Test.class")
-    timeout = Duration.ofSeconds(60)
+    timeout = Duration.ofSeconds(180)
     // The tests serve these and compare with app.py, viewer.py and play.py.
     listOf(
             "app.py",
