@@ -73,7 +73,12 @@ final class Board {
   }
 
   Board(GameType format, boolean person) {
-    seat = new ClaudeController.Seat("You", "key", person);
+    this(format, person, "You");
+  }
+
+  /** name: what your player is called. The log is told only under the names of a real game. */
+  Board(GameType format, boolean person, String name) {
+    seat = new ClaudeController.Seat(name, "key", person);
     GameRules rules = Duel.rules(format);
     RegisteredPlayer p1 = new RegisteredPlayer(new Deck("you")),
         p2 = new RegisteredPlayer(new Deck("them"));

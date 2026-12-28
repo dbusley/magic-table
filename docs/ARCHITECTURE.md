@@ -40,6 +40,7 @@ flowchart LR
 | `src/main/java/com/dnabusleyllc/magictable/Duel.java` | Loads the card data, seats two players, serves the socket, answers `spectate`, writes the results. For Brawl and Commander it reads and checks the decks, refuses a game that does not fit before `ready`, and keeps each commander's cost at every priority, because only the game's thread may work it out (spec 041). |
 | `src/main/java/com/dnabusleyllc/magictable/SeatView.java` | One question to a seat as data (spec 030): the public board, the seat's own hand, the question and every choice with the command that picks it. It depends only on what the seat may know. A seat can ask for it over its channel (spec 038). In Brawl and Commander a side also has its command zone, its commanders and the commander damage it has taken (spec 041). |
 | `src/main/java/com/dnabusleyllc/magictable/ClaudeController.java` | A Forge player whose decisions come from its seat's channel. Anything it does not handle falls back to Forge's AI. |
+| `src/main/java/com/dnabusleyllc/magictable/OpenLog.java` | Which lines of Forge's log every player may see (spec 049). The controller asks it before a seat is told a line, and the app, which compiles this one file too, before a person sees one. |
 | `src/forge-changes.patch` | Every change to Forge, including the controller, against one pinned commit. |
 | `tools/build_runtime.py` | Rebuilds `runtime.zip` from Forge's source. |
 | `tools/blunders.py` | Counts three blunders in ended games: damage at the model's own side, turns ended with a castable creature, and Fanatical Firebrand sacrificed for nothing. Replays each transcript through `Seat` and reads the decisions file for the moves the model was not asked or could not answer. `play.py --save` uses it on the games of each arm, and on the command line it counts saved games. Asks no model and writes no file (spec 025). |
@@ -140,6 +141,7 @@ Each arm of a saved run also has `blunders`: how many ended games were counted a
 ## Trust boundaries
 
 - **Between seats:** the key. `play.py` keeps both in one process, so models cannot cross. Two Claude agents using `seat.py` could find each other's key in the process list. We ask them not to and count their calls.
+- **The log** (spec 049). Forge writes it for everyone at the table, and some lines name a card in a hand. A seat is told only the lines that `OpenLog.open` lets through, a model, a Claude agent and a person alike. The referee's picture, `gamelog.txt` and replays keep the whole log.
 - **Model output** is untrusted text. It is stripped of control characters, shown with `textContent`, and can only choose numbers.
 - **A person's seat in the Java app** (spec 044). While such a game is on, what the app answers depends only on what the asker may know. Every picture goes through `Table.seen`, which copies a list of fields and nothing else: a field added to the pictures stays hidden until it is added there. Other hands are only counted, a face-down card in exile and a type chosen in secret are left out, and `Table.open` keeps the lines of Forge's log that name no hidden card. The card texts come from the person's own `SeatView`, which has the printed cards, and a viewer gets those of the cards it sees when a question comes. A card that comes and goes between two questions has no text until the game is over. There are no reasons. `/game` shows a seat's own hand only if `as` names it. Anyone who can open the page can ask for any seat, so a game between two people needs a secret for each (backlog item 20). Once the game is over and its files are written, `/game` shows everything.
 - **Other web pages:** Host, Origin and fetch-site checks, a custom header on POST, and a strict CSP.
@@ -157,5 +159,5 @@ Each arm of a saved run also has `blunders`: how many ended games were counted a
 <!-- Debt 7 is paid. This comment keeps the numbers below from shifting. -->
 
 8. `make smoke` exits 0 when the game is void. Read its output.
-9. No test checks that a person playing cannot see the opponent's hand in `viewer.py`. Only the feed is tested. The Java app has such tests (spec 044).
+9. No test checks that a person playing cannot see the opponent's hand in `viewer.py`. Only the feed is tested. The page also shows that person the whole log, with the lines that name a card in a hand and that no seat is told (spec 049). The Java app has such tests (spec 044).
 10. Only the app asks LM Studio for a big enough context. `play.py` never calls `Model.warm`, so `--context` only works with Ollama there.

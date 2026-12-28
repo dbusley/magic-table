@@ -1,7 +1,7 @@
 ---
 id: "044-a-persons-seat-in-the-app"
 title: "A person's seat in the Java app: the server side"
-version: 1
+version: 2
 status: implemented
 depends_on:
   - "000-baseline"
@@ -194,7 +194,7 @@ If the table answers `rejected`, which only a card name such as `deck` can cause
 | `turn`, `phase`, `active`, `nlog`, `at`, `stack`, and of each player `name`, `life`, `lib`, `gy`, `ex`, `bf`, and `cz`, `cmd`, `cd` of spec 041 | As they are |
 | Of each card: `i`, `n`, `pt`, `l`, `k`, `t`, `s`, `lo`, `d`, `c`, `a`, `b` | As they are |
 
-**Which log lines are open.** Forge's log is written for everyone at the table, but some lines name a card that is hidden, or hidden again. The seat's own `said` has the same lines, so `open` decides for the pictures and for `said` alike. It lets through:
+**Which log lines are open.** Forge's log is written for everyone at the table, but some lines name a card that is hidden, or hidden again. The seat's own `said` has the same lines, so `open` decides for the pictures and for `said` alike. Since spec 049 the rule is in `OpenLog`, which `Table.open` calls, and the table filters a seat's `said` with it too. It lets through:
 
 - lines that start with `Turn: `, `Mulligan: `, `Land: `, `Combat: `, `Discard: `, `Life: ` or `Damage: `
 - `Add To Stack: ` only if a name and then `cast`, `activated` or `triggered` follow. Forge puts other lines there too, such as `Three Steps Ahead (55) - returned to Hand (could not be put on the stack)` and `... - [AI did not cast, no legal targets] - ...`. They name a card in the opponent's hand.

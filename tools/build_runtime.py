@@ -30,6 +30,7 @@ JARS = [
 OURS = [  # our Java that is not in the patch
     'src/main/java/com/dnabusleyllc/magictable/Duel.java',
     'src/main/java/com/dnabusleyllc/magictable/SeatView.java',
+    'src/main/java/com/dnabusleyllc/magictable/OpenLog.java',
 ]
 REPLACED = 'forge-core/src/main/java/forge/util/RSSReader.java'  # stubs/ has a version that never goes online
 

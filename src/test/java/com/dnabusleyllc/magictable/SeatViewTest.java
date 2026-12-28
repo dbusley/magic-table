@@ -32,6 +32,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.zip.GZIPInputStream;
@@ -571,6 +572,84 @@ class SeatViewTest {
   }
 
   @Test
+  void logNamesNoHiddenCard() {
+    String hidden = "Colossal Dreadmaw";
+    for (boolean person : new boolean[] {false, true}) {
+      Board b = new Board(person);
+      b.theirHand(hidden);
+      var log = b.game.getGameLog();
+      String card = hidden + " (55)";
+      for (String line :
+          List.of(
+              card + " - returned to Hand (could not be put on the stack)",
+              card + " - [AI did not cast, no legal targets] - Whenever you cast a spell",
+              card + " cast",
+              hidden + " cast",
+              "AI cast of " + card + " was taken back")) {
+        log.add(GameLogEntryType.STACK_ADD, line);
+      }
+      log.add(GameLogEntryType.ZONE_CHANGE, card + " was put into Hand from Library.");
+      log.add(GameLogEntryType.ZONE_CHANGE, "Ben milled " + card + " (Exile).");
+      log.add(GameLogEntryType.INFORMATION, "Ben reveals " + card + ".");
+      // An entry is judged as a whole, not by its first or its last line.
+      String open = "Opt (3) was put into Graveyard from Battlefield.";
+      log.add(GameLogEntryType.ZONE_CHANGE, open + "\nBen draws " + card + ".");
+      log.add(GameLogEntryType.ZONE_CHANGE, "Ben draws " + card + ".\n" + open);
+      b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+      assertFalse(b.text().contains(hidden), b.text());
+      assertFalse(b.views().get(0).contains(hidden), b.views().get(0));
+      assertFalse(view(b).containsKey("said"), view(b).toString());
+    }
+  }
+
+  @Test
+  void openLinesAreTold() {
+    Board b = new Board();
+    var log = b.game.getGameLog();
+    List<String> told = new ArrayList<>();
+    BiConsumer<GameLogEntryType, String> add =
+        (type, message) -> {
+          log.add(type, message);
+          told.add(log.getLogEntries(null).get(0).toString());
+        };
+    add.accept(GameLogEntryType.TURN, "Turn 1 (Ada)");
+    add.accept(GameLogEntryType.MULLIGAN, "Ada has kept a hand of 7 cards");
+    add.accept(GameLogEntryType.LAND, "Ada played Mountain (85)");
+    add.accept(GameLogEntryType.STACK_ADD, "Ada cast Three Steps Ahead\n• Counter target spell.");
+    add.accept(GameLogEntryType.STACK_ADD, "Ben activated Rockface Village targeting [Claw (18)]");
+    add.accept(GameLogEntryType.STACK_ADD, "Ben triggered Hired Claw targeting [Ada]");
+    add.accept(
+        GameLogEntryType.COMBAT,
+        "Ada assigned Claw (18) to attack Ben.\nAda assigned Elf (2) to attack Liliana (30).");
+    add.accept(GameLogEntryType.DISCARD, "Ben discards Duress (5).");
+    add.accept(GameLogEntryType.LIFE, "Life: Ben 20 > 19");
+    add.accept(GameLogEntryType.ZONE_CHANGE, "Claw (18) was put into Graveyard from Battlefield.");
+    add.accept(GameLogEntryType.ZONE_CHANGE, "Elf (2) was put into Exile from Battlefield.");
+    add.accept(GameLogEntryType.ZONE_CHANGE, "Ada milled Mountain (8) and Duress (9).");
+    add.accept(GameLogEntryType.ZONE_CHANGE, "Send countered spell to Exile");
+    add.accept(
+        GameLogEntryType.ZONE_CHANGE, "Torbran (1) has moved from Command Zone to Ada's hand.");
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+    assertTrue(b.text().startsWith("  | " + String.join("\n  | ", told) + "\n"), b.text());
+    assertEquals(
+        told, list(view(b), "said").stream().map(o -> str(map(o), "text")).toList(), b.text());
+  }
+
+  @Test
+  void cardTextOpensNoLine() {
+    assertFalse(OpenLog.open("Add To Stack: AI cast of card #12 was taken back"));
+    for (String word : List.of("cast", "activated", "triggered")) {
+      String line =
+          "Add To Stack: Shock (5) - [AI did not cast, no legal targets] - If you " + word + " it";
+      assertFalse(OpenLog.open(line), line);
+    }
+    // Nor does the start of an open line that comes later in the entry.
+    for (String start : List.of("Combat: ", "\nAdd To Stack: Ada cast ")) {
+      assertFalse(OpenLog.open("Add To Stack: Shock (5) - [AI did not cast] - " + start + "x"));
+    }
+  }
+
+  @Test
   void jsonIsOneValidLine() {
     String hard =
         "q\" b\\ n\n r\r t\t c\u0001 d\u007f e\u0085 s\u2028\u2029 é 中 😀 h\ud800 l\udc00";
@@ -886,7 +965,7 @@ class SeatViewTest {
     // view prints the new line of the log, and the text shows each only once
     b.talkAfter(
         p -> p.chooseSpellAbilityToPlay(),
-        () -> b.game.getGameLog().add(GameLogEntryType.INFORMATION, "Something happened."),
+        () -> b.game.getGameLog().add(GameLogEntryType.LIFE, "Life: Ada 20 > 19"),
         "view",
         "facts",
         "deck",
@@ -896,7 +975,7 @@ class SeatViewTest {
     assertTrue(b.text().contains("  FACT "), b.text());
     assertEquals(3, b.views().size());
     assertNull(said(b, 1));
-    assertJson("[{'kind':'log','text':'Information: Something happened.'}]", said(b, 2));
+    assertJson("[{'kind':'log','text':'Life: Life: Ada 20 > 19'}]", said(b, 2));
 
     // commands that were queued before the turn moved on
     b.talkWithStale(p -> p.chooseSpellAbilityToPlay(), "cast Shock", "pass");

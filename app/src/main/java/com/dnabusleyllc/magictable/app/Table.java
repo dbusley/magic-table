@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.dnabusleyllc.magictable.app;
 
+import com.dnabusleyllc.magictable.OpenLog;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -75,22 +76,6 @@ final class Table {
   private static final Set<String> ZONES = Set.of("hand", "gy", "ex", "bf", "cz");
   private static final Set<String> CARD =
       Set.of("i", "n", "pt", "l", "k", "t", "s", "lo", "d", "c", "a", "b");
-
-  // The lines of Forge's log that name no card that is hidden, or hidden again.
-  private static final List<String> OPEN =
-      List.of("Turn: ", "Mulligan: ", "Land: ", "Combat: ", "Discard: ", "Life: ", "Damage: ");
-  // Forge puts other lines under Add To Stack too, which name a card in a hand.
-  private static final Pattern ADDED =
-      Pattern.compile("(?s)Add To Stack: (Ada|Ben) (cast|activated|triggered) .*");
-  private static final List<Pattern> MOVED =
-      Stream.of(
-              ".+ was put into (Graveyard|Exile) from Battlefield\\.",
-              // With another zone in brackets, the sentence does not end with a card's number.
-              "(Ada|Ben) milled .+\\(\\d+\\)\\.",
-              "Send countered spell to [A-Za-z]+",
-              ".+ has moved from Command Zone to (Ada|Ben)'s hand\\.")
-          .map(form -> Pattern.compile("Zone Change: " + form))
-          .toList();
 
   // viewer.NAMES.
   private static final Map<String, String> NAMES =
@@ -580,9 +565,7 @@ final class Table {
 
   /** Whether this line of Forge's log may be shown while a person plays. */
   static boolean open(String line) {
-    return OPEN.stream().anyMatch(line::startsWith)
-        || ADDED.matcher(line).matches()
-        || MOVED.stream().anyMatch(form -> form.matcher(line).matches());
+    return OpenLog.open(line);
   }
 
   /** Writes the replay and the summary, and only then says that the game has ended. */
