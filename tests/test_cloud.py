@@ -36,6 +36,15 @@ def refuse(status, text='no', headers=None, **error):
     return status, headers or {}, json.dumps({'error': dict(message=text, **error)}).encode()
 
 
+class Listener(ThreadingHTTPServer):
+    daemon_threads = True
+    # six seats at once: with the usual 5, a slow computer can drop one before it is counted
+    request_queue_size = 64
+
+    def handle_error(self, request, client_address):
+        pass
+
+
 class Server:
     """A stand-in service. `script` gives (status, headers, body) for each request, one after the
     other, and its last entry is repeated."""
@@ -74,9 +83,7 @@ class Server:
 
             do_GET = do_POST = do_CONNECT = one
 
-        self.httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
-        self.httpd.daemon_threads = True
-        self.httpd.handle_error = lambda *a: None
+        self.httpd = Listener(('127.0.0.1', 0), Handler)
         threading.Thread(target=self.httpd.serve_forever, args=(0.01,), daemon=True).start()
         test.addCleanup(self.httpd.server_close)
         test.addCleanup(self.httpd.shutdown)
@@ -92,10 +99,11 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.lm, self.ollama, self.fetched, self.waits = None, None, [], []
         env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy')}
-        nap = time.sleep
+        nap, mine = time.sleep, threading.current_thread()
 
         def sleep(s):
-            if s in (5, 20, 60) or (s >= 0 and s == int(s) and s != 1):
+            # the patch is for every thread: one that an earlier test left behind must not count
+            if threading.current_thread() is mine:
                 self.waits.append(s)
             nap(min(s, 0.005))
 
@@ -200,7 +208,10 @@ class Runs(Base):
         def ready():
             seen.readied += 1
 
+        order = []
+
         def popen(cmd, stdin, stdout, stderr):
+            order.append(os.path.basename(os.path.dirname(stdout.name)))
             stderr.close()
             stdout.write('ready\n')
             stdout.close()
@@ -243,7 +254,8 @@ class Runs(Base):
             seen.environ_left = dict(os.environ)
         seen.out, seen.exit = out.getvalue(), code
         games = os.path.join(home, 'games')
-        seen.games = sorted(os.listdir(games)) if os.path.isdir(games) else []
+        # in the order of playing. Names do not give it: two games of one second differ by a port.
+        seen.games = sorted(os.listdir(games), key=order.index) if os.path.isdir(games) else []
         seen.records = bench.load(os.path.join(home, 'benchmarks'))
         seen.summaries = []
         for path in (os.path.join(games, g, 'summary.json') for g in seen.games):
@@ -445,6 +457,9 @@ class Start(Runs):
             r.out,
         )
         self.assertNotIn('pass it on', r.out)
+        r = self.play(ada='cloud:NA\x1b\x07ME', url=server.url, one_game=no_game)
+        self.assertIn('Ada: NA ME. Every prompt', r.out)
+        self.assertNotIn('\x1b', r.out.splitlines()[0])
         flushed = []
 
         class Out(io.StringIO):
@@ -527,7 +542,8 @@ class Calls(Runs):
             for to in (other.url + '/v1/chat/completions', 'http://[bad', '/v1/again', None):
                 headers = {'Location': to} if to else {}
                 server = Server(self, (status, headers, b''))
-                r = self.ask(self.cloud(server.url))
+                cloud = self.cloud(server.url)
+                r = self.ask(cloud)
                 self.assertEqual(
                     r.lost,
                     'a server on this computer sent the call to another address, '
@@ -535,6 +551,7 @@ class Calls(Runs):
                     (status, to),
                 )
                 self.assertEqual((len(server.requests), other.requests), (1, []), (status, to))
+                self.assertEqual(cloud._bill.calls, 1, (status, to))
         self.assertEqual(self.waits, [])
 
     def test_never_through_a_proxy(self):
@@ -805,6 +822,20 @@ class Fields(Runs):
         self.assertEqual(r.summaries[0]['seats']['Ada']['temperature'], 'sent')
         self.assertEqual(r.summaries[0]['seats']['Ben']['temperature'], 'left out')
 
+    def test_fields_under_a_lock(self):
+        server = Server(self, refuse(400, TEMPERATURE_REFUSED), answer())
+        cloud = self.cloud(server.url, name='NA\x1b\x07ME')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            asking = threading.Thread(target=cloud.ask, args=(MESSAGES,))
+            with cloud._lock:
+                asking.start()
+                asking.join(0.3)
+                self.assertTrue(asking.is_alive())
+                self.assertEqual((cloud.temperature, out.getvalue()), (True, ''))
+            asking.join(20)
+        self.assertEqual(out.getvalue(), NOTE.replace('NAME', 'NA ME') + '\n')
+
     def test_max_completion_tokens(self):
         for status in (400, 422):
             server = Server(self, refuse(status, FIELD_REFUSED), answer())
@@ -904,6 +935,8 @@ ROWS = [
     (refuse(429, headers={'Retry-After': '0'}), BUSY, 4, [0, 0, 0]),
     (refuse(429, headers={'Retry-After': '7'}), BUSY, 4, [7, 7, 7]),
     (refuse(429, headers={'Retry-After': '60'}), BUSY, 4, [60, 60, 60]),
+    (refuse(429, headers={'Retry-After': '1.5'}), BUSY, 4, [1.5, 1.5, 1.5]),
+    (refuse(429, headers={'Retry-After': '60.5'}), BUSY, 1, []),
     (refuse(429, headers={'Retry-After': '61'}), BUSY, 1, []),
     (refuse(429, headers={'Retry-After': '3600'}), BUSY, 1, []),
     (refuse(429, headers={'Retry-After': 'Fri, 01 Jan 2027'}), BUSY, 4, [5, 20, 60]),
@@ -986,12 +1019,12 @@ class Wrong(Runs):
         self.assertEqual(self.ask(cloud).reply, GOOD)
         self.assertEqual((len(server.requests), self.waits, cloud.problem), (4, [5, 20, 60], ''))
         # no connection
-        with socket.socket() as s:
-            s.bind(('127.0.0.1', 0))
-            port = s.getsockname()[1]
-        cloud = self.cloud(f'http://127.0.0.1:{port}')
+        # refused by the connect itself: what a closed port does differs between systems
+        cloud = self.cloud('http://127.0.0.1:9')
+        refusal = ConnectionRefusedError(111, 'Connection refused')
         del self.waits[:]
-        r = self.ask(cloud)
+        with mock.patch.object(socket, 'create_connection', side_effect=refusal):
+            r = self.ask(cloud)
         self.assertRegex(r.lost, r'^the model server stopped answering \(.*refused.*\)$')
         self.assertEqual((cloud._bill.calls, self.waits), (4, [5, 20, 60]))
         # a certificate that cannot be checked, before and after the connection
@@ -1012,6 +1045,16 @@ class Wrong(Runs):
                 'python.org, run "Install Certificates.command" once',
             )
             self.assertEqual((len(tried), self.waits), (1, []))
+        # another failure of TLS is a lost connection
+        cloud = self.cloud('https://api.example.invalid')
+
+        def cut(req, timeout):
+            raise urllib.error.URLError(ssl.SSLError('handshake cut off'))
+
+        cloud._open = cut
+        del self.waits[:]
+        self.assertIn('stopped answering (', self.ask(cloud).lost)
+        self.assertEqual(self.waits, [5, 20, 60])
         # the limit, before anything is sent
         server = Server(self)
         cloud = self.cloud(server.url, limit=1)
@@ -1149,22 +1192,32 @@ class Limit(Runs):
         waiting, over = threading.Event(), threading.Event()
         threads = []
         server = Server(self, refuse(500))
-        main = threading.current_thread()
+        main, pause, looks = threading.current_thread(), time.sleep, []
 
         def nap(s):
             if s == 5:
                 threads.append(threading.current_thread())
                 waiting.set()
                 over.wait(20)
-            elif s == 1 and threading.current_thread() is main:
+                return
+            if s == 1 and threading.current_thread() is main:
                 # between the end of the game and the end of its process, the seat wakes up
                 over.set()
                 threads[0].join(20)
+            pause(s)
+
+        def clock():
+            # the first look sets the end of the game. Later it is past, once the seat waits.
+            looks.append(1)
+            if len(looks) == 1:
+                return 0
+            waiting.wait(20)
+            return 1000
 
         with (
             mock.patch.object(play.time, 'sleep', nap),
             mock.patch.object(play, 'minutes', lambda a: 1),
-            mock.patch.object(play.time, 'monotonic', lambda: 1000 if waiting.is_set() else 0),
+            mock.patch.object(play.time, 'monotonic', clock),
         ):
             r = self.play(url=server.url)
         self.assertEqual(r.summaries[0]['detail'], 'time limit of 1 minutes')
@@ -1188,7 +1241,7 @@ class Limit(Runs):
         waiting, wake = threading.Event(), threading.Event()
         threads = []
         server = Server(self, refuse(500))
-        main = threading.current_thread()
+        main, pause = threading.current_thread(), time.sleep
         finish = play.viewer.Recorder.finish
 
         def nap(s):
@@ -1196,8 +1249,10 @@ class Limit(Runs):
                 threads.append(threading.current_thread())
                 waiting.set()
                 wake.wait(20)
-            elif threading.current_thread() is main and waiting.is_set() and not wake.is_set():
+                return
+            if threading.current_thread() is main and waiting.is_set() and not wake.is_set():
                 raise KeyboardInterrupt
+            pause(s)
 
         def written(recorder, result):
             wake.set()
