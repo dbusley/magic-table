@@ -1,7 +1,7 @@
 ---
 id: "024-finished-games-in-java"
 title: "Show finished games from the Java app"
-version: 3
+version: 4
 status: implemented
 depends_on:
   - "000-baseline"
@@ -152,7 +152,7 @@ Package `com.dnabusleyllc.magictable.app`.
 4. It takes the first free port from 8777 to 8796, on 127.0.0.1. If another program takes that port before Spring does, it goes on with the next. If none is free: `Could not start the viewer.`
 5. It prints the address with the newest game after the `#`, and opens it with `open` on a Mac and `xdg-open` elsewhere. If that fails, nothing is said, because the address is on the screen.
 
-From spec 031 on, what case 3 says about a folder without finished games, and what case 5 says about the address with the newest game after the `#`, hold when no deck is given.
+From spec 031 on, what case 3 says about a folder without finished games, and what case 5 says about the address with the newest game after the `#`, hold when no deck is given. From spec 037 on, cases 3 and 5 no longer apply.
 
 In cases 1 to 4 the message goes to stderr, and the app ends with exit code 1. Neither Spring's banner nor its log lines are printed, except warnings and errors. No setting from the environment changes the port. Ctrl+C stops the app and frees the port.
 
@@ -168,6 +168,8 @@ In cases 1 to 4 the message goes to stderr, and the app ends with exit code 1. N
 | `Sec-Fetch-Site` is `cross-site` and the path is not `/` | 403 |
 | The path is not in the table of addresses | 404 |
 | Something goes wrong while answering, such as a missing `ben.svg` | 500 |
+
+From spec 037 on, the third row, and `{"launch": false}` for `/options`, hold when decks are given. Without decks, spec 037 says who may `POST`.
 
 A refusal by one of these checks has a short plain text as its body. It never repeats anything from the request, and never shows an exception.
 
@@ -242,7 +244,7 @@ The tests start the app inside JUnit, on a temporary folder with copies of `view
 
 **The same as `viewer.py`**
 
-- **AC-1** The same requests, sent to `viewer.py` and to this app on the same folder, get the same status, the same `Content-Type`, the same six headers and no other header, and the same body. JSON is compared after parsing, with the order of the fields. Only the differences in section 4 are allowed, each for the requests it names. The requests cover every address, every check in the order of the table, `from` and `feed` in the middle, at the end, past it and not a number, `id` empty, twice, with `%zz` and with `../..`, and each request named in the table of differences, except the one with 4300 digits, because its answer depends on the Python version, and those in the row for other requests and files.
+- **AC-1** The same requests, sent to `viewer.py` and to this app on the same folder, get the same status, the same `Content-Type`, the same six headers and no other header, and the same body. JSON is compared after parsing, with the order of the fields. Only the differences in section 4 are allowed, each for the requests it names. The requests cover every address, every check in the order of the table, `from` and `feed` in the middle, at the end, past it and not a number, `id` empty, twice, with `%zz` and with `../..`, and each request named in the table of differences, except the one with 4300 digits, because its answer depends on the Python version, and those in the row for other requests and files. From spec 037 on, it compares with `viewer.py` and the launcher of `app.py`.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/SameAsPythonTest.java::sameAnswers
 - **AC-2** The games in that folder include a reason with accents, a long dash, an emoji and half an emoji, times such as `1.0` and `116.6`, an unknown field, a card list in an unusual order, a missing and a damaged `summary.json`, a damaged and a cut-off replay, and more than 200 games. `/games` and `/game` for each of them match, as in AC-1.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/SameAsPythonTest.java::sameGames
@@ -266,7 +268,7 @@ The tests start the app inside JUnit, on a temporary folder with copies of `view
 
 - **AC-9** With the first ports of a range taken, `start` uses the next one. With all of them taken, it gives the message. `main` uses 8777 to 8796.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/ViewerAppTest.java::nextFreePort
-- **AC-10** A folder without `viewer.html`, and one without games, give their messages.
+- **AC-10** A folder without `viewer.html` gives its message. From spec 037 on, a folder without games opens the menu.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/ViewerAppTest.java::nothingToShow
 
 **Finished games**

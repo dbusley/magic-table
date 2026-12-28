@@ -155,7 +155,7 @@ class App(unittest.TestCase):
         self.assertEqual(len(tests), 1)
         self.assertRegex(
             tests[0],
-            r'listOf\(\s*"viewer\.py",\s*"viewer\.html",\s*"ada\.svg",\s*"ben\.svg",'
+            r'listOf\(\s*"app\.py",\s*"viewer\.py",\s*"viewer\.html",\s*"ada\.svg",\s*"ben\.svg",'
             r'\s*"play\.py",\s*"bench\.py",\s*"runtime\.py",?\s*\)\s*\.forEach \{\s+'
             r'inputs\.file\(rootProject\.file\(it\)\)',
         )

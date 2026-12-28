@@ -26,10 +26,11 @@ flowchart LR
 | `bench.py` | The interval for a win rate, the saved results of benchmark runs, the seeds of each list of deals, and the comparison of two arms deal by deal. |
 | `reading.py` | Says what kind of deck the opponent has, its colors and how sure it is, from the cards they have shown: by comparing them with the decks named in `decks/kinds.json`, and by judging the cards themselves. It reads no hand and no deck of the game. Nothing in a game calls it yet (spec 019). |
 | `viewer.py` | `Recorder` photographs the table. `Show` holds the live game and finds old ones. `serve` is the web server. |
-| `app/` | The Spring Boot app of ADR 0005, a second Gradle project with no Forge on its classpath (spec 024). `./gradlew -q :app:run` shows finished games, and with two decks plays one game and shows it live (spec 031). `viewer.py` still does everything it did, so two programs can serve the page, and until step L of `docs/java-move.md` removes the Python menu and viewer, a change to what `viewer.py` answers for finished games is also made here. `SameAsPythonTest` compares the two. |
-| `app/.../ViewerApp.java` | Reads the options, refuses any address but 127.0.0.1, takes the first free port from 8777 to 8796. |
+| `app/` | The Spring Boot app of ADR 0005, a second Gradle project with no Forge on its classpath (spec 024). `./gradlew -q :app:run` serves the menu, shows finished games and plays sets of games between two of Forge's AIs (spec 037). With two decks it plays one game and shows it live (spec 031). `viewer.py` still does everything it did, so two programs can serve the page, and until step L of `docs/java-move.md` removes the Python menu and viewer, a change to what `viewer.py` answers for finished games, or to the menu's requests in `app.py` or `viewer.py`, is also made here. `SameAsPythonTest` compares the two. |
+| `app/.../ViewerApp.java` | Reads the options, refuses any address but 127.0.0.1, takes the first free port from 8777 to 8796. Without decks it serves the menu. |
 | `app/.../Games.java` | The finished games on disk: the list and one replay. No Spring. |
-| `app/.../Web.java` | The routes, the checks (a filter) and the security headers (a Tomcat valve, ADR 0006). |
+| `app/.../Web.java` | The routes, the checks (a filter), with those of `do_POST` for Start and Stop, and the security headers (a Tomcat valve, ADR 0006). |
+| `app/.../Launcher.java` | One set of games at a time, as the menu asks: the checks of each value, the thread of a set, Stop, and what the page sees of the newest game. No Spring. |
 | `app/.../Engine.java` | Whether `runtime/` matches `runtime.zip`, the Java command of a game, and `Guard`, which runs in the game's process. No Spring. |
 | `app/.../Table.java` | One game of the app, from its process to `replay.json.gz` and `summary.json`, and what the page sees of it. It records as `Recorder` does. `play.py` goes on recording its own games (ADR 0007), so a change to what `one_game` or `Recorder` saves for two AI seats is also made here. No Spring. |
 | `viewer.html` | The whole front end: board, thoughts, phase strip, list of moves, log, replay controls, menu. The list is worked out from Forge's log and the feed, by the functions between `// pure:start` and `// pure:end`. `tests/test_viewer.py` runs those with Node. |
@@ -65,7 +66,7 @@ flowchart LR
    The controller also keeps each question as a `SeatView`, made next to the text and not from it.
 5. At the end `Duel` writes its files, `play.py` writes the decisions and summary, and the recorder writes the replay.
 
-The Java app does the same for two AI seats, with `Table` in the place of `one_game` and `Recorder`. It never unpacks `runtime/`. It starts `Engine$Guard`, which hands the three lines on to `Duel`. The app keeps the process's stdin open. When the app is gone, also after `kill -9`, the system closes it, and `Guard` ends the process. When the app stops in an ordinary way, a shutdown hook ends the game and writes it as `void`.
+The Java app does the same for two AI seats, with `Table` in the place of `one_game` and `Recorder`. It never unpacks `runtime/`. It starts `Engine$Guard`, which hands the three lines on to `Duel`. The app keeps the process's stdin open. When the app is gone, also after `kill -9`, the system closes it, and `Guard` ends the process. When the app stops in an ordinary way, a shutdown hook ends the game and writes it as `void`. From the menu, `Launcher` makes one `Table` for each game of a set, and the hook ends the set.
 
 If a model server stops answering, a seat gets stuck, someone presses Stop, or the game runs over its time limit (`--minutes`), the game is recorded as `void`. It is never finished by a stand-in.
 

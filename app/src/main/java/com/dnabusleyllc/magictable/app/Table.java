@@ -357,14 +357,7 @@ final class Table {
       int a = winner.equals("Ada") ? 1 : 0;
       int b = winner.equals("Ben") ? 1 : 0;
       record = "Ada " + a + ", Ben " + b;
-      // viewer.final for a set of one game.
-      over =
-          winner.equals("void")
-              ? ""
-              : "Finished: 1 of 1 games. Final score: "
-                  + record
-                  + (winner.equals("draw") ? ", draws 1" : "")
-                  + ".";
+      over = Launcher.over(Map.of(winner, 1), 1);
     }
     return summary;
   }
