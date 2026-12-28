@@ -872,6 +872,15 @@ process.stdout.write(JSON.stringify(seen));
         self.assertIn(['l', 'Ben played Card 3 (3)'], last['log'])
         self.assertEqual(last['mid'], "Ben wins on Ben's turn 2")
         self.assertNotRegex(json.dumps([hands, first, last]), r'Turn \d')
+        # a turn's line counts also when only a later frame than the one shown has it
+        late = [
+            frame(0, turn=1, active='Ada'),
+            frame(1, [turn(1, 'Ben')], turn=2, active='Ada'),
+        ]
+        for f in late:
+            f['players'] = [dict(p, hand=[], gy=[]) for p in f['players']]
+        (shown,) = page_run(code, [dict(game, frames=late), [0]])
+        self.assertEqual(shown['top'], "Ben's turn 1: first main phase")
 
     def test_ending(self):
         turns = [''] + [f"{('Ben', 'Ada')[n % 2 == 0]}'s turn {(n + 1) // 2}" for n in range(1, 31)]
