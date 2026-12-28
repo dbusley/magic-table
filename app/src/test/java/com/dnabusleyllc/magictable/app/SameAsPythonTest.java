@@ -31,7 +31,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
 import tools.jackson.core.json.JsonReadFeature;
 import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.JsonNode;
@@ -39,24 +42,68 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * viewer.py and the app on the same folder. Only the differences in section 4 of spec 024 are
- * allowed.
+ * viewer.py, with the launcher of app.py, and the app on the same folder. Only the differences in
+ * section 4 of specs 024 and 037 are allowed.
  */
+// Most tests wait for Python and for games, so they run side by side.
+@Execution(ExecutionMode.CONCURRENT)
 class SameAsPythonTest {
-  // viewer.py on a port of its own, until its stdin closes.
+  // viewer.py with app.py's menu, on a port of its own, until its stdin closes. A game is played
+  // with the stand-in, or only waits for Stop.
   private static final String VIEWER =
       """
-      import contextlib, io, sys
+      import contextlib, io, os, shutil, sys, time
       sys.path.insert(0, sys.argv[1])
-      import viewer
-      viewer.H = sys.argv[2]
+      import app, play, runtime, viewer
+      app.H = play.H = runtime.H = viewer.H = folder = sys.argv[2]
+      # A test never reaches a model server, also when it is wrong.
+      play.Model.available = staticmethod(lambda url=None: [])
+      play.Model._get = play.Model.__init__ = None
+      def idle(self, a):
+          while not self.show.stop:
+              time.sleep(0.01)
+          self.note = ''
+      if sys.argv[3] == 'idle':
+          app.Launcher.work = idle
+      # Another process may take a port between play.py finding it free and the table binding it.
+      one_game = play.one_game
+      def again_if_taken(*args, **kwargs):
+          games = folder + '/games'
+          made = lambda: set(os.listdir(games)) if os.path.isdir(games) else set()
+          for again in (True, True, True, False):
+              before = made()
+              try:
+                  return one_game(*args, **kwargs)
+              except SystemExit as e:
+                  said = str(e.code)
+                  if not (again and said.startswith('The table did not start:')
+                          and 'java.net.BindException: Address already in use' in said):
+                      raise
+                  for game in made() - before:
+                      shutil.rmtree(games + '/' + game)
+      play.one_game = again_if_taken
+      show = viewer.Show()
+      show.launcher = app.Launcher(show, 'http://127.0.0.1:9')
       Server = viewer.ThreadingHTTPServer
       viewer.ThreadingHTTPServer = lambda address, handler: Server((address[0], 0), handler)
       with contextlib.redirect_stdout(io.StringIO()):
-          server = viewer.serve(viewer.Show(), False)
+          server = viewer.serve(show, False)
       print(server.server_port, flush=True)
+      sys.stdout = io.StringIO()
       sys.stdin.read()
       """;
+
+  private static Process viewerPy(Path folder, String games) throws IOException {
+    ProcessBuilder builder =
+        new ProcessBuilder(
+                "python3", "-c", VIEWER, WebTest.REPOSITORY.toString(), folder.toString(), games)
+            .redirectError(ProcessBuilder.Redirect.DISCARD);
+    builder.environment().put("PYTHONDONTWRITEBYTECODE", "1");
+    builder
+        .environment()
+        .put("JAVA", Path.of(System.getProperty("java.home"), "bin", "java").toString());
+    return builder.start();
+  }
 
   // Reads the Infinity that both send for a huge number, and keeps it apart from the text.
   private static final JsonMapper PLAIN =
@@ -75,12 +122,13 @@ class SameAsPythonTest {
   }
 
   private void against(Path folder, Comparison comparison) throws IOException {
-    ProcessBuilder builder =
-        new ProcessBuilder(
-                "python3", "-c", VIEWER, WebTest.REPOSITORY.toString(), folder.toString())
-            .redirectError(ProcessBuilder.Redirect.DISCARD);
-    builder.environment().put("PYTHONDONTWRITEBYTECODE", "1");
-    Process process = builder.start();
+    Path decks = Files.createDirectories(folder.resolve("decks"));
+    for (String deck : List.of("red", "my_deck")) {
+      if (!Files.exists(decks.resolve(deck + ".txt"))) {
+        Files.writeString(decks.resolve(deck + ".txt"), "60 Mountain\n");
+      }
+    }
+    Process process = viewerPy(folder, "idle");
     try (WebTest.Running server = WebTest.start(folder);
         BufferedReader out =
             new BufferedReader(
@@ -298,7 +346,6 @@ class SameAsPythonTest {
             refused(403, get("/nothing", "Host: " + host));
             refused(403, request("POST /games", "Host: " + host));
           }
-          refused(403, request("POST /start", "X-Magic-Table: 1", "Content-Length: 0"));
           refused(403, request("POST /nothing", "Sec-Fetch-Site: cross-site"));
           refused(403, get("/games", "Sec-Fetch-Site: cross-site"));
           refused(403, get("/nothing", "Sec-Fetch-Site: cross-site"));
@@ -722,8 +769,12 @@ class SameAsPythonTest {
     ExecutorService pool = Executors.newSingleThreadExecutor();
     Table table = TableTest.table(java, TableTest.LONG);
     int first = WebTest.freePorts(3);
+    ConfigurableApplicationContext started;
+    synchronized (WebTest.class) {
+      started = ViewerApp.start(java, table, first, first + 2);
+    }
     try (BufferedReader out = reader(process);
-        var app = ViewerApp.start(java, table, first, first + 2)) {
+        var app = started) {
       int theirs = Integer.parseInt(out.readLine());
       int ours = ((WebServerApplicationContext) app).getWebServer().getPort();
       Future<?> playing = pool.submit(() -> TableTest.play(table, java));
@@ -751,6 +802,374 @@ class SameAsPythonTest {
       table.stop();
       pool.shutdown();
       process.destroyForcibly();
+    }
+  }
+
+  private static final String SET =
+      "{\"deck_a\": \"red\", \"deck_b\": \"auras\", \"ada\": \"ai\", \"ben\": \"ai\", \"games\": 1,"
+          + " \"votes\": 5, \"help\": true}";
+
+  /** SET with these fields changed. A field without a value is left out. */
+  private static String set(String field, String value) {
+    ObjectNode set = (ObjectNode) PLAIN.readTree(SET);
+    set.remove(field);
+    String rest = PLAIN.writeValueAsString(set);
+    return value == null
+        ? rest
+        : rest.substring(0, rest.length() - 1) + ",\"" + field + "\":" + value + "}";
+  }
+
+  private String body(int port, String request) throws IOException {
+    return ask(port, request).text();
+  }
+
+  private void untilIdle(int port) throws Exception {
+    TableTest.until(
+        "the end of the set",
+        () -> {
+          try {
+            return !PLAIN.readTree(body(port, get("/options"))).get("running").asBoolean();
+          } catch (IOException e) {
+            return false;
+          }
+        });
+  }
+
+  private void stopBoth() throws IOException {
+    same(WebTest.post("/stop", "{}"));
+    try {
+      untilIdle(python);
+      untilIdle(app);
+    } catch (Exception e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  /** Both start a set, which is stopped. */
+  private void starts(String start) throws IOException {
+    same(start);
+    assertTrue(body(app, get("/options")).contains("\"running\":true"), start);
+    stopBoth();
+  }
+
+  /** Both refuse with this status. Python gets no body, which it would not read. */
+  private void bothRefuse(int status, String theirs, String ours) throws IOException {
+    assertEquals(status, ask(python, theirs).status(), about(theirs));
+    ownRefusal(status, ours);
+  }
+
+  private void ownRefusal(int status, String request) throws IOException {
+    ownRefusal(status, ask(app, request), about(request));
+  }
+
+  private static void ownRefusal(int status, WebTest.Answer ours, String about) {
+    assertEquals(status, ours.status(), about);
+    assertTrue(ownHeaders(ours).containsAll(SIX), about);
+    String text =
+        Map.of(403, "Forbidden.", 404, "Not found.", 413, "Too large.", 501, "Not supported.")
+            .getOrDefault(status, "Bad request.");
+    assertEquals(text, ours.text(), about);
+    assertEquals("text/plain;charset=utf-8", ours.header("Content-Type"), about);
+  }
+
+  // With Expect, so that Tomcat does not wait for a body that never comes. Python ignores it here.
+  private static String headersOnly(String path, List<String> headers, String size) {
+    List<String> all = new ArrayList<>(headers);
+    if (size != null) {
+      all.add("Content-Length: " + size);
+      all.add("Expect: 100-continue");
+    }
+    return request("POST " + path, all.toArray(String[]::new));
+  }
+
+  private static List<String> but(String name, String value) {
+    List<String> headers = new ArrayList<>(WebTest.PAGE);
+    headers.removeIf(h -> h.startsWith(name + ":"));
+    if (value != null) {
+      headers.add(name + ": " + value);
+    }
+    return headers;
+  }
+
+  /** The bytes of a POST from the page, with a body that need not be UTF-8. */
+  private static byte[] bytes(int port, String path, byte[] body) {
+    List<String> headers = new ArrayList<>(WebTest.PAGE);
+    headers.add("Content-Length: " + body.length);
+    byte[] head =
+        request("POST " + path, headers.toArray(String[]::new))
+            .replace("%PORT%", "" + port)
+            .getBytes(StandardCharsets.UTF_8);
+    byte[] all = Arrays.copyOf(head, head.length + body.length);
+    System.arraycopy(body, 0, all, head.length, body.length);
+    return all;
+  }
+
+  private static final String THEIRS =
+      "{\"error\":\"That pilot is not available. If it is a local model, check that its server is"
+          + " running.\"}";
+  private static final String OURS =
+      "{\"error\":\"Only Forge's AI can play in the Java app so far. For a local model, start Magic"
+          + " Table with python3 app.py.\"}";
+
+  @Test
+  void sameMenu() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    // The app's games never get ready, so each set lasts until it is stopped.
+    TableTest.tell(folder, "silent", "");
+    against(
+        folder,
+        () -> {
+          same(get("/options"));
+          same(get("/options?x=1"));
+          assertTrue(body(app, get("/options")).startsWith("{\"launch\":true"));
+          // Who may ask, row by row.
+          for (String path : List.of("/start", "/stop")) {
+            for (List<String> headers :
+                List.of(
+                    but("X-Magic-Table", null),
+                    but("X-Magic-Table", "0"),
+                    but("X-Magic-Table", "1, 1"),
+                    but("X-Magic-Table", ""),
+                    but("Origin", "http://evil.example"),
+                    but("Origin", "null"),
+                    but("Origin", ""),
+                    but("Origin", "https://127.0.0.1:%PORT%"),
+                    but("Origin", "http://127.0.0.1:1"),
+                    but("Origin", "http://localhost:%PORT%"),
+                    but("Origin", "http://127.0.0.1:%PORT%/"),
+                    but("Sec-Fetch-Site", "cross-site"),
+                    but("Sec-Fetch-Site", "same-site"),
+                    but("Sec-Fetch-Site", "none"),
+                    but("Sec-Fetch-Site", ""),
+                    but("Host", "evil.example"))) {
+              bothRefuse(403, headersOnly(path, headers, "0"), WebTest.post(path, SET, headers));
+            }
+            // Refused before the length is looked at.
+            for (String size : new String[] {null, "4097"}) {
+              List<String> headers = but("X-Magic-Table", null);
+              bothRefuse(403, headersOnly(path, headers, size), headersOnly(path, headers, size));
+            }
+            for (String size : new String[] {null, "4097", "0004097", "999999999"}) {
+              String request = headersOnly(path, WebTest.PAGE, size);
+              bothRefuse(413, request, request);
+            }
+          }
+          bothRefuse(
+              413,
+              headersOnly("/nothing", WebTest.PAGE, "4097"),
+              WebTest.post("/nothing", "x".repeat(4097)));
+          // Tomcat's own refusals, as in spec 024.
+          for (String size : List.of("x", "-1", "+1", "1.5", "99999999999999999999")) {
+            differs(400, headersOnly("/start", WebTest.PAGE, size));
+          }
+          bothRefuse(501, request("PUT /start"), request("PUT /start"));
+          for (String path : List.of("/start", "/stop")) {
+            refused(404, get(path));
+          }
+          // The body, then the path.
+          for (String body : List.of(" ", "  \n ", "{", "x", "{} x", "{}{}", "{},", "'a'")) {
+            for (String path : List.of("/start", "/stop", "/nothing")) {
+              assertEquals(400, ask(python, WebTest.post(path, body)).status(), body);
+              ownRefusal(400, WebTest.post(path, body));
+            }
+          }
+          for (byte[] body :
+              new byte[][] {
+                "{\"x\": \"é\"}".getBytes(StandardCharsets.ISO_8859_1), {(byte) 0xc0}
+              }) {
+            assertEquals(400, ask(python, bytes(python, "/start", body)).status());
+            ownRefusal(400, ask(app, bytes(app, "/start", body)), "not UTF-8");
+          }
+          for (String path :
+              List.of(
+                  "/nothing",
+                  "/",
+                  "/options",
+                  "/game",
+                  "/start/",
+                  "/start?x=1",
+                  "/start?",
+                  "/stop?x",
+                  "/STOP",
+                  "/st%61rt")) {
+            assertEquals(404, ask(python, WebTest.post(path, SET)).status(), path);
+            ownRefusal(404, WebTest.post(path, SET));
+          }
+          for (String body : List.of("null", "1", "[]", "[1]", "\"red\"", "true", "{}", "")) {
+            same(WebTest.post("/start", body));
+            same(WebTest.post("/stop", body));
+          }
+          for (String encoding : List.of("UTF-16", "UTF-16LE", "UTF-32BE")) {
+            byte[] body =
+                SET.replace("red", "x").getBytes(java.nio.charset.Charset.forName(encoding));
+            assertEquals(
+                ask(python, bytes(python, "/start", body)).text().replace(" ", ""),
+                ask(app, bytes(app, "/start", body)).text().replace(" ", ""),
+                encoding);
+          }
+          same(WebTest.post("/start", "\ufeff{}"));
+          same(WebTest.post("/start", "[".repeat(500) + "]".repeat(500)));
+          // The values, in the order of the second table.
+          for (String deck : List.of("deck_a", "deck_b")) {
+            for (String value :
+                new String[] {null, "null", "1", "\"\"", "\"Red\"", "\"../decks/red\""}) {
+              same(WebTest.post("/start", set(deck, value)));
+            }
+          }
+          for (String field : List.of("games", "votes")) {
+            for (String value :
+                new String[] {null, "null", "0", "-1", "101", "4294967297", "\"1\"", "[1]", "{}"}) {
+              same(WebTest.post("/start", set(field, value)));
+            }
+          }
+          for (String value : List.of("1.0", "true", "2.5")) {
+            same(WebTest.post("/start", set("games", value)));
+          }
+          for (String value : List.of("2", "4", "6", "7")) {
+            same(WebTest.post("/start", set("votes", value)));
+          }
+          same(
+              WebTest.post(
+                  "/start", "{\"deck_a\": \"x\", \"ada\": \"me\", \"games\": 0, \"votes\": 2}"));
+          same(
+              WebTest.post(
+                  "/start",
+                  "{\"deck_a\": \"red\", \"deck_b\": \"red\", \"ada\": \"ai\", \"ben\": \"ai\","
+                      + " \"games\": 0, \"votes\": 2}"));
+          // Both ends of each limit, a body of 4096 bytes, and nothing to stop.
+          String full = SET + " ".repeat(4096 - SET.length());
+          for (String start :
+              List.of(
+                  SET,
+                  full,
+                  set("games", "100"),
+                  set("votes", "1"),
+                  set("votes", "3"),
+                  set("help", null),
+                  set("help", "\"x\""))) {
+            starts(WebTest.post("/start", start));
+          }
+          bothRefuse(
+              413, headersOnly("/start", WebTest.PAGE, "4097"), WebTest.post("/start", full + " "));
+          same(WebTest.post("/stop", "{}"));
+          // No set is running, and it comes last.
+          same(WebTest.post("/start", SET));
+          same(WebTest.post("/start", SET));
+          assertTrue(body(app, WebTest.post("/start", SET)).contains("Stop it first."));
+          same(WebTest.post("/start", set("games", "0")));
+          stopBoth();
+
+          // Where it differs: a pilot other than ai.
+          for (String pilot : List.of("ada", "ben")) {
+            for (String value : new String[] {null, "\"me\"", "\"local:tiny\"", "1"}) {
+              String request = WebTest.post("/start", set(pilot, value));
+              assertEquals(THEIRS, body(python, request).replace("\": \"", "\":\""), request);
+              assertEquals(OURS, body(app, request), request);
+            }
+          }
+          // A list or an object for a deck or a pilot: Python drops the connection.
+          for (String field : List.of("deck_a", "deck_b", "ada", "ben")) {
+            for (String value : List.of("[\"red\"]", "{}")) {
+              String request = WebTest.post("/start", set(field, value));
+              assertEquals(0, ask(python, request).status(), request);
+              assertEquals(
+                  field.startsWith("deck") ? "{\"error\":\"Pick a deck for both players.\"}" : OURS,
+                  body(app, request),
+                  request);
+            }
+          }
+          // votes as 1.0 or true: Python takes it as 1.
+          for (String value : List.of("1.0", "true")) {
+            String request = WebTest.post("/start", set("votes", value));
+            assertEquals("{\"error\": \"\"}", body(python, request), request);
+            assertEquals("{\"error\":\"Choose 1, 3 or 5 votes.\"}", body(app, request), request);
+            stopBoth();
+          }
+          // NaN, and deeper than 500.
+          for (String body : List.of("{\"x\": NaN}", "[".repeat(501) + "]".repeat(501))) {
+            assertEquals(200, ask(python, WebTest.post("/start", body)).status(), body);
+            ownRefusal(400, WebTest.post("/start", body));
+          }
+        });
+  }
+
+  @Test
+  void sameSet() throws Exception {
+    Path python = TableTest.standIn(temp.resolve("python"));
+    Path java = TableTest.standIn(temp.resolve("java"));
+    for (Path folder : List.of(python, java)) {
+      TableTest.tell(folder, "wait-1", "2");
+      TableTest.tell(folder, "result-2", "GAME OVER. Winner: draw on turn 30 | Ada life 1\n");
+    }
+    Process process = viewerPy(python, "play");
+    try (BufferedReader out = reader(process);
+        var server = WebTest.start(java)) {
+      int theirs = Integer.parseInt(out.readLine());
+      int ours = server.port();
+      String start = WebTest.post("/start", set("games", "2"));
+      for (int port : new int[] {theirs, ours}) {
+        assertTrue(body(port, start).replace(" ", "").equals("{\"error\":\"\"}"));
+      }
+      TableTest.untilFile(python, "waiting-1");
+      TableTest.untilFile(java, "waiting-1");
+      String during = options(ours);
+      assertEquals(options(theirs), during);
+      assertTrue(during.contains("\"running\":true,\"note\":\"Game 1 of 2\""), during);
+      TableTest.tell(python, "go-1", "");
+      TableTest.tell(java, "go-1", "");
+      untilIdle(theirs);
+      untilIdle(ours);
+      String after = options(ours);
+      assertEquals(options(theirs), after);
+      assertTrue(after.contains("Game 2 was not finished: Ada life 1"), after);
+      sameLive(theirs, ours);
+      String last = live(ours, "");
+      assertTrue(
+          last.contains(
+              "\"record\":\"Ada 1, Ben 0\",\"over\":\"Finished: 2 of 2 games. Final score: Ada 1,"
+                  + " Ben 0, draws 1.\""),
+          last);
+    } finally {
+      process.destroyForcibly();
+    }
+  }
+
+  private String options(int port) throws IOException {
+    return text(PLAIN.readTree(body(port, get("/options"))));
+  }
+
+  @Test
+  void sameFinalScore() throws IOException {
+    Process python =
+        new ProcessBuilder(
+                "python3",
+                "-c",
+                """
+                import itertools, json, sys
+                sys.path.insert(0, sys.argv[1])
+                import viewer
+                r = []
+                for a, b, d, v, more in itertools.product(*[range(3)] * 4, range(2)):
+                    games = a + b + d + v + more
+                    wins = {'': dict(Ada=a, Ben=b, draw=d, void=v)}
+                    r.append([a, b, d, v, games, viewer.final(wins, games)])
+                print(json.dumps(r))
+                """,
+                WebTest.REPOSITORY.toString())
+            .redirectError(ProcessBuilder.Redirect.INHERIT)
+            .start();
+    JsonNode all = PLAIN.readTree(python.getInputStream().readAllBytes());
+    assertEquals(162, all.size());
+    List<String> names = List.of("Ada", "Ben", "draw", "void");
+    for (JsonNode each : all) {
+      Map<String, Integer> wins = new java.util.HashMap<>();
+      for (int i = 0; i < 4; i++) {
+        if (each.get(i).asInt() > 0) {
+          wins.put(names.get(i), each.get(i).asInt());
+        }
+      }
+      assertEquals(
+          each.get(5).asString(), Launcher.over(wins, each.get(4).asInt()), each.toString());
     }
   }
 

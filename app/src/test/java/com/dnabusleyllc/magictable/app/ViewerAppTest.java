@@ -32,6 +32,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 
 class ViewerAppTest {
@@ -193,11 +195,15 @@ class ViewerAppTest {
       }
     }
     // Read from the source: the owner may hold any port of the range, so running main cannot tell.
-    assertTrue(
-        Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"))
-            .contains("app = start(folder, table, 8777, 8796, args);"),
-        "main has to use 8777 to 8796");
-    // main: its range, the newest game, two lines and nothing else. No setting moves the port.
+    String main =
+        Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"));
+    for (String of : List.of("table", "launcher")) {
+      assertTrue(
+          main.contains("app = start(folder, " + of + ", 8777, 8796, args);"),
+          "main has to use 8777 to 8796");
+    }
+    // main: its range, no game after the address, two lines and nothing else. No setting moves the
+    // port.
     WebTest.replay(folder, "g2", "{\"frames\": [], \"feed\": []}");
     Process process =
         listening(
@@ -206,15 +212,9 @@ class ViewerAppTest {
     try (BufferedReader out =
         new BufferedReader(
             new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-      String line = out.readLine();
-      assertNotNull(line, "nothing was printed");
-      var address =
-          java.util.regex.Pattern.compile("Watch it here: http://127\\.0\\.0\\.1:(\\d+)/#g2")
-              .matcher(line);
-      assertTrue(address.matches(), line);
-      int port = Integer.parseInt(address.group(1));
-      assertTrue(port >= 8777 && port <= 8796, line);
-      assertEquals("Press Ctrl+C to stop.", out.readLine());
+      StringBuilder said = new StringBuilder();
+      int port = port(out, said);
+      assertTrue(port >= 8777 && port <= 8796, said.toString());
       assertEquals(200, WebTest.ask(port, get("/games")).status());
       process.getOutputStream().close();
       assertTrue(process.waitFor(20, TimeUnit.SECONDS));
@@ -234,11 +234,34 @@ class ViewerAppTest {
       listens = leftListening(attempt);
     }
     assertTrue(!listens);
-    Path folder = temp.resolve("folder0");
-    assertStops(child(folder, Map.of()), "No recorded games yet. Play one with play.py first.");
   }
 
-  /** Each start that has nothing to show, on one port. Says whether anything answers there. */
+  @Test
+  void opensTheMenu() throws Exception {
+    Path none = Files.createDirectories(temp.resolve("none"));
+    assertEquals("There is no usable viewer.html in " + none + ".", message(none, freePorts(1)));
+    // No finished game, and card data that does not match.
+    Path empty = TableTest.standIn(temp.resolve("empty"));
+    Path stale = TableTest.standIn(temp.resolve("stale"));
+    Files.writeString(stale.resolve("runtime/.stamp"), "old\n");
+    for (Path folder : List.of(empty, stale)) {
+      Process app = listening(folder, Map.of(), "--folder=" + folder);
+      try (BufferedReader out = lines(app)) {
+        int port = port(out, new StringBuilder()); // The address has no #.
+        String options = WebTest.ask(port, get("/options")).text();
+        assertTrue(options.startsWith("{\"launch\":true,\"running\":false,"), options);
+        app.getOutputStream().close();
+        assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+        assertEquals(null, out.readLine());
+        assertEquals("", new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+      } finally {
+        app.destroyForcibly();
+      }
+      assertTrue(!Files.exists(folder.resolve("games")));
+    }
+  }
+
+  /** Each start without a page, on one port. Says whether anything answers there. */
   private boolean leftListening(int attempt) throws Exception {
     Path folder = Files.createDirectories(temp.resolve("folder" + attempt));
     int port = freePorts(1);
@@ -247,10 +270,8 @@ class ViewerAppTest {
     Files.writeString(folder.resolve("viewer.html"), "<p>no script</p>");
     assertEquals(noPage, message(folder, port));
     Files.writeString(folder.resolve("viewer.html"), "<script></script>");
-    String noGames = "No recorded games yet. Play one with play.py first.";
-    assertEquals(noGames, message(folder, port));
-    Files.createDirectories(folder.resolve("games/unfinished"));
-    assertEquals(noGames, message(folder, port));
+    Files.delete(folder.resolve("viewer.html"));
+    assertEquals(noPage, message(folder, port));
     return answers(InetAddress.getByName("127.0.0.1"), port);
   }
 
@@ -465,6 +486,102 @@ class ViewerAppTest {
       assertEquals("void", TableTest.summary(game).get("winner").asString());
       assertEquals("stopped", TableTest.summary(game).get("detail").asString());
       assertEquals(2, TableTest.replayOf(game).get("frames").size());
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  /** The app with a set of so many games, started from its menu, up to the wait in the first. */
+  private static Process menuGame(Path folder, int games, BufferedReader[] out) throws Exception {
+    for (int again = 3; ; again--) {
+      List<Path> before = TableTest.games(folder);
+      Process app = listening(folder, Map.of(), "--folder=" + folder);
+      boolean keep = false;
+      try {
+        out[0] = lines(app);
+        int port = port(out[0], new StringBuilder());
+        String set = LauncherTest.asked(games).toString();
+        assertEquals("{\"error\":\"\"}", WebTest.ask(port, WebTest.post("/start", set)).text());
+        TableTest.until(
+            "the table",
+            () ->
+                Files.exists(folder.resolve("decks/waiting"))
+                    || said(folder, before, "err.txt").contains("Exception"));
+        if (again == 0 || !TableTest.portTaken(said(folder, before, "err.txt"))) {
+          keep = true;
+          return app;
+        }
+        TableTest.deleteNewGames(folder, before);
+      } finally {
+        if (!keep) {
+          app.destroyForcibly().waitFor();
+        }
+      }
+    }
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void stoppedAppEndsTheSet() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    TableTest.tell(folder, "wait", "2");
+    // The last picture hangs too, so the files take 2 seconds: an app that did not wait for them
+    // would be gone before.
+    TableTest.tell(
+        folder,
+        "pictures",
+        "{\"turn\":1,\"phase\":\"MAIN1\",\"active\":\"Ada\",\"players\":[],\"stack\":[],"
+            + "\"nlog\":0,\"log\":[],\"cards\":{}}\nHANG\n");
+    BufferedReader[] out = new BufferedReader[1];
+    Process app = menuGame(folder, 3, out);
+    try (BufferedReader lines = out[0]) {
+      long game = TableTest.pid(folder);
+      assertTrue(TableTest.alive(game));
+      // SIGTERM. Process.destroy() would close the pipes too.
+      app.toHandle().destroy();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+      assertTrue(!TableTest.alive(game), "the game outlived the app");
+      // A game that ends after a stop has no line.
+      assertEquals(null, lines.readLine());
+      assertEquals("", new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+      Path made = TableTest.game(folder);
+      assertEquals("void", TableTest.summary(made).get("winner").asString());
+      assertEquals("stopped", TableTest.summary(made).get("detail").asString());
+      assertEquals(1, TableTest.replayOf(made).get("frames").size());
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  /**
+   * The next line, or a failure: a line that never comes must not hold up the tests. It asks before
+   * it reads, because a reader that is blocked cannot be closed.
+   */
+  private static String next(BufferedReader lines) throws Exception {
+    long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+    while (!lines.ready()) {
+      assertTrue(System.nanoTime() < end, "no line was printed for a game");
+      Thread.sleep(20);
+    }
+    return lines.readLine();
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void printsALineForEachGame() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    TableTest.tell(folder, "wait-2", "2");
+    BufferedReader[] out = new BufferedReader[1];
+    // It waits in the second game. Nobody stops it before the first is over.
+    TableTest.tell(folder, "result-1", "GAME OVER. Winner: Ben on turn 13 | Ada life -1 |\n");
+    Process app = menuGame(folder, 2, out);
+    try (BufferedReader lines = out[0]) {
+      assertEquals("Game 1: Ben, turn 13 (Ada life -1)", next(lines));
+      TableTest.tell(folder, "go", "");
+      assertEquals("Game 2: Ada, turn 9 (Ada life 20 | Ben life -2)", next(lines));
+      app.getOutputStream().close();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+      assertEquals(null, lines.readLine());
     } finally {
       app.destroyForcibly();
     }

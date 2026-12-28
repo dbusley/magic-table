@@ -70,12 +70,14 @@ class WebTest {
 
   /** A socket, because Java's HTTP client sends no malformed path and no missing Host. */
   static Answer ask(int port, String request) throws IOException {
+    return ask(port, request.replace("%PORT%", "" + port).getBytes(StandardCharsets.UTF_8));
+  }
+
+  static Answer ask(int port, byte[] request) throws IOException {
     byte[] all;
     try (Socket socket = new Socket("127.0.0.1", port)) {
       socket.setSoTimeout(5000);
-      socket
-          .getOutputStream()
-          .write(request.replace("%PORT%", "" + port).getBytes(StandardCharsets.UTF_8));
+      socket.getOutputStream().write(request);
       all = socket.getInputStream().readAllBytes();
     }
     String text = new String(all, StandardCharsets.ISO_8859_1);
@@ -110,6 +112,173 @@ class WebTest {
 
   static String get(String target, String... headers) {
     return request("GET " + target, headers);
+  }
+
+  /** A POST with these headers, and a body of the length that they say. */
+  static String post(String path, String body, List<String> headers) {
+    List<String> all = new ArrayList<>(headers);
+    all.add("Content-Length: " + body.getBytes(StandardCharsets.UTF_8).length);
+    return request("POST " + path, all.toArray(String[]::new)) + body;
+  }
+
+  /** What the page sends. */
+  static final List<String> PAGE =
+      List.of(
+          "Host: 127.0.0.1:%PORT%",
+          "X-Magic-Table: 1",
+          "Origin: http://127.0.0.1:%PORT%",
+          "Sec-Fetch-Site: same-origin",
+          "Content-Type: application/json");
+
+  static String post(String path, String body) {
+    return post(path, body, PAGE);
+  }
+
+  /** The page's headers, with one of them changed. Without a value the header is left out. */
+  private static List<String> but(String name, String value) {
+    List<String> headers = new ArrayList<>(PAGE);
+    headers.removeIf(h -> h.startsWith(name + ":"));
+    if (value != null) {
+      headers.add(name + ": " + value);
+    }
+    return headers;
+  }
+
+  /** What another website, or another page on this computer, can get a browser to send. */
+  private static List<List<String>> otherSites() {
+    List<List<String>> all = new ArrayList<>();
+    all.add(but("X-Magic-Table", null));
+    for (String value : List.of("0", "11", "true", "1, 1", "")) {
+      all.add(but("X-Magic-Table", value));
+    }
+    for (String origin :
+        List.of(
+            "http://evil.example",
+            "null",
+            "",
+            "https://127.0.0.1:%PORT%",
+            "http://127.0.0.1:1",
+            "http://127.0.0.1",
+            "http://localhost:%PORT%",
+            "http://127.0.0.1:%PORT%/",
+            "http://127.0.0.1:%PORT%.evil.example")) {
+      all.add(but("Origin", origin));
+    }
+    for (String site : List.of("cross-site", "same-site", "none", "")) {
+      all.add(but("Sec-Fetch-Site", site));
+    }
+    List<String> rebound = new ArrayList<>(but("Origin", "http://evil.example:%PORT%"));
+    rebound.set(0, "Host: evil.example:%PORT%");
+    all.add(rebound);
+    return all;
+  }
+
+  private static final String SET =
+      "{\"deck_a\": \"red\", \"deck_b\": \"auras\", \"ada\": \"ai\", \"ben\": \"ai\", \"games\": 3,"
+          + " \"votes\": 5, \"help\": true}";
+
+  private static void assertNoPermission(Answer answer, int status, String about) {
+    assertEquals(status, answer.status(), about);
+    for (String name : SIX) {
+      assertEquals(1, answer.headers().getOrDefault(name, List.of()).size(), about + " " + name);
+    }
+    for (String name : answer.headers().keySet()) {
+      assertFalse(name.toLowerCase().startsWith("access-control-"), about + " " + name);
+    }
+  }
+
+  private static void assertAllRefused(Running server) throws IOException {
+    for (List<String> headers : otherSites()) {
+      for (String path : List.of("/start", "/stop")) {
+        Answer answer = server.ask(post(path, SET, headers));
+        assertNoPermission(answer, 403, path + " " + headers);
+        assertEquals("Forbidden.", answer.text());
+      }
+    }
+  }
+
+  private static String options(Running server) throws IOException {
+    return server.ask(get("/options")).text();
+  }
+
+  /** A server with the menu, on the stand-in, that waits in its first game. */
+  private static void untilWaiting(Running server, Path folder) throws Exception {
+    Answer started = server.ask(post("/start", SET));
+    assertNoPermission(started, 200, "start");
+    assertEquals("{\"error\":\"\"}", started.text());
+    TableTest.untilFile(folder, "waiting");
+  }
+
+  @Test
+  void otherSitesCannotStartOrStop() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    TableTest.tell(folder, "wait", "2");
+    try (Running server = start(folder)) {
+      assertAllRefused(server);
+      assertTrue(options(server).contains("\"running\":false,\"note\":\"\""), options(server));
+      assertFalse(Files.exists(folder.resolve("games")));
+      untilWaiting(server, folder);
+      assertAllRefused(server);
+      assertTrue(
+          options(server).contains("\"running\":true,\"note\":\"Game 1 of 3\""), options(server));
+      assertTrue(TableTest.alive(TableTest.pid(folder)));
+      assertEquals(1, TableTest.games(folder).size());
+      // Without the headers that a browser adds by itself, and by the other name of this computer.
+      List<String> bare = List.of("Host: localhost:%PORT%", "X-Magic-Table: 1");
+      List<String> local = new ArrayList<>(bare);
+      local.add("Origin: http://localhost:%PORT%");
+      for (List<String> headers : List.of(bare, local)) {
+        Answer answer = server.ask(post("/stop", "{}", headers));
+        assertNoPermission(answer, 200, headers.toString());
+        assertEquals("{\"error\":\"\"}", answer.text());
+      }
+      TableTest.until(
+          "the end of the set",
+          () -> {
+            try {
+              return options(server).contains("\"running\":false");
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      assertFalse(TableTest.alive(TableTest.pid(folder)));
+    }
+  }
+
+  @Test
+  void noPermissionForOtherSites() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    try (Running server = start(folder)) {
+      for (String path : List.of("/start", "/stop", "/options")) {
+        Answer answer =
+            server.ask(
+                request(
+                    "OPTIONS " + path,
+                    "Host: 127.0.0.1:%PORT%",
+                    "Origin: http://evil.example",
+                    "Access-Control-Request-Method: POST",
+                    "Access-Control-Request-Headers: x-magic-table"));
+        assertNoPermission(answer, 501, path);
+      }
+      assertAllRefused(server);
+      assertNoPermission(server.ask(post("/stop", "{}")), 200, "stop");
+      assertNoPermission(server.ask(get("/options", "Origin: http://evil.example")), 200, "get");
+    }
+  }
+
+  @Test
+  void refusedWithoutReadingTheBody() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    try (Running server = start(folder)) {
+      // No body comes. A server that asked for it would not answer before the test gives up.
+      String waits = "Expect: 100-continue";
+      Answer forbidden = server.ask(request("POST /start", "Content-Length: 100", waits));
+      assertEquals(403, forbidden.status());
+      Answer large =
+          server.ask(request("POST /start", "X-Magic-Table: 1", "Content-Length: 4097", waits));
+      assertEquals(413, large.status());
+      assertEquals("Too large.", large.text());
+    }
   }
 
   /** The page, the pictures and one game. */
@@ -154,7 +323,8 @@ class WebTest {
     }
   }
 
-  static Running start(Path folder, String... args) throws IOException {
+  // One at a time: Spring cannot start two servers at once in one Java.
+  static synchronized Running start(Path folder, String... args) throws IOException {
     int first = freePorts(3);
     ConfigurableApplicationContext app = ViewerApp.start(folder, first, first + 2, args);
     return new Running(app, ((WebServerApplicationContext) app).getWebServer().getPort());
