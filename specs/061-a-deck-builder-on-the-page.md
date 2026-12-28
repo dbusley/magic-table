@@ -2,7 +2,7 @@
 id: "061-a-deck-builder-on-the-page"
 title: "The deck builder on the page"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "045-play-in-the-browser"
   - "055-small-fixes-and-a-double-click"
