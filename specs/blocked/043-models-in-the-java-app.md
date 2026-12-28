@@ -1,5 +1,7 @@
 # Spec 043 is blocked: the code is larger than the spec allows
 
+**Settled on 2026-12-28.** The owner raised the limit to 600 lines, kept one spec, and took the text below for a load without an answer. Version 3 of the spec has both. The rest of this note is as it was written.
+
 ## The sentence
 
 Section 4: "Expect about 240 lines of code in five files: about 125 in `Pilots`, 75 in `Table`,
