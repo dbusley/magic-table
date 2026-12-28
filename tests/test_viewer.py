@@ -1613,6 +1613,8 @@ async clickLands(){
 async clickGraveyard(){
     const S=server({decision:5,view:shown('flashback')});const P=await page(S);
     const card=P.card('Think Twice','.me');
+    // the hint of the button is part of the name
+    eq(P.label(card),'Cast Think Twice with Flashback, {2}{U}. From your graveyard');
     assert(card.textContent.includes('graveyard'),card.textContent);
     await P.click(card);eq([S.posts,P.list()],[[],['Cast Think Twice with Flashback, {2}{U}']]);
     await P.option(P.list()[0]);eq(P.posts()[0].answer,'#0');
@@ -1697,9 +1699,53 @@ async clickBlock(){
     await P.click(walls()[0]);await P.click(foe('Goblin'));eq(lines(),[goblin,ogre+', 1 of 2 picked'],'moved over');
     await P.click(walls()[0]);await P.click(foe('Goblin'));eq(lines(),[ogre+', 1 of 2 picked'],'the same again');
     await P.press('Done');eq(P.posts()[0].answer,'#2');
-    // one block only: the second click sends it
-    const one=JSON.parse(JSON.stringify(view));one.question.choices=[hit('#0',1,8)];one.question.max=1;
-    await comes(P,one,6);await P.click(walls()[0]);eq(S.posts.length,1);await P.click(foe('Goblin'));eq(P.posts()[1].answer,'#0')},
+},
+async oneBlock(){
+    const hit=(id,other)=>({id,kind:'block',label:id,other,card:bear(1,'Wall',{power:0})});
+    const view=ask('block',[hit('#0',8)],{});view.you.battlefield=[bear(1,'Wall',{power:0})];
+    view.them.battlefield=[{id:8,name:'Goblin',creature:true,power:1,toughness:1},{id:9,name:'Ogre',creature:true,power:3,toughness:3}];
+    Object.assign(view.question,{min:0,max:1});
+    const S=server({decision:5,view});const P=await page(S);
+    const wall=()=>P.card('Wall','.me'),foe=n=>P.card(n,'.them'),goblin='Wall 0/2 blocks Goblin 1/1';
+    const line=name=>P.button(name||goblin).getAttribute('aria-pressed');
+    eq([P.names('#ch'),line()],[[goblin,'No block'],null],'the panel is as it was');
+    const block=async n=>{await P.click(wall());await P.click(foe(n||'Goblin'))};
+    await block();eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],'true',['Wall'],[goblin,'Done','No block']]);
+    await block();eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],null,[],[goblin,'No block']],'the same again');
+    await block();await P.press('Done');eq(P.posts().map(x=>x.answer),['#0']);
+    // the button in the panel still sends with one press
+    await comes(P,view,6);await P.press(goblin);eq(P.posts()[1].answer,'#0');
+    // one blocker of two attackers: the second takes the place of the first
+    const two=JSON.parse(JSON.stringify(view));two.question.choices=[hit('#0',8),hit('#1',9)];
+    await comes(P,two,7);await block();await block('Ogre');
+    eq([line(),line('Wall 0/2 blocks Ogre 3/3')],[null,'true']);
+    await P.press('Done');eq(P.posts()[2].answer,'#1')},
+async oneAttacker(){
+    const view=ask('attack',[creature('#0',1,'Ox')],{phase:'COMBAT_DECLARE_ATTACKERS'});view.you.battlefield=[bear(1,'Ox')];
+    Object.assign(view.question,{min:0,max:1});
+    const S=server({decision:5,view});const P=await page(S);
+    const ox=()=>P.card('Ox','.me'),words='Ox 2/2 attacks Ben',line=()=>P.button(words).getAttribute('aria-pressed');
+    eq([P.names('#ch'),line(),ox().getAttribute('aria-pressed')],[[words,'No attack'],null,'false']);
+    await P.click(ox());eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],'true',['Ox'],[words,'Done','No attack']]);
+    await P.click(ox());eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],null,[],[words,'No attack']],'a second click takes it back');
+    await P.click(ox());await P.press('Done');eq(P.posts().map(x=>x.answer),['#0']);
+    await comes(P,view,6);await P.press(words);eq(P.posts()[1].answer,'#0','one press, as before');
+    // the same through the list, where a planeswalker can be attacked too
+    const two=ask('attack',[creature('#0',1,'Ox'),creature('#1',1,'Ox',9)],{phase:'COMBAT_DECLARE_ATTACKERS'});
+    two.you.battlefield=[bear(1,'Ox')];two.them.battlefield=[{id:9,name:'Jace',planeswalker:true,loyalty:4,zone:'Battlefield'}];
+    Object.assign(two.question,{min:0,max:1});await comes(P,two,7);
+    const at='Ox 2/2 attacks Jace (loyalty 4)',marked=()=>P.$('#opts').querySelectorAll('button').map(b=>b.getAttribute('aria-pressed'));
+    await P.click(ox());await P.option(at);eq([S.posts.length,P.pressed()],[2,['Ox']]);
+    await P.click(ox());eq(marked(),['false','true']);await P.option(at);eq([S.posts.length,P.pressed()],[2,[]]);
+    await P.click(ox());await P.option(words);await P.click(ox());await P.option(at);await P.press('Done');
+    eq(P.posts()[2].answer,'#1')},
+async twoTriggers(){
+    const trigger=(id,text)=>({id,kind:'trigger',label:id,text,card:bear(1,'Ox')});
+    const view=ask('order',[trigger('#0','Draw.'),trigger('#1','Ping.')],{});view.you.battlefield=[bear(1,'Ox')];
+    Object.assign(view.question,{min:2,max:2});
+    const S=server({decision:5,view});const P=await page(S);const ox=()=>P.card('Ox','.me');
+    await P.click(ox());await P.option('Ox: Draw.');await P.click(ox());await P.option('Ox: Ping.');
+    await P.press('Done');eq(P.posts()[0].answer,'#0;#1')},
 async clickOrder(){
     const view=shown('order');
     const S=server({decision:5,view});const P=await page(S);
@@ -1865,6 +1911,32 @@ async late(){
     P.$('#play').click=()=>{};
     // a space that is held down does not end steps that begin under it
     await P.key(' ',true);eq(P.q(),'Ben played Swamp')},
+async farBack(){
+    // several pictures: the board of a step is not the last one
+    const S=server({decision:5,view:shown('land')});const P=await page(S);await P.press('Pass');
+    const step=n=>picture({at:n,nlog:n,log:[`Land: Ben played Swamp ${n}`]});
+    S.frames.push(step(1),step(2),step(3));Object.assign(S,{decision:6,view:shown('words'),pictures:4});
+    await P.until('Ben played Swamp 1');eq(P.$('#pos').value,1);
+    await P.press(P.$('#prev'));eq(P.$('#pos').value,0);await P.press(P.$('#live'));
+    eq([P.q(),P.$('#pos').value],['Ben played Swamp 1',1],'Live goes to the step, not past it');
+    await P.press('Skip');eq([P.q(),P.$('#pos').value],['Your first main phase.',3],'Skip goes to the end')},
+async endTurnAsked(){
+    const S=server({decision:5,view:shown('land')});const P=await page(S);
+    await P.press('End turn');eq(P.$('#sure').open,true);
+    S.frames.push(picture({at:1,nlog:1,log:['Land: Ben played Swamp (1)']}));await P.until('Ben played Swamp');
+    eq(P.$('#sure').open,false,'the question goes when the steps begin');
+    await P.pass(500);await P.press(P.$('#yes'));eq(S.posts,[])},
+async spaces(){
+    const S=server({decision:5,view:shown('land')});const P=await page(S);await P.press('Pass');
+    let plays=0;P.$('#play').click=()=>plays++;
+    S.frames.push(picture({at:1,nlog:1,log:['Land: Ben played Swamp (1)']}));
+    Object.assign(S,{decision:6,view:shown('words'),pictures:2});await P.until('Ben played Swamp');
+    // in an open dialog the space bar is the dialog's
+    await P.key(' ',false,P.$('#go'));eq([P.q(),plays],['Ben played Swamp',0]);await P.up(' ');
+    // one that comes just after the last step was still meant for it
+    await P.until('Your first main phase.');await P.pass(100);
+    eq(await P.key(' '),true,'taken');await P.up(' ');eq(plays,0);
+    await P.pass(500);await P.key(' ');eq(plays,1,'and then it is Play and Pause again')},
 async lastMoves(){
     const S=server({decision:5,view:V('land')});const P=await page(S);await P.press('Pass');
     S.frames.push(picture({at:1,nlog:1,log:['Land: Ben played Swamp (3)']}));await P.until('Ben played Swamp');
@@ -2428,7 +2500,7 @@ class Seat(unittest.TestCase):
             pure(('clicks', exile), ('clicks', hidden)), [{'1': {'ids': ['#0'], 'list': True}}, {}]
         )
         self.played('clickHand', 'clickBattlefield', 'clickLands', 'clickGraveyard', 'clickPlayers')
-        self.played('clickTargets', 'clickAttack', 'clickBlock', 'clickOrder', 'clickKeys', 'clickOff', 'closed', 'slowAnswer', 'noEdges')
+        self.played('clickTargets', 'clickAttack', 'clickBlock', 'clickOrder', 'oneBlock', 'oneAttacker', 'twoTriggers', 'clickKeys', 'clickOff', 'closed', 'slowAnswer', 'noEdges')
 
     def test_steps(self):
         hex_ = 'Add To Stack: %s cast Requiting Hex targeting [Hired Claw (7)]'
@@ -2520,7 +2592,7 @@ class Seat(unittest.TestCase):
         )
 
     def test_question_waits_for_the_steps(self):
-        self.played('waits', 'speeds', 'skips', 'pauses', 'reloads', 'lastMoves', 'newGame', 'asBenSteps', 'moreComes', 'late')
+        self.played('waits', 'speeds', 'skips', 'pauses', 'reloads', 'lastMoves', 'newGame', 'asBenSteps', 'moreComes', 'farBack', 'endTurnAsked', 'spaces', 'late')
 
     def test_since_your_last_choice(self):
         lands = ['Land: Ben played Swamp (%d)' % i for i in range(45)]
