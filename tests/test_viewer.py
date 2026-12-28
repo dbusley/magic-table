@@ -13,7 +13,7 @@ import viewer
 
 TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
-const [name, args] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const [name, args] = JSON.parse(SENT());
 const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice,
     ownTurns, ending, logLine, commanders, heading};
 process.stdout.write(JSON.stringify(f[name](...args)));
@@ -195,7 +195,7 @@ const nodes = {}, $ = q => nodes[q] || (nodes[q] = node()), el = node, document 
 let G, at = 0, playing = false, live = false, pin, foc, ids, lastLife = {};
 const side = () => {}, happened = side, phases = side, fit = side, sync = side, hide = side, nice = side;
 const status = side, mark = side, stepping = () => false, openQuestion = () => null;
-const [games] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const [games] = JSON.parse(SENT());
 process.stdout.write(JSON.stringify(games.map(game => {
   G = game; draw(); return ['.me', '.them'].map(q => $(q).style.background);
 })));
@@ -234,15 +234,21 @@ def page_part(start, end):
     return re.search(r'(?s)\n(%s.*?)\n%s' % (re.escape(start), re.escape(end)), HTML)[1] + '\n'
 
 
-def page_run(code, data):
-    r = subprocess.run(
-        [NODE, '-e', code],
-        input=json.dumps(data),
+# Linux takes at most 131,072 bytes for one argument, so a script goes to Node on standard input.
+# What the script reads goes after it, as a function: that is hoisted, and the line numbers stay
+def node(code, sent=''):
+    return subprocess.run(
+        [NODE, '-'],
+        input=f'{code}\nfunction SENT() {{ return {json.dumps(sent)} }}\n',
         capture_output=True,
         text=True,
         encoding='utf-8',
         timeout=30,
     )
+
+
+def page_run(code, data):
+    r = node(code, json.dumps(data))
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)
@@ -288,14 +294,7 @@ class Page(unittest.TestCase):
     @staticmethod
     def call(name, *args):
         block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
-        r = subprocess.run(
-            [NODE, '-e', block + RUN],
-            input=json.dumps([name, args]),
-            capture_output=True,
-            text=True,
-            encoding='utf-8',
-            timeout=30,
-        )
+        r = node(block + RUN, json.dumps([name, args]))
         if r.returncode:
             raise AssertionError(r.stderr)
         return json.loads(r.stdout)
@@ -717,14 +716,7 @@ class Page(unittest.TestCase):
         draw = re.search(r'(?s)\n(let held=\{\},drawn=.*?;)\n', HTML)[1]
         draw += re.search(r'(?s)\n(function draw\(\)\{.*?)\nfunction go\(', HTML)[1]
         live, over = game(''), game('Bolt')
-        r = subprocess.run(
-            [NODE, '-e', block + draw + DRAW],
-            input=json.dumps([[live, over, live]]),
-            capture_output=True,
-            text=True,
-            encoding='utf-8',
-            timeout=30,
-        )
+        r = node(block + draw + DRAW, json.dumps([[live, over, live]]))
         self.assertEqual(r.returncode, 0, r.stderr)
         green, red = 'var(--tint-g)', 'var(--tint-r)'
         grey = 'var(--tint-n)'
@@ -827,13 +819,7 @@ class Page(unittest.TestCase):
                 r'setInterval\(\(\)=>\{if\([^)]*\)poll\(\)\},500\)',
             )
         ]
-        r = subprocess.run(
-            [NODE, '-e', block + SERVER_HEAD + state + code[0] + ''.join(lines) + SERVER],
-            capture_output=True,
-            text=True,
-            encoding='utf-8',
-            timeout=30,
-        )
+        r = node(block + SERVER_HEAD + state + code[0] + ''.join(lines) + SERVER)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout, 'ok')
 
@@ -852,13 +838,7 @@ class Page(unittest.TestCase):
         block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
         code = re.search(r'(?s)\n// what the page knows about.*?(?=\nasync function list\()', HTML)
         state = re.search(r'\nlet fails=0,.*;\n', HTML)[0]
-        r = subprocess.run(
-            [NODE, '-e', block + SERVER_HEAD + state + code[0] + TITLES],
-            capture_output=True,
-            text=True,
-            encoding='utf-8',
-            timeout=30,
-        )
+        r = node(block + SERVER_HEAD + state + code[0] + TITLES)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout, 'ok')
 
@@ -936,7 +916,7 @@ class Page(unittest.TestCase):
 let G, at, playing = false, live = false, hands = true, pin, foc, ids, lastLife = {};
 const side = () => {}, phases = side, fit = side, sync = side, hide = side, status = side;
 const mark = side, stepping = () => false, openQuestion = () => null;
-const [game, walk] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const [game, walk] = JSON.parse(SENT());
 const seen = walk.map(step => {
     G = game; at = step; draw();
     return {top: $('#turn').textContent, mid: $('#mid').textContent,
@@ -993,7 +973,7 @@ process.stdout.write(JSON.stringify(seen));
 
 # one Node process for many calls of the page's pure functions
 SEAT_RUN = """
-const calls = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const calls = JSON.parse(SENT());
 const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE: () => FORGE,
     clicks, steps, since, wentBy};
 process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args))));
@@ -1029,7 +1009,7 @@ def offer(id, kind, name='', zone='Hand', mine=True, creature=False, **more):
 
 
 PAGE_HARNESS = r"""
-const assert=require('assert'),INPUT=JSON.parse(require('fs').readFileSync(0,'utf8'));
+const assert=require('assert'),INPUT=JSON.parse(SENT());
 let H={};
 class El{
     constructor(tag,attrs={}){this.tagName=tag.toUpperCase();this.children=[];this.parent=null;this.own='';
@@ -2853,7 +2833,7 @@ class OwnTurns(unittest.TestCase):
             + page_line("const $=q=>")
             + page_line('async function list(){')
             + """
-const want = 'live', games = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const want = 'live', games = JSON.parse(SENT());
 const fetch = async () => ({json: async () => games});
 list().then(() => process.stdout.write(JSON.stringify($('#pick').children.map(o => o.textContent))));
 """
