@@ -2,7 +2,7 @@
 id: "049-open-log-lines"
 title: "Every seat is told only the log lines its player may see"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "004-hand-leak"
   - "008-saved-prompts"
