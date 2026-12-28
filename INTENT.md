@@ -29,14 +29,14 @@ The work is on the first half: making small models play better, and measuring ev
 3. **Help must be honest.** Guardrails are listed, can be turned off, and are measured with and without. If the help is doing the playing, say so. Help is arithmetic, blocking obvious blunders, and short advice on how to play. Advice is general, never says which option to pick, leaves every option on the menu, and goes into games only after a test on saved decisions shows that it helps. A shortlist from Forge's AI may come later as a separate, labelled mode, never the default. `--plain` turns off the combat math and the guardrails, but not everything: the menu still drops duplicate actions, repeats that go nowhere and X values that cannot be paid for, forced choices are still answered, and Cavern of Souls is still tapped.
 4. **A void game beats a fake one.** When a model server dies or a seat gets stuck, throw the game out rather than play on badly.
 5. **Local and free by default.** No accounts, no telemetry, nothing leaves the computer unless you point it at another server or use Claude agents as pilots. Their side of the game goes to Anthropic.
-6. **Few parts.** Java 21, one Spring Boot app, one process per game, one web page, and Python for everything about models. No database server, accounts or cloud. Every other library needs an approved spec, and Python uses the standard library only. Playing without a model needs neither Python nor Gradle. A model in a seat needs Python.
+6. **Few parts.** Java 21, one Spring Boot app, one process per game, one web page, and Python for everything about models. No database server, accounts or cloud. Every other library needs an approved spec, and Python uses the standard library only, except `training/model.py`, which nothing that plays may need. Playing without a model needs neither Python nor Gradle. A model in a seat needs Python.
 
 ## Not trying to do
 
 - Connect to MTG Arena or any online client, or help anyone during a live match.
 - Be the strongest possible Magic AI, or replace Forge's.
 - Predict ladder win rates. A few dozen games between two pilots is a hint, not a forecast.
-- Train or fine-tune models, for now.
+- Train or fine-tune language models, for now. A small model that estimates the chance to win may be trained offline on saved games.
 - Run as a public service, or on a phone.
 
 ## Target hardware

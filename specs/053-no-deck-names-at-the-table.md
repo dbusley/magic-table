@@ -2,7 +2,7 @@
 id: "053-no-deck-names-at-the-table"
 title: "No deck names at the table"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "017-playing-field"
