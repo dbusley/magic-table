@@ -10,9 +10,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.lang.reflect.Field;
+import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -496,6 +500,9 @@ class PersonTest {
               + second.get("pictures").asInt()
               + ",\"zone\":\"Hand\",\"cards\":[\"Duress\"],\"of\":4}]";
       assertEquals(told, second.get("revealed").toString());
+      // What is handed out is a copy.
+      ((ArrayNode) second.get("revealed")).removeAll();
+      assertEquals(told, game.seat().get("revealed").toString());
       // A page that has the question gets no view of it.
       assertFalse(game.table().shown("live", 0, 0, "Ada", 2).get("seat").has("view"));
       assertTrue(game.table().shown("live", 0, 0, "Ada", 1).get("seat").has("view"));
@@ -594,6 +601,29 @@ class PersonTest {
     }
   }
 
+  @Test
+  void asksNoMoreWhenTheGameIsOver() throws Exception {
+    try (ServerSocket table = new ServerSocket(0, 1, ViewerApp.here())) {
+      Person person = new Person("Ada", table.getLocalPort(), "key");
+      Thread talking = new Thread(() -> person.run(() -> {}));
+      talking.start();
+      try (Socket asked = table.accept()) {
+        BufferedReader request =
+            new BufferedReader(
+                new InputStreamReader(asked.getInputStream(), StandardCharsets.UTF_8));
+        while (!"\u0004".equals(request.readLine())) {
+          // The whole request, or closing would break the connection.
+        }
+        asked.getOutputStream().write("{\"over\":\"x\"}\n".getBytes(StandardCharsets.UTF_8));
+      }
+      talking.join(10_000);
+      boolean ended = !talking.isAlive();
+      person.close();
+      assertTrue(ended);
+      assertEquals("", person.problem());
+    }
+  }
+
   private interface Row {
     void run() throws Exception;
   }
@@ -618,13 +648,31 @@ class PersonTest {
             assertEquals("1 #0\n2 pass\n", answers(folder));
           }
         };
-    // For 10 seconds.
+    // For 10 seconds: nine of them are taken as gone by, and it still waits for the tenth.
     Row gone =
         () -> {
           Path folder = asks(temp.resolve("gone"), "DROPPING");
-          long from = System.nanoTime();
-          voided(folder, LOST);
-          assertTrue(System.nanoTime() - from >= TimeUnit.SECONDS.toNanos(10));
+          try (Game game = play(folder)) {
+            untilFile(folder, "dropping");
+            Object sitter = ((Map<?, ?>) field(game.table(), "sitters")).get("Ada");
+            Person person = (Person) field(sitter, "person");
+            Field broken = Person.class.getDeclaredField("broken");
+            broken.setAccessible(true);
+            long from = 0;
+            while (from == 0) {
+              // Under the lock that the thread of the seat takes between two tries.
+              synchronized (person) {
+                from = broken.getLong(person);
+                if (from != 0) {
+                  broken.setLong(person, from - TimeUnit.SECONDS.toNanos(9));
+                }
+              }
+              Thread.sleep(5);
+            }
+            until("the loss", () -> !person.problem().isEmpty());
+            assertTrue(System.nanoTime() - from >= TimeUnit.SECONDS.toNanos(1));
+            assertEquals(LOST, game.end().get("detail").asString());
+          }
         };
     // The process ends without a result.
     Row exit = () -> voided(asks(temp.resolve("exit"), "EXIT"), "the table stopped");

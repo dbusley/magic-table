@@ -56,8 +56,12 @@ class LauncherTest {
 
   /** Again, if another process took a game's port. Tests run side by side, so that can happen. */
   private void with(Scenario scenario) throws Exception {
+    with("folder", scenario);
+  }
+
+  private void with(String name, Scenario scenario) throws Exception {
     for (int again = 3; ; again--) {
-      Path folder = TableTest.standIn(temp.resolve("folder" + again));
+      Path folder = TableTest.standIn(temp.resolve(name + again));
       Launcher launcher = new Launcher(folder);
       try {
         scenario.run(folder, launcher);
@@ -963,7 +967,6 @@ class LauncherTest {
         });
   }
 
-  /** Starts a game with a person and waits for the first question. Returns the game's id. */
   /** For PersonTest.noTimeLimit: the limit of the table that plays. */
   void onlyAPersonHasNoLimit(Path at) throws Exception {
     temp = at;
@@ -983,6 +986,7 @@ class LauncherTest {
         });
   }
 
+  /** Starts a game with a person and waits for the first question. Returns the game's id. */
   private static String startAsking(Path folder, Launcher launcher, String name, String... views)
       throws Exception {
     tell(folder, "views", String.join("\n", views) + "\n");
@@ -1022,7 +1026,8 @@ class LauncherTest {
   @Test
   @ResourceLock(Resources.SYSTEM_OUT)
   void concedeIsALoss() throws Exception {
-    with(
+    // Three games that have nothing to do with each other, side by side.
+    Scenario conceded =
         (folder, launcher) -> {
           assertEquals(PersonTest.NO_SEAT, launcher.concede("Ada", "x"));
           assertEquals(PersonTest.NO_SEAT, launcher.answer("Ada", "x", 1, "#0"));
@@ -1057,22 +1062,27 @@ class LauncherTest {
             assertConceded(folder, launcher, id, "Ada", "Ben");
             assertEquals(
                 List.of("Game 1: Ben (Ada conceded)", "Game 1: Ada (Ben conceded)"), lines);
-            Files.delete(folder.resolve("decks/think"));
-            // Stop came first: the game is thrown out.
-            id = startAsking(folder, launcher, "Ada", PersonTest.KEEP);
-            synchronized (launcher) {
-              launcher.stop();
-              assertEquals(PersonTest.NO_SEAT, launcher.concede("Ada", id));
-              assertEquals(PersonTest.NO_SEAT, launcher.answer("Ada", id, 1, "#0"));
-            }
-            untilOver(launcher);
-            assertEquals(
-                "stopped",
-                TableTest.summary(folder.resolve("games").resolve(id)).get("detail").asString());
           } finally {
             System.setOut(out);
           }
-          // The game had its result before Concede came. The table stands still meanwhile.
+        };
+    Scenario stopped =
+        (folder, launcher) -> {
+          // Stop came first: the game is thrown out.
+          String id = startAsking(folder, launcher, "Ada", PersonTest.KEEP);
+          synchronized (launcher) {
+            launcher.stop();
+            assertEquals(PersonTest.NO_SEAT, launcher.concede("Ada", id));
+            assertEquals(PersonTest.NO_SEAT, launcher.answer("Ada", id, 1, "#0"));
+          }
+          untilOver(launcher);
+          assertEquals(
+              "stopped",
+              TableTest.summary(folder.resolve("games").resolve(id)).get("detail").asString());
+        };
+    // The game had its result before Concede came. The table stands still meanwhile.
+    Scenario finished =
+        (folder, launcher) -> {
           tell(folder, "block", "1");
           String id = startAsking(folder, launcher, "Ada", PersonTest.KEEP);
           untilFile(folder, "blocked");
@@ -1085,7 +1095,25 @@ class LauncherTest {
           assertEquals("Ada", summary.get("winner").asString(), summary.toString());
           assertEquals("Ada life 3 | Ben life 0", summary.get("detail").asString());
           assertEquals("Ada 1, Ben 0", live(launcher).get("record").asString());
-        });
+        };
+    ExecutorService pool = Executors.newFixedThreadPool(3);
+    try {
+      List<Future<Void>> all = new ArrayList<>();
+      for (var each : List.of(conceded, stopped, finished)) {
+        String name = "folder" + all.size() + "-";
+        all.add(
+            pool.submit(
+                () -> {
+                  with(name, each);
+                  return null;
+                }));
+      }
+      for (Future<Void> each : all) {
+        each.get(60, TimeUnit.SECONDS);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
   }
 
   @Test

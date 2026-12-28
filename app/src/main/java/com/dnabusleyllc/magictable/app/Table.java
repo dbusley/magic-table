@@ -376,6 +376,7 @@ final class Table {
         }
       }
     }
+    sights.values().forEach(sight -> describe(sight, question.view().path("cards")));
     sitter.view = view;
     sitter.pictures = frames.size();
     sitter.decision = question.decision();
@@ -505,23 +506,25 @@ final class Table {
     picture.put("at", Math.round((System.nanoTime() - began) / 1e8) / 10.0);
     cards.setAll(texts);
     frames.add(picture);
-    sights.forEach(
-        (viewer, sight) -> {
-          ObjectNode seen = seen(picture, viewer);
-          sight.frames.add(seen);
-          // A text comes from the first picture that shows the viewer its card in a zone. The
-          // referee sends none for the stack: one that it has then is of a card in a hidden hand.
-          for (JsonNode player : seen.path("players")) {
-            for (String zone : ZONES) {
-              for (JsonNode card : player.path(zone)) {
-                String name = card.path("n").asString("");
-                if (!name.isEmpty() && !sight.cards.has(name) && texts.has(name)) {
-                  sight.cards.set(name, texts.get(name));
-                }
-              }
-            }
-          }
-        });
+    sights.forEach((viewer, sight) -> sight.frames.add(seen(picture, viewer)));
+  }
+
+  /**
+   * Takes texts from the person's view, which has the printed cards, and only those of the cards
+   * that this viewer sees now: the view has the person's hand too. The referee's texts would not
+   * do: one of theirs may be of a card in a hidden hand.
+   */
+  private static void describe(Sight sight, JsonNode texts) {
+    for (String name : sight.frames.path(sight.frames.size() - 1).findValuesAsString("n")) {
+      JsonNode info = texts.get(name);
+      if (info != null) {
+        ObjectNode card = sight.cards.putObject(name);
+        for (String field : List.of("cost", "type", "text")) {
+          card.put(field, info.path(field).asString(""));
+        }
+        card.put("col", info.path("colors").asString(""));
+      }
+    }
   }
 
   /** What this viewer may see of a picture. `viewer` is a person's seat, or "" for nobody. */
