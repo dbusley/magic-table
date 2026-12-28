@@ -368,19 +368,25 @@ class SeatTest(Case):
                     slow = 0.7 if (votes, coach) == (1, True) else 0  # rounds to 1 second
                     sent, there, said, counts, log = self.in_a_thread(votes, coach, slow)
                     table, server = Table(self), Server(self, slow=slow)
+                    start = time.time()
                     p = self.seat(table, server, dict(model='tiny', votes=votes, help=coach))
                     end = self.ended(p)  # with stdin still open
+                    took = time.time() - start
                     self.assertEqual(table.got, sent)
                     self.assertEqual(server.paths, there.paths)
                     self.assertEqual(server.bodies, there.bodies)
                     says = [x['say'] for x in p.all()[:-1]]
+                    self.assertEqual([list(x) for x in p.all()[:-1]], [['say']] * len(says))
                     self.assertEqual(
                         [list(x.items()) for x in says], [list(x.items()) for x in said]
                     )
-                    # how long the calls took differs between two runs, above all on a slow computer
+                    # How long the calls took differs between two runs, so it has bounds of its own.
+                    # Seat asks one call after the other, also with votes, so together they cannot
+                    # have taken longer than the whole process.
                     seconds = end['seat']['seconds']
                     self.assertIsInstance(seconds, int)
                     self.assertGreaterEqual(seconds, round(slow))
+                    self.assertLessEqual(seconds, round(took))
                     same = dict(end['seat'], seconds=dict(counts)['seconds'])
                     self.assertEqual(list(same.items()), counts)
                     self.assertEqual(end['log'], log)
