@@ -358,6 +358,11 @@ class TargetFirst(unittest.TestCase):
         rows = self.rows(self.numbers())
         for some in (rows[1:], rows[:-1], [r for r in rows if r['format'] == 'today'], []):
             self.assertEqual(self.judged(None, rows=some), ({}, {}, 0))
+        # also when each decision has an answer, but not all have equally many
+        two = rows + [r | {'sample': 2} for r in rows]
+        self.assertEqual(self.judged(None, rows=two)[1], passes)
+        for some in (two[1:], two[:-1]):
+            self.assertEqual(self.judged(None, rows=some), ({}, {}, 0))
 
     def test_no_cheap_pass(self):
         # wrong in old and new, wins thrown away, everything sent in hold
@@ -486,6 +491,29 @@ class TargetFirst(unittest.TestCase):
         rows = self.read(out)
         self.assertEqual((len(rows), len(model.asked)), (1740, 2320))
         self.assertEqual({temp for _, temp in model.asked}, {0.3})
+        # the report that was printed covers every line of the file, of all 5 samples
+        with self.built():
+            self.assertIn('\n\n' + target_first.report(rows) + '\n', said)
+        found = self.table(said, 'Questions')
+        for new, mode, title in (
+            (False, 'plain', 'Old, plain'),
+            (False, 'help', 'Old, with help'),
+            (True, 'plain', 'New, plain'),
+            (True, 'help', 'New, with help'),
+        ):
+            self.assertEqual(
+                found[f'{title}, questions asked'],
+                [
+                    str(
+                        sum(
+                            len(r['asked'])
+                            for r in rows
+                            if (r['new'], r['mode'], r['format']) == (new, mode, f)
+                        )
+                    )
+                    for f in target_first.FORMATS
+                ],
+            )
         self.assertEqual({m[0]['content'] for m, _ in model.asked}, {play.SYSTEM})
         for sample, formats_ in enumerate(
             (('today', 'target'), ('target', 'today')) * 2 + (('today', 'target'),), 1
