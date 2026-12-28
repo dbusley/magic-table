@@ -1940,6 +1940,10 @@ async newestInSight(){
     const to=top=>{box.scrollTop=top;box.onscroll();return box.dataset.cut};
     eq([to(50),to(0),to(140),to(138),to(1)],['both','down','up','both','down']);
     box.open=false;eq(to(50),'','folded, the title says that there is more');box.open=true;
+    // the person reads an older line: the polls with the same question leave it there
+    to(50);const polls=S.asked.length;await P.pass(2000);assert(S.asked.length-polls>=2,'polled');
+    eq(at(),[50,'both'],'it stays where the person has it');
+    await P.press('Pass');await comes(P,view,7);eq(at(),[200,'up'],'and the next question starts at its newest line');
     // unfolded by hand, or a column that changes its height
     for(const change of [()=>box.ontoggle(),()=>P.sized.get(box)()]){to(0);change();eq(at(),[200,'up'])}
     box.scrollHeight=box.clientHeight=0;box.ontoggle();eq(box.dataset.cut,'','all of it shows')},
