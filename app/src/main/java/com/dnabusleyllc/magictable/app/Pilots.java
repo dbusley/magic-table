@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
@@ -208,15 +209,11 @@ final class Pilots {
     try {
       process = start("load");
     } catch (IOException e) {
-      throw new IOException(found() == null ? NO_PYTHON : NOT_LOADED);
+      throw new IOException(NOT_LOADED);
     }
     try {
       BlockingQueue<Optional<String>> lines = lines(process);
-      try {
-        write(process, Games.JSON.createObjectNode().put("url", url).put("model", name));
-      } catch (IOException e) {
-        // It has ended, and the end of its lines says so.
-      }
+      write(process, Games.JSON.createObjectNode().put("url", url).put("model", name));
       while (!stopped.getAsBoolean()) {
         Optional<String> line = lines.poll(100, TimeUnit.MILLISECONDS);
         if (line == null) {
@@ -250,22 +247,17 @@ final class Pilots {
       Consumer<JsonNode> said)
       throws IOException {
     Process process = start("seat");
-    try {
-      write(
-          process,
-          Games.JSON
-              .createObjectNode()
-              .put("port", port)
-              .put("key", key)
-              .put("name", seat)
-              .put("url", model.url())
-              .put("model", model.name())
-              .put("votes", votes)
-              .put("help", help));
-    } catch (IOException e) {
-      process.destroyForcibly();
-      throw e;
-    }
+    write(
+        process,
+        Games.JSON
+            .createObjectNode()
+            .put("port", port)
+            .put("key", key)
+            .put("name", seat)
+            .put("url", model.url())
+            .put("model", model.name())
+            .put("votes", votes)
+            .put("help", help));
     return new Pilot(process, said);
   }
 
@@ -279,18 +271,20 @@ final class Pilots {
   }
 
   private Process start(String what) throws IOException {
-    String program = found();
-    if (program == null) {
-      throw new IOException(NO_PYTHON);
-    }
+    // Without a Python there is nothing to start, and that fails like any other that cannot be.
+    String program = Objects.requireNonNullElse(found(), "");
     return new ProcessBuilder(program, folder.resolve("pilot.py").toString(), what)
         .redirectError(ProcessBuilder.Redirect.INHERIT)
         .start();
   }
 
-  private static void write(Process process, ObjectNode line) throws IOException {
-    process.getOutputStream().write((line + "\n").getBytes(StandardCharsets.UTF_8));
-    process.getOutputStream().flush();
+  private static void write(Process process, ObjectNode line) {
+    try {
+      process.getOutputStream().write((line + "\n").getBytes(StandardCharsets.UTF_8));
+      process.getOutputStream().flush();
+    } catch (IOException e) {
+      // It has ended, and the end of its lines says so.
+    }
   }
 
   /** The lines of the process, and then an empty value. */
@@ -380,10 +374,14 @@ final class Pilots {
      * null if none came.
      */
     JsonNode end(long nanoTime) throws InterruptedException {
-      if (!over.await(nanoTime - System.nanoTime(), TimeUnit.NANOSECONDS)) {
-        killed = true;
+      try {
+        if (!over.await(nanoTime - System.nanoTime(), TimeUnit.NANOSECONDS)) {
+          killed = true;
+        }
+      } finally {
+        process.destroyForcibly();
       }
-      process.destroyForcibly().waitFor();
+      process.waitFor();
       return end;
     }
   }

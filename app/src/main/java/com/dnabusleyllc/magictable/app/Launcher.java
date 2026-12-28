@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.BooleanNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Runs one set of games at a time, as asked by the page's menu. */
@@ -110,9 +111,8 @@ final class Launcher {
       Table.Player first = new Table.Player("Ada", ada, deckA);
       Table.Player second = new Table.Player("Ben", ben, deckB);
       // Off only if it is false, as in app.py.
-      JsonNode help = asked.path("help");
-      boolean helps = !help.isBoolean() || help.booleanValue();
-      set = new Thread(() -> play(first, second, games, votes, helps), "games");
+      boolean help = !asked.path("help").equals(BooleanNode.FALSE);
+      set = new Thread(() -> play(first, second, games, votes, help), "games");
       set.setDaemon(true);
       set.start();
     }

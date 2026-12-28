@@ -77,6 +77,7 @@ class TableTest {
     }
     Files.writeString(folder.resolve("runtime.zip"), "a small archive");
     Files.writeString(folder.resolve("runtime/.stamp"), sha256("a small archive") + "\n");
+    PilotsTest.guard(folder);
     return folder;
   }
 
@@ -345,8 +346,7 @@ class TableTest {
     } finally {
       pool.shutdownNow();
     }
-    assertThrows(
-        IllegalArgumentException.class, () -> new Table.Player("Ada", "local:tiny", "red"));
+    assertThrows(IllegalArgumentException.class, () -> new Table.Player("Ada", "local:", "red"));
     assertThrows(IllegalArgumentException.class, () -> new Table.Player("Ada", "AI", "red"));
     assertTrue(
         Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"))
@@ -1285,5 +1285,526 @@ class TableTest {
     assertNoRecord(early);
     assertFalse(alive(pid(early)));
     return null;
+  }
+
+  private static final String LOCAL = "local:" + PilotsTest.MODEL;
+
+  /** A game in which "local" seats have the stand-in's model, with 1 vote and help. */
+  private static Table modelled(
+      Path folder,
+      PilotsTest.ModelServer server,
+      Pilots pilots,
+      String ada,
+      String ben,
+      Duration limit) {
+    Table table =
+        new Table(
+            folder,
+            1,
+            new Table.Player("Ada", ada, "red"),
+            new Table.Player("Ben", ben, "auras"),
+            limit);
+    return table.with(
+        pilots, Map.of(LOCAL, new Pilots.Model(PilotsTest.MODEL, server.url())), 1, true);
+  }
+
+  private static List<String> texts(JsonNode feed, String field) {
+    List<String> texts = new ArrayList<>();
+    feed.forEach(each -> texts.add(each.path(field).asString("")));
+    return texts;
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void reasonsShowLive() throws Exception {
+    Path folder = standIn(temp.resolve("folder"));
+    PilotsTest.asks(folder, "Ada", "Ben");
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
+      server.hold = 8;
+      Pilots pilots = new Pilots(folder, server.url());
+      Table table = modelled(folder, server, pilots, LOCAL, LOCAL, LONG);
+      Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
+      try {
+        // The model has not given its next reply, and the reasons of those before are there.
+        until("the model is asked and waits", () -> server.calls.get() > 8);
+        until(
+            "two reasons",
+            () -> {
+              ObjectNode shown = table.shown("live", 0, 0);
+              return shown != null && shown.get("feed").size() >= 2;
+            });
+        ObjectNode shown = table.shown("live", 0, 0);
+        assertTrue(shown.get("live").asBoolean());
+        assertEquals(
+            "[\"" + PilotsTest.MODEL + "\",\"" + PilotsTest.MODEL + "\"]",
+            shown.get("pilots").toString());
+        JsonNode feed = shown.get("feed");
+        assertTrue(texts(feed, "why").contains("reason 0"), feed.toString());
+        for (JsonNode each : feed) {
+          assertEquals(List.of("who", "q", "pick", "why", "at"), List.copyOf(each.propertyNames()));
+          assertTrue(each.get("at").asDouble() >= 0 && each.get("at").asDouble() < 60);
+        }
+        assertTrue(texts(feed, "who").containsAll(List.of("Ada", "Ben")), feed.toString());
+        List<String> all = texts(feed, "why");
+        // As viewer.py cuts its list: from the middle, at the end and past it.
+        for (int from : List.of(1, all.size(), all.size() + 1, Integer.MAX_VALUE)) {
+          assertEquals(
+              all.subList(Math.min(from, all.size()), all.size()),
+              texts(table.shown("live", 0, from).get("feed"), "why"),
+              "from " + from);
+        }
+      } finally {
+        server.hold = Integer.MAX_VALUE;
+      }
+      done(playing);
+      JsonNode replay = replayOf(game(folder));
+      assertEquals(table.shown("live", 0, 0).get("feed"), replay.get("feed"));
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void reasonsStayHiddenFromAPerson() throws Exception {
+    ArrayNode all = Games.JSON.createArrayNode().add("one").add("two");
+    for (int from = 0; from <= 3; from++) {
+      ArrayNode rest = Games.JSON.createArrayNode();
+      for (int i = from; i < all.size(); i++) {
+        rest.add(all.get(i));
+      }
+      assertEquals(0, Table.feed(all, from, true, false).size(), "from " + from);
+      assertEquals(rest, Table.feed(all, from, true, true), "from " + from);
+      assertEquals(rest, Table.feed(all, from, false, false), "from " + from);
+      assertEquals(rest, Table.feed(all, from, false, true), "from " + from);
+    }
+
+    Path folder = PersonTest.asks(temp.resolve("folder"), PersonTest.KEEP);
+    PilotsTest.asks(folder, "Ben");
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
+      Pilots pilots = new Pilots(folder, server.url());
+      Table table = modelled(folder, server, pilots, "me", LOCAL, null);
+      Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
+      try {
+        ArrayNode feed = (ArrayNode) PersonTest.field(table, "feed");
+        until("a reason has come", () -> size(table, feed) > 0);
+        until(
+            "the question",
+            () -> table.shown("live", 0, 0, "Ada", 0).path("seat").path("decision").asInt() == 1);
+        String id = table.shown("live", 0, 0).get("id").asString();
+        for (String as : List.of("Ada", "Ben", "")) {
+          for (String which : List.of("live", id)) {
+            ObjectNode shown = table.shown(which, 0, 0, as, 0);
+            assertEquals("[]", shown.get("feed").toString());
+            assertFalse(shown.toString().contains("reason "), shown.toString());
+          }
+        }
+        tell(folder, "slow-Ben", "1.5");
+        assertEquals("", table.answer("Ada", id, 1, "#0"));
+        // Until the files are written the game is on, also when the table has ended.
+        while (!playing.isDone()) {
+          JsonNode shown = table.shown("live", 0, 0, "Ada", 0);
+          if (shown.get("live").asBoolean()) {
+            assertEquals("[]", shown.get("feed").toString());
+          }
+          Thread.sleep(5);
+        }
+        done(playing);
+      } finally {
+        table.stop();
+      }
+      JsonNode after = table.shown("live", 0, 0, "Ada", 0);
+      assertFalse(after.get("live").asBoolean());
+      assertTrue(after.get("feed").size() > 0);
+      assertEquals(replayOf(game(folder)).get("feed"), after.get("feed"));
+      // A line that a pilot sent too late for the files is not shown either.
+      var say = Table.class.getDeclaredMethod("say", String.class, JsonNode.class);
+      say.setAccessible(true);
+      say.invoke(table, "Ben", Games.JSON.createObjectNode().put("why", "late"));
+      assertEquals(after.get("feed"), table.shown("live", 0, 0).get("feed"));
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  private static int size(Table table, ArrayNode feed) {
+    synchronized (table) {
+      return feed.size();
+    }
+  }
+
+  private interface Trouble {
+    void run(Path folder, PilotsTest.ModelServer server, ExecutorService pool) throws Exception;
+  }
+
+  private static void assertFiles(Path folder, ObjectNode summary, String... seats)
+      throws IOException {
+    Path game = game(folder);
+    assertEquals(summary, summary(game));
+    assertEquals(List.of(seats), List.copyOf(summary.get("seats").propertyNames()));
+    for (String seat : List.of("Ada", "Ben")) {
+      assertEquals(
+          List.of(seats).contains(seat),
+          Files.exists(game.resolve("decisions-" + seat + ".txt")),
+          seat);
+    }
+    replayOf(game);
+  }
+
+  private static void assertDetail(ObjectNode summary, String winner, String detail) {
+    assertEquals(winner, summary.get("winner").asString(), summary.toString());
+    assertEquals(detail, summary.get("detail").asString(), summary.toString());
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void whenPilotsGoWrong() throws Exception {
+    Map<String, Trouble> cases = new LinkedHashMap<>();
+    cases.put(
+        "server-gone",
+        (folder, server, pool) -> {
+          PilotsTest.asks(folder, "Ada");
+          server.gone = true;
+          Pilots pilots = new Pilots(folder, server.url());
+          ObjectNode summary = play(modelled(folder, server, pilots, LOCAL, "ai", LONG), folder);
+          assertEquals("void", summary.get("winner").asString());
+          String detail = summary.get("detail").asString();
+          assertTrue(detail.startsWith("Ada: the model server stopped answering ("), detail);
+          assertFiles(folder, summary, "Ada");
+          assertEquals(PilotsTest.MODEL, summary.at("/seats/Ada/model").asString());
+          assertEquals(
+              List.of("decisions", "asked", "bad", "fallback", "helped", "model", "seconds"),
+              List.copyOf(summary.at("/seats/Ada").propertyNames()));
+        });
+    cases.put(
+        "two-problems",
+        (folder, server, pool) -> {
+          PilotsTest.asks(folder, "Ada", "Ben");
+          for (String seat : List.of("Ada", "Ben")) {
+            tell(
+                folder,
+                "noise-" + seat,
+                "{\"end\": {\"problem\": \"stuck: "
+                    + seat
+                    + "\", \"seat\": {\"model\": \"m\"}, \"log\": [\"é\", \"two\"]}}\n");
+          }
+          Pilots pilots = new Pilots(folder, server.url());
+          ObjectNode summary = play(modelled(folder, server, pilots, LOCAL, LOCAL, LONG), folder);
+          assertDetail(summary, "void", "Ada: stuck: Ada; Ben: stuck: Ben");
+          assertFiles(folder, summary, "Ada", "Ben");
+          assertEquals("é\ntwo\n", Files.readString(game(folder).resolve("decisions-Ada.txt")));
+        });
+    cases.put(
+        "dies",
+        (folder, server, pool) -> {
+          PilotsTest.asks(folder, "Ada");
+          tell(folder, "die-Ada", "");
+          Pilots pilots = new Pilots(folder, server.url());
+          ObjectNode summary = play(modelled(folder, server, pilots, LOCAL, "ai", LONG), folder);
+          assertDetail(summary, "void", "Ada: the pilot stopped");
+          assertFiles(folder, summary);
+        });
+    cases.put(
+        "cannot-start",
+        (folder, server, pool) -> {
+          PilotsTest.asks(folder, "Ben");
+          Path python = PilotsTest.program(folder.resolve("bin/python"), "exec python3 \"$@\"");
+          Pilots pilots = new Pilots(folder, server.url(), Map.of("PYTHON", python.toString()));
+          assertEquals("", pilots.missing());
+          Files.delete(python);
+          ObjectNode summary = play(modelled(folder, server, pilots, "ai", LOCAL, LONG), folder);
+          assertDetail(summary, "void", "Ben: the pilot stopped");
+          assertFiles(folder, summary);
+        });
+    cases.put(
+        "stopped",
+        (folder, server, pool) -> {
+          PilotsTest.asks(folder, "Ada");
+          tell(folder, "late-Ada", "stuck: late");
+          server.hold = 0;
+          Pilots pilots = new Pilots(folder, server.url());
+          Table table = modelled(folder, server, pilots, LOCAL, "ai", LONG);
+          Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
+          until("the model is asked", () -> server.calls.get() > 0);
+          table.stop();
+          ObjectNode summary = done(playing);
+          assertDetail(summary, "void", "stopped");
+          assertFiles(folder, summary, "Ada");
+        });
+    cases.put(
+        "time-limit",
+        (folder, server, pool) -> {
+          PilotsTest.asks(folder, "Ada");
+          tell(folder, "late-Ada", "stuck: late");
+          server.hold = 0;
+          Pilots pilots = new Pilots(folder, server.url());
+          Duration limit = Duration.ofSeconds(8);
+          ObjectNode summary = play(modelled(folder, server, pilots, LOCAL, "ai", limit), folder);
+          assertDetail(summary, "void", "time limit of 0 minutes; Ada: stuck: late");
+          assertFiles(folder, summary, "Ada");
+        });
+    cases.put(
+        "table-stopped",
+        (folder, server, pool) -> {
+          PilotsTest.asks(folder, "Ada");
+          tell(folder, "wait", "1");
+          tell(folder, "noresult", "");
+          server.hold = 0;
+          Pilots pilots = new Pilots(folder, server.url());
+          Table table = modelled(folder, server, pilots, LOCAL, "ai", LONG);
+          Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
+          until("the model is asked", () -> server.calls.get() > 0);
+          tell(folder, "go", "");
+          ObjectNode summary = done(playing);
+          assertDetail(summary, "void", "the table stopped");
+          assertFiles(folder, summary, "Ada");
+        });
+    cases.put(
+        "lost-table",
+        (folder, server, pool) -> {
+          PilotsTest.asks(folder, "Ada", "Ben");
+          tell(folder, "wait", "1");
+          tell(folder, "noresult", "");
+          server.hold = 0;
+          Pilots pilots = new Pilots(folder, server.url());
+          Table table = modelled(folder, server, pilots, LOCAL, LOCAL, LONG);
+          Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
+          // Ada's model thinks, and Ben's pilot waits for the table.
+          until("the model is asked", () -> server.calls.get() > 0);
+          untilSent(folder, "Ben");
+          tell(folder, "go", "");
+          ObjectNode summary = done(playing);
+          String detail = summary.get("detail").asString();
+          assertEquals("void", summary.get("winner").asString());
+          assertTrue(detail.startsWith("Ben: lost the table ("), detail);
+        });
+    cases.put(
+        "won-all-the-same",
+        (folder, server, pool) -> {
+          // The table has its result while Ada's model thinks, and the pilot ends with a problem.
+          PilotsTest.asks(folder, "Ada");
+          tell(folder, "late-Ada", "stuck: late");
+          tell(folder, "wait", "1");
+          tell(folder, "first", "");
+          server.hold = 0;
+          Pilots pilots = new Pilots(folder, server.url());
+          ObjectNode summary = play(modelled(folder, server, pilots, LOCAL, "ai", LONG), folder);
+          assertDetail(summary, "Ada", "Ada life 20 | Ben life -2");
+          assertFiles(folder, summary, "Ada");
+        });
+    cases.put(
+        "no-last-line",
+        (folder, server, pool) -> {
+          tell(folder, "mute-Ada", "");
+          Pilots pilots = new Pilots(folder, server.url());
+          ObjectNode summary = play(modelled(folder, server, pilots, LOCAL, "ai", LONG), folder);
+          assertDetail(summary, "Ada", "Ada life 20 | Ben life -2");
+          assertFiles(folder, summary);
+        });
+    cases.put(
+        "no-last-line-and-no-winner",
+        (folder, server, pool) -> {
+          // Killed by the app, which is not the same as stopped by itself.
+          tell(folder, "mute-Ada", "");
+          tell(folder, "result", "no winner here");
+          Pilots pilots = new Pilots(folder, server.url());
+          ObjectNode summary = play(modelled(folder, server, pilots, LOCAL, "ai", LONG), folder);
+          assertDetail(summary, "void", "no winner here");
+        });
+    cases.put(
+        "no-json",
+        (folder, server, pool) -> {
+          PilotsTest.asks(folder, "Ada");
+          tell(folder, "noise-Ada", "not json\n[1]\n\"x\"\n\n{\"say\": 5}\n{\"end\": []}\n");
+          Pilots pilots = new Pilots(folder, server.url());
+          ObjectNode summary = play(modelled(folder, server, pilots, LOCAL, "ai", LONG), folder);
+          assertDetail(summary, "Ada", "Ada life 20 | Ben life -2");
+          assertFiles(folder, summary, "Ada");
+          assertTrue(summary.at("/seats/Ada/decisions").asInt() > 0, summary.toString());
+          for (JsonNode each : replayOf(game(folder)).get("feed")) {
+            assertTrue(each.has("why"), each.toString());
+          }
+        });
+    cases.put(
+        "lost-table-after-the-result",
+        (folder, server, pool) -> {
+          PilotsTest.asks(folder, "Ada");
+          tell(folder, "late-Ada", "lost the table (gone)");
+          tell(folder, "slow-Ada", "1"); // And only after the table has its result.
+          tell(folder, "result", "no winner here");
+          Pilots pilots = new Pilots(folder, server.url());
+          ObjectNode summary = play(modelled(folder, server, pilots, LOCAL, "ai", LONG), folder);
+          assertDetail(summary, "void", "no winner here");
+        });
+    cases.put(
+        "interrupted",
+        (folder, server, pool) -> {
+          PilotsTest.asks(folder, "Ada");
+          server.hold = 0;
+          Pilots pilots = new Pilots(folder, server.url());
+          Table table = modelled(folder, server, pilots, LOCAL, "ai", LONG);
+          Thread playing =
+              new Thread(
+                  () -> {
+                    try {
+                      table.play();
+                    } catch (IOException | InterruptedException e) {
+                      // What it is here for.
+                    }
+                  });
+          playing.start();
+          until("the model is asked", () -> server.calls.get() > 0);
+          playing.interrupt();
+          assertTrue(playing.join(Duration.ofSeconds(20)));
+        });
+    ExecutorService pool = Executors.newCachedThreadPool();
+    try {
+      List<Future<Void>> all = new ArrayList<>();
+      for (var each : cases.entrySet()) {
+        all.add(
+            pool.submit(
+                () -> {
+                  Path folder = standIn(temp.resolve(each.getKey()));
+                  try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
+                    each.getValue().run(folder, server, pool);
+                    assertFalse(alive(pid(folder)), "the table is left behind");
+                    PilotsTest.assertNoPilot(folder);
+                  } catch (Throwable e) {
+                    throw new AssertionError(each.getKey() + ": " + e, e);
+                  }
+                  return null;
+                }));
+      }
+      for (Future<Void> each : all) {
+        each.get(90, TimeUnit.SECONDS);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  /** Waits until the seat of this name has asked the stand-in's table. */
+  static void untilSent(Path folder, String name) throws InterruptedException {
+    until(
+        name + " has asked",
+        () -> {
+          try {
+            String key =
+                Files.readAllLines(folder.resolve("decks/stdin")).stream()
+                    .filter(line -> line.startsWith(name + " "))
+                    .findFirst()
+                    .orElseThrow()
+                    .split(" ")[1];
+            return Files.readString(folder.resolve("decks/sent")).contains(key);
+          } catch (IOException e) {
+            return false;
+          }
+        });
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void pilotsKnowOnlyTheirOwnKey() throws Exception {
+    Path folder = standIn(temp.resolve("folder"));
+    PilotsTest.asks(folder, "Ada", "Ben");
+    tell(folder, "noise-Ada", "{\"say\": {\"who\": \"Ben\", \"why\": \"as Ben\", \"pick\": 5}}\n");
+    tell(folder, "shout", "");
+    try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
+      server.hold = 8;
+      Process app = ViewerAppTest.listening(folder, Map.of(), "--folder=" + folder);
+      try (BufferedReader out = ViewerAppTest.lines(app)) {
+        StringBuilder said = new StringBuilder();
+        int port = ViewerAppTest.port(out, said);
+        String set =
+            LauncherTest.asked(1).put("ada", LOCAL).put("ben", LOCAL).put("votes", 1).toString();
+        assertEquals("{\"error\":\"\"}", WebTest.ask(port, WebTest.post("/start", set)).text());
+        until("the model is asked and waits", () -> server.calls.get() > 8);
+        until(
+            "the reasons",
+            () -> {
+              try {
+                return WebTest.ask(port, get("/game?id=live")).text().contains("reason 0");
+              } catch (IOException e) {
+                return false;
+              }
+            });
+        String[] lines = Files.readString(folder.resolve("decks/stdin")).split("\n");
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("Ada", lines[0].split(" ")[1]);
+        keys.put("Ben", lines[1].split(" ")[1]);
+        keys.put("the referee", lines[2].split(" ")[0]);
+        assertEquals(3, keys.values().stream().distinct().count());
+        keys.values().forEach(key -> assertTrue(key.matches("[0-9a-f]{16}"), key));
+
+        List<Path> asked = PilotsTest.notes(folder, "stdin-");
+        List<String> names = new ArrayList<>();
+        for (Path note : asked) {
+          String line = Files.readString(note);
+          if (!Games.JSON.readTree(line).has("name")) {
+            continue; // Of the process that loads the model.
+          }
+          String name = Games.JSON.readTree(line).get("name").asString();
+          names.add(name);
+          keys.forEach(
+              (whose, key) ->
+                  assertEquals(whose.equals(name), line.contains(key), name + " told " + whose));
+        }
+        assertEquals(List.of("Ada", "Ben"), names.stream().sorted().toList());
+
+        Map<String, String> seen = new LinkedHashMap<>();
+        for (long pilot : PilotsTest.pids(folder, "seat")) {
+          Process ps = new ProcessBuilder("ps", "-ww", "-o", "command=", "-p", "" + pilot).start();
+          String command = new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+          assertTrue(command.contains("pilot.py seat"), command);
+          seen.put("the command line of " + pilot, command);
+        }
+        PilotsTest.processes(folder)
+            .forEach(process -> seen.put("argv and env " + process.get("pid"), process.toString()));
+        String live = WebTest.ask(port, get("/game?id=live")).text();
+        seen.put("the live answer", live);
+        for (String path : List.of("/games", "/options", "/game")) {
+          seen.put("the answer to " + path, WebTest.ask(port, get(path)).text());
+        }
+        // What a pilot says of another seat stands under its own, and only texts are taken.
+        JsonNode claim = null;
+        for (JsonNode each : Games.JSON.readTree(live).get("feed")) {
+          if (each.path("why").asString("").equals("as Ben")) {
+            claim = each;
+          }
+        }
+        assertNotNull(claim, live);
+        assertEquals("Ada", claim.get("who").asString());
+        assertEquals(List.of("who", "why", "at"), List.copyOf(claim.propertyNames()));
+
+        server.hold = Integer.MAX_VALUE;
+        said.append(out.readLine());
+        app.getOutputStream().close();
+        assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+        said.append(new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+        seen.put("what the app printed", said.toString());
+        // What a pilot says on stderr is in the window that the app runs in.
+        assertTrue(said.toString().contains("pilot of Ben says why"), said.toString());
+        try (Stream<Path> files = Files.list(game(folder))) {
+          for (Path file : files.toList()) {
+            seen.put(
+                file.getFileName().toString(),
+                file.toString().endsWith(".gz")
+                    ? replayOf(game(folder)).toString()
+                    : Files.readString(file));
+          }
+        }
+        assertTrue(seen.containsKey("decisions-Ada.txt"), "" + seen.keySet());
+        seen.forEach(
+            (source, text) ->
+                keys.forEach(
+                    (whose, key) ->
+                        assertFalse(
+                            text.contains(key), "the key of " + whose + " is in " + source)));
+      } finally {
+        app.destroyForcibly();
+      }
+    }
   }
 }

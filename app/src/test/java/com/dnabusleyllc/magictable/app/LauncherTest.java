@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -42,8 +43,7 @@ import tools.jackson.databind.node.ObjectNode;
 class LauncherTest {
   private static final String DECKS = "Pick a deck for both players.";
   private static final String PILOTS =
-      "Only Forge's AI can play in the Java app so far. For a local model, start Magic Table with"
-          + " python3 app.py.";
+      "That pilot is not available. If it is a local model, check that its server is running.";
   private static final String GAMES = "Choose between 1 and 100 games.";
   private static final String VOTES = "Choose 1, 3 or 5 votes.";
   private static final String BUSY = "A game is already running. Stop it first.";
@@ -1138,5 +1138,244 @@ class LauncherTest {
                   Thread.getAllStackTraces().keySet().stream()
                       .noneMatch(t -> t.getName().equals("seat Ada " + id)));
         });
+  }
+
+  private static final String LOCAL = "local:" + PilotsTest.MODEL;
+  private static final String NOT_LOADED =
+      "Python could not load the model. The window that Magic Table runs in says why.";
+
+  private interface Modelled {
+    void run(Path folder, PilotsTest.ModelServer server, Pilots pilots, Launcher launcher)
+        throws Exception;
+  }
+
+  /** A launcher on the stand-in, with a model server that has these models. */
+  private void modelled(Modelled scenario, String... models) throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("models"));
+    try (var server = new PilotsTest.ModelServer(folder, models)) {
+      Pilots pilots = new Pilots(folder, server.url());
+      Launcher launcher = new Launcher(folder, pilots);
+      try {
+        scenario.run(folder, server, pilots, launcher);
+      } finally {
+        launcher.close();
+      }
+      PilotsTest.assertNoPilot(folder);
+    }
+  }
+
+  private static Object limit(Launcher launcher) throws ReflectiveOperationException {
+    return PersonTest.field(PersonTest.field(launcher, "playing"), "limit");
+  }
+
+  private static String loaded(Path folder) {
+    try {
+      Path file = folder.resolve("decks/loaded");
+      return Files.exists(file) ? Files.readString(file) : "";
+    } catch (IOException e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  @Test
+  void loadsEachModelOnce() throws Exception {
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          PilotsTest.asks(folder, "Ada", "Ben");
+          // One model in both seats.
+          tell(folder, "hold-load", "");
+          tell(folder, "wait-1", "2");
+          assertEquals(
+              "", launcher.start(asked(2).put("ada", LOCAL).put("ben", LOCAL).put("votes", 3)));
+          until("the model loads", () -> !loaded(folder).isEmpty());
+          assertEquals("Loading " + PilotsTest.MODEL, text(launcher, "note"));
+          assertFalse(Files.exists(folder.resolve("games")));
+          Files.delete(folder.resolve("decks/hold-load"));
+          untilFile(folder, "waiting-1");
+          assertEquals("Game 1 of 2", text(launcher, "note"));
+          assertEquals(Duration.ofMinutes(90), limit(launcher));
+          tell(folder, "go-1", "");
+          untilOver(launcher);
+          assertEquals("", text(launcher, "error"));
+          assertEquals(2, games(folder).size());
+          assertEquals(PilotsTest.MODEL + "\n", loaded(folder));
+          assertEquals(1, PilotsTest.pids(folder, "load").size());
+          assertEquals(List.of("3 true", "3 true", "3 true", "3 true"), votesAndHelp(folder));
+
+          // Two models: Ada's first, although Ben's comes first in the alphabet.
+          Files.delete(folder.resolve("decks/loaded"));
+          Files.delete(folder.resolve("decks/waiting-1"));
+          Files.delete(folder.resolve("decks/go-1"));
+          assertEquals(
+              "",
+              launcher.start(
+                  asked(1)
+                      .put("ada", "local:z/model")
+                      .put("ben", "local:a/model")
+                      .put("help", false)));
+          untilFile(folder, "waiting-1");
+          assertEquals("z/model\na/model\n", loaded(folder));
+          assertEquals(Duration.ofMinutes(150), limit(launcher));
+          assertEquals("[\"z/model\",\"a/model\"]", live(launcher).get("pilots").toString());
+          tell(folder, "go-1", "");
+          untilOver(launcher);
+          assertEquals(2, votesAndHelp(folder).stream().filter("5 false"::equals).count());
+
+          // Without a model the votes change nothing.
+          Files.delete(folder.resolve("decks/waiting-1"));
+          Files.delete(folder.resolve("decks/go-1"));
+          assertEquals("", launcher.start(asked(1)));
+          untilFile(folder, "waiting-1");
+          assertEquals(Duration.ofMinutes(30), limit(launcher));
+          tell(folder, "go-1", "");
+          untilOver(launcher);
+        },
+        PilotsTest.MODEL,
+        "a/model",
+        "z/model");
+  }
+
+  /** The votes and help that each pilot of a seat was started with. */
+  private static List<String> votesAndHelp(Path folder) throws IOException {
+    List<String> all = new ArrayList<>();
+    for (Path note : PilotsTest.notes(folder, "stdin-")) {
+      JsonNode line = Games.JSON.readTree(Files.readString(note));
+      if (line.has("votes")) {
+        all.add(line.get("votes").asInt() + " " + line.get("help").asBoolean());
+      }
+    }
+    return all;
+  }
+
+  private static void assertNotLoaded(Path folder, Launcher launcher, String error)
+      throws Exception {
+    assertEquals("", launcher.start(asked(2).put("ada", LOCAL)));
+    untilOver(launcher);
+    String said = text(launcher, "error");
+    assertTrue(said.startsWith(error), said);
+    assertEquals("", text(launcher, "note"));
+    assertNull(live(launcher));
+    assertFalse(Files.exists(folder.resolve("games")));
+  }
+
+  @Test
+  void loadingFailsOrIsStopped() throws Exception {
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          tell(folder, "vanish-load", "");
+          assertNotLoaded(folder, launcher, "No local model found.");
+          Files.delete(folder.resolve("decks/vanish-load"));
+          tell(folder, "die-load", "");
+          assertNotLoaded(folder, launcher, NOT_LOADED);
+          Files.delete(folder.resolve("decks/die-load"));
+          // Python is gone after the models were listed, so it cannot be started.
+          Path python = PilotsTest.program(folder.resolve("bin/python"), "exec python3 \"$@\"");
+          Launcher other =
+              new Launcher(
+                  folder, new Pilots(folder, server.url(), Map.of("PYTHON", python.toString())));
+          try {
+            assertEquals(
+                "[\"" + PilotsTest.MODEL + "\"]", other.options().get("models").toString());
+            Files.delete(python);
+            assertNotLoaded(folder, other, NOT_LOADED);
+          } finally {
+            other.close();
+          }
+
+          tell(folder, "hold-load", "");
+          assertEquals("", launcher.start(asked(2).put("ada", LOCAL)));
+          until("the model loads", () -> loaded(folder).contains(PilotsTest.MODEL));
+          long from = System.nanoTime();
+          launcher.stop();
+          untilOver(launcher);
+          long waited = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
+          assertTrue(waited < 2000, "Stop took " + waited + " ms");
+          assertEquals("", text(launcher, "error"));
+          assertNull(live(launcher));
+          assertFalse(Files.exists(folder.resolve("games")));
+          PilotsTest.assertNoPilot(folder);
+
+          Files.delete(folder.resolve("decks/hold-load"));
+          PilotsTest.asks(folder, "Ada");
+          assertEquals("", launcher.start(asked(1).put("ada", LOCAL)));
+          untilOver(launcher);
+          assertEquals("", text(launcher, "error"));
+          assertEquals("Finished: 1 of 1 games. Final score: Ada 1, Ben 0.", over(launcher));
+        },
+        PilotsTest.MODEL);
+  }
+
+  private static String over(Launcher launcher) {
+    return live(launcher).get("over").asString();
+  }
+
+  @Test
+  void lostServerEndsTheSet() throws Exception {
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          PilotsTest.asks(folder, "Ada");
+          server.gone = true;
+          assertEquals("", launcher.start(asked(3).put("ada", LOCAL)));
+          untilOver(launcher);
+          String error = text(launcher, "error");
+          assertTrue(
+              error.startsWith(
+                  "Game 1 was not finished: Ada: the model server stopped answering ("),
+              error);
+          assertEquals(1, games(folder).size());
+
+          // Another problem ends its game only.
+          server.gone = false;
+          tell(folder, "noise-Ada", "{\"end\": {\"problem\": \"stuck: once\"}}\n");
+          assertEquals("", launcher.start(asked(3).put("ada", LOCAL)));
+          untilOver(launcher);
+          assertEquals("Game 1 was not finished: Ada: stuck: once", text(launcher, "error"));
+          assertEquals(4, games(folder).size());
+          assertEquals(
+              "Finished: 3 of 3 games. Final score: Ada 2, Ben 0, not counted 1.", over(launcher));
+        },
+        PilotsTest.MODEL);
+  }
+
+  @Test
+  void playsWithoutPython() throws Exception {
+    String none =
+        "Local models need Python 3.9 or newer, and none was found. Install it from python.org and"
+            + " start Magic Table again. Forge's AI plays without it.";
+    for (String without : List.of("none", "old", "pilot")) {
+      Path folder = TableTest.standIn(temp.resolve(without));
+      Map<String, String> environment = System.getenv();
+      String text = none;
+      if (without.equals("none")) {
+        environment = Map.of("PYTHON", "/nowhere", "PATH", System.getenv("PATH"));
+      } else if (without.equals("old")) {
+        Path old = PilotsTest.program(folder.resolve("bin/python3"), "exit 1");
+        environment = Map.of("PATH", old.getParent().toString());
+      } else {
+        Files.delete(folder.resolve("pilot.py"));
+        text =
+            "Local models need pilot.py, and it is not in "
+                + folder.toAbsolutePath()
+                + ". Forge's AI plays without it.";
+      }
+      Launcher launcher = new Launcher(folder, new Pilots(folder, null, environment));
+      try {
+        ObjectNode options = launcher.options();
+        assertEquals("[]", options.get("models").toString(), without);
+        assertEquals(text, options.get("nomodel").asString(), without);
+        assertEquals(
+            List.of("launch", "running", "note", "error", "decks", "models", "person", "nomodel"),
+            List.copyOf(options.propertyNames()));
+        assertEquals(text, launcher.start(asked(1).put("ada", LOCAL)), without);
+        assertEquals(text, launcher.start(asked(1).put("ben", "local:x")), without);
+        assertEquals("", launcher.start(asked(1)));
+        untilOver(launcher);
+        assertEquals("", text(launcher, "error"), without);
+        assertEquals("Finished: 1 of 1 games. Final score: Ada 1, Ben 0.", over(launcher));
+        assertEquals(List.of(), PilotsTest.processes(folder), without);
+      } finally {
+        launcher.close();
+      }
+    }
   }
 }

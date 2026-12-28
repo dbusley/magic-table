@@ -290,6 +290,7 @@ class WebTest {
     for (String name : List.of("viewer.html", "ada.svg", "ben.svg")) {
       Files.copy(REPOSITORY.resolve(name), folder.resolve(name));
     }
+    PilotsTest.guard(folder);
     replay(
         folder,
         "g1",
@@ -959,5 +960,61 @@ class WebTest {
   private static void assertRefused(int port, String id) throws IOException {
     assertEquals(403, ask(port, get("/game?id=" + id, "Sec-Fetch-Site: cross-site")).status());
     assertEquals(403, ask(port, get("/game?id=" + id, "Host: evil.example")).status());
+  }
+
+  /** Spec 043: a reason names cards of the model's hand, so none is told while the game is on. */
+  @Test
+  void noReasonReachesThePerson() throws Exception {
+    Path folder = personFolder(temp.resolve("folder"), 1, PersonTest.KEEP, PersonTest.PRIORITY);
+    PilotsTest.asks(folder, "Ben");
+    try (var model = new PilotsTest.ModelServer(folder, PilotsTest.MODEL);
+        Running server = start(folder)) {
+      model.reason = "SECRETWHY";
+      String local = "local:" + PilotsTest.MODEL;
+      assertEquals(error(""), server.ask(post("/start", set("me", local))).text());
+      JsonNode shown = untilAsked(server, "Ada", 1);
+      String id = shown.get("id").asString();
+      TableTest.untilSent(folder, "Ben");
+      // The pilot has played all it had, and ends. So the app has its reasons.
+      TableTest.until(
+          "the end of the pilot",
+          () -> {
+            try {
+              List<Long> pilots = PilotsTest.pids(folder, "seat");
+              return !pilots.isEmpty() && !TableTest.alive(pilots.get(0));
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      // What the model said, the cards it picked and its plan, beside the keys and its own cards.
+      List<String> hidden = new ArrayList<>(SECRETS);
+      hidden.addAll(List.of("SECRETWHY", "Test Bear", "Test Bolt", "attack next turn"));
+      for (String line : Files.readString(folder.resolve("decks/stdin")).split("\n")) {
+        for (String word : line.split(" ")) {
+          if (word.matches("[0-9a-f]{16}")) {
+            hidden.add(word);
+          }
+        }
+      }
+      searchAll(server, hidden, id);
+      assertEquals(error(""), answer(server, "Ada", id, 1, "#0"));
+      untilAsked(server, "Ada", 2);
+      searchAll(server, hidden, id);
+      assertEquals(error(""), answer(server, "Ada", id, 2, "pass"));
+      TableTest.until(
+          "the end of the game",
+          () -> {
+            try {
+              return !live(server, "").get("live").asBoolean();
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      // Now it is all there, from the number of entries that the page had: none.
+      JsonNode feed = live(server, "&as=Ada").get("feed");
+      assertTrue(feed.size() > 0, "no reasons");
+      assertTrue(feed.toString().contains("SECRETWHY 0"), feed.toString());
+      assertEquals(feed, Games.JSON.readTree(server.ask(get("/game?id=" + id)).text()).get("feed"));
+    }
   }
 }

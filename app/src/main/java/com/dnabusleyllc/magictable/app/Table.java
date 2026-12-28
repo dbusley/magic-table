@@ -374,7 +374,6 @@ final class Table {
       // Nothing to do after a game that ended. Otherwise this kills what is left.
       for (Pilots.Pilot pilot : started.values()) {
         if (pilot != null) {
-          pilot.close();
           pilot.end(System.nanoTime());
         }
       }
@@ -732,12 +731,6 @@ final class Table {
             .put("detail", detail)
             .put("folder", id);
     ObjectNode seats = summary.putObject("seats");
-    ends.forEach(
-        (name, last) -> {
-          if (last.get("seat") instanceof ObjectNode seat) {
-            seats.set(name, seat);
-          }
-        });
     if (!format.isEmpty()) {
       summary.put("format", format);
     }
@@ -747,6 +740,9 @@ final class Table {
         file.write(Games.JSON.writeValueAsBytes(replay));
       }
       for (var last : ends.entrySet()) {
+        if (last.getValue().get("seat") instanceof ObjectNode seat) {
+          seats.set(last.getKey(), seat);
+        }
         if (last.getValue().get("log") instanceof ArrayNode log) {
           String lines = String.join("\n", log.valueStream().map(l -> l.asString("")).toList());
           Files.writeString(out.resolve("decisions-" + last.getKey() + ".txt"), lines + "\n");
