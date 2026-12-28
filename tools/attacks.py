@@ -116,10 +116,10 @@ def _back_fact(seat, attackers):
     return fact + (' This counts lands they can turn into creatures.' if asleep else '')
 
 
-def new_facts(seat: play.Seat, menu: list) -> list[str]:
-    """The facts of the format `back`: the attack back, then one for each planeswalker."""
-    options = _read([label for label, _ in menu])
-    facts = [_back_fact(seat, {creature[0] for creature, _ in options})]
+def walker_facts(labels: list[str]) -> list[str]:
+    """One fact for each planeswalker on this attack menu, in the order of the menu."""
+    options = _read(labels)
+    facts = []
     for walker in dict.fromkeys(target for _, target in options if target):
         _, name, loyalty = walker
         attackers = [creature for creature, target in options if target == walker]
@@ -137,6 +137,13 @@ def new_facts(seat: play.Seat, menu: list) -> list[str]:
         else:
             facts.append(f'Your attackers cannot kill {name} this turn, even together.')
     return facts
+
+
+def new_facts(seat: play.Seat, menu: list) -> list[str]:
+    """The facts of the format `back`: the attack back, then one for each planeswalker."""
+    labels = [label for label, _ in menu]
+    attackers = {creature[0] for creature, _ in _read(labels)}
+    return [_back_fact(seat, attackers), *walker_facts(labels)]
 
 
 def _relabel(prompt, menu, labels):
@@ -261,8 +268,9 @@ def _table(rows, sample):
     return '\n\n'.join(tables)
 
 
-def _marks(rows, sample):
-    """A line for each mark of each format and mode, and one for each verdict."""
+def _marks(rows, sample, names=FORMATS):
+    """A line for each mark of each format and mode, and one for each verdict. The first of names
+    is today's."""
     total = {label: len({c.name for c in sample if c.label == label}) for label in LABELS}
 
     def measured(mode, fmt):
@@ -274,9 +282,9 @@ def _marks(rows, sample):
         return n, sum(r['bad'] for r in mine), sum(len(r['replies']) for r in mine)
 
     lines, verdicts = [], []
-    for fmt in FORMATS[1:]:
-        for mode in _ASKED_IN[fmt]:
-            today, bad_today, replies_today = measured(mode, 'today')
+    for fmt in names[1:]:
+        for mode in _ASKED_IN.get(fmt, MODES):
+            today, bad_today, replies_today = measured(mode, names[0])
             n, bad, replies = measured(mode, fmt)
 
             def said(label, did):
