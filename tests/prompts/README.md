@@ -1,6 +1,6 @@
 # Saved prompts
 
-Games replayed through the pilot. Every menu and prompt is committed, so a change to them shows in a diff. The Java pilot has to write the same files (`docs/java-move.md`). Spec 008 has the reasons.
+Games replayed through the pilot. Every menu and prompt is committed, so a change to them shows in a diff. They also have to stay the same when the pilot reads the `SeatView` instead of the text (step R of `docs/java-move.md`). Spec 008 has the reasons.
 
     python3 tools/prompts.py            compare, print a diff, exit 1 if anything differs
     python3 tools/prompts.py --write    write the expected files again

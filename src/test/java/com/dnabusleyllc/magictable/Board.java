@@ -17,6 +17,8 @@ import forge.game.zone.*;
 import forge.util.*;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
@@ -56,12 +58,18 @@ final class Board {
     AiProfileUtil.loadAllProfiles(R + "ai/");
   }
 
-  private final ClaudeController.Seat seat = new ClaudeController.Seat("You", "key");
+  final ClaudeController.Seat seat;
   final Game game;
   final Player you, them;
   final ClaudeController pilot;
 
   Board() {
+    this(false);
+  }
+
+  /** person: whether a person plays your seat. */
+  Board(boolean person) {
+    seat = new ClaudeController.Seat("You", "key", person);
     GameRules rules = new GameRules(GameType.Constructed);
     RegisteredPlayer p1 = new RegisteredPlayer(new Deck("you")),
         p2 = new RegisteredPlayer(new Deck("them"));
@@ -155,6 +163,22 @@ final class Board {
     return sa;
   }
 
+  /** A creature of yours enters from your hand, and what triggers on that waits for the stack. */
+  Card enters(String name) {
+    Card c = inHand(name);
+    game.getTriggerHandler().resetActiveTriggers();
+    return game.getAction().moveToPlay(c, null, AbilityKey.newMap());
+  }
+
+  /** Puts what has triggered on the stack. The names of the cards there, the top first. */
+  List<String> stackTriggers() {
+    game.getTriggerHandler().runWaitingTriggers();
+    game.getStack().addAllTriggeredAbilitiesToStack();
+    List<String> r = new ArrayList<>();
+    for (var on : game.getStack()) r.add(on.getSpellAbility().getHostCard().getName());
+    return r;
+  }
+
   /** The views the seat was given so far. */
   List<String> views() {
     return seat.views;
@@ -205,6 +229,18 @@ final class Board {
     seat.request(List.of(), 10_000);
     seat.request(List.of("D" + seat.prompts, answer), 0);
     return result.get(10, TimeUnit.SECONDS);
+  }
+
+  /**
+   * Asks the pilot on a thread of its own, as a game does, and leaves the answers to the caller.
+   */
+  <T> Future<T> start(Function<ClaudeController, T> call) {
+    pilot.batchTurn = game.getPhaseHandler().getTurn();
+    FutureTask<T> task = new FutureTask<>(() -> call.apply(pilot));
+    Thread thread = new Thread(task);
+    thread.setDaemon(true);
+    thread.start();
+    return task;
   }
 
   /** Everything the seat has been told, its own answers included. */

@@ -26,12 +26,27 @@ public class Duel {
     return v;
   }
 
+  /** How long a seat's request waits for a question, in milliseconds. */
+  static final long WAIT = 560_000;
+
   /**
    * A seat played by the built-in AI has nobody to talk to, so its channel gets a key that nobody
    * knows.
    */
   static String key(String k) {
     return k.equals("AI") ? UUID.randomUUID().toString() : k;
+  }
+
+  /** Whether seat 1 and seat 2 are played by people, from the third line on stdin. */
+  static boolean[] people(String line) {
+    String[] words = line.trim().split(" ");
+    boolean[] r = new boolean[2];
+    for (int i = 1; i < words.length; i++) {
+      if (!words[i].equals("1") && !words[i].equals("2"))
+        throw new IllegalArgumentException("a person's seat is 1 or 2, not '" + words[i] + "'");
+      r[words[i].equals("1") ? 0 : 1] = true;
+    }
+    return r;
   }
 
   static Deck load(String f) throws Exception {
@@ -81,13 +96,15 @@ public class Duel {
     AiProfileUtil.loadAllProfiles(R + "ai/");
     long seed = seed();
     MyRandom.setRandom(new Random(seed));
-    // stdin: nameA keyA deckfileA / nameB keyB deckfileB / adminkey ; nothing secret on the command
-    // line
+    // stdin: nameA keyA deckfileA / nameB keyB deckfileB / adminkey, then the numbers of the seats
+    // that people play ; nothing secret on the command line
     Scanner in = new Scanner(System.in);
     String[] A = in.nextLine().split(" ", 3), B = in.nextLine().split(" ", 3);
-    String admin = in.nextLine().trim(), dir = need("dir");
-    ClaudeController.Seat s1 = new ClaudeController.Seat(A[0], key(A[1])),
-        s2 = new ClaudeController.Seat(B[0], key(B[1]));
+    String third = in.nextLine(), dir = need("dir");
+    boolean[] person = people(third);
+    String admin = third.trim().split(" ")[0];
+    ClaudeController.Seat s1 = new ClaudeController.Seat(A[0], key(A[1]), person[0]),
+        s2 = new ClaudeController.Seat(B[0], key(B[1]), person[1]);
     GameRules rules = new GameRules(GameType.Constructed);
     rules.setGamesPerMatch(1);
     RegisteredPlayer p1 = new RegisteredPlayer(load(A[2])), p2 = new RegisteredPlayer(load(B[2]));
@@ -127,8 +144,13 @@ public class Duel {
                               for (String x; (x = r.readLine()) != null && !x.equals("\u0004"); )
                                 if (!x.isBlank()) c.add(x);
                               String rep;
-                              if (key.equals(s1.key)) rep = s1.request(c, 560000);
-                              else if (key.equals(s2.key)) rep = s2.request(c, 560000);
+                              ClaudeController.Seat seat =
+                                  key.equals(s1.key) ? s1 : key.equals(s2.key) ? s2 : null;
+                              if (seat != null)
+                                rep =
+                                    !c.isEmpty() && c.get(0).equals("json")
+                                        ? seat.requestView(c.subList(1, c.size()), WAIT)
+                                        : seat.request(c, WAIT);
                               else if (key.equals(admin))
                                 rep =
                                     c.contains("spectate")
