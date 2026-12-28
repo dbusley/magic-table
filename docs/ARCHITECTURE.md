@@ -23,6 +23,7 @@ flowchart LR
 | --- | --- |
 | `app.py` | Browser menu. `Launcher` checks every value against known lists and runs one set of games at a time. |
 | `play.py` | `Model` talks to a model server. `Seat` is one pilot's loop. `one_game` owns a game from start to files on disk. `main` is the command line. |
+| `pilot.py` | For a program that started a table itself: plays one seat in a process of its own with `Model` and `Seat`, lists the local models, or loads one (spec 042). It takes and gives one JSON object a line on stdin and stdout, and a seat ends when stdin closes. Nothing starts it yet. Spec 043 makes the Java app do so. |
 | `bench.py` | The interval for a win rate, the saved results of benchmark runs, the seeds of each list of deals, and the comparison of two arms deal by deal. |
 | `reading.py` | Says what kind of deck the opponent has, its colors and how sure it is, from the cards they have shown: by comparing them with the decks named in `decks/kinds.json`, and by judging the cards themselves. It reads no hand and no deck of the game. Nothing in a game calls it yet (spec 019). |
 | `viewer.py` | `Recorder` photographs the table. `Show` holds the live game and finds old ones. `serve` is the web server. |
@@ -140,7 +141,7 @@ Each arm of a saved run also has `blunders`: how many ended games were counted a
 
 ## Trust boundaries
 
-- **Between seats:** the key. `play.py` keeps both in one process, so models cannot cross. Two Claude agents using `seat.py` could find each other's key in the process list. We ask them not to and count their calls.
+- **Between seats:** the key. `play.py` keeps both in one process, so models cannot cross. Two Claude agents using `seat.py` could find each other's key in the process list. We ask them not to and count their calls. A process of `pilot.py` knows one key, that of its own seat, and gets it on stdin.
 - **The log** (spec 049). Forge writes it for everyone at the table, and some lines name a card in a hand. A seat is told only the lines that `OpenLog.open` lets through, a model, a Claude agent and a person alike. The referee's picture, `gamelog.txt` and replays keep the whole log.
 - **Model output** is untrusted text. It is stripped of control characters, shown with `textContent`, and can only choose numbers.
 - **A person's seat in the Java app** (spec 044). While such a game is on, what the app answers depends only on what the asker may know. Every picture goes through `Table.seen`, which copies a list of fields and nothing else: a field added to the pictures stays hidden until it is added there. Other hands are only counted, a face-down card in exile and a type chosen in secret are left out, and `Table.open` keeps the lines of Forge's log that name no hidden card. The card texts come from the person's own `SeatView`, which has the printed cards, and a viewer gets those of the cards it sees when a question comes. A card that comes and goes between two questions has no text until the game is over. There are no reasons. `/game` shows a seat's own hand only if `as` names it. Anyone who can open the page can ask for any seat, so a game between two people needs a secret for each (backlog item 20). Once the game is over and its files are written, `/game` shows everything.
