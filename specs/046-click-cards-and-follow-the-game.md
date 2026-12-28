@@ -38,7 +38,8 @@ This is the last part of step O in `docs/java-move.md`. After spec 045 a person 
 
 New functions in `viewer.html`, between `// pure:start` and `// pure:end`:
 
-    // What clicking each card offers, by card id: {"57": ["#0","#1"]}.
+    // What clicking each card offers, by card id: {"57": {ids:["#0"], list:false}}.
+    // list: a click opens the list. Otherwise it does or picks the one choice.
     function clicks(view)
     // The steps to show for the pictures after `from`, up to `to`: [{at, text}].
     // One for each move and each new turn of anyone but `me`, in order.
@@ -53,7 +54,9 @@ New functions in `viewer.html`, between `// pure:start` and `// pure:end`:
 ### Clicking cards
 
 - Cards that a choice belongs to have a gold edge. The rest do nothing, as today. This is only while the question is open and the board is the current one.
-- **Priority:** a card with one choice does it at once. With several, such as with and without a kicker, a small list opens at the card, with the same words as in the panel. Escape or a click elsewhere closes it. Tapping for mana counts only after `Tap lands yourself` was pressed, so a click on a land never taps it by accident.
+- **Priority, a card in your hand:** with one choice, a click does it at once. With several, such as with and without a kicker, a small list opens at the card, with the same words as in the panel.
+- **Priority, any other card:** a click always opens the list, also with one choice. A wrong click on a permanent with an ability could sacrifice it. This holds for the battlefield, and for cards in a graveyard or in exile that can be played.
+- Escape or a click elsewhere closes it. Tapping for mana counts only after `Tap lands yourself` was pressed, so a click on a land never taps it by accident.
 - **Targets and other choices of cards:** a click picks the card, wherever it is shown. A player is picked by the name beside their life. Cards that are not on the board, such as those from a library, are only in the panel.
 - **Attack:** a click on a creature sends it at the player, and a second click takes it back. If there are planeswalkers to attack, the list opens instead.
 - **Block:** a click on your creature and then on an attacker makes a block. The same again takes it back. Every block is also a line in the panel.
@@ -88,6 +91,10 @@ The recorder takes a picture every 0.2 seconds, and Forge's AI often makes sever
 
 `wentBy` reads only the two views and the last answer. If it cannot tell, it says nothing.
 
+### Settled by the owner
+
+On 2026-12-27 the owner decided: a step stays for 1.6 seconds at Normal and can be skipped. A click plays at once only for a card in hand with one choice. A card on the battlefield with an ability always opens the list. Targets, attackers and blockers take one click.
+
 ### Other files
 
 - `README.md`: clicking, the steps and their speed.
@@ -98,7 +105,7 @@ Expect about 190 lines of code in one file.
 
 ## 5. Acceptance criteria
 
-- **AC-1** For saved views of every kind of question, every id that `clicks` gives is a choice of the view and belongs to that card. Every choice with a card is under it. `tap` choices are left out until they are asked for.
+- **AC-1** For saved views of every kind of question, every id that `clicks` gives is a choice of the view and belongs to that card. Every choice with a card is under it. `tap` choices are left out until they are asked for. `list` is false for a card in hand with one choice, and true for one with several. At priority it is true for a card on the battlefield, in a graveyard or in exile, also with one choice. For a target, a blocker, and an attacker with one thing to attack, it is false.
   Check: tests/test_viewer.py::Seat.test_clicks
 - **AC-2** `steps` gives one step for each move of an opponent and each new turn, in order. A picture with seven moves gives seven steps, and a picture with only your own moves gives none. It works for a person in either seat, and for two opponents.
   Check: tests/test_viewer.py::Seat.test_steps
@@ -111,7 +118,7 @@ Expect about 190 lines of code in one file.
 - **AC-6** A game without a person has no steps, no gold edges and no new requests.
   Check: tests/test_viewer.py::Seat.test_other_games_are_unchanged
 - **AC-7** A game can be played with the board alone.
-  Check: manual: play `red` against Forge's AI with `control_lantern` by clicking cards only, with a kicked spell, a target on each side, an attack on Jace if he comes, and a double block. Use the panel only for pass, End turn and Done. Say where the board was not enough.
+  Check: manual: play `red` against Forge's AI with `control_lantern` by clicking cards only, with a kicked spell, a target on each side, an attack on Jace if he comes, and a double block. A click on Fanatical Firebrand on the battlefield opens the list and does nothing yet. Use the panel only for pass, End turn and Done. Say where the board was not enough.
 - **AC-8** Nothing flies by.
   Check: manual: in the same game, read each opponent's turn at Normal. Compare `Since your last choice` with the steps you saw: none is missing, unless a step said so. Press `Skip` in one turn: the question is there at once, and `Since your last choice` has the moves.
 - **AC-9** Only the page changed.
@@ -134,5 +141,4 @@ Expect about 190 lines of code in one file.
 
 ## 7. Open questions
 
-1. **How long does a step stay?** Too short flies by, too long is tiring. Suggestion: 1.6 seconds, changed with the speed list the page already has, and `Skip` for the rest of the turn.
-2. **Does a click on a card play it at once?** With one choice, a list of one is an extra click each time. A wrong click cannot be taken back. Suggestion: play it at once, as Arena does, and open the list when there are several.
+None

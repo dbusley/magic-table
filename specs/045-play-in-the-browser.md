@@ -186,6 +186,10 @@ The archive is older than the source since spec 030. It knows neither the `json`
 - The rebuild is the last commit of the branch, made from the merged `main`, with no game and no benchmark running.
 - Pilots get the same text and menus as before. Forge's AI still plays against a clock, so games drift apart as they always do.
 
+### Settled by the owner
+
+On 2026-12-27 the owner decided: the archive is rebuilt here after 041 and again with 2c, the table names the alternative cost, End turn still asks about attacking, and one press sends a choice, except when the turn would end with a land left to play, and for Concede and Stop.
+
 ### Other files
 
 - `README.md`: playing in the browser, what Forge decides, Concede and Stop. The sentence about `make java` for the formats goes.
@@ -270,7 +274,4 @@ The functions run in Node, as those of spec 007 do. The views in the tests come 
 
 ## 7. Open questions
 
-1. **Rebuild `runtime.zip` here, and again with 2c?** Without it only people who can run `make java` can play before 2c. Each rebuild adds about 30 MB to the repository for good. Suggestion: yes, once here after 041 is merged, and once with 2c.
-2. **Should the table name the alternative cost?** The page could guess it by looking for the cost in the card's text, without touching Java. That fails when something changes the cost. Suggestion: the table says it, in about 10 lines, because the archive is rebuilt anyway.
-3. **Does End turn still ask about attacking?** The table asks, and the page could answer "no attack" by itself. Suggestion: ask. The page says so on the button, and a forgotten attack is worse than one more press.
-4. **Does one press send a choice?** A wrong press cannot be taken back. Asking each time would make every turn slower. Suggestion: send at once, except when the turn would end with a land left, and for Concede and Stop.
+None
