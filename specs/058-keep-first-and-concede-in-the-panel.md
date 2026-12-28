@@ -2,7 +2,7 @@
 id: "058-keep-first-and-concede-in-the-panel"
 title: "A person keeps or mulligans before picking the bottom cards, and Concede moves to the panel"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "038-a-persons-seat"
