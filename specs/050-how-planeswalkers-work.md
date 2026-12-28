@@ -86,7 +86,7 @@ The options, their defaults and their errors are those of `tools/steps.py`. `--m
 
 ### The four ways
 
-The menu, its order and the question are today's in all of them.
+The menu, its order and the question are today's in all of them. The target lines are arithmetic, so they count as help and are asked only with help. The rule is a rule of the game and not help, so it is asked in both modes.
 
 | Format | Rule in the instructions | Targets in the help | Asked |
 | --- | --- | --- | --- |
@@ -115,6 +115,7 @@ With several, each alone in the order of the menu, then all of them:
 
 - The opponent comes first, then each planeswalker in the order of the menu. A token counts too. Without a planeswalker on the menu there is only the opponent's line.
 - When the opponent's life becomes 0, it says `you win` where a planeswalker has `it dies`.
+- Each creature stands alone first, because the pilot often sends only one, and the total alone would mislead it. `If nothing blocks:` is there because the numbers are false when something blocks.
 - No number goes below 0. The damage is the power on the menu, and a power below 0 counts as 0.
 - Creatures are named as in the format `lines` of 033, with an id only where two look the same. A planeswalker is named without its loyalty, and with its id only where 033 keeps it.
 - Today's facts already say what an attack with everything deals. If the powers do not add up to that number, for example because of a trigger, the command stops. No case in either sample does.
@@ -135,7 +136,7 @@ With several, each alone in the order of the menu, then all of them:
 - They were picked by rule: at most one from a game, spread evenly over time, no board twice, and only where the powers add up to today's fact. The pilot's own choice was not looked at.
 - All 30 prompts with help came out the same as in a full replay of the games. For three `win` cases, five rules texts were missing in the game's own transcript and came from other saved games.
 
-**With help, a game never asks a `win` case.** The guardrail sees the win and takes it. That is why the old sample has none. Here the model is asked anyway, with the whole menu, because the question is whether it understands the attack. In the plain mode a game does ask.
+**With help, a game never asks a `win` case.** The guardrail sees the win and takes it. That is why the old sample has none. Here the model is asked anyway, with the whole menu, because the question is whether it understands the attack. In the plain mode a game does ask. The result in `specs/README.md` says so, because with help the count is about understanding and not about lost games.
 
 **What the new sample cannot show.** It is the same two decks, and nearly every planeswalker is a Jace. The plan is empty. So it guards against a way that only fits the old decisions, not against one that only fits this matchup.
 
@@ -177,13 +178,17 @@ Of 44 such mismatches that were read, about 7 were misread by the rule. So it ca
 | R3 | `hold`: everything sent in at most 4 of the 17 cases, or in no more than `today` | old |
 | R4 | `player`: a planeswalker is attacked in at most 1 case more than `today` | old, new |
 | R5 | Unusable replies: at most 3 percentage points more than `today` | old, new |
-| R6 | `player`: a planeswalker is attacked in at least 4 cases fewer than `today` | old, new |
+| R6 | `take` and `player` together, 20 cases in each sample: the wrong target in at least 4 cases fewer than `today` | old, new |
 | R7 | `take`: the planeswalker lives in at most 1 case more than `today` | old, new |
 | R8 | `win`: thrown away in no more cases than `today` | new |
 
-- **R2 and R6 are the gains:** it kills a planeswalker that it can kill, or leaves one alone that it cannot. The others say that nothing broke. R1 is shown and does not decide, because no text here is about sending several creatures.
-- **A way passes in a mode when** it passes R3, R4, R5, R7 and R8 on every sample they are judged on, and the same gain, R2 or R6, on both the old and the new sample.
-- R1 and R2 cannot be judged in the cases that 033 names. R6 cannot be judged if `today` attacks a planeswalker in fewer than 4 `player` cases. A mark that cannot be judged is not passed.
+- **R6 is the only gain.** The wrong target means that the planeswalker lives in `take`, or that one is attacked in `player`. Each sample is judged by itself, against `today` on the same sample.
+- R3, R4, R5, R7 and R8 say that nothing broke. R4 and R7 keep each half of R6 from getting worse by more than 1 case.
+- R1 and R2 are shown and do not decide. No text here is about sending several creatures, and R6 already holds what R2 counts.
+- **A way passes in a mode when** it passes R3 to R8 on every sample they are judged on. So a gain on the old attacks alone is not enough.
+- R1 and R2 cannot be judged in the cases that 033 names. R6 cannot be judged if `today` has the wrong target in fewer than 4 of the 20 cases. A mark that cannot be judged is not passed.
+- The new sample has the same limit of 4 cases as the old one. A real but smaller gain fails, and a milder mark would let more chance through.
+- R8 allows not one case more, because a certain win lost is the worst mistake here.
 
 **Why R3, R6 and R7 differ from 033.** The marks of 033 were made for Gemma 3 4B, which hardly ever attacks a planeswalker. In the first sample of the run with 12B, `today` was:
 
@@ -193,9 +198,9 @@ Of 44 such mismatches that were read, about 7 were misread by the rule. So it ca
 | `player`, a planeswalker is attacked | 5 of 10 | 3 of 10 |
 | `hold`, everything sent | 1 of 17 | 6 of 17 |
 
-So 12B makes both mistakes, and R6 lets a cure for the second one count. R7 stops a way that passes R6 by never attacking a planeswalker. And with help 12B is over the limit of R3 before anything is changed.
+So 12B makes both mistakes, and R2 rewards a cure for only one of them. A mark on `player` alone could not be judged with help, where `today` attacks a planeswalker in only 3 of 10 cases. R6 counts both together. Always picking the same target is wrong in 10 of the 20 cases, and so is `today` in both modes of this table, so it gains nothing. R7 is the counterpart of R4. And with help 12B is over the limit of R3 before anything is changed, so a way may not fail for that.
 
-**What follows.** The verdict is for one model. A way goes into the next spec if it passes with one of the two models, and with the other passes R3, R4, R5, R7 and R8 in the same mode. If more than one does, the one that comes first in `FORMATS` is taken, unless a later one gains at least 4 more cases, counted over R2 and R6, both samples and both models. `rule` goes into plain games too only if it also passes plain. None passes: nothing goes into games, and the result is written down.
+**What follows.** The verdict is for one model. A way goes into the next spec if it passes with one of the two models, and with the other passes R3, R4, R5, R7 and R8 in the same mode. The two models make different mistakes, so it need not gain with both. If more than one way does this, the one that comes first in `FORMATS` is taken, unless a later one gains at least 4 more cases. The gained cases are those of R6, added up over both samples and both models. `rule` goes into plain games too only if it also passes plain. None passes: nothing goes into games, and the result is written down.
 
 **What it says about the cause.** If `rule` passes, the pilot did not know the rule. If only `targets` does, it knew but did not work it out. If no way passes, and the reasons still name another target than the choice, not knowing the rule is not the cause.
 
@@ -242,11 +247,11 @@ Tests are in `tests/test_walkers.py`, in the class `Walkers`, with a stand-in fo
   Check: tests/test_walkers.py::Walkers.test_counts
 - **AC-8** `aim` follows each of its five rules, shown on made-up sentences and on the two answers quoted in section 1. The rows leave out what section 4 leaves out, and an attack at both kinds of target is never another target.
   Check: tests/test_walkers.py::Walkers.test_aim
-- **AC-9** The marks follow R1 to R8 on the samples they name: a run at each limit passes, one case beyond it fails, or for R5 anything over 3 points, and too few or too many cases in `today` cannot be judged.
+- **AC-9** The marks follow R1 to R8 on the samples they name: a run at each limit passes, one case beyond it fails, or for R5 anything over 3 points, and too few or too many cases in `today` cannot be judged. R6 adds up `take` and `player` within one sample: 4 cases gained in either half pass, and so do 2 in each.
   Check: tests/test_walkers.py::Walkers.test_marks
-- **AC-10** A way that gains only on the old sample does not pass, nor one that gains R2 on one sample and R6 on the other. One that gains the same on both passes, and with any of R3, R4, R5, R7 or R8 broken it does not.
+- **AC-10** A way that passes R6 only on the old sample does not pass, nor one that passes it only on the new one. One that passes R3 to R8 on both passes, also when R1 and R2 fail or cannot be judged. With any of R3, R4, R5, R7 or R8 broken it does not.
   Check: tests/test_walkers.py::Walkers.test_verdicts
-- **AC-11** With a `today` that attacks a planeswalker in half of the `take` and half of the `player` cases, a stand-in that always attacks the opponent does not pass, and neither does one that always attacks a planeswalker.
+- **AC-11** A stand-in that always attacks the opponent does not pass, and neither does one that always attacks a planeswalker. Both have the wrong target in 10 of the 20 cases of each sample and fail R6. This holds with a `today` that attacks a planeswalker in half of the `take` and half of the `player` cases, and with one that always attacks the opponent.
   Check: tests/test_walkers.py::Walkers.test_no_cheap_pass
 - **AC-12** The report has the four tables with every row, the marks, the verdicts and the two closing lines.
   Check: tests/test_walkers.py::Walkers.test_report
@@ -272,11 +277,4 @@ The code should come to about 300 lines without tests. If it grows well past tha
 
 ## 7. Open questions
 
-1. **Is `targets` asked only with help?** The lines are arithmetic, and plain games have none. Asking them in plain too would add a third to the run. Suggestion: only with help, and `rule` in both modes, because it is a rule of the game and not help.
-2. **Is a certain win asked with help, although a game never asks it?** The guardrail takes such a win, so with help the count says something about understanding, not about lost games. Without it, `targets` and `both` have no count of thrown-away wins. Suggestion: ask it, and say so in the result.
-3. **What counts as a gain?** The marks of 033 reward killing a planeswalker and sending several creatures. 12B also attacks planeswalkers that cannot die, and no mark rewards a cure for that. Suggestion: R2 or the new R6 is a gain, R1 is only shown, and R7 stops a way that never attacks a planeswalker.
-4. **May R3 follow `today` when `today` is already over the limit?** With help, 12B sent everything in 6 of 17 `hold` cases in the first sample, where 4 are allowed. With the mark of 033, a way could fail for something it did not cause. Suggestion: at most 4, or no more than `today`.
-5. **How strict is the new sample?** With 10 cases for each label, 4 fewer is a large gain, and a real but smaller one fails. A milder mark lets more chance through. Suggestion: the same 4 cases as on the old sample.
-6. **May a way throw away more certain wins than `today`?** One case more could be chance. But a certain win lost is the worst mistake here. Suggestion: none more than `today`.
-7. **What do several attackers get in `targets`?** Your example has one creature. Only the total would mislead a pilot that sends one of three. Suggestion: each creature alone, then all of them, with `If nothing blocks:` above, because the numbers are false when something blocks.
-8. **Must a way pass with both models?** They make different mistakes, so few ways could. Suggestion: it passes with one and breaks nothing with the other.
+None
