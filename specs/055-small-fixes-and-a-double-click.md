@@ -2,7 +2,7 @@
 id: "055-small-fixes-and-a-double-click"
 title: "Three small fixes, and a file that starts the Java app with a double click"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "016-java-tests"
   - "037-new-game-in-java"
