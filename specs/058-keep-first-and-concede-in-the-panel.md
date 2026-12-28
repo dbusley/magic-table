@@ -96,6 +96,10 @@ In this table's Commander the first mulligan is **not** free. The rules make it 
 - It stays usable while an answer is being sent, and the 0.4 seconds in which a new question takes no answer do not apply to it.
 - If it has the focus when a new question comes, it keeps the focus. If it goes because the game ended, the focus goes to the panel.
 
+### Decisions
+
+On 2026-12-28 the owner decided: at the mulligan that costs the whole hand, nothing more is asked and the game starts with an empty hand. Forge's line `mulliganed down to 7 cards` stays as it is for a person, because the line about keeping has the number that counts.
+
 ### `runtime.zip`
 
 It is rebuilt here with `make java` and `make runtime`, because a player gets the table from it. If spec 055 is approved too, it also rebuilds the archive. Whichever is built second starts from a `main` that has the first.
@@ -147,5 +151,4 @@ The Java tests for A run Forge's own `MulliganService` on a board with libraries
 
 ## 7. Open questions
 
-1. **What happens at the mulligan that costs the whole hand?** All seven cards would go to the bottom, so there is nothing to pick and no hand to mulligan again. Suggestion: ask nothing more and start the game with an empty hand. The question before it already says that 6 cards would go to the bottom.
-2. **May the log say `mulliganed down to 7 cards` for a person?** Forge writes that line before the bottom cards leave, so it can say 6 only if Forge or the page is changed. Suggestion: leave it. It is true at that moment, and the line about keeping has the real number.
+None
