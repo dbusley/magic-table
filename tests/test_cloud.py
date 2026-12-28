@@ -37,7 +37,7 @@ def refuse(status, text='no', headers=None, **error):
 
 
 class Listener(ThreadingHTTPServer):
-    daemon_threads = True
+    daemon_threads = False  # so that server_close waits for them
     # six seats at once: with the usual 5, a slow computer can drop one before it is counted
     request_queue_size = 64
 
@@ -55,6 +55,8 @@ class Server:
         server = self
 
         class Handler(BaseHTTPRequestHandler):
+            timeout = 20
+
             def log_message(self, *a):
                 pass
 
@@ -84,8 +86,11 @@ class Server:
             do_GET = do_POST = do_CONNECT = one
 
         self.httpd = Listener(('127.0.0.1', 0), Handler)
-        threading.Thread(target=self.httpd.serve_forever, args=(0.01,), daemon=True).start()
+        serving = threading.Thread(target=self.httpd.serve_forever, args=(0.01,), daemon=True)
+        serving.start()
+        # the last one runs first
         test.addCleanup(self.httpd.server_close)
+        test.addCleanup(serving.join, 20)
         test.addCleanup(self.httpd.shutdown)
         self.url = f'http://127.0.0.1:{self.httpd.server_address[1]}'
 
@@ -135,6 +140,16 @@ class Base(unittest.TestCase):
         ):
             patch.start()
             self.addCleanup(patch.stop)
+        # after the patches, so that it runs before they are lifted
+        self.addCleanup(self.join_new, set(threading.enumerate()))
+
+    def join_new(self, before):
+        """Waits for the threads started since `before`. One that is left would call what the next
+        test has patched, and between two tests the real address of a local model."""
+        new = [t for t in threading.enumerate() if t not in before]
+        for t in new:
+            t.join(20)
+        self.assertEqual([t.name for t in new if t.is_alive()], [], 'left running')
 
     def folder(self):
         t = tempfile.TemporaryDirectory(prefix='with space ')
@@ -154,10 +169,12 @@ class Base(unittest.TestCase):
 
 
 class Table:
-    """A stand-in for the table: every seat is asked `turns` times, and then the game is over."""
+    """A stand-in for the table: every seat is asked `turns` times. The game is over when all of
+    them have been, so that no result depends on which seat is faster."""
 
     def __init__(self, turns=2):
-        self.turns, self.folder, self.asked = turns, None, {}
+        self.turns, self.folder, self.seats = turns, None, set()
+        self.asked, self.done = {}, set()
         self.lock = threading.Lock()
 
     def send(self, seat, *cmds):
@@ -171,8 +188,10 @@ class Table:
         with self.lock:
             k = self.asked[seat.name] = self.asked.get(seat.name, 0) + 1
             if k > self.turns:
-                with open(os.path.join(self.folder, 'result.txt'), 'w') as f:
-                    f.write('seed 1\nGAME OVER. Winner: Ada on turn 5 | Ben lost\n')
+                self.done.add(seat.name)
+                if self.done >= self.seats:
+                    with open(os.path.join(self.folder, 'result.txt'), 'w') as f:
+                        f.write('seed 1\nGAME OVER. Winner: Ada on turn 5 | Ben lost\n')
                 return 'THE GAME IS OVER'
         # a question of its own each time, so that no answer is taken off the menu
         return ASK.replace('CHOOSE one', f'CHOOSE one, number {k},')
@@ -218,7 +237,9 @@ class Runs(Base):
             seen.cmds.append(cmd)
             seen.children.append(dict(os.environ))
             table.folder = os.path.dirname(stdout.name)
-            table.asked = {}
+            table.asked, table.done = {}, set()
+            pilots = (('Ada', ada), ('Ben', ben))
+            table.seats = {n for n, w in pilots if w not in ('ai', 'me')}
             if ada == ben == 'ai':  # nobody would ask the table, so the game ends at once
                 with open(os.path.join(table.folder, 'result.txt'), 'w') as f:
                     f.write('GAME OVER. Winner: Ada on turn 1')
@@ -246,11 +267,15 @@ class Runs(Base):
             warnings.simplefilter('ignore', ResourceWarning)
             for patch in patches:
                 stack.enter_context(patch)
+            before = set(threading.enumerate())
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
                 try:
                     play.main()
                 except SystemExit as e:
                     code = str(e)
+                finally:
+                    # a seat can still be waiting for its model: not after the patches are gone
+                    self.join_new(before)
             seen.environ_left = dict(os.environ)
         seen.out, seen.exit = out.getvalue(), code
         games = os.path.join(home, 'games')
@@ -561,7 +586,9 @@ class Calls(Runs):
             self.assertEqual(self.ask(self.cloud(server.url)).reply, GOOD)
             self.assertEqual((proxy.requests, len(server.requests)), ([], 1))
             # for another host the proxy of the settings is used, and it never sees the key
-            r = self.ask(self.cloud('https://api.example.invalid'))
+            cloud = self.cloud('https://api.example.invalid')
+            r = self.ask(cloud)
+        self.assertEqual((len(proxy.requests), cloud._bill.calls), (4, 4))
         self.assertIn('the model server stopped answering (', r.lost)
         self.assertEqual({x.method for x in proxy.requests}, {'CONNECT'})
         self.assertNotIn(KEY, repr([(x.path, x.headers) for x in proxy.requests]))
@@ -712,12 +739,15 @@ class Key(Runs):
             (RuntimeError(KEY), 'the answer was not in the expected format'),
         ):
             cloud = self.cloud('https://api.example.invalid')
+            tried = []
 
             def open(req, timeout, error=error):
+                tried.append(req)
                 raise error
 
             cloud._open = open
             r = self.ask(cloud)
+            self.assertEqual((len(tried), cloud._bill.calls), (4, 4), why)
             self.assertEqual(r.lost, f'the model server stopped answering ({why})')
             self.assertEqual(cloud.problem, r.lost)
 
@@ -1023,8 +1053,9 @@ class Wrong(Runs):
         cloud = self.cloud('http://127.0.0.1:9')
         refusal = ConnectionRefusedError(111, 'Connection refused')
         del self.waits[:]
-        with mock.patch.object(socket, 'create_connection', side_effect=refusal):
+        with mock.patch.object(socket, 'create_connection', side_effect=refusal) as connect:
             r = self.ask(cloud)
+        self.assertEqual(connect.call_count, 4)
         self.assertRegex(r.lost, r'^the model server stopped answering \(.*refused.*\)$')
         self.assertEqual((cloud._bill.calls, self.waits), (4, [5, 20, 60]))
         # a certificate that cannot be checked, before and after the connection
@@ -1044,17 +1075,19 @@ class Wrong(Runs):
                 'the certificate of api.example.invalid could not be checked. With Python from '
                 'python.org, run "Install Certificates.command" once',
             )
-            self.assertEqual((len(tried), self.waits), (1, []))
+            self.assertEqual((len(tried), cloud._bill.calls, self.waits), (1, 1, []))
         # another failure of TLS is a lost connection
         cloud = self.cloud('https://api.example.invalid')
+        tried = []
 
         def cut(req, timeout):
+            tried.append(req)
             raise urllib.error.URLError(ssl.SSLError('handshake cut off'))
 
         cloud._open = cut
         del self.waits[:]
         self.assertIn('stopped answering (', self.ask(cloud).lost)
-        self.assertEqual(self.waits, [5, 20, 60])
+        self.assertEqual((len(tried), cloud._bill.calls, self.waits), (4, 4, [5, 20, 60]))
         # the limit, before anything is sent
         server = Server(self)
         cloud = self.cloud(server.url, limit=1)
@@ -1082,6 +1115,7 @@ class Wrong(Runs):
             self.assertIsNone(r.exit)
             self.assertEqual(len(r.games), 2, step)  # the first pair's first game went well
             self.assertEqual([s['winner'] for s in r.summaries], ['Ada', 'void'])
+            self.assertIn(f'\nCloud: {len(server.requests)} calls to ', r.out, step)
             said = [l for l in r.out.splitlines() if l.startswith('Stopping: ')]
             self.assertEqual(len(said), 1, step)
             if message:
@@ -1192,6 +1226,7 @@ class Limit(Runs):
         waiting, over = threading.Event(), threading.Event()
         threads = []
         server = Server(self, refuse(500))
+        self.addCleanup(over.set)
         main, pause, looks = threading.current_thread(), time.sleep, []
 
         def nap(s):
@@ -1241,6 +1276,7 @@ class Limit(Runs):
         waiting, wake = threading.Event(), threading.Event()
         threads = []
         server = Server(self, refuse(500))
+        self.addCleanup(wake.set)
         main, pause = threading.current_thread(), time.sleep
         finish = play.viewer.Recorder.finish
 
