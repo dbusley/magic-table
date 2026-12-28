@@ -1,7 +1,8 @@
 #!/bin/bash
 # Starts the Java app of Magic Table with a double click. Options go to the app unchanged.
 # Works with the bash 3.2 that macOS ships.
-unset CDPATH
+# Nothing from the environment but JAVA_HOME, HOME and PATH has a say in what this file does.
+unset CDPATH GLOBIGNORE
 cd "$(dirname "$0")" || exit 1
 
 # Also a JVM that exits by itself on Ctrl+C must end this file, without a message.
@@ -56,6 +57,7 @@ if ! find_java; then
   printf '%s' "$found"
   command -v brew >/dev/null 2>&1 || stop 'Install one from https://adoptium.net and open this file again.'
   printf 'Install it now with "brew install openjdk@21"? [y/N] '
+  yes='' # read leaves it as it was when the input is closed
   read -r yes || true
   case $yes in
     y|Y|yes|YES|Yes) brew install openjdk@21 || { pause; exit 1; } ;;
@@ -84,15 +86,22 @@ clean_up() {
 unpack() {
   local new n=0
   echo 'Unpacking the card data (first run only, up to a minute)...'
-  tmp=$(mktemp -d "$PWD/runtime.tmp-XXXXXX") || failed
-  trap clean_up EXIT
+  # The folder gets its name and its trap before it is there. No signal can come between them.
+  tmp=$PWD/runtime.tmp-$$-$RANDOM
+  # No second signal stops the cleaning up.
+  trap "trap '' INT TERM HUP; clean_up" EXIT
+  mkdir "$tmp" || failed
   # A name of its own, so that it can be told apart if mv puts it inside another runtime/.
   new=${tmp##*/}-new
-  mkdir "$tmp/$new" && (cd "$tmp/$new" && "$JAVA_HOME/bin/jar" xf ../../runtime.zip) &&
+  # exec, so that after a signal this file waits for jar itself before it removes the folder.
+  mkdir "$tmp/$new" && (cd "$tmp/$new" && exec "$JAVA_HOME/bin/jar" xf ../../runtime.zip) &&
     echo "$mark" >"$tmp/$new/.stamp" && [ "$(cat "$tmp/$new/.stamp")" = "$mark" ] || failed
   # One start at a time changes runtime/. A lock that was left behind is taken after 10 seconds.
-  until mkdir runtime.tmp-lock 2>/dev/null || [ $n -ge 10 ]; do n=$((n + 1)); sleep 1; done
-  trap '' INT TERM HUP
+  # From taking it until it is given back, no signal ends this file, so none leaves it behind.
+  until trap '' INT TERM HUP; mkdir runtime.tmp-lock 2>/dev/null || [ $n -ge 10 ]; do
+    trap 'exit 130' INT TERM HUP
+    n=$((n + 1)); sleep 1
+  done
   # Another program may have finished the same unpacking meanwhile. Then that one stays.
   if ! current; then
     if [ -e runtime ] || [ -L runtime ]; then mv runtime "$tmp/old"; fi

@@ -9,6 +9,9 @@ import runtime
 NAME = 'magic-table-java.command'
 # Not what else is on the PATH of whoever runs the tests.
 SYSTEM = '/usr/bin:/bin:/usr/sbin:/sbin'
+SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+# Waits for a signal, in short sleeps: one that comes before a sleep has started still ends it.
+NAP = 'nap() { n=0; while [ $n -lt 600 ]; do sleep 0.05; n=$((n + 1)); done; }\n'
 HOMEBREW = 'opt/openjdk@21/libexec/openjdk.jdk/Contents/Home'
 MACOS = 'Java/JavaVirtualMachines/{}/Contents/Home'
 FILES = {'app/a.class': 'one', 'lib/x.jar': 'two', 'res/r.txt': 'three'}
@@ -24,6 +27,12 @@ NOT_BUILT = 'Magic Table could not be built. The lines above say why. The first 
 
 def which(name):
     return shutil.which(name, path=SYSTEM)
+
+
+def signals():
+    """As in a terminal. In the background SIGINT comes ignored, and under nohup SIGHUP."""
+    for s in SIGNALS:
+        signal.signal(s, signal.SIG_DFL)
 
 
 def write(path, text, run=False):
@@ -49,7 +58,7 @@ class Launch(unittest.TestCase):
         self.out, self.java_ran, self.brewed = self.at('gradlew.log'), self.at('java'), self.at('brew')
         self.tools, self.fixed = self.at('tools'), self.at('fixed')
         # Only these are on the PATH, so no Java and no brew of this computer is found.
-        for tool in 'dirname readlink sed head shasum mktemp mv rm cat mkdir rmdir sleep ln'.split():
+        for tool in 'dirname readlink sed head shasum mv rm cat mkdir rmdir sleep ln'.split():
             self.tool(tool, f'exec "{which(tool)}" "$@"')
         self.env = dict(
             PATH=self.tools,
@@ -73,8 +82,8 @@ class Launch(unittest.TestCase):
         write(self.script, text, run=True)
         write(
             os.path.join(self.folder, 'gradlew'),
-            '#!/bin/sh\nprintf \'%s\\n\' "$PWD" "$JAVA_HOME" "$JAVA" "$@" >"$OUT"\n'
-            '[ "$GRADLE" != hang ] || { trap \'exit 130\' INT; echo >"$MARK"; sleep 30; }\n'
+            '#!/bin/sh\n' + NAP + 'printf \'%s\\n\' "$PWD" "$JAVA_HOME" "$JAVA" "$@" >"$OUT"\n'
+            '[ "$GRADLE" != hang ] || { trap \'exit 130\' INT TERM HUP; echo >"$MARK"; nap; }\n'
             'exit ${GRADLE:-0}\n',
             run=True,
         )
@@ -96,11 +105,14 @@ class Launch(unittest.TestCase):
         if javac:
             write(os.path.join(home, 'bin', 'javac'), '#!/bin/sh\n', run=True)
         # What jar xf ARCHIVE does, or one of the ways it can end.
-        jar = """unzip() { "$PY" -I -m zipfile -e "$1" .; }
+        jar = NAP + """unzip() { "$PY" -I -m zipfile -e "$1" .; }
 case $JAR in
 fail) echo part >part; exit 1 ;;
 full) unzip "$2"; ln -s /dev/null .stamp ;;
-hang) echo part >part; trap 'exit 130' INT; echo >"$MARK"; sleep 30 ;;
+hang) echo part >part; here=$PWD
+    # Like a JVM, it takes a moment to end, and its folder has to be there until then.
+    trap 'sleep 0.2; [ -d "$here" ] || echo >"$MARK.early"; exit 130' INT TERM HUP
+    echo >"$MARK"; nap ;;
 both) echo >"$MARK.$$"; while [ "$(echo "$MARK".* | wc -w)" -lt 2 ]; do sleep 0.05; done; unzip "$2" ;;
 other) unzip "$2"; mkdir -p ../../runtime; cp -R . ../../runtime; echo theirs >../../runtime/theirs
     "$PY" -I -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$2" >../../runtime/.stamp ;;
@@ -112,20 +124,34 @@ esac"""
     def installed(self):
         return self.jdk(f'{self.fixed}/homebrew/{HOMEBREW}')
 
-    def run_it(self, *args, answer='', **env):
-        if os.path.exists(self.out):
-            os.remove(self.out)
-        done = subprocess.run(
-            ['/bin/bash', self.script, *args],
+    def start(self, *args, **more):
+        """The file started, as the leader of its own group, which a signal of a test reaches."""
+        given = dict(
             cwd=self.base,
-            env=dict(self.env, **env),
-            input=answer,
+            env=self.env,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             encoding='utf-8',
-            timeout=60,
+            start_new_session=True,
+            preexec_fn=signals,
         )
-        return done.returncode, done.stdout.splitlines()
+        given.update(more)
+        p = subprocess.Popen(['/bin/bash', self.script, *args], **given)
+        self.addCleanup(self.end, p)
+        return p
+
+    def end(self, p):
+        if p.poll() is None:
+            os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
+
+    def run_it(self, *args, answer='', **env):
+        if os.path.exists(self.out):
+            os.remove(self.out)
+        p = self.start(*args, env=dict(self.env, **env), stdin=subprocess.PIPE)
+        said = p.communicate(answer, timeout=60)[0]
+        return p.returncode, said.splitlines()
 
     def started(self):
         """What gradlew was given: its folder, JAVA_HOME, JAVA and the arguments. None if not run."""
@@ -154,35 +180,31 @@ esac"""
         self.assertRegex(stamp, r'^[0-9a-f]{64}\n$')
         os.remove(os.path.join(self.runtime, 'kept'))
 
-    def assert_no_leftovers(self):
-        self.assertEqual([x for x in os.listdir(self.folder) if x.startswith('runtime.tmp-')], [])
+    def leftovers(self):
+        return [x for x in os.listdir(self.folder) if x.startswith('runtime.tmp-')]
 
-    def interrupted(self, **env):
-        """Press Ctrl+C, which reaches every program of the terminal, once MARK says it is time."""
+    def assert_no_leftovers(self):
+        self.assertEqual(self.leftovers(), [])
+
+    def assert_no_leftovers_but_the_lock(self):
+        self.assertEqual(self.leftovers(), ['runtime.tmp-lock'])
+
+    def wait_for(self, path):
+        end = time.monotonic() + 20
+        while not os.path.exists(path):
+            self.assertLess(time.monotonic(), end, path)
+            time.sleep(0.01)
+
+    def interrupted(self, sig=signal.SIGINT, **env):
+        """Send a signal to every program of the terminal, once MARK says it is time."""
         if os.path.exists(self.at('mark')):
             os.remove(self.at('mark'))
-        p = subprocess.Popen(
-            ['/bin/bash', self.script],
-            env=dict(self.env, **env),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            encoding='utf-8',
-            start_new_session=True,
-            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
-        )
-        try:
-            end = time.monotonic() + 20
-            while not os.path.exists(self.at('mark')):
-                self.assertLess(time.monotonic(), end)
-                time.sleep(0.02)
-            os.killpg(p.pid, signal.SIGINT)
-            said = p.communicate(timeout=20)[0].splitlines()
-        finally:
-            if p.poll() is None:
-                os.killpg(p.pid, signal.SIGKILL)
-                p.communicate()
-        return p.returncode, said
+        p = self.start(env=dict(self.env, **env))
+        self.wait_for(self.at('mark'))
+        os.killpg(p.pid, sig)
+        said = p.communicate(timeout=20)[0].splitlines()
+        # bash itself names a signal that ended a program of its own.
+        return p.returncode, [x for x in said if not re.search('Terminated|Hangup', x)]
 
     def test_finds_java(self):
         self.old_runtime()
@@ -289,9 +311,11 @@ esac"""
         self.assertEqual(self.tree(self.runtime), was)
         self.assert_no_leftovers()
 
-        # And for Ctrl+C.
-        self.assertEqual(self.interrupted(JAR='hang'), (130, [UNPACKING]))
-        self.assertIsNone(self.started())
+        # The same for Ctrl+C, SIGTERM and a closed window.
+        for sig in SIGNALS:
+            self.assertEqual(self.interrupted(sig, JAR='hang'), (130, [UNPACKING]), sig)
+            self.assertIsNone(self.started())
+            self.assertFalse(os.path.exists(self.at('mark.early')), 'it did not wait for jar')
         self.assertEqual(self.tree(self.runtime), was)
         self.assert_no_leftovers()
 
@@ -301,8 +325,9 @@ esac"""
         self.assertEqual(self.run_it(), (1, [UNPACKING, NOT_UNPACKED]))
         self.assertEqual(self.tree(self.runtime), was)
         self.assert_no_leftovers()
-        # Ctrl+C between the two moves waits until both are done.
-        self.tool('mv', f'case $2 in */old) "{which("mv")}" "$@"; kill -INT $PPID; exit 0 ;; esac\n{mv}')
+        # A signal between the two moves waits until both are done.
+        kills = 'kill -INT $PPID; kill -TERM $PPID; kill -HUP $PPID'
+        self.tool('mv', f'case $2 in */old) "{which("mv")}" "$@"; {kills}; exit 0 ;; esac\n{mv}')
         self.assertEqual(self.run_it()[0], 0)
         self.assert_unpacked()
         # Another program puts its folder there at the last moment: theirs stays, ours goes.
@@ -334,32 +359,29 @@ esac"""
         shutil.rmtree(self.runtime)
         self.old_runtime()
         os.remove(self.at('mark'))
-        both = [
-            subprocess.Popen(
-                ['/bin/bash', self.script],
-                env=dict(self.env, JAR='both'),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-            for _ in range(2)
-        ]
-        try:
-            self.assertEqual([p.wait(timeout=30) for p in both], [0, 0])
-        finally:
-            for p in both:
-                if p.poll() is None:
-                    os.killpg(p.pid, signal.SIGKILL)
-                    p.wait()
+        quiet = dict(env=dict(self.env, JAR='both'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        both = [self.start(**quiet) for _ in range(2)]
+        self.assertEqual([p.wait(timeout=30) for p in both], [0, 0])
         self.assert_unpacked()
         self.assert_no_leftovers()
-        self.assertNotIn('runtime.tmp-lock', os.listdir(self.folder))
 
-        # Ctrl+C ends the app without another message, also right after the unpacking.
+        # It ends the app without another message, also right after the unpacking.
+        for sig in SIGNALS:
+            self.old_runtime()
+            self.assertEqual(self.interrupted(sig, GRADLE='hang'), (130, [UNPACKING, STARTING]), sig)
+            self.assertEqual(self.interrupted(sig, GRADLE='hang'), (130, [STARTING]), sig)
+
+        # It ends the wait for a lock too.
+        lock = os.path.join(self.folder, 'runtime.tmp-lock')
+        os.mkdir(lock)
+        nap = which('sleep')
+        self.tool('sleep', f'echo >"$MARK"; exec "{nap}" 30')
         self.old_runtime()
-        self.assertEqual(self.interrupted(GRADLE='hang'), (130, [UNPACKING, STARTING]))
-        self.assertEqual(self.interrupted(GRADLE='hang'), (130, [STARTING]))
+        for sig in SIGNALS:
+            self.assertEqual(self.interrupted(sig), (130, [UNPACKING]), sig)
+            self.assert_no_leftovers_but_the_lock()
+        os.rmdir(lock)
+        self.tool('sleep', f'exec "{nap}" "$@"')
 
         # A lock that was left behind holds nothing up for good.
         os.mkdir(os.path.join(self.folder, 'runtime.tmp-lock'))
@@ -368,6 +390,86 @@ esac"""
         self.assertEqual(self.run_it()[0], 0)
         self.assert_unpacked()
         self.assert_no_leftovers()
+
+    def test_one_start_changes_runtime_at_a_time(self):
+        self.installed()
+        self.old_runtime()
+        held, waits, moved, broke = (self.at(x) for x in ('held', 'waits', 'moved', 'broke'))
+        mv, nap = which('mv'), which('sleep')
+        # The first start has moved the old runtime/ away. It goes on when the second one has
+        # either come to wait for the lock or, wrongly, moved something itself.
+        self.tool(
+            'mv',
+            f'''if [ "$ROLE" = second ]; then echo >"{moved}"; fi
+"{mv}" "$@" || exit 1
+if [ "$ROLE $1" = "first runtime" ]; then
+    echo >"{held}"
+    while [ ! -e "{waits}" ] && [ ! -e "{moved}" ]; do "{nap}" 0.01; done
+    [ ! -e "{moved}" ] || echo >"{broke}"
+fi''',
+        )
+        # The second one waits here until the lock is given back.
+        self.tool('sleep', f'echo >"{waits}"; while [ -d runtime.tmp-lock ]; do "{nap}" 0.01; done')
+        first = self.start(env=dict(self.env, ROLE='first'))
+        self.wait_for(held)
+        second = self.start(env=dict(self.env, ROLE='second'))
+        said = [p.communicate(timeout=30)[0].splitlines() for p in (first, second)]
+        self.assertFalse(os.path.exists(broke), 'the second start did not wait')
+        self.assertEqual(said, [[UNPACKING, STARTING]] * 2)
+        self.assertEqual([first.returncode, second.returncode], [0, 0])
+        self.assertFalse(os.path.exists(moved), 'the first one\'s runtime/ was not left to stay')
+        self.assert_unpacked()
+        self.assert_no_leftovers()
+
+    def test_a_signal_at_any_moment(self):
+        self.installed()
+        self.old_runtime()
+        was = self.tree(self.runtime)
+        mkdir, rm = which('mkdir'), which('rm')
+        for sig in SIGNALS:
+            kill = f'trap "" INT TERM HUP; kill -{sig.name[3:]} 0'
+            # Right after the temporary folder is made, before this file hears of it.
+            made = f'case "$*" in *-new|*lock) ;; *runtime.tmp-*) {kill} ;; esac'
+            self.tool('mkdir', f'"{mkdir}" "$@" || exit 1\n{made}')
+            self.tool('mktemp', f'"{which("mktemp")}" "$@" || exit 1\n{kill}')
+            code, said = self.run_it()
+            self.assertEqual((code, said), (130, [UNPACKING]), sig)
+            self.assertEqual(self.tree(self.runtime), was)
+            self.assert_no_leftovers()
+            self.tool('mkdir', f'exec "{mkdir}" "$@"')
+            # A second one while it cleans up.
+            self.tool('rm', f'case "$*" in *runtime.tmp-*) {kill} ;; esac\nexec "{rm}" "$@"')
+            code, said = self.run_it(JAR='fail')
+            self.assertEqual((code, said), (1, [UNPACKING, NOT_UNPACKED]), sig)
+            self.assert_no_leftovers()
+            self.tool('rm', f'exec "{rm}" "$@"')
+        for sig in SIGNALS:
+            # Right after the lock is taken: it is not left behind.
+            self.old_runtime()
+            self.tool('mkdir', f'"{mkdir}" "$@" || exit 1\ncase "$*" in *lock) trap "" INT TERM HUP; kill -{sig.name[3:]} 0 ;; esac')
+            self.assertEqual(self.run_it()[0], 0, sig)
+            self.assert_unpacked()
+            self.assert_no_leftovers()
+
+    def test_the_environment_has_no_say(self):
+        home = self.jdk(f'{self.fixed}/jvm/d')
+        precious = self.at('precious')
+        self.old_runtime(precious)
+        names = 'found mark tmp seen s n new home v real p l yes'.split()
+        hostile = dict.fromkeys(names, precious)
+        hostile.update(yes='y', n='99', GLOBIGNORE=f'{self.fixed}/jvm/*', CDPATH=self.base)
+        self.assertEqual(self.run_it(**hostile), (0, [UNPACKING, STARTING]))
+        self.assertEqual(self.started()[1], home)
+        self.assert_unpacked()
+        self.assertEqual(sorted(self.tree(precious)), ['.stamp', os.path.join('app', 'mine')])
+        # With the input closed, a yes from outside installs nothing.
+        shutil.rmtree(home)
+        self.tool('brew', f'echo "$@" >>"{self.brewed}"')
+        p = self.start(env=dict(self.env, **hostile), stdin=None, preexec_fn=lambda: (signals(), os.close(0)))
+        said = p.communicate(timeout=30)[0]
+        self.assertEqual(p.returncode, 1, said)
+        self.assertIn('Nothing was installed.', said)
+        self.assertFalse(os.path.exists(self.brewed))
 
     def test_says_what_is_missing(self):
         def stops(*lines, answer='', **env):
@@ -398,13 +500,7 @@ esac"""
 
         # In a terminal it waits for Return.
         main, terminal = pty.openpty()
-        p = subprocess.Popen(
-            ['/bin/bash', self.script],
-            env=self.env,
-            stdin=terminal,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-        )
+        p = self.start(stdin=terminal, encoding=None)
         try:
             os.write(main, b'n\n')
             said = b''
@@ -414,10 +510,10 @@ esac"""
                 said += more
             self.assertIsNone(p.poll(), 'it did not wait')
             os.write(main, b'\n')
+            # On macOS the file cannot end while what the terminal echoed is unread.
+            os.read(main, 1000)
             self.assertEqual(p.wait(timeout=20), 1)
         finally:
-            p.kill()
-            p.communicate()
             os.close(main)
             os.close(terminal)
 
