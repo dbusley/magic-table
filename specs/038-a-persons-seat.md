@@ -1,7 +1,7 @@
 ---
 id: "038-a-persons-seat"
 title: "Send a seat its view, and ask a person about optional costs and triggers"
-version: 1
+version: 2
 status: implemented
 depends_on:
   - "000-baseline"
@@ -38,7 +38,7 @@ It serves two lines of `INTENT.md`: "Hidden information stays hidden", and "The 
 | **2b**, how costs are paid | Which cards to sacrifice, exile, tap, return, reveal or behold, and which counters to remove. Convoke, improvise and delve. How often to pay a cost such as multikicker. X above 10. | 230 |
 | **2c**, everything else, and the archive | The other rows of the list in section 4 of spec 030. `play.py` says that `me` is a person. `runtime.zip` is rebuilt, once for 030 and all three parts. | 270 |
 
-They are built in this order, and step O waits for 2c. Section 4 says which part has which row, and what was found in Forge's code for 2b and 2c.
+They are built in this order. Step O does not wait for 2c: spec 045 rebuilds `runtime.zip` first, and 2c rebuilds it again. Section 4 says which part has which row, and what was found in Forge's code for 2b and 2c.
 
 ## 2. Non-goals
 
@@ -117,7 +117,7 @@ One new kind of question and one new kind of choice. Only a person's seat gets t
 | Question | `order` | Put all choices in order. `min` and `max` are both their number. The answer has every id once: `#1;#0`. |
 | Choice | `trigger` | `card` is the card it comes from, `text` is what Forge prints for it. The label is the card's name, `: ` and the text. |
 
-A `cast` choice of a person's seat has a `text` if optional costs are part of it: each cost as Forge's `OptionalCostValue` prints it, joined with `, `. It is empty for a spell without them, and always for other seats. The label does not change.
+A `cast` choice of a person's seat has a `text` if an alternative cost or optional costs are part of it: the name of the alternative cost, such as `Evoke` (spec 045), then each optional cost as Forge's `OptionalCostValue` prints it, joined with `, `. It is empty for a spell without them, and always for other seats. The label does not change.
 
 ### Test classes
 

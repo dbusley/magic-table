@@ -1,7 +1,7 @@
 ---
 id: "041-games-with-a-commander"
 title: "The game's process plays Brawl and two-player Commander"
-version: 1
+version: 2
 status: implemented
 depends_on:
   - "000-baseline"
@@ -37,13 +37,13 @@ This is the first part of backlog item 14. A game can be Brawl or Commander betw
 
 A person comes first and models later. So this part makes the process, the saved data and the page ready, and Forge's AI plays both seats. Playing such a game in the browser seat is a later spec, and models come after that.
 
-**When to build it.** After 037 and 038, and before part 2c of step M, so that `runtime.zip` is rebuilt once for all of them. It does not need part 2b.
+**When to build it.** After 037 and 038, and before spec 045, which rebuilds `runtime.zip` for all of them. It does not need part 2b.
 
 **Size.** About 200 lines in five code files: 95 in `Duel`, 50 in `SeatView`, 30 in `Table`, 15 in `ViewerApp` and 12 in `viewer.html`. That is an estimate from a trial of the first two, so it is one spec. If it grows past 300, split off `Table`, `ViewerApp` and `viewer.html` as a second spec: the process and its tests stand on their own.
 
 ## 2. Non-goals
 
-- Rebuilding `runtime.zip`. Part 2c does it. Approving this spec approves that, as `CLAUDE.md` asks.
+- Rebuilding `runtime.zip`. Spec 045 does it. Approving this spec approves that, as `CLAUDE.md` asks.
 - Any change to prompts, help, menus, the text a seat gets, `ClaudeController.java` or the patch.
 - A model or a Claude agent in a seat of these formats. The process refuses them.
 - Offering the formats anywhere but on the app's command line. `play.py`, `table.py`, `app.py` and the New game menu play Constructed only for now. `play.py` stays, for models and benchmarks (ADR 0007), and gets the formats when models may play them. The menu gets them with the browser seat.
@@ -221,9 +221,9 @@ Next to a player's hand, library and graveyard, the page says for each commander
 
 Pointing at one shows the card's text, as for any card. A replay without these keys looks as it does today.
 
-### Until part 2c
+### Until spec 045
 
-`runtime.zip` keeps the old `Duel`, which does not know formats. A format game with it does not start, because the old loader fails on the line `Commander`. Whoever wants to play one first runs `make java`. The README says so until 2c, which removes that sentence.
+`runtime.zip` keeps the old `Duel`, which does not know formats. A format game with it does not start, because the old loader fails on the line `Commander`. Whoever wants to play one first runs `make java`. The README says so until 045, which removes that sentence.
 
 ### The two decks
 
@@ -273,10 +273,10 @@ On 2026-12-27 the owner decided:
 
 ### Other files
 
-- `README.md`: the formats under "Decks" and in the section on the Java app, what is not checked, and `make java` until 2c.
+- `README.md`: the formats under "Decks" and in the section on the Java app, what is not checked, and `make java` until 045.
 - `CLAUDE.md`: the command with `--format`.
 - `docs/ARCHITECTURE.md`: the third line on stdin, the deck folders, the new keys, and the rows of `Duel`, `SeatView` and `Table`.
-- `docs/java-move.md`: part 2c rebuilds the archive for this spec too, and step O names the second part of item 14.
+- `docs/java-move.md`: spec 045 rebuilds the archive for this spec too, and step O names the second part of item 14.
 - `specs/README.md`: items 14 and 38, and a new item for the misspelled card.
 
 ## 5. Acceptance criteria

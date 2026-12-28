@@ -24,9 +24,9 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
     make approve SPEC=NNN   # merge a draft's docs/ branch if need be, ask about its open questions, approve on main and push. Only the owner runs it.
     make drop SPEC=NNN BECAUSE='...'    # drop a draft on main with the reason, commit and push. Only the owner runs it.
     python3 app.py   # the browser menu
-    ./gradlew -q :app:run    # the Java app: the menu, finished games and sets of games between Forge's AIs. Needs JAVA_HOME at a JDK 21.
+    ./gradlew -q :app:run    # the Java app: the menu, where a person plays Forge's AI in the browser, finished games and sets of games. Needs JAVA_HOME at a JDK 21.
     ./gradlew -q :app:run --args="--deck-a=red --deck-b=auras"    # one game between two of Forge's AIs, shown live. Needs runtime/ unpacked.
-    ./gradlew -q :app:run --args="--format=brawl --deck-a=torbran --deck-b=torbran"    # the same in Brawl or commander, with decks from decks/brawl/ or decks/commander/. Needs make java until runtime.zip is rebuilt.
+    ./gradlew -q :app:run --args="--format=brawl --deck-a=torbran --deck-b=torbran"    # the same in Brawl or commander, with decks from decks/brawl/ or decks/commander/.
 
 ## Rules that are easy to break
 

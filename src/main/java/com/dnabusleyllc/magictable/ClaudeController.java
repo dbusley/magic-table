@@ -23,6 +23,7 @@ import java.util.*;
 import java.util.function.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 
 /**
@@ -1011,7 +1012,7 @@ public class ClaudeController extends PlayerControllerAi {
         }
     optSeen = false;
     optHosts.clear();
-    // What a person's lines have in optional costs, for the view.
+    // What a person's lines have in alternative and optional costs, for the view.
     Map<SpellAbility, String> extras = new IdentityHashMap<>();
     CardCollection av = ComputerUtilAbility.getAvailableCards(g, player);
     for (SpellAbility sa :
@@ -1029,7 +1030,11 @@ public class ClaudeController extends PlayerControllerAi {
             real.add(w);
             // Not for others: an identity hash that is taken for them changes their games.
             if (seat.person)
-              extras.put(w, set.stream().map(String::valueOf).collect(Collectors.joining(", ")));
+              extras.put(
+                  w,
+                  Stream.concat(Stream.of(alternative(w)), set.stream().map(String::valueOf))
+                      .filter(x -> !x.isEmpty())
+                      .collect(Collectors.joining(", ")));
           }
         } catch (RuntimeException e) {
           note("(skipped " + sa.getHostCard() + ": " + e + ")");
@@ -1301,6 +1306,12 @@ public class ClaudeController extends PlayerControllerAi {
     // A stable sort, so sets of one size stay in Forge's order.
     r.sort(Comparator.comparingInt(List::size));
     return r;
+  }
+
+  /** The alternative cost of this spell in words, such as "Evoke" or "Web Slinging", or "". */
+  static String alternative(SpellAbility sa) {
+    AlternativeCost a = sa.getAlternativeCost();
+    return a == null ? "" : a.name().replaceAll("(?<=[a-z])(?=[A-Z])", " ");
   }
 
   /** The spell with these optional costs added. */
