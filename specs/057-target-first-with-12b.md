@@ -36,7 +36,7 @@ This test asks 12B the 57 old attacks and the 30 new ones in `target`, and in `t
 - Any change to `play.py`, `pilot.py` or what a pilot reads in a game.
 - New wording. Both ways ask what they asked in 034 and 050, word for word.
 - The ways `order` and `each` of 034, and `rule`, `targets` and `both` of 050, or `target` together with one of them.
-- A run with Gemma 3 4B. See question 1.
+- A run with Gemma 3 4B. A pass here counts for 12B only.
 - Cloud models. `tools/walkers.py` has none either.
 - New saved attacks, or new marks.
 
@@ -137,6 +137,12 @@ Then the lines for the marks and verdicts as in 050, and:
 
 **What follows.** If `target` passes with help, the next spec may put it into games with help for 12B, and measure whether more games are won. If it passes only plain, only plain games may get it. If it does not pass, nothing goes into games, and the result is written down.
 
+**Settled by the owner.** On 2026-12-28 the owner decided:
+
+- A pass with 12B is enough, but only for 12B. A spec that puts `target` into games for every model needs a run with 4B first.
+- Both modes are asked. Only plain shows whether 12B finds the right target without the fact.
+- For "names another target", the first reason and plan of `target` count, because the target is chosen there. It decides no mark.
+
 **Other files.** `Makefile`: the new script. `tools/jobs.py`: `_TOOLS` names it, so that no benchmark starts beside it. `docs/ARCHITECTURE.md`, `tests/prompts/README.md`: what it does and reads. `specs/README.md`: the result, whatever it is.
 
 About 200 lines without tests, in three code files and the `Makefile`.
@@ -180,6 +186,4 @@ With a stand-in for the model, but for the last one.
 
 ## 7. Open questions
 
-1. **Is a pass with 12B enough?** In 050 a way needed one of the two models to pass and the other not to get worse. Here only 12B is asked. In 034, `target` with help broke nothing with 4B and gained too little, on the old attacks. Suggestion: yes, but only for 12B. A spec that puts it into games for every model needs a run with 4B first.
-2. **Should both modes be asked?** Without plain, the run takes half the time. But only plain shows whether 12B finds the right target without the fact. Suggestion: both, as in 050.
-3. **Which reason counts for "names another target" in `target`?** The first belongs to the choice of the target. The second is written after that is settled, so it would nearly always agree. Suggestion: the first. It decides no mark.
+None
