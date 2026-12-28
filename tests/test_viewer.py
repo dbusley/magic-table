@@ -1281,12 +1281,12 @@ async attack(){
     const face=P.buttons('#ch')[0],jace=P.buttons('#ch')[1];
     assert(!P.off(P.button('Done')),'none is enough');
     // each press picks one more, and after the last takes them back
-    await P.press(face);eq(pressed(),['Bear 2/2 attacks Ben (1 of 2)']);
-    await P.press(face,2);eq(pressed(),['Bear 2/2 attacks Ben (2 of 2)']);
+    await P.press(face);eq(pressed(),['Bear 2/2 attacks Ben, 1 of 2 picked']);
+    await P.press(face,2);eq(pressed(),['Bear 2/2 attacks Ben, 2 of 2 picked']);
     await P.press(face,3);eq(pressed(),[]);
     await P.press(face);await P.press(face);
     // an attacker has one target: picking it for another moves it
-    await P.press(jace);eq(pressed(),['Bear 2/2 attacks Ben (1 of 2)','Bear 2/2 attacks Jace (loyalty 4) (1 of 2)']);
+    await P.press(jace);eq(pressed(),['Bear 2/2 attacks Ben, 1 of 2 picked','Bear 2/2 attacks Jace (loyalty 4), 1 of 2 picked']);
     eq(S.posts,[]);await P.press('Done');eq(P.posts()[0].answer,'#2;#1');
     // a creature that attacks nobody yet goes first
     await comes(P,view,6);await P.press(P.buttons('#ch')[1]);await P.press(P.buttons('#ch')[0]);
@@ -1305,11 +1305,12 @@ async block(){
     view.them.battlefield=[8,9].map(id=>({id,name:'Goblin',creature:true,power:1,toughness:1,zone:'Battlefield'}));
     Object.assign(view.question,{min:0,max:2});
     const S=server({decision:5,view});const P=await page(S);
-    eq(P.names('#moves'),['Wall 0/4 blocks Goblin 1/1 ×2','Done','No block']);
-    const one=P.buttons('#ch')[0];
-    // one creature does not block two attackers that read the same
+    eq(P.names('#moves'),['Wall 0/4 blocks Goblin 1/1 (1 of 2)','Wall 0/4 blocks Goblin 1/1 (2 of 2)','Done','No block']);
+    const [one]=P.buttons('#ch');
     await P.press(one);await P.press(one);await P.press('Done');eq(P.posts()[0].answer,'none');
-    await comes(P,view,6);await P.press(P.buttons('#ch')[0]);await P.press('Done');eq(P.posts()[1].answer,'#0')},
+    // one creature blocks one attacker
+    await comes(P,view,6);const [c,d]=P.buttons('#ch');await P.press(c);await P.press(d);eq(P.buttons('#ch').map(x=>x.getAttribute('aria-pressed')).slice(0,2),['false','true']);
+    await P.press('Done');eq(P.posts()[1].answer,'#1')},
 async several(){
     const view=V('discard');Object.assign(view.question,{min:2,max:2});
     Object.assign(view.said[0],{cards:view.said[0].cards.slice(0,2),of:4});
@@ -1334,7 +1335,7 @@ async order(){
     eq(P.$('#picked').children.map(c=>c.textContent.slice(0,13)),['Nova Hellkite']);
     await P.press('Start over');eq(P.$('#picked').children,[]);
     await P.press(all[1]);await P.press(all[1]);await P.press(all[0]);
-    eq(P.$('#picked').children.length,2);
+    eq(P.$('#picked').children.map(c=>c.textContent.slice(0,6)),['Nova H','Impact']);
     await P.press('Done');eq(P.posts()[0].answer,'#1;#0')},
 async name(){
     const S=server({decision:5,view:V('name')});const P=await page(S);
@@ -1429,6 +1430,64 @@ async cards(){
     eq([ld.style['--k'],ld.dataset.more,c.dataset.more],['#5a4f63','Indestructible','Flying']);
     for(const f of P.moves)f({target:c,clientX:1,clientY:1});
     assert(P.$('#tip').textContent.includes('Flying'),P.$('#tip').textContent)},
+async twoAndTwo(){
+    const soldier=id=>({id,name:'Soldier Token',zone:'Battlefield',mine:true,creature:true,token:true,power:1,toughness:1});
+    const goblin=id=>({id,name:'Goblin Token',zone:'Battlefield',creature:true,token:true,power:1,toughness:1,tapped:true});
+    for(const needs of [0,2]){
+        const view=ask('block',[],{you:{name:'Ada',battlefield:[soldier(1),soldier(2)]},them:{name:'Ben',battlefield:[goblin(8),goblin(9)]},
+            combat:[{attacker:8},{attacker:9}]});
+        for(const s of [1,2])for(const g of [8,9])view.question.choices.push({id:'#'+view.question.choices.length,kind:'block',other:g,needs,card:soldier(s)});
+        Object.assign(view.question,{min:0,max:4});
+        const S=server({decision:5,view});const P=await page(S);
+        const more=needs?', needs 2 blockers':'';
+        const one='Soldier Token 1/1 blocks Goblin Token 1/1 (1 of 2)'+more,two='Soldier Token 1/1 blocks Goblin Token 1/1 (2 of 2)'+more;
+        eq(P.names('#ch').slice(0,2),[one+' ×2',two+' ×2']);
+        const [a,b]=P.buttons('#ch'),sent=async()=>{await P.press('Done');const x=P.posts().at(-1).answer;await comes(P,view,++S.n);return x};S.n=5;
+        await P.press(a);await P.press(b);eq(await sent(),'#0;#3','one on each');
+        const [c,d]=P.buttons('#ch');await P.press(c);await P.press(c);eq(await sent(),'#0;#2','both on one');
+        const [e,f]=P.buttons('#ch');await P.press(f);await P.press(f);eq(await sent(),'#1;#3','both on the other');
+        const [g,h]=P.buttons('#ch');await P.press(g);await P.press(g);await P.press(g);eq(await sent(),'none','taken back');
+        const [i,j]=P.buttons('#ch');await P.press(i);await P.press(i);await P.press(j);eq(await sent(),'#2;#1','one moved over');
+        const [k,l]=P.buttons('#ch');await P.press(k);await P.press(l);await P.press(k);eq(await sent(),'#0;#2','both again')}},
+async twoWalkers(){
+    const jace=id=>({id,name:'Jace',zone:'Battlefield',planeswalker:true,loyalty:4});
+    const view=ask('attack',[creature('#0',1,'Bear',8),creature('#1',1,'Bear',9),creature('#2',2,'Bear',8),creature('#3',2,'Bear',9)]);
+    view.them.battlefield=[jace(8),jace(9)];Object.assign(view.question,{min:0,max:2});
+    const S=server({decision:5,view});const P=await page(S);
+    eq(P.names('#ch').slice(0,2),['Bear 2/2 attacks Jace (1 of 2) (loyalty 4) ×2','Bear 2/2 attacks Jace (2 of 2) (loyalty 4) ×2']);
+    const [a,b]=P.buttons('#ch');await P.press(a);await P.press(b);await P.press('Done');eq(P.posts()[0].answer,'#0;#3')},
+async movedOn(){
+    // after an answer, here or in another tab, a new picture is the board
+    for(const elsewhere of [false,true]){
+        const view=V('land');view.hand=[{id:1,name:'Mountain'},{id:2,name:'Shock'}];
+        const S=server({decision:5,view});const P=await page(S);
+        const hand=()=>P.$('.me').querySelectorAll('.h > .c').length;eq(hand(),2);
+        if(elsewhere){S.decision=0;await P.pass(1000);eq([P.q(),hand()],['Waiting for Ben',1])}
+        else{await P.press('Pass');await P.pass(1000);eq(hand(),2);
+            S.frames.push(picture({at:1,nlog:1}));await P.pass(1000);eq(hand(),1)}}},
+async stopOverAReplay(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    const replay=async()=>{const id=S.id,live=S.live;Object.assign(S,{id:'old',live:false});P.$('#pick').onchange({target:{value:'old'}});await P.pass(1000);Object.assign(S,{id,live})};
+    await replay();eq([P.panel(),P.buttons('header').map(P.words)],[false,['Stop']]);
+    S.asked=[];await P.press(P.$('#stop'));
+    eq([S.posts,P.$('#sure').open,P.$('#st').textContent],[[],true,'Throw this game out? It counts for nobody.']);
+    assert(S.asked.some(u=>u.startsWith('/game?id=live&')),S.asked);
+    await P.pass(500);await P.press(P.$('#yes'));eq(S.posts.map(p=>p[0]),['/stop']);
+    // nor without an answer from the server
+    S.down=true;await P.press(P.$('#stop'));eq([S.posts.length,P.$('#sure').open],[1,true]);
+    await P.press(P.$('#back'));S.down=false;await P.pass(2000);
+    // a game of Forge's AIs is stopped at once, as before
+    Object.assign(S,{people:null});await P.press(P.$('#stop'));eq([S.posts.length,P.$('#sure').open],[2,false])},
+async refusedConcede(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    S.refuse='You have no seat in a game that is on.';
+    await P.press(P.$('#concede'));await P.pass(500);await P.press(P.$('#yes'));
+    await P.pass(3000);assert(P.$('#told').textContent.includes('no seat'),P.$('#told').textContent);
+    S.refuse='';await comes(P,V('ok'),6);eq(P.$('#told').textContent,'')},
+async scrolled(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    P.$('#ask').scrollTop=200;await P.pass(1000);eq(P.$('#ask').scrollTop,200);
+    await comes(P,V('ok'),6);eq(P.$('#ask').scrollTop,0)},
 async other(){
     // served by viewer.py or app.py: no person in /options and no people in /game
     const S=server({people:null,person:false,frames:[picture()]});const P=await page(S);
@@ -1438,7 +1497,7 @@ async other(){
     eq(P.$('#ada').children.length,0);
     await P.press(P.$('#new'));await P.pass(100);
     eq(P.$('#ada').children.map(o=>o.value),['ai']);
-    await P.press(P.$('#stop'));eq([P.$('#sure').open,S.posts.map(p=>p[0])],[false,['/stop']]);
+    S.asked=[];await P.press(P.$('#stop'));eq([P.$('#sure').open,S.posts.map(p=>p[0]),S.asked.filter(u=>u.includes('from=1000000'))],[false,['/stop'],[]]);
     assert(!P.document.body.classList.contains('seated'))},
 };
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
@@ -1521,7 +1580,7 @@ class Seat(unittest.TestCase):
         self.assertIn(jace, got['walker'][1]['text'])
         needs = [e['text'] for e in got['needs']]
         self.assertTrue(all(t.endswith(', needs 2 blockers') for t in needs), needs)
-        self.assertRegex(got['block'][0]['text'], r'^Walking Corpse 2/2 blocks .+ \d+/\d+$')
+        self.assertRegex(got['block'][0]['text'], r'^Walking Corpse 2/2 blocks .+ \d+/\d+ \(1 of 3\)$')
         says('targets', ('Walking Corpse 2/2, yours', '', 1), ('Gravedigger 2/2, yours', '', 1))
         says('discard', ("Raise the Alarm, Ada's, in hand", '', 2), ("Shock, Ada's, in hand", '', 1))
         says('target', ('Ada', '', 1), ('Ben', '', 1))
@@ -1578,6 +1637,89 @@ class Seat(unittest.TestCase):
         )
         self.assertEqual(hidden[0]['text'], 'a face-down card (Shock), yours, in exile')
         self.assertEqual(mode[0]['text'], 'Abrade deals 3 damage.')
+
+    def test_only_cards_alike_are_one_button(self):
+        for name, saved in views().items():
+            v = saved[0]
+            offered = {c['id']: c for c in v['question'].get('choices', [])}
+            (entries,) = pure(('choices', v))
+            for e in entries:
+                alike, ids = set(), []
+                for i in e['ids']:
+                    c = json.loads(json.dumps(offered[i]))
+                    ids.append(c.get('card', {}).pop('id', i))
+                    del c['id']
+                    c.pop('label', None) if 'card' in c else None
+                    alike.add(json.dumps(c, sort_keys=True))
+                self.assertEqual(len(alike), 1, (name, e['text']))
+                self.assertEqual(len(ids), len(set(ids)), (name, e['text']))
+
+        def told(cards, choices, **more):
+            you = dict(name='Ada', battlefield=cards)
+            (entries,) = pure(('choices', view('choose', choices, you=you, **more)))
+            return [(e['text'], e['hint'], e['ids']) for e in entries]
+
+        claw = dict(name='Hired Claw', zone='Battlefield', creature=True, mine=True, type='Creature')
+
+        def two(kind, first=None, second=None, **more):
+            cards = [dict(claw, id=1, **(first or {})), dict(claw, id=2, **(second or {}))]
+            offered = [dict(id='#%d' % i, kind=kind, card=c, text='Ping.') for i, c in enumerate(cards)]
+            return told(cards, offered, **more)
+
+        self.assertEqual(two('activate')[0][2], ['#0', '#1'])
+        rows = [
+            (dict(tapped=True), 'tapped'),
+            (dict(sick=True), 'new'),
+            (dict(damage=1), '1 damage'),
+            (dict(counters={'P1P1': 1}), '+1/+1'),
+            (dict(keywords=['Flying']), 'Flying'),
+            (dict(chosenType='Goblin'), 'Goblin'),
+            (dict(token=True), 'token'),
+            (dict(type='Legendary Creature'), 'Legendary Creature'),
+        ]
+        for differs, word in rows:
+            got = two('activate', differs)
+            self.assertEqual([ids for _, _, ids in got], [['#0'], ['#1']], word)
+            self.assertIn(word, got[0][1])
+        attack = dict(combat=[dict(attacker=1, blockers=[])])
+        for kind in ('activate', 'card'):
+            got = two(kind, **attack)
+            self.assertEqual([(h, i) for _, h, i in got], [('attacking', ['#0']), ('', ['#1'])])
+        blocking = dict(combat=[dict(attacker=9, blockers=[2])])
+        self.assertEqual([h for _, h, _ in two('card', **blocking)], ['', 'blocking a face-down card'])
+        aura = dict(id=7, name='Pacifism', zone='Battlefield', attachedTo=1)
+        cards = [dict(claw, id=1), dict(claw, id=2), aura]
+        got = told(cards, [dict(id='#%d' % i, kind='card', card=c) for i, c in enumerate(cards)])
+        self.assertEqual([h for _, h, _ in got], ['with Pacifism', '', 'on Hired Claw'])
+        targeted = dict(stack=[dict(card=9, name='Shock', by='Ben', text='Shock deals 2 damage to Hired Claw (2).')])
+        self.assertEqual([h for _, h, _ in two('card', **targeted)], ['', 'in Shock on the stack'])
+        # two of one spell on the stack are told apart, though nothing but their place differs
+        spell = dict(name='Shock', zone='Stack')
+        stack = [dict(card=i, name='Shock', by='Ben', text='Shock deals 2 damage to Ada.') for i in (1, 2)]
+        got = told([], [dict(id='#%d' % i, kind='card', card=dict(spell, id=i + 1)) for i in (0, 1)], stack=stack)
+        self.assertEqual([i for _, _, i in got], [['#0'], ['#1']])
+        self.assertTrue(got[0][0].endswith('(1 of 2)'))
+        # each of these two can block one of two equal attackers only
+        goblin = dict(name='Goblin', zone='Battlefield', creature=True)
+        walls = [dict(claw, id=1), dict(claw, id=2)]
+        them = dict(name='Ben', battlefield=[dict(goblin, id=8), dict(goblin, id=9)])
+        hits = [dict(id='#%d' % i, kind='block', card=walls[i], other=8 + i) for i in (0, 1)]
+        self.assertEqual([i for _, _, i in told(walls, hits, them=them)], [['#0'], ['#1']])
+        # two in exile may differ in what lets them be cast
+        flame = dict(name='Shock', zone='Exile', mine=True)
+        got = told([], [dict(id='#%d' % i, kind='cast', card=dict(flame, id=i + 1)) for i in (0, 1)])
+        self.assertEqual([i for _, _, i in got], [['#0'], ['#1']])
+        # an adventure and its creature: one card, one cost, and nothing in the view between them
+        rider = dict(name='Murderous Rider', zone='Hand', mine=True)
+        cast = [dict(id='#%d' % i, kind='cast', card=dict(rider, id=i // 2), cost='{1}{B}{B}') for i in range(4)]
+        same = 'The table does not tell these apart'
+        self.assertEqual(
+            told([], cast),
+            [
+                ('Cast Murderous Rider, {1}{B}{B} (1 of 2)', same, ['#0', '#2']),
+                ('Cast Murderous Rider, {1}{B}{B} (2 of 2)', same, ['#1', '#3']),
+            ],
+        )
 
     def test_the_question_in_words(self):
         saved = views()
@@ -1806,16 +1948,16 @@ class Seat(unittest.TestCase):
             self.assertEqual(got[name], 'ok', name + ': ' + got[name])
 
     def test_asks_and_answers(self):
-        self.played('loads', 'answers', 'soon', 'refused', 'lostAnswer', 'ends')
+        self.played('loads', 'answers', 'soon', 'refused', 'lostAnswer', 'ends', 'movedOn')
 
     def test_one_press_one_answer(self):
         self.played('readFirst', 'keys', 'land', 'twoTabs', 'lookingBack')
 
     def test_every_kind_of_question_is_answered(self):
-        self.played('attack', 'block', 'several', 'order', 'name', 'taps', 'unseen', 'forge')
+        self.played('attack', 'block', 'twoAndTwo', 'twoWalkers', 'scrolled', 'several', 'order', 'name', 'taps', 'unseen', 'forge')
 
     def test_the_game_and_the_menu(self):
-        self.played('stopAndConcede', 'replayFromTheList', 'asBen', 'menu', 'twoPeople', 'cards')
+        self.played('stopAndConcede', 'replayFromTheList', 'asBen', 'menu', 'twoPeople', 'cards', 'stopOverAReplay', 'refusedConcede')
 
     def test_other_games_are_unchanged(self):
         self.played('other')
