@@ -2,7 +2,7 @@
 id: "021-job-queue"
 title: "A queue for the measurements, part 1: say what would run"
 version: 3
-status: approved
+status: implemented
 depends_on:
   - "010-pull-request-checks"
   - "020-measuring-jobs"
