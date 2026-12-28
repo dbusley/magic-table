@@ -91,17 +91,21 @@ class Model:
                 continue
             ids = [i for i in ids if 'embed' not in i.lower()]
             hit = [i for i in ids if name and name.lower() in i.lower()]
-            if ids and (hit or not name):
-                found = (u, hit[0] if hit else ids[0])
+            # a model with exactly this name comes first, on either server
+            if ids and (name in ids or not name):
+                found = (u, name or ids[0])
                 break
-            print(
-                f'  {u} is running, but '
-                + (
-                    f'has no model matching "{name}". It has: {", ".join(ids)}'
-                    if ids
-                    else 'has no model loaded.'
+            if hit:
+                found = found or (u, hit[0])
+            elif not found:
+                print(
+                    f'  {u} is running, but '
+                    + (
+                        f'has no model matching "{name}". It has: {", ".join(ids)}'
+                        if ids
+                        else 'has no model loaded.'
+                    )
                 )
-            )
         if not found:
             sys.exit(
                 'No local model found. Start the server in LM Studio (Developer tab, Start Server) with a model loaded,\nor run Ollama with a model pulled, then try again. Use --url if it runs somewhere else.'

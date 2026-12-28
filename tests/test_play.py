@@ -1242,6 +1242,70 @@ class Questions(unittest.TestCase):
                     self.assertEqual(s.n['fallback'], 1)
 
 
+class ChosenModel(unittest.TestCase):
+    """A model with exactly the chosen name comes first, on either server (spec 042)."""
+
+    def pick(self, name, first, second=None, url=None):
+        """The address and the model that are taken, what was asked, and what was printed.
+        first and second are the models of the two servers, None for one that is down."""
+        servers = {'1234': first, '11434': second, '9': first}
+        asked, said = [], io.StringIO()
+
+        def fetch(req, timeout):
+            port, path = play.re.fullmatch(r'http://127\.0\.0\.1:(\d+)(/.*)', req).groups()
+            asked.append((port, path))
+            if servers[port] is None or path != '/v1/models':
+                raise OSError('down')
+            return io.BytesIO(json.dumps({'data': [{'id': i} for i in servers[port]]}).encode())
+
+        with mock.patch.object(play, 'fetch', fetch), contextlib.redirect_stdout(said):
+            try:
+                m = play.Model(url, name, 1, 1)
+                found = (m.url.rsplit(':', 1)[1], m.name)
+            except SystemExit:
+                found = None
+        lists = [port for port, path in asked if path == '/v1/models']
+        return found, lists, said.getvalue()
+
+    def test_exact_name_first(self):
+        both = ['1234', '11434']
+        for args, found, lists in (
+            # one server
+            (('tiny', ['tiny-it', 'tiny']), ('1234', 'tiny'), ['1234']),
+            (('tiny', ['tiny-it', 'tiny'], None, 'http://127.0.0.1:9/v1/'), ('9', 'tiny'), ['9']),
+            # two servers
+            (('tiny', ['tiny-it'], ['tiny']), ('11434', 'tiny'), both),
+            (('tiny', ['other'], ['tiny-it', 'tiny']), ('11434', 'tiny'), both),
+            (('tiny', ['tiny'], ['tiny']), ('1234', 'tiny'), ['1234']),
+            (('tiny', None, ['tiny-it', 'tiny']), ('11434', 'tiny'), both),
+            # a part of a name: the first model that contains it, on the first server with one
+            (('in', ['tiny-it', 'tiny'], ['tin']), ('1234', 'tiny-it'), both),
+            (('TINY', ['other', 'tiny-it', 'tiny']), ('1234', 'tiny-it'), both),
+            (('tiny', ['tiny-it'], None), ('1234', 'tiny-it'), both),
+            (('tiny', ['tiny-it'], ['tiny-2']), ('1234', 'tiny-it'), both),
+            (('tiny', ['other'], ['tiny-2', 'tiny-3']), ('11434', 'tiny-2'), both),
+            # no name: the first model
+            ((None, ['tiny-it', 'tiny'], ['other']), ('1234', 'tiny-it'), ['1234']),
+            (('', [], ['other', 'tiny']), ('11434', 'other'), both),
+            # an embedding model is not taken, even by its whole name
+            (('embed', ['embed'], ['embed-2']), None, both),
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(self.pick(*args)[:2], (found, lists))
+
+    def test_notes(self):
+        note = '  http://127.0.0.1:{} is running, but has no model matching "tiny". It has: {}\n'
+        for first, second, want in (
+            (['other'], ['tiny'], note.format(1234, 'other')),
+            (['tiny-it'], ['other'], ''),  # a model is found, so the other server is no news
+            (['tiny-it'], [], ''),
+            (['tiny-it'], ['tiny'], ''),
+            (['a'], ['b'], note.format(1234, 'a') + note.format(11434, 'b')),
+        ):
+            with self.subTest(first=first, second=second):
+                self.assertEqual(self.pick('tiny', first, second)[2], want)
+
+
 class EndOfSet(unittest.TestCase):
     '''play.py tells the page the final score. Stand-in games and a stand-in viewer.'''
 
