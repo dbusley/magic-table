@@ -2,7 +2,7 @@
 id: "047-index-of-games"
 title: "An index of the saved games in SQLite"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "029-same-deals"
 produces:
