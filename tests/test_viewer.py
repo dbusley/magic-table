@@ -14,7 +14,7 @@ TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
 const [name, args] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice,
-    ownTurns, ending, logLine, commanders};
+    ownTurns, ending, logLine, commanders, heading};
 process.stdout.write(JSON.stringify(f[name](...args)));
 """
 
@@ -102,6 +102,23 @@ const lose=async()=>{answer='down';await poll();await poll()};
     // an answer for a game that is no longer wanted is dropped
     answer=game('g',0);await poll();answer=game('g',0,{over:'Old.'});const p=poll();want='x';await p;
     eq([see()[0],busy],['',false],'picked meanwhile');
+    process.stdout.write('ok')})().catch(e=>{console.error(e.message);process.exit(1)});
+"""
+
+
+# what the title says as games come and go. `seen` is the title at each moment the page asks the server
+TITLES = """
+const eq=(got,want,say)=>{if(JSON.stringify(got)!==JSON.stringify(want))throw Error(say+': '+JSON.stringify(got))};
+const game=(id,live,label)=>({id,live,label,frames:[{}],feed:[],cards:{},over:''});
+const title=()=>$('#title').textContent,seen=[],push=asked.push.bind(asked);
+asked.push=x=>{seen.push(title());return push(x)};
+(async()=>{
+    answer=game('a',true,'red vs auras');await poll();eq(title(),'Magic table','a game that is on');
+    answer=game('a',false,'red vs auras');await poll();eq(title(),'red vs auras','the game is over');
+    // the next game of a set has the same decks: the title must not wait for its second answer
+    seen.length=0;answer=game('b',true,'red vs auras');await poll();eq(seen,['red vs auras','Magic table'],'the next game');
+    answer='down';await poll();await poll();eq(title(),'Magic table','the server is gone');
+    answer=game('c',false,'auras vs red');await poll();eq(title(),'auras vs red','a finished game');
     process.stdout.write('ok')})().catch(e=>{console.error(e.message);process.exit(1)});
 """
 
@@ -818,6 +835,31 @@ class Page(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout, 'ok')
 
+    def test_title_hides_the_decks_until_the_end(self):
+        label = 'red vs control lantern'
+        for game, want in (
+            (dict(live=True, label=label), 'Magic table'),
+            (dict(live=True), 'Magic table'),
+            (dict(live=False, label=label), label),
+            (dict(live=False, label=''), 'Magic table'),
+            (dict(live=False), 'Magic table'),
+            # no answer says that the game is over, so no deck is named
+            (dict(label=label), 'Magic table'),
+        ):
+            self.assertEqual(self.call('heading', game), want, game)
+        block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
+        code = re.search(r'(?s)\n// what the page knows about.*?(?=\nasync function list\()', HTML)
+        state = re.search(r'\nlet fails=0,.*;\n', HTML)[0]
+        r = subprocess.run(
+            [NODE, '-e', block + SERVER_HEAD + state + code[0] + TITLES],
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            timeout=30,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, 'ok')
+
     def test_own_turns(self):
         owners = ('Ada', 'Ben', 'Ben', 'Ada')
         frames = [frame(n, [turn(n, who)], turn=n, active=who) for n, who in enumerate(owners, 1)]
@@ -1125,6 +1167,14 @@ class Source(unittest.TestCase):
         # below the title: the strip takes a whole line of the header
         self.assertIn('flex:0 0 100%', rule('#notice'))
         self.assertIn('flex-wrap:wrap', rule('header.told'))
+
+    def test_no_deck_name_at_the_table(self):
+        # /game still sends the decks and, while a game is on, a label that names them
+        self.assertNotRegex(HTML, r'\bG\.(decks|label)\b')
+        self.assertIn("el('span','who',p.name),", HTML)
+        # only the New game menu has decks, and nothing renames the browser's tab
+        self.assertNotRegex(HTML, r'(?<!\bO)\.decks\b')
+        self.assertNotIn('document.title', HTML)
 
     def test_contrast_on_every_tint(self):
         least = {
