@@ -127,6 +127,14 @@ You can also name a deck from `decks/` for each seat, to play one game without t
 
 The games are saved in `games/` like any other. The card data has to be unpacked first, which playing any game with Python does. If it is not, the app says how.
 
+The same command plays Brawl and two-player Commander, with `--format=brawl` or `--format=commander`. The decks then come from `decks/brawl/` or `decks/commander/`:
+
+    ./gradlew -q :app:run --args="--format=brawl --deck-a=torbran --deck-b=torbran"
+
+Only Forge's AI plays these formats in the app, and only from the command line. The menu, `play.py`, `table.py` and `app.py` play 60-card games only. The page shows each commander, what it costs to cast now, and commander damage.
+
+Until `runtime.zip` is rebuilt, run `make java` once before the first such game. Without it the game does not start.
+
 If the server stops answering, the page says that it is not live, dims the board and keeps trying to reconnect. When a set of games ends, the page shows the final score.
 
 If you play a seat yourself, your opponent's hand and thoughts stay hidden until the game is over.
@@ -195,6 +203,19 @@ The prompt has changed since some results were saved. It now calls the two playe
 ## Decks
 
 Decks are text files in `decks/`, with one `count card name` per line and 60 cards in total. Names must match Forge's. The card data is a copy from December 2026, so newer cards are missing.
+
+Brawl and Commander decks are in `decks/brawl/` and `decks/commander/`. A line `Commander` comes before the commander, or before two partners, and a line `Deck` before the other cards:
+
+    Commander
+    1 Danitha Capashen, Paragon
+
+    Deck
+    1 Sol Ring (C21) 263
+    98 Plains
+
+A set in brackets and a number after it are ignored, and so is an `About` part, as Arena exports it. `Sideboard` and `Companion` are not read. There are 100 cards with the commander, in both formats. The 60-card Brawl of Arena is not supported.
+
+A game does not start with a deck that breaks these rules: a commander that can be one, partners, 100 cards, one of each card except basic lands and cards that allow more, the commander's colors, and cards that Forge knows. **Banned cards are not checked, and neither are the sets that are legal in Brawl.**
 
 ## Limitations
 

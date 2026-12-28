@@ -29,6 +29,7 @@ public final class ViewerApp {
     boolean browser = true;
     String deckA = null;
     String deckB = null;
+    String format = null;
     for (String arg : args) {
       if (arg.startsWith("--folder=")) {
         folder = Path.of(arg.substring("--folder=".length()));
@@ -38,6 +39,8 @@ public final class ViewerApp {
         deckA = arg.substring("--deck-a=".length());
       } else if (arg.startsWith("--deck-b=")) {
         deckB = arg.substring("--deck-b=".length());
+      } else if (arg.startsWith("--format=")) {
+        format = arg.substring("--format=".length());
       }
     }
     folder = folder.toAbsolutePath().normalize();
@@ -45,11 +48,13 @@ public final class ViewerApp {
     Launcher launcher = null;
     ConfigurableApplicationContext app = null;
     try {
-      if (deckA != null || deckB != null) {
+      // The menu plays Constructed only, so a format asks for decks too.
+      if (deckA != null || deckB != null || format != null) {
         table =
             new Table(
                 folder,
                 1,
+                Objects.toString(format, ""),
                 new Table.Player("Ada", "ai", Objects.toString(deckA, "")),
                 new Table.Player("Ben", "ai", Objects.toString(deckB, "")),
                 Duration.ofMinutes(30));

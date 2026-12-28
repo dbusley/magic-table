@@ -1,0 +1,469 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.dnabusleyllc.magictable;
+
+import static com.dnabusleyllc.magictable.SeatText.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import forge.deck.Deck;
+import forge.deck.DeckSection;
+import forge.game.GameEntityCounterTable;
+import forge.game.GameType;
+import forge.game.card.Card;
+import forge.game.event.GameEventPlayerPriority;
+import forge.game.phase.PhaseType;
+import forge.game.player.Player;
+import forge.game.player.PlayerView;
+import forge.game.staticability.StaticAbility;
+import forge.game.zone.ZoneType;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Brawl and Commander: the decks, the choice of format and what is shown. */
+@Timeout(20)
+class CommanderTest {
+  private static final String DANITHA = "Danitha Capashen, Paragon";
+  private static final String TORBRAN = "Torbran, Thane of Red Fell";
+
+  @TempDir Path temp;
+
+  @BeforeAll
+  static void cards() {
+    new Board();
+  }
+
+  private static Board commanderBoard() {
+    return new Board(GameType.Commander, false);
+  }
+
+  private static Map<String, Object> view(Board b) {
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+    return map(Json.read(b.views().get(b.views().size() - 1)));
+  }
+
+  private static Map<String, Object> side(Map<String, Object> view, String who) {
+    return map(view.get(who));
+  }
+
+  private static List<String> names(Map<String, Object> side) {
+    return list(side, "command").stream().map(c -> str(map(c), "name")).toList();
+  }
+
+  private static String commanders(Map<String, Object> side) {
+    return list(side, "commanders").toString();
+  }
+
+  private static String cost(Map<String, Object> view) {
+    return str(map(list(side(view, "you"), "commanders").get(0)), "cost");
+  }
+
+  private static Map<String, Object> spectate(Board b) {
+    return map(Json.read(Duel.spectate(b.game)));
+  }
+
+  private static Map<String, Object> player(Board b, int i) {
+    return map(list(spectate(b), "players").get(i));
+  }
+
+  private static void priority(Board b) {
+    b.game.fireEvent(
+        new GameEventPlayerPriority(PlayerView.get(b.you), PhaseType.MAIN1, PlayerView.get(b.you)));
+  }
+
+  private static void move(Board b, Card c, Player owner, ZoneType zone) {
+    owner.getZone(ZoneType.Command).remove(c);
+    owner.getZone(zone).add(c);
+  }
+
+  @Test
+  void constructedHasNothingNew() {
+    Board b = new Board();
+    b.yours("Mountain");
+    b.effect(b.you, "Emblem — Test");
+    b.effect(b.them, "Emblem — Test");
+    // Even a card that says it is a commander shows nothing here.
+    b.commander(b.them, TORBRAN);
+    Duel.watch(b.game);
+    priority(b);
+    String spectate = Duel.spectate(b.game);
+    for (String key : List.of("\"cz\"", "\"cmd\"", "\"cd\"", "Emblem", "Torbran"))
+      assertFalse(spectate.contains(key), key);
+    view(b);
+    String view = b.views().get(0);
+    for (String key : List.of("\"command\"", "\"commanders\"", "\"commanderDamage\"", "Emblem"))
+      assertFalse(view.contains(key), key);
+    assertEquals(List.of(), SeatView.command(b.you));
+    assertEquals(List.of(), SeatView.commanders(b.them));
+    assertEquals(List.of(), SeatView.commanderDamage(b.you));
+  }
+
+  @Test
+  void thirdLineNamesTheFormat() {
+    Map<String, List<Object>> good = new LinkedHashMap<>();
+    good.put("KEY", List.of(GameType.Constructed, false, false));
+    good.put("KEY 1", List.of(GameType.Constructed, true, false));
+    good.put("KEY brawl", List.of(GameType.Brawl, false, false));
+    good.put("KEY commander 1 2", List.of(GameType.Commander, true, true));
+    good.put("KEY commander 2", List.of(GameType.Commander, false, true));
+    good.forEach(
+        (line, want) -> {
+          boolean[] people = Duel.people(line);
+          assertEquals(want, List.of(Duel.format(line), people[0], people[1]), line);
+        });
+    for (String line :
+        List.of("KEY Brawl", "KEY 1 brawl", "KEY brawl commander", "KEY modern", "KEY brawl 3")) {
+      assertThrows(IllegalArgumentException.class, () -> Duel.format(line), line);
+      assertThrows(IllegalArgumentException.class, () -> Duel.people(line), line);
+    }
+  }
+
+  private Path deck(String text) throws IOException {
+    return Files.writeString(temp.resolve("my.txt"), text);
+  }
+
+  @Test
+  void goodDecks() throws Exception {
+    Map<String, GameType> mine =
+        Map.of(
+            "decks/brawl/torbran.txt", GameType.Brawl,
+            "decks/commander/danitha.txt", GameType.Commander);
+    for (var e : mine.entrySet()) {
+      Deck d = Duel.load(e.getKey(), e.getValue());
+      assertEquals(99, d.getMain().countAll(), e.getKey());
+      assertEquals(1, d.getCommanders().size(), e.getKey());
+    }
+    assertEquals(
+        TORBRAN,
+        Duel.load("decks/brawl/torbran.txt", GameType.Brawl).getCommanders().get(0).getName());
+    // As Arena exports it, with cards before the first heading too.
+    String arena =
+        """
+        About
+        Name My deck
+        1 Black Lotus
+
+        Commander
+        1 Danitha Capashen, Paragon (DOM) 12
+
+        Deck
+          1 Sol Ring (C21) 263
+        1 Arcane Signet (ELD)
+        97 Plains (PLST) M21-1
+        """;
+    Deck d = Duel.load(deck(arena).toString(), GameType.Commander);
+    assertEquals(99, d.getMain().countAll());
+    assertEquals(1, d.get(DeckSection.Commander).countByName(DANITHA));
+    assertEquals(1, d.getMain().countByName("Sol Ring"));
+    assertEquals("my", d.getName());
+    String first = "99 Plains\nCommander\n1 " + DANITHA + "\n";
+    assertEquals(99, Duel.load(deck(first).toString(), GameType.Brawl).getMain().countAll());
+  }
+
+  private String refusal(String text, GameType type) throws IOException {
+    String file = deck(text).toString();
+    return assertThrows(Duel.Refused.class, () -> Duel.load(file, type), text).getMessage();
+  }
+
+  private void accepted(String text, GameType type) throws Exception {
+    Duel.load(deck(text).toString(), type);
+  }
+
+  private static String with(String commanders, String cards) {
+    return "Commander\n" + commanders + "Deck\n" + cards;
+  }
+
+  @Test
+  void badDecks() throws Exception {
+    GameType c = GameType.Commander, b = GameType.Brawl;
+    String danitha = "1 " + DANITHA + "\n";
+    String no = "my.txt does not fit Commander: ";
+    assertEquals(no + "doesn't have a commander", refusal("Deck\n99 Plains\n", c));
+    assertEquals(
+        no + "has an illegal commander", refusal(with("1 Serra Angel\n", "99 Plains\n"), c));
+    assertEquals(
+        no + "has an illegal commander partnership",
+        refusal(with(danitha + "1 Ardenn, Intrepid Archaeologist\n", "98 Plains\n"), c));
+    assertEquals(
+        no + "should have at least 99 cards besides the commander",
+        refusal(with(danitha, "98 Plains\n"), c));
+    assertEquals(
+        no + "should have no more than 99 cards besides the commander",
+        refusal(with(danitha, "100 Plains\n"), c));
+    assertEquals(
+        no + "must not contain more than 1 copies of the card Sol Ring",
+        refusal(with(danitha, "2 Sol Ring\n97 Plains\n"), c));
+    assertEquals(
+        no + "must not contain more than 1 copies of the card " + DANITHA,
+        refusal(with(danitha, danitha + "98 Plains\n"), c));
+    assertEquals(
+        no
+            + "contains one or more cards that do not match the commanders color identity:"
+            + " Lightning Strike, Shock",
+        refusal(with(danitha, "1 Shock\n1 Lightning Strike\n97 Plains\n"), c));
+    assertEquals(
+        no + "there is no card \"Serra Angle\"",
+        refusal(with(danitha, "1 Serra Angle\n98 Plains\n"), c));
+    assertEquals(
+        no + "there is no card \"Sol Ring|C21\"",
+        refusal(with(danitha, "1 Sol Ring|C21\n98 Plains\n"), c));
+    assertEquals(
+        no + "line 5 is not understood: Sideboard",
+        refusal(with(danitha, "99 Plains\nSideboard\n1 Shock\n"), c));
+    assertEquals(no + "line 1 is not understood: Companion", refusal("Companion\n1 Lurrus\n", c));
+    assertEquals(no + "line 4 is not understood: Plains", refusal(with(danitha, "Plains\n"), c));
+    assertEquals(
+        no + "line 4 is not understood: 99999999999 Plains",
+        refusal(with(danitha, "99999999999 Plains\n"), c));
+    // About ends at a heading, a refused one too.
+    assertEquals(
+        no + "line 3 is not understood: Sideboard", refusal("About\nName x\nSideboard\n", c));
+    assertEquals(
+        "my.txt does not fit Brawl: there is no card \"Nope\"", refusal("1 Nope\n1 Nah\n", b));
+
+    accepted(
+        with("1 Ardenn, Intrepid Archaeologist\n1 Prava of the Steel Legion\n", "98 Plains\n"), c);
+    accepted(with("1 Ayara, First of Locthwain\n", "40 Rat Colony\n59 Swamp\n"), c);
+    String walker = with("1 Teferi, Hero of Dominaria\n", "99 Plains\n");
+    accepted(walker, b);
+    assertEquals(no + "has an illegal commander", refusal(walker, c));
+
+    // A Constructed deck is read as before, but for one with a commander.
+    String file = deck(with(danitha, "99 Plains\n")).toString();
+    assertEquals(
+        "my.txt has a commander. It needs the format brawl or commander.",
+        assertThrows(Duel.Refused.class, () -> Duel.load(file)).getMessage());
+    Deck plain = Duel.load(deck("4 Shock\n\n 20 Mountain \n").toString());
+    assertEquals(24, plain.getMain().countAll());
+  }
+
+  /** The process, given these seats and this third line. Its exit code, stdout and stderr. */
+  private Process duel(String name, String seat1, String seat2, String referee) throws Exception {
+    Path dir = Files.createDirectory(temp.resolve(name));
+    Process p =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Xmx1g",
+                "-XX:TieredStopAtLevel=1",
+                "-Dport=0",
+                "-Dlinger=0",
+                "-Ddir=" + dir,
+                "-Dres=" + System.getProperty("res"),
+                "-Dempty=" + System.getProperty("empty"),
+                "-cp",
+                System.getProperty("java.class.path"),
+                Duel.class.getName())
+            .redirectOutput(dir.resolve("out.txt").toFile())
+            .redirectError(dir.resolve("err.txt").toFile())
+            .start();
+    try (var in = p.getOutputStream()) {
+      in.write((seat1 + "\n" + seat2 + "\n" + referee + "\n").getBytes(StandardCharsets.UTF_8));
+    }
+    return p;
+  }
+
+  private void refused(Process p, String name, String last) throws Exception {
+    assertTrue(p.waitFor(15, TimeUnit.SECONDS), "still running: " + name);
+    List<String> err = Files.readAllLines(temp.resolve(name).resolve("err.txt"));
+    assertEquals(last, err.isEmpty() ? "" : err.get(err.size() - 1), name);
+    assertEquals(1, p.exitValue(), name);
+    assertFalse(Files.readString(temp.resolve(name).resolve("out.txt")).contains("ready"), name);
+  }
+
+  @Test
+  void refusedBeforeTheGame() throws Exception {
+    Path good = Path.of("decks/brawl/torbran.txt").toAbsolutePath();
+    Path bad =
+        Files.writeString(temp.resolve("Jötun.txt"), with("1 " + TORBRAN + "\n", "99 Jötun\n"));
+    List<Process> started = new ArrayList<>();
+    try {
+      // The first seat's deck is fine, so it is the second's that is named.
+      started.add(duel("deck", "Ada AI " + good, "Ben AI " + bad, "admin brawl"));
+      started.add(duel("format", "Ada AI " + good, "Ben AI " + good, "admin"));
+      started.add(duel("seat", "Ada AI " + good, "Ben b " + good, "admin brawl 1"));
+      Path other = Path.of("decks/commander/danitha.txt").toAbsolutePath();
+      started.add(duel("first", "Ada a " + other, "Ben AI " + other, "admin commander 2"));
+      // Forge's AI may play both seats.
+      started.add(duel("ai", "Ada AI " + other, "Ben AI " + other, "admin commander"));
+      refused(
+          started.get(0),
+          "deck",
+          "Refused: Jötun.txt does not fit Brawl: there is no card \"Jötun\"");
+      refused(
+          started.get(1),
+          "format",
+          "Refused: torbran.txt has a commander. It needs the format brawl or commander.");
+      refused(
+          started.get(2), "seat", "Refused: Only Forge's AI and people can play Brawl for now.");
+      refused(
+          started.get(3),
+          "first",
+          "Refused: Only Forge's AI and people can play Commander for now.");
+      Path out = temp.resolve("ai").resolve("out.txt");
+      for (int i = 0; i < 1500 && !Files.readString(out).contains("ready"); i++) Thread.sleep(10);
+      assertTrue(Files.readString(out).contains("ready"), "Forge's AI was not let in");
+    } finally {
+      started.forEach(Process::destroyForcibly);
+    }
+  }
+
+  @Test
+  void costToCastNow() {
+    Board b = new Board(GameType.Commander, true);
+    Card mine = b.commander(b.you, DANITHA);
+    b.commander(b.them, TORBRAN);
+    b.effect(b.them, "Emblem — Test");
+    b.effect(b.them, "Some Effect");
+    Duel.watch(b.game);
+    // Before anyone has had priority there is no cost.
+    assertEquals(List.of(Map.of("n", DANITHA, "cast", 0, "cost", "")), list(player(b, 0), "cmd"));
+    Map<String, Object> view = view(b);
+    assertEquals(List.of(DANITHA), names(side(view, "you")));
+    assertEquals(List.of(TORBRAN, "Emblem — Test"), names(side(view, "them")));
+    assertEquals("{2}{W}", cost(view));
+    assertEquals("{1}{R}{R}{R}", str(map(list(side(view, "them"), "commanders").get(0)), "cost"));
+    // The card in the command zone is described like any other.
+    assertTrue(map(view.get("cards")).containsKey(TORBRAN), view.toString());
+
+    priority(b);
+    assertHas(b, "\"cz\":[{\"i\":" + mine.getId() + ",\"n\":\"" + DANITHA + "\"}]");
+    assertHas(b, "\"cost\":\"{2}{W}\"");
+    assertEquals(
+        List.of(TORBRAN, "Emblem — Test"),
+        list(player(b, 1), "cz").stream().map(c -> str(map(c), "n")).toList());
+    assertTrue(map(spectate(b).get("cards")).containsKey(DANITHA));
+    assertEquals(List.of(), list(player(b, 0), "cd"));
+
+    b.you.incCommanderCast(mine);
+    assertEquals("{4}{W}", cost(view(b)));
+    b.theirs("Sphere of Resistance");
+    var before = mine.getCastFrom();
+    assertEquals("{5}{W}", cost(view(b)));
+    assertEquals(before, mine.getCastFrom());
+    // What was kept is old until the next priority.
+    assertHas(b, "\"cost\":\"{2}{W}\"");
+    priority(b);
+    assertHas(b, "\"cmd\":[{\"n\":\"" + DANITHA + "\",\"cast\":1,\"cost\":\"{5}{W}\"}]");
+
+    // In play it has none, whether or not anyone has had priority since.
+    move(b, mine, b.you, ZoneType.Battlefield);
+    assertEquals("", cost(view(b)));
+    assertEquals("", str(map(list(player(b, 0), "cmd").get(0)), "cost"));
+    assertEquals(1, num(map(list(player(b, 0), "cmd").get(0)), "cast"));
+  }
+
+  private static void assertHas(Board b, String part) {
+    String all = Duel.spectate(b.game);
+    assertTrue(all.contains(part), part + " is not in " + all);
+  }
+
+  /** Working out a cost must not ask anyone anything, and a cost that fails is left empty. */
+  @Test
+  void aCostAsksNothingAndMayFail() {
+    Board b = new Board(GameType.Commander, true);
+    b.commander(b.you, "Tasigur, the Golden Fang");
+    b.yourGraveyard("Island");
+    b.yourGraveyard("Shock");
+    assertEquals(
+        "{3}{B}", SeatView.commanders(b.you).get(0).cost(), "two of five paid from the graveyard");
+    assertEquals(2, b.you.getCardsIn(ZoneType.Graveyard).size());
+    assertEquals("", b.text());
+
+    Card broken = b.commander(b.them, TORBRAN);
+    broken
+        .getCurrentState()
+        .addStaticAbility(
+            StaticAbility.create(
+                "Mode$ SetCost | EffectZone$ All | ValidCard$ Card.Self | Type$ Spell"
+                    + " | Amount$ broken",
+                broken,
+                broken.getCurrentState(),
+                true));
+    b.game.getAction().checkStaticAbilities();
+    var before = broken.getCastFrom();
+    assertEquals(List.of(new SeatView.Commander(TORBRAN, 0, "")), SeatView.commanders(b.them));
+    assertEquals(before, broken.getCastFrom());
+  }
+
+  private static void hit(Board b, Player to, Card from, int amount, boolean combat) {
+    to.addDamageAfterPrevention(amount, from, null, combat, new GameEntityCounterTable());
+  }
+
+  @Test
+  void commanderDamage() {
+    Board b = commanderBoard();
+    Card mine = b.commander(b.you, DANITHA);
+    Card theirs = b.commander(b.them, TORBRAN);
+    Card bears = b.theirs("Grizzly Bears");
+    move(b, theirs, b.them, ZoneType.Battlefield);
+    hit(b, b.you, bears, 2, true);
+    hit(b, b.you, theirs, 3, false);
+    assertEquals(List.of(), SeatView.commanderDamage(b.you));
+    hit(b, b.you, theirs, 3, true);
+    hit(b, b.you, theirs, 1, true);
+    assertEquals(List.of(new SeatView.Struck("Them", TORBRAN, 4)), SeatView.commanderDamage(b.you));
+    assertEquals(List.of(), SeatView.commanderDamage(b.them));
+    // Whose commander it is, not who controls it.
+    mine.setController(b.them, b.game.getNextTimestamp());
+    move(b, mine, b.you, ZoneType.Battlefield);
+    hit(b, b.them, mine, 5, true);
+    assertEquals(List.of(new SeatView.Struck("You", DANITHA, 5)), SeatView.commanderDamage(b.them));
+    Map<String, Object> view = view(b);
+    assertEquals(
+        List.of(Map.of("by", "Them", "name", TORBRAN, "damage", 4)),
+        list(side(view, "you"), "commanderDamage"));
+    assertHas(b, "\"cd\":[{\"by\":\"Them\",\"n\":\"" + TORBRAN + "\",\"d\":4}]");
+    assertHas(b, "\"cd\":[{\"by\":\"You\",\"n\":\"" + DANITHA + "\",\"d\":5}]");
+
+    Board brawl = new Board(GameType.Brawl, false);
+    Card torbran = brawl.commander(brawl.them, TORBRAN);
+    move(brawl, torbran, brawl.them, ZoneType.Battlefield);
+    hit(brawl, brawl.you, torbran, 4, true);
+    assertEquals(List.of(), SeatView.commanderDamage(brawl.you));
+    assertEquals(List.of(), list(player(brawl, 0), "cd"));
+  }
+
+  /** Their commander has been cast once, has hit you, and now lies in this zone. */
+  private static List<String> hidden(ZoneType where) {
+    Board b = commanderBoard();
+    b.yourLibrary("Island");
+    b.commander(b.you, DANITHA);
+    Card theirs = b.commander(b.them, TORBRAN);
+    // The same two cards are made in both, and only change places.
+    Card other = b.nowhere(b.them, "Island");
+    Duel.watch(b.game);
+    priority(b);
+    b.them.incCommanderCast(theirs);
+    hit(b, b.you, theirs, 3, true);
+    move(b, theirs, b.them, where);
+    b.them.getZone(where == ZoneType.Hand ? ZoneType.Library : ZoneType.Hand).add(other);
+    view(b);
+    Map<String, Object> seen = player(b, 1);
+    return List.of(b.views().get(0), seen.get("cmd").toString(), seen.get("cz").toString());
+  }
+
+  @Test
+  void hiddenCommanderStaysHidden() {
+    List<String> hand = hidden(ZoneType.Hand), library = hidden(ZoneType.Library);
+    assertEquals(hand, library);
+    Map<String, Object> them = side(map(Json.read(hand.get(0))), "them");
+    assertEquals(1, num(them, "handSize"));
+    assertEquals(1, num(them, "library"));
+    assertEquals(List.of(), names(them));
+    assertEquals(List.of(Map.of("name", TORBRAN, "cast", 1)), list(them, "commanders"));
+    assertFalse(map(map(Json.read(hand.get(0))).get("cards")).containsKey(TORBRAN));
+
+    // Face down it is still named the same, and has no cost.
+    Board b = commanderBoard();
+    Card theirs = b.commander(b.them, TORBRAN);
+    move(b, theirs, b.them, ZoneType.Battlefield);
+    b.faceDown(theirs);
+    assertEquals(List.of(new SeatView.Commander(TORBRAN, 0, "")), SeatView.commanders(b.them));
+  }
+}
