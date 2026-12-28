@@ -2,7 +2,7 @@
 id: "053-no-deck-names-at-the-table"
 title: "No deck names at the table"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "017-playing-field"
@@ -66,4 +66,4 @@ Expect about three lines of code.
 
 ## 7. Open questions
 
-1. **Does the title name the decks once the game is over?** Without it, nothing on the page would say which decks a finished game was played with, not even the list of games. The game is over, so nothing is given away. Suggestion: yes, only then.
+None
