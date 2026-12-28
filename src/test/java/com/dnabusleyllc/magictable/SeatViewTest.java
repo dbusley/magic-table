@@ -583,6 +583,7 @@ class SeatViewTest {
           List.of(
               card + " - returned to Hand (could not be put on the stack)",
               card + " - [AI did not cast, no legal targets] - Whenever you cast a spell",
+              card + " - [Couldn't add to stack, failed to target] - Whenever you cast a spell",
               card + " cast",
               hidden + " cast",
               "AI cast of " + card + " was taken back")) {
@@ -629,6 +630,8 @@ class SeatViewTest {
     add.accept(GameLogEntryType.ZONE_CHANGE, "Send countered spell to Exile");
     add.accept(
         GameLogEntryType.ZONE_CHANGE, "Torbran (1) has moved from Command Zone to Ada's hand.");
+    // Every player may see damage, but a seat was never told it.
+    log.add(GameLogEntryType.DAMAGE, "Claw (18) deals 1 combat damage to Ben.");
     b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
     assertTrue(b.text().startsWith("  | " + String.join("\n  | ", told) + "\n"), b.text());
     assertEquals(
