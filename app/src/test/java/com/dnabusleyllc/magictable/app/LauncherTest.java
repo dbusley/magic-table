@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -253,16 +254,23 @@ class LauncherTest {
           tell(folder, "silent", "");
           ExecutorService pool = Executors.newFixedThreadPool(20);
           try {
-            CountDownLatch ready = new CountDownLatch(20);
             List<Future<String>> all = new ArrayList<>();
-            for (int i = 0; i < 20; i++) {
-              all.add(
-                  pool.submit(
-                      () -> {
-                        ready.countDown();
-                        ready.await();
-                        return launcher.start(asked(1));
-                      }));
+            CountDownLatch ready = new CountDownLatch(20);
+            // While this holds the lock, none of them can see whether a set is running.
+            synchronized (launcher) {
+              for (int i = 0; i < 20; i++) {
+                all.add(
+                    pool.submit(
+                        () -> {
+                          ready.countDown();
+                          ready.await();
+                          return launcher.start(asked(1));
+                        }));
+              }
+              assertTrue(ready.await(20, TimeUnit.SECONDS));
+              Thread.sleep(500);
+              assertEquals(
+                  0, all.stream().filter(Future::isDone).count(), "a start did not wait for it");
             }
             List<String> answers = new ArrayList<>();
             for (Future<String> each : all) {
@@ -489,6 +497,73 @@ class LauncherTest {
           assertTrue(text(launcher, "error").startsWith("Something went wrong: "));
           assertEquals("", text(launcher, "note"));
           Files.delete(folder.resolve("games"));
+          assertWorks(folder, launcher);
+        });
+  }
+
+  @Test
+  void unwritableFiles() throws Exception {
+    with(
+        (folder, launcher) -> {
+          tell(folder, "wait", "2");
+          startWaiting(folder, launcher, 1);
+          Path summary = games(folder).get(0).resolve("summary.json");
+          // A pipe: the summary is not written until it is read.
+          assertEquals(0, new ProcessBuilder("mkfifo", summary.toString()).start().waitFor());
+          tell(folder, "go", "");
+          until(
+              "the replay",
+              () -> Files.exists(summary.resolveSibling("replay.json.gz")) || !running(launcher));
+          Thread.sleep(300);
+          assertTrue(live(launcher).get("live").asBoolean(), "before the files are there");
+          Files.readAllBytes(summary);
+          untilOver(launcher);
+          assertFalse(live(launcher).get("live").asBoolean());
+          // A folder: it cannot be written at all.
+          TableTest.deleteNewGames(folder, List.of());
+          Files.delete(folder.resolve("decks/go"));
+          Files.delete(folder.resolve("decks/waiting-1"));
+          startWaiting(folder, launcher, 3);
+          Files.createDirectories(games(folder).get(0).resolve("summary.json"));
+          tell(folder, "go", "");
+          untilOver(launcher);
+          String error = text(launcher, "error");
+          assertTrue(error.startsWith("Something went wrong: "), error);
+          assertTrue(error.contains("summary.json"), error);
+          assertFalse(live(launcher).get("live").asBoolean(), "the set has ended");
+          assertEquals("", live(launcher).get("over").asString());
+          TableTest.deleteNewGames(folder, List.of());
+          assertWorks(folder, launcher);
+        });
+  }
+
+  /** Not only exceptions: an Error too is said, and the next Start works. */
+  @Test
+  void anErrorEndsTheSet() throws Exception {
+    with(
+        (folder, launcher) -> {
+          tell(folder, "result", "GAME OVER. Winner: Ada on turn 9 | break here\n");
+          PrintStream out = System.out;
+          // Only the line of this test's game: others print beside it.
+          System.setOut(
+              new PrintStream(out, true) {
+                @Override
+                public void println(String line) {
+                  if (line.contains("break here")) {
+                    throw new AssertionError("broken");
+                  }
+                  super.println(line);
+                }
+              });
+          try {
+            assertEquals("", launcher.start(asked(3)));
+            untilOver(launcher);
+          } finally {
+            System.setOut(out);
+          }
+          assertEquals(
+              "Something went wrong: java.lang.AssertionError: broken", text(launcher, "error"));
+          Files.delete(folder.resolve("decks/result"));
           assertWorks(folder, launcher);
         });
   }

@@ -525,6 +525,13 @@ class ViewerAppTest {
   void stoppedAppEndsTheSet() throws Exception {
     Path folder = TableTest.standIn(temp.resolve("folder"));
     TableTest.tell(folder, "wait", "2");
+    // The last picture hangs too, so the files take 2 seconds: an app that did not wait for them
+    // would be gone before.
+    TableTest.tell(
+        folder,
+        "pictures",
+        "{\"turn\":1,\"phase\":\"MAIN1\",\"active\":\"Ada\",\"players\":[],\"stack\":[],"
+            + "\"nlog\":0,\"log\":[],\"cards\":{}}\nHANG\n");
     BufferedReader[] out = new BufferedReader[1];
     Process app = menuGame(folder, 3, out);
     try (BufferedReader lines = out[0]) {
@@ -540,10 +547,23 @@ class ViewerAppTest {
       Path made = TableTest.game(folder);
       assertEquals("void", TableTest.summary(made).get("winner").asString());
       assertEquals("stopped", TableTest.summary(made).get("detail").asString());
-      assertEquals(2, TableTest.replayOf(made).get("frames").size());
+      assertEquals(1, TableTest.replayOf(made).get("frames").size());
     } finally {
       app.destroyForcibly();
     }
+  }
+
+  /**
+   * The next line, or a failure: a line that never comes must not hold up the tests. It asks before
+   * it reads, because a reader that is blocked cannot be closed.
+   */
+  private static String next(BufferedReader lines) throws Exception {
+    long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+    while (!lines.ready()) {
+      assertTrue(System.nanoTime() < end, "no line was printed for a game");
+      Thread.sleep(20);
+    }
+    return lines.readLine();
   }
 
   @Test
@@ -556,9 +576,9 @@ class ViewerAppTest {
     TableTest.tell(folder, "result-1", "GAME OVER. Winner: Ben on turn 13 | Ada life -1 |\n");
     Process app = menuGame(folder, 2, out);
     try (BufferedReader lines = out[0]) {
-      assertEquals("Game 1: Ben, turn 13 (Ada life -1)", lines.readLine());
+      assertEquals("Game 1: Ben, turn 13 (Ada life -1)", next(lines));
       TableTest.tell(folder, "go", "");
-      assertEquals("Game 2: Ada, turn 9 (Ada life 20 | Ben life -2)", lines.readLine());
+      assertEquals("Game 2: Ada, turn 9 (Ada life 20 | Ben life -2)", next(lines));
       app.getOutputStream().close();
       assertTrue(app.waitFor(20, TimeUnit.SECONDS));
       assertEquals(null, lines.readLine());

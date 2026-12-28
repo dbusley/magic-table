@@ -626,8 +626,8 @@ class TableTest {
     assertTrue(message.startsWith("Something went wrong: "), message);
     assertTrue(message.contains("replay.json.gz"), message);
     assertFalse(alive(pid(late)));
-    // There is no replay on disk, so the game has not ended for the page.
-    assertTrue(table.shown("live", 0, 0).get("live").asBoolean());
+    // The game has ended all the same, but has no result to show.
+    assertFalse(table.shown("live", 0, 0).get("live").asBoolean());
     assertEquals("", table.shown("live", 0, 0).get("result").asString());
     // The summary alone cannot be written: the replay stays.
     Path half = standIn(temp.resolve("nosummary"));
