@@ -131,7 +131,7 @@ The same command plays Brawl and two-player Commander, with `--format=brawl` or 
 
     ./gradlew -q :app:run --args="--format=brawl --deck-a=torbran --deck-b=torbran"
 
-Only Forge's AI plays these formats in the app, and only from the command line. The menu, `play.py`, `table.py` and `app.py` play 60-card games only. The page shows each commander, what it costs to cast now, and commander damage.
+Only Forge's AI plays these formats in the app, and only from the command line. The menu, `play.py`, `table.py` and `app.py` play 60-card games only. The page shows each commander, what it costs to cast now, and commander damage. The cost is in mana: convoke, delve and the like are not taken off.
 
 Until `runtime.zip` is rebuilt, run `make java` once before the first such game. Without it the game does not start.
 

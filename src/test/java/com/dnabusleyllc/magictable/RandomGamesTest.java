@@ -122,9 +122,13 @@ class RandomGamesTest {
 
   private void playWithACommander(String format, String deck) throws Exception {
     String file = "decks/" + format + "/" + deck + ".txt";
+    // Always the same game, the answers too, so it cannot be long one day and short the next.
+    // SEATVIEW_SEED plays another one.
+    long seed =
+        Long.parseLong(
+            System.getenv().getOrDefault("SEATVIEW_SEED", format.equals("brawl") ? "7" : "6"));
     for (int again = 3; ; again--) {
       Path dir = Files.createTempDirectory("seatview");
-      long seed = ThreadLocalRandom.current().nextLong();
       String where = format + ", seed " + seed + ", files kept in " + dir;
       int port;
       try (var any = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
@@ -149,14 +153,18 @@ class RandomGamesTest {
       assertEquals(1, SeatText.list(you, "command").size(), where + "\n" + you);
       assertEquals(1, SeatText.list(you, "commanders").size(), where + "\n" + you);
       assertFalse(frames.isEmpty(), "no frame: " + where);
+      Set<Integer> costed = new HashSet<>();
       for (String frame : frames) {
         List<Object> players = SeatText.list(SeatText.map(Json.read(frame)), "players");
         assertEquals(2, players.size(), where + "\n" + frame);
-        for (Object player : players)
-          assertTrue(
-              SeatText.map(player).keySet().containsAll(List.of("cz", "cmd", "cd")),
-              where + "\n" + frame);
+        for (int i = 0; i < players.size(); i++) {
+          Map<String, Object> player = SeatText.map(players.get(i));
+          assertTrue(player.keySet().containsAll(List.of("cz", "cmd", "cd")), where + "\n" + frame);
+          for (Object commander : SeatText.list(player, "cmd"))
+            if (!"".equals(SeatText.map(commander).get("cost"))) costed.add(i);
+        }
       }
+      assertEquals(Set.of(0, 1), costed, "a cost was never shown: " + where);
       delete(dir);
       return;
     }
@@ -247,7 +255,7 @@ class RandomGamesTest {
                 "-Dempty=" + System.getProperty("empty"),
                 "-cp",
                 System.getProperty("java.class.path"),
-                Duel.class.getName())
+                Seeded.class.getName())
             .redirectOutput(dir.resolve("out.log").toFile())
             .redirectError(dir.resolve("err.log").toFile());
     Process p = command.start();
@@ -259,12 +267,36 @@ class RandomGamesTest {
       // Before Gradle gives up on the tests, which would not say which game it was.
       long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(40);
       while (!p.waitFor(100, TimeUnit.MILLISECONDS)) {
-        if (System.nanoTime() > end) fail("the game did not end: " + where);
+        // With what every thread was doing, to tell a long game from one that hangs.
+        if (System.nanoTime() > end) fail("the game did not end: " + where + "\n" + threads(p));
         if (port != 0) spectate(port).ifPresent(frames::add);
       }
     } finally {
       p.destroyForcibly();
       running.remove(p);
+    }
+  }
+
+  private static String threads(Process p) throws Exception {
+    Path out = Files.createTempFile("threads", ".txt");
+    Process jstack =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "jstack").toString(),
+                Long.toString(p.pid()))
+            .redirectErrorStream(true)
+            .redirectOutput(out.toFile())
+            .start();
+    if (!jstack.waitFor(5, TimeUnit.SECONDS)) jstack.destroyForcibly();
+    String all = Files.readString(out);
+    Files.delete(out);
+    return all;
+  }
+
+  /** The game, with random answers that the seed decides too. */
+  static final class Seeded {
+    public static void main(String[] a) throws Exception {
+      ClaudeController.RND.setSeed(Long.getLong("seed"));
+      Duel.main(a);
     }
   }
 

@@ -4,17 +4,25 @@ package com.dnabusleyllc.magictable;
 import static com.dnabusleyllc.magictable.SeatText.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import forge.ai.PlayerControllerAi;
+import forge.card.mana.ManaCost;
+import forge.card.mana.ManaCostShard;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
 import forge.game.GameEntityCounterTable;
 import forge.game.GameType;
 import forge.game.card.Card;
+import forge.game.card.CardCollection;
+import forge.game.card.CardCollectionView;
 import forge.game.event.GameEventPlayerPriority;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
 import forge.game.player.PlayerView;
+import forge.game.spellability.SpellAbility;
 import forge.game.staticability.StaticAbility;
+import forge.game.zone.Zone;
 import forge.game.zone.ZoneType;
+import forge.util.MyRandom;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -85,6 +93,158 @@ class CommanderTest {
   private static void move(Board b, Card c, Player owner, ZoneType to, ZoneType from) {
     owner.getZone(from).remove(c);
     owner.getZone(to).add(c);
+  }
+
+  /** A seat's controller that writes down that it was asked about a cost. */
+  private static final class Asked extends PlayerControllerAi {
+    final List<String> asked = new ArrayList<>();
+
+    Asked(Player p) {
+      super(p.getGame(), p, p.getLobbyPlayer());
+    }
+
+    @Override
+    public CardCollectionView chooseCardsToDelve(int genericAmount, CardCollection grave) {
+      asked.add("delve");
+      return super.chooseCardsToDelve(genericAmount, grave);
+    }
+
+    @Override
+    public Map<Card, ManaCostShard> chooseCardsForConvokeOrImprovise(
+        SpellAbility sa,
+        ManaCost manaCost,
+        CardCollectionView untappedCards,
+        boolean artifacts,
+        boolean creatures,
+        Integer maxReduction) {
+      asked.add("tap");
+      return super.chooseCardsForConvokeOrImprovise(
+          sa, manaCost, untappedCards, artifacts, creatures, maxReduction);
+    }
+
+    @Override
+    public StaticAbility chooseSingleStaticAbility(List<StaticAbility> possible) {
+      asked.add("order");
+      return super.chooseSingleStaticAbility(possible);
+    }
+  }
+
+  /** Their commander with creatures, an artifact and cards to exile, and this card in hand. */
+  private static List<String> costBeside(String commander, String inHand, String cost) {
+    Board b = new Board(GameType.Commander, true);
+    Card theirs = b.commander(b.them, commander);
+    b.theirHand(inHand);
+    b.yours("Hill Giant");
+    b.yours("Craw Wurm");
+    for (String card : List.of("Forest", "Grizzly Bears", "Llanowar Elves", "Mind Stone"))
+      b.theirs(card);
+    b.theirs("Oketra's Monument");
+    b.theirGraveyard("Shock");
+    b.theirGraveyard("Shock");
+    b.theirLife(10);
+    b.step(PhaseType.MAIN1, true);
+    Asked seat = new Asked(b.them);
+    b.them.addController(1, b.them, seat, false);
+    Zone from = theirs.getCastFrom();
+
+    MyRandom.setRandom(new Random(1));
+    assertEquals(cost, SeatView.commanders(b.them).get(0).cost(), commander);
+    assertEquals(new Random(1).nextInt(), MyRandom.getRandom().nextInt(), commander);
+    assertEquals(List.of(), seat.asked, commander);
+    assertSame(seat, b.them.getController(), commander);
+    assertSame(from, theirs.getCastFrom(), commander);
+    b.them.removeController(1, false);
+
+    Map<String, Object> view = view(b);
+    assertEquals(cost, str(map(list(side(view, "them"), "commanders").get(0)), "cost"));
+    return List.of(b.views().get(0), b.text());
+  }
+
+  @Test
+  void costDoesNotDependOnAHiddenHand() {
+    Random before = MyRandom.getRandom();
+    try {
+      // Convoke, delve and improvise, and Oketra's Monument takes {1} off a white creature.
+      Map<String, String> costs = new LinkedHashMap<>();
+      costs.put("Kasla, the Broken Halo", "{2}{W}{U}{R}");
+      costs.put("Hogaak, Arisen Necropolis", "{5}{B/G}{B/G}");
+      costs.put("Emmara, Voice of the Conclave", "{W}{G}");
+      costs.put("The Wandering Rescuer", "{2}{W}{W}");
+      costs.put("Ironheart, Clever Champion", "{4}{U}");
+      costs.put("Tasigur, the Golden Fang", "{5}{B}");
+      costs.forEach(
+          (who, cost) ->
+              assertEquals(
+                  costBeside(who, "Grizzly Bears", cost), costBeside(who, "Island", cost), who));
+    } finally {
+      MyRandom.setRandom(before);
+    }
+  }
+
+  @Test
+  void freeAndXCostsAreShown() {
+    Map<String, List<String>> costs = new LinkedHashMap<>();
+    costs.put("Rograkh, Son of Rohgahh", List.of("{0}", "{2}"));
+    costs.put("Mikaeus, the Lunarch", List.of("{X}{W}", "{X}{2}{W}"));
+    costs.put("Omarthis, Ghostfire Initiate", List.of("{X}{X}", "{X}{X}{2}"));
+    // It has no mana cost, so there is none to show.
+    costs.put("Asmoranomardicadaistinaculdacar", List.of("", ""));
+    costs.forEach(
+        (who, want) -> {
+          Board b = commanderBoard();
+          Card mine = b.commander(b.you, who);
+          assertEquals(want.get(0), SeatView.commanders(b.you).get(0).cost(), who);
+          b.you.incCommanderCast(mine);
+          assertEquals(want.get(1), SeatView.commanders(b.you).get(0).cost(), who);
+        });
+  }
+
+  @Test
+  void eachPartnerHasItsOwnCostAndCasts() {
+    Board b = commanderBoard();
+    b.commander(b.you, DANITHA);
+    b.commander(b.them, "Ardenn, Intrepid Archaeologist");
+    Card akroma = b.commander(b.them, "Akroma, Vision of Ixidor");
+    b.them.incCommanderCast(akroma);
+    Duel.watch(b.game);
+    priority(b);
+    assertEquals(
+        List.of(Map.of("n", DANITHA, "cast", 0, "cost", "{2}{W}")), list(player(b, 0), "cmd"));
+    assertEquals(
+        List.of(
+            Map.of("n", "Ardenn, Intrepid Archaeologist", "cast", 0, "cost", "{2}{W}"),
+            Map.of("n", "Akroma, Vision of Ixidor", "cast", 1, "cost", "{7}{W}{W}")),
+        list(player(b, 1), "cmd"));
+  }
+
+  @Test
+  void aFileThatIsNotTextIsRefused() throws Exception {
+    String good = with("1 " + DANITHA + "\n", "99 Plains\n");
+    Path file = temp.resolve("my.txt");
+    for (byte[] bytes :
+        List.of(
+            (good + "// Lim-D\u00fbl\n").getBytes(StandardCharsets.ISO_8859_1),
+            good.getBytes(StandardCharsets.UTF_16),
+            good.getBytes(StandardCharsets.UTF_16LE),
+            new byte[] {(byte) 0xff, 0, 1, 2})) {
+      Files.write(file, bytes);
+      assertEquals("my.txt is not a text file in UTF-8.", unread(file));
+    }
+    // Neither says where the folder is.
+    assertEquals("none.txt cannot be read.", unread(temp.resolve("none.txt")));
+    assertEquals(temp.getFileName() + " cannot be read.", unread(temp));
+
+    // The mark that some editors put first is read over.
+    accepted("\uFEFF" + good, GameType.Commander);
+    String marked = deck("\uFEFF" + good).toString();
+    assertEquals(
+        "my.txt has a commander. It needs the format brawl or commander.",
+        assertThrows(Duel.Refused.class, () -> Duel.load(marked)).getMessage());
+  }
+
+  private static String unread(Path file) {
+    return assertThrows(Duel.Refused.class, () -> Duel.load(file.toString(), GameType.Commander))
+        .getMessage();
   }
 
   @Test
@@ -393,8 +553,8 @@ class CommanderTest {
     b.commander(b.you, "Tasigur, the Golden Fang");
     b.yourGraveyard("Island");
     b.yourGraveyard("Shock");
-    assertEquals(
-        "{3}{B}", SeatView.commanders(b.you).get(0).cost(), "two of five paid from the graveyard");
+    // What a player may exile to pay is not taken off.
+    assertEquals("{5}{B}", SeatView.commanders(b.you).get(0).cost());
     assertEquals(2, b.you.getCardsIn(ZoneType.Graveyard).size());
     assertEquals("", b.text());
 

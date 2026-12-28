@@ -12,6 +12,7 @@ import forge.game.event.GameEventPlayerPriority;
 import forge.game.player.*;
 import forge.util.*;
 import java.io.*;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
@@ -87,7 +88,7 @@ public class Duel {
     DeckSection into = DeckSection.Main;
     boolean about = false;
     int at = 0;
-    for (String l : Files.readAllLines(Paths.get(f))) {
+    for (String l : text(f, file)) {
       l = l.trim();
       at++;
       if (l.equals("Commander") || l.equals("Deck")) {
@@ -117,12 +118,27 @@ public class Duel {
     throw new Refused(no + why);
   }
 
+  /** The lines of a deck of a format, without the byte order mark that some editors write. */
+  private static List<String> text(String f, String file) throws Refused {
+    try {
+      String all = Files.readString(Paths.get(f));
+      // Binary files and UTF-16 can pass for UTF-8, but not without these.
+      if (all.indexOf(0) >= 0) throw new Refused(file + " is not a text file in UTF-8.");
+      return all.replaceFirst("^\\uFEFF", "").lines().toList();
+    } catch (CharacterCodingException e) {
+      throw new Refused(file + " is not a text file in UTF-8.");
+    } catch (IOException e) {
+      // What Java says here has the path of a folder of this computer in it.
+      throw new Refused(file + " cannot be read.");
+    }
+  }
+
   static Deck load(String f) throws Exception {
     Deck d = new Deck(new File(f).getName().replace(".txt", ""));
     int n = 0;
     for (String l : Files.readAllLines(Paths.get(f))) {
       l = l.trim();
-      if (l.equals("Commander"))
+      if (l.replace("\uFEFF", "").equals("Commander"))
         throw new Refused(
             new File(f).getName() + " has a commander. It needs the format brawl or commander.");
       if (l.isEmpty()) continue;
