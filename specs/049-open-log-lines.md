@@ -63,7 +63,7 @@ To count again:
 - A second rule, or a change to what spec 044 lets through.
 - Any change to `play.py`, the prompts, the menus or the help.
 - The referee's picture, `gamelog.txt` and replays. They keep the whole log.
-- The page of `viewer.py` while a person plays with `play.py`. See the open questions.
+- The page of `viewer.py` while a person plays with `play.py`. It hides the opponent's hand but shows the whole log. Python cannot use the Java rule, so it would need a second one, and step L removes that page.
 - `Discard` lines that name a card put back into the library, what card ids give away, and reveals that come with a choice. They are in the backlog.
 - Rebuilding `runtime.zip`. Spec 045 does it, see section 4. Approving this spec approves that, as `CLAUDE.md` asks.
 
@@ -110,12 +110,16 @@ In `play.py`, a log line also tells `Seat` that something has happened, so that 
 
 ### `runtime.zip`
 
-This spec is built after 044 and before 045. Spec 045 rebuilds the archive, and this change goes in with it. Until then only those who run `make java` have it. If 045 is merged first, the change waits for the next rebuild, in part 2c of step M, and `specs/README.md` says so.
+This spec is built right after 044 and before 045. Spec 045 rebuilds the archive, and this change goes in with it. Until then only those who run `make java` have it. If 045 is merged first, the change waits for the next rebuild, in part 2c of step M, and `specs/README.md` says so.
+
+### Settled by the owner
+
+On 2026-12-27 the owner decided: this is built right after 044 and before 045, so that one rebuild of `runtime.zip` has both. IntelliJ may show `OpenLog` in red in `Table.java`, because the app compiles it from the other project's folder. That was not tried in IntelliJ, and a third Gradle project just for this class is not worth it. The page of `viewer.py` stays as it is.
 
 ### Other files
 
 - `CLAUDE.md`: the table is four Java files, and which one the app compiles too.
-- `docs/ARCHITECTURE.md`: a row for `OpenLog`, and a line under "Trust boundaries".
+- `docs/ARCHITECTURE.md`: a row for `OpenLog`, a line under "Trust boundaries", and in debt 9 that the page of `viewer.py` shows a person these log lines.
 - `specs/README.md`: the backlog item from spec 044 about seats of models is done here. The numbers of section 1 go under "What has been measured".
 - `specs/044-a-persons-seat-in-the-app.md`, one version up: the rule is in `OpenLog`, and `said` is filtered at the table too.
 - `specs/045-play-in-the-browser.md`, one version up, unless it is implemented: it depends on this spec, the archive has `OpenLog`, and AC-13 compares that class as well.
@@ -158,6 +162,4 @@ Expect about 35 lines of code in five files, most of them moved.
 
 ## 7. Open questions
 
-1. **When is it built?** You said after 044 and before 021. If it comes right after 044 and before 045, one rebuild of `runtime.zip` has both. Later, it needs another rebuild of about 30 MB, or waits for the one of 2c. Suggestion: right after 044, before 045.
-2. **May IntelliJ mark one name as unknown?** The app compiles `OpenLog.java` from the other project's folder. Gradle is fine with that, but IntelliJ may show `OpenLog` in red in `Table.java`. I have not tried it there. The other way is a third Gradle project just for this class, which touches more build files and goes over the limit of five. Suggestion: accept it.
-3. **Should the page of `viewer.py` hide these lines too?** When a person plays with `play.py`, that page hides the opponent's hand but shows the whole log. Python cannot use the Java rule, so it would be a second one, and step L removes that page. Suggestion: no, and add it to debt 9 in `docs/ARCHITECTURE.md`.
+None
