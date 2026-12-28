@@ -23,6 +23,8 @@ process.stdout.write(JSON.stringify(f[name](...args)));
 SERVER_HEAD = """
 let G={id:'',frames:[],feed:[],cards:{}},at=0,playing=true,live=true,want='live',busy=false,
     ids=new Set(),lastLife={},held={},draws=0,breaks=false,answer,asked=[],texts=0;
+// the menu's own, which Start writes to
+let O={},closed='',starts=0;
 // a clock and a time limit the test can read, in place of the real ones
 let clock='1:00',tick;
 class Date{static now(){return 0}toLocaleTimeString(){return clock}}
@@ -1074,9 +1076,10 @@ async function serve(S,url,o){
         const error=S.refuse;if(!error&&url=='/answer')S.decision=0;return json({error})}
     const[path,query]=url.split('?');
     if(path=='/games')return json([]);
-    if(path=='/options')return json(Object.assign({launch:true,running:S.running,note:'',error:'',
-        decks:[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{},
-        S.nomodel?{nomodel:S.nomodel}:{}));
+    if(path=='/options'){const a=json(Object.assign({launch:true,running:S.running,note:'',error:S.error||'',
+            decks:[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{},
+            S.nomodel?{nomodel:S.nomodel}:{}));
+        S.answered=(S.answered||0)+1;if(S.slow)await S.slow;return a}
     S.asked.push(url);if(url.includes('from=1000000')){S.limit=o&&o.signal&&o.signal.ms;if(S.hold)await S.hold}
     const q=new URLSearchParams(query),as=q.get('as'),from=+q.get('from');
     const hide=S.people&&S.live;
@@ -1422,6 +1425,48 @@ async menu(){
         P.$('#games').value='7';P.$(pilot).value='me';P.$(pilot).onchange();
         eq([String(P.$('#games').value),P.$('#games').disabled],['1',true]);
         P.$(pilot).value='ai';P.$(pilot).onchange();eq(P.$('#games').disabled,false)}},
+async errorOnce(){
+    const E='The table did not start.',S=server({id:'',people:null,frames:[],running:false,error:E});
+    const state=P=>[P.$('#menu').open,P.$('#bad').textContent];
+    const stays=async P=>{const had=S.answered;
+        for(let i=0;i<10;i++){await P.pass(1500);eq(P.$('#menu').open,false,'answer '+i)}
+        assert(S.answered>=had+10,String(S.answered-had))};
+    const browser=P=>{const M=P.$('#menu');
+        // a browser closes at once and says so later
+        M.close=function(){this.open=false;setImmediate(()=>this.listeners.forEach(f=>f()))};return M};
+    // a page without a game to show keeps the words, and has its lists
+    let P=await page(S),M=browser(P);
+    eq([state(P),P.$('#deck_a').children.length],[[true,E],1]);
+    await P.press(P.$('#cancel'));await settle();await stays(P);
+    await P.press(P.$('#new'));eq(state(P),[true,''],'asked for by hand');
+    await P.press(P.$('#cancel'));await settle();await stays(P);
+    // a reload says it once more, and Escape keeps it closed too
+    P=await page(S);M=browser(P);eq(state(P),[true,E]);
+    await P.key('Escape');M.close();await settle();await stays(P);
+    // with a finished game on the screen
+    Object.assign(S,{id:'g1',live:false,frames:[picture()]});
+    P=await page(S);M=browser(P);
+    eq([state(P),P.$('#deck_a').children.length,P.$('#ada').children.length],[[true,E],1,2]);
+    M.close();await settle();await stays(P);
+    // other words are another error
+    S.error='Another one.';await P.pass(1500);eq(state(P),[true,'Another one.'])},
+async sameError(){
+    const E='The table did not start.',S=server({id:'',people:null,frames:[],running:false,error:E});
+    const P=await page(S),M=P.$('#menu');
+    M.close=function(){this.open=false;setImmediate(()=>this.listeners.forEach(f=>f()))};
+    const state=()=>[M.open,P.$('#bad').textContent];
+    const cancel=async()=>{await P.press(P.$('#cancel'));await P.pass(1500);eq(M.open,false)};
+    await cancel();
+    // the page sees the other set run
+    S.running=true;await P.pass(1500);S.running=false;await P.pass(1500);eq(state(),[true,E]);
+    // it fails before the page has seen it run
+    await cancel();await P.press(P.$('#new'));
+    await P.press(P.$('#go'));await P.pass(1500);eq([state(),S.posts.length],[[true,E],1]);
+    // an answer that was asked for before Start says nothing any more
+    await cancel();await P.press(P.$('#new'));
+    let late;S.slow=new Promise(r=>late=r);await P.pass(1500);S.slow=null;
+    Object.assign(S,{running:true,error:''});await P.press(P.$('#go'));late();await settle();
+    eq(M.open,false,'over the game that was started')},
 async forge(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
     eq(P.$('#forge').querySelectorAll('li').length,7);
@@ -2707,6 +2752,12 @@ class Seat(unittest.TestCase):
 
     def test_asks_and_answers(self):
         self.played('loads', 'answers', 'soon', 'refused', 'lostAnswer', 'ends', 'movedOn')
+
+    def test_error_opens_the_menu_once(self):
+        self.played('errorOnce')
+
+    def test_same_error_of_another_set(self):
+        self.played('sameError')
 
     def test_why_there_is_no_model(self):
         self.played('noModel')
