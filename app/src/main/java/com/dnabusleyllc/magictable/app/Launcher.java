@@ -191,6 +191,11 @@ final class Launcher {
   private void count(ObjectNode game, int number, Map<String, Integer> wins) {
     String winner = game.get("winner").asString();
     String detail = game.get("detail").asString();
+    // The log is read before `said` is decided, so that there is no line after a Stop meanwhile,
+    // and
+    // outside the lock, so that Stop does not wait for it.
+    Path files = folder.resolve("games").resolve(game.get("folder").asString());
+    String line = ViewerApp.told(game, Games.lastTurn(files));
     boolean said;
     synchronized (this) {
       // A game that Stop cut off does not count. One that had its result does.
@@ -205,7 +210,7 @@ final class Launcher {
       keep();
     }
     if (said) {
-      ViewerApp.say(game);
+      System.out.println(line);
     }
   }
 

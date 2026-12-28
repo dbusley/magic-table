@@ -35,6 +35,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import tools.jackson.databind.node.ObjectNode;
 
 class ViewerAppTest {
   @TempDir Path temp;
@@ -443,7 +444,7 @@ class ViewerAppTest {
     Process app = playing(folder, Map.of());
     try (BufferedReader out = lines(app)) {
       int port = port(out, new StringBuilder());
-      assertEquals("Game 1: Ada, turn 9 (Ada life 20 | Ben life -2)", out.readLine());
+      assertEquals("Game 1: Ada, Ada's turn 5 (Ada life 20 | Ben life -2)", out.readLine());
       assertTrue(app.isAlive());
       assertTrue(!TableTest.alive(TableTest.pid(folder)));
       assertTrue(WebTest.ask(port, get("/games")).text().contains("\"winner\":\"Ada\""));
@@ -457,6 +458,55 @@ class ViewerAppTest {
       assertTrue(app.waitFor(20, TimeUnit.SECONDS));
       assertEquals(null, out.readLine());
       assertEquals("", new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  private static ObjectNode over(String winner, int turns, String detail) {
+    return Games.JSON
+        .createObjectNode()
+        .put("game", 2)
+        .put("winner", winner)
+        .put("turns", turns)
+        .put("detail", detail);
+  }
+
+  @Test
+  void tellsThePlayersOwnTurn() {
+    assertEquals(
+        "Game 2: Ben, Ben's turn 7 (Ada life -1 | Ben life 13)",
+        ViewerApp.told(over("Ben", 13, "Ada life -1 | Ben life 13"), "Ben's turn 7"));
+    assertEquals(
+        "Game 2: draw, Ada's turn 15 (Ada life 0 | Ben life 0)",
+        ViewerApp.told(over("draw", 30, "Ada life 0 | Ben life 0"), "Ada's turn 15"));
+    assertEquals("Game 2: void (stopped)", ViewerApp.told(over("void", 0, "stopped"), ""));
+    assertEquals(
+        "Game 2: void (stopped)", ViewerApp.told(over("void", 0, "stopped"), "Ada's turn 3"));
+    assertEquals(
+        "Game 2: void (GAME CRASHED: boom)",
+        ViewerApp.told(over("void", 0, "GAME CRASHED: boom"), "Ada's turn 3"));
+    // Forge's number is not shown in its place.
+    assertEquals("Game 2: Ben (Ada life -1)", ViewerApp.told(over("Ben", 13, "Ada life -1"), ""));
+  }
+
+  @Test
+  void printsThePlayersOwnTurn() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    // Ben takes an extra turn, so only the log can tell that this one is Ben's third.
+    TableTest.tell(
+        folder,
+        "gamelog",
+        "Turn: Turn 1 (Ada)\nTurn: Turn 2 (Ben)\nTurn: Turn 3 (Ben)\nTurn: Turn 4 (Ada)\n"
+            + "Turn: Turn 5 (Ben)\n");
+    TableTest.tell(folder, "result", "GAME OVER. Winner: Ada on turn 5 | Ben life 0 |\n");
+    Process app = playing(folder, Map.of());
+    try (BufferedReader out = lines(app)) {
+      port(out, new StringBuilder());
+      // The turn is the last one's, whoever won.
+      assertEquals("Game 1: Ada, Ben's turn 3 (Ben life 0)", next(out));
+      app.getOutputStream().close();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS));
     } finally {
       app.destroyForcibly();
     }
@@ -481,7 +531,7 @@ class ViewerAppTest {
       app.toHandle().destroy();
       assertTrue(app.waitFor(20, TimeUnit.SECONDS));
       assertTrue(!TableTest.alive(TableTest.pid(folder)), "the game outlived the app");
-      assertEquals("Game 1: void, turn 0 (stopped)", out.readLine());
+      assertEquals("Game 1: void (stopped)", out.readLine());
       Path game = TableTest.game(folder);
       assertEquals("void", TableTest.summary(game).get("winner").asString());
       assertEquals("stopped", TableTest.summary(game).get("detail").asString());
@@ -576,9 +626,9 @@ class ViewerAppTest {
     TableTest.tell(folder, "result-1", "GAME OVER. Winner: Ben on turn 13 | Ada life -1 |\n");
     Process app = menuGame(folder, 2, out);
     try (BufferedReader lines = out[0]) {
-      assertEquals("Game 1: Ben, turn 13 (Ada life -1)", next(lines));
+      assertEquals("Game 1: Ben, Ben's turn 7 (Ada life -1)", next(lines));
       TableTest.tell(folder, "go", "");
-      assertEquals("Game 2: Ada, turn 9 (Ada life 20 | Ben life -2)", next(lines));
+      assertEquals("Game 2: Ada, Ada's turn 5 (Ada life 20 | Ben life -2)", next(lines));
       app.getOutputStream().close();
       assertTrue(app.waitFor(20, TimeUnit.SECONDS));
       assertEquals(null, lines.readLine());

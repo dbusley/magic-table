@@ -1,7 +1,7 @@
 ---
 id: "037-new-game-in-java"
 title: "New game, Stop and sets of games in the Java app"
-version: 1
+version: 2
 status: implemented
 depends_on:
   - "000-baseline"
@@ -57,7 +57,7 @@ There are no new options. Without decks, `./gradlew -q :app:run` now serves the 
 
     Watch it here: http://127.0.0.1:8777/
     Press Ctrl+C to stop.
-    Game 1: Ben, turn 13 (Ada life -1 | Ben life 13)
+    Game 1: Ben, Ben's turn 7 (Ada life -1 | Ben life 13)
 
 The first two lines come at the start. The address has no `#`. Then comes one line for each game, in the form of spec 031, when the game is over. A game that ends after Stop was pressed has no line, as in `app.py`.
 
