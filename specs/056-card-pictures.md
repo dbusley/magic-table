@@ -2,7 +2,7 @@
 id: "056-card-pictures"
 title: "Card pictures from Scryfall in the Java app"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "037-new-game-in-java"
   - "043-models-in-the-java-app"
