@@ -262,7 +262,10 @@ def _column(rows, by_name, new):
     )
     cells.append(share(advice._attacked_walker(of(r).question, r['command'] or ()) for r in could))
     cells += [share(r[key] for r in rows) for key in ('reason_other', 'plan_other')]
-    return cells + old[13:]
+    longest, seconds = old[13:]
+    # a line with several questions says itself which of its prompts was the longest (spec 057)
+    longest = str(max((r['longest'] for r in rows if 'longest' in r), default=longest))
+    return cells + [longest, seconds]
 
 
 def _names(new):
@@ -284,18 +287,22 @@ def _names(new):
     ]
 
 
-def _table(rows, sample):
+def _aligned(columns):
+    """The lines of a table that is given by its columns."""
+    widths = [max(map(len, column)) for column in columns]
+    return ['  '.join(map(str.ljust, line, widths)).rstrip() for line in zip(*columns)]
+
+
+def _table(rows, sample, asked_in=_ASKED_IN):
     by_name = {(c.name, c.mode): c for c in sample}
     tables = []
     for new in (False, True):
         for mode, said in zip(attacks.MODES, ('plain', 'with help')):
             table = [_names(new)]
-            for fmt in (f for f in FORMATS if mode in _ASKED_IN[f]):
+            for fmt in (f for f, modes in asked_in.items() if mode in modes):
                 mine = [r for r in rows if (r['new'], r['mode'], r['format']) == (new, mode, fmt)]
                 table.append([fmt] + _column(mine, by_name, new))
-            widths = [max(map(len, column)) for column in table]
-            lines = ['  '.join(map(str.ljust, line, widths)).rstrip() for line in zip(*table)]
-            tables.append('\n'.join([f'{"New" if new else "Old"}, {said}'] + lines))
+            tables.append('\n'.join([f'{"New" if new else "Old"}, {said}'] + _aligned(table)))
     return '\n\n'.join(tables)
 
 
@@ -350,11 +357,12 @@ def _sample_marks(rows, sample, new, mode, fmt):
     return marks
 
 
-def _marks(rows, sample):
-    """A line for each mark of each format, mode and sample, and one for each verdict."""
+def _marks(rows, sample, asked_in=_ASKED_IN):
+    """A line for each mark of each format, mode and sample, and one for each verdict. The first of
+    asked_in is today's."""
     lines, verdicts = [], []
-    for fmt in FORMATS[1:]:
-        for mode in _ASKED_IN[fmt]:
+    for fmt in list(asked_in)[1:]:
+        for mode in asked_in[fmt]:
             marks = [
                 (number, new, text, ok)
                 for new in (False, True)
