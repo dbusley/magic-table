@@ -2,7 +2,7 @@
 id: "044-a-persons-seat-in-the-app"
 title: "A person's seat in the Java app: the server side"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "030-seat-view"
