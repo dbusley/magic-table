@@ -48,6 +48,8 @@ With a cloud model, each line of the `--out` file gets one more field, last: `te
 - `Lost` ends the run as today: the answers so far are reported, and the exit code is 1. The message is that of spec 051.
 - `Bill.line` is the last line, also after Ctrl+C and after `Lost`.
 
+On 2026-12-27 the owner decided that a run which cannot fit in the limit is refused at the start, because a part gives no verdict and still costs money.
+
 `README.md` and `docs/ARCHITECTURE.md` say that these tools take a cloud model. Expect about 60 lines of code in five files. That is an estimate.
 
 ## 5. Acceptance criteria
@@ -75,4 +77,4 @@ The tests run each of the five tools against a stand-in server on this computer.
 
 ## 7. Open questions
 
-1. **Should a run that cannot fit in the limit be refused at the start?** `play.py` cannot know this, but these tools can. The other way is to use up the limit and report a part. Suggestion: refuse, because a part gives no verdict and still costs money.
+None

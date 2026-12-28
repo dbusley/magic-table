@@ -126,7 +126,7 @@ A 400 or 422 whose error text names `temperature`, when one was sent: the same q
 
     NAME does not take a temperature, so it is left out. Its answers may vary more or less than those of other models.
 
-Votes still work, because the service then uses its own temperature. A 400 or 422 that names `max_completion_tokens`, when `max_tokens` was sent, is handled the same way: the number goes in the field it asks for, with nothing printed.
+Votes still work, because the service then uses its own temperature. `max_tokens` is handled the same way. It is always sent first, as today. Only when a 400 or 422 names `max_completion_tokens` is the same question asked again at once with the number in that field, and so is every later one of this run. Nothing is printed. A server that takes `max_tokens` never sees the other field.
 
 Claude is one such service: from Claude 4.7 on, a temperature below 1 gives a 400 through the OpenAI format.
 
@@ -156,6 +156,17 @@ After the score, and before the record is saved, `play.py` prints `Bill.line`. I
 
 `--save` and `--compare` accept a cloud model where they need a local one. The record is about Ada's seat if a model has it, otherwise about Ben's. In `bench.py`, a line about a model in `no_temperature` has `, no temperature` after the votes. File names and lines have the name without `cloud:`.
 
+### Settled by the owner
+
+On 2026-12-27 the owner decided:
+
+- A cloud model is asked for with `cloud:NAME`, so that no result calls it local and it can play against a local one.
+- The default limit is 300 calls: one game with 5 votes, or about 8 to 15 with 1. Saved games took 19 to 38 calls with 1 vote.
+- At the limit the run stops at once, although that game is then void.
+- It says what leaves the computer, and does not ask first.
+- A benchmark record does not name the service, because spec 001 promises no server addresses in these public files.
+- `max_completion_tokens` is only sent to a server that refuses `max_tokens`.
+
 ### Other files
 
 The help text of `play.py` has the new options, and names `cloud:` where it says that everything stays on this computer. `README.md` gets a section: an example, where to keep the key, what leaves the computer, that calls cost money, the limit, and that some thinking models need a higher `--max-tokens`. `docs/ARCHITECTURE.md` gets the fields above, and the key under "Trust boundaries". Expect about 170 lines of code in two files. That is an estimate.
@@ -180,7 +191,7 @@ The tests use stand-in servers on free ports of this computer. None calls a real
   Check: tests/test_cloud.py::Key.test_children_do_not_get_it
 - **AC-8** After a refused temperature, the same question comes again without it, later ones have none, and the note is printed once. The summary, the record and the line of `bench.py` say so. A model that takes one gets `sent`.
   Check: tests/test_cloud.py::Fields.test_temperature_left_out
-- **AC-9** A server that wants `max_completion_tokens` gets it, also when it refuses the temperature as well.
+- **AC-9** A server that refuses `max_tokens` and names `max_completion_tokens` gets that from then on, also when it refuses the temperature as well. A server that takes `max_tokens` never gets the other field.
   Check: tests/test_cloud.py::Fields.test_max_completion_tokens
 - **AC-10** Each row of "When things go wrong" gives its message after the right number of requests and the right waits. The clock is a stand-in.
   Check: tests/test_cloud.py::Wrong.test_each_row
@@ -214,9 +225,4 @@ The tests use stand-in servers on free ports of this computer. None calls a real
 
 ## 7. Open questions
 
-1. **Is `cloud:NAME` the right way to ask for it?** The other way is `local:NAME` with a key, but then results would call a cloud model local. With `cloud:`, a cloud model can also play against a local one. Suggestion: `cloud:NAME`.
-2. **How many calls by default?** A game took 19 to 38 calls with 1 vote in the saved runs, so 5 votes may take up to about 190. A prompt has up to about 14,000 characters. Suggestion: 300, which is one game with 5 votes or about 8 to 15 with 1. A set that needs more has to say so.
-3. **What happens at the limit?** The game that reaches it is void, so its calls are lost. The other way is to finish that game and go over. Suggestion: stop at once, so that the limit is a real one.
-4. **Should it ask before the first call?** A question would stop runs that nobody watches. `cloud:` and the key option already say what is wanted. Suggestion: only say it, do not ask.
-5. **Should a benchmark record name the service?** The same model may differ between services. But spec 001 promises no server addresses in these public files, and a private address could end up there. Suggestion: do not save it.
-6. **Also handle `max_completion_tokens`?** You did not ask for it. Without it, newer OpenAI models would refuse every call. Suggestion: yes, it is a few lines.
+None
