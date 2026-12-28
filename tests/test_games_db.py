@@ -80,6 +80,11 @@ class Case(unittest.TestCase):
         self.games = os.path.join(self.tmp, 'games')
         self.db = os.path.join(self.tmp, 'build', 'games.sqlite')
         os.mkdir(self.games)
+        # here a lock that is still held is a fault: fail, where a run would wait for ever
+        flock = fcntl.flock
+        patch = mock.patch('fcntl.flock', lambda fd, how: flock(fd, how | fcntl.LOCK_NB))
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def build(self):
         said = games_db.build(self.games, self.db)
@@ -587,6 +592,8 @@ class Build(Case):
         def held(*args):
             # still locked while the new file takes the old one's place
             self.assertRaises(BlockingIOError, free)
+            # and finished: a commit that fails after this would have cost the old file
+            self.assertEqual([g['id'] for g in games_db.read(args[0])[0]], ['a'])
             replace(*args)
 
         with mock.patch('os.replace', side_effect=held) as replaced:
