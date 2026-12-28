@@ -1,7 +1,7 @@
 ---
 id: "007-readable-viewer"
 title: "Make the viewer easier to read"
-version: 2
+version: 3
 status: implemented
 depends_on:
   - "000-baseline"
@@ -73,7 +73,7 @@ New ids in the page: `#acts` (the list, replaces `#feed`), `#phases` (the strip)
 
 ### 4.2 Action list
 
-It replaces "What the pilots are thinking" and is called "What happened". Lines come from `frames[].log`, so both players are in it. They are grouped by turn under a heading such as "Turn 3, Ada", or "Opening hands" before turn 1. The newest turn is on top. Inside a turn the lines are in play order.
+It replaces "What the pilots are thinking" and is called "What happened". Lines come from `frames[].log`, so both players are in it. They are grouped by turn under a heading such as "Ada's turn 2", or "Opening hands" before turn 1. The newest turn is on top. Inside a turn the lines are in play order.
 
 | Forge's log | Line |
 | --- | --- |

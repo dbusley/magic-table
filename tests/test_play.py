@@ -1,6 +1,6 @@
 """Fast checks with no network and no Java. Run: python3 -m unittest discover tests"""
 
-import contextlib, io, os, sys, tempfile, time, types, unittest, warnings
+import contextlib, gzip, io, json, os, sys, tempfile, time, types, unittest, warnings
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1005,7 +1005,7 @@ class NoVoid(unittest.TestCase):
             out = self.main('--games', '2')
         self.assertEqual(len(procs), 2)
         self.assertIn('Game 1: void: time limit of 0.002 minutes', out)
-        self.assertIn('Game 2: Ada won on turn 5', out)
+        self.assertIn('Game 2: Ada won (Ben lost)', out)
         self.assertRegex(out, r'\(ai\): 1 .*\(ai\): 0 +not counted: 1')
 
 
@@ -1321,6 +1321,157 @@ class EndOfSet(unittest.TestCase):
             naps = []
             self.main(['Ada'], naps=naps, **options)
             self.assertEqual(naps, want, options)
+
+
+def turn_lines(*owners, start=1):
+    return ''.join(f'  | Turn: Turn {n} ({who})\n' for n, who in enumerate(owners, start))
+
+
+def act_printout(n, side, events=''):
+    return (
+        f'{events}== Turn {n} ({side}) MAIN1 | me 20 life, lib 50 | them 20 life, hand 5 | pool 0\n'
+        '  THEIRS {}\n  MINE {}\n    #0 play Test Field id1\n>>> DECISION D1'
+    )
+
+
+class OwnTurns(unittest.TestCase):
+    def person(self, name='Ada'):
+        s = seat(coach=False, name=name)
+        s.model = None
+        s.decktext = 'a deck'
+        return s
+
+    def read(self, s, printout):
+        """What a person reads for this printout, and the question."""
+        p = s.parse(printout)
+        m = s.menu(p)
+        out = io.StringIO()
+        with mock.patch('builtins.input', lambda _: '1'), contextlib.redirect_stdout(out):
+            s.decide(p, m)
+        return out.getvalue(), p, m
+
+    def test_person_reads_own_turns(self):
+        s = self.person()
+        # Ben takes turns 3 and 4: the second is an extra one
+        s.parse(turn_lines('Ben', 'Ada') + '>>> DECISION D1')
+        out, p, m = self.read(s, act_printout(4, 'THEIRS', turn_lines('Ben', 'Ben', start=3)))
+        self.assertIn("\nBen's turn 1\nAda's turn 1\nBen's turn 2\nBen's turn 3\n", out)
+        self.assertIn("== Ben's turn 3 (THEIRS) MAIN1 | me 20 life", out)
+        out, p, m = self.read(s, act_printout(5, 'MINE', turn_lines('Ada', start=5)))
+        self.assertIn("\nAda's turn 2\n", out)
+        self.assertIn("== Ada's turn 2 (MINE) MAIN1 | me 20 life", out)
+        self.assertNotRegex(out, r'Turn:? \d')
+        # what the program and a model read keeps Forge's number
+        self.assertTrue(s.state.startswith('== Turn 5 (MINE)'))
+        s.events = ['Turn: Turn 5 (Ada)']
+        text = s.prompt(p, m)
+        self.assertIn('== Turn 5 (YOUR TURN) MAIN1', text)
+        self.assertIn('Turn: Turn 5 (you)', text)
+        # a question, and a turn whose count is not known
+        for name, side, whose in (
+            ('Ada', 'MINE', 'Ada'),
+            ('Ada', 'THEIRS', 'Ben'),
+            ('Ben', 'MINE', 'Ben'),
+            ('Ben', 'THEIRS', 'Ada'),
+        ):
+            out, _, _ = self.read(
+                self.person(name), act_printout(9, side, turn_lines('Ben', start=9))
+            )
+            self.assertIn(f"== {whose}'s turn ({side}) MAIN1", out)
+            self.assertIn("\nBen's turn\n", out)
+            self.assertNotRegex(out, r'[Tt]urn:? \d')
+        asked = turn_lines('Ada') + '== Turn 1 (MINE) MAIN1 | me 20 life\n'
+        asked += '? Pick  [choose 1]\n    #0 a\n    #1 b'
+        out, _, _ = self.read(self.person(), asked)
+        self.assertIn("== Ada's turn 1 (MINE) MAIN1", out)
+
+    def show(self, n, events=''):
+        """One move of a seat with --show: what is printed, and the seat's own log."""
+        s = play.Seat(0, 'key', 'Ada', Picker('play Test Field'), True, False)
+        s.send = Table(act_printout(n, 'MINE', events))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            s.play()
+        return out.getvalue(), s.log
+
+    def test_show(self):
+        out, log = self.show(3, turn_lines('Ada', 'Ben', 'Ada'))
+        self.assertTrue(out.startswith("Ada's turn 2, Ada: play Test Field  ["), out)
+        self.assertEqual([l[:25] for l in log], ['T3 Ada: play Test Field  '])
+        for n, events in ((0, ''), (3, ''), (3, turn_lines('Ada', start=3))):
+            out, log = self.show(n, events)
+            self.assertTrue(out.startswith('Ada: play Test Field  ['), out)
+            self.assertTrue(log[0].startswith(f'T{n} Ada: play Test Field  ['), log)
+
+    def test_result_line(self):
+        deck = os.path.join(ROOT, 'decks', 'red.txt')
+        log = ''.join(l[4:] + '\n' for l in turn_lines('Ada', 'Ben', 'Ben').splitlines())
+        games = [
+            ('Ben', 'won', log),
+            ('Ben', 'lost', None),
+            ('draw', 'drawn', log),
+            ('void', 'void', log),
+        ]
+        results = []
+
+        def one_game(*a):
+            winner, folder, _ = games[len(results)]
+            results.append(winner)
+            return dict(winner=winner, turns=3, detail='x', seats={}, folder=folder)
+
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as root:
+            for _, folder, text in games:
+                os.makedirs(os.path.join(root, 'games', folder))
+                if text:
+                    with open(os.path.join(root, 'games', folder, 'gamelog.txt'), 'w') as f:
+                        f.write(text)
+            with (
+                mock.patch.object(
+                    sys, 'argv', ['play.py', deck, deck, '--ada', 'ai', '--no-view', '--games', '4']
+                ),
+                mock.patch.object(sys.stdin, 'isatty', lambda: False),
+                mock.patch.object(play, 'H', root),
+                mock.patch.object(play, 'one_game', one_game),
+                mock.patch.object(play.runtime, 'ready', lambda: None),
+                contextlib.redirect_stdout(out),
+            ):
+                play.main()
+        lines = [l.rsplit(',', 1)[0] for l in out.getvalue().splitlines() if l.startswith('Game ')]
+        self.assertEqual(
+            lines,
+            [
+                "Game 1: Ben won on Ben's turn 2 (x)",
+                'Game 2: Ben won (x)',
+                'Game 3: draw: x',
+                'Game 4: void: x',
+            ],
+        )
+
+    def test_saved_files_keep_forges_number(self):
+        real = play.viewer.Recorder
+        a = types.SimpleNamespace(
+            ada='ai', ben='ai', deck_a='red.txt', deck_b='red.txt', plain=False, show=False, votes=1
+        )
+        owners = ('Ada', 'Ben', 'Ada', 'Ben', 'Ada')
+        log = ''.join(f'Turn: Turn {n} ({who})\n' for n, who in enumerate(owners, 1))
+        with stand_in_games(dict(result=WIN), limits=[30]):
+            start = play.subprocess.Popen
+
+            def popen(cmd, stdin, stdout, stderr):
+                with open(os.path.join(os.path.dirname(stdout.name), 'gamelog.txt'), 'w') as f:
+                    f.write(log)
+                return start(cmd, stdin, stdout, stderr)
+
+            with mock.patch.object(play.subprocess, 'Popen', popen):
+                with mock.patch.object(play.viewer, 'Recorder', real):
+                    r = play.one_game(a, 1, {}, play.viewer.Show())
+            folder = os.path.join(play.H, 'games', r['folder'])
+            self.assertEqual(play.viewer.last_turn(folder), "Ada's turn 3")
+            with open(os.path.join(folder, 'summary.json')) as f:
+                self.assertEqual(json.load(f)['turns'], 5)
+            with gzip.open(os.path.join(folder, 'replay.json.gz'), 'rt') as f:
+                self.assertEqual(json.load(f)['result'], 'Ada wins on turn 5')
 
 
 if __name__ == '__main__':

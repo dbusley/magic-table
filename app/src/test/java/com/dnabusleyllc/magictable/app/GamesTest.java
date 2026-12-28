@@ -49,9 +49,40 @@ class GamesTest {
     Files.writeString(
         temp.resolve("games/a/summary.json"), "{\"winner\": \"Ada\", \"turns\": NaN}");
     assertEquals(
-        "[{\"id\":\"b\",\"winner\":\"?\",\"turns\":0,\"label\":\"\"},"
-            + "{\"id\":\"a\",\"winner\":\"?\",\"turns\":0,\"label\":\"\"}]",
+        "[{\"id\":\"b\",\"winner\":\"?\",\"turns\":0,\"label\":\"\",\"on\":\"\"},"
+            + "{\"id\":\"a\",\"winner\":\"?\",\"turns\":0,\"label\":\"\",\"on\":\"\"}]",
         Games.JSON.writeValueAsString(new Games(temp).list()));
+  }
+
+  private String lastTurn(String log) throws IOException {
+    Path game = Files.createDirectories(temp.resolve("game"));
+    Files.writeString(game.resolve("gamelog.txt"), log);
+    return Games.lastTurn(game);
+  }
+
+  @Test
+  void lastTurn() throws IOException {
+    assertEquals("", Games.lastTurn(temp.resolve("absent")));
+    Files.createDirectories(temp.resolve("folder/gamelog.txt"));
+    assertEquals("", Games.lastTurn(temp.resolve("folder")));
+    assertEquals("", lastTurn(""));
+    String extra =
+        "Turn: Turn 1 (Ada)\nTurn: Turn 2 (Ben)\nTurn: Turn 3 (Ben)\nTurn: Turn 4 (Ada)\n";
+    assertEquals("Ada's turn 2", lastTurn(extra));
+    assertEquals("Ada's turn 2", lastTurn(extra.replace("\n", "\r\n")));
+    assertEquals("Ben's turn 1", lastTurn("  | Turn: Turn 1 (Ben)\n"));
+    assertEquals("", lastTurn("Turn: Turn 1 (Ada)\nTurn: Turn 3 (Ada)\n"));
+    for (String line :
+        List.of(
+            "Turn 2 (Ada)",
+            "Add To Stack: Ada cast Turn: Turn 2 (Ada)",
+            "Turn: Turn 2 (Ada) and more",
+            "Turn: Turn 02 (Ada)",
+            "Turn: Turn 10000 (Ada)",
+            "Turn: Turn \u0662 (Ada)",
+            "Turn: Turn 2 (Eve)")) {
+      assertEquals("Ada's turn 1", lastTurn("Turn: Turn 1 (Ada)\n" + line + "\n"), line);
+    }
   }
 
   @Test

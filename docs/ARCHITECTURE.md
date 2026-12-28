@@ -117,6 +117,8 @@ A person's seat is asked two things that Forge's AI decides for the others (spec
 | `gamelog.txt`, `result.txt` | Forge's log, the outcome and the seed |
 | `out.txt`, `err.txt` | What Java printed |
 
+Forge numbers the turns of both players in one row. These files keep that number: `turns` in `summary.json`, the `T7` in a decisions file, the replay, `gamelog.txt` and the transcripts. What a person reads counts each player's own turns (spec 039). It is worked out when it is shown: by `ownTurns` in `viewer.html`, by `turn_owners`, `own_turn` and `last_turn` in `viewer.py`, by `Seat.own` in `play.py` and by `Games.lastTurn` in Java. Each game in `/games` has `on`, such as "Ben's turn 5", from its `gamelog.txt`, or `""` if that is not known or the game is void.
+
 A game that is stopped or stuck may lack the files Java writes: `result.txt`, `gamelog.txt` and the seat files.
 
 ## Saved results

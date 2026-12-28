@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -21,6 +22,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -425,6 +427,42 @@ class SameAsPythonTest {
             Files.newOutputStream(folder.resolve("games/latin-1/replay.json.gz")))) {
       out.write("{\"frames\": [\"é\"], \"feed\": []}".getBytes(StandardCharsets.ISO_8859_1));
     }
+    // The player's own last turn, from logs that are plain and logs that are odd.
+    String three = "Turn: Turn 1 (Ada)\nTurn: Turn 2 (Ben)\nTurn: Turn 3 (Ben)\n";
+    Map<String, String> turns = new LinkedHashMap<>();
+    turns.put(logged(folder, "plain", "Ben", three), "Ben's turn 2");
+    turns.put(logged(folder, "extra", "Ada", three + "Turn: Turn 4 (Ada)\n"), "Ada's turn 2");
+    turns.put(logged(folder, "gap", "Ben", three.replace("Turn 2", "Turn 4")), "");
+    turns.put(logged(folder, "void", "void", three), "");
+    turns.put(logged(folder, "windows", "draw", three.replace("\n", "\r\n")), "Ben's turn 2");
+    turns.put(logged(folder, "old-mac", "Ben", three.replace("\n", "\r")), "Ben's turn 2");
+    turns.put(
+        logged(folder, "digits", "Ben", three.replace("Turn 3", "Turn \u0663")), "Ben's turn 1");
+    turns.put(logged(folder, "mark", "Ben", "\ufeff" + three), "");
+    turns.put(
+        logged(folder, "huge-log", "Ben", "x".repeat(3_000_000) + "\n" + three), "Ben's turn 2");
+    turns.put(logged(folder, "other-breaks", "Ben", three.replace("\n", "\u2028")), "");
+    // Each sequence is damage that is replaced, also in a line that begins a turn.
+    String damaged = logged(folder, "not-utf-8", "Ben", "");
+    var bytes = new ByteArrayOutputStream();
+    for (int[] bad :
+        new int[][] {{0xff, 0xfe}, {0xed, 0xa0, 0x80}, {0xc0, 0xaf}, {0xf0, 0x9f}, {0xc3}}) {
+      for (int b : bad) {
+        bytes.write(b);
+      }
+      bytes.write('\n');
+      bytes.writeBytes("Turn: Turn 4 (Ada".getBytes(StandardCharsets.US_ASCII));
+      bytes.write(bad[0]);
+      bytes.writeBytes(")\n".getBytes(StandardCharsets.US_ASCII));
+    }
+    bytes.writeBytes(three.getBytes(StandardCharsets.US_ASCII));
+    Files.write(folder.resolve("games/" + damaged + "/gamelog.txt"), bytes.toByteArray());
+    turns.put(damaged, "Ben's turn 2");
+    String nested = logged(folder, "folder-log", "Ben", "");
+    Files.delete(folder.resolve("games/" + nested + "/gamelog.txt"));
+    Files.createDirectory(folder.resolve("games/" + nested + "/gamelog.txt"));
+    turns.put(nested, "");
+    turns.put("no-summary", "");
     // Their order differs by name alone, by name with a slash, and by UTF-16 unit.
     for (String id : List.of("z", "z-1", "zＡ", "z𝐀")) {
       replay(folder, id, game);
@@ -445,13 +483,29 @@ class SameAsPythonTest {
         folder,
         () -> {
           same(get("/games"));
-          assertEquals(200, PLAIN.readTree(ask(app, get("/games")).text()).size());
+          JsonNode listed = PLAIN.readTree(ask(app, get("/games")).text());
+          assertEquals(200, listed.size());
+          Map<String, String> on = new LinkedHashMap<>();
+          for (JsonNode one : listed) {
+            on.put(one.get("id").asString(), one.get("on").asString());
+          }
+          turns.forEach((id, want) -> assertEquals(want, on.get(id), id));
           for (String id : ids) {
             String encoded = java.net.URLEncoder.encode(id, StandardCharsets.UTF_8);
             same(get("/game?id=" + encoded));
             same(get("/game?from=1&feed=1&id=" + encoded));
           }
         });
+  }
+
+  /** A finished game with this winner and log. */
+  private static String logged(Path folder, String name, String winner, String log)
+      throws IOException {
+    String id = "20261225-" + name;
+    replay(folder, id, "{\"frames\": [], \"feed\": []}");
+    summary(folder, id, "{\"winner\": \"" + winner + "\", \"turns\": 3}");
+    Files.writeString(folder.resolve("games/" + id + "/gamelog.txt"), log);
+    return id;
   }
 
   // play.py itself, in a folder with the stand-in. It serves only if asked, until its stdin closes.

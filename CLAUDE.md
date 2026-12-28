@@ -51,8 +51,8 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
 
 ## Testing with a real model
 
-Play a game, then read `games/*/decisions-Ada.txt`. It has every choice, the reason given, and every reply that could not be used. `summary.json` counts them. A stand-in server that picks at random proves the plumbing, not the play.
+Play a game, then read `games/*/decisions-Ada.txt`. It has every choice, the reason given, and every reply that could not be used. `summary.json` counts them. The `T7` in a decisions file is Forge's number. A stand-in server that picks at random proves the plumbing, not the play.
 
 ## Style
 
-Java is formatted with google-java-format, as set up in IntelliJ. Python is formatted with `ruff format --line-length 100 --config "format.quote-style='preserve'"`. Elsewhere, match the code around you. Few comments, and comments that say why. Docs and user-facing text use short, plain sentences and no em dashes.
+Java is formatted with google-java-format, as set up in IntelliJ. Python is formatted with `ruff format --line-length 100 --config "format.quote-style='preserve'"`. Elsewhere, match the code around you. Few comments, and comments that say why. Docs and user-facing text use short, plain sentences and no em dashes. In text for people, a turn is a player's own, such as 'Ada's turn 3'. Forge's running number stays in files and prompts.

@@ -111,6 +111,8 @@ Each battlefield scrolls by itself, so both players' life and hands stay in view
 
 You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.
 
+Turns are counted for each player, as players do: "Ada's turn 3" is the third turn Ada takes. The files in `games/` keep Forge's number, which counts the turns of both players in one row.
+
 A Java version of that is being built. It has the same page, and you do not need it: `python3 app.py` and `python3 viewer.py` still work. It needs a JDK 21 with `JAVA_HOME` set to it, and a network the first time:
 
     ./gradlew -q :app:run

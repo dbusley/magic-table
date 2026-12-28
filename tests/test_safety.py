@@ -268,6 +268,49 @@ class Menu(unittest.TestCase):
         self.assertEqual(played, [1, 2])
         self.assertEqual(l.show.record, 'Ada 1, Ben 0')
 
+    def test_result_line(self):
+        import app
+
+        log = 'Turn: Turn 1 (Ada)\nTurn: Turn 2 (Ben)\nTurn: Turn 3 (Ben)\n'
+        games = [
+            ('Ben', 'won', log, 'x'),
+            ('Ben', 'lost', None, 'x'),
+            ('draw', 'drawn', log, 'x'),
+            ('draw', 'gone', None, 'x'),
+            ('void', 'void', log, 'stopped'),
+        ]
+        todo = list(games)
+
+        def one_game(a, k, models, show, label=''):
+            winner, folder, _, detail = todo.pop(0)
+            return dict(winner=winner, turns=3, detail=detail, folder=folder)
+
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as root:
+            for _, folder, text, _ in games:
+                os.makedirs(os.path.join(root, 'games', folder))
+                if text:
+                    with open(os.path.join(root, 'games', folder, 'gamelog.txt'), 'w') as f:
+                        f.write(text)
+            _, got = self.ask(ada='ai', games=5)
+            with (
+                mock.patch.object(app.play, 'H', root),
+                mock.patch.object(app.play, 'one_game', one_game),
+                mock.patch.object(app.runtime, 'ready'),
+                contextlib.redirect_stdout(out),
+            ):
+                app.Launcher(viewer.Show()).work(got[0])
+        self.assertEqual(
+            out.getvalue().splitlines(),
+            [
+                "Game 1: Ben, Ben's turn 2 (x)",
+                'Game 2: Ben (x)',
+                "Game 3: draw, Ben's turn 2 (x)",
+                'Game 4: draw (x)',
+                'Game 5: void (stopped)',
+            ],
+        )
+
     def test_end_of_set(self):
         import app
 

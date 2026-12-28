@@ -13,7 +13,8 @@ import viewer
 TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
 const [name, args] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice};
+const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice,
+    ownTurns, ending, logLine};
 process.stdout.write(JSON.stringify(f[name](...args)));
 """
 
@@ -182,6 +183,56 @@ process.stdout.write(JSON.stringify(games.map(game => {
   G = game; draw(); return ['.me', '.them'].map(q => $(q).style.background);
 })));
 """
+
+
+# a page that keeps what draw() and list() write into it
+PAGE = """
+function node(tag) {
+    return {tagName: tag.toUpperCase(), children: [], dataset: {}, style: {}, scrollTop: 0,
+        scrollHeight: 0, own: '', parent: null,
+        get textContent() { return this.own + this.children.map(c => c.textContent).join('') },
+        set textContent(x) { this.own = String(x); this.children = [] },
+        get lastChild() { return this.children[this.children.length - 1] },
+        setAttribute() {}, getBoundingClientRect() { return {top: 0, bottom: 0} },
+        append(...all) { for (const c of all) this.insertBefore(c, null) },
+        insertBefore(c, ref) {
+            c.remove(); c.parent = this;
+            const i = ref ? this.children.indexOf(ref) : this.children.length;
+            this.children.splice(i, 0, c) },
+        remove() {
+            if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1);
+            this.parent = null }};
+}
+const nodes = {}, document = {createElement: node, querySelectorAll: () => [],
+    querySelector: q => nodes[q] || (nodes[q] = node('div'))};
+"""
+
+
+def page_line(start):
+    """The line of the page's script that begins so."""
+    return re.search(r'(?m)^%s.*$' % re.escape(start), HTML)[0] + '\n'
+
+
+def page_part(start, end):
+    return re.search(r'(?s)\n(%s.*?)\n%s' % (re.escape(start), re.escape(end)), HTML)[1] + '\n'
+
+
+def page_run(code, data):
+    r = subprocess.run(
+        [NODE, '-e', code],
+        input=json.dumps(data),
+        capture_output=True,
+        text=True,
+        encoding='utf-8',
+        timeout=30,
+    )
+    if r.returncode:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+def turn(n, who):
+    return f'Turn: Turn {n} ({who})'
 
 
 def page_side_padding(half, narrow):
@@ -722,6 +773,248 @@ class Page(unittest.TestCase):
         )
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout, 'ok')
+
+
+    def test_own_turns(self):
+        owners = ('Ada', 'Ben', 'Ben', 'Ada')
+        frames = [frame(n, [turn(n, who)], turn=n, active=who) for n, who in enumerate(owners, 1)]
+        want = ['', "Ada's turn 1", "Ben's turn 1", "Ben's turn 2", "Ada's turn 2"]
+        self.assertEqual(self.call('ownTurns', frames), want)
+        # Ben begins, and the hands before turn 1 are no turn
+        frames = [
+            frame(0, ['Mulligan: Ada has kept a hand of 7 cards'], turn=0, active=None),
+            frame(1, [turn(1, 'Ben')], active='Ben'),
+            frame(2, [turn(2, 'Ada')], turn=2),
+        ]
+        self.assertEqual(self.call('ownTurns', frames), ['', "Ben's turn 1", "Ada's turn 1"])
+        self.assertEqual(self.call('ownTurns', frames[:1]), [''])
+        self.assertEqual(self.call('ownTurns', []), [''])
+
+    def test_own_turns_with_gaps(self):
+        def owners(*frames):
+            return [t.split("'")[0] for t in self.call('ownTurns', list(frames))[1:]]
+
+        # a line of a later frame, also when `active` says otherwise
+        self.assertEqual(
+            owners(frame(0, active='Ada'), frame(1, [turn(1, 'Ben')], turn=2, active='Ben')),
+            ['Ben', 'Ben'],
+        )
+        self.assertEqual(owners(frame(0, [turn(1, 'Ben')], active='Ada')), ['Ben'])
+        # `active` of the last frame with the number, before taking turns
+        self.assertEqual(
+            owners(
+                frame(0, [turn(1, 'Ada')]),
+                frame(1, turn=2, active='Ben'),
+                frame(2, turn=2, active='Ada'),
+            ),
+            ['Ada', 'Ada'],
+        )
+        # taking turns, for several in a row
+        self.assertEqual(
+            owners(frame(0, [turn(1, 'Ada')]), frame(1, [turn(5, 'Ada')], turn=5)),
+            ['Ada', 'Ben', 'Ada', 'Ben', 'Ada'],
+        )
+        # and counted back from the first known turn
+        self.assertEqual(owners(frame(0, turn=4, active='Ben')), ['Ada', 'Ben', 'Ada', 'Ben'])
+        self.assertEqual(owners(frame(0, [turn(3, 'Ben')], turn=0)), ['Ben', 'Ada', 'Ben'])
+        # only all of a line has the form
+        for line in (
+            'Add To Stack: Ada cast Turn: Turn 2 (Ada)',
+            'Turn: Turn 2 (Ada) again',
+            'Turn 2 (Ada)',
+            'Turn: Turn 02 (Ada)',
+            'Turn: Turn 10000 (Ada)',
+            'Turn: Turn \u0662 (Ada)',
+        ):
+            self.assertEqual(owners(frame(0, [turn(1, 'Ada'), line])), ['Ada'], line)
+
+    def test_turns_are_the_players_own(self):
+        def land(n, who):
+            return [turn(n, who), f'Land: {who} played Card {n} ({n})']
+
+        frames = [frame(0, ['Mulligan: Ada has kept a hand of 7 cards'], turn=0, active='')]
+        for n, who in enumerate(('Ada', 'Ben', 'Ben', 'Ada'), 1):
+            frames.append(frame(n, land(n, who), turn=n, active=who))
+        for f in frames:  # as draw() reads them
+            f['players'] = [dict(p, hand=[], gy=[]) for p in f['players']]
+        code = (
+            PAGE
+            + page_line("const $=q=>")
+            + page_part('// pure:start', '// pure:end')
+            + page_line('const nice=')
+            + page_line('let held={},drawn=')
+            + page_part('function keep(', 'function phases(')
+            + page_part('function draw(){', 'function go(')
+            + """
+let G, at, playing = false, live = false, hands = true, pin, foc, ids, lastLife = {};
+const side = () => {}, phases = side, fit = side, sync = side, hide = side, status = side;
+const [game, steps] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const seen = steps.map(step => {
+    G = game; at = step; draw();
+    return {top: $('#turn').textContent, mid: $('#mid').textContent,
+        heads: $('#acts').children.filter(e => e.className == 'l T').map(e => e.textContent),
+        log: $('#log').children.map(e => [e.className, e.textContent])};
+});
+process.stdout.write(JSON.stringify(seen));
+"""
+        )
+        game = dict(id='g', frames=frames, feed=[], cards={}, result='Ben wins on turn 3')
+        hands, first, last = page_run(code, [game, [0, 1, 4]])
+        self.assertEqual((hands['top'], hands['heads']), ('Opening hands', ['Opening hands']))
+        self.assertEqual(first['top'], "Ada's turn 1: first main phase")
+        self.assertEqual(last['top'], "Ada's turn 2: first main phase")
+        self.assertEqual(
+            last['heads'],
+            ["Ada's turn 2", "Ben's turn 2", "Ben's turn 1", "Ada's turn 1", 'Opening hands'],
+        )
+        turns = [text for kind, text in last['log'] if kind == 'l T']
+        self.assertEqual(turns, ["Ada's turn 2", "Ben's turn 2", "Ben's turn 1", "Ada's turn 1"])
+        self.assertIn(['l', 'Ben played Card 3 (3)'], last['log'])
+        self.assertEqual(last['mid'], "Ben wins on Ben's turn 2")
+        self.assertNotRegex(json.dumps([hands, first, last]), r'Turn \d')
+        # a turn's line counts also when only a later frame than the one shown has it
+        late = [
+            frame(0, turn=1, active='Ada'),
+            frame(1, [turn(1, 'Ben')], turn=2, active='Ada'),
+        ]
+        for f in late:
+            f['players'] = [dict(p, hand=[], gy=[]) for p in f['players']]
+        (shown,) = page_run(code, [dict(game, frames=late), [0]])
+        self.assertEqual(shown['top'], "Ben's turn 1: first main phase")
+
+    def test_ending(self):
+        turns = [''] + [f"{('Ben', 'Ada')[n % 2 == 0]}'s turn {(n + 1) // 2}" for n in range(1, 31)]
+        for result, want in (
+            ('Ben wins on turn 9', "Ben wins on Ben's turn 5"),
+            ('draw wins on turn 30', "Draw on Ada's turn 15"),
+            ('Ben wins on turn 31', 'Ben wins'),
+            ('draw wins on turn 31', 'Draw'),
+            ('Ada wins on turn 0', 'Ada wins'),
+            ('Game not finished', 'Game not finished'),
+            ('', ''),
+        ):
+            self.assertEqual(self.call('ending', result, turns), want, result)
+        for line, want in (
+            ('Turn: Turn 9 (Ben)', "Ben's turn 5"),
+            ('Turn: Turn 31 (Ben)', "Ben's turn"),
+            ('Land: Ben played Swamp (9)', 'Land: Ben played Swamp (9)'),
+            ('Game Outcome: Turn 9', 'Game Outcome: Turn 9'),
+        ):
+            self.assertEqual(self.call('logLine', line, turns), want, line)
+
+
+def game_folder(root, name, log=None, summary=None):
+    """A finished game under root/games. log: the bytes of gamelog.txt."""
+    d = os.path.join(root, 'games', name)
+    os.makedirs(d)
+    with gzip.open(os.path.join(d, 'replay.json.gz'), 'wt') as f:
+        f.write('{}')
+    if log is not None:
+        with open(os.path.join(d, 'gamelog.txt'), 'wb') as f:
+            f.write(log)
+    if summary is not None:
+        with open(os.path.join(d, 'summary.json'), 'w') as f:
+            json.dump(summary, f)
+    return d
+
+
+def log_of(*owners):
+    return ''.join(turn(n, who) + '\n' for n, who in enumerate(owners, 1)).encode()
+
+
+class OwnTurns(unittest.TestCase):
+    def test_from_the_log(self):
+        with tempfile.TemporaryDirectory() as root:
+
+            def last(name, log):
+                return viewer.last_turn(game_folder(root, name, log))
+
+            extra = log_of('Ada', 'Ben', 'Ben', 'Ada')
+            owners = viewer.turn_owners(extra.decode())
+            self.assertEqual(owners, {1: 'Ada', 2: 'Ben', 3: 'Ben', 4: 'Ada'})
+            self.assertEqual(
+                [viewer.own_turn(owners, n) for n in range(1, 5)],
+                ["Ada's turn 1", "Ben's turn 1", "Ben's turn 2", "Ada's turn 2"],
+            )
+            self.assertEqual(last('extra', extra), "Ada's turn 2")
+            for n in (0, 5, -1, 10**12):
+                self.assertEqual(viewer.own_turn(owners, n), '', n)
+            self.assertEqual(last('missing', None), '')
+            self.assertEqual(last('empty', b''), '')
+            gap = f"{turn(1, 'Ada')}\n{turn(3, 'Ada')}\n"
+            self.assertEqual(last('gap', gap.encode()), '')
+            self.assertEqual(viewer.own_turn(viewer.turn_owners(gap), 1), "Ada's turn 1")
+            self.assertEqual(viewer.own_turn(viewer.turn_owners(gap), 3), '')
+            os.mkdir(os.path.join(game_folder(root, 'folder'), 'gamelog.txt'))
+            self.assertEqual(viewer.last_turn(os.path.join(root, 'games', 'folder')), '')
+            # bytes that are not UTF-8 do no harm, and neither do the line ends of Windows
+            odd = b'Zone Change: \xff\xfe\r\n' + extra.replace(b'\n', b'\r\n')
+            self.assertEqual(last('odd', odd), "Ada's turn 2")
+            self.assertEqual(last('old-mac', extra.replace(b'\n', b'\r')), "Ada's turn 2")
+
+        for line in (
+            'Turn 3 (Ada)',
+            'Add To Stack: Ada cast Turn 3 (Ada)',
+            'Add To Stack: Ada cast Turn: Turn 3 (Ada)',
+            'Turn: Turn 3 (Ada) and more',
+            'Turn: Turn 03 (Ada)',
+            'Turn: Turn 10000 (Ada)',
+            'Turn: Turn \u0663 (Ada)',
+            'Turn: Turn 3 (Eve)',
+            '  > Turn: Turn 3 (Ada)',
+        ):
+            self.assertEqual(viewer.turn_owners(line), {}, line)
+        self.assertEqual(viewer.turn_owners('Turn: Turn 9999 (Ada)'), {9999: 'Ada'})
+        # a seat's transcript
+        transcript = f"? KEEP?\n  > #0\n  | {turn(1, 'Ben')}\n  | {turn(2, 'Ada')}\n== Turn 2\n"
+        self.assertEqual(viewer.turn_owners(transcript), {1: 'Ben', 2: 'Ada'})
+
+    def test_list_of_games(self):
+        log = log_of('Ada', 'Ben', 'Ben')
+        with tempfile.TemporaryDirectory() as root:
+            for name, game, won in (
+                ('5-win', log, 'Ben'),
+                ('4-draw', log, 'draw'),
+                ('3-void', log, 'void'),
+                ('2-unknown', log, None),
+                ('1-no-log', None, 'Ada'),
+            ):
+                summary = None if won is None else dict(winner=won, turns=3, label='L')
+                game_folder(root, name, game, summary)
+            with mock.patch.object(viewer, 'H', root):
+                games = viewer.Show().games()
+        self.assertEqual(
+            [(g['winner'], g['turns'], g['on']) for g in games],
+            [
+                ('Ben', 3, "Ben's turn 2"),
+                ('draw', 3, "Ben's turn 2"),
+                ('void', 3, ''),
+                ('?', 0, "Ben's turn 2"),
+                ('Ada', 3, ''),
+            ],
+        )
+        self.assertEqual(list(games[0]), ['id', 'winner', 'turns', 'label', 'on'])
+        if NODE:
+            self.page_list(games)
+
+    def page_list(self, games):
+        code = (
+            PAGE
+            + page_line("const $=q=>")
+            + page_line('async function list(){')
+            + """
+const want = 'live', games = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const fetch = async () => ({json: async () => games});
+list().then(() => process.stdout.write(JSON.stringify($('#pick').children.map(o => o.textContent))));
+"""
+        )
+        games = [dict(g, id=f'20261225-18280{i}-1-5') for i, g in enumerate(games)]
+        games.append(dict(games[0], on="Ben's turn 2", winner='void'))
+        self.assertEqual(
+            [text.split(' · ', 1)[-1] for text in page_run(code, games)[1:]],
+            ["Ben won on Ben's turn 2", "draw on Ben's turn 2", 'void', '?', 'Ada won', 'void'],
+        )
+        self.assertEqual(page_run(code, games)[1], "12/25 18:28 · Ben won on Ben's turn 2")
 
 
 class Final(unittest.TestCase):
