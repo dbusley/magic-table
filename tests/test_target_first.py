@@ -239,6 +239,10 @@ class TargetFirst(unittest.TestCase):
             row = target_first.ask(Stand(*replies), win, 'target')
             self.assertEqual((row['picks'], row['command'], row['counts']), (None, None, True))
             self.assertEqual((len(row['asked']), row['bad']), (asked, 3), replies)
+        # the line has each reply whole
+        long = 'x' * 900 + answer([1])
+        row = target_first.ask(Stand(long), win, 'today')
+        self.assertEqual(row['replies'], [long])
         # and a second try that can be read is taken
         row = target_first.ask(Stand(endless[0], answer([1]), answer([1])), win, 'target')
         self.assertEqual((row['bad'], len(row['command'])), (1, 1))
@@ -439,8 +443,10 @@ class TargetFirst(unittest.TestCase):
         self.assertEqual(first(f'take: {nothing}'), ['-', '0 of 10 (0%)'])
         # out of those with the right kind first: here some send nothing, some have no answer
         rows = self.rows({})
-        picks = {'take': [[2], [2], [1], None], 'player': [[1], [1], [1], [2]]}
-        commands = {'take': [[], ['#0'], [], None], 'player': [[], [], ['#0'], []]}
+        picks = {'take': [[2], [2], [2], [1], None], 'player': [[1], [1], [1], [2], None]}
+        commands = {'take': [[], ['#0'], None, [], None], 'player': [[], [], ['#0'], [], None]}
+        # a later question of one decision is the longest of all
+        next(r for r in rows if (r['new'], r['format']) == (True, 'target'))['longest'] = 99999
         for label in picks:
             mine = [
                 r
@@ -451,10 +457,13 @@ class TargetFirst(unittest.TestCase):
                 r['asked'] = [{'about': 'target', 'picks': pick}]
                 r['command'] = command
         with self.built():
-            found = self.table(target_first.report(rows), 'Questions')
-        self.assertEqual(first('take: chose a planeswalker first'), ['-', '2 of 4 (50%)'])
-        self.assertEqual(first('player: chose a planeswalker first'), ['-', '1 of 4 (25%)'])
-        self.assertEqual(first(f'take: {nothing}'), ['-', '1 of 2 (50%)'])
+            said = target_first.report(rows)
+        found = self.table(said, 'New, plain')
+        self.assertEqual(found['Longest prompt in characters'], ['1', '99999'])
+        found = self.table(said, 'Questions')
+        self.assertEqual(first('take: chose a planeswalker first'), ['-', '3 of 5 (60%)'])
+        self.assertEqual(first('player: chose a planeswalker first'), ['-', '1 of 5 (20%)'])
+        self.assertEqual(first(f'take: {nothing}'), ['-', '1 of 3 (33%)'])
         self.assertEqual(first(f'player: {nothing}'), ['-', '2 of 3 (67%)'])
 
     def test_order(self):
@@ -497,27 +506,40 @@ class TargetFirst(unittest.TestCase):
     def test_errors(self):
         out = os.path.join(self.folder(), 'out.jsonl')
         for error, text in ((play.Lost, 'stopped answering'), (KeyboardInterrupt, 'stopped')):
+            for question in ('target', 'creatures'):
 
-            class Stops(Stand):
-                def reply(self, prompt):
-                    # in the second question of a decision
-                    if kind(prompt) == 'creatures' and 'attack The' in last(prompt):
-                        raise error('the model server stopped answering')
-                    return answer([2] if kind(prompt) == 'target' else [1])
+                class Stops(Stand):
+                    def reply(self, prompt):
+                        # in the first or the second question of a decision with a planeswalker
+                        if kind(prompt) == question and (
+                            question == 'target' or 'attack The' in last(prompt)
+                        ):
+                            raise error('the model server stopped answering')
+                        return answer([2] if kind(prompt) == 'target' else [1])
 
-            model = Stops()
-            with self.built():
-                code, said = self.command(model, '--samples', '1', '--out', out)
-            self.assertEqual(code, 1, said)
-            self.assertIn(text, said)
-            rows = self.read(out)
-            self.assertIn(f'Unfinished: {len(rows)} of 348 answers.', said)
-            self.assertEqual(len(model.asked) - 2, sum(len(r['asked']) for r in rows))
-            self.assertGreaterEqual(len(rows), 174)
-            self.assertEqual(self.table(said, 'Old, with help')['Decisions'][0], '57')
-            self.assertNotRegex(said, r'(?m)^R\d |passes|does not pass')
-            self.assertEqual(said.rstrip('\n').split('\n')[-2:], CLOSING)
-            os.remove(out)
+                model = Stops()
+                with self.built():
+                    code, said = self.command(model, '--samples', '1', '--out', out)
+                self.assertEqual(code, 1, said)
+                self.assertIn(text, said)
+                rows = self.read(out)
+                self.assertIn(f'Unfinished: {len(rows)} of 348 answers.', said)
+                lost = (
+                    1 if question == 'target' else 2
+                )  # questions of the decision that was cut off
+                self.assertEqual(len(model.asked) - lost, sum(len(r['asked']) for r in rows))
+                self.assertGreaterEqual(len(rows), 174)
+                self.assertEqual(self.table(said, 'Old, with help')['Decisions'][0], '57')
+                self.assertNotRegex(said, r'(?m)^R\d |passes|does not pass')
+                self.assertEqual(said.rstrip('\n').split('\n')[-2:], CLOSING)
+                os.remove(out)
+        # stopped between two samples: each decision has as many answers as the others, and it is
+        # still not the run that was asked for
+        with self.built():
+            code, said = self.command(Stand(stop=464), '--samples', '2')
+        self.assertEqual(code, 1, said)
+        self.assertIn('Unfinished: 348 of 696 answers.', said)
+        self.assertNotRegex(said, r'(?m)^R\d |passes|does not pass')
         # nothing answered: no file is in the way of the next try, and the report still comes
         with self.built():
             code, said = self.command(Stand(stop=0), '--out', out)
