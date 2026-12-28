@@ -101,10 +101,16 @@ With an API key of your own, a model of a service on the internet can take a sea
     read -rs EXAMPLE_KEY && export EXAMPLE_KEY    # type or paste the key. It is not shown.
     python3 play.py decks/red.txt decks/auras.txt --ada cloud:NAME --ben ai --url https://api.example.com/v1 --key-env EXAMPLE_KEY
 
-For Claude the address is `https://api.anthropic.com/v1`. The menu and the other programs do not offer cloud models yet.
+For Claude the address is `https://api.anthropic.com/v1`. The menu and the other programs that play games do not offer cloud models yet.
+
+The tools that ask a model saved decisions without playing a game take a cloud model too: `tools/formats.py`, `tools/several.py`, `tools/advice.py`, `tools/attacks.py` and `tools/steps.py`. Give the model's exact name with `--model`, without `cloud:`, and `--url` and the key as above:
+
+    python3 tools/formats.py --model NAME --url https://api.example.com/v1 --key-env EXAMPLE_KEY --max-calls 2500
+
+A run with more decisions than `--max-calls` (default 300) does not start, because each decision takes at least one call. A full run has hundreds or thousands of decisions. `tools/steps.py` asks more than one question for some of them, so it needs more calls than it has decisions.
 
 - **What leaves your computer.** Every prompt of that seat goes to the service: the board, that seat's hand, its deck and the rules text of cards. The program says so before the first call. The address must be `https`, unless the server is on this computer.
-- **It costs money.** The service charges your account for every call. A run makes at most 300 calls, unless `--max-calls` says otherwise, and then stops, even in the middle of a game. That game counts for nobody. 300 calls are about one game with `--votes 5`, or about 8 to 15 games with 1 vote. The last lines of a run say how many calls and tokens it used. Set a spending limit at the service too.
+- **It costs money.** The service charges your account for every call. A run of `play.py` makes at most 300 calls, unless `--max-calls` says otherwise, and then stops, even in the middle of a game. That game counts for nobody. 300 calls are about one game with `--votes 5`, or about 8 to 15 games with 1 vote. The last lines of a run say how many calls and tokens it used. Set a spending limit at the service too.
 - **Where to keep the key.** In an environment variable, as above, or in a file that holds only the key, given with `--key-file PATH`. The file must be outside this folder. Keep it readable only by you. Never put the key on the command line. The program sends it only to the address in `--url`, and writes `[key]` where the service repeats it.
 - **Long answers.** Some models think a lot before they answer and use up `--max-tokens` (default 3000). The last lines then say that replies were cut off. Give a higher number.
 - **Temperature.** Some models, newer Claude models among them, do not take one. The program then leaves it out and says so.
