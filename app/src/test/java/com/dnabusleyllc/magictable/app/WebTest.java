@@ -30,6 +30,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 class WebTest {
   /** The repository. Gradle runs the tests in app/. */
@@ -515,6 +518,436 @@ class WebTest {
     } finally {
       table.stop();
       pool.shutdown();
+    }
+  }
+
+  // What only the opponent knows: names, ids, texts, a type chosen in secret and a reason.
+  private static final List<String> SECRETS =
+      List.of(
+          "Xyzzy",
+          "900100100",
+          "900100101",
+          "900100102",
+          "900100103",
+          "900100104",
+          "SECRETTEXT",
+          "SECRETTYPE",
+          "SECRETREASON");
+
+  /**
+   * A picture from a saved game, with a hand, a face-down card in exile, a type chosen in secret
+   * and a spell that went back to the hand, all of them named like nothing else. `whose` is the
+   * seat that gets them, 0 or 1.
+   */
+  private static String secret(String picture, int whose) {
+    ObjectNode all = PersonTest.object(picture);
+    ObjectNode other = (ObjectNode) all.get("players").get(whose);
+    ArrayNode hand = other.putArray("hand");
+    hand.addObject().put("i", 900100100).put("n", "Xyzzy One");
+    hand.addObject().put("i", 900100101).put("n", "Xyzzy Two");
+    other.withArray("ex").addObject().put("i", 900100102).put("n", "");
+    ((ObjectNode) other.get("bf").get(0)).put("ct", "SECRETTYPE");
+    other.put("why", "SECRETREASON");
+    all.putArray("feed").add("SECRETREASON");
+    all.withArray("log")
+        .add(
+            "Add To Stack: Xyzzy Spell (900100103) - returned to Hand (could not be put on the"
+                + " stack)")
+        .add("Zone Change: Xyzzy Card (900100104) was put into Hand from Library.");
+    all.put("nlog", all.get("nlog").asInt() + 2);
+    ObjectNode cards = (ObjectNode) all.get("cards");
+    for (String name : List.of("Xyzzy One", "Xyzzy Two", "Xyzzy Spell", "")) {
+      cards.putObject(name).put("type", "SECRETTYPE").put("text", "SECRETTEXT");
+    }
+    return all.toString();
+  }
+
+  /** A server with the menu on a stand-in that asks `views`, with secrets in this seat. */
+  private static Path personFolder(Path folder, int secretSeat, String... views)
+      throws IOException {
+    PersonTest.asks(folder, views);
+    TableTest.tell(
+        folder,
+        "pictures",
+        secret(PersonTest.EARLY, secretSeat) + "\n" + secret(PersonTest.LATE, secretSeat) + "\n");
+    replay(folder, "g1", "{\"id\": \"g1\", \"frames\": [1], \"feed\": [], \"cards\": {}}");
+    return folder;
+  }
+
+  private static String set(String ada, String ben) {
+    return "{\"deck_a\": \"red\", \"deck_b\": \"auras\", \"ada\": \""
+        + ada
+        + "\", \"ben\": \""
+        + ben
+        + "\", \"games\": 1, \"votes\": 5, \"help\": true}";
+  }
+
+  private static JsonNode live(Running server, String query) throws IOException {
+    return Games.JSON.readTree(server.ask(get("/game?id=live" + query)).text());
+  }
+
+  /** Waits for the question, and returns the answer that shows it. */
+  private static JsonNode untilAsked(Running server, String as, int decision) throws Exception {
+    TableTest.until(
+        "question " + decision,
+        () -> {
+          try {
+            JsonNode live = live(server, "&as=" + as);
+            return live.path("seat").path("decision").asInt() == decision
+                && live.get("frames").size() == 2;
+          } catch (IOException e) {
+            return false;
+          }
+        });
+    return live(server, "&as=" + as);
+  }
+
+  private static String answer(Running server, String as, String game, int decision, String answer)
+      throws IOException {
+    ObjectNode body =
+        Games.JSON.createObjectNode().put("as", as).put("game", game).put("decision", decision);
+    body.put("answer", answer);
+    return server.ask(post("/answer", body.toString())).text();
+  }
+
+  private static String concede(Running server, String as, String game) throws IOException {
+    ObjectNode body = Games.JSON.createObjectNode().put("as", as).put("game", game);
+    return server.ask(post("/concede", body.toString())).text();
+  }
+
+  private static String error(String text) {
+    return Games.JSON.createObjectNode().put("error", text).toString();
+  }
+
+  private static List<String> keys(Path folder) throws IOException {
+    List<String> keys = new ArrayList<>();
+    String[] lines = Files.readString(folder.resolve("decks/stdin")).split("\n");
+    for (int seat = 0; seat < 2; seat++) {
+      if (!lines[seat].split(" ")[1].equals("AI")) {
+        keys.add(lines[seat].split(" ")[1]);
+      }
+    }
+    keys.add(lines[2].split(" ")[0]);
+    assertEquals(2, keys.size());
+    return keys;
+  }
+
+  /** Every request goes through here: nothing of the answer may hold one of these. */
+  private static Answer checked(Running server, List<String> hidden, String request)
+      throws IOException {
+    Answer answer;
+    try {
+      answer = server.ask(request);
+    } catch (IOException e) {
+      throw new IOException(request, e);
+    }
+    String all = answer.status() + " " + answer.headers() + " " + answer.text();
+    String about = request.lines().findFirst().orElseThrow();
+    for (String each : hidden) {
+      assertFalse(all.contains(each), each + " in the answer to " + about + ": " + all);
+    }
+    return answer;
+  }
+
+  /** Every request the app knows, but for those that would end the game. */
+  private static void searchAll(Running server, List<String> hidden, String id) throws IOException {
+    for (String path : List.of("/", "/ada.svg", "/ben.svg", "/options", "/games")) {
+      assertEquals(200, checked(server, hidden, get(path)).status(), path);
+    }
+    for (String game : List.of("live", id, "g1", "nothing", "..%2F..", "")) {
+      for (String as : List.of("Ada", "Ben", "", "Nobody", "ada")) {
+        for (String from : List.of("0", "1", "2", "1000000", "x")) {
+          for (String feed : List.of("0", "3")) {
+            String query = "?id=" + game + "&from=" + from + "&feed=" + feed + "&as=" + as;
+            checked(server, hidden, get("/game" + query));
+            checked(server, hidden, get("/game" + query + "&decision=1"));
+          }
+        }
+      }
+    }
+    checked(server, hidden, get("/game"));
+    checked(server, hidden, get("/game?as=%zz&decision=%"));
+    // All that is refused.
+    for (String request :
+        List.of(
+            get("/nothing"),
+            get("/answer"),
+            get("/concede"),
+            get("/game", "Host: evil.example"),
+            get("/game?as=Ada", "Sec-Fetch-Site: cross-site"),
+            get("/game", "Host:none"),
+            get("/game|"),
+            get("/game?as=Ada&x=" + "a".repeat(70_000)),
+            get("/game", "Expect: nothing"),
+            request("PUT /game"),
+            request("TRACE /game"),
+            request("OPTIONS *"),
+            request("OPTIONS /answer"),
+            request("CONNECT a:1"),
+            request("POST /answer"),
+            request(
+                "POST /concede",
+                "X-Magic-Table: 1",
+                "Content-Length: 4097",
+                "Expect: 100-continue"),
+            post("/game", "{}"),
+            post("/answer", "{"),
+            post("/concede", "["),
+            post("/answer?as=Ada", "{}"),
+            post("/concede?game=" + id, "{}"),
+            post("/answer", "{}"),
+            post("/answer", "[]"),
+            post("/concede", "{}"),
+            post("/start", set("me", "ai")),
+            post("/start", set("me", "me")),
+            post("/start", "{}"),
+            post("/stop", "{}", but("X-Magic-Table", "0")))) {
+      checked(server, hidden, request);
+    }
+    for (String[] wrong :
+        new String[][] {
+          {"Ben", id, "1", "#0"},
+          {"Ada", "g1", "1", "#0"},
+          {"Ada", id, "99", "#0"},
+          {"Ada", id, "1", "#99"}
+        }) {
+      String body =
+          Games.JSON
+              .createObjectNode()
+              .put("as", wrong[0])
+              .put("game", wrong[1])
+              .put("decision", Integer.parseInt(wrong[2]))
+              .put("answer", wrong[3])
+              .toString();
+      checked(server, hidden, post("/answer", body));
+    }
+    checked(server, hidden, post("/concede", "{\"as\": \"Ben\", \"game\": \"" + id + "\"}"));
+    checked(server, hidden, post("/concede", "{\"as\": \"Ada\", \"game\": \"g1\"}"));
+  }
+
+  @Test
+  void personSeesNoHiddenCard() throws Exception {
+    Path folder = personFolder(temp.resolve("folder"), 1, PersonTest.KEEP, PersonTest.PRIORITY);
+    try (Running server = start(folder)) {
+      assertEquals(error(""), server.ask(post("/start", set("me", "ai"))).text());
+      JsonNode shown = untilAsked(server, "Ada", 1);
+      String id = shown.get("id").asString();
+      List<String> hidden = new ArrayList<>(SECRETS);
+      hidden.addAll(keys(folder));
+      // The person's own hand and view are there.
+      assertTrue(shown.toString().contains("Chandra, Torch of Defiance"), shown.toString());
+      assertEquals("Ada", shown.get("seat").get("name").asString());
+      searchAll(server, hidden, id);
+      assertEquals(error(""), answer(server, "Ada", id, 1, "#0"));
+      untilAsked(server, "Ada", 2);
+      searchAll(server, hidden, id);
+    }
+  }
+
+  private static List<String> hand(JsonNode live, int seat) {
+    List<String> names = new ArrayList<>();
+    for (JsonNode picture : live.get("frames")) {
+      for (JsonNode card : picture.get("players").get(seat).get("hand")) {
+        names.add(card.get("n").asString());
+      }
+    }
+    return names;
+  }
+
+  @Test
+  void eitherSeatIsHidden() throws Exception {
+    for (int seat = 0; seat < 2; seat++) {
+      String name = seat == 0 ? "Ada" : "Ben";
+      String other = seat == 0 ? "Ben" : "Ada";
+      Path folder = personFolder(temp.resolve(name), 1 - seat, PersonTest.KEEP);
+      try (Running server = start(folder)) {
+        String set = set(seat == 0 ? "me" : "ai", seat == 0 ? "ai" : "me");
+        assertEquals(error(""), server.ask(post("/start", set)).text());
+        JsonNode mine = untilAsked(server, name, 1);
+        assertEquals(name, mine.get("seat").get("name").asString());
+        assertEquals(
+            List.of(name), mine.get("people").valueStream().map(JsonNode::asString).toList());
+        List<String> own = hand(mine, seat);
+        assertTrue(own.size() > 3 && own.stream().noneMatch(""::equals), own.toString());
+        assertTrue(hand(mine, 1 - seat).stream().allMatch(""::equals), mine.toString());
+        for (String secret : SECRETS) {
+          assertFalse(mine.toString().contains(secret), secret);
+        }
+        for (String as : List.of("", "&as=", "&as=" + other, "&as=Nobody", "&as=" + name + "x")) {
+          JsonNode nobody = live(server, as);
+          assertFalse(nobody.has("seat"), as);
+          assertEquals(name, nobody.get("people").get(0).asString());
+          assertEquals(own.size(), hand(nobody, seat).size(), as);
+          assertTrue(hand(nobody, 0).stream().allMatch(""::equals), as);
+          assertTrue(hand(nobody, 1).stream().allMatch(""::equals), as);
+          for (String card : own) {
+            // A card that is nowhere but in the hand.
+            if (card.equals("Chandra, Torch of Defiance")) {
+              assertFalse(nobody.toString().contains(card), as);
+            }
+          }
+        }
+        String id = mine.get("id").asString();
+        assertEquals(error(PersonTest.NO_SEAT), answer(server, other, id, 1, "#0"));
+        assertEquals(error(""), answer(server, name, id, 1, "#0"));
+      }
+    }
+  }
+
+  private enum Ending {
+    WIN,
+    STOP,
+    CONCEDE
+  }
+
+  @Test
+  void everythingIsShownAtTheEnd() throws Exception {
+    for (Ending ending : Ending.values()) {
+      Path folder = personFolder(temp.resolve(ending.name()), 1, PersonTest.KEEP);
+      try (Running server = start(folder)) {
+        assertEquals(error(""), server.ask(post("/start", set("me", "ai"))).text());
+        JsonNode shown = untilAsked(server, "Ada", 1);
+        String id = shown.get("id").asString();
+        List<String> hidden = new ArrayList<>(SECRETS);
+        hidden.addAll(keys(folder));
+        Path summary = folder.resolve("games").resolve(id).resolve("summary.json");
+        // A pipe: the summary is not written until it is read, and so the files are not complete.
+        assertEquals(0, new ProcessBuilder("mkfifo", summary.toString()).start().waitFor());
+        switch (ending) {
+          case WIN -> assertEquals(error(""), answer(server, "Ada", id, 1, "#0"));
+          case STOP -> assertEquals(error(""), server.ask(post("/stop", "{}")).text());
+          case CONCEDE -> assertEquals(error(""), concede(server, "Ada", id));
+        }
+        TableTest.until("the replay", () -> Files.exists(summary.resolveSibling("replay.json.gz")));
+        for (String game : List.of("live", id)) {
+          for (String as : List.of("Ada", "Ben", "")) {
+            Answer during = checked(server, hidden, get("/game?id=" + game + "&from=0&as=" + as));
+            assertTrue(during.text().contains("\"live\":true"), during.text());
+          }
+        }
+        Files.readAllBytes(summary);
+        TableTest.until(
+            "the end",
+            () -> {
+              try {
+                return !live(server, "").get("live").asBoolean();
+              } catch (IOException e) {
+                return false;
+              }
+            });
+        for (String game : List.of("live", id)) {
+          String all = server.ask(get("/game?id=" + game + "&from=0&feed=0&as=Ada")).text();
+          JsonNode over = Games.JSON.readTree(all);
+          assertFalse(over.get("live").asBoolean(), all);
+          assertFalse(over.has("seat"), all);
+          assertEquals(2, over.get("frames").size(), ending.name());
+          assertTrue(hand(over, 0).contains("Chandra, Torch of Defiance"), all);
+          assertTrue(hand(over, 1).contains("Xyzzy Two"), all);
+          for (String each : SECRETS) {
+            // What a picture or the feed could hold beside the cards is in none of the files.
+            if (!each.equals("SECRETREASON") && !each.equals("900100104")) {
+              assertTrue(all.contains(each), ending + " " + each);
+            }
+          }
+          assertEquals("SECRETTEXT", over.get("cards").get("Xyzzy One").get("text").asString());
+          assertEquals("[]", over.get("feed").toString());
+          for (String key : keys(folder)) {
+            assertFalse(all.contains(key), "a key");
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  void personSeesNoReasons() throws Exception {
+    Path folder = personFolder(temp.resolve("folder"), 1, PersonTest.KEEP);
+    try (Running server = start(folder)) {
+      assertEquals(error(""), server.ask(post("/start", set("me", "ai"))).text());
+      String id = untilAsked(server, "Ada", 1).get("id").asString();
+      for (String game : List.of("live", id)) {
+        for (String as : List.of("Ada", "Ben", "")) {
+          for (String feed : List.of("0", "1", "5", "-1", "x", "99999999999")) {
+            Answer answer =
+                checked(
+                    server,
+                    List.of("SECRETREASON", "\"why\""),
+                    get("/game?id=" + game + "&feed=" + feed + "&as=" + as));
+            assertEquals("[]", Games.JSON.readTree(answer.text()).get("feed").toString());
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  void otherSitesCannotAnswer() throws Exception {
+    String card = "{\"line\":9,\"question\":{\"kind\":\"name\",\"min\":1,\"max\":1}}";
+    Path folder = personFolder(temp.resolve("folder"), 1, PersonTest.KEEP, card);
+    try (Running server = start(folder)) {
+      assertEquals(error(""), server.ask(post("/start", set("me", "ai"))).text());
+      String id = untilAsked(server, "Ada", 1).get("id").asString();
+      String answer =
+          "{\"as\": \"Ada\", \"game\": \"" + id + "\", \"decision\": 1, \"answer\": \"#0\"}";
+      String concede = "{\"as\": \"Ada\", \"game\": \"" + id + "\"}";
+      for (List<String> headers : otherSites()) {
+        for (String[] each : new String[][] {{"/answer", answer}, {"/concede", concede}}) {
+          Answer refused = server.ask(post(each[0], each[1], headers));
+          assertNoPermission(refused, 403, each[0] + " " + headers);
+          assertEquals("Forbidden.", refused.text());
+        }
+      }
+      // An address with a query is none of them.
+      for (String[] each : new String[][] {{"/answer", answer}, {"/concede", concede}}) {
+        assertEquals(404, server.ask(post(each[0] + "?as=Ada", each[1])).status(), each[0]);
+      }
+      assertEquals("", PersonTest.answers(folder));
+      assertEquals(1, live(server, "&as=Ada").get("seat").get("decision").asInt());
+      assertTrue(live(server, "&as=Ada").get("seat").has("view"));
+      assertFalse(live(server, "&as=Ada&decision=1").get("seat").has("view"));
+      // What is not a text or a number is not taken for one.
+      for (String body :
+          List.of(
+              answer.replace("\"#0\"", "[\"#0\"]"),
+              answer.replace("\"#0\"", "0"),
+              answer.replace(", \"answer\": \"#0\"", ""))) {
+        assertEquals(error(PersonTest.UNFIT), server.ask(post("/answer", body)).text(), body);
+      }
+      for (String body :
+          List.of(
+              answer.replace(": 1,", ": \"1\","),
+              answer.replace(": 1,", ": 1.0,"),
+              answer.replace(": 1,", ": 4294967297,"),
+              answer.replace("\"decision\": 1, ", ""))) {
+        assertEquals(error(PersonTest.GONE), server.ask(post("/answer", body)).text(), body);
+      }
+      Answer taken = server.ask(post("/answer", answer));
+      assertNoPermission(taken, 200, "answer");
+      assertEquals(error(""), taken.text());
+      TableTest.until("the answer", () -> Files.exists(folder.resolve("decks/answers")));
+      assertEquals("1 #0\n", PersonTest.answers(folder));
+      // A card's name is a text: a number is not one.
+      TableTest.until(
+          "the question",
+          () -> {
+            try {
+              return live(server, "&as=Ada").path("seat").path("decision").asInt() == 2;
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      String number = answer.replace(": 1,", ": 2,").replace("\"#0\"", "7");
+      assertEquals(error(PersonTest.UNFIT), server.ask(post("/answer", number)).text());
+    }
+    // Without a menu, nobody has a seat to answer for.
+    Path plain = TableTest.standIn(temp.resolve("plain"));
+    Table table = TableTest.table(plain, TableTest.LONG);
+    int first = freePorts(3);
+    try (ConfigurableApplicationContext app = ViewerApp.start(plain, table, first, first + 2)) {
+      int port = ((WebServerApplicationContext) app).getWebServer().getPort();
+      for (String path : List.of("/answer", "/concede")) {
+        assertEquals(403, ask(port, post(path, "{}").replace("%PORT%", "" + port)).status(), path);
+      }
     }
   }
 

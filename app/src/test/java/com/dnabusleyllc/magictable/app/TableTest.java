@@ -44,6 +44,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 class TableTest {
@@ -342,7 +343,8 @@ class TableTest {
     } finally {
       pool.shutdownNow();
     }
-    assertThrows(IllegalArgumentException.class, () -> new Table.Player("Ada", "me", "red"));
+    assertThrows(
+        IllegalArgumentException.class, () -> new Table.Player("Ada", "local:tiny", "red"));
     assertThrows(IllegalArgumentException.class, () -> new Table.Player("Ada", "AI", "red"));
     assertTrue(
         Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"))
@@ -355,7 +357,8 @@ class TableTest {
     assertTrue(
         Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/Table.java"))
             .contains(
-                "snap(port, key, false);\n        stopped.await(200, TimeUnit.MILLISECONDS);"),
+                "snap(port, key, false);\n        fresh.forEach(this::publish);\n"
+                    + "        wake.tryAcquire(200, TimeUnit.MILLISECONDS);"),
         "a picture every 0.2 seconds");
   }
 
@@ -811,6 +814,210 @@ class TableTest {
       app.destroyForcibly();
     }
     return null;
+  }
+
+  // Names, ids and texts of hidden things.
+  private static final String HIDDEN =
+      "{\"turn\":6,\"phase\":\"MAIN1\",\"active\":\"Ben\",\"at\":2.5,\"nlog\":9,"
+          + "\"players\":[{\"name\":\"Ada\",\"life\":19,\"lib\":51,"
+          + "\"hand\":[{\"i\":%1$s,\"n\":\"%2$s\",\"ct\":\"%3$s\"}],"
+          + "\"gy\":[{\"i\":18,\"n\":\"Hired Claw\"}],"
+          + "\"ex\":[{\"i\":%1$s,\"n\":\"\",\"pt\":\"%3$s\"},{\"i\":5,\"n\":\"Duress\"}],"
+          + "\"bf\":[{\"i\":47,\"n\":\"Rockface Village\",\"pt\":\"1/1\",\"l\":1,\"k\":1,"
+          + "\"t\":1,\"s\":1,\"lo\":3,\"d\":2,\"c\":\"P1P1\",\"a\":\"Ben\",\"b\":[1],"
+          + "\"ct\":\"%3$s\"}],\"cz\":[{\"i\":1,\"n\":\"Torbran\",\"ct\":\"%3$s\"}],"
+          + "\"cmd\":[{\"n\":\"Torbran\",\"cast\":1,\"cost\":\"{R}\"}],"
+          + "\"cd\":[{\"by\":\"Ben\",\"n\":\"Torbran\",\"d\":3}]},"
+          + "{\"name\":\"Ben\",\"life\":17,\"lib\":50,"
+          + "\"hand\":[{\"i\":%4$s,\"n\":\"%5$s\"},{\"i\":%1$s,\"n\":\"%2$s\"}],"
+          + "\"gy\":[],\"ex\":[],\"bf\":[]}],"
+          + "\"stack\":[{\"n\":\"Hired Claw\",\"by\":\"Ben\",\"d\":\"deals 1 damage\"}],"
+          + "\"log\":[\"Turn: Turn 6 (Ben)\",\"Add To Stack: %5$s (%4$s) - returned to Hand\"]}";
+
+  private static ObjectNode hidden(Object... of) {
+    return (ObjectNode) Games.JSON.readTree(HIDDEN.formatted(of));
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void seenHidesTheRest() {
+    ObjectNode one = hidden(111, "Alpha", "Goblin", 222, "Beta");
+    ObjectNode two = hidden(333, "Gamma", "Elf", 444, "Delta");
+    // For nobody and for a name that is not there, every hand is hidden.
+    for (String viewer : List.of("", "Nobody", "ada")) {
+      assertEquals(Table.seen(one, viewer).toString(), Table.seen(two, viewer).toString(), viewer);
+    }
+    // For Ben, Ada's hand, the card in exile and the chosen type are.
+    ObjectNode other = hidden(333, "Gamma", "Elf", 222, "Beta");
+    other.withArray("players").get(1).withArray("hand").remove(1);
+    other.withArray("players").get(1).withArray("hand").addObject().put("i", 111).put("n", "Alpha");
+    assertEquals(Table.seen(one, "Ben").toString(), Table.seen(other, "Ben").toString());
+    String base =
+        "{\"turn\":6,\"phase\":\"MAIN1\",\"active\":\"Ben\",\"at\":2.5,\"nlog\":9,"
+            + "\"players\":[{\"name\":\"Ada\",\"life\":19,\"lib\":51,\"hand\":[%s],"
+            + "\"gy\":[{\"i\":18,\"n\":\"Hired Claw\"}],"
+            + "\"ex\":[{\"i\":0,\"n\":\"\"},{\"i\":5,\"n\":\"Duress\"}],"
+            + "\"bf\":[{\"i\":47,\"n\":\"Rockface Village\",\"pt\":\"1/1\",\"l\":1,\"k\":1,"
+            + "\"t\":1,\"s\":1,\"lo\":3,\"d\":2,\"c\":\"P1P1\",\"a\":\"Ben\",\"b\":[1]}],"
+            + "\"cz\":[{\"i\":1,\"n\":\"Torbran\"}],"
+            + "\"cmd\":[{\"n\":\"Torbran\",\"cast\":1,\"cost\":\"{R}\"}],"
+            + "\"cd\":[{\"by\":\"Ben\",\"n\":\"Torbran\",\"d\":3}]},"
+            + "{\"name\":\"Ben\",\"life\":17,\"lib\":50,\"hand\":[%s],"
+            + "\"gy\":[],\"ex\":[],\"bf\":[]}],"
+            + "\"stack\":[{\"n\":\"Hired Claw\",\"by\":\"Ben\",\"d\":\"deals 1 damage\"}],"
+            + "\"log\":[\"Turn: Turn 6 (Ben)\"]}";
+    String back = "{\"i\":0,\"n\":\"\"}";
+    String two0 = back + "," + back;
+    assertEquals(base.formatted(back, two0), Table.seen(one, "").toString());
+    // The viewer's own hand, without the type that was chosen.
+    assertEquals(
+        base.formatted("{\"i\":111,\"n\":\"Alpha\"}", two0), Table.seen(one, "Ada").toString());
+    assertEquals(
+        base.formatted(back, "{\"i\":222,\"n\":\"Beta\"},{\"i\":111,\"n\":\"Alpha\"}"),
+        Table.seen(one, "Ben").toString());
+    // A field that is not on the list is left out, on a picture, a player and a card.
+    ObjectNode more = hidden(111, "Alpha", "Goblin", 222, "Beta");
+    more.put("why", "SECRET").put("feed", "SECRET").putObject("cards").put("SECRET", 1);
+    for (JsonNode player : more.get("players")) {
+      ((ObjectNode) player).put("library", "SECRET");
+      for (String zone : List.of("hand", "gy", "ex", "bf", "cz")) {
+        for (JsonNode card : player.path(zone)) {
+          ((ObjectNode) card).put("top", "SECRET");
+        }
+      }
+    }
+    for (String viewer : List.of("", "Ada", "Ben")) {
+      assertEquals(Table.seen(one, viewer), Table.seen(more, viewer), viewer);
+    }
+    // What has another shape than a card or a player is not copied.
+    ObjectNode odd =
+        (ObjectNode)
+            Games.JSON.readTree(
+                "{\"players\":[\"SECRET\",{\"name\":\"Ben\",\"hand\":\"SECRET\","
+                    + "\"gy\":[\"SECRET\"],\"cz\":{\"n\":\"SECRET\"}}],"
+                    + "\"log\":[{\"x\":\"SECRET\"}]}");
+    assertEquals(
+        "{\"players\":[{\"name\":\"Ben\",\"gy\":[]}],\"log\":[]}",
+        Table.seen(odd, "Ada").toString());
+    assertEquals(
+        "{}",
+        Table.seen(
+                (ObjectNode) Games.JSON.readTree("{\"players\":\"SECRET\",\"log\":\"SECRET\"}"), "")
+            .toString());
+  }
+
+  /** One line of each open kind and each form of Zone Change. */
+  private static final List<String> OPEN =
+      List.of(
+          "Turn: Turn 1 (Ada)",
+          "Mulligan: Ada has kept a hand of 7 cards",
+          "Land: Ada played Rockface Village (47)",
+          "Combat: Ben didn't block Hired Claw (18).",
+          "Discard: Ben discards Duress (5).",
+          "Life: Life: Ben 20 > 19",
+          "Damage: Hired Claw (18) deals 2 combat damage to Ben.",
+          "Add To Stack: Ada cast Hired Claw",
+          "Add To Stack: Ben activated Rockface Village targeting [Hired Claw (18)]",
+          "Add To Stack: Ben triggered Hired Claw targeting [Ada]",
+          "Add To Stack: Ben cast Three Steps Ahead\n• Counter target spell.",
+          "Zone Change: Hired Claw (18) was put into Graveyard from Battlefield.",
+          "Zone Change: Spider Token (124) was put into Exile from Battlefield.",
+          "Zone Change: Ada milled Mountain (8), Duress (9) and Opt (10).",
+          "Zone Change: Ben milled Chandra, Torch of Defiance (6).",
+          "Zone Change: Send countered spell to Graveyard",
+          "Zone Change: Send countered spell to Exile",
+          "Zone Change: Torbran (1) has moved from Command Zone to Ada's hand.");
+
+  private static final List<String> SHUT =
+      List.of(
+          "Zone Change: Duress (9) was put into Hand from Battlefield.",
+          "Zone Change: Duress (9) was put into Library from Battlefield.",
+          "Zone Change: Duress (9) was put into Hand from Library.",
+          "Zone Change: Duress (9) was put into Library from Hand.",
+          "Zone Change: Duress (9) was put into Graveyard from Hand.",
+          "Zone Change: Ada milled Mountain (8) and Duress (9) (to Exile).",
+          "Zone Change: Ada milled Mountain (8) and Duress (9) (Exile).",
+          "Zone Change: Ada milled Mountain (8) and Duress (9). (Exile)",
+          "Zone Change: Duress (9) has moved from Library to Ada's hand.",
+          "Zone Change: Duress (9) has moved from Command Zone to Ada's library.",
+          "Zone Change: Send countered spell to Ben's hand, Duress (9)",
+          "Zone Change: Ben draws Duress (9).",
+          "Zone Change: Duress (9) was put into Graveyard from Battlefield. Ben draws Opt (10).",
+          "Zone Change: Duress (9) was put into Graveyard from Battlefield.\nBen draws Opt (10).",
+          "Add To Stack: Three Steps Ahead (55) - returned to Hand (could not be put on the stack)",
+          "Add To Stack: Duress (9) - [AI did not cast, no legal targets] - x",
+          "Add To Stack: Duress (9) cast",
+          "Add To Stack: Duress cast",
+          "Resolve Stack: Hired Claw - Creature 1 / 2",
+          "Turns: x",
+          "Ada didn't block Duress (9).",
+          "");
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void logNamesNoHiddenCard() throws Exception {
+    for (String line : OPEN) {
+      assertTrue(Table.open(line), line);
+    }
+    for (String line : SHUT) {
+      assertFalse(Table.open(line), line);
+    }
+    // An entry of more than one line is not one of the forms because its last line is.
+    assertFalse(
+        Table.open(
+            "Zone Change: Duress (9) was put into Hand from Library.\n"
+                + "Opt (3) was put into Graveyard from Battlefield."));
+    // The same for the pictures of /game and for what the seat was told.
+    List<String> all = new ArrayList<>(OPEN);
+    all.addAll(SHUT);
+    ObjectNode view = PersonTest.object(PersonTest.PRIORITY);
+    ArrayNode said = view.putArray("said");
+    ObjectNode picture = PersonTest.object(PersonTest.EARLY);
+    ArrayNode log = picture.putArray("log");
+    for (String line : all) {
+      said.addObject().put("kind", "log").put("text", line);
+      log.add(line);
+    }
+    picture.put("nlog", all.size());
+    Path folder = PersonTest.asks(temp.resolve("log"), view.toString());
+    tell(folder, "pictures", picture + "\n");
+    try (PersonTest.Game game = PersonTest.play(folder)) {
+      game.waitFor(1);
+      for (String as : List.of("Ada", "")) {
+        ObjectNode shown = game.table().shown("live", 0, 0, as, 0);
+        assertEquals(Games.JSON.valueToTree(OPEN), shown.get("frames").get(0).get("log"), as);
+      }
+      List<String> told = new ArrayList<>();
+      for (JsonNode each : game.seat().get("view").get("said")) {
+        told.add(each.get("text").asString());
+      }
+      assertEquals(OPEN, told);
+    }
+  }
+
+  /** The card texts come from whichever card of a name was first, a hidden one too. */
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void cardTextsDoNotTellOfAHiddenCopy() throws Exception {
+    String picture =
+        "{\"turn\":%d,\"phase\":\"MAIN1\",\"active\":\"Ben\",\"nlog\":0,\"log\":[],"
+            + "\"stack\":[{\"n\":\"Opt\",\"by\":\"Ben\",\"d\":\"\"}],"
+            + "\"players\":[{\"name\":\"Ada\",\"hand\":[],\"gy\":[],\"ex\":[],\"bf\":[]},"
+            + "{\"name\":\"Ben\",\"hand\":[%s],\"gy\":[],\"ex\":[{\"i\":3,\"n\":\"\"}],"
+            + "\"bf\":[{\"i\":1,\"n\":\"Restless Reef\"},{\"i\":4,\"n\":\"Apex\"}]}],"
+            + "\"cards\":{\"Restless Reef\":{\"type\":\"%s\"},\"Apex\":{},\"Opt\":{},"
+            + "\"Unseen\":{},\"\":{\"type\":\"face down\"}}}";
+    Path folder = PersonTest.asks(temp.resolve("texts"), PersonTest.KEEP);
+    tell(folder, "pictures", picture.formatted(1, "", "Land") + "\n");
+    try (PersonTest.Game game = PersonTest.play(folder)) {
+      game.waitFor(1);
+      String cards = "{\"Apex\":{},\"Opt\":{},\"Restless Reef\":{\"type\":\"Land\"}}";
+      assertEquals(cards, game.shown().get("cards").toString());
+      // Ben has drawn a second one, and the one on the battlefield has become a creature.
+      tell(folder, "now", picture.formatted(2, "{\"i\":2,\"n\":\"Unseen\"}", "Creature Land"));
+      until("the second picture", () -> game.shown().get("frames").size() == 2);
+      assertEquals(cards, game.shown().get("cards").toString());
+    }
   }
 
   /** What the person sees, and the exit code. */

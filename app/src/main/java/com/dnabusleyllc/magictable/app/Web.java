@@ -149,9 +149,11 @@ final class Web implements Filter {
             String id = value(query, "id", "live");
             int from = number(value(query, "from", "0"));
             int feed = number(value(query, "feed", "0"));
+            String as = value(query, "as", "");
+            int decision = number(value(query, "decision", "0"));
             Object live =
                 launcher != null
-                    ? launcher.shown(id, from, feed)
+                    ? launcher.shown(id, from, feed, as, decision)
                     : table != null ? table.shown(id, from, feed) : null;
             json(answer, live != null ? live : games.game(id, from, feed));
           }
@@ -163,7 +165,10 @@ final class Web implements Filter {
     }
   }
 
-  /** Start and Stop, with the checks of do_POST in viewer.py, in its order. */
+  /**
+   * Start, Stop, and a person's answer and concession, with the checks of do_POST in viewer.py, in
+   * its order.
+   */
   private void post(HttpServletRequest asked, HttpServletResponse answer, String host)
       throws IOException {
     String origin = asked.getHeader("Origin");
@@ -197,12 +202,25 @@ final class Web implements Filter {
       String path = asked.getRequestURI();
       // viewer.py compares the path with its query.
       boolean plain = asked.getQueryString() == null;
-      if (plain && path.equals("/start")) {
-        json(answer, Games.JSON.createObjectNode().put("error", launcher.start(body)));
-      } else if (plain && path.equals("/stop")) {
-        json(answer, Games.JSON.createObjectNode().put("error", launcher.stop()));
-      } else {
+      String error =
+          switch (plain ? path : "") {
+            case "/start" -> launcher.start(body);
+            case "/stop" -> launcher.stop();
+            case "/answer" ->
+                launcher.answer(
+                    body.path("as").stringValue(""),
+                    body.path("game").stringValue(""),
+                    Launcher.whole(body.path("decision")),
+                    body.path("answer").stringValue(null));
+            case "/concede" ->
+                launcher.concede(
+                    body.path("as").stringValue(""), body.path("game").stringValue(""));
+            default -> null;
+          };
+      if (error == null) {
         refuse(answer, 404, "Not found.");
+      } else {
+        json(answer, Games.JSON.createObjectNode().put("error", error));
       }
     } catch (RuntimeException e) {
       refuse(answer, 500, "Something went wrong.");
