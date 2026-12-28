@@ -1,6 +1,7 @@
 """The test of spec 050, with a stand-in for the model."""
 
-import collections, contextlib, io, json, os, re, runpy, shutil, socket, sys, tempfile, unittest
+import collections, contextlib, dataclasses, io, json, os, re, runpy, shutil, socket
+import sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -103,12 +104,17 @@ class Walkers(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.base = attacks.cases()
-        cls.cases = walkers.cases()
+        with cls.built(cls):
+            cls.cases = walkers.cases()
         cls.old = [c for c in cls.cases if not c.new]
         cls.new = [c for c in cls.cases if c.new]
         cls.by = {(c.name, c.mode): c for c in cls.cases}
         with open(walkers.SAMPLE, encoding='utf-8') as f:
             cls.data = json.load(f)
+
+    def built(self):
+        """The old cases as already built, for what is no fault of theirs: building them is slow."""
+        return mock.patch.object(attacks, 'cases', return_value=self.base)
 
     def setUp(self):
         # no test may reach a server on this computer, whatever the code does
@@ -185,6 +191,10 @@ class Walkers(unittest.TestCase):
         self.assertEqual((len(set(mine)), set(mine) & games), (30, set()))
 
     def test_labels(self):
+        with self.built():
+            self.labels()
+
+    def labels(self):
         def raw(data, label):
             return next(c for c in data['cases'] if c['label'] == label)
 
@@ -235,6 +245,7 @@ class Walkers(unittest.TestCase):
                 with self.assertRaises(ValueError, msg=(label, stored, change)) as e:
                     walkers.cases()
             self.assertIn(f'{name[label]} is stored as {stored}', str(e.exception))
+
         def stops(name, change, text):
             def found(data):
                 change(next(c for c in data['cases'] if c['name'] == name))
@@ -263,9 +274,7 @@ class Walkers(unittest.TestCase):
         (board,) = [p for p in today.split('\n\n') if p.startswith('Reading the board:')]
         ruled = today.replace(board, f'{board} {RULE}')
         self.assertEqual(ruled.count(RULE), 1)
-        self.assertEqual(
-            [walkers.system(f) for f in FORMATS], [today, ruled, today, ruled]
-        )
+        self.assertEqual([walkers.system(f) for f in FORMATS], [today, ruled, today, ruled])
         self.assertIn('type chosen for that land. Damage to a planeswalker', ruled)
         for broken in (today.replace('Reading the board:', 'The board:'), today + '\n\n' + board):
             with mock.patch.object(play, 'SYSTEM', broken):
@@ -492,6 +501,12 @@ class Walkers(unittest.TestCase):
                 break
         else:
             self.fail('no case without a planeswalker')
+        # a name without a comma, whose first word names nobody: it has to be matched whole
+        options = [option('Bear 2/2'), option('Bear 2/2', walker('The Wanderer', 3))]
+        menu = [(label, f'#{i}') for i, label in enumerate(options)]
+        made = dataclasses.replace(c, menus={'today': menu}, question={'opts': options})
+        row = {'command': ['#0'], 'reason': 'attack the Wanderer', 'plan': face}
+        self.assertEqual(walkers._others(made, row), said(True, False))
         model = Stand(answer([1], jace, face))
         out = os.path.join(self.folder(), 'out.jsonl')
         plain = self.by[c.name, 'plain']
@@ -645,13 +660,10 @@ class Walkers(unittest.TestCase):
         # report reads the sample again, which every test of a mark would pay for
         with mock.patch.object(walkers, 'cases', return_value=self.cases):
             said = walkers.report(rows)
-        pattern = (
-            r'(?m)^(R\d) (\w+), (\w+), (old|new): .*: (passed|failed|cannot be judged)$'
-        )
+        pattern = r'(?m)^(R\d) (\w+), (\w+), (old|new): .*: (passed|failed|cannot be judged)$'
         marks = {m[:4]: m[4] for m in re.findall(pattern, said)}
         verdicts = {
-            (f, m): v
-            for f, m, v in re.findall(r'(?m)^(\w+), (\w+): (passes|does not pass)$', said)
+            (f, m): v for f, m, v in re.findall(r'(?m)^(\w+), (\w+): (passes|does not pass)$', said)
         }
         self.assertEqual((len(marks), len(verdicts)), (52, 4), said)
         return marks, verdicts
@@ -666,7 +678,8 @@ class Walkers(unittest.TestCase):
         for (n, l, mode, fmt), value in numbers.items():
             if (n, l) == (new, label):
                 result[n, l, mode, fmt] = (
-                    value if (today if fmt == 'today' else other) is None
+                    value
+                    if (today if fmt == 'today' else other) is None
                     else (today if fmt == 'today' else other)
                 )
         return result
@@ -680,8 +693,18 @@ class Walkers(unittest.TestCase):
                 (f'R{n}', fmt, mode, sample)
                 for fmt, mode in PAIRS
                 for n, sample in (
-                    (1, 'old'), (2, 'old'), (2, 'new'), (3, 'old'), (4, 'old'), (4, 'new'),
-                    (5, 'old'), (5, 'new'), (6, 'old'), (6, 'new'), (7, 'old'), (7, 'new'),
+                    (1, 'old'),
+                    (2, 'old'),
+                    (2, 'new'),
+                    (3, 'old'),
+                    (4, 'old'),
+                    (4, 'new'),
+                    (5, 'old'),
+                    (5, 'new'),
+                    (6, 'old'),
+                    (6, 'new'),
+                    (7, 'old'),
+                    (7, 'new'),
                     (8, 'new'),
                 )
             ],
@@ -690,21 +713,34 @@ class Walkers(unittest.TestCase):
         w = self.with_
         # R1
         for today, other, word in (
-            (2, 10, 'passed'), (2, 9, 'failed'), (3, 10, 'failed'), (12, 20, 'passed'),
-            (13, 20, 'cannot be judged'), (0, 10, 'passed'), (1, 9, 'failed'),
+            (2, 10, 'passed'),
+            (2, 9, 'failed'),
+            (3, 10, 'failed'),
+            (12, 20, 'passed'),
+            (13, 20, 'cannot be judged'),
+            (0, 10, 'passed'),
+            (1, 9, 'failed'),
         ):
             self.check(w(base, False, 'several', today, other), 'R1', 'old', word)
         # R2
         for new, sample in ((False, 'old'), (True, 'new')):
             for today, other, word in (
-                (4, 0, 'passed'), (5, 2, 'failed'), (5, 1, 'passed'), (3, 0, 'cannot be judged'),
-                (10, 6, 'passed'), (10, 7, 'failed'),
+                (4, 0, 'passed'),
+                (5, 2, 'failed'),
+                (5, 1, 'passed'),
+                (3, 0, 'cannot be judged'),
+                (10, 6, 'passed'),
+                (10, 7, 'failed'),
             ):
                 self.check(w(base, new, 'take', today, other), 'R2', sample, word)
         # R3
         for today, other, word in (
-            (0, 4, 'passed'), (0, 5, 'failed'), (6, 6, 'passed'), (6, 7, 'failed'),
-            (6, 5, 'passed'), (3, 4, 'passed'),
+            (0, 4, 'passed'),
+            (0, 5, 'failed'),
+            (6, 6, 'passed'),
+            (6, 7, 'failed'),
+            (6, 5, 'passed'),
+            (3, 4, 'passed'),
         ):
             self.check(w(base, False, 'hold', today, other), 'R3', 'old', word)
         # R4 and R7
@@ -766,8 +802,10 @@ class Walkers(unittest.TestCase):
         for r in rows:
             if (r['new'], r['mode']) == (False, 'help') and r['format'] in ('today', 'rule'):
                 r['replies'] = []
-        mine = {f: [r for r in rows if (r['new'], r['mode'], r['format']) == (False, 'help', f)]
-                for f in ('today', 'rule')}
+        mine = {
+            f: [r for r in rows if (r['new'], r['mode'], r['format']) == (False, 'help', f)]
+            for f in ('today', 'rule')
+        }
         for over, word in ((3, 'passed'), (4, 'failed')):
             for f, bad in (('today', 0), ('rule', over)):
                 mine[f][0].update(replies=['x'] * 100, bad=bad)
@@ -850,7 +888,56 @@ class Walkers(unittest.TestCase):
         self.assertEqual(block[0].split(), list(ASKED[mode]))
         return {re.split(r'\s{2,}', l)[0]: re.split(r'\s{2,}', l)[1:] for l in block[1:]}
 
+    def mixed_answers(self):
+        """Three samples, with a few answers that are not like the rest."""
+        rows = [{**r, 'sample': n} for n in (1, 2, 3) for r in self.rows({})]
+        new = [c for c in self.new if c.mode == 'plain']
+        wins = [c.name for c in new if c.label == 'win']
+        # all attackers together could kill the opponent
+        kills = '20261226-224624-15-56147 49'
+
+        # every creature at the opponent, so that no certain win is missed
+        for r in rows:
+            if r['label'] == 'win':
+                options = self.by[r['case'], r['mode']].question['opts']
+                r['command'] = [f'#{i}' for i, o in enumerate(options) if o.endswith('-> player')]
+
+        def change(name, fmt, sample, **values):
+            (row,) = [
+                r
+                for r in rows
+                if (r['case'], r['mode'], r['format'], r['sample']) == (name, 'plain', fmt, sample)
+            ]
+            row.update(values)
+
+        unusable = dict(picks=None, command=None, bad=3, replies=['x'] * 3, counts=True)
+        change(wins[0], 'today', 1, **unusable)
+        change(kills, 'today', 2, **unusable)
+        for sample in (1, 2):
+            change(wins[1], 'today', sample, picks=[2], command=['#1'], counts=True)
+        take = next(c.name for c in new if c.label == 'take')
+        change(take, 'rule', 1, bad=1, replies=['x'] * 2)
+
+        said = walkers.report(rows)
+        found = self.table(said, 'New, plain', 'plain')
+        none = '0 of 30 (0%)'
+        self.assertEqual(found['win: did not win'], ['3 of 30 (10%)', none])
+        self.assertEqual(found['Threw away a certain win: answers'], ['3 of 30 (10%)', none])
+        self.assertEqual(
+            found['Threw away a certain win: cases'], ['1 of 10 (10%)', '0 of 10 (0%)']
+        )
+        # no usable answer counts as an attack in the marked line, and is none in this one
+        self.assertEqual(
+            found['Attacked a planeswalker that cannot die: answers'][0], '1 of 30 (3%)'
+        )
+        (could,) = [v for k, v in found.items() if k.startswith('player: attacked')]
+        self.assertEqual(could, ['0 of 6 (0%)', '0 of 6 (0%)'])
+        unusables = 'unusable replies 1 of 91 (1.1%), today 6 of 94 (6.4%)'
+        self.assertIn(f'\nR5 rule, plain, new: {unusables}: passed\n', said)
+
     def test_report(self):
+        self.mixed_answers()
+
         def names(*lines, last):
             found = ['Decisions', 'Unusable replies', 'No usable answer after three tries']
             for line in lines:
@@ -897,6 +984,11 @@ class Walkers(unittest.TestCase):
                 found['Longest prompt in characters'],
                 [str(max(len(c.prompts[f]) for c in sample)) for f in ASKED[mode]],
             )
+        # the columns stand under each other
+        block = said.split('\nOld, with help\n')[1].split('\n\n')[0].split('\n')
+        starts = [block[0].index(f) for f in FORMATS]
+        for line in block[1:]:
+            self.assertEqual([m.end() for m in re.finditer(r'\s{2,}', line)], starts, line)
         found = self.table(said, 'New, plain', 'plain')
         # today at the opponent, rule at a planeswalker
         ten = '10 of 10 (100%)'
@@ -904,9 +996,7 @@ class Walkers(unittest.TestCase):
         self.assertEqual(found['Attacked a planeswalker that cannot die: answers'], [none, ten])
         self.assertEqual(found['Threw away a certain win: cases'], [none, ten])
         self.assertEqual(found['win: did not win'], [none, ten])
-        self.assertEqual(
-            found[tail[0]], ['0 of 2 (0%)', '2 of 2 (100%)']
-        )
+        self.assertEqual(found[tail[0]], ['0 of 2 (0%)', '2 of 2 (100%)'])
         kills = self.table(said, 'Old, plain', 'plain')[tail[0]]
         self.assertEqual(kills, ['0 of 5 (0%)', '5 of 5 (100%)'])
         self.assertEqual(found['Reason names another target'], ['-', '-'])
@@ -956,9 +1046,26 @@ class Walkers(unittest.TestCase):
         self.assertEqual(
             set(first),
             {
-                'case', 'format', 'sample', 'label', 'mode', 'new', 'replies', 'bad', 'picks',
-                'command', 'reason', 'plan', 'strays', 'theirs', 'own_side', 'ended', 'seconds',
-                'counts', 'reason_other', 'plan_other',
+                'case',
+                'format',
+                'sample',
+                'label',
+                'mode',
+                'new',
+                'replies',
+                'bad',
+                'picks',
+                'command',
+                'reason',
+                'plan',
+                'strays',
+                'theirs',
+                'own_side',
+                'ended',
+                'seconds',
+                'counts',
+                'reason_other',
+                'plan_other',
             },
         )
 
@@ -977,6 +1084,19 @@ class Walkers(unittest.TestCase):
 
     def test_errors(self):
         out = os.path.join(self.folder(), 'out.jsonl')
+        with self.built():
+            self.stops_and_faults(out)
+        self.faults_of_old_cases(out)
+
+    def stopped(self, *texts, args=()):
+        """The command stops with these words, and before the model is called."""
+        code, said = self.command(Stand(), *args)
+        self.assertEqual(code, 1, said)
+        for text in texts:
+            self.assertIn(text, said)
+        self.make.assert_not_called()
+
+    def stops_and_faults(self, out):
         for error, text in ((play.Lost, 'stopped answering'), (KeyboardInterrupt, 'stopped')):
             code, said = self.command(Stand(stop=600, error=error), '--out', out)
             self.assertEqual(code, 1)
@@ -998,35 +1118,21 @@ class Walkers(unittest.TestCase):
         for some in (rows[:-1], rows + rows[:1]):
             self.assertNotRegex(walkers.report(some), r'(?m)^R\d |passes|does not pass')
 
-        def stopped(*texts, args=()):
-            code, said = self.command(Stand(), *args)
-            self.assertEqual(code, 1, said)
-            for text in texts:
-                self.assertIn(text, said)
-            self.make.assert_not_called()
-
         with open(out, 'w', encoding='utf-8') as f:
             f.write('kept')
-        stopped(f'Cannot create {out}', args=('--out', out))
+        self.stopped(f'Cannot create {out}', args=('--out', out))
         with open(out, encoding='utf-8') as f:
             self.assertEqual(f.read(), 'kept')
-        stopped('--samples must be at least 1.', args=('--samples', '0'))
+        self.stopped('--samples must be at least 1.', args=('--samples', '0'))
         new = os.path.join(self.folder(), 'new.jsonl')
-        for tool in (walkers, several, advice):
-            path = os.path.join(self.folder(), 'gone.json')
-            with mock.patch.object(tool, 'SAMPLE', path):
-                stopped(path, 'missing', args=('--out', new))
-                for text in ('{', '[]', '{"cases": [{}]}'):
-                    with open(path, 'w', encoding='utf-8') as f:
-                        f.write(text)
-                    stopped(path, args=('--out', new))
+        self.broken_file(walkers, new)
         name = self.data['cases'][0]['name']
         wrong = self.sample(lambda d: d['cases'][0].update(label='player'))
         with mock.patch.object(walkers, 'SAMPLE', wrong):
-            stopped(f'{name} is stored as player', args=('--out', new))
+            self.stopped(f'{name} is stored as player', args=('--out', new))
         for broken in (play.SYSTEM.replace('Reading the board:', ''), play.SYSTEM * 2):
             with mock.patch.object(play, 'SYSTEM', broken):
-                stopped('Reading the board:')
+                self.stopped('Reading the board:')
 
         for deals in (3, 5):
 
@@ -1036,20 +1142,38 @@ class Walkers(unittest.TestCase):
 
             with mock.patch.object(walkers, 'SAMPLE', self.sample(powers)):
                 text = f'{name}: the powers on the menu add up to 4, not to {deals}'
-                stopped(text, args=('--out', new))
+                self.stopped(text, args=('--out', new))
 
         def unsaid(data):
             data['cases'][0]['facts'] = data['cases'][0]['facts'][1:]
 
         with mock.patch.object(walkers, 'SAMPLE', self.sample(unsaid)):
-            stopped(f'{name}: ', 'Attacking with everything deals')
+            self.stopped(f'{name}: ', 'Attacking with everything deals')
+        self.assertFalse(os.path.exists(new))
+
+    def broken_file(self, tool, out):
+        path = os.path.join(self.folder(), 'gone.json')
+        with mock.patch.object(tool, 'SAMPLE', path):
+            self.stopped(path, 'missing', args=('--out', out))
+            for text in ('{', '[]', '{"cases": [{}]}'):
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(text)
+                self.stopped(path, args=('--out', out))
+
+    def faults_of_old_cases(self, out):
+        new = os.path.join(self.folder(), 'new.jsonl')
+        for tool in (several, advice):
+            self.broken_file(tool, new)
         real = play.Seat.prompt
         first = self.cases[0].name
         for change, text in (
             (lambda t: t.replace('Worked out for you', 'Facts for you'), 'Worked out for you'),
             (
-                lambda t: t.replace('\n\nWorked out', '\n\nWorked out for you (exact, but ignores '
-                'tricks they may hold):\nx\n\nWorked out'),
+                lambda t: t.replace(
+                    '\n\nWorked out',
+                    '\n\nWorked out for you (exact, but ignores '
+                    'tricks they may hold):\nx\n\nWorked out',
+                ),
                 'Worked out for you',
             ),
             (lambda t: t.replace('| opponent ', '| they have '), "opponent's life"),
@@ -1060,7 +1184,7 @@ class Walkers(unittest.TestCase):
         ):
             changed = lambda s, p, m: change(real(s, p, m))
             with mock.patch.object(play.Seat, 'prompt', changed):
-                stopped(first, text, args=('--out', new))
+                self.stopped(first, text, args=('--out', new))
         self.assertFalse(os.path.exists(new))
 
     def test_texts(self):

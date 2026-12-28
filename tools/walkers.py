@@ -34,16 +34,7 @@ _RULE = (
 _FACTS = 'Worked out for you (exact, but ignores tricks they may hold):'
 # the fact of an attack that wins by itself, not of one that needs burn too
 _WINS = 'Attacking with everything WINS THE GAME'
-_PLAYER = (
-    'opponent',
-    'player',
-    'their life',
-    'life total',
-    'directly',
-    'lethal',
-    'win the game',
-    'winning the game',
-)
+_PLAYER = 'opponent,player,their life,life total,directly,lethal,win the game,winning the game'
 _CLOSING = """This counts choices. It does not show whether more games are won.
 The old attacks suggested these texts. Only the new ones test them."""
 
@@ -129,19 +120,8 @@ def _case(old, new):
     prompts = {'today': today, 'rule': today}
     if old.mode == 'help':
         prompts['targets'] = prompts['both'] = _targets(old)
-    return Case(
-        name=old.name,
-        question=old.question,
-        menus={f: list(old.menus['today']) for f in prompts},
-        prompts=prompts,
-        creature=False,
-        damage=False,
-        theirs=set(),
-        _own=set(),
-        label=old.label,
-        mode=old.mode,
-        new=new,
-    )
+    menus = {f: list(old.menus['today']) for f in prompts}
+    return Case(**{**vars(old), 'menus': menus, 'prompts': prompts}, new=new)
 
 
 def _right(data, raw):
@@ -232,7 +212,7 @@ def aim(text: str, walkers: list[str]) -> str | None:
         before, _, after = walker.partition(',')
         first = before.split()[0]
         names += [walker, before, *after.split()[:1], *([first] if first != 'the' else [])]
-    walker, player = words(names), words(_PLAYER)
+    walker, player = words(names), words(_PLAYER.split(','))
     for sentence in re.split(r'(?<=[.!?]) ', plain(text)):
         verb = re.search(r'\battack(?:s|ing)?\b', sentence)
         if not verb:
@@ -250,9 +230,8 @@ def aim(text: str, walkers: list[str]) -> str | None:
 def _others(case, row):
     """Whether the reason, and the plan, name another target than the choice. None if that cannot
     be said."""
-    found = (advice._ATTACK.fullmatch(label) for label, _ in case.menus['today'])
-    walkers = (advice._WALKER.fullmatch(m[2]) for m in found if m)
-    names = [m[1] for m in walkers if m]
+    options = attacks._read([label for label, _ in case.menus['today']])
+    names = [walker[1].split(' (loyalty ')[0] for _, walker in options if walker]
     sent = advice._attacked(case.question, row['command'] or [])
     kinds = {'player' if target == 'player' else 'walker' for _, target in sent}
     result = {}
@@ -271,9 +250,7 @@ def _column(rows, by_name, new):
         wins = [r for r in rows if r['label'] == 'win']
         cells = old[:3] + old[7:11]
         cells += [share(r['counts'] for r in wins), share(several._majority(wins).values())]
-        cells.append(
-            share(r['command'] is None or not _enough(of(r), r['command']) for r in wins)
-        )
+        cells.append(share(r['command'] is None or not _enough(of(r), r['command']) for r in wins))
     else:
         cells = old[:13]
     # those where all attackers together could kill the opponent
@@ -283,9 +260,7 @@ def _column(rows, by_name, new):
         if r['label'] == 'player'
         and sum(_powers([label for label, _ in of(r).menus['today']])) >= _life(of(r))
     )
-    cells.append(
-        share(advice._attacked_walker(of(r).question, r['command'] or ()) for r in could)
-    )
+    cells.append(share(advice._attacked_walker(of(r).question, r['command'] or ()) for r in could))
     cells += [share(r[key] for r in rows) for key in ('reason_other', 'plan_other')]
     return cells + old[13:]
 
@@ -319,10 +294,7 @@ def _table(rows, sample):
                 mine = [r for r in rows if (r['new'], r['mode'], r['format']) == (new, mode, fmt)]
                 table.append([fmt] + _column(mine, by_name, new))
             widths = [max(map(len, column)) for column in table]
-            lines = [
-                '  '.join(cell.ljust(w) for cell, w in zip(line, widths)).rstrip()
-                for line in zip(*table)
-            ]
+            lines = ['  '.join(map(str.ljust, line, widths)).rstrip() for line in zip(*table)]
             tables.append('\n'.join([f'{"New" if new else "Old"}, {said}'] + lines))
     return '\n\n'.join(tables)
 
