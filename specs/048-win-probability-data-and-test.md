@@ -2,7 +2,7 @@
 id: "048-win-probability-data-and-test"
 title: "Win probability: the data, the split and the test"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "029-same-deals"
   - "047-index-of-games"
