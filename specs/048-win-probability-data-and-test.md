@@ -26,7 +26,7 @@ touches:
 
 This is the first step of backlog item 41: a model that says, from what one player can see, how likely that player is to win. **The owner writes the model.** This spec builds what goes around it: loading the saved games, splitting them so that the test is honest, a simple baseline, and a report that shows for each matchup whether the stated chances come true. It all runs offline on saved games. It serves "measuring every step" in `INTENT.md`.
 
-**This needs a change to `INTENT.md`.** It lists "Train or fine-tune models, for now" under "Not trying to do", and says that Python uses the standard library only. Section 3 has the new sentences, and open question 1 asks about them.
+**This needs a change to `INTENT.md`.** It lists "Train or fine-tune models, for now" under "Not trying to do", and says that Python uses the standard library only. Section 3 has the new sentences. The owner agreed to them on 2026-12-27.
 
 ### Are there enough games?
 
@@ -262,9 +262,4 @@ ADR 0007 stays as it is: it asks for an approved spec for a package, and this is
 
 ## 7. Open questions
 
-1. **May `INTENT.md` and the rules change as in section 3?** They forbid training and packages today. The first was probably meant for language models, but it does not say so. Suggestion: yes, with exactly those sentences. Only `training/model.py` may use a package.
-2. **Which packages?** Suggestion: numpy and scikit-learn. They cover logistic regression and boosted trees, which suit about 1,000 games. A neural network would need far more games. If you want another library, name it before approving, because each one needs a spec.
-3. **Which matchup is held out?** Suggestion: the red mirror. It has 122 games, the most after red against Lanterns, and that one is needed for training. It tests a new pairing of a known deck, not a new deck. Its weakness is that Ada won only 14. Red against Dimir Deceit is more even, but has 51 games.
-4. **May the model know the pilots?** Without them it cannot tell Gemma, who wins 24% of its games against Forge's AI, from Forge's AI, who wins 76% of them. With them the chances only hold for pilots it has seen. Suggestion: yes, with plain and with help apart. A live game knows its pilots too.
-5. **Does every game weigh the same?** A 40-turn game has eight times the rows of a 5-turn game. Suggestion: yes, through `weight`. Otherwise long control games decide how the model is judged.
-6. **Is one score enough?** Suggestion: yes, the Brier score, with the calibration next to it. Log loss punishes one confident mistake so hard that a single odd game can decide a comparison with this few games.
+None

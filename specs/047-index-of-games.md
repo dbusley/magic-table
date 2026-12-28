@@ -140,6 +140,4 @@ If some cannot be read, one line for each follows: `Cannot read NAME: REASON`. I
 
 ## 7. Open questions
 
-1. **Where does the database go?** In `games/` it would be next to its source, but `make finish` refuses to delete a worktree that has files there. Suggestion: `build/games.sqlite`. It is ignored by git already. `./gradlew clean` deletes it, and one command brings it back.
-2. **Which moment stands for a turn?** One row for each turn means choosing one picture. Suggestion: the first after the draw, as in section 4. It is the moment when the player starts to decide. The end of the turn would mix in what the player did.
-3. **Are void games in the index?** Suggestion: yes, with `winner` `void`, so the index can also say how many were void. Whoever counts wins has to leave them out.
+None
