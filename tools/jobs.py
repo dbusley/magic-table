@@ -23,16 +23,18 @@ _FIELDS = (
     'isCrossRepository,statusCheckRollup,comments'
 )
 _BRANCH = r'spec/([0-9]{3}-[a-z0-9-]+)'
+# in full: a tag or a local branch named origin/main would be read before the short name
+_MAIN = 'refs/remotes/origin/main'
 # A program and its script, or a Java and the table. A shell that only names them does not match:
 # nothing between the start and the program's name may look like an argument.
 _PROGRAM = r'^(?:/(?:(?! [-/]).)*/)?'
-# every tool that asks the model. A new one has to be added.
-_TOOLS = 'play|pilot|formats|several|advice|attacks|steps|walkers'
+# every tool that asks the model. A new one has to be added. `pilot.py models` only lists them.
+_TOOLS = r'(?:(?:play|formats|several|advice|attacks|steps|walkers)\.py|pilot\.py (?:seat|load))'
 _GAME = (
     _PROGRAM
-    + r'[Pp]ython[\d.]*(?: -\S+)* (?:[^\s-](?:(?!\.py | -).)*/)?(?:'
+    + r'[Pp]ython[\d.]*(?: -\S+)* (?:[^\s-](?:(?!\.py | -).)*/)?'
     + _TOOLS
-    + r')\.py(?: |$)',
+    + r'(?: |$)',
     # this also finds it behind Engine$Guard, where the table is an argument
     _PROGRAM + r'java (?:.* )?com\.dnabusleyllc\.magictable\.Duel(?: |$)',
 )
@@ -196,7 +198,7 @@ def _named(job):
 def _spec(name):
     """The frontmatter of a spec on origin/main, or None. Never the one of a branch."""
     try:
-        return speccheck.frontmatter(_git('show', f'origin/main:specs/{name}.md'))[0]
+        return speccheck.frontmatter(_git('show', f'{_MAIN}:specs/{name}.md'))[0]
     except (_Gone, ValueError):
         return None
 
@@ -205,7 +207,9 @@ def _look():
     """The jobs that the open pull requests can have now. Prints why the others cannot."""
     owner = _gh('repo', 'view', '--json', 'owner')['owner']['login']
     prs = _gh('pr', 'list', '--state', 'open', '--limit', '100', '--json', _FIELDS)
-    _git('fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main')
+    # nothing but main, whatever the fetch settings say
+    only = ('--no-tags', '--no-recurse-submodules', '--refmap=')
+    _git('fetch', '-q', *only, 'origin', f'+refs/heads/main:{_MAIN}')
     jobs = []
     for pr in prs:
         # only a name of this shape goes into a path or a question
@@ -271,7 +275,7 @@ def _round():
     _load()  # a state that cannot be read stops the round before GitHub is asked
     try:
         jobs = _look()
-    except (_Gone, ValueError, KeyError, TypeError, AttributeError) as e:
+    except (_Gone, ValueError, KeyError, TypeError, AttributeError, ArithmeticError) as e:
         print(f'GitHub does not answer. {_plain(e)}')
         return
     try:
@@ -287,9 +291,12 @@ def _main(args):
     if args != ['wake']:
         print(__doc__, file=sys.stderr)
         return 2
-    with _locked('wake.lock', fcntl.LOCK_EX | fcntl.LOCK_NB) as got:
-        if got:
-            _round()
+    try:
+        with _locked('wake.lock', fcntl.LOCK_EX | fcntl.LOCK_NB) as got:
+            if got:
+                _round()
+    except OSError as e:  # without the path, which names this computer
+        sys.exit(f'The files in ~/.magic-table-jobs cannot be used: {e.strerror}.')
     return 0
 
 

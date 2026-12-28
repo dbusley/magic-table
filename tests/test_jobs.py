@@ -394,12 +394,14 @@ class Games(Home):
         guard = 'com.dnabusleyllc.magictable.app.Engine$Guard'
         java = '/opt/homebrew/opt/openjdk@21/bin/java -Xmx3g -Ddir=/a b/games/1 -cp a.jar:b.jar'
         tools = 'formats several advice attacks steps walkers'.split()
+        # spec 043 lets the app keep the one that lists models, which asks none
         for command in (
             f'{brew} play.py decks/red.txt decks/auras.txt --ada ai',
             f'{brew} /a/work/play.py decks/red.txt',
             *[f'{brew} tools/{t}.py --model x' for t in tools],
             f'{brew} /a/b c/pilot.py seat',
             'python3 pilot.py seat',
+            'python3 pilot.py load',
             '/usr/bin/python3.9 -u /Users/A Name/q/work/play.py',
             '/usr/bin/python3 -u -I ./play.py',
             '/Users/A Name/venv/bin/python play.py',
@@ -430,6 +432,13 @@ class Games(Home):
             'python3 bench.py /a/play.py',
             'python3 replay.py',
             'python3 tools/autopilot.py',
+            'python3 tools/autopilot.py seat',
+            'python3 pilot.py',
+            'python3 pilot.py models',
+            f'{brew} /a/work/pilot.py models',
+            'python3 pilot.py seats',
+            'python3 pilot.py --seat',
+            'python3 pilot.pyc seat',
             'python3 play.pyc',
             'python3 play_py',
             f'grep -r {duel} src',
@@ -498,6 +507,70 @@ class Round(Queue):
         _write(os.path.join(self.main, 'specs', '001-a.md'), _spec('001-a', [BENCH]))
         self.git('commit', '-q', '-am', 'only here')
         self.assertEqual(self.wake(), [line])
+
+    def test_names_that_look_like_main(self):
+        """A tag or a branch named like main cannot take its place (4.2)."""
+        self.pr(5, '001-a', [FORMAT])
+        would = 'Would run: format test for spec 001 (pull request 5)'
+        # a commit that approves another job, as a branch would like it
+        self.git('checkout', '-q', '-b', 'other')
+        _write(os.path.join(self.main, 'specs', '001-a.md'), _spec('001-a', [BENCH]))
+        self.git('commit', '-q', '-am', 'another mark')
+        other = self.git('rev-parse', 'HEAD')
+        self.git('checkout', '-q', 'main')
+        for ref in (
+            'refs/tags/origin/main',
+            'refs/tags/main',
+            'refs/heads/origin/main',
+            'refs/origin/main',
+            'refs/tags/refs/remotes/origin/main',
+            'refs/heads/refs/remotes/origin/main',
+        ):
+            with self.subTest(ref):
+                self.git('update-ref', ref, other)
+                try:
+                    self.assertEqual(self.wake(), [would])
+                finally:
+                    self.git('update-ref', '-d', ref)
+
+    def test_fetch_brings_only_main(self):
+        self.pr(5, '001-a', [FORMAT])
+        # in a fresh clone, and in a worktree of it, as the builds have them
+        clone, tree = self.path('clone'), self.path('tree')
+        self.git('clone', '-q', self.path('origin.git'), clone, at=self.tmp)
+        self.git('worktree', 'add', '-q', '--detach', tree, at=clone)
+        # tags that a plain fetch would follow, on a main that has moved on
+        _write(os.path.join(self.main, 'README'), 'more')
+        head = self.commit('more')
+        self.git('tag', 'origin/main', head)
+        # at GitHub a tag named main goes before the branch, for a fetch that says only `main`
+        self.git('checkout', '-q', '-b', 'other')
+        _write(os.path.join(self.main, 'specs', '001-a.md'), _spec('001-a', [BENCH]))
+        self.git('commit', '-q', '-am', 'another mark')
+        self.git('tag', 'main')
+        self.git('checkout', '-q', 'main')
+        self.git('push', '-q', 'origin', '--tags')
+        # settings of the owner that would bring in more, or move it
+        for name, value in (
+            ('remote.origin.fetch', '+refs/heads/main:refs/heads/moved'),
+            ('remote.origin.tagOpt', '--tags'),
+        ):
+            self.git('config', '--add', name, value, at=clone)
+        for folder in (clone, tree):
+            with self.subTest(folder), mock.patch.object(jobs, 'H', folder):
+                self.assertEqual(
+                    self.wake(), ['Would run: format test for spec 001 (pull request 5)']
+                )
+                self.assertEqual(self.git('tag', at=folder), '')
+                self.assertEqual(self.git('rev-parse', 'refs/remotes/origin/main', at=folder), head)
+                self.assertEqual(self.git('for-each-ref', 'refs/heads/moved', at=folder), '')
+        self.assertIn('--no-recurse-submodules', self.calls('git')[0])
+        # main as it is now, also when it was rewritten
+        _write(os.path.join(self.main, 'specs', '001-a.md'), _spec('001-a', [FORMAT], 'draft'))
+        self.git('commit', '-q', '-a', '--amend', '--no-edit')
+        self.git('push', '-q', '-f', 'origin', 'refs/heads/main')
+        with mock.patch.object(jobs, 'H', clone):
+            self.assertIn('its spec is not approved', self.wake()[0])
 
     def test_order(self):
         self.pr(3, '001-a', [BENCH])
@@ -601,10 +674,29 @@ class Round(Queue):
         self.assertTrue(self.wake()[0].startswith('GitHub does not answer. git failed'))
         self.git('remote', 'set-url', 'origin', self.path('origin.git'))
         good = self.github['prs']
-        for bad in ([dict(number=1, state='OPEN')], [dict(state='OPEN', headRefName=None)]):
-            self.github['prs'] = bad
-            self.save_github()
-            self.assertTrue(self.wake()[0].startswith('GitHub does not answer. '))
+        ready = good[0]
+        for bad in (
+            [dict(number=1, state='OPEN')],
+            [dict(state='OPEN', headRefName=None)],
+            # fields of another type than gh gives
+            [dict(ready, author=OWNER)],
+            [dict(ready, title=5)],
+            [dict(ready, comments=['Reviewed'])],
+            [dict(ready, number=float('inf'))],
+            [dict(ready, number=float('nan'))],
+            [dict(ready, number=None)],
+            ['pull request'],
+            5,
+        ):
+            with self.subTest(bad=bad):
+                answer = dict(down=False, prs=bad, pushes=self.github['pushes'])
+                _write(self.path('gh.json'), json.dumps(answer))
+                said = self.wake()
+                self.assertTrue(said[-1].startswith('GitHub does not answer. '), said)
+        # nor is an answer that is not JSON
+        self.save_github()
+        _write(self.path('bin', 'gh'), '#!/bin/sh\necho "<html>Unavailable"\n', 0o755)
+        self.assertTrue(self.wake()[0].startswith('GitHub does not answer. Expecting value'))
         self.github['prs'] = good
         os.remove(self.path('bin', 'gh'))
         self.assertTrue(self.wake()[0].startswith('GitHub does not answer. gh: '))
@@ -694,13 +786,8 @@ class Round(Queue):
                 ['api', activity],
             ],
         )
-        self.assertEqual(
-            self.calls('git'),
-            [
-                ['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main'],
-                ['show', 'origin/main:specs/001-a.md'],
-            ],
-        )
+        self.assertEqual({x[0] for x in self.calls('git')}, {'fetch', 'show'})
+        self.assertFalse([x for x in self.calls('git') if '--upload-pack' in ' '.join(x)])
         self.assertEqual((self.git('ls-remote', 'origin'), self.git('rev-parse', 'HEAD')), before)
         self.assertEqual(self.git('status', '--porcelain'), '')
         self.assertEqual(self.git('worktree', 'list').count('\n'), 0)
@@ -733,6 +820,9 @@ class Round(Queue):
         self.github['prs'].append(ready_pr(8, '009-none', 'a' * 40))
         self.save_github()
         self.assertEqual(self.wake(), [])
+        # a line that cannot be read does not hide the job after it
+        self.pr(9, '004-d', ['benchmark --now', FORMAT])
+        self.assertEqual(self.wake(), ['Would run: format test for spec 004 (pull request 9)'])
 
     def test_calls(self):
         """What 4.4 asks of every program the queue starts."""
@@ -808,6 +898,35 @@ class State(Home):
             r.stderr,
             'state.json in ~/.magic-table-jobs cannot be read. Move it away to start afresh.\n',
         )
+
+    def test_unusable_folder(self):
+        """A folder that cannot be used ends the round with a message, without a path."""
+
+        def fails():
+            code, out, err = self.quiet('wake')
+            self.assertEqual(code, 1)
+            self.assertIn('~/.magic-table-jobs cannot be used', err)
+            self.assertNotIn(self.tmp, out + err)
+
+        # a folder where a lock file should be
+        for name in ('wake.lock', 'state.lock'):
+            with self.subTest(name), mock.patch.object(jobs, '_look', lambda: []):
+                os.makedirs(self.path('queue', name))
+                fails()
+                os.rmdir(self.path('queue', name))
+        # a full disk
+        self.state_file('{"looked": 5}')
+
+        def full(*args, **more):
+            raise OSError(28, 'No space left on device', self.path('queue', 'state.tmp'))
+
+        with mock.patch.object(jobs, '_look', lambda: []), mock.patch.object(json, 'dump', full):
+            fails()
+        self.assertEqual(self.state_file(), '{"looked": 5}')
+        # a file in place of the folder
+        shutil.rmtree(self.path('queue'))
+        _write(self.path('queue'), '')
+        fails()
 
     def test_fields(self):
         self.assertEqual(jobs._load(), dict(waiting=[], looked=0, notified=''))
