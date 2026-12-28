@@ -23,8 +23,9 @@ _FIELDS = (
     'isCrossRepository,statusCheckRollup,comments'
 )
 _BRANCH = r'spec/([0-9]{3}-[a-z0-9-]+)'
-# in full: a tag or a local branch named origin/main would be read before the short name
-_MAIN = 'refs/remotes/origin/main'
+# A ref of the queue's own, that no ordinary fetch writes. Not under refs/remotes/: on a disk
+# that ignores case, a fetch of a branch `Main` would write the file of origin/main.
+_MAIN = 'refs/magic-table/main'
 # A program and its script, or a Java and the table. A shell that only names them does not match:
 # nothing between the start and the program's name may look like an argument.
 _PROGRAM = r'^(?:/(?:(?! [-/]).)*/)?'
@@ -159,7 +160,7 @@ def _state():
 def _call(args, seconds=60):
     """The output of a program. _Gone when it fails or hangs, which would stop every later round."""
     env = dict(os.environ, GH_PROMPT_DISABLED='1', GIT_TERMINAL_PROMPT='0')
-    env.update(GIT_ASKPASS='', SSH_ASKPASS_REQUIRE='never')
+    env.update(GIT_ASKPASS='', SSH_ASKPASS_REQUIRE='never', GIT_NO_REPLACE_OBJECTS='1')
     try:
         # a session of its own has no terminal, so ssh cannot ask there either
         r = subprocess.run(
@@ -196,7 +197,7 @@ def _named(job):
 
 
 def _spec(name):
-    """The frontmatter of a spec on origin/main, or None. Never the one of a branch."""
+    """The frontmatter of a spec on main, as this round fetched it, or None."""
     try:
         return speccheck.frontmatter(_git('show', f'{_MAIN}:specs/{name}.md'))[0]
     except (_Gone, ValueError):
@@ -207,6 +208,9 @@ def _look():
     """The jobs that the open pull requests can have now. Prints why the others cannot."""
     owner = _gh('repo', 'view', '--json', 'owner')['owner']['login']
     prs = _gh('pr', 'list', '--state', 'open', '--limit', '100', '--json', _FIELDS)
+    # For a main that is gone, git would take a branch or a tag that is named refs/heads/main.
+    if '\trefs/heads/main\n' not in _git('ls-remote', 'origin', 'refs/heads/main'):
+        raise _Gone('origin has no main')
     # nothing but main, whatever the fetch settings say
     only = ('--no-tags', '--no-recurse-submodules', '--refmap=')
     _git('fetch', '-q', *only, 'origin', f'+refs/heads/main:{_MAIN}')

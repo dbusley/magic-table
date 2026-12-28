@@ -51,7 +51,7 @@ PS = r"""
 if os.path.exists(os.path.join(T, 'ps.fails')):
     sys.exit('no ps')
 with contextlib.suppress(OSError):
-    print(open(os.path.join(T, 'ps.more')).read(), end='')
+    sys.stdout.buffer.write(open(os.path.join(T, 'ps.more'), 'rb').read())
 """
 
 
@@ -533,6 +533,127 @@ class Round(Queue):
                 finally:
                     self.git('update-ref', '-d', ref)
 
+    def another_mark(self):
+        """A pull request, and a commit on the side whose spec names another job. Both commits."""
+        self.pr(5, '001-a', [FORMAT])
+        good = self.git('rev-parse', 'HEAD')
+        self.git('checkout', '-q', '-b', 'other')
+        _write(os.path.join(self.main, 'specs', '001-a.md'), _spec('001-a', [BENCH]))
+        self.git('commit', '-q', '-am', 'another mark')
+        other = self.git('rev-parse', 'HEAD')
+        self.git('push', '-q', 'origin', 'other')
+        self.git('checkout', '-q', 'main')
+        return good, other
+
+    def clone(self):
+        folder = self.path('clone')
+        self.git('clone', '-q', self.path('origin.git'), folder, at=self.tmp)
+        return folder
+
+    @contextlib.contextmanager
+    def after_the_fetch(self, *args, at):
+        """Somebody runs git between the queue's fetch and what it does next."""
+        git = jobs._git
+
+        def then(*queue):
+            out = git(*queue)
+            if queue[0] == 'fetch':
+                self.git(*args, at=at)
+            return out
+
+        with mock.patch.object(jobs, '_git', then):
+            yield
+
+    def test_origin_main_is_not_read(self):
+        good, other = self.another_mark()
+        clone, would = self.clone(), ['Would run: format test for spec 001 (pull request 5)']
+        move = ('update-ref', 'refs/remotes/origin/main', other)
+        with mock.patch.object(jobs, 'H', clone):
+            self.git(*move, at=clone)
+            self.assertEqual(self.wake(), would)
+            with self.after_the_fetch(*move, at=clone):
+                self.assertEqual(self.wake(), would)
+        self.assertEqual(self.git('rev-parse', 'refs/remotes/origin/main', at=clone), other)
+
+    def test_a_branch_named_Main(self):
+        """GitHub keeps Main and main apart. A disk that ignores case has one file for both."""
+        _write(self.path('case'), '')
+        if not os.path.exists(self.path('CASE')):
+            self.skipTest('this disk keeps names that differ in case apart')
+        good, other = self.another_mark()
+        would = ['Would run: format test for spec 001 (pull request 5)']
+        # a clone has origin/main in packed-refs only, a later fetch makes a file of it
+        packed, loose = self.clone(), self.path('loose')
+        self.git('clone', '-q', self.path('origin.git'), loose, at=self.tmp)
+        self.git('update-ref', 'refs/remotes/origin/main', other, at=loose)
+        self.git('fetch', '-q', 'origin', at=loose)
+        # the remote holds both, as only packed refs can here
+        origin = self.path('origin.git')
+        self.git('pack-refs', '--all', at=origin)
+        with open(os.path.join(origin, 'packed-refs'), 'a') as f:
+            f.write(f'{other} refs/heads/Main\n')
+        # without the line that says the list is sorted, which it is not now
+        packed_refs = os.path.join(origin, 'packed-refs')
+        _write(packed_refs, ''.join(x for x in _read(packed_refs).splitlines(True) if x[0] != '#'))
+        with mock.patch.object(jobs, 'H', packed):
+            self.assertEqual(self.wake(), would)
+            self.git('fetch', '-q', 'origin', at=packed)
+            # the premise: what git calls origin/main is now the other one
+            self.assertEqual(self.git('rev-parse', 'refs/remotes/origin/main', at=packed), other)
+            self.assertEqual(self.wake(), would)
+            self.assertEqual(self.wake(), would)
+        with mock.patch.object(jobs, 'H', loose), self.after_the_fetch('fetch', '-q', at=loose):
+            self.assertEqual(self.wake(), would)
+            self.assertEqual(self.git('rev-parse', 'refs/remotes/origin/main', at=loose), other)
+
+    def test_only_what_origin_says_now(self):
+        good, other = self.another_mark()
+        clone, would = self.clone(), ['Would run: format test for spec 001 (pull request 5)']
+        origin, tree = self.path('origin.git'), self.path('tree')
+        self.git('worktree', 'add', '-q', '--detach', tree, at=clone)
+
+        def owners():
+            return [self.git(*x, at=clone) for x in (('status', '--porcelain'), ('branch', '-a'))]
+
+        def wakes(folder=clone):
+            with mock.patch.object(jobs, 'H', folder):
+                return self.wake()
+
+        before = owners()
+        # the first time, with nothing new, in a worktree, packed and after a clean up
+        for folder in (clone, clone, tree):
+            self.assertEqual(wakes(folder), would)
+        self.git('pack-refs', '--all', at=clone)
+        self.assertEqual(wakes(), would)
+        self.git('gc', '-q', '--prune=now', at=clone)
+        self.assertEqual(wakes(tree), would)
+        self.assertEqual(owners(), before)
+        # nor does a replaced commit count
+        self.git('replace', good, other, at=clone)
+        self.assertEqual(wakes(), would)
+        self.git('replace', '-d', good, at=clone)
+        # a main that was rewritten
+        self.git('push', '-q', '-f', 'origin', 'other:main')
+        self.assertIn('benchmark', wakes()[-1])
+        self.git('push', '-q', '-f', 'origin', 'main:main')
+        self.assertEqual(wakes(tree), would)
+        # a fetch that fails, and then a main that is gone: what was fetched before is not used
+        no = 'GitHub does not answer. '
+        self.git('remote', 'set-url', 'origin', self.path('gone.git'), at=clone)
+        self.assertTrue(wakes()[0].startswith(no))
+        self.git('remote', 'set-url', 'origin', origin, at=clone)
+        self.git('update-ref', '-d', 'refs/heads/main', at=origin)
+        said = wakes()
+        self.assertEqual((len(said), said[0][: len(no)]), (1, no))
+        # nor does git's next best name stand in for it
+        names = ('refs/heads/refs/heads/main', 'refs/tags/refs/heads/main', 'refs/refs/heads/main')
+        for ref in names:
+            with self.subTest(ref):
+                self.git('update-ref', ref, other, at=origin)
+                said = wakes()
+                self.assertEqual((len(said), said[0][: len(no)]), (1, no))
+                self.git('update-ref', '-d', ref, at=origin)
+
     def test_fetch_brings_only_main(self):
         self.pr(5, '001-a', [FORMAT])
         # in a fresh clone, and in a worktree of it, as the builds have them
@@ -562,9 +683,14 @@ class Round(Queue):
                     self.wake(), ['Would run: format test for spec 001 (pull request 5)']
                 )
                 self.assertEqual(self.git('tag', at=folder), '')
-                self.assertEqual(self.git('rev-parse', 'refs/remotes/origin/main', at=folder), head)
+                self.assertEqual(self.git('rev-parse', 'refs/magic-table/main', at=folder), head)
+                # what the owner's git shows as origin/main is for the owner's fetch to move
+                self.assertNotEqual(
+                    self.git('rev-parse', 'refs/remotes/origin/main', at=folder), head
+                )
                 self.assertEqual(self.git('for-each-ref', 'refs/heads/moved', at=folder), '')
-        self.assertIn('--no-recurse-submodules', self.calls('git')[0])
+        fetched = [x for x in self.calls('git') if x[0] == 'fetch']
+        self.assertIn('--no-recurse-submodules', fetched[0])
         # main as it is now, also when it was rewritten
         _write(os.path.join(self.main, 'specs', '001-a.md'), _spec('001-a', [FORMAT], 'draft'))
         self.git('commit', '-q', '-a', '--amend', '--no-edit')
@@ -639,6 +765,10 @@ class Round(Queue):
                 ],
             )
         self.assertEqual(self.calls('ps')[0], ['-A', '-ww', '-o', 'pid=,pgid=,command='])
+        # a name on a command line need not be UTF-8
+        with open(self.path('ps.more'), 'wb') as f:
+            f.write(b'50 60 vim caf\xe9\n51 61 python3 play.py decks/\xff.txt\n')
+        self.assertTrue(self.wake()[0].endswith(busy))
         os.remove(self.path('ps.more'))
         self.assertIn('Would run', self.wake()[-1])
         # without ps a game would not be seen, so nothing would run
@@ -786,7 +916,7 @@ class Round(Queue):
                 ['api', activity],
             ],
         )
-        self.assertEqual({x[0] for x in self.calls('git')}, {'fetch', 'show'})
+        self.assertEqual({x[0] for x in self.calls('git')}, {'ls-remote', 'fetch', 'show'})
         self.assertFalse([x for x in self.calls('git') if '--upload-pack' in ' '.join(x)])
         self.assertEqual((self.git('ls-remote', 'origin'), self.git('rev-parse', 'HEAD')), before)
         self.assertEqual(self.git('status', '--porcelain'), '')
@@ -846,6 +976,7 @@ class Round(Queue):
             self.assertEqual(env['GIT_TERMINAL_PROMPT'], '0')
             self.assertEqual(env['GH_PROMPT_DISABLED'], '1')
             self.assertEqual((env['GIT_ASKPASS'], env['SSH_ASKPASS_REQUIRE']), ('', 'never'))
+            self.assertEqual(env['GIT_NO_REPLACE_OBJECTS'], '1')
         # one that hangs is ended
         with self.assertRaises(jobs._Gone):
             jobs._call([sys.executable, '-c', 'import time; time.sleep(60)'], 0.2)
