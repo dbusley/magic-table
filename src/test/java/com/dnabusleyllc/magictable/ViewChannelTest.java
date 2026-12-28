@@ -237,6 +237,9 @@ class ViewChannelTest {
 
   private static final Set<Process> running = ConcurrentHashMap.newKeySet();
 
+  // A field: tools/speccheck.py finds only tests without parameters.
+  @TempDir Path folder;
+
   /** The game's process, as the programs that play start it. */
   private static Process start(Path dir, int port, String lines) throws IOException {
     Process p =
@@ -291,8 +294,10 @@ class ViewChannelTest {
 
   /** Once in each seat against Forge's AI, at the same time. */
   @Test
-  void playsAWholeGame(@TempDir Path first, @TempDir Path second, @TempDir Path bad)
-      throws Exception {
+  void playsAWholeGame() throws Exception {
+    Path first = Files.createDirectory(folder.resolve("first")),
+        second = Files.createDirectory(folder.resolve("second")),
+        bad = Files.createDirectory(folder.resolve("bad"));
     // A game that fails must not leave the others behind, also if this JVM is told to stop.
     Runnable end = () -> running.forEach(Process::destroyForcibly);
     Thread stop = new Thread(end);
