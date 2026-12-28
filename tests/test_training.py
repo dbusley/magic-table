@@ -384,7 +384,14 @@ class Judging(unittest.TestCase):
 
         # deals of unequal weight: deal i has i % 4 + 1 games. Worked out the same way, as the
         # drawn gains over the drawn weights. A mean of each deal's mean would give other ends.
-        uneven = [example(deal=i, gid=f'{i}-{n}') for i in range(1, 41) for n in range(i % 4 + 1)]
+        # A third of the deals have games of several turns, and each game still weighs 1.
+        uneven = [
+            example(deal=i, gid=f'{i}-{n}', weight=1 / turns, turn=t)
+            for i in range(1, 41)
+            for n in range(i % 4 + 1)
+            for turns in [3 if i % 3 == 0 else 1]
+            for t in range(turns)
+        ]
         said = [e.deal / 41 for e in uneven]
         middle, low, high = evaluate.gain(said, [0.0] * len(uneven), uneven)
         self.assertAlmostEqual(middle, 0.6685306365258775, 12)
@@ -510,6 +517,129 @@ def season():
     return numbered(games)
 
 
+def long_season():
+    """Games of uneven length. The lives, and so the stand-in's chances, run from 1 to 99."""
+    r = random.Random(7)
+    die = lambda sides: int(r.random() * sides) + 1  # random() is the same on every Python
+    games = []
+
+    def add(seed, decks, helped=1):
+        rows = [
+            turn(n, ('Ben', 'Ada')[n % 2], a=dict(life=die(99)), b=dict(life=die(99)))
+            for n in range(1, die(4) + 1)
+        ]
+        mine, theirs = rows[0]['life_a'], rows[0]['life_b']
+        winner = 'Ada' if r.random() * (mine + theirs) < mine else 'Ben'
+        gid = f'g{len(games):03}'
+        games.append(game(gid, seed, rows, decks, help_a=helped, winner=winner))
+
+    for seed in range(1, 201):
+        add(seed, ('Mono-Red', 'Dimir Deceit'))
+    for seed in range(1, 21):  # played again, plain
+        add(seed, ('Dimir Deceit', 'Mono-Red'), 0)
+    for seed in range(201, 216):
+        add(seed, ('Zoo', 'Abzan'))
+    for seed in (*range(301, 336), *range(301, 311)):
+        add(seed, MIRROR)
+    for seed in (301, 302, 303):  # dropped
+        add(seed, ('Zoo', 'Abzan'))
+    return games
+
+
+# Everything the command prints for long_season() with the stand-in. Worked out from the text of
+# spec 048 by a script of its own, with exact fractions, not by the code that is tested here.
+LONG_CROSS = """\
+Training set: 172 games, 158 deals.
+Test set: 63 games.
+Held out, Mono-Red / Mono-Red: 45 games.
+3 games left out because their deal is in the held out matchup.
+
+Cross-validation on the training set
+All games: 172 games, 158 deals. Brier: baseline 0.240, model 0.275. Gain -0.034 (-0.048 to -0.021).
+Abzan / Zoo, seen by Forge's AI: 11 games, 11 deals. Brier: baseline 0.239, model 0.229. too few deals to judge
+Abzan / Zoo, seen by google/gemma-3-4b, with help: 11 games, 11 deals. Brier: baseline 0.243, model 0.332. too few deals to judge
+Dimir Deceit / Mono-Red, seen by Forge's AI: 161 games, 147 deals. Brier: baseline 0.240, model 0.253. Gain -0.013 (-0.039 to +0.014).
+  Calibration of the model:
+    0% to 20%: 64 deals, said 9%, won 20% (range 12% to 32%)
+    20% to 40%: 64 deals, said 30%, won 40% (range 29% to 52%)
+    40% to 60%: 54 deals, said 49%, won 53% (range 40% to 66%)
+    60% to 80%: 61 deals, said 69%, won 57% (range 45% to 69%)
+    80% to 100%: 47 deals, said 89%, won 56% (range 42% to 69%)
+  Calibration of the baseline:
+    20% to 40%: 120 deals, said 36%, won 34% (range 26% to 43%)
+    40% to 60%: 67 deals, said 56%, won 63% (range 51% to 73%)
+    60% to 80%: 37 deals, said 61%, won 41% (range 27% to 57%)
+Dimir Deceit / Mono-Red, seen by google/gemma-3-4b, plain: 14 games, 14 deals. Brier: baseline 0.191, model 0.208. too few deals to judge
+Dimir Deceit / Mono-Red, seen by google/gemma-3-4b, with help: 147 games, 147 deals. Brier: baseline 0.245, model 0.303. Gain -0.058 (-0.090 to -0.029).
+  Calibration of the model:
+    0% to 20%: 53 deals, said 11%, won 46% (range 33% to 59%)
+    20% to 40%: 69 deals, said 29%, won 52% (range 40% to 63%)
+    40% to 60%: 58 deals, said 49%, won 61% (range 48% to 72%)
+    60% to 80%: 42 deals, said 70%, won 65% (range 50% to 78%)
+    80% to 100%: 61 deals, said 90%, won 57% (range 45% to 69%)
+  Calibration of the baseline:
+    20% to 40%: 16 deals, said 39%, won 70% (range 46% to 87%)
+    40% to 60%: 109 deals, said 48%, won 50% (range 41% to 59%)
+    60% to 80%: 95 deals, said 63%, won 60% (range 50% to 70%)
+"""
+
+LONG_TEST = """\
+Training set: 172 games, 158 deals.
+Test set: 63 games, 57 deals.
+Held out, Mono-Red / Mono-Red: 45 games, 35 deals.
+3 games left out because their deal is in the held out matchup.
+
+Test set
+All games: 63 games, 57 deals. Brier: baseline 0.240, model 0.297. Gain -0.057 (-0.084 to -0.032).
+Abzan / Zoo, seen by Forge's AI: 4 games, 4 deals. Brier: baseline 0.253, model 0.270. too few deals to judge
+Abzan / Zoo, seen by google/gemma-3-4b, with help: 4 games, 4 deals. Brier: baseline 0.250, model 0.293. too few deals to judge
+Dimir Deceit / Mono-Red, seen by Forge's AI: 59 games, 53 deals. Brier: baseline 0.239, model 0.310. Gain -0.070 (-0.118 to -0.023).
+  Calibration of the model:
+    0% to 20%: 22 deals, said 9%, won 38% (range 21% to 58%)
+    20% to 40%: 26 deals, said 30%, won 42% (range 25% to 60%)
+    40% to 60%: 24 deals, said 49%, won 56% (range 36% to 73%)
+    60% to 80%: 27 deals, said 70%, won 55% (range 37% to 72%)
+    80% to 100%: 25 deals, said 91%, won 53% (range 34% to 71%)
+  Calibration of the baseline:
+    20% to 40%: 44 deals, said 36%, won 40% (range 27% to 54%)
+    40% to 60%: 43 deals, said 59%, won 61% (range 46% to 74%)
+Dimir Deceit / Mono-Red, seen by google/gemma-3-4b, plain: 6 games, 6 deals. Brier: baseline 0.226, model 0.197. too few deals to judge
+Dimir Deceit / Mono-Red, seen by google/gemma-3-4b, with help: 53 games, 53 deals. Brier: baseline 0.241, model 0.296. Gain -0.055 (-0.101 to -0.013).
+  Calibration of the model:
+    0% to 20%: 20 deals, said 10%, won 34% (range 17% to 56%)
+    20% to 40%: 26 deals, said 29%, won 36% (range 21% to 55%)
+    40% to 60%: 24 deals, said 50%, won 72% (range 52% to 86%)
+    60% to 80%: 22 deals, said 69%, won 51% (range 31% to 70%)
+    80% to 100%: 24 deals, said 89%, won 48% (range 30% to 67%)
+  Calibration of the baseline:
+    40% to 60%: 43 deals, said 43%, won 38% (range 25% to 53%)
+    60% to 80%: 41 deals, said 62%, won 60% (range 44% to 73%)
+
+Held out, Mono-Red / Mono-Red
+All games: 45 games, 35 deals. Brier: baseline 0.253, model 0.329. Gain -0.076 (-0.104 to -0.051).
+Mono-Red / Mono-Red, seen by Forge's AI: 45 games, 35 deals. Brier: baseline 0.255, model 0.354. Gain -0.099 (-0.154 to -0.052).
+  Calibration of the model:
+    0% to 20%: 18 deals, said 11%, won 51% (range 30% to 72%)
+    20% to 40%: 20 deals, said 29%, won 53% (range 33% to 73%)
+    40% to 60%: 15 deals, said 48%, won 37% (range 18% to 61%)
+    60% to 80%: 19 deals, said 70%, won 45% (range 26% to 67%)
+    80% to 100%: 19 deals, said 87%, won 42% (range 23% to 64%)
+  Calibration of the baseline:
+    20% to 40%: 30 deals, said 36%, won 44% (range 28% to 62%)
+    40% to 60%: 26 deals, said 59%, won 50% (range 32% to 68%)
+Mono-Red / Mono-Red, seen by google/gemma-3-4b, with help: 45 games, 35 deals. Brier: baseline 0.252, model 0.305. Gain -0.053 (-0.104 to -0.005).
+  Calibration of the model:
+    0% to 20%: 16 deals, said 9%, won 50% (range 28% to 72%)
+    20% to 40%: 20 deals, said 27%, won 44% (range 25% to 65%)
+    40% to 60%: 12 deals, said 50%, won 60% (range 33% to 81%)
+    60% to 80%: 16 deals, said 71%, won 42% (range 22% to 65%)
+    80% to 100%: 20 deals, said 89%, won 69% (range 47% to 85%)
+  Calibration of the baseline:
+    40% to 60%: 26 deals, said 43%, won 49% (range 31% to 67%)
+    60% to 80%: 29 deals, said 62%, won 57% (range 39% to 73%)
+"""
+
+
 class Command(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -624,8 +754,20 @@ class Command(unittest.TestCase):
         self.assertEqual(lines[2], 'Test set: 9 games, 9 deals.')
         self.assertLess(lines.index('Test set'), lines.index('Held out, Mono-Red / Mono-Red'))
         self.assertNotIn('Cross-validation', out)
+        # both learn on the training set alone, whatever they are asked about
+        parts = data.split(data.load(self.db))
+        for title, on in (
+            ('Test set', parts.test),
+            ('Held out, Mono-Red / Mono-Red', parts.held_out),
+        ):
+            base = evaluate.predict(evaluate.Baseline(), parts.train, on)
+            said = [e.view.my_life / 100 for e in on]
+            scores = f'{evaluate.brier(base, on):.3f}, model {evaluate.brier(said, on):.3f}. Gain '
+            self.assertIn(f' Brier: baseline {scores}', lines[lines.index(title) + 1])
+        parts = data.split(data.load(self.db))
 
         # the order in which a model gets views does not follow the games or their results
+        said = [e.view.my_life / 100 for e in parts.train]
         stand_in = Fixed()
         got = evaluate.predict(stand_in, parts.train, parts.train)
         self.assertEqual(got, said)
@@ -655,6 +797,14 @@ class Command(unittest.TestCase):
         self.assertEqual(
             sorted(zip(views, won, weights)), sorted((e.view, e.won, e.weight) for e in parts.train)
         )
+
+    def test_every_number(self):
+        self.model(STAND_IN)
+        self.games(long_season())
+        for args, want in ((('--test',), f'{ONCE}\n{LONG_TEST}'), ((), LONG_CROSS)):
+            code, out, err = self.run_it(*args)
+            self.assertEqual((code, err), (0, ''))
+            self.assertEqual(out.splitlines(), want.splitlines())
 
     def test_faults(self):
         code, out, err = self.run_it()
