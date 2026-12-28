@@ -1075,7 +1075,8 @@ async function serve(S,url,o){
     const[path,query]=url.split('?');
     if(path=='/games')return json([]);
     if(path=='/options')return json(Object.assign({launch:true,running:S.running,note:'',error:'',
-        decks:[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{}));
+        decks:[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{},
+        S.nomodel?{nomodel:S.nomodel}:{}));
     S.asked.push(url);if(url.includes('from=1000000')){S.limit=o&&o.signal&&o.signal.ms;if(S.hold)await S.hold}
     const q=new URLSearchParams(query),as=q.get('as'),from=+q.get('from');
     const hide=S.people&&S.live;
@@ -2004,6 +2005,15 @@ async noWrongNumber(){
     S.frames.push(at(6,'Ben'),at(7,'Ada'));Object.assign(S,{decision:6,view:next,pictures:7});
     await P.pass(1000);await P.pass(4000);
     eq(P.$('#went').textContent,'Your turn ended.')},
+async noModel(){
+    // an app that can say why there is no local model is believed, and Look again asks it anew
+    const said=P=>[P.$('#nomodel').hidden,P.$('#nomodel span').textContent];
+    const own="No local model found. Start the server in LM Studio's Developer tab, or start Ollama.";
+    const S=server({running:false,nomodel:'Local models need Python. <b>Install it</b>.'});const P=await page(S);
+    await P.press(P.$('#new'));eq(said(P),[false,S.nomodel]);
+    delete S.nomodel;await P.press(P.$('#again'));await settle();eq(said(P),[false,own]);
+    S.nomodel='Again.';await P.press(P.$('#again'));await settle();eq(said(P),[false,'Again.']);
+    S.models=['a/model'];await P.press(P.$('#again'));await settle();eq(P.$('#nomodel').hidden,true)},
 });
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
     try{await f();out[name]='ok'}catch(e){out[name]=String(e&&e.stack||e).split('\n').slice(0,30).join('\n')}}
@@ -2697,6 +2707,9 @@ class Seat(unittest.TestCase):
 
     def test_asks_and_answers(self):
         self.played('loads', 'answers', 'soon', 'refused', 'lostAnswer', 'ends', 'movedOn')
+
+    def test_why_there_is_no_model(self):
+        self.played('noModel')
 
     def test_one_press_one_answer(self):
         self.played('readFirst', 'keys', 'land', 'twoTabs', 'lookingBack')

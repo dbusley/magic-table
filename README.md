@@ -143,7 +143,9 @@ A Java version of that is being built. It has the same page, and you do not need
 
 Add `--args="--no-browser"` to keep it from opening the browser. Ctrl+C stops it.
 
-The page opens with the New game menu. New game and Stop work, and one Start can play up to 100 games in a row. Finished games are in the list after Cancel. You can play a seat against Forge's AI, or watch it play both, so no model is needed. The votes and help settings change nothing, because they only affect local models. The menu also says that no local model was found and tells you to start a server. That does not help here: the Java app does not use models yet. For a local model, start Magic Table with `python3 app.py`.
+The page opens with the New game menu. New game and Stop work, and one Start can play up to 100 games in a row. Finished games are in the list after Cancel. You can play a seat against Forge's AI, or watch it play both, so no model is needed.
+
+**Local models.** The menu also lists the models that LM Studio or Ollama offer on this computer, for either seat or both, with the votes and help settings. You can watch a model play, with its reasons, or play against one, and then its reasons show when the game is over. The app does not talk to a model itself. It starts `pilot.py` for that, so local models need Python 3.9 or newer and the `pilot.py` in this folder. The app takes `python3` or `python`. To use another one, set `PYTHON` to its path. Without Python the app does everything else, and the menu says why there are no models. For a model server on another computer, start Magic Table with `python3 app.py`.
 
 You can also name a deck from `decks/` for each seat, to play one game without the menu:
 

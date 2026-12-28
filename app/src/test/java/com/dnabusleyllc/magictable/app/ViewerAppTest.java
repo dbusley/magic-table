@@ -333,8 +333,7 @@ class ViewerAppTest {
    * An app that gets as far as listening. Two test JVMs that start one at once can want the same
    * port, and Spring then says so on stdout. So one starts at a time.
    */
-  private static synchronized Process listening(
-      Path in, Map<String, String> environment, String... args)
+  static synchronized Process listening(Path in, Map<String, String> environment, String... args)
       throws IOException, InterruptedException {
     Path lock = Path.of(System.getProperty("java.io.tmpdir"), "magic-table-app-tests.lock");
     try (FileChannel file =
@@ -657,6 +656,92 @@ class ViewerAppTest {
     } finally {
       app.destroyForcibly();
       game.destroyForcibly();
+    }
+  }
+
+  /**
+   * The app with a game between two models, started from its menu, while the first model has not
+   * replied and the second pilot waits for the table. `said` gets the first lines.
+   */
+  private static Process twoModels(Path folder, PilotsTest.ModelServer server, BufferedReader[] out)
+      throws Exception {
+    PilotsTest.asks(folder, "Ada", "Ben");
+    server.hold = 0;
+    Process app = listening(folder, Map.of(), "--folder=" + folder);
+    try {
+      out[0] = lines(app);
+      int port = port(out[0], new StringBuilder());
+      String model = "local:" + PilotsTest.MODEL;
+      String set = LauncherTest.asked(2).put("ada", model).put("ben", model).toString();
+      assertEquals("{\"error\":\"\"}", WebTest.ask(port, WebTest.post("/start", set)).text());
+      TableTest.until("the model is asked", () -> server.calls.get() > 0);
+      TableTest.untilSent(folder, "Ben");
+    } catch (Exception | AssertionError e) {
+      app.destroyForcibly();
+      throw e;
+    }
+    assertEquals(2, PilotsTest.pids(folder, "seat").size());
+    assertEquals(1, PilotsTest.pids(folder, "models").size());
+    return app;
+  }
+
+  /** The pilots, the table and the process that lists the models. */
+  private static List<Long> started(Path folder) throws IOException {
+    List<Long> all = new ArrayList<>(PilotsTest.pids(folder, "seat"));
+    all.addAll(PilotsTest.pids(folder, "models"));
+    all.add(TableTest.pid(folder));
+    all.forEach(pid -> assertTrue(TableTest.alive(pid), "not there: " + pid));
+    return all;
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void stoppedAppEndsThePilots() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    BufferedReader[] out = new BufferedReader[1];
+    try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
+      Process app = twoModels(folder, server, out);
+      try (BufferedReader lines = out[0]) {
+        List<Long> all = started(folder);
+        long from = System.nanoTime();
+        app.toHandle().destroy(); // SIGTERM. Process.destroy() would close the pipes too.
+        assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+        long waited = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
+        assertTrue(waited < 6000, "it took " + waited + " ms");
+        all.forEach(pid -> assertTrue(!TableTest.alive(pid), "left behind: " + pid));
+        Path made = TableTest.game(folder);
+        assertEquals("stopped", TableTest.summary(made).get("detail").asString());
+        assertEquals(
+            List.of("Ada", "Ben"),
+            List.copyOf(TableTest.summary(made).get("seats").propertyNames()));
+        assertTrue(Files.exists(made.resolve("decisions-Ada.txt")));
+        assertTrue(Files.exists(made.resolve("decisions-Ben.txt")));
+      } finally {
+        app.destroyForcibly();
+      }
+    }
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void killedAppEndsThePilots() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    BufferedReader[] out = new BufferedReader[1];
+    try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
+      Process app = twoModels(folder, server, out);
+      try (BufferedReader lines = out[0]) {
+        List<Long> all = started(folder);
+        app.toHandle().destroyForcibly(); // SIGKILL, with the pipes left open.
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (all.stream().anyMatch(TableTest::alive)) {
+          assertTrue(
+              System.nanoTime() < end,
+              "left behind: " + all.stream().filter(TableTest::alive).toList());
+          Thread.sleep(20);
+        }
+      } finally {
+        app.destroyForcibly();
+      }
     }
   }
 }

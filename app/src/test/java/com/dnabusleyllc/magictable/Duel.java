@@ -15,7 +15,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,6 +37,12 @@ import java.util.regex.Pattern;
  * question comes. The pictures wait while the file block holds the number of a question that has
  * been asked, and are dropped while the file blind does. The file now is the picture, if it is
  * there.
+ *
+ * <p>A model's seat is one that has a file printouts-NAME, with a line of four = between two. The
+ * seats are asked one at a time, Ada first: a seat gets its next printout when the other has
+ * answered its own. After the last one it is told that the game is over, and the table waits for
+ * that before it writes a result. The file sent has each request of such a seat: its key, and then
+ * the lines that came with it.
  */
 public class Duel {
   private static final String SMALL =
@@ -50,6 +61,18 @@ public class Duel {
   private static int decision;
   private static boolean over;
   private static String view = "";
+  // Of the models' seats, by their keys and in the order of the seats. Used by the serving thread.
+  private static final Map<String, List<String>> PRINTOUTS = new LinkedHashMap<>();
+  private static final Map<String, Integer> NEXT = new HashMap<>();
+  private static final Map<String, Socket> WAITING = new HashMap<>();
+  private static final Set<String> DONE = new HashSet<>();
+  private static final StringBuilder SENT = new StringBuilder();
+  private static String turn = "";
+
+  private static final String DECK =
+      "4 Swamp | no cost | Basic Land - Swamp | ({T}: Add {B}.)\n"
+          + "4 Test Bear | {1}{B} | Creature - Bear | 2/2 | Sample rules text.\n"
+          + "2 Test Bolt | {B} | Instant | Test Bolt deals 2 damage to any target.\n";
 
   public static void main(String[] args) throws Exception {
     // A test that fails must not leave this behind.
@@ -61,15 +84,22 @@ public class Duel {
     String ada = in.readLine();
     String ben = in.readLine();
     String admin = in.readLine();
-    for (String seat : List.of(ada, ben)) {
-      if (!seat.split(" ", 3)[1].equals("AI")) {
-        PEOPLE.add(seat.split(" ", 3)[1]);
-      }
-    }
     decks = Path.of(ada.split(" ", 3)[2]).getParent();
     Path out = Path.of(System.getProperty("dir"));
     String[] name = out.getFileName().toString().split("-");
     number = name.length > 2 ? name[2] : "";
+    for (String seat : List.of(ada, ben)) {
+      String[] told = seat.split(" ", 3);
+      if (told[1].equals("AI")) {
+        continue;
+      }
+      if (has("printouts-" + told[0])) {
+        PRINTOUTS.put(told[1], List.of(read("printouts-" + told[0]).split("====\n")));
+        turn = turn.isEmpty() ? told[1] : turn;
+      } else {
+        PEOPLE.add(told[1]);
+      }
+    }
     put("stdin", ada + "\n" + ben + "\n" + admin + "\n");
     put("env", System.getenv().toString());
     put("args", String.join("\n", ManagementFactory.getRuntimeMXBean().getInputArguments()));
@@ -190,6 +220,10 @@ public class Duel {
         for (String x; (x = in.readLine()) != null && !x.equals("\u0004"); ) {
           commands.add(x);
         }
+        if (PRINTOUTS.containsKey(key)) {
+          model(socket, key, commands);
+          continue;
+        }
         String answer = "bad key\n";
         if (PEOPLE.contains(key) && !commands.isEmpty() && commands.get(0).equals("json")) {
           answer = json(commands.subList(1, commands.size()));
@@ -237,12 +271,63 @@ public class Duel {
           freeze(server.getLocalPort());
         }
         // While it waits, the game is not over, although the picture it shows may be the last.
-        if (!has("forever") && !waiting(next) && next >= pictures.size() && answered()) {
+        if (!has("forever")
+            && !waiting(next)
+            && next >= pictures.size()
+            && answered()
+            && (DONE.size() == PRINTOUTS.size() || has("noresult"))) {
           shown.countDown();
         }
       } catch (IOException | InterruptedException e) {
         System.err.println(e);
       }
+    }
+  }
+
+  /** A request of a model's seat. Its first line after the key is the number of the decision. */
+  private static void model(Socket socket, String key, List<String> commands) throws IOException {
+    SENT.append(key).append(' ').append(String.join("|", commands)).append('\n');
+    put("sent", SENT.toString());
+    String command = commands.size() > 1 ? commands.get(1) : "";
+    if (command.equals("deck")) {
+      send(socket, DECK);
+    } else if (command.equals("facts")) {
+      send(socket, "  FACT they can block only one attacker\n");
+    } else if (command.equals("view")) {
+      send(socket, PRINTOUTS.get(key).get(NEXT.get(key) - 1));
+    } else if (command.equals("mana") || command.startsWith("card ")) {
+      send(socket, "");
+    } else {
+      // Nothing is the first request of a seat. Anything else answers its printout.
+      if (!command.isEmpty() && key.equals(turn)) {
+        pass();
+      }
+      WAITING.put(key, socket);
+      for (Socket asking; (asking = WAITING.remove(turn)) != null; ) {
+        int n = NEXT.merge(turn, 1, Integer::sum) - 1;
+        if (n < PRINTOUTS.get(turn).size()) {
+          send(asking, PRINTOUTS.get(turn).get(n));
+        } else {
+          send(asking, "GAME OVER. Winner: Ada on turn 3\n");
+          DONE.add(turn);
+          pass();
+        }
+      }
+    }
+  }
+
+  /** The turn goes to the other seat, if it has not had its last printout. */
+  private static void pass() {
+    turn =
+        PRINTOUTS.keySet().stream()
+            .filter(k -> !k.equals(turn) && !DONE.contains(k))
+            .findFirst()
+            .orElse(turn);
+  }
+
+  private static void send(Socket socket, String answer) throws IOException {
+    try (socket) {
+      socket.getOutputStream().write(answer.getBytes(StandardCharsets.UTF_8));
     }
   }
 

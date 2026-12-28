@@ -290,6 +290,7 @@ class WebTest {
     for (String name : List.of("viewer.html", "ada.svg", "ben.svg")) {
       Files.copy(REPOSITORY.resolve(name), folder.resolve(name));
     }
+    PilotsTest.guard(folder);
     replay(
         folder,
         "g1",
@@ -651,6 +652,13 @@ class WebTest {
 
   /** Every request the app knows, but for those that would end the game. */
   private static void searchAll(Running server, List<String> hidden, String id) throws IOException {
+    searchAll(server, hidden, id, "Ada", "Ben");
+  }
+
+  /** `mine` is the seat of the person, whose answers and concession here are wrong ones. */
+  private static void searchAll(
+      Running server, List<String> hidden, String id, String mine, String other)
+      throws IOException {
     for (String path : List.of("/", "/ada.svg", "/ben.svg", "/options", "/games")) {
       assertEquals(200, checked(server, hidden, get(path)).status(), path);
     }
@@ -706,10 +714,10 @@ class WebTest {
     }
     for (String[] wrong :
         new String[][] {
-          {"Ben", id, "1", "#0"},
-          {"Ada", "g1", "1", "#0"},
-          {"Ada", id, "99", "#0"},
-          {"Ada", id, "1", "#99"}
+          {other, id, "1", "#0"},
+          {mine, "g1", "1", "#0"},
+          {mine, id, "99", "#0"},
+          {mine, id, "1", "#99"}
         }) {
       String body =
           Games.JSON
@@ -721,8 +729,9 @@ class WebTest {
               .toString();
       checked(server, hidden, post("/answer", body));
     }
-    checked(server, hidden, post("/concede", "{\"as\": \"Ben\", \"game\": \"" + id + "\"}"));
-    checked(server, hidden, post("/concede", "{\"as\": \"Ada\", \"game\": \"g1\"}"));
+    checked(
+        server, hidden, post("/concede", "{\"as\": \"" + other + "\", \"game\": \"" + id + "\"}"));
+    checked(server, hidden, post("/concede", "{\"as\": \"" + mine + "\", \"game\": \"g1\"}"));
   }
 
   @Test
@@ -959,5 +968,70 @@ class WebTest {
   private static void assertRefused(int port, String id) throws IOException {
     assertEquals(403, ask(port, get("/game?id=" + id, "Sec-Fetch-Site: cross-site")).status());
     assertEquals(403, ask(port, get("/game?id=" + id, "Host: evil.example")).status());
+  }
+
+  /** Spec 043: a reason names cards of the model's hand, so none is told while the game is on. */
+  @Test
+  void noReasonReachesThePerson() throws Exception {
+    noReasonReaches(0, "Ada", "Ben");
+    noReasonReaches(1, "Ben", "Ada");
+  }
+
+  private void noReasonReaches(int seat, String mine, String theirs) throws Exception {
+    Path folder = personFolder(temp.resolve(mine), 1 - seat, PersonTest.KEEP, PersonTest.PRIORITY);
+    PilotsTest.asks(folder, theirs);
+    try (var model = new PilotsTest.ModelServer(folder, PilotsTest.MODEL);
+        Running server = start(folder)) {
+      model.reason = "SECRETWHY";
+      String local = "local:" + PilotsTest.MODEL;
+      assertEquals(
+          error(""),
+          server
+              .ask(post("/start", set(seat == 0 ? "me" : local, seat == 0 ? local : "me")))
+              .text());
+      JsonNode shown = untilAsked(server, mine, 1);
+      String id = shown.get("id").asString();
+      TableTest.untilSent(folder, theirs);
+      // The pilot has played all it had, and ends. So the app has its reasons.
+      TableTest.until(
+          "the end of the pilot",
+          () -> {
+            try {
+              List<Long> pilots = PilotsTest.pids(folder, "seat");
+              return !pilots.isEmpty() && !TableTest.alive(pilots.get(0));
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      // What the model said, the cards it picked and its plan, beside the keys and its own cards.
+      List<String> hidden = new ArrayList<>(SECRETS);
+      hidden.addAll(List.of("SECRETWHY", "Test Bear", "Test Bolt", "attack next turn"));
+      for (String line : Files.readString(folder.resolve("decks/stdin")).split("\n")) {
+        for (String word : line.split(" ")) {
+          if (word.matches("[0-9a-f]{16}")) {
+            hidden.add(word);
+          }
+        }
+      }
+      searchAll(server, hidden, id, mine, theirs);
+      assertEquals(error(""), answer(server, mine, id, 1, "#0"));
+      untilAsked(server, mine, 2);
+      searchAll(server, hidden, id, mine, theirs);
+      assertEquals(error(""), answer(server, mine, id, 2, "pass"));
+      TableTest.until(
+          "the end of the game",
+          () -> {
+            try {
+              return !live(server, "").get("live").asBoolean();
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      // Now it is all there, from the number of entries that the page had: none.
+      JsonNode feed = live(server, "&as=" + mine).get("feed");
+      assertTrue(feed.size() > 0, "no reasons");
+      assertTrue(feed.toString().contains("SECRETWHY 0"), feed.toString());
+      assertEquals(feed, Games.JSON.readTree(server.ask(get("/game?id=" + id)).text()).get("feed"));
+    }
   }
 }

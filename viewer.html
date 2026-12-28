@@ -61,7 +61,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 <dialog id="menu" aria-labelledby="mt"><form method="dialog"><h1 id="mt">New game</h1>
 <div class="two"><fieldset><legend><img src="/ada.svg" alt="">Ada</legend><label>Deck<select id="deck_a"></select></label><label>Pilot<select id="ada"></select></label></fieldset>
 <fieldset><legend><img src="/ben.svg" alt="">Ben</legend><label>Deck<select id="deck_b"></select></label><label>Pilot<select id="ben"></select></label></fieldset></div>
-<p id="nomodel" hidden>No local model found. Start the server in LM Studio's Developer tab, or start Ollama. <button type="button" id="again">Look again</button></p>
+<p id="nomodel" hidden><span>No local model found. Start the server in LM Studio's Developer tab, or start Ollama.</span> <button type="button" id="again">Look again</button></p>
 <div class="opts"><label>Games<input id="games" type="number" min="1" max="100" value="1"></label><label>Votes per move<select id="votes"><option>1</option><option>3</option><option selected>5</option></select></label><label class="ck"><input id="help" type="checkbox" checked>Help the model with combat math and obvious moves</label></div>
 <p class="hint">Votes and help only affect local models. More votes play a little better and take longer.</p><p id="bad" role="alert"></p>
 <div class="end"><button type="button" id="cancel">Cancel</button><button type="button" id="go">Start</button></div></form></dialog>
@@ -574,7 +574,7 @@ let last=0;setInterval(()=>{if(G.live||!G.id||want=='live'||idle||lost)poll()},5
 const M=$('#menu');let O={launch:false},asked=false,touched=false;
 function fill(s,items,def){const was=s.value;s.textContent='';for(const[v,n]of items){const o=el('option','',n);o.value=v;s.append(o)}const has=v=>items.some(x=>x[0]==v);s.value=touched&&has(was)?was:has(def)?def:items[0]?items[0][0]:''}
 async function options(refill){try{O=await(await fetch('/options')).json()}catch(e){return}$('#new').hidden=!O.launch||O.running;$('#stop').hidden=!O.launch||!O.running;if(!O.launch)return;
-if(refill){const d=O.decks.map(x=>[x.id,x.name]),p=(O.person?[['me','Me']]:[]).concat(O.models.map(m=>['local:'+m,m]),[['ai',"Forge's AI"]]);const gem=O.models.find(m=>/gemma/i.test(m))||O.models[0];fill($('#deck_a'),d,'control_lantern');fill($('#deck_b'),d,'red');fill($('#ada'),p,gem?'local:'+gem:'ai');fill($('#ben'),p,'ai');$('#nomodel').hidden=O.models.length>0;touched=true;alone()}
+if(refill){const d=O.decks.map(x=>[x.id,x.name]),p=(O.person?[['me','Me']]:[]).concat(O.models.map(m=>['local:'+m,m]),[['ai',"Forge's AI"]]);const gem=O.models.find(m=>/gemma/i.test(m))||O.models[0];fill($('#deck_a'),d,'control_lantern');fill($('#deck_b'),d,'red');fill($('#ada'),p,gem?'local:'+gem:'ai');fill($('#ben'),p,'ai');const no=$('#nomodel span');no.dataset.old=no.dataset.old||no.textContent;no.textContent=O.nomodel||no.dataset.old;$('#nomodel').hidden=O.models.length>0;touched=true;alone()}
 if(O.error&&!O.running&&!M.open&&O.error!=O.seen){$('#bad').textContent=O.error;M.showModal()}if(O.running&&!G.live)$('#turn').textContent=O.note||'Starting';if(!asked&&!O.running&&!G.id&&want=='live'){asked=true;menu()}}
 // a person plays one game at a time
 function alone(){const me=[$('#ada').value,$('#ben').value].includes('me');if(me)$('#games').value=1;$('#games').disabled=me}

@@ -1,7 +1,7 @@
 ---
 id: "031-start-a-game-in-java"
 title: "Start a game from the Java app and watch it live"
-version: 3
+version: 4
 status: implemented
 depends_on:
   - "000-baseline"
@@ -119,7 +119,7 @@ Package `com.dnabusleyllc.magictable.app`. None of these imports Spring.
 
     /** One game, from its process to the files it leaves. */
     final class Table {
-        /** `pilot` is "ai". Anything else is an IllegalArgumentException, for now. */
+        /** `pilot` is "ai", "me" (spec 044) or "local:NAME", a local model (spec 043). Anything else is an IllegalArgumentException. */
         record Player(String name, String pilot, String deck) {}
 
         /** The names of the decks in folder/decks, sorted. */
@@ -148,7 +148,7 @@ The one from spec 024 stays, and calls it with null.
 
 `id=live`, or no `id`, answers with the app's game, also after it has ended. Its own id does too, until it has ended. After that its own id means the saved file, as for every other game.
 
-The answer has the same fields as that of `viewer.py`, in the same order: `label`, `decks`, `pilots`, `result`, `id`, `live`, `frames` from `from` on, `feed` from `feed` on, `cards`, `record`, `over`. `feed` is empty, because Forge's AI gives no reasons.
+The answer has the same fields as that of `viewer.py`, in the same order: `label`, `decks`, `pilots`, `result`, `id`, `live`, `frames` from `from` on, `feed` from `feed` on, `cards`, `record`, `over`. `feed` is empty without a model, because Forge's AI gives no reasons. With a model it has its reasons (spec 043).
 
 ## 4. Behavior
 

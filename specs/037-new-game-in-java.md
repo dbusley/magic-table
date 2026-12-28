@@ -1,7 +1,7 @@
 ---
 id: "037-new-game-in-java"
 title: "New game, Stop and sets of games in the Java app"
-version: 3
+version: 4
 status: implemented
 depends_on:
   - "000-baseline"
@@ -42,7 +42,7 @@ The page is the same `viewer.html`. It gets the same answers as from `app.py`, a
 ## 2. Non-goals
 
 - Any change to `viewer.html`, `viewer.py`, `app.py`, `play.py` or `runtime.py`.
-- A model or a person in a seat, and looking for model servers. Any pilot but Forge's AI is refused. Spec 044 later gave a person a seat: `me` is no longer refused.
+- A model or a person in a seat, and looking for model servers. Any pilot but Forge's AI is refused. Spec 044 later gave a person a seat: `me` is no longer refused. Spec 043 later gave models a seat. What this spec says about models, `models` in `/options`, the message for a pilot, votes and help, and AC-7's local model held until then. Spec 043 says what holds now.
 - Unpacking `runtime.zip`. That is step D2, which can be built before or after this.
 - Two sets at once, a queue, or going on with a set that was stopped.
 - A new page, new addresses, new command-line options, or new libraries.
