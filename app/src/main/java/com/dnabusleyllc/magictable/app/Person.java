@@ -33,6 +33,8 @@ final class Person {
   private String refused = "";
   private Socket socket;
   private boolean closed;
+  // When the table was first not reached, or 0. Used by the thread of run() alone.
+  private long broken;
 
   Person(String name, int port, String key) {
     this.name = name;
@@ -57,7 +59,6 @@ final class Person {
 
   private void talk(Runnable asked) throws InterruptedException {
     String send = ""; // An answer and its number, or nothing: then only the question is asked for.
-    long broken = 0;
     while (!isClosed()) {
       String said = ask(send);
       if (said == null) {

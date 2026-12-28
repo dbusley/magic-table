@@ -901,6 +901,11 @@ class WebTest {
       for (String[] each : new String[][] {{"/answer", answer}, {"/concede", concede}}) {
         assertEquals(404, server.ask(post(each[0] + "?as=Ada", each[1])).status(), each[0]);
       }
+      // Without a seat in the body, nobody's is meant.
+      for (String[] each : new String[][] {{"/answer", answer}, {"/concede", concede}}) {
+        String unnamed = each[1].replace("\"as\": \"Ada\", ", "");
+        assertEquals(error(PersonTest.NO_SEAT), server.ask(post(each[0], unnamed)).text(), each[0]);
+      }
       assertEquals("", PersonTest.answers(folder));
       assertEquals(1, live(server, "&as=Ada").get("seat").get("decision").asInt());
       assertTrue(live(server, "&as=Ada").get("seat").has("view"));

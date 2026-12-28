@@ -18,6 +18,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -963,6 +964,25 @@ class LauncherTest {
   }
 
   /** Starts a game with a person and waits for the first question. Returns the game's id. */
+  /** For PersonTest.noTimeLimit: the limit of the table that plays. */
+  void onlyAPersonHasNoLimit(Path at) throws Exception {
+    temp = at;
+    with(
+        (folder, launcher) -> {
+          for (String mine : List.of("Ada", "Ben")) {
+            startAsking(folder, launcher, mine, PersonTest.KEEP);
+            assertNull(PersonTest.field(PersonTest.field(launcher, "playing"), "limit"), mine);
+            launcher.stop();
+            untilOver(launcher);
+          }
+          assertEquals("", launcher.start(person("ai", "ai")));
+          untilOver(launcher);
+          assertEquals(
+              Duration.ofMinutes(30),
+              PersonTest.field(PersonTest.field(launcher, "before"), "limit"));
+        });
+  }
+
   private static String startAsking(Path folder, Launcher launcher, String name, String... views)
       throws Exception {
     tell(folder, "views", String.join("\n", views) + "\n");

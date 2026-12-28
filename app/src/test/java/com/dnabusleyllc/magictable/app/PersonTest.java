@@ -11,10 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -335,6 +338,9 @@ class PersonTest {
     assertFalse(Person.fits(name, "Lightning\nStrike"));
     assertFalse(Person.fits(name, "Lightning\rStrike"));
     assertFalse(Person.fits(name, "a\u0004"));
+    assertFalse(Person.fits(name, "a\u007f"));
+    assertFalse(Person.fits(name, "a\u0085b"));
+    assertFalse(Person.fits(name, "a\u009f"));
     assertFalse(Person.fits(name, "x".repeat(201)));
     assertFalse(Person.fits(name, ""));
     // Empty, and nothing.
@@ -522,9 +528,10 @@ class PersonTest {
           reloaded.get("seat").get("revealed").toString());
       assertEquals("", game.answer(3, "none"));
       game.waitFor(4);
-      assertEquals("", game.answer(4, "Island"));
+      // Sent as UTF-8.
+      assertEquals("", game.answer(4, "\u00c6ther Vial"));
       game.end();
-      assertEquals("1 #0\n2 pass\n3 none\n4 Island\n", answers(folder));
+      assertEquals("1 #0\n2 pass\n3 none\n4 \u00c6ther Vial\n", answers(folder));
     }
   }
 
@@ -538,9 +545,8 @@ class PersonTest {
       assertEquals("Ada", game.end().get("winner").asString());
       assertEquals("1 #0\n", answers(folder));
     }
-    assertTrue(
-        Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/Launcher.java"))
-            .contains("person ? null : LIMIT"));
+    // The menu gives a person's game no limit either.
+    new LauncherTest().onlyAPersonHasNoLimit(temp.resolve("limit"));
   }
 
   private static ObjectNode voided(Path folder, String detail) throws Exception {
@@ -551,6 +557,40 @@ class PersonTest {
       assertFalse(alive(TableTest.pid(folder)));
       assertNoSeatThread(summary.get("folder").asString());
       return summary;
+    }
+  }
+
+  static Object field(Object of, String name) throws ReflectiveOperationException {
+    Field field = of.getClass().getDeclaredField(name);
+    field.setAccessible(true);
+    return field.get(of);
+  }
+
+  @Test
+  void concedeCountsBeforeTheGameStops() throws Exception {
+    Path folder = asks(temp.resolve("order"), KEEP);
+    tell(folder, "block", "1");
+    try (Game game = play(folder)) {
+      untilFile(folder, "blocked");
+      // A socket in the place of the one that waits for a picture. Stopping closes it, and by then
+      // the game may end at once: here it has, before the close returns.
+      Socket held =
+          new Socket() {
+            @Override
+            public void close() throws IOException {
+              Files.delete(folder.resolve("decks/block"));
+              try {
+                game.end();
+              } catch (Exception e) {
+                throw new IOException(e);
+              }
+            }
+          };
+      Field asking = Table.class.getDeclaredField("asking");
+      asking.setAccessible(true);
+      asking.set(game.table(), held);
+      assertEquals("", game.table().concede("Ada", game.id()));
+      assertEquals("Ada conceded", game.end().get("detail").asString());
     }
   }
 
@@ -567,8 +607,9 @@ class PersonTest {
               asks(temp.resolve("breaks"), "CUT {\"decision\":1", "DROP", KEEP, "DROP", PRIORITY);
           try (Game game = play(folder)) {
             game.waitFor(1);
-            // Longer than a lost table is waited for: what broke before is forgotten.
-            Thread.sleep(10_500);
+            // What broke before is forgotten: the 10 seconds start anew with the next break.
+            Object sitter = ((Map<?, ?>) field(game.table(), "sitters")).get("Ada");
+            assertEquals(0L, field(field(sitter, "person"), "broken"));
             assertEquals("", game.answer(1, "#0"));
             game.waitFor(2);
             assertEquals("", game.seat().get("problem").asString());
@@ -607,7 +648,8 @@ class PersonTest {
     Row moved =
         () -> {
           String next = "RAW {\"rejected\":\"stale\",\"decision\":9,\"view\":" + PRIORITY + "}";
-          Path folder = asks(temp.resolve("moved"), KEEP, next);
+          // One without a view is asked about again.
+          Path folder = asks(temp.resolve("moved"), KEEP, "RAW {\"rejected\":\"stale\"}", next);
           try (Game game = play(folder)) {
             game.waitFor(1);
             assertEquals("", game.answer(1, "#0"));

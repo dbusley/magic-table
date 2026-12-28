@@ -21,7 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -66,8 +65,7 @@ final class Table {
   /** What one viewer may see while a person plays. */
   private static final class Sight {
     final ArrayNode frames = Games.JSON.createArrayNode();
-    // Sorted, so that their order says nothing about when a card was first in a hidden hand.
-    final Set<String> names = new TreeSet<>();
+    final ObjectNode cards = Games.JSON.createObjectNode();
   }
 
   // What Table.seen copies, beside the hands, the exiled cards, the log and the players.
@@ -266,6 +264,7 @@ final class Table {
     process = Engine.start(runtime, out, port, line(ada) + line(ben) + third + "\n");
     String reason = "";
     String result;
+    String gaveUp = null;
     List<Thread> talking = new ArrayList<>();
     try {
       if (!ready(process, out)) {
@@ -310,6 +309,8 @@ final class Table {
       // Asked again: Ctrl+C reaches the game's process too, and may end it before we are told.
       if (reason.isEmpty() && unfinished && stopping()) {
         reason = loser == null ? "stopped" : loser + " conceded";
+        // A concession is a loss, unless the game had its result or had ended another way.
+        gaveUp = loser;
       }
       snap(port, key, true);
       result = read(written);
@@ -321,7 +322,7 @@ final class Table {
         thread.join();
       }
     }
-    return save(out, result, reason);
+    return save(out, result, reason, gaveUp);
   }
 
   private static String key() {
@@ -502,32 +503,25 @@ final class Table {
       return;
     }
     picture.put("at", Math.round((System.nanoTime() - began) / 1e8) / 10.0);
-    if (sitters.isEmpty()) {
-      cards.setAll(texts);
-    } else {
-      // The first text stays. A later one may be taken from a card in a hidden hand.
-      texts.propertyNames().stream()
-          .filter(name -> !cards.has(name))
-          .forEach(name -> cards.set(name, texts.get(name)));
-    }
+    cards.setAll(texts);
     frames.add(picture);
     sights.forEach(
         (viewer, sight) -> {
           ObjectNode seen = seen(picture, viewer);
           sight.frames.add(seen);
-          names(seen, sight.names);
+          // A text comes from the first picture that shows the viewer its card in a zone. The
+          // referee sends none for the stack: one that it has then is of a card in a hidden hand.
+          for (JsonNode player : seen.path("players")) {
+            for (String zone : ZONES) {
+              for (JsonNode card : player.path(zone)) {
+                String name = card.path("n").asString("");
+                if (!name.isEmpty() && !sight.cards.has(name) && texts.has(name)) {
+                  sight.cards.set(name, texts.get(name));
+                }
+              }
+            }
+          }
         });
-  }
-
-  /** The names of the cards in a picture as a viewer gets it. */
-  private static void names(ObjectNode seen, Set<String> names) {
-    for (JsonNode player : seen.path("players")) {
-      for (String zone : ZONES) {
-        player.path(zone).forEach(card -> names.add(card.path("n").asString("")));
-      }
-    }
-    seen.path("stack").forEach(spell -> names.add(spell.path("n").asString("")));
-    names.remove("");
   }
 
   /** What this viewer may see of a picture. `viewer` is a person's seat, or "" for nobody. */
@@ -589,7 +583,7 @@ final class Table {
   }
 
   /** Writes the replay and the summary, and only then says that the game has ended. */
-  private ObjectNode save(Path out, String text, String reason) throws IOException {
+  private ObjectNode save(Path out, String text, String reason, String loser) throws IOException {
     Matcher won = WON.matcher(text);
     String result =
         won.find() ? won.group(1) + " wins on turn " + won.group(2) : "Game not finished";
@@ -603,9 +597,8 @@ final class Table {
     String winner = finished ? end.group(1) : "void";
     int turns = finished ? Integer.parseInt(end.group(2)) : 0;
     String detail = finished ? end.group(3).replaceAll("^[ |]+|[ |]+$", "") : reason;
-    // A concession is a loss, unless the game had its result already.
-    if (!finished && reason.endsWith(" conceded")) {
-      winner = reason.equals(ada.name() + " conceded") ? ben.name() : ada.name();
+    if (!finished && loser != null) {
+      winner = loser.equals(ada.name()) ? ben.name() : ada.name();
       turns = frames.isEmpty() ? 0 : frames.get(frames.size() - 1).path("turn").asInt(0);
       result = winner + " wins on turn " + turns;
       replay.put("result", result);
@@ -673,14 +666,7 @@ final class Table {
       rest.add(all.get(i));
     }
     answer.putArray("feed"); // Forge's AI gives no reasons.
-    if (hide) {
-      ObjectNode texts = answer.putObject("cards");
-      sight.names.stream()
-          .filter(cards::has)
-          .forEach(name -> texts.set(name, cards.get(name).deepCopy()));
-    } else {
-      answer.set("cards", cards.deepCopy());
-    }
+    answer.set("cards", (hide ? sight.cards : cards).deepCopy());
     answer.put("record", record).put("over", over);
     if (!viewer.isEmpty()) {
       answer.set("seat", seat(viewer, decision));

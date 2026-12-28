@@ -962,6 +962,12 @@ class TableTest {
     for (String line : SHUT) {
       assertFalse(Table.open(line), line);
     }
+    // The words of a card's text are not a player who casts.
+    assertFalse(
+        Table.open(
+            "Add To Stack: Shock (5) - [AI did not cast, no legal targets] - Whenever you cast a"
+                + " spell"));
+    assertFalse(Table.open("Add To Stack: cast Duress"));
     // An entry of more than one line is not one of the forms because its last line is.
     assertFalse(
         Table.open(
@@ -1005,18 +1011,136 @@ class TableTest {
             + "\"players\":[{\"name\":\"Ada\",\"hand\":[],\"gy\":[],\"ex\":[],\"bf\":[]},"
             + "{\"name\":\"Ben\",\"hand\":[%s],\"gy\":[],\"ex\":[{\"i\":3,\"n\":\"\"}],"
             + "\"bf\":[{\"i\":1,\"n\":\"Restless Reef\"},{\"i\":4,\"n\":\"Apex\"}]}],"
-            + "\"cards\":{\"Restless Reef\":{\"type\":\"%s\"},\"Apex\":{},\"Opt\":{},"
+            // As from the referee: nothing for a card that is only on the stack.
+            + "\"cards\":{\"Restless Reef\":{\"type\":\"%s\"},\"Apex\":{},"
             + "\"Unseen\":{},\"\":{\"type\":\"face down\"}}}";
     Path folder = PersonTest.asks(temp.resolve("texts"), PersonTest.KEEP);
     tell(folder, "pictures", picture.formatted(1, "", "Land") + "\n");
     try (PersonTest.Game game = PersonTest.play(folder)) {
       game.waitFor(1);
-      String cards = "{\"Apex\":{},\"Opt\":{},\"Restless Reef\":{\"type\":\"Land\"}}";
-      assertEquals(cards, game.shown().get("cards").toString());
+      JsonNode cards = Games.JSON.readTree("{\"Restless Reef\":{\"type\":\"Land\"},\"Apex\":{}}");
+      assertEquals(cards, game.shown().get("cards"));
       // Ben has drawn a second one, and the one on the battlefield has become a creature.
       tell(folder, "now", picture.formatted(2, "{\"i\":2,\"n\":\"Unseen\"}", "Creature Land"));
       until("the second picture", () -> game.shown().get("frames").size() == 2);
-      assertEquals(cards, game.shown().get("cards").toString());
+      assertEquals(cards, game.shown().get("cards"));
+    }
+  }
+
+  /**
+   * A picture as the referee's: its card texts are those of the cards in the zones, the hidden
+   * hands too, and never of the stack. A card is one text, its name.
+   */
+  private static String referees(
+      int turn, String[] mine, String[] theirs, String stack, String secret, String... zones) {
+    boolean ada = secret.startsWith("Ada");
+    ObjectNode picture = Games.JSON.createObjectNode().put("turn", turn).put("phase", "MAIN1");
+    picture.put("active", "Ben").put("nlog", turn);
+    picture
+        .putArray("log")
+        .add("Zone Change: " + secret + " was put into Hand from Library.")
+        .add("Turn: Turn " + turn + " (Ben)");
+    ObjectNode texts = Games.JSON.createObjectNode();
+    ArrayNode players = picture.putArray("players");
+    for (String name : List.of("Ada", "Ben")) {
+      boolean hidden = name.equals("Ada") == ada;
+      ObjectNode player = players.addObject().put("name", name).put("life", 20).put("lib", 40);
+      String[] hand = hidden ? theirs : mine;
+      List<String> where = List.of("hand", "gy", "ex", "bf");
+      for (int z = 0; z < where.size(); z++) {
+        ArrayNode zone = player.putArray(where.get(z));
+        // The hidden player's zones are the first three after the hand, then the other's.
+        String[] names = z == 0 ? hand : zones[(hidden ? 0 : 3) + z - 1].split(",", -1);
+        for (String card : names) {
+          if (card.isEmpty()) {
+            continue;
+          }
+          ObjectNode one = zone.addObject().put("i", card.length()).put("n", card);
+          if (where.get(z).equals("bf")) {
+            one.put("ct", secret);
+          }
+          texts.putObject(card).put("text", "Text of " + card);
+        }
+      }
+    }
+    ArrayNode spells = picture.putArray("stack");
+    if (!stack.isEmpty()) {
+      spells.addObject().put("n", stack).put("by", ada ? "Ada" : "Ben").put("d", stack);
+    }
+    picture.set("cards", texts);
+    return picture.toString();
+  }
+
+  /** Everything /game says during a game, to every seat and to nobody, picture for picture. */
+  private String answers(String folder, boolean adaSits, String[] pictures) throws Exception {
+    Path made = PersonTest.asks(temp.resolve(folder), PersonTest.KEEP);
+    tell(made, "pictures", pictures[0] + "\n");
+    String me = adaSits ? "Ada" : "Ben";
+    StringBuilder all = new StringBuilder();
+    try (PersonTest.Game game =
+        PersonTest.play(made, adaSits ? "me" : "ai", adaSits ? "ai" : "me")) {
+      until(
+          "the question",
+          () -> {
+            ObjectNode shown = game.table().shown("live", 0, 0, me, 0);
+            return shown != null && shown.path("seat").path("decision").asInt() == 1;
+          });
+      for (int i = 0; i < pictures.length; i++) {
+        if (i > 0) {
+          tell(made, "now", pictures[i]);
+        }
+        int count = i + 1;
+        until(
+            "picture " + count,
+            () -> game.table().shown("live", 0, 0).get("frames").size() == count);
+        for (String as : List.of("Ada", "Ben", "")) {
+          String answer = Games.JSON.writeValueAsString(game.table().shown("live", 0, 0, as, 0));
+          all.append(answer.replace(game.id(), "ID").replaceAll("\"at\":[0-9.]+", "\"at\":0"));
+          all.append('\n');
+        }
+      }
+    }
+    return all.toString();
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void cardTextsSayNothingOfAHiddenHand() throws Exception {
+    for (boolean adaSits : new boolean[] {true, false}) {
+      String hidden = adaSits ? "Ben" : "Ada";
+      List<String[]> runs = new ArrayList<>();
+      // In the first run the hidden hand holds what is cast and copied later, so an earlier
+      // picture saw it. In the second it is drawn and cast between two pictures.
+      for (String[] held : new String[][] {{"Bolt", "Dragon"}, {"Opt", "Duress"}}) {
+        String secret = hidden + " " + held[0];
+        String[] mine = {"Mountain"};
+        runs.add(
+            new String[] {
+              referees(1, mine, held, "", secret, "", "", "Island", "", "", "Plains"),
+              // The spell is on the stack, and has no text there.
+              referees(
+                  2, mine, new String[] {held[1]}, "Bolt", secret, "", "", "Island", "", "", ""),
+              referees(
+                  3, mine, new String[] {held[1]}, "", secret, "Bolt", "", "Island", "", "", ""),
+              // A card of the other player comes in as a copy of one that may be held.
+              referees(
+                  4,
+                  mine,
+                  new String[] {held[1]},
+                  "",
+                  secret,
+                  "Bolt",
+                  "",
+                  "Island",
+                  "",
+                  "",
+                  "Dragon")
+            });
+      }
+      assertEquals(
+          answers(hidden + "one", adaSits, runs.get(0)),
+          answers(hidden + "two", adaSits, runs.get(1)),
+          hidden);
     }
   }
 
