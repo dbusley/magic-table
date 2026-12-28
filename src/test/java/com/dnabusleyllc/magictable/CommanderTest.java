@@ -82,6 +82,11 @@ class CommanderTest {
     owner.getZone(zone).add(c);
   }
 
+  private static void move(Board b, Card c, Player owner, ZoneType to, ZoneType from) {
+    owner.getZone(from).remove(c);
+    owner.getZone(to).add(c);
+  }
+
   @Test
   void constructedHasNothingNew() {
     Board b = new Board();
@@ -89,11 +94,16 @@ class CommanderTest {
     b.effect(b.you, "Emblem — Test");
     b.effect(b.them, "Emblem — Test");
     // Even a card that says it is a commander shows nothing here.
-    b.commander(b.them, TORBRAN);
+    Card torbran = b.commander(b.them, TORBRAN);
+    move(b, torbran, b.them, ZoneType.Battlefield);
+    hit(b, b.you, torbran, 3, true);
+    move(b, torbran, b.them, ZoneType.Command, ZoneType.Battlefield);
+    // As a card can in the middle of a game.
+    b.game.getRules().addAppliedVariant(GameType.Commander);
     Duel.watch(b.game);
     priority(b);
     String spectate = Duel.spectate(b.game);
-    for (String key : List.of("\"cz\"", "\"cmd\"", "\"cd\"", "Emblem", "Torbran"))
+    for (String key : List.of("\"cz\"", "\"cmd\"", "\"cd\"", "Emblem"))
       assertFalse(spectate.contains(key), key);
     view(b);
     String view = b.views().get(0);
@@ -225,6 +235,8 @@ class CommanderTest {
     assertEquals(
         no + "line 3 is not understood: Sideboard", refusal("About\nName x\nSideboard\n", c));
     assertEquals(
+        no + "line 3 is not understood: Companion", refusal("About\nName x\nCompanion\n", c));
+    assertEquals(
         "my.txt does not fit Brawl: there is no card \"Nope\"", refusal("1 Nope\n1 Nah\n", b));
 
     accepted(
@@ -291,6 +303,8 @@ class CommanderTest {
       started.add(duel("first", "Ada a " + other, "Ben AI " + other, "admin commander 2"));
       // Forge's AI may play both seats.
       started.add(duel("ai", "Ada AI " + other, "Ben AI " + other, "admin commander"));
+      Path worse = Files.writeString(temp.resolve("first.txt"), "Sideboard\n");
+      started.add(duel("both", "Ada AI " + worse, "Ben AI " + bad, "admin brawl"));
       refused(
           started.get(0),
           "deck",
@@ -305,6 +319,11 @@ class CommanderTest {
           started.get(3),
           "first",
           "Refused: Only Forge's AI and people can play Commander for now.");
+      // The first seat's deck is reported before the second's.
+      refused(
+          started.get(5),
+          "both",
+          "Refused: first.txt does not fit Brawl: line 1 is not understood: Sideboard");
       Path out = temp.resolve("ai").resolve("out.txt");
       for (int i = 0; i < 1500 && !Files.readString(out).contains("ready"); i++) Thread.sleep(10);
       assertTrue(Files.readString(out).contains("ready"), "Forge's AI was not let in");
@@ -320,6 +339,10 @@ class CommanderTest {
     b.commander(b.them, TORBRAN);
     b.effect(b.them, "Emblem — Test");
     b.effect(b.them, "Some Effect");
+    // It is worked out on a copy of the spell, which leaves the card's own as it was.
+    Object asked = mine.getFirstSpellAbility().getActivatingPlayer();
+    assertEquals("{2}{W}", SeatView.commanders(b.you).get(0).cost());
+    assertEquals(asked, mine.getFirstSpellAbility().getActivatingPlayer());
     Duel.watch(b.game);
     // Before anyone has had priority there is no cost.
     assertEquals(List.of(Map.of("n", DANITHA, "cast", 0, "cost", "")), list(player(b, 0), "cmd"));
@@ -425,6 +448,7 @@ class CommanderTest {
     Card torbran = brawl.commander(brawl.them, TORBRAN);
     move(brawl, torbran, brawl.them, ZoneType.Battlefield);
     hit(brawl, brawl.you, torbran, 4, true);
+    assertEquals(List.of(new SeatView.Commander(TORBRAN, 0, "")), SeatView.commanders(brawl.them));
     assertEquals(List.of(), SeatView.commanderDamage(brawl.you));
     assertEquals(List.of(), list(player(brawl, 0), "cd"));
   }
