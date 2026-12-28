@@ -2,7 +2,7 @@
 id: "057-target-first-with-12b"
 title: "Test asking for the target of an attack first, with Gemma 3 12B"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "034-attack-in-steps"
   - "050-how-planeswalkers-work"
