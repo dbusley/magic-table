@@ -16,6 +16,7 @@ final class Launcher {
   private static final Duration LIMIT = Duration.ofMinutes(30);
 
   private final Path folder;
+  private final Pilots pilots;
   // All that follows is read and written under the lock of this.
   private Thread set;
   private boolean running;
@@ -29,19 +30,30 @@ final class Launcher {
   private Table before;
 
   Launcher(Path folder) {
+    this(folder, new Pilots(folder, null));
+  }
+
+  Launcher(Path folder, Pilots pilots) {
     this.folder = folder.toAbsolutePath();
+    this.pilots = pilots;
   }
 
   /** What /options answers. */
   ObjectNode options() {
+    // Asked first and without the lock: Python may take long, and Stop and /game must not wait.
+    List<String> models = pilots.models();
+    String missing = pilots.missing();
     ObjectNode answer = Games.JSON.createObjectNode().put("launch", true);
     synchronized (this) {
       answer.put("running", running).put("note", note).put("error", error);
     }
     ArrayNode decks = answer.putArray("decks");
     Table.decks(folder).forEach(d -> decks.addObject().put("id", d).put("name", Table.title(d)));
-    answer.putArray("models");
+    models.forEach(answer.putArray("models")::add);
     answer.put("person", true);
+    if (!missing.isEmpty()) {
+      answer.put("nomodel", missing);
+    }
     return answer;
   }
 
@@ -55,9 +67,18 @@ final class Launcher {
     }
     String ada = asked.path("ada").stringValue("");
     String ben = asked.path("ben").stringValue("");
-    if (!(ada.equals("ai") || ada.equals("me")) || !(ben.equals("ai") || ben.equals("me"))) {
-      return "Only Forge's AI can play in the Java app so far. For a local model, start Magic Table"
-          + " with python3 app.py.";
+    boolean local = ada.startsWith("local:") || ben.startsWith("local:");
+    List<String> models = local ? pilots.models() : List.of();
+    for (String pilot : List.of(ada, ben)) {
+      if (!pilot.equals("ai")
+          && !pilot.equals("me")
+          && !(Table.Player.local(pilot) && models.contains(pilot.substring("local:".length())))) {
+        String missing = local ? pilots.missing() : "";
+        return missing.isEmpty()
+            ? "That pilot is not available. If it is a local model, check that its server is"
+                + " running."
+            : missing;
+      }
     }
     if (ada.equals("me") && ben.equals("me")) {
       return "Only one seat can be yours for now.";
@@ -88,7 +109,10 @@ final class Launcher {
       note = "Getting ready";
       Table.Player first = new Table.Player("Ada", ada, deckA);
       Table.Player second = new Table.Player("Ben", ben, deckB);
-      set = new Thread(() -> play(first, second, games), "games");
+      // Off only if it is false, as in app.py.
+      JsonNode help = asked.path("help");
+      boolean helps = !help.isBoolean() || help.booleanValue();
+      set = new Thread(() -> play(first, second, games, votes, helps), "games");
       set.setDaemon(true);
       set.start();
     }
@@ -122,7 +146,9 @@ final class Launcher {
       stop();
       thread = set;
     }
-    if (thread != null && !thread.join(Duration.ofSeconds(5))) {
+    boolean done = thread == null || thread.join(Duration.ofSeconds(5));
+    pilots.close();
+    if (!done) {
       Table game;
       synchronized (this) {
         game = playing;
@@ -158,12 +184,44 @@ final class Launcher {
     return playing == null ? Table.NO_SEAT : playing.concede(as, game);
   }
 
+  private synchronized boolean stopping() {
+    return stopping;
+  }
+
+  /**
+   * Loads the models of a set, Ada's first and each of them once, under "local:NAME". null if told
+   * to stop.
+   */
+  private Map<String, Pilots.Model> load(Table.Player ada, Table.Player ben)
+      throws IOException, InterruptedException {
+    Map<String, Pilots.Model> models = new HashMap<>();
+    for (Table.Player player : List.of(ada, ben)) {
+      if (!Table.Player.local(player.pilot()) || models.containsKey(player.pilot())) {
+        continue;
+      }
+      String name = player.pilot().substring("local:".length());
+      synchronized (this) {
+        if (stopping) {
+          return null;
+        }
+        note = "Loading " + name;
+      }
+      Pilots.Model model = pilots.load(name, this::stopping);
+      if (model == null) {
+        return null;
+      }
+      models.put(player.pilot(), model);
+    }
+    return models;
+  }
+
   /** The thread of a set. */
-  private void play(Table.Player ada, Table.Player ben, int games) {
+  private void play(Table.Player ada, Table.Player ben, int games, int votes, boolean help) {
     Map<String, Integer> wins = new HashMap<>();
     String problem = "";
     try {
-      for (int number = 1; number <= games; number++) {
+      Map<String, Pilots.Model> models = load(ada, ben);
+      for (int number = 1; models != null && number <= games; number++) {
         synchronized (this) {
           if (stopping) {
             break;
@@ -174,7 +232,9 @@ final class Launcher {
         try {
           // A person can think as long as they like, also against a model.
           boolean person = ada.pilot().equals("me") || ben.pilot().equals("me");
-          table = new Table(folder, number, ada, ben, person ? null : LIMIT);
+          Duration limit = models.isEmpty() ? LIMIT : LIMIT.multipliedBy(votes);
+          table = new Table(folder, number, ada, ben, person ? null : limit);
+          table.with(pilots, models, votes, help);
         } catch (IllegalStateException e) {
           problem = e.getMessage();
           break;
@@ -191,6 +251,11 @@ final class Launcher {
           break;
         }
         count(game, number, wins);
+        // As app.py: the next game would only find the server gone again.
+        if (game.get("winner").asString().equals("void")
+            && game.get("detail").asString().contains("server stopped")) {
+          break;
+        }
       }
     } catch (IOException e) {
       problem = e.getMessage();

@@ -1,5 +1,6 @@
-// The Spring Boot app of ADR 0005. It shows games, and plays sets of games between Forge's AIs.
-// Forge is never on its classpath: a game runs in a process of its own.
+// The Spring Boot app of ADR 0005. It shows games, and plays sets of games with Forge's AI, local
+// models and a person. Forge is never on its classpath, and it never talks to a model itself:
+// a game runs in a process of its own, and so does each pilot of a model (ADR 0007).
 
 import java.time.Duration
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
@@ -57,6 +58,7 @@ tasks.test {
             "play.py",
             "bench.py",
             "runtime.py",
+            "pilot.py",
         )
         .forEach {
             inputs.file(rootProject.file(it))

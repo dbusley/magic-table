@@ -156,7 +156,7 @@ class App(unittest.TestCase):
         self.assertRegex(
             tests[0],
             r'listOf\(\s*"app\.py",\s*"viewer\.py",\s*"viewer\.html",\s*"ada\.svg",\s*"ben\.svg",'
-            r'\s*"play\.py",\s*"bench\.py",\s*"runtime\.py",?\s*\)\s*\.forEach \{\s+'
+            r'\s*"play\.py",\s*"bench\.py",\s*"runtime\.py",\s*"pilot\.py",?\s*\)\s*\.forEach \{\s+'
             r'inputs\.file\(rootProject\.file\(it\)\)',
         )
         self.assertEqual(re.findall(r'(?m)^include\((.*)\)$', read('settings.gradle.kts')), ['"app"'])
