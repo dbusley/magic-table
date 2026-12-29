@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -70,13 +71,36 @@ class WebTest {
     }
   }
 
-  record Running(ConfigurableApplicationContext app, int port) implements AutoCloseable {
+  record Running(ConfigurableApplicationContext app, Launcher launcher, int port)
+      implements AutoCloseable {
     Answer ask(String request) throws IOException {
       return WebTest.ask(port, request);
     }
 
     @Override
     public void close() {
+      try {
+        end(launcher, app);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
+  /**
+   * The end of the app. The set is over before the server closes, so that no game writes into a
+   * folder that JUnit deletes next. A failure here does not hide the failure of the test.
+   */
+  static void end(Launcher launcher, ConfigurableApplicationContext app)
+      throws InterruptedException {
+    try {
+      launcher.close();
+      // After 5 seconds close() kills the game and does not wait for the set.
+      Thread set = (Thread) PersonTest.field(launcher, "set");
+      assertTrue(set == null || set.join(Duration.ofSeconds(30)), "the set is not over");
+    } catch (ReflectiveOperationException e) {
+      throw new AssertionError(e);
+    } finally {
       app.close();
     }
   }
@@ -345,8 +369,9 @@ class WebTest {
   // One at a time: Spring cannot start two servers at once in one Java.
   static synchronized Running start(Path folder, String... args) throws IOException {
     int first = freePorts(3);
-    ConfigurableApplicationContext app = ViewerApp.start(folder, first, first + 2, args);
-    return new Running(app, ((WebServerApplicationContext) app).getWebServer().getPort());
+    Launcher launcher = new Launcher(folder);
+    ConfigurableApplicationContext app = ViewerApp.start(folder, launcher, first, first + 2, args);
+    return new Running(app, launcher, ((WebServerApplicationContext) app).getWebServer().getPort());
   }
 
   /** The app's routes with these pictures. ViewerApp's own start makes them from its options. */
@@ -721,6 +746,8 @@ class WebTest {
     } finally {
       table.stop();
       pool.shutdown();
+      // Also after a failure: the game writes its files before the folder is deleted.
+      pool.awaitTermination(30, TimeUnit.SECONDS);
     }
   }
 
