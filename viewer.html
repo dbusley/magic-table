@@ -4,7 +4,7 @@
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) 340px;height:100vh}
 main{grid-column:1;grid-row:2}aside{grid-column:2;grid-row:2/4}#ask{grid-column:1;grid-row:3}footer{grid-row:4}
 button,select{font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}button:hover,select:hover{border-color:var(--dim)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button[aria-pressed=true]{background:var(--gold);color:#241a06;border-color:var(--gold)}
-header{grid-column:1/-1;display:flex;gap:14px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line)}header b{font-size:15px}#turn{color:var(--dim)}#rec{margin-left:auto;color:var(--dim)}
+#top{grid-column:1/-1}header{display:flex;gap:14px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line)}header b{font-size:15px}#turn{color:var(--dim)}#rec{margin-left:auto;color:var(--dim)}
 header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;padding:5px 10px;border:1px solid var(--gold);border-radius:6px;background:var(--felt);overflow-wrap:anywhere}#table.lost{opacity:.5}
 #table{display:grid;grid-template:1fr auto auto 1fr/minmax(0,1fr);min-height:0;overflow:auto}
 .side{display:flex;flex-direction:column;padding:9px 16px 0}.side.me{flex-direction:column-reverse;padding:0 16px 9px}.side>*{flex-shrink:0}.h{margin-top:7px}.me .h{margin:0 0 7px}
@@ -46,11 +46,14 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #tip{position:fixed;z-index:9;max-width:310px;background:var(--card);color:var(--cink);border-radius:8px;padding:10px 12px;font-size:13px;box-shadow:0 8px 28px #0009;pointer-events:none;display:none;white-space:pre-line}#tip b{display:block}#tip i{font-style:normal;color:#6b6557;display:block;margin-bottom:5px}
 #tip.p{grid-template-columns:244px minmax(0,262px);align-items:start;column-gap:10px;max-width:calc(100vw - 16px)}#tip img{width:244px;height:340px}#note{margin:0;padding:6px 14px;border-bottom:1px solid var(--line);font-size:11px;line-height:1.35;color:var(--dim)}#note span{display:block}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:22px 24px;width:min(620px,94vw)}dialog::backdrop{background:#0009}h1{font-size:19px;margin:0 0 14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}fieldset{border:1px solid var(--line);border-radius:10px;padding:4px 14px 14px;margin:0;min-width:0}legend{display:flex;align-items:center;gap:9px;font-weight:650;font-size:16px;padding:0 6px}legend img{width:46px;height:46px;border-radius:50%}dialog label{display:block;color:var(--dim);font-size:13px;margin-top:9px}dialog select,dialog input[type=number]{display:block;width:100%;margin-top:4px;font-size:14px}input[type=number]{font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}.opts{display:grid;grid-template-columns:90px 130px 1fr;gap:14px;align-items:end;margin-top:6px}.ck{display:flex!important;gap:8px;align-items:center;color:var(--ink)!important;padding-bottom:7px}.ck input{accent-color:var(--gold)}.hint,#nomodel{color:var(--dim);font-size:13px;margin:12px 0 0}#bad{color:#ffab98;margin:10px 0 0;white-space:pre-line}#bad:empty{display:none}.end{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}#go,#new{background:var(--gold);color:#241a06;border-color:var(--gold);font-weight:650}
+#invite{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}#invite label{flex:1 1 20em;display:flex;gap:8px;align-items:center;min-width:0;color:var(--dim)}#link{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}#nolink{grid-column:1/-1;margin:0;padding:16px}
 [hidden]{display:none!important}@media(max-width:560px){.two,.opts{grid-template-columns:1fr}#whose{flex-basis:100%;margin:0;text-align:center}#phases button{flex:1 1 0;max-width:58px}}
-@media(max-width:860px){/* here the page scrolls, and Concede is at the panel's top, which must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#ask:has(>#concede:not([hidden])){display:flex;flex-direction:column;padding-top:4px}#ask #concede{order:-1;flex:none;align-self:flex-end;margin:0 0 2px}html,body{height:auto}body{grid-template:auto auto auto auto auto/minmax(0,1fr)}main,aside,#ask,footer{grid-column:1}#ask{grid-row:3}aside{grid-row:4}footer{grid-row:5}.seated #table{height:max(300px,calc(100vh - 470px))}.seated footer{position:static}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
+@media(max-width:860px){/* here the page scrolls, and Concede is at the panel's top, which must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#ask:has(>#concede:not([hidden])){display:flex;flex-direction:column;padding-top:4px}#ask #concede{order:-1;flex:none;align-self:flex-end;margin:0 0 2px}html,body{height:auto}body{grid-template:auto auto auto auto auto/minmax(0,1fr)}main,aside,#ask,footer{grid-column:1}#ask{grid-row:3}aside{grid-row:4}footer{grid-row:5}.seated #table{height:max(300px,calc(100vh - 470px))}.seated footer{position:static}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-<header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><p id="notice" role="status" hidden></p></header>
+<div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><p id="notice" role="status" hidden></p></header>
+<div id="invite" hidden><span>Send this link to your friend. It is good for one seat in this game.</span><label>Link for your friend <input id="link" readonly autocomplete="off" spellcheck="false"></label><button id="copylink" type="button">Copy link</button></div></div>
+<p id="nolink" role="alert" hidden>This link does not work.</p>
 <main id="table"><div id="foes"><div class="side them"></div></div>
 <div id="phases"><b id="whose"></b><button data-p="Draw" aria-label="Draw" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v8M8.5 12.5 12 16l3.5-3.5"/></svg><span>Draw</span></button>
 <button data-p="Main 1" aria-label="Main 1" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 12 12 21 3 12Z"/><path d="M12 9v6"/></svg><span>Main 1</span></button>
@@ -75,11 +78,17 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 <div id="opts" role="group" aria-label="Choices for this card" hidden></div>
 <div id="tip" role="tooltip"></div>
 <script>
-const $=q=>document.querySelector(q),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-let G={id:'',frames:[],feed:[],cards:{}},at=0,playing=true,live=true,hands=true,want=location.hash.slice(1)||'live',busy=false,ids=new Set(),lastLife={};
+const $=q=>document.querySelector(q)||shelf.querySelector(q),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+// what is taken out of a page whose link does not work: the script goes on writing there, and nobody can see or reach it
+const shelf=el('div');
+// a secret is not a game's name, also in an address that was cut off
+const fragment=location.hash.slice(1);
+let G={id:'',frames:[],feed:[],cards:{}},at=0,playing=true,live=true,hands=true,want=/seat(=|%3d)/i.test(fragment)?'live':fragment||'live',busy=false,ids=new Set(),lastLife={};
 if(want!='live')live=false;
-let fails=0,lost=false,idle=false,heard='',over='';
+let fails=0,lost=false,idle=false,heard='',over='',quit=false;
 // pure:start
+// The secret in the address of a friend's page, or ''. Only '#seat=' and 43 letters, digits, - or _.
+function seatKey(hash){const m=/^#seat=([A-Za-z0-9_-]{43})$/.exec(hash);return m?m[1]:''}
 const STEPS={UNTAP:'Draw',UPKEEP:'Draw',DRAW:'Draw',MAIN1:'Main 1',COMBAT_BEGIN:'Attack',COMBAT_DECLARE_ATTACKERS:'Attack',COMBAT_DECLARE_BLOCKERS:'Block',COMBAT_FIRST_STRIKE_DAMAGE:'Damage',COMBAT_DAMAGE:'Damage',COMBAT_END:'Damage',MAIN2:'Main 2',END_OF_TURN:'End',CLEANUP:'End'};
 const reason=x=>x.why&&x.why!='you'?x.why:'';
 // Forge numbers the turns of both players in one row. A player counts only their own.
@@ -320,6 +329,8 @@ if(priority&&!mine&&sent=='next'&&to>from&&from&&foes.length==1)out.push(`${titl
 for(let n=from+1;n<to;n++)if(owner[n]&&owner[n]!=me)out.push(`${title(owner[n],n)} went by without a question. You are only asked when you have something to play.`);
 return out}
 // pure:end
+// a friend's page (spec 064): the secret goes into this one header, and nowhere else
+const friend=seatKey(location.hash),proof=friend&&{'X-Magic-Seat':friend};
 const COL={W:'#d9c98c',U:'#4f8fc4',B:'#5a4f63',R:'#cf5a3f',G:'#4f8f5b'};
 function tint(n,ct){const c=ct?{type:'Land '+ct}:G.cards[n]||{};let s=((c.cost||'').match(/[WUBRG]/g)||[]);if(!s.length&&/Land/.test(c.type||'')){s=((c.text||'').match(/\{[WUBRG]\}/g)||[]).map(x=>x[1]);const b={Plains:'W',Island:'U',Swamp:'B',Mountain:'R',Forest:'G'};for(const k in b)if((c.type||'').includes(k))s.push(b[k])}s=[...new Set(s)];if(!s.length)return'#a9a392';if(s.length==1)return COL[s[0]];return s.length>2?'#c9a24b':null||`linear`+s.slice(0,2).join('')}
 function paint(e,n,ct){const k=tint(n,ct);if(k.startsWith('linear')){const[a,b]=k.slice(6);e.style.borderImage=`linear-gradient(${COL[a]} 50%,${COL[b]} 50%) 1`}else e.style.setProperty('--k',k);e.dataset.n=n}
@@ -408,7 +419,7 @@ const other=()=>G.me=='Ben'?'Ada':'Ben';
 // built is when the question on the page changed: a press that soon after was meant for what was there before
 let built=0,key=null,sure=null,refused='',refresh=()=>{};
 const read=()=>Date.now()-built>=400&&!lost&&!idle;
-async function respond(q,answer){if(q!==G.q||q.sent||q.done||q.gone||stepping()||!answer)return;const body={as:G.me,game:G.id,decision:q.n,answer};q.answer=answer;q.sent=true;q.why='';panel();let r;
+async function respond(q,answer){if(q!==G.q||q.sent||q.done||q.gone||stepping()||!answer)return;const body=friend?{decision:q.n,answer}:{as:G.me,game:G.id,decision:q.n,answer};q.answer=answer;q.sent=true;q.why='';panel();let r;
 try{r=await send('/answer',body)}catch(e){r={error:'The server gave no answer.'}}
 q.sent=false;if(r.error){q.why=r.error;panel();return}
 q.done=Date.now();q.had=G.frames.length;draw();soon(q)}
@@ -435,7 +446,7 @@ tellSince(typeof q=='string'||q.view.error?null:q);
 if(q=='steps'){const left=el('p');ch.append(left);const b=el('button','','Skip');b.type='button';b.onclick=e=>{if(!(e&&e.detail>1))skip()};ch.append(b);
 refresh=()=>{const n=G.queue.length-1,line=G.queue[0].text,rest=n?`${n} more after this.`:'This is the last one.';
 if($('#q').textContent!=line)$('#q').textContent=line;if(left.textContent!=rest)left.textContent=rest};return refresh()}
-$('#q').textContent=q=='over'?ending(G.result,ownTurns(G.frames))||'The game is over.':q=='back'?'You are looking back. The game waits. Press Live to go on.':q=='wait'?`Waiting for ${other()}`:q.view.error?'Forge could not describe this question. Only Stop and Concede are left.':wording(q.view);
+$('#q').textContent=q=='over'?ending(G.result,ownTurns(G.frames))||'The game is over.':q=='back'?'You are looking back. The game waits. Press Live to go on.':q=='wait'?`Waiting for ${other()}`:q.view.error?`Forge could not describe this question. Only ${friend?'Concede is':'Stop and Concede are'} left.`:wording(q.view);
 if(typeof q=='string'||q.view.error)return;
 const view=q.view,{from,to}=question(view),kind=view.question.kind,many=to>1||kind=='order',offered=view.question.choices||[],cardOf=new Map(offered.map(c=>[c.id,c.card?c.card.id:c.id])),marks=[],texts={},fight=/^(attack|block)$/.test(kind);
 const add=(box,text,hint,act)=>{const b=el('button');b.type='button';b.append(el('span','',text));if(hint)b.append(el('em','',hint));b.onclick=act;box.append(b);return b};
@@ -487,12 +498,14 @@ function status(){const n=$('#notice'),t=notice(lost,idle,heard,over),off=lost||
 // written only when it changes, so a screen reader does not repeat it
 if(n.textContent!=t){n.textContent=t;n.hidden=!t;$('header').classList.toggle('told',!!t)}
 $('#table').classList.toggle('lost',lost);$('#live').setAttribute('aria-pressed',live&&!off);$('#live').disabled=off||!G.live;panel()}
-async function poll(){if(busy)return;busy=true;let again;try{again=await ask()}finally{busy=false}if(again)return poll()}
+async function poll(){if(busy||quit)return;busy=true;let again;try{again=await ask()}finally{busy=false}if(again)return poll()}
 // one try. True when the answer is for another game, which is then asked for from its start
 async function ask(){const wanted=want,me=G.me,asked=G.q;let r;
 // only this may count as a failed try: an error while drawing says nothing about the server
-try{const q=await fetch(`/game?id=${encodeURIComponent(wanted)}&from=${G.frames.length}&feed=${G.feed.length}`+(me?`&as=${me}&decision=${asked&&!asked.done?asked.n:0}`:''),{signal:AbortSignal.timeout(10000)});if(q.status!=200)throw 0;r=await q.json()}
+const has=asked&&!asked.done?asked.n:0,url=friend?`/game?from=${G.frames.length}&decision=${has}`:`/game?id=${encodeURIComponent(wanted)}&from=${G.frames.length}&feed=${G.feed.length}`+(me?`&as=${me}&decision=${has}`:'');
+try{const q=await fetch(url,{headers:proof||{},signal:AbortSignal.timeout(10000)});if(q.status==403)r=null;else{if(q.status!=200)throw 0;r=await q.json()}}
 catch(e){if(++fails>1){lost=true;status()}return}
+if(!r)return unlinked();
 if(wanted!=want)return;fails=0;$('#note').hidden=!r.pictures;
 // another game is named at once: the last one's label may be of the same decks
 if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};ids=new Set();over='';$('#title').textContent=heading(r);return true}
@@ -500,11 +513,12 @@ if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards
 const none=!r.id&&!!(idle||lost||heard),changed=lost||idle!=none;lost=false;idle=none;
 // a replay's frames are no position of a live game, so they leave no time behind
 if(r.id){heard=r.live||wanted=='live'?new Date().toLocaleTimeString():'';if(r.over!=null)over=r.over;
+if(friend&&r.seat)G.me=r.seat.name;
 // the one person of a game is you: the game is asked for again, now as your seat
 const who=wanted=='live'&&!G.me&&r.people&&r.people.length==1&&r.people[0];
 if(who){if(r.live){G={id:r.id,frames:[],feed:[],cards:{},me:who};at=0;return true}G.me=who}
 // a game that is over hides nothing, so all of it is asked for again
-if(G.part&&!r.live){G={id:G.id,frames:[],feed:[],cards:{},me:G.me,q:G.q,old:G.old,shown:G.shown,queue:G.queue,seen:G.seen,t:G.t};return true}
+if(!friend&&G.part&&!r.live){G={id:G.id,frames:[],feed:[],cards:{},me:G.me,q:G.q,old:G.old,shown:G.shown,queue:G.queue,seen:G.seen,t:G.t};return true}
 const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe,me:G.me,q:G.q,old:G.old,shown:G.shown,problem:G.problem,queue:G.queue,seen:G.seen,t:G.t,part:!!(G.me&&r.live)});$('#title').textContent=heading(G);$('#rec').textContent=G.record||'';
 const news=!!r.seat&&seated(r.seat);if(G.q)for(const[n,c]of Object.entries(G.q.view.cards||{}))if(!G.cards[n])G.cards[n]={cost:c.cost,type:c.type,text:c.text,col:c.colors};
 // the moves of pictures that are new here. The first pictures of a page are not news, so a reload has no steps
@@ -512,7 +526,9 @@ if(G.me&&!G.old&&(G.part||G.seen!=null)){const end=G.frames.length-1;
 if(G.seen!=null&&end>G.seen){const more=steps(G.frames,G.cards,G.seen,end,G.me);if(more.length){if(!(G.queue&&G.queue.length))G.t=Date.now();G.queue=(G.queue||[]).concat(more)}}
 G.seen=end}
 if(live&&playing)at=G.queue&&G.queue.length?G.queue[0].at:G.frames.length-1;
-if(more||changed||news)draw()}
+if(more||changed||news)draw();
+// the friend has the result: the link ends soon, and no error is to lie over it
+if(friend&&!r.live)quit=true}
 else{G.live=false;if(changed)draw()}
 status()}
 async function list(){try{const g=await(await fetch('/games')).json(),s=$('#pick');s.textContent='';const o=el('option','','Current game');o.value='live';s.append(o);for(const x of g){const won=x.winner=='Ada'||x.winner=='Ben',on=(won||x.winner=='draw')&&x.on?' on '+x.on:'',o=el('option','',`${x.id.slice(4,6)}/${x.id.slice(6,8)} ${x.id.slice(9,11)}:${x.id.slice(11,13)} · ${x.winner}${won?' won':''}${on}`);o.value=x.id;s.append(o)}s.value=want}catch(e){}}
@@ -573,6 +589,10 @@ addEventListener('keydown',e=>{if(e.key!=' ')return;if(!e.repeat)spaced=false;
 if(!spaced){if(e.repeat||!(stepping()||Date.now()-ran<400)||!live||!playing||/INPUT|SELECT/.test(e.target.tagName)||e.target.closest&&e.target.closest('dialog'))return;spaced=true;skip()}
 e.preventDefault();e.stopImmediatePropagation()},true);
 addEventListener('keyup',e=>{if(e.key==' '&&spaced){spaced=false;e.preventDefault()}},true);
+// a link that does not work: the page empties itself and stops asking
+function unlinked(){quit=true;const n=$('#nolink');shelf.append(...[...document.body.children].filter(e=>e!=n));n.hidden=false}
+// another link pasted into this tab changes only the part after #, which loads nothing
+addEventListener('hashchange',()=>{if(friend||quit)location.reload()});
 $('#prev').onclick=()=>{live=playing=false;go(at-1)};$('#next').onclick=()=>{live=playing=false;go(at+1)};$('#play').onclick=()=>{playing=!playing;if(!playing)live=false;else if(!live&&at>=G.frames.length-1)at=0;draw()};$('#pos').oninput=e=>{live=playing=false;go(+e.target.value)};$('#hands').onclick=e=>{hands=!hands;e.target.setAttribute('aria-pressed',hands);draw()};$('#live').onclick=()=>{live=playing=true;G.t=Date.now();go(stepping()?G.queue[0].at:G.frames.length-1)};
 for(const b of document.querySelectorAll('#phases button'))b.onclick=()=>{const i=nextPhase(G.frames,at,b.dataset.p);if(i>=0){live=playing=false;go(i)}};
 addEventListener('keydown',e=>{if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)&&e.key==' '||e.target.closest&&e.target.closest('#ask,#opts')||e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;if(e.key=='ArrowLeft')$('#prev').click();if(e.key=='ArrowRight')$('#next').click();if(e.key==' '){e.preventDefault();$('#play').click()}});
@@ -595,20 +615,23 @@ addEventListener('mousemove',e=>{const x=e.target.closest&&e.target.closest('[da
 let last=0;setInterval(()=>{if(G.live||!G.id||want=='live'||idle||lost)poll()},500);setInterval(()=>{tick();fetchPicture();if(playing&&!live&&Date.now()-last>=+$('#speed').value){last=Date.now();if(at<G.frames.length-1)go(at+1);else if(!G.live&&G.frames.length){playing=false;draw()}}},50);
 const M=$('#menu');let O={launch:false},asked=false,touched=false,closed='',starts=0;
 function fill(s,items,def){const was=s.value;s.textContent='';for(const[v,n]of items){const o=el('option','',n);o.value=v;s.append(o)}const has=v=>items.some(x=>x[0]==v);s.value=touched&&has(was)?was:has(def)?def:items[0]?items[0][0]:''}
-async function options(refill){const n=starts;let o;try{o=await(await fetch('/options')).json()}catch(e){return}if(n!=starts)return;O=o;if(O.running)closed='';$('#new').hidden=!O.launch||O.running;$('#stop').hidden=!O.launch||!O.running;if(!O.launch)return;
-if(refill){const d=O.decks.map(x=>[x.id,x.name]),p=(O.person?[['me','Me']]:[]).concat(O.models.map(m=>['local:'+m,m]),[['ai',"Forge's AI"]]);const gem=O.models.find(m=>/gemma/i.test(m))||O.models[0];fill($('#deck_a'),d,'control_lantern');fill($('#deck_b'),d,'red');fill($('#ada'),p,gem?'local:'+gem:'ai');fill($('#ben'),p,'ai');const no=$('#nomodel span');no.dataset.old=no.dataset.old||no.textContent;no.textContent=O.nomodel||no.dataset.old;$('#nomodel').hidden=O.models.length>0;touched=true;alone()}
+async function options(refill){const n=starts;let o;try{o=await(await fetch('/options')).json()}catch(e){return}if(n!=starts)return;O=o;invite(o.link||'');if(O.running)closed='';$('#new').hidden=!O.launch||O.running;$('#stop').hidden=!O.launch||!O.running;if(!O.launch)return;
+if(refill){const d=O.decks.map(x=>[x.id,x.name]),p=(O.person?[['me','Me']]:[]).concat(O.friends?[['friend','A friend']]:[],O.models.map(m=>['local:'+m,m]),[['ai',"Forge's AI"]]);const gem=O.models.find(m=>/gemma/i.test(m))||O.models[0];fill($('#deck_a'),d,'control_lantern');fill($('#deck_b'),d,'red');fill($('#ada'),p,gem?'local:'+gem:'ai');fill($('#ben'),p,'ai');const no=$('#nomodel span');no.dataset.old=no.dataset.old||no.textContent;no.textContent=O.nomodel||no.dataset.old;$('#nomodel').hidden=O.models.length>0;touched=true;alone()}
 if(O.error&&!O.running&&!M.open&&O.error!=closed){$('#bad').textContent=O.error;M.showModal();asked=true;if(!touched)options(true)}if(O.running&&!G.live)$('#turn').textContent=O.note||'Starting';if(!asked&&!O.running&&!G.id&&want=='live'){asked=true;menu()}}
 // a person plays one game at a time
-function alone(){const me=[$('#ada').value,$('#ben').value].includes('me');if(me)$('#games').value=1;$('#games').disabled=me}
+function alone(){const one=[$('#ada').value,$('#ben').value].some(p=>p=='me'||p=='friend');if(one)$('#games').value=1;$('#games').disabled=one}
+// the link for a friend, while the server has one. It is put into the field's value and nowhere else
+function invite(link){const i=$('#link');if(i.value!=link){i.value=link;$('#copylink').textContent='Copy link'}$('#invite').hidden=!link}
+$('#copylink').onclick=async()=>{const i=$('#link'),b=$('#copylink');try{await navigator.clipboard.writeText(i.value);b.textContent='Copied.'}catch(e){i.focus();i.select();b.textContent='Press Cmd+C or Ctrl+C'}};
 $('#ada').onchange=$('#ben').onchange=alone;
 async function menu(){$('#bad').textContent='';await options(true);if(!M.open)M.showModal()}
-async function send(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Magic-Table':'1'},body:JSON.stringify(body||{})});return r.json()}
+async function send(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Magic-Table':'1',...proof},body:JSON.stringify(body||{})});return r.json()}
 $('#new').onclick=menu;$('#again').onclick=()=>options(true);$('#cancel').onclick=()=>M.close();const stop=async()=>{$('#stop').disabled=true;try{await send('/stop')}catch(e){}$('#stop').disabled=false;options()};
 $('#stop').onclick=async()=>{const id=G.id,shown=G.part,button=$('#stop');
 // a saved game may be on the screen, so the server says what is on. Without an answer the page asks to be safe
 if(!shown){if(!O.person)return stop();button.disabled=true;let g;try{g=await(await fetch('/game?id=live&from=1000000&feed=0',{signal:AbortSignal.timeout(2000)})).json()}catch(e){}button.disabled=false;if(g&&!(g.live&&g.people&&g.people.length))return stop()}
 sureTo('Throw this game out? It counts for nobody.','Stop',shown?()=>G.id==id&&G.part:()=>true,stop)};
-$('#concede').onclick=()=>{const as=G.me,id=G.id;sureTo('Give up this game? It counts as a loss.','Concede',()=>G.id==id&&G.part,async()=>{let r;try{r=await send('/concede',{as,game:id})}catch(e){r={error:'The server gave no answer.'}}if(r.error){refused=r.error;panel()}})};
+$('#concede').onclick=()=>{const as=G.me,id=G.id;sureTo('Give up this game? It counts as a loss.','Concede',()=>G.id==id&&G.part,async()=>{let r;try{r=await send('/concede',friend?{}:{as,game:id})}catch(e){r={error:'The server gave no answer.'}}if(r.error){refused=r.error;panel()}})};
 $('#back').onclick=()=>{sure=null;$('#sure').close()};
 $('#yes').onclick=e=>{const s=sure;if(!s||Date.now()-s.at<400||e.detail>1||lost||idle||!s.holds())return;sure=null;$('#sure').close();s.then()};
 for(const text of FORGE)$('#forge ul').append(el('li','',text));
@@ -620,8 +643,9 @@ addEventListener('scroll',hold);addEventListener('resize',()=>{document.document
 // a key that is held down presses once
 addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can'))e.preventDefault()},true);
 $('#go').onclick=async()=>{const b={deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked};$('#go').disabled=true;let r;try{r=await send('/start',b)}catch(e){r={error:'Magic Table is not running any more. Start it again.'}}$('#go').disabled=false;if(r.error){$('#bad').textContent=r.error;return}starts++;O.error=closed='';M.close();G.old=true;G.queue=[];panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options()};
-let wasOn=false;setInterval(async()=>{if(!O.launch)return;await optionsQuiet()},1500);async function optionsQuiet(){const e=O.error;await options(false);if(O.running!=wasOn){wasOn=O.running;list()}}
+let wasOn=false;setInterval(async()=>{if(!O.launch||quit)return;await optionsQuiet()},1500);async function optionsQuiet(){const e=O.error;await options(false);if(O.running!=wasOn){wasOn=O.running;list()}}
 // the next answer of /options replaces O, so this is kept beside it
 M.addEventListener('close',()=>{closed=O.error});
-list();poll().then(()=>options(false));
+// a friend has no menu and no list of games
+if(friend){$('#pick').hidden=true;$('#turn').textContent='Waiting for the game to start';poll()}else{list();poll().then(()=>quit||options(false))}
 </script></html>

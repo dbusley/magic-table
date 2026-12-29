@@ -177,7 +177,7 @@ The games are saved in `games/` like any other. With `./gradlew`, the card data 
 
 Forge still decides some things for you, and "What Forge decides for you" lists them on the page. Above all, it picks the lands that pay, unless you tap them first with "Tap lands yourself". It also picks what you sacrifice, exile, tap, return or reveal to pay a cost. A spell cannot be taken back halfway.
 
-While you play, Concede, in a corner of the panel under the board, gives up the game, which counts as a loss. Stop, at the top, throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your computer can ask for your seat.
+While you play, Concede, in a corner of the panel under the board, gives up the game, which counts as a loss. Stop, at the top, throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your own computer can ask for your seat. A friend you [invite](#play-with-a-friend) cannot.
 
 The same command plays Brawl and two-player Commander, with `--format=brawl` or `--format=commander`. The decks then come from `decks/brawl/` or `decks/commander/`:
 
@@ -188,6 +188,44 @@ Only Forge's AI plays these formats in the app, and only from the command line. 
 If the server stops answering, the page says that it is not live, dims the board and keeps trying to reconnect. When a set of games ends, the page shows the final score.
 
 If you play a seat yourself, your opponent's hand and thoughts stay hidden until the game is over.
+
+## Play with a friend
+
+A friend can play the other seat from their own computer, in a game of the Java app. They connect through [Tailscale](https://tailscale.com), to the one computer you share with them. Nothing is opened to the internet or to your Wi-Fi.
+
+**Your friend needs the Tailscale app, installed and connected.** The invitation alone is not enough. They need no Java, no Python and no copy of this project.
+
+Below, `my-computer.tail1234.ts.net` is made up. Use the address that Tailscale shows you.
+
+1. **You:** install Tailscale and sign in. Look at the name of your computer there. The next step writes it to a public list of certificates, so change it first if it says too much.
+2. **You:** turn on MagicDNS and HTTPS certificates for your network, on the DNS page of Tailscale's admin console. Then run:
+
+       tailscale serve --bg --https=443 http://127.0.0.1:8797
+
+   It shows your address, such as `https://my-computer.tail1234.ts.net`. On a Mac, if there is no command `tailscale`: with the app from Tailscale's website, install the command line from the app's settings. With the app from the App Store, use `/Applications/Tailscale.app/Contents/MacOS/Tailscale` instead of `tailscale`.
+3. **You:** limit shared friends to that port, with this rule under `grants` in the access controls:
+
+       {"src": ["autogroup:shared"], "dst": ["*"], "ip": ["443"]}
+
+   Look for another rule that allows them more. A rule with `"src": ["*"]` covers your friend too. Change it to `"src": ["autogroup:member"]`, which is only the people of your own network.
+4. **You:** share this one computer with your friend, by email, from the Machines page of the admin console. The invitation works once, and an unused one ends after 30 days.
+5. **Your friend:** makes a Tailscale account, installs the app, accepts the invitation and stays connected.
+6. **You:** start the app with `--friends=` and your address, on a Mac or Linux, in this folder:
+
+       ./magic-table-java.command --friends=https://my-computer.tail1234.ts.net
+
+   It finds a JDK 21, unpacks the card data if needed and starts the app. It needs a network the first time.
+
+   Pick `Me` for one seat and `A friend` for the other, press Start, and send your friend the link that the page shows.
+7. **To end it for good:** run `tailscale serve --https=443 off`, and stop sharing the computer. Until then Serve stays on, also when the app is closed and after a restart.
+
+**Never use `tailscale funnel` for this**, which opens the port to the whole internet, **or Tailscale's userspace mode** (`--tun=userspace-networking`), in which a friend could reach more than their own seat.
+
+**The link.** It is good for one seat in one game. Whoever has the link and your share can play that seat. While the game is on, a friend who closed the page can open the same link again. It works for 30 seconds after the game, so that your friend sees who won. After that, or if it is wrong or old, a page that is opened or reloaded says `This link does not work.` A page that already shows the result keeps it. Your friend opens it in a browser and gets the board and their own seat, with no menu, no saved games and no card pictures. They never see your hand or the names of the decks, also after the game.
+
+**What a friend can guess, and you about them.** The table asks a person only when there is something to decide, so a wait tells that the other one can do something. The page and the log can also tell that something hidden changed, and the number behind a card that was shown says a little about the rest of the deck.
+
+The owner of the computer runs the game, so your friend has to trust you. So far you pick both decks, and a friend who closes the page leaves the game waiting until they open the link again, or you press Stop or Concede.
 
 ## Help for small models
 
@@ -291,7 +329,7 @@ A game does not start with a deck that breaks these rules: a commander that can 
 - Small local models play badly. The help stops the worst mistakes, but it does not make them good. Expect them to lose to Forge's AI much of the time.
 - Forge's AI is a decent opponent, not an expert.
 - Secrecy between two agents on one computer rests on their keys. The key is typed on the command line of `seat.py`, so an agent that went looking could find the other one in the process list. `PILOT.md` tells them not to. Nothing stops them.
-- Anyone logged in to the same computer could open the viewer while a game is running. It is not reachable from other computers.
+- Anyone logged in to the same computer could open the viewer while a game is running. It is not reachable from other computers, except for the one seat of a friend you [invite](#play-with-a-friend).
 - Some rare choices are still made by Forge's AI on the pilot's behalf.
 - Games are single games. There is no sideboarding.
 

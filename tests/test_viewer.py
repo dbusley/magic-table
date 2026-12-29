@@ -21,6 +21,8 @@ process.stdout.write(JSON.stringify(f[name](...args)));
 
 # the page's polling, with a stand-in server and page. `answer` is what the next try gets
 SERVER_HEAD = """
+// the owner's page, which has no link (spec 064)
+const friend='',proof='';
 let G={id:'',frames:[],feed:[],cards:{}},at=0,playing=true,live=true,want='live',busy=false,
     ids=new Set(),lastLife={},held={},draws=0,breaks=false,answer,asked=[],texts=0;
 // the menu's own, which Start writes to
@@ -994,7 +996,7 @@ process.stdout.write(JSON.stringify(seen));
 SEAT_RUN = """
 const calls = JSON.parse(SENT());
 const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE: () => FORGE,
-    clicks, steps, since, wentBy};
+    clicks, steps, since, wentBy, seatKey};
 process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args))));
 """
 
@@ -1070,6 +1072,8 @@ class El{
     closest(sel){for(let e=this;e&&e.matches;e=e.parent)if(e.matches(sel))return e;return null}
     getBoundingClientRect(){return{top:0,bottom:0,left:0,right:0}}
     focus(options){H.document.activeElement=this;this.focused=options}
+    click(){if(this.onclick&&!this.disabled)this.onclick({target:this})}
+    select(){this.selected=true}
     showModal(){this.open=true}
     close(){this.open=false;(this.listeners||[]).forEach(f=>f())}
     addEventListener(type,f){if(type=='close')(this.listeners=this.listeners||[]).push(f)}
@@ -1085,9 +1089,32 @@ function server(more){return Object.assign({id:'g1',live:true,people:['Ada'],fra
 function picture(more){const side=name=>({name,life:20,lib:50,hand:[{i:name=='Ada'?1:2,n:name=='Ada'?'Mountain':'Island'}],
     gy:[],ex:[],bf:[]});
     return Object.assign({turn:1,phase:'MAIN1',active:'Ada',players:SEATS.map(side),stack:[],nlog:0,log:[],at:0},more)}
+// the friends' port (spec 063): a link opens one seat, and the answer has no other field
+async function friendsPort(S,url,o,json){
+    const path=url.split('?')[0];
+    const refuse=(status,text)=>({status,json:async()=>{throw Error(text)}});
+    if(!['/game','/answer','/concede'].includes(path))return refuse(404,'Not found.');
+    if((o&&o.headers||{})['X-Magic-Seat']!==S.key)return refuse(403,'This link does not work.');
+    if(S.fails)return refuse(S.fails,'Something is wrong.');
+    if(o.method=='POST'){const body=JSON.parse(o.body);S.posts.push([url,body]);
+        if(S.hold){await S.hold;if(S.gone)return refuse(403,'This link does not work.')}
+        const error=S.refuse;if(!error&&path=='/answer')S.decision=0;return json({error})}
+    const q=new URLSearchParams(url.split('?')[1]),from=+q.get('from'),seat=S.seat;
+    const pilots=['Ada','Ben'].map(n=>n==seat?'you':'a friend');
+    if(!S.ready)return json({id:'',live:true,result:'',pilots,frames:[],feed:[],cards:{}});
+    const frames=S.frames.slice(from).map(f=>Object.assign({},f,{players:f.players.map(p=>
+        p.name==seat?p:Object.assign({},p,{hand:p.hand.map(()=>({i:0,n:''}))}))}));
+    const a={id:'friend',live:S.live,result:S.result,pilots,frames,feed:[],cards:S.cards||{},
+        seat:{name:seat,decision:S.decision,pictures:S.pictures,problem:S.problem,revealed:S.revealed}};
+    if(S.decision&&S.decision!=+q.get('decision')){const view=a.seat.view=JSON.parse(JSON.stringify(S.view));
+        if(view.you){view.you.name=seat;view.them.name=seat=='Ben'?'Ada':'Ben'}}
+    return json(a)}
 async function serve(S,url,o){
+    (S.all=S.all||[]).push([url,(o&&o.headers)||{},(o&&o.body)||'',o&&o.signal&&o.signal.ms]);
     if(S.down)throw Error('down');
     const json=x=>({status:200,json:async()=>JSON.parse(JSON.stringify(x))});
+    if(S.key)return friendsPort(S,url,o,json);
+    if(S.forbidden&&url.startsWith('/game?'))return{status:403,json:async()=>{throw Error('Forbidden.')}};
     if(o&&o.method=='POST'){const body=JSON.parse(o.body);S.posts.push([url,body]);
         if(S.hold)await S.hold;
         const error=S.refuse;if(!error&&url=='/answer')S.decision=0;return json({error})}
@@ -1099,6 +1126,7 @@ async function serve(S,url,o){
         return{status,blob:async()=>{(S.read=S.read||[]).push(key)}}}
     if(path=='/options'){const a=json(Object.assign({launch:true,running:S.running,note:'',error:S.error||'',
             decks:[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{},
+            S.friends?{friends:true}:{},S.link?{link:S.link}:{},
             S.nomodel?{nomodel:S.nomodel}:{}));
         S.answered=(S.answered||0)+1;if(S.slow)await S.slow;return a}
     S.asked.push(url);if(url.includes('from=1000000')){S.limit=o&&o.signal&&o.signal.ms;if(S.hold)await S.hold}
@@ -1122,16 +1150,20 @@ const settle=()=>new Promise(r=>setImmediate(()=>setImmediate(r)));
 // one load of the page
 async function page(S,more){
     const root=new El('root');root.append(tree(INPUT.tree));
-    const P={S,now:1000,timers:[],keys:[],ups:[],clicks:[],moves:[],scrolls:[],resizes:[],sized:new Map(),seq:0};H=P;
+    const P={S,now:1000,timers:[],keys:[],ups:[],clicks:[],moves:[],scrolls:[],resizes:[],hashes:[],sized:new Map(),seq:0,
+        reloads:0,replaced:[],copied:[],selected:null};H=P;
+    P.location={hash:S.hash||'',reload(){P.reloads++}};
+    P.navigator={clipboard:{writeText:async t=>{if(S.noClipboard)throw Error('refused');P.copied.push(t)}}};
     root.querySelector('#speed').value='800';
-    const document={activeElement:null,body:root.querySelector('body')||root,
+    // the markup has no body tag: a browser's body is around what follows the style
+    const document={activeElement:null,body:root.querySelector('#nolink').parent,
         createElement:t=>new El(t),documentElement:{style:{},scrollTop:0,clientHeight:800,scrollHeight:800},querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
     P.document=document;P.root=root;
     const later=(f,ms,every)=>{const id=++P.seq;P.timers.push({id,f,at:P.now+ms,every});return id};
     class Clock{static now(){return P.now}toLocaleTimeString(){return'1:00'}}
     await start(document,(u,o)=>serve(S,u,o),(f,ms)=>later(f,ms||0),(f,ms)=>later(f,ms,ms),Clock,
-        {timeout:ms=>({ms})},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves,scroll:P.scrolls,resize:P.resizes}[t];if(to)c?to.unshift(f):to.push(f)},{hash:''},{replaceState(){}},
-        class{constructor(f){this.f=f}observe(e){P.sized.set(e,this.f)}},()=>({matches:!!more}),1280,800);
+        {timeout:ms=>({ms})},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves,scroll:P.scrolls,resize:P.resizes,hashchange:P.hashes}[t];if(to)c?to.unshift(f):to.push(f)},P.location,{replaceState(...a){P.replaced.push(a)}},
+        class{constructor(f){this.f=f}observe(e){P.sized.set(e,this.f)}},()=>({matches:!!more}),1280,800,P.navigator);
     P.$=s=>root.querySelector(s);
     P.pass=async ms=>{const end=P.now+ms;await settle();
         for(;;){const due=P.timers.filter(t=>t.at<=end).sort((a,b)=>a.at-b.at||a.id-b.id)[0];if(!due)break;
@@ -1646,6 +1678,8 @@ async other(){
     S.asked=[];await P.pass(2000);
     eq([...new Set(S.asked)],['/game?id=live&from=1&feed=0']);
     eq([P.panel(),P.buttons('header').map(P.words)],[false,['Stop']]);
+    eq([P.$('#invite').hidden,P.$('#nolink').hidden,P.$('#pick').hidden],[true,true,false]);
+    eq(S.all.flatMap(([u,h])=>Object.keys(h)),[],'no header of this spec');
     eq(P.$('#ada').children.length,0);
     await P.press(P.$('#new'));await P.pass(100);
     eq(P.$('#ada').children.map(o=>o.value),['ai']);
@@ -1659,6 +1693,207 @@ async other(){
     assert(!P.names('header').includes('Skip'))},
 };
 // your hand and your side of the board, as a view of a saved game would have them
+const KEY='Ab-_0123456789'.repeat(4).slice(0,43);
+// a friend's page on the friends' port
+function friend(seat,more){return server(Object.assign({seat,key:KEY,hash:'#seat='+KEY,ready:false,people:null},more))}
+// where the page has the secret, or all of it but one end: texts, properties, attributes and data
+const secret=v=>typeof v=='string'&&(v.includes(KEY.slice(1))||v.includes(KEY.slice(0,-1)));
+const elsewhere=(P,field)=>[P.root,...P.root.all()].flatMap(e=>[e,e.attrs,{...e.dataset}].flatMap((o,i)=>Object.entries(o)
+    .filter(([k,v])=>secret(v)&&!(!i&&k=='value'&&e===field)).map(([k])=>e.tagName+'#'+e.id+' '+k)))
+    .concat(secret(P.document.title)?['the title of the window']:[]);
+Object.assign(SCENARIOS,{
+async friendInTheMenu(){
+    const S=server({id:'',people:null,frames:[],running:false,friends:true});const P=await page(S);
+    for(const pilot of ['#ada','#ben'])
+        eq(P.$(pilot).children.map(o=>[o.value,o.textContent]),[['me','Me'],['friend','A friend'],['ai',"Forge's AI"]]);
+    for(const pilot of ['#ada','#ben']){
+        P.$('#games').value='7';P.$(pilot).value='friend';P.$(pilot).onchange();
+        eq([String(P.$('#games').value),P.$('#games').disabled],['1',true],pilot);
+        P.$(pilot).value='ai';P.$(pilot).onchange();eq(P.$('#games').disabled,false)}
+    // the server says what is wrong, and either seat can have any deck
+    P.$('#ada').value='friend';S.refuse='A friend can only play against you for now.';await P.press(P.$('#go'));
+    eq([P.$('#bad').textContent,P.posts().at(-1).ada],['A friend can only play against you for now.','friend']);
+    // without friends nothing is different: the lists and every request
+    const A=server({id:'',people:null,frames:[],running:false});const Q=await page(A);
+    eq(Q.$('#ada').children.map(o=>o.value),['me','ai']);
+    Q.$('#ada').value='me';Q.$('#ada').onchange();await Q.press(Q.$('#go'));
+    eq(A.all.map(([u,h])=>[u.split('?')[0],Object.keys(h).includes('X-Magic-Seat')]).filter(x=>x[1]),[]);
+    eq(Object.keys(A.all.find(x=>x[0]=='/start')[1]),['Content-Type','X-Magic-Table'])},
+async theLink(){
+    const link='https://my-computer.tail1234.ts.net/#seat='+KEY;
+    const S=server({id:'',people:null,frames:[],running:false,friends:true});const P=await page(S);
+    eq(P.$('#invite').hidden,true,'no link yet');
+    S.link=link;S.running=true;await P.pass(2000);
+    eq([P.$('#invite').hidden,P.$('#link').value],[false,link]);
+    assert(P.$('#invite').textContent.includes('Send this link to your friend. It is good for one seat in this game.'));
+    // in the value of the field and nowhere else, its value attribute included
+    eq(elsewhere(P,P.$('#link')),[]);eq([P.replaced.length,JSON.stringify(P.S.all).includes(KEY),P.location.hash],[0,false,'']);
+    await P.press(P.$('#copylink'));eq([P.copied,P.$('#copylink').textContent],[[link],'Copied.']);
+    await P.pass(3000);eq(P.$('#copylink').textContent,'Copied.','the same link');
+    // a reload shows it again
+    const R=await page(S);eq([R.$('#invite').hidden,R.$('#link').value],[false,link]);
+    // a browser that refuses: the link is selected
+    S.noClipboard=true;await R.press(R.$('#copylink'));
+    eq([R.$('#copylink').textContent,R.$('#link').selected,R.document.activeElement===R.$('#link')],['Press Cmd+C or Ctrl+C',true,true]);
+    // a new link, a new button
+    S.link=link.replace(KEY,'b'.repeat(43));await R.pass(2000);
+    eq([R.$('#link').value,R.$('#copylink').textContent],[S.link,'Copy link']);
+    // an answer that does not come says nothing about the link
+    S.down=true;await R.pass(2000);eq(R.$('#invite').hidden,false);S.down=false;
+    // for a while after the game the server has it still
+    S.running=false;await R.pass(2000);eq([R.$('#invite').hidden,R.$('#link').value],[false,S.link],'the game is over');
+    // and it goes away with the server's
+    delete S.link;await R.pass(2000);eq([R.$('#invite').hidden,R.$('#link').value],[true,''])},
+async friendAsks(){
+    const S=friend('Ben');const P=await page(S);
+    eq([P.$('#turn').textContent,P.panel()],['Waiting for the game to start',false]);eq(elsewhere(P),[]);
+    S.ready=true;await comes(P,V('land'),5);eq(P.q(),'Your first main phase.');eq(elsewhere(P),[]);
+    await P.press('Pass');await P.pass(1000);eq(P.q(),'Waiting for Ada');
+    await comes(P,V('ok'),6);await P.press('Let it resolve');await P.pass(1000);
+    await P.press(P.$('#concede'));await P.pass(500);await P.press(P.$('#yes'));
+    Object.assign(S,{live:false,result:'Ada wins on turn 1'});await P.pass(5000);eq(elsewhere(P),[]);
+    for(const[url,headers,body]of S.all){
+        assert(['/game','/answer','/concede'].includes(url.split('?')[0]),url);
+        eq(headers['X-Magic-Seat'],KEY,url);
+        assert(!(url+body).includes(KEY),url+body);
+        assert(!/[?&](as|game|id|feed)=/.test(url),url);
+        if(body)eq(Object.keys(JSON.parse(body)).filter(k=>k=='as'||k=='game'),[],body)}
+    eq(S.all[0][0],'/game?from=0&decision=0');
+    // one that gets no answer is given up after 10 seconds, or the page would never ask again
+    eq([...new Set(S.all.filter(x=>x[0].startsWith('/game')).map(x=>x[3]))],[10000]);
+    assert(S.all.some(x=>x[0]=='/game?from=1&decision=5'),'the question it has');
+    eq(P.posts(),[{decision:5,answer:'pass'},{decision:6,answer:'ok'},{}]);
+    eq([P.replaced,P.location.hash],[[],'#seat='+KEY])},
+async friendPlays(){
+    for(const seat of ['Ada','Ben']){
+        const foe=seat=='Ada'?'Ben':'Ada';
+        const S=friend(seat,{ready:true,decision:5,view:shown('words'),frames:[picture({active:foe})]});const P=await page(S);
+        const who=side=>P.$(side).querySelector('.who').textContent;
+        eq([who('.me'),who('.them')],[seat,foe]);
+        assert(P.$('.me').querySelector('.bar').textContent.includes('you · '));
+        assert(P.$('.them').querySelector('.bar').textContent.includes('a friend · '));
+        // nothing of the menu can be seen or reached: each is hidden, or in a dialog that is shut
+        const seen=e=>{for(;e;e=e.parent)if(e.hidden||e.tagName=='DIALOG'&&!e.open)return false;return true};
+        for(const id of ['#new','#stop','#pick','#go','#ada','#invite','#copylink','#link','#nolink'])eq(seen(P.$(id)),false,id);
+        eq(P.buttons('header'),[]);eq([P.$('#menu').open,P.$('#sure').open],[false,false]);
+        // by a click on a card, and by a button, once
+        await P.click(P.card('Multiversal Passage','.me'));await P.click(P.card('Multiversal Passage','.me'),2);
+        eq([S.posts.length,S.posts[0][1].decision],[1,5]);
+        await comes(P,V('land'),6);const pass=P.button('Pass');await P.press(pass);await P.press(pass,2);
+        eq(S.posts.map(p=>p[1]).at(-1),{decision:6,answer:'pass'});eq(S.posts.length,2);
+        // a reload in the middle of a question shows it again
+        S.decision=7;S.view=V('land');const R=await page(S);eq(R.q(),'Your first main phase.');
+        // a lost connection, and then it goes on
+        S.down=true;await R.pass(3000);assert(R.$('#notice').textContent.includes('Trying to reconnect'));
+        assert(R.off(R.button('Pass')));S.down=false;await R.pass(1000);eq(R.$('#notice').textContent,'');
+        await R.press('Pass');eq(S.posts.length,3);
+        // a refusal is told
+        S.refuse='That question is no longer open.';await comes(R,V('land'),8);await R.press('Pass');
+        eq(R.$('#told').textContent,S.refuse);S.refuse='';
+        // only Concede is left
+        await comes(R,{line:3,error:'x'},9);
+        eq(R.q(),'Forge could not describe this question. Only Concede is left.');assert(R.names().includes('Concede'))}},
+async friendFollows(){
+    // the opponent's moves one by one, then back and forth through them
+    const S=friend('Ben',{ready:true,decision:5,view:V('land')});const P=await page(S);await P.press('Pass');
+    S.frames.push(picture({at:1,nlog:1,log:['Land: Ada played Swamp (3)']}));await P.until('Ada played Swamp');
+    assert(P.names('#ch').includes('Skip'));await P.press('Skip');
+    await P.press(P.$('#prev'));eq([P.$('#pos').value,P.q().slice(0,20)],[0,'You are looking back']);
+    await P.press(P.$('#next'));eq(P.$('#pos').value,1);
+    await P.press(P.$('#live'));eq(P.q(),'Waiting for Ada')},
+async friendsCardWithoutText(){
+    // its text comes with the friend's next question. The last picture may keep such a card
+    const played=picture();played.players[0].bf=[{i:30,n:'Ox',pt:'2/2'}];played.players[0].gy=[{i:31,n:'Elk'}];
+    const S=friend('Ben',{ready:true,frames:[played]});const P=await page(S);eq(P.q(),'Waiting for Ada');
+    for(const stage of ['on','over']){
+        const ox=P.card('Ox','.them');eq([ox.querySelector('.n').textContent,ox.querySelector('.pt').textContent],['Ox','2/2']);
+        for(const f of P.moves)f({target:ox,clientX:1,clientY:1});
+        eq(P.$('#tip').textContent,'Ox',stage);
+        for(const f of P.moves)f({target:P.root,clientX:1,clientY:1});eq(P.$('#tip').style.display,'none');
+        Object.assign(S,{live:false,result:'Ada wins on turn 1'});await P.pass(2000)}},
+async friendSeesTheResult(){
+    const hand=P=>P.$('.them').querySelectorAll('.h > .c').map(c=>c.dataset.n||'');
+    const end={live:false,result:'Ben wins on turn 1',decision:0};
+    const S=friend('Ada',{ready:true,decision:5,view:V('land2')});const P=await page(S);
+    // over while a question, and the question about the land, are open
+    await P.press('Pass');eq(P.$('#sure').open,true);
+    S.frames.push(picture({at:1,nlog:1}));Object.assign(S,end);await P.pass(3000);
+    eq([P.$('#sure').open,P.panel(),P.q(),P.names('#moves'),P.$('#concede').hidden],[false,true,"Ben wins on Ada's turn 1",[],true]);
+    eq([P.$('#big').textContent,P.$('#pos').value],["Ben wins on Ada's turn 1",1]);
+    eq(hand(P),[''],'the other hand stays hidden');eq(elsewhere(P),[]);
+    const asked=S.all.length;assert(!S.all.some((x,i)=>i>0&&x[0].includes('from=0')),'not loaded again');
+    // nothing asks any more, so the end of the link shows no error over the result
+    S.key='gone';await P.pass(60000);
+    eq([S.all.length,P.$('#nolink').hidden,P.$('#notice').textContent,P.q()],[asked,true,'',"Ben wins on Ada's turn 1"]);
+    // and Back and Next still work
+    await P.press(P.$('#prev'));eq(P.$('#pos').value,0);await P.press(P.$('#next'));eq(P.$('#pos').value,1);
+    // over while an answer is on its way, and a game that was not finished
+    const T=friend('Ben',{ready:true,decision:5,view:V('land')});const Q=await page(T);
+    let free;T.hold=new Promise(r=>free=r);await Q.press('Pass');
+    Object.assign(T,{live:false,result:'Game not finished',decision:0});await Q.pass(2000);
+    const sent=T.all.length;T.refuse='You have no seat in a game that is on.';T.hold=null;free();await settle();await Q.pass(5000);
+    eq([T.all.length,Q.q(),Q.$('#told').textContent],[sent,'Game not finished','']);eq(elsewhere(Q),[]);
+    // the same after an answer that was taken: nothing follows it
+    const U=friend('Ben',{ready:true,decision:5,view:V('land')});const R=await page(U);
+    let go;U.hold=new Promise(r=>go=r);await R.press('Pass');
+    Object.assign(U,{live:false,result:'Game not finished',decision:0});await R.pass(2000);
+    const had=U.all.length;U.hold=null;go();await settle();await R.pass(5000);eq(U.all.length,had);
+    // only the end of the game ends the asking, not a result alone
+    const W=friend('Ben',{ready:true,result:'Ada wins on turn 1'});const N=await page(W);
+    const before=W.all.length;await N.pass(5000);assert(W.all.length>before+5,W.all.length+' after '+before);
+    // a page that opens in the 30 seconds after the end
+    const V2=friend('Ben',{ready:true,live:false,result:'Ada wins on turn 1'});const L=await page(V2);await L.pass(5000);
+    eq([V2.all.length,L.q(),L.panel()],[1,"Ada wins on Ada's turn 1",true]);eq(elsewhere(L),[])},
+async deadLink(){
+    const nothing=(P,S)=>{
+        eq([P.$('#nolink').hidden,P.$('#nolink').textContent,P.$('#nolink').getAttribute('role')],[false,'This link does not work.','alert']);
+        // nothing of the page is left in it, and so none of the game
+        eq(P.document.body.children.map(c=>c.id),['nolink']);
+        for(const part of ['header','main','aside','footer','dialog','input','button','select'])eq(P.root.querySelector(part),null,part);
+        eq(P.root.textContent.match(/Mountain|Island|Ada|Ben|Swamp/g),null);eq(elsewhere(P),[])};
+    const quiet=async(P,S)=>{const n=S.all.length;await P.pass(60000);eq(S.all.length,n,'no more requests: '+S.all.slice(n));
+        // and what is done to the window then raises nothing
+        for(const f of P.moves)f({target:P.root,clientX:1,clientY:1});
+        for(const k of ['ArrowLeft','ArrowRight',' ','Escape','Enter'])await P.key(k);
+        for(const f of P.clicks)f({target:P.root,detail:1});await P.scroll();await P.resize();
+        for(const f of P.sized.values())f();await settle();eq(S.all.length,n)};
+    // a wrong secret, and an address without one
+    for(const hash of ['#seat='+'w'.repeat(43),'','#seat='+KEY.slice(1),'#seat='+KEY+'.','#Seat='+KEY,'#seat%3D'+KEY,'#seat%3d'+KEY]){
+        const S=friend('Ben',{ready:true,hash});const P=await page(S);nothing(P,S);await quiet(P,S);
+        // the secret is in no path, also when the address is cut off or spoiled
+        for(const[url]of S.all){assert(!url.includes(KEY.slice(1)),url);assert(!url.includes('seat'),url);
+            // only the game that is on is asked for, by a link that is no friend's
+            if(url.startsWith('/game?')&&!hash.startsWith('#seat=w'))assert(url.startsWith('/game?id=live&'),url)}
+        // a new link in the same tab loads the page again
+        eq(P.reloads,0);for(const f of P.hashes)f({});eq(P.reloads,1)}
+    // in the middle of a game
+    const S=friend('Ben',{ready:true,decision:5,view:V('land')});const P=await page(S);
+    assert(P.$('.me').textContent.includes('Mountain'));
+    S.key='gone';await P.pass(2000);nothing(P,S);await quiet(P,S);
+    // with an answer on its way, taken or not
+    for(const taken of [true,false]){
+        const T=friend('Ben',{ready:true,decision:5,view:V('land')});const Q=await page(T);
+        let free;T.hold=new Promise(r=>free=r);await Q.press('Pass');
+        T.key='gone';T.gone=!taken;await Q.pass(2000);nothing(Q,T);
+        T.hold=null;free();await settle();nothing(Q,T);await quiet(Q,T)}
+    // with a question of the page open, and steps to come
+    const U=friend('Ben',{ready:true,decision:5,view:V('land')});const R=await page(U);await R.press('Pass');
+    U.frames.push(picture({at:1,nlog:1,log:['Land: Ada played Swamp (3)']}));await R.until('Ada played Swamp');
+    await R.press(R.$('#concede'));U.key='gone';await R.pass(2000);nothing(R,U);await quiet(R,U);
+    // the owner's port never says 403 to its own page. If something does, the menu's requests stop too
+    for(const late of [false,true]){
+        const W=server({people:null,forbidden:!late,frames:[picture()]});const N=await page(W);
+        if(late){W.forbidden=true;await N.pass(2000)}
+        nothing(N,W);await quiet(N,W);
+        if(!late)eq(W.all.filter(x=>x[0]=='/options').length,0)}
+    // only a 403 says that about the link
+    for(const fails of [401,404,500]){
+        const M=friend('Ben',{ready:true,fails});const L=await page(M);await L.pass(3000);
+        eq([L.$('#nolink').hidden,!!L.root.querySelector('header'),L.$('#notice').textContent.includes('Trying to reconnect')],[true,true,true],fails)}
+    // a friend's page that works loads another link too, and no other page does
+    const F=await page(friend('Ben',{ready:true}));for(const f of F.hashes)f({});eq(F.reloads,1);
+    const O=await page(server({people:null,frames:[picture()]}));for(const f of O.hashes)f({});eq(O.reloads,0)},
+});
 const shown=(name,hand,field)=>{const view=V(name);const at=z=>(view.question.choices||[]).map(c=>c.card).filter(c=>c&&c.zone==z);
     const once=l=>[...new Map(l.map(c=>[c.id,c])).values()];view.hand=once(at('Hand')).map(c=>({id:c.id,name:c.name}));
     view.you.battlefield=once([...view.you.battlefield||[],...at('Battlefield')]);
@@ -2264,7 +2499,7 @@ def played():
     script = re.search(r'(?s)<script>(.*)</script>', HTML)[1]
     start = (
         'async function start(document,fetch,setTimeout,setInterval,Date,AbortSignal,addEventListener,'
-        'location,history,ResizeObserver,matchMedia,innerWidth,innerHeight){\n' + script + '\n}\n'
+        'location,history,ResizeObserver,matchMedia,innerWidth,innerHeight,navigator){\n' + script + '\n}\n'
     )
     return page_run(PAGE_HARNESS + start + PAGE_SCENARIOS, dict(tree=Tree().root, views=views()))
 
@@ -2961,6 +3196,49 @@ class Seat(unittest.TestCase):
     def test_other_games_are_unchanged(self):
         self.played('other')
 
+    def test_a_friend_in_the_menu(self):
+        self.played('friendInTheMenu', 'menu')
+
+    def test_the_link_to_copy(self):
+        self.played('theLink')
+        self.assertRegex(HTML, r'<label>Link for your friend\s*<input id="link"[^>]*\sreadonly')
+        self.assertIn('>Copy link</button>', HTML)
+
+    def test_seat_key(self):
+        key = 'Ab-_0123456789' * 3 + 'z'
+        self.assertEqual(len(key), 43)
+        wrong = [
+            '',
+            '#',
+            '#live',
+            '#app-20261229-111115-1',
+            '#seat=',
+            '#seat=' + key[1:],
+            '#seat=' + key + 'a',
+            '#seat=' + key[1:] + '.',
+            '#seat=' + key[1:] + '+',
+            '#seat=' + key[1:] + '/',
+            '#seat=' + key[1:] + '%',
+            '#Seat=' + key,
+            'seat=' + key,
+            '#x&seat=' + key,
+            '#seat=' + key + '\n',
+        ]
+        self.assertEqual(pure(['seatKey', '#seat=' + key]), [key])
+        self.assertEqual(pure(*(['seatKey', w] for w in wrong)), [''] * len(wrong))
+
+    def test_a_friend_asks_only_for_the_seat(self):
+        self.played('friendAsks')
+
+    def test_a_friend_plays(self):
+        self.played('friendPlays', 'friendFollows', 'friendsCardWithoutText')
+
+    def test_a_friend_sees_the_result(self):
+        self.played('friendSeesTheResult')
+
+    def test_a_link_that_does_not_work(self):
+        self.played('deadLink')
+
     def test_nothing_lies_over_the_choices(self):
         # what a page without a browser can hold of the layout: only the choices scroll, and the
         # passes are beside them, not in them and not stuck over them
@@ -3008,6 +3286,8 @@ class Seat(unittest.TestCase):
         self.assertEqual(len(re.findall(r'<script\b', HTML)), 1)
         made = r'innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment|\beval\(|new Function|setAttribute\([\'"](on|href|src|style)'
         self.assertNotRegex(HTML, made)
+        kept = r'localStorage|sessionStorage|indexedDB|document\.cookie|\bcaches\b|window\.name'
+        self.assertNotRegex(HTML, kept)
 
 
 def game_folder(root, name, log=None, summary=None):

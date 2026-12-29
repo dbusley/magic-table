@@ -62,6 +62,7 @@ Checked on 2026-12-29. The network of the session that wrote this does not reach
 **Not checked:**
 
 - The friends' port of this program on a real Tailscale network. Spec 064 ends with that check, on two computers. On 2026-12-28 the owner tested Tailscale Serve with a computer shared to a second account, and a phone on mobile data opened the page. That says nothing about the friends' port.
+- AC-11 to AC-13 of spec 064, the check on two computers. The owner has still to do them.
 - Which ports of a shared computer a friend can reach before the owner sets a rule. The docs have a rule that limits people with a share (`autogroup:shared`) to some ports, and the README recommends one for 443 only. Whether the first policy of a new network lets them in at all was not clear from the extracts.
 - How to run the `tailscale` command on a Mac, for each of the ways to install Tailscale there.
 - Whether another system accepts packets for the Tailscale address from the Wi-Fi. This counts against A, and nobody tried it.
