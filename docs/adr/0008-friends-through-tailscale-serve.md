@@ -1,7 +1,7 @@
 # ADR 0008: Friends come in through Tailscale Serve, on a port of their own
 
 Date: 2026-12-29
-Status: proposed. Approving spec 063 accepts it.
+Status: accepted, with spec 063
 
 It replaces the last part of point 5 of ADR 0005, which says that the app answers only this computer until backlog item 20 has an ADR.
 
@@ -61,7 +61,7 @@ Checked on 2026-12-29. The network of the session that wrote this does not reach
 
 **Not checked:**
 
-- Anything with a real Tailscale network. Spec 064 ends with that check, on two computers.
+- The friends' port of this program on a real Tailscale network. Spec 064 ends with that check, on two computers. On 2026-12-28 the owner tested Tailscale Serve with a computer shared to a second account, and a phone on mobile data opened the page. That says nothing about the friends' port.
 - Which ports of a shared computer a friend can reach before the owner sets a rule. The docs have a rule that limits people with a share (`autogroup:shared`) to some ports, and the README recommends one for 443 only. Whether the first policy of a new network lets them in at all was not clear from the extracts.
 - How to run the `tailscale` command on a Mac, for each of the ways to install Tailscale there.
 - Whether another system accepts packets for the Tailscale address from the Wi-Fi. This counts against A, and nobody tried it.
