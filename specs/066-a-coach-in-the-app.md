@@ -2,7 +2,7 @@
 id: "066-a-coach-in-the-app"
 title: "The app gives a person's seat a coach, only against an AI, and saves what it said"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "043-models-in-the-java-app"
   - "044-a-persons-seat-in-the-app"
