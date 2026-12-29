@@ -34,6 +34,8 @@ import java.util.zip.GZIPOutputStream;
 import org.apache.catalina.connector.Connector;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.springframework.boot.tomcat.TomcatWebServer;
 import org.springframework.boot.web.server.WebServer;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
@@ -1184,6 +1186,7 @@ class WebTest {
   }
 
   @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
   void ownersPortIsAsStrictAsBefore() throws Exception {
     try (FriendTest.Servers servers = friendGame(temp.resolve("folder"), FriendTest.ADDRESS)) {
       int games = TableTest.games(temp.resolve("folder")).size();
@@ -1233,6 +1236,7 @@ class WebTest {
   }
 
   @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
   void friendsPortIsAsStrict() throws Exception {
     for (String address : List.of(FriendTest.ADDRESS, "https://test.tail1234.ts.net:8443")) {
       String host = address.substring("https://".length());
@@ -1362,6 +1366,7 @@ class WebTest {
   }
 
   @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
   void funnelIsRefused() throws Exception {
     try (FriendTest.Servers servers = friendGame(temp.resolve("folder"), FriendTest.ADDRESS)) {
       String secret = servers.secret();
@@ -1392,6 +1397,7 @@ class WebTest {
   }
 
   @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
   void friendsPortHasTheSameHeaders() throws Exception {
     try (FriendTest.Servers servers = friendGame(temp.resolve("folder"), FriendTest.ADDRESS)) {
       String secret = servers.secret();

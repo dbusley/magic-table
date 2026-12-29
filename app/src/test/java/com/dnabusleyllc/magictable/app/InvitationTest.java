@@ -17,8 +17,12 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import tools.jackson.databind.node.ObjectNode;
 
+// The app prints the end of a game, and LauncherTest reads what is printed.
+@ResourceLock(Resources.SYSTEM_OUT)
 class InvitationTest {
   private static final long THIRTY = 30_000_000_000L;
 

@@ -1365,6 +1365,7 @@ class LauncherTest {
   }
 
   @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
   void aLinkForEachGame() throws Exception {
     Path folder = TableTest.standIn(temp.resolve("links"));
     tell(folder, "views", PersonTest.KEEP + "\n");
@@ -1397,6 +1398,7 @@ class LauncherTest {
   }
 
   @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
   void startsWithAFriend() throws Exception {
     Path folder = TableTest.standIn(temp.resolve("friends"));
     tell(folder, "views", PersonTest.KEEP + "\n");

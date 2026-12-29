@@ -15,7 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.dnabusleyllc.magictable.app.WebTest.Answer;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.lang.reflect.Field;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,15 +33,20 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
+// The app prints the end of a game, and LauncherTest reads what is printed.
+@ResourceLock(Resources.SYSTEM_OUT)
 class FriendTest {
   static final String ADDRESS = "https://test.tail1234.ts.net";
   static final String HOST = "test.tail1234.ts.net";
@@ -149,6 +158,16 @@ class FriendTest {
     return (ObjectNode) Games.JSON.readTree(answer.text());
   }
 
+  /** What /options says, asked without a connection where the app is in this process. */
+  private static ObjectNode look(Servers servers) throws IOException {
+    if (servers.launcher() != null) {
+      return servers.launcher().options();
+    }
+    // The app is another process. Slowly, for each look is a new connection.
+    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
+    return servers.options();
+  }
+
   static String error(String text) {
     return Games.JSON.createObjectNode().put("error", text).toString();
   }
@@ -252,13 +271,13 @@ class FriendTest {
           "the questions, or an error",
           () -> {
             try {
-              return TableTest.portTaken(servers.options().get("error").asString())
+              return TableTest.portTaken(look(servers).get("error").asString())
                   || asked(servers, secret, friend, 1);
             } catch (IOException e) {
               return false;
             }
           });
-      if (again == 0 || !TableTest.portTaken(servers.options().get("error").asString())) {
+      if (again == 0 || !TableTest.portTaken(look(servers).get("error").asString())) {
         return;
       }
     }
@@ -267,15 +286,22 @@ class FriendTest {
   /** Whether both seats have been asked question `decision`, with the last picture. */
   private static boolean asked(Servers servers, String secret, int friend, int decision)
       throws IOException {
-    Answer answer =
-        servers.friend(get("/game", "Host: " + servers.host(), "X-Magic-Seat: " + secret));
-    // A table that did not start ends the link at once.
-    if (answer.status() != 200) {
-      return false;
+    String owner = SEATS[1 - friend];
+    JsonNode theirs;
+    JsonNode mine;
+    if (servers.launcher() != null) {
+      theirs = servers.launcher().shownToFriend(secret, 0, 0);
+      mine = servers.launcher().shown("live", 0, 0, owner, 0);
+    } else {
+      look(servers);
+      Answer answer = servers.friend(fget("/game", secret));
+      // A table that did not start ends the link at once.
+      theirs = answer.status() == 200 ? json(answer) : null;
+      mine = json(servers.ask(get("/game?as=" + owner)));
     }
-    JsonNode theirs = json(answer);
-    JsonNode mine = Games.JSON.readTree(servers.ask(get("/game?as=" + SEATS[1 - friend])).text());
-    return theirs.path("seat").path("decision").asInt() == decision
+    return theirs != null
+        && mine != null
+        && theirs.path("seat").path("decision").asInt() == decision
         && mine.path("seat").path("decision").asInt() == decision;
   }
 
@@ -301,7 +327,7 @@ class FriendTest {
         "the end of the set",
         () -> {
           try {
-            return !servers.options().get("running").asBoolean();
+            return !look(servers).get("running").asBoolean();
           } catch (IOException e) {
             return false;
           }
@@ -445,6 +471,7 @@ class FriendTest {
         until(
             "the friend's question",
             () -> {
+              LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
               try {
                 return Games.JSON
                         .readTree(ask(theirPort, fget("/game", secret)).text())
@@ -509,11 +536,90 @@ class FriendTest {
   // AC-6
 
   /** Every request that the port knows, with good and bad links. */
+  /**
+   * Sends these one after the other and keeps the connection while the server does, so that a
+   * search does not leave hundreds of closed connections behind.
+   */
+  private static List<Answer> onOneConnection(int port, List<String> requests) throws IOException {
+    List<Answer> answers = new ArrayList<>();
+    Socket socket = null;
+    try {
+      for (String request : requests) {
+        byte[] sent =
+            request
+                .replace("%PORT%", "" + port)
+                .replace("Connection: close\r\n", "")
+                .getBytes(StandardCharsets.UTF_8);
+        InputStream in = null;
+        String status = null;
+        // Once more on a new connection, if the server closed the kept one without a word.
+        for (boolean again = socket != null; status == null; again = false) {
+          if (socket == null) {
+            socket = new Socket("127.0.0.1", port);
+            socket.setSoTimeout(5000);
+          }
+          try {
+            socket.getOutputStream().write(sent);
+            in = socket.getInputStream();
+            status = line(in);
+          } catch (IOException | AssertionError e) {
+            if (!again) {
+              throw e;
+            }
+            socket.close();
+            socket = null;
+          }
+        }
+        assertTrue(status.startsWith("HTTP/1.1 "), request + status);
+        Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (String header = line(in); !header.isEmpty(); header = line(in)) {
+          String[] pair = header.split(":", 2);
+          headers.computeIfAbsent(pair[0], name -> new ArrayList<>()).add(pair[1].strip());
+        }
+        boolean closing = headers.getOrDefault("Connection", List.of()).contains("close");
+        var body = new ByteArrayOutputStream();
+        if (headers.containsKey("Content-Length")) {
+          body.write(in.readNBytes(Integer.parseInt(headers.get("Content-Length").get(0))));
+        } else if (headers.containsKey("Transfer-Encoding")) {
+          for (int size; (size = Integer.parseInt(line(in), 16)) > 0; line(in)) {
+            body.write(in.readNBytes(size));
+          }
+          line(in);
+        } else if (closing) {
+          body.write(in.readAllBytes());
+        }
+        answers.add(
+            new Answer(Integer.parseInt(status.split(" ")[1]), headers, body.toByteArray()));
+        if (closing) {
+          socket.close();
+          socket = null;
+        }
+      }
+    } finally {
+      if (socket != null) {
+        socket.close();
+      }
+    }
+    return answers;
+  }
+
+  private static String line(InputStream in) throws IOException {
+    var line = new ByteArrayOutputStream();
+    for (int b; (b = in.read()) != '\n'; ) {
+      assertTrue(b >= 0, "the answer ended too soon");
+      if (b != '\r') {
+        line.write(b);
+      }
+    }
+    return line.toString(StandardCharsets.ISO_8859_1);
+  }
+
   private static void searchFriends(Servers servers, String secret, List<String> hidden)
       throws IOException {
+    List<String> requests = new ArrayList<>();
     for (String with : new String[] {secret, null, "", "x".repeat(43), "short"}) {
       for (String path : List.of("/", "/ada.svg", "/ben.svg")) {
-        assertNothing(servers.friend(fget(path, with)), hidden, path);
+        requests.add(fget(path, with));
       }
       for (String query :
           List.of(
@@ -527,10 +633,10 @@ class FriendTest {
               "?as=Ada",
               "?as=Ben&id=live",
               "?feed=0&from=0")) {
-        assertNothing(servers.friend(fget("/game" + query, with)), hidden, "/game" + query);
+        requests.add(fget("/game" + query, with));
       }
       for (String path : List.of("/options", "/games", "/answer", "/coach", "/nothing")) {
-        assertNothing(servers.friend(fget(path, with)), hidden, path);
+        requests.add(fget(path, with));
       }
       // Nothing that would take an answer or end the game.
       for (String[] each :
@@ -543,10 +649,10 @@ class FriendTest {
             {"/start", "{}"},
             {"/game", "{}"}
           }) {
-        assertNothing(servers.friend(fpost(each[0], each[1], with)), hidden, each[0]);
+        requests.add(fpost(each[0], each[1], with));
       }
     }
-    for (String request :
+    requests.addAll(
         List.of(
             get("/game"),
             request("PUT /game"),
@@ -554,8 +660,10 @@ class FriendTest {
             request("OPTIONS *"),
             get("/game", "Host: " + HOST, "Expect: nothing"),
             get("/game|", "Host: " + HOST),
-            get("/game?x=" + "a".repeat(70_000), "Host: " + HOST))) {
-      assertNothing(servers.friend(request), hidden, request);
+            get("/game?x=" + "a".repeat(70_000), "Host: " + HOST)));
+    List<Answer> answers = onOneConnection(servers.friendPort(), requests);
+    for (int i = 0; i < answers.size(); i++) {
+      assertNothing(answers.get(i), hidden, requests.get(i).lines().findFirst().orElse(""));
     }
   }
 
@@ -586,7 +694,13 @@ class FriendTest {
                     "Ada 1, Ben 0"));
         hidden.addAll(keys(folder));
         ObjectNode theirs = json(servers.friend(fget("/game", secret)));
-        assertTrue(theirs.toString().contains(mark(friend) + " Card"), "their own hand");
+        String card = mark(friend) + " Card";
+        for (JsonNode frame : theirs.get("frames")) {
+          assertEquals(card, frame.at("/players/" + friend + "/hand/0/n").asString());
+          assertEquals("", frame.at("/players/" + owner + "/hand/0/n").asString());
+        }
+        assertEquals(
+            mark(friend) + " Text", theirs.get("cards").path(card).path("text").asString());
         assertTrue(theirs.toString().contains(mark(friend) + " Worked"), theirs.toString());
         searchFriends(servers, secret, hidden);
         // Some of the owner's questions are refused by the table, which the friend is not told.
@@ -616,13 +730,8 @@ class FriendTest {
           error(""), servers.ask(post("/answer", ownBody("Ada", id(servers), 1, "#0"))).text());
       until(
           "the refusal",
-          () -> {
-            try {
-              return servers.ask(get("/game?as=Ada")).text().contains("Qada Problem");
-            } catch (IOException e) {
-              return false;
-            }
-          });
+          () ->
+              servers.launcher().shown("live", 0, 0, "Ada", 0).toString().contains("Qada Problem"));
       searchFriends(servers, secret, List.of("Qada", "9101001", "zz"));
     }
   }
@@ -648,7 +757,11 @@ class FriendTest {
                       // Once more after the end, so that each reader has seen it.
                       for (boolean last = false; !last; read++) {
                         last = done.get();
-                        assertNothing(servers.friend(fget("/game", secret)), hidden, "/game");
+                        ObjectNode shown = servers.launcher().shownToFriend(secret, 0, 0);
+                        for (String each : hidden) {
+                          assertFalse(("" + shown).contains(each), each + " in " + shown);
+                        }
+                        LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(2));
                       }
                       return read;
                     }));
@@ -742,13 +855,7 @@ class FriendTest {
             assertEquals(error(""), servers.friend(fpost("/answer", body(1, "#0"), secret)).text());
             until(
                 "the refusal",
-                () -> {
-                  try {
-                    return servers.friend(fget("/game", secret)).text().contains(problem);
-                  } catch (IOException e) {
-                    return false;
-                  }
-                });
+                () -> servers.launcher().shownToFriend(secret, 0, 0).toString().contains(problem));
           }
         }
       }
@@ -861,6 +968,16 @@ class FriendTest {
       for (String request : badRequests(old)) {
         answers.put(request, sameButDate(servers.friend(request)));
       }
+      // The secret is read from its header only.
+      for (String name : List.of("X-Magic-Seat", "x-magic-seat", "seat", "secret", "link")) {
+        for (String request :
+            List.of(
+                fget("/game?" + name + "=" + secret, null),
+                post("/answer?" + name + "=" + secret, body(1, "#0"), friendsHeaders(null)),
+                post("/concede?" + name + "=" + secret, "{}", friendsHeaders(null)))) {
+          answers.put(request, sameButDate(servers.friend(request)));
+        }
+      }
       // Two headers, one of them right.
       for (List<String> two :
           List.of(
@@ -907,6 +1024,35 @@ class FriendTest {
       }
       assertTrue(servers.options().get("running").asBoolean());
     }
+  }
+
+  /** What went wrong inside is not the friend's to read. */
+  @Test
+  void aFaultTellsAFriendNothing() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      Object table = PersonTest.field(servers.launcher(), "playing");
+      Map<?, ?> sights = (Map<?, ?>) PersonTest.field(table, "sights");
+      Object sight = sights.remove("Ben");
+      Answer fault = servers.friend(fget("/game", secret));
+      put(sights, "Ben", sight);
+      assertEquals("500 Something went wrong.", fault.status() + " " + fault.text());
+      Object sitter = ((Map<?, ?>) PersonTest.field(table, "sitters")).get("Ben");
+      Object person = PersonTest.field(sitter, "person");
+      Field field = sitter.getClass().getDeclaredField("person");
+      field.setAccessible(true);
+      field.set(sitter, null);
+      Answer posted = servers.friend(fpost("/answer", body(1, "#0"), secret));
+      field.set(sitter, person);
+      assertEquals("500 Something went wrong.", posted.status() + " " + posted.text());
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <V> void put(Map<?, ?> map, String key, V value) {
+    ((Map<String, V>) map).put(key, value);
   }
 
   // AC-13
