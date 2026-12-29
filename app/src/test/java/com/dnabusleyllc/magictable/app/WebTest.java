@@ -15,12 +15,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -28,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.web.server.WebServer;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import tools.jackson.databind.JsonNode;
@@ -334,8 +339,189 @@ class WebTest {
     return new Running(app, ((WebServerApplicationContext) app).getWebServer().getPort());
   }
 
+  /** The app's routes with these pictures. ViewerApp's own start makes them from its options. */
+  record Served(WebServer server, int port) implements AutoCloseable {
+    Answer ask(String request) throws IOException {
+      return WebTest.ask(port, request);
+    }
+
+    @Override
+    public void close() {
+      server.stop();
+      server.destroy();
+    }
+  }
+
+  static synchronized Served serve(Path folder, Launcher launcher, Pictures pictures)
+      throws IOException {
+    int port = freePorts(1);
+    WebServer server = new Web(folder, null, launcher, pictures).server(port).getWebServer();
+    server.start();
+    return new Served(server, port);
+  }
+
+  private static ObjectNode game(Served server, String query) throws IOException {
+    return (ObjectNode) Games.JSON.readTree(server.ask(get("/game" + query)).text());
+  }
+
+  private static List<String> names(JsonNode object) {
+    return object.properties().stream().map(Map.Entry::getKey).sorted().toList();
+  }
+
+  private static Answer untilNot202(Served server, String key) throws Exception {
+    Answer[] answer = new Answer[1];
+    TableTest.until(
+        "a picture or none",
+        () -> {
+          try {
+            answer[0] = server.ask(get("/picture/" + key));
+          } catch (IOException e) {
+            return false;
+          }
+          return answer[0].status() != 202;
+        });
+    return answer[0];
+  }
+
   @Test
-  void headersOnEveryAnswer() throws IOException {
+  void picturesByKey() throws Exception {
+    Path folder = folder(temp);
+    replay(
+        folder,
+        "p1",
+        "{\"frames\": [], \"feed\": [], \"cards\": {\"Shock\": {}, \"Nothing\": {}}}");
+    PicturesTest.Scryfall net = new PicturesTest.Scryfall();
+    net.knows("Shock");
+    net.hold = new CountDownLatch(1);
+    try (Pictures pictures = new Pictures(folder, net, Clock.systemUTC(), 0);
+        Served server = serve(folder, null, pictures)) {
+      JsonNode keys = game(server, "?id=p1").get("pictures");
+      assertEquals(List.of("Nothing", "Shock"), names(keys));
+      assertEquals(keys, game(server, "?id=p1").get("pictures"));
+      assertEquals(0, game(server, "?id=none").get("pictures").size());
+      String key = keys.get("Shock").asString();
+      assertTrue(key.matches("[0-9a-f]{32}"), key);
+      Answer waiting = server.ask(get("/picture/" + key));
+      assertEquals(202, waiting.status());
+      assertEquals("0", waiting.header("Content-Length"));
+      assertEquals(0, waiting.body().length);
+      assertEquals("no-store", waiting.header("Cache-Control"));
+      net.hold.countDown();
+      Answer picture = untilNot202(server, key);
+      assertEquals(200, picture.status());
+      assertEquals("image/webp", picture.header("Content-Type"));
+      assertEquals("private, max-age=86400", picture.header("Cache-Control"));
+      for (String name : SIX) {
+        assertEquals(1, picture.headers().getOrDefault(name, List.of()).size(), name);
+      }
+      assertArrayEquals(
+          PicturesTest.webp("https://cards.scryfall.io/grid/Shock.webp"), picture.body());
+      Answer none = untilNot202(server, keys.get("Nothing").asString());
+      assertEquals(404, none.status());
+      assertEquals("no-store", none.header("Cache-Control"));
+      int asked = net.asked.size();
+      for (String other :
+          List.of(
+              "/picture/Shock",
+              "/picture/..",
+              "/picture/%2e%2e",
+              "/picture/../viewer.html",
+              "/picture/",
+              "/picture",
+              "/picture/" + "0".repeat(32),
+              "/picture/" + key + "0",
+              "/picture/" + key.toUpperCase())) {
+        Answer answer = server.ask(get(other));
+        assertEquals(404, answer.status(), other);
+        assertEquals("Not found.", answer.text(), other);
+        assertEquals("no-store", answer.header("Cache-Control"), other);
+      }
+      assertEquals(asked, net.asked.size());
+      // The checks of every other GET, also for a picture that is there.
+      String path = "/picture/" + key;
+      assertEquals(403, server.ask(get(path, "Host: evil.example")).status());
+      assertEquals(400, server.ask(get(path, "Host:none")).status());
+      assertEquals(403, server.ask(get(path, "Sec-Fetch-Site: cross-site")).status());
+      assertEquals(200, server.ask(get(path, "Sec-Fetch-Site: same-origin")).status());
+      assertEquals(200, server.ask(get(path, "Host: localhost")).status());
+      assertEquals(403, server.ask(request("POST " + path)).status());
+    }
+    try (Served server = serve(folder, null, null)) {
+      assertFalse(game(server, "?id=p1").has("pictures"));
+      assertEquals(404, server.ask(get("/picture/" + "0".repeat(32))).status());
+    }
+  }
+
+  /** The pictures that are saved, or nothing. */
+  private static List<String> saved(Path folder) throws IOException {
+    if (!Files.isDirectory(folder.resolve("pictures"))) {
+      return List.of();
+    }
+    try (var files = Files.list(folder.resolve("pictures"))) {
+      return files.map(f -> f.getFileName().toString()).toList();
+    }
+  }
+
+  @Test
+  void noPictureOfAHiddenCard() throws Exception {
+    Path folder = personFolder(temp.resolve("folder"), 1, PersonTest.KEEP, PersonTest.PRIORITY);
+    PicturesTest.Scryfall net = new PicturesTest.Scryfall();
+    // Ben's alone: two cards of the hand, a spell that went back, and a card that was drawn.
+    List<String> theirs =
+        List.of("Xyzzy One", "Xyzzy Two", "Xyzzy Spell", "Xyzzy Card", "Soulstone Sanctuary");
+    theirs.forEach(net::knows);
+    Launcher launcher = new Launcher(folder);
+    try (Pictures pictures = new Pictures(folder, net, Clock.systemUTC(), 0);
+        Served server = serve(folder, launcher, pictures)) {
+      assertEquals(error(""), server.ask(post("/start", set("me", "ai"))).text());
+      Set<String> shown = new TreeSet<>();
+      String id = null;
+      for (int decision = 1; decision <= 2; decision++) {
+        int wanted = decision;
+        TableTest.until(
+            "question " + wanted,
+            () -> {
+              try {
+                ObjectNode live = game(server, "?id=live&as=Ada");
+                return live.path("seat").path("decision").asInt() == wanted
+                    && live.get("frames").size() == 2;
+              } catch (IOException e) {
+                return false;
+              }
+            });
+        // Nothing was fetched for a card that the page has not asked for.
+        if (decision == 1) {
+          assertEquals(List.of(), net.asked);
+          assertEquals(List.of(), saved(folder));
+        }
+        // The page asks for all that it is given, in every way that it can ask for the game.
+        for (String as : List.of("Ada", "Ben", "", "Nobody")) {
+          ObjectNode live = game(server, "?id=live&as=" + as);
+          id = live.get("id").asString();
+          assertEquals(names(live.get("cards")), names(live.get("pictures")), as);
+          for (var each : live.get("pictures").properties()) {
+            assertFalse(theirs.contains(each.getKey()), each.getKey() + " for " + as);
+            untilNot202(server, each.getValue().asString());
+          }
+          shown.addAll(names(live.get("cards")));
+        }
+        if (decision == 1) {
+          assertEquals(error(""), answer(server.port(), "Ada", id, decision, "#0"));
+        }
+      }
+      assertTrue(shown.contains("Chandra, Torch of Defiance") || shown.contains("Mountain"));
+      Set<String> asked = new TreeSet<>();
+      net.api().forEach(a -> asked.addAll(a.names()));
+      assertEquals(shown, asked);
+      // Scryfall knows no card here but theirs, so nothing was saved.
+      assertEquals(List.of(), saved(folder));
+    } finally {
+      launcher.close();
+    }
+  }
+
+  @Test
+  void headersOnEveryAnswer() throws Exception {
     Path folder = folder(temp);
     Files.delete(folder.resolve("ben.svg"));
     try (Running server = start(folder)) {
@@ -348,6 +534,7 @@ class WebTest {
       requests.put(get("/", "Host: evil.example"), 403);
       requests.put(request("POST /games"), 403);
       requests.put(get("/nothing"), 404);
+      requests.put(get("/picture/" + "0".repeat(32)), 404);
       requests.put(get("/" + "a".repeat(70_000)), 414);
       requests.put(get("/ben.svg"), 500);
       requests.put(request("PUT /"), 501);
@@ -369,8 +556,8 @@ class WebTest {
         assertEquals("same-origin", answer.header("Cross-Origin-Resource-Policy"), about);
         assertEquals("no-referrer", answer.header("Referrer-Policy"), about);
         assertEquals("DENY", answer.header("X-Frame-Options"), about);
-        assertTrue(
-            answer.header("Content-Security-Policy").startsWith("default-src 'none'; "), about);
+        // Word for word the policy from before the pictures, but for the hash of the script.
+        assertEquals(script(folder), answer.header("Content-Security-Policy"), about);
         assertFalse(answer.headers().containsKey("Access-Control-Allow-Origin"), about);
       }
       // A browser that asks to keep the connection gets no header for it.
@@ -385,6 +572,11 @@ class WebTest {
           server.ask(request("POST /", "Content-Length: 2", "Expect: 100-continue") + "{}");
       assertEquals(403, body.status());
     }
+  }
+
+  private static String script(Path folder) throws Exception {
+    String page = Files.readString(folder.resolve("viewer.html"));
+    return policy(page.substring(page.indexOf("<script>") + 8, page.indexOf("</script>")));
   }
 
   private static String policy(String script) throws Exception {
@@ -605,10 +797,15 @@ class WebTest {
 
   private static String answer(Running server, String as, String game, int decision, String answer)
       throws IOException {
+    return answer(server.port(), as, game, decision, answer);
+  }
+
+  private static String answer(int port, String as, String game, int decision, String answer)
+      throws IOException {
     ObjectNode body =
         Games.JSON.createObjectNode().put("as", as).put("game", game).put("decision", decision);
     body.put("answer", answer);
-    return server.ask(post("/answer", body.toString())).text();
+    return ask(port, post("/answer", body.toString())).text();
   }
 
   private static String concede(Running server, String as, String game) throws IOException {

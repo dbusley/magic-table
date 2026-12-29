@@ -200,7 +200,7 @@ class ViewerAppTest {
         Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"));
     for (String of : List.of("table", "launcher")) {
       assertTrue(
-          main.contains("app = start(folder, " + of + ", 8777, 8796, args);"),
+          main.contains("app = start(folder, " + of + ", pictures, 8777, 8796, args);"),
           "main has to use 8777 to 8796");
     }
     // main: its range, no game after the address, two lines and nothing else. No setting moves the
@@ -381,6 +381,63 @@ class ViewerAppTest {
           2,
           new String(app.getInputStream().readAllBytes(), StandardCharsets.UTF_8).lines().count());
       assertEquals(1, app.exitValue());
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  /** The answer for the saved game p1 from a start of the app with these options. */
+  private static String asked(Path folder, String... options) throws Exception {
+    List<String> all = new ArrayList<>(List.of("--folder=" + folder));
+    all.addAll(List.of(options));
+    Process app = listening(folder, Map.of(), all.toArray(String[]::new));
+    try (BufferedReader out = lines(app)) {
+      int port = port(out, new StringBuilder());
+      String game = WebTest.ask(port, get("/game?id=p1")).text();
+      // Only a key that nobody was given: a real one would ask Scryfall.
+      assertEquals(404, WebTest.ask(port, get("/picture/" + "0".repeat(32))).status());
+      app.getOutputStream().close();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+      assertEquals("", new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+      return game;
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  @Test
+  void picturesOff() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("pictured"));
+    WebTest.replay(folder, "p1", "{\"frames\": [1], \"feed\": [], \"cards\": {\"Shock\": {}}}");
+    String before =
+        "{\"frames\":[1],\"feed\":[],\"cards\":{\"Shock\":{}},\"live\":false}";
+    Path off = folder.resolve("pictures/off");
+    // At first they are on, and nothing is written.
+    assertTrue(asked(folder).contains("\"pictures\":{\"Shock\":\""), "on at first");
+    assertTrue(Files.notExists(folder.resolve("pictures")));
+    assertEquals(before, asked(folder, "--pictures=no"));
+    assertEquals(0, Files.size(off));
+    assertEquals(before, asked(folder));
+    assertTrue(asked(folder, "--pictures=yes").contains("\"pictures\":{\"Shock\":\""));
+    assertTrue(Files.notExists(off));
+    assertTrue(asked(folder).contains("\"pictures\""));
+    for (String value : List.of("--pictures=off", "--pictures=", "--pictures=No")) {
+      assertStops(
+          child(folder, Map.of(), "--folder=" + folder, value), "--pictures must be yes or no.");
+    }
+    assertTrue(Files.notExists(off));
+    // A choice that cannot be saved still counts for this start.
+    Files.delete(folder.resolve("pictures"));
+    Files.writeString(folder.resolve("pictures"), "not a folder");
+    Process app = listening(folder, Map.of(), "--folder=" + folder, "--pictures=no");
+    try (BufferedReader out = lines(app)) {
+      int port = port(out, new StringBuilder());
+      assertEquals(before, WebTest.ask(port, get("/game?id=p1")).text());
+      app.getOutputStream().close();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+      assertEquals(
+          "The choice for pictures could not be saved in " + folder.resolve("pictures") + ".\n",
+          new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
     } finally {
       app.destroyForcibly();
     }

@@ -1,0 +1,514 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.dnabusleyllc.magictable.app;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse.BodySubscriber;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * The pictures of cards, from Scryfall (spec 056). One thread asks, one request at a time, and only
+ * for a card that the page has asked for by its key. It does not import Spring.
+ */
+final class Pictures implements AutoCloseable {
+  /** What one request brings. The tests have one of their own that needs no network. */
+  interface Net {
+    Answer send(URI to, String json) throws IOException, InterruptedException;
+  }
+
+  record Answer(int status, byte[] body) {}
+
+  private static final String API = "api.scryfall.com";
+  private static final int LARGEST = 5_000_000;
+  private static final long AFTER_A_FAILURE = 60_000;
+
+  /** A card that has a key. Its fields are read and written under the lock of the class. */
+  private static final class Card {
+    final String name;
+    // For a token, what it has to fit. Null for a card.
+    final Set<String> colors;
+    final Set<String> types;
+    final String text;
+    final String file;
+    URI address;
+    boolean none;
+    boolean waits;
+    // Only if the folder cannot be written.
+    byte[] picture;
+
+    Card(String name, Set<String> colors, Set<String> types, String text) {
+      this.name = name;
+      this.colors = colors;
+      this.types = types;
+      this.text = text;
+      String all = colors == null ? name : name + "\n" + colors + "\n" + types + "\n" + text;
+      file = sha256(all) + ".webp";
+    }
+  }
+
+  private final Path folder;
+  private final Net net;
+  private final Clock clock;
+  private final long pause;
+  private final SecureRandom random = new SecureRandom();
+  // One key for each file, so one for each card and each kind of token.
+  private final Map<String, String> keys = new HashMap<>();
+  private final Map<String, Card> cards = new HashMap<>();
+  private final LinkedHashSet<Card> queue = new LinkedHashSet<>();
+  private final Thread thread = new Thread(this::fetch, "pictures");
+  // Nothing is asked before the first, and the API not before the second.
+  private long notBefore;
+  private long apiNotBefore;
+  private boolean stopped;
+  private boolean closed;
+
+  Pictures(Path folder) {
+    this(folder, net(HttpClient.newBuilder(), Duration.ofSeconds(10)), Clock.systemUTC(), 1000);
+  }
+
+  Pictures(Path folder, Net net, Clock clock, long pauseMillis) {
+    this.folder = folder.resolve("pictures");
+    this.net = net;
+    this.clock = clock;
+    pause = pauseMillis;
+    thread.setDaemon(true);
+    thread.start();
+  }
+
+  /** Adds `pictures` to an answer of /game. */
+  synchronized void name(ObjectNode game) {
+    ObjectNode pictures = game.putObject("pictures");
+    for (var each : game.path("cards").properties()) {
+      Card card = card(each.getKey(), each.getValue());
+      String key = keys.computeIfAbsent(card.file, file -> key());
+      cards.putIfAbsent(key, card);
+      pictures.put(each.getKey(), key);
+    }
+  }
+
+  private static Card card(String name, JsonNode info) {
+    if (!name.endsWith(" Token")) {
+      return new Card(name, null, null, null);
+    }
+    Set<String> colors = new TreeSet<>();
+    for (char c : info.path("col").asString("").toCharArray()) {
+      if ("WUBRG".indexOf(c) >= 0) {
+        colors.add("" + c);
+      }
+    }
+    String base = name.substring(0, name.length() - " Token".length());
+    return new Card(
+        base,
+        colors,
+        types(info.path("type").asString("")),
+        text(info.path("text").asString(""), base));
+  }
+
+  private String key() {
+    byte[] bytes = new byte[16];
+    random.nextBytes(bytes);
+    return HexFormat.of().formatHex(bytes);
+  }
+
+  /** The picture, an empty array while it is on its way, or null if there is none. */
+  synchronized byte[] get(String key) {
+    Card card = cards.get(key);
+    if (card == null || closed || card.name.isEmpty()) {
+      return null;
+    }
+    if (card.picture != null) {
+      return card.picture;
+    }
+    try {
+      byte[] saved = Files.readAllBytes(folder.resolve(card.file));
+      if (webp(saved)) {
+        return saved;
+      }
+    } catch (IOException e) {
+      // Not fetched yet.
+    }
+    if (card.none || stopped) {
+      return null;
+    }
+    card.waits = true;
+    queue.add(card);
+    notifyAll();
+    return new byte[0];
+  }
+
+  @Override
+  public void close() {
+    synchronized (this) {
+      closed = true;
+      notifyAll();
+    }
+    thread.interrupt();
+    try {
+      thread.join(2000);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
+  private void fetch() {
+    try {
+      while (true) {
+        List<Card> next = next();
+        if (next.isEmpty()) {
+          return;
+        }
+        try {
+          Card first = next.get(0);
+          if (first.address != null) {
+            download(first);
+          } else if (first.colors == null) {
+            collection(next);
+          } else {
+            search(first);
+          }
+        } catch (IOException | RuntimeException e) {
+          later(next);
+        }
+      }
+    } catch (InterruptedException e) {
+      // close()
+    }
+  }
+
+  /**
+   * Waits until something may be asked, and returns what the next request is for. The first in line
+   * decides: its picture, or a lookup of up to 75 cards, or of one token. Empty when closed.
+   */
+  private synchronized List<Card> next() throws InterruptedException {
+    while (!closed && !stopped) {
+      if (queue.isEmpty()) {
+        wait();
+        continue;
+      }
+      Card first = queue.getFirst();
+      List<Card> next =
+          first.address == null && first.colors == null
+              ? queue.stream().filter(c -> c.address == null && c.colors == null).limit(75).toList()
+              : List.of(first);
+      URI to = first.address;
+      boolean api = to == null || API.equalsIgnoreCase(to.getHost());
+      long left = Math.max(notBefore, api ? apiNotBefore : 0) - clock.millis();
+      if (left <= 0) {
+        return next;
+      }
+      wait(Math.min(left, 50)); // The clock of a test moves by itself.
+    }
+    return List.of();
+  }
+
+  /** After a failure nothing is asked for a while, and these go to the end of the line. */
+  private synchronized void later(List<Card> failed) {
+    notBefore = clock.millis() + AFTER_A_FAILURE;
+    failed.forEach(queue::remove);
+    queue.addAll(failed);
+  }
+
+  /**
+   * One request. A refusal ends all asking, and anything but 200 is a failure. Null for the status
+   * `nothing`, which means that there is nothing to find.
+   */
+  private byte[] ask(URI to, String json, int nothing) throws IOException, InterruptedException {
+    Answer answer;
+    try {
+      answer = net.send(to, json);
+    } finally {
+      if (API.equalsIgnoreCase(to.getHost())) {
+        synchronized (this) {
+          apiNotBefore = clock.millis() + pause;
+        }
+      }
+    }
+    if (answer.status() == 401 || answer.status() == 403) {
+      synchronized (this) {
+        stopped = true;
+        queue.clear();
+      }
+      System.err.println(
+          "Scryfall refused (" + answer.status() + "). No more card pictures until the next start.");
+    }
+    if (answer.status() == nothing) {
+      return null;
+    }
+    if (answer.status() != 200 || answer.body().length > LARGEST) {
+      throw new IOException("status " + answer.status());
+    }
+    return answer.body();
+  }
+
+  private void collection(List<Card> wanted) throws IOException, InterruptedException {
+    ObjectNode question = Games.JSON.createObjectNode();
+    var identifiers = question.putArray("identifiers");
+    wanted.forEach(c -> identifiers.addObject().put("name", c.name));
+    URI to = URI.create("https://" + API + "/cards/collection");
+    JsonNode found = list(ask(to, Games.JSON.writeValueAsString(question), 0));
+    synchronized (this) {
+      for (Card card : wanted) {
+        JsonNode match = null;
+        JsonNode face = null;
+        // The card of this name, else one with a face of this name. The order says nothing.
+        for (JsonNode each : found.path("data")) {
+          JsonNode side = face(each, card.name);
+          boolean whole = each.path("name").asString("").equalsIgnoreCase(card.name);
+          if (whole || match == null && side != null) {
+            match = each;
+            face = side;
+          }
+        }
+        found(card, match, face);
+      }
+    }
+  }
+
+  private void search(Card token) throws IOException, InterruptedException {
+    String query = "!\"" + token.name.replace("\"", "") + "\" is:token";
+    URI to =
+        URI.create(
+            "https://"
+                + API
+                + "/cards/search?include_extras=true&q="
+                + URLEncoder.encode(query, StandardCharsets.UTF_8));
+    // 404 is Scryfall's answer when no card matches.
+    byte[] body = ask(to, null, 404);
+    JsonNode found = body == null ? Games.JSON.createObjectNode() : list(body);
+    JsonNode match = null;
+    JsonNode face = null;
+    Set<String> sizes = new TreeSet<>();
+    for (JsonNode each : found.path("data")) {
+      JsonNode side = face(each, token.name);
+      JsonNode one = side != null ? side : each;
+      if (one.path("name").asString("").equalsIgnoreCase(token.name) && fits(token, each, one)) {
+        sizes.add(one.path("power").asString("") + "/" + one.path("toughness").asString(""));
+        if (match == null || address(match, face) == null) {
+          match = each;
+          face = side;
+        }
+      }
+    }
+    // Where they differ in size, or there are more pages, it is not known which this one is.
+    boolean sure = sizes.size() == 1 && !found.path("has_more").asBoolean(false);
+    synchronized (this) {
+      found(token, sure ? match : null, face);
+    }
+  }
+
+  private static boolean fits(Card token, JsonNode card, JsonNode face) {
+    Set<String> colors = new TreeSet<>();
+    (face.has("colors") ? face : card).path("colors").forEach(c -> colors.add(c.asString("")));
+    return colors.equals(token.colors)
+        && types(face.path("type_line").asString("")).equals(token.types)
+        && text(face.path("oracle_text").asString(""), token.name).equals(token.text);
+  }
+
+  private static JsonNode list(byte[] body) throws IOException {
+    JsonNode list = Games.JSON.readTree(body);
+    if (!list.path("data").isArray()) {
+      throw new IOException("not a list");
+    }
+    return list;
+  }
+
+  private static JsonNode face(JsonNode card, String name) {
+    for (JsonNode face : card.path("card_faces")) {
+      if (face.path("name").asString("").equalsIgnoreCase(name)) {
+        return face;
+      }
+    }
+    return null;
+  }
+
+  /** The address of the picture that may be asked, or null. */
+  private static URI address(JsonNode card, JsonNode face) {
+    String status = card.path("image_status").asString("");
+    JsonNode uris = face != null && face.has("image_uris") ? face : card;
+    try {
+      URI to = URI.create(uris.path("image_uris").path("grid").asString(""));
+      String host = to.getHost() == null ? "" : to.getHost().toLowerCase(Locale.ROOT);
+      return "https".equals(to.getScheme())
+              && (host.equals(API) || host.endsWith(".scryfall.io"))
+              && !status.equals("missing")
+              && !status.equals("placeholder")
+          ? to
+          : null;
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
+  }
+
+  private void found(Card card, JsonNode match, JsonNode face) {
+    card.address = match == null ? null : address(match, face);
+    if (card.address == null) {
+      card.none = true;
+      card.waits = false;
+      queue.remove(card);
+    }
+  }
+
+  private void download(Card card) throws IOException, InterruptedException {
+    byte[] picture = ask(card.address, null, 0);
+    if (!webp(picture)) {
+      throw new IOException("not WebP");
+    }
+    synchronized (this) {
+      try {
+        save(card.file, picture);
+      } catch (IOException e) {
+        card.picture = picture;
+      }
+      card.address = null;
+      card.waits = false;
+      queue.remove(card);
+    }
+  }
+
+  private void save(String name, byte[] picture) throws IOException {
+    Files.createDirectories(folder);
+    Path part = Files.createTempFile(folder, name, ".part");
+    try {
+      Files.write(part, picture);
+      Files.move(part, folder.resolve(name), StandardCopyOption.ATOMIC_MOVE);
+    } finally {
+      Files.deleteIfExists(part);
+    }
+  }
+
+  private static boolean webp(byte[] bytes) {
+    return bytes.length > 12
+        && new String(bytes, 0, 4, StandardCharsets.ISO_8859_1).equals("RIFF")
+        && new String(bytes, 8, 4, StandardCharsets.ISO_8859_1).equals("WEBP");
+  }
+
+  private static Set<String> types(String line) {
+    Set<String> types = new TreeSet<>();
+    for (String word : line.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}']+")) {
+      if (!word.isEmpty() && !word.equals("token")) {
+        types.add(word);
+      }
+    }
+    return types;
+  }
+
+  /** Rules text without reminder text. Forge writes a new line as a backslash and an n. */
+  private static String text(String text, String name) {
+    return text.replace("\\n", " ")
+        .replace("CARDNAME", name)
+        .replaceAll("\\([^)]*\\)", " ")
+        .replaceAll("\\s+", " ")
+        .strip()
+        .toLowerCase(Locale.ROOT);
+  }
+
+  private static String sha256(String text) {
+    try {
+      return HexFormat.of()
+          .formatHex(
+              MessageDigest.getInstance("SHA-256")
+                  .digest(text.getBytes(StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException e) {
+      throw new AssertionError(e); // Every Java has it.
+    }
+  }
+
+  /** The real network: no redirects, and an end after `limit` and 5 MB. */
+  static Net net(HttpClient.Builder builder, Duration limit) {
+    HttpClient client =
+        builder.followRedirects(HttpClient.Redirect.NEVER).connectTimeout(limit).build();
+    return (to, json) -> {
+      boolean image = to.getHost().endsWith(".scryfall.io");
+      HttpRequest.Builder request =
+          HttpRequest.newBuilder(to)
+              .header("User-Agent", "MagicTable/1.0")
+              .header("Accept", image ? "image/webp" : "application/json");
+      if (json != null) {
+        request
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(json));
+      }
+      var answer = client.sendAsync(request.build(), info -> new Limited());
+      try {
+        var got = answer.get(limit.toMillis(), TimeUnit.MILLISECONDS);
+        return new Answer(got.statusCode(), got.body());
+      } catch (ExecutionException | TimeoutException e) {
+        throw new IOException(e);
+      } finally {
+        answer.cancel(true); // Ends the request if it is still on.
+      }
+    };
+  }
+
+  /** A body that is given up when it grows past the limit. */
+  private static final class Limited implements BodySubscriber<byte[]> {
+    private final CompletableFuture<byte[]> body = new CompletableFuture<>();
+    private final ByteArrayOutputStream read = new ByteArrayOutputStream();
+    private Flow.Subscription subscription;
+
+    @Override
+    public CompletionStage<byte[]> getBody() {
+      return body;
+    }
+
+    @Override
+    public void onSubscribe(Flow.Subscription subscription) {
+      this.subscription = subscription;
+      subscription.request(Long.MAX_VALUE);
+    }
+
+    @Override
+    public void onNext(List<ByteBuffer> buffers) {
+      for (ByteBuffer buffer : buffers) {
+        byte[] bytes = new byte[buffer.remaining()];
+        buffer.get(bytes);
+        read.writeBytes(bytes);
+        if (read.size() > LARGEST) {
+          subscription.cancel();
+          body.completeExceptionally(new IOException("too large"));
+          return;
+        }
+      }
+    }
+
+    @Override
+    public void onError(Throwable problem) {
+      body.completeExceptionally(problem);
+    }
+
+    @Override
+    public void onComplete() {
+      body.complete(read.toByteArray());
+    }
+  }
+}
