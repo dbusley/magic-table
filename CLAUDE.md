@@ -26,6 +26,7 @@ Two pilots play Magic in the Forge rules engine on this computer. A pilot is a l
     python3 app.py   # the browser menu
     ./gradlew -q :app:run    # the Java app: the menu, where a person plays Forge's AI in the browser, finished games and sets of games. Needs JAVA_HOME at a JDK 21.
     ./gradlew -q :app:run --args="--deck-a=red --deck-b=auras"    # one game between two of Forge's AIs, shown live. Needs runtime/ unpacked.
+    ./gradlew -q :app:run --args="--friends=https://my-computer.tail1234.ts.net"    # the menu, where a seat can be a friend's, through Tailscale Serve. README, "Play with a friend".
     ./gradlew -q :app:run --args="--format=brawl --deck-a=torbran --deck-b=torbran"    # the same in Brawl or commander, with decks from decks/brawl/ or decks/commander/.
 
 ## Rules that are easy to break
