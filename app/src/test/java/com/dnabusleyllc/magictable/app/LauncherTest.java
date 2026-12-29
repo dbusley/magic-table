@@ -1546,7 +1546,7 @@ class LauncherTest {
         assertTrue(link.matches(FriendTest.ADDRESS + "/#seat=[A-Za-z0-9_-]{43}"), link);
         assertEquals(
             List.of("link", "friends", "builder", "formats"),
-            List.copyOf(options.propertyNames()).subList(options.size() - 3, options.size()));
+            List.copyOf(options.propertyNames()).subList(options.size() - 4, options.size()));
         links.add(link);
         launcher.stop();
         untilOver(launcher);
