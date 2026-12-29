@@ -27,6 +27,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
       - run: node --version
       - run: ./gradlew testClasses
       - run: make verify
