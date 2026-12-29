@@ -27,6 +27,7 @@ import org.apache.catalina.valves.ErrorReportValve;
 import org.apache.catalina.valves.ValveBase;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** The routes, the checks and the headers. */
 final class Web implements Filter {
@@ -36,11 +37,19 @@ final class Web implements Filter {
   private final Games games;
   private final Table table;
   private final Launcher launcher;
+  // Null when pictures are off.
+  private final Pictures pictures;
   private final byte[] page;
   private final Map<String, String> headers;
 
   /** `table` is the game of the command line, `launcher` the menu. At most one of them is there. */
   Web(Path folder, Table table, Launcher launcher) {
+    this(folder, table, launcher, null);
+  }
+
+  /** The same, with the pictures of cards. */
+  Web(Path folder, Table table, Launcher launcher, Pictures pictures) {
+    this.pictures = pictures;
     this.folder = folder;
     this.table = table;
     this.launcher = launcher;
@@ -151,17 +160,41 @@ final class Web implements Filter {
             int feed = number(value(query, "feed", "0"));
             String as = value(query, "as", "");
             int decision = number(value(query, "decision", "0"));
-            Object live =
+            ObjectNode live =
                 launcher != null
                     ? launcher.shown(id, from, feed, as, decision)
                     : table != null ? table.shown(id, from, feed) : null;
-            json(answer, live != null ? live : games.game(id, from, feed));
+            ObjectNode game = live != null ? live : games.game(id, from, feed);
+            if (pictures != null) {
+              pictures.name(game);
+            }
+            json(answer, game);
           }
-          default -> refuse(answer, 404, "Not found.");
+          default -> {
+            if (path.startsWith("/picture/")) {
+              picture(answer, path.substring("/picture/".length()));
+            } else {
+              refuse(answer, 404, "Not found.");
+            }
+          }
         }
       } catch (IOException | RuntimeException e) {
         refuse(answer, 500, "Something went wrong.");
       }
+    }
+  }
+
+  /** 200 with the picture, 202 while it is on its way, else 404. Only a picture may be kept. */
+  private void picture(HttpServletResponse answer, String key) throws IOException {
+    byte[] picture = pictures == null ? null : pictures.get(key);
+    if (picture == null) {
+      refuse(answer, 404, "Not found.");
+    } else if (picture.length == 0) {
+      answer.setStatus(202);
+      answer.setContentLength(0);
+    } else {
+      answer.setHeader("Cache-Control", "private, max-age=86400");
+      send(answer, "image/webp", picture);
     }
   }
 

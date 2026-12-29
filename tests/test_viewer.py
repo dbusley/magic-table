@@ -301,6 +301,23 @@ class Page(unittest.TestCase):
             raise AssertionError(r.stderr)
         return json.loads(r.stdout)
 
+    def test_fan_content_note(self):
+        note = (
+            'Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not'
+            ' approved/endorsed by Wizards. Portions of the materials used are property of Wizards'
+            ' of the Coast. ©Wizards of the Coast LLC.'
+        )
+        with open(os.path.join(ROOT, 'README.md'), encoding='utf-8') as f:
+            readme = ' '.join(line.lstrip('> ') for line in f.read().split('\n'))
+        self.assertIn(note, readme)
+        # below "What happened", and hidden until an answer has pictures
+        self.assertRegex(
+            HTML,
+            r'<h2>What happened</h2><div class="sc" id="acts" tabindex="0"></div></section>'
+            r'<p id="note" hidden><span>%s</span><span>Card pictures from Scryfall</span></p>'
+            % re.escape(note),
+        )
+
     def test_thought_clears_with_the_turn(self):
         frames = [frame(i) for i in range(4)] + [frame(4, turn=2, active='Ben')]
         feed = [said('Ada', 'end the turn', 'nothing left', 3.5)]
@@ -1076,6 +1093,10 @@ async function serve(S,url,o){
         const error=S.refuse;if(!error&&url=='/answer')S.decision=0;return json({error})}
     const[path,query]=url.split('?');
     if(path=='/games')return json([]);
+    if(url.startsWith('/picture/')){const key=url.slice(9);(S.got=S.got||[]).push(key);
+        if(S.wait)await S.wait;
+        const status=(S.status||{})[key]||200;if(status=='down')throw Error('down');
+        return{status,blob:async()=>{(S.read=S.read||[]).push(key)}}}
     if(path=='/options'){const a=json(Object.assign({launch:true,running:S.running,note:'',error:S.error||'',
             decks:[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{},
             S.nomodel?{nomodel:S.nomodel}:{}));
@@ -1085,7 +1106,8 @@ async function serve(S,url,o){
     const hide=S.people&&S.live;
     const frames=S.frames.slice(from).map(f=>!hide?f:Object.assign({},f,{players:f.players.map(p=>
         p.name==as?p:Object.assign({},p,{hand:p.hand.map(()=>({i:0,n:''}))}))}));
-    const a={id:S.id,live:S.live,frames,feed:[],cards:{},result:S.result,record:S.record,over:S.over};
+    const a={id:S.id,live:S.live,frames,feed:[],cards:S.cards||{},result:S.result,record:S.record,over:S.over};
+    if(S.keys)a.pictures=S.keys;
     if(!S.id)a.live=false;
     if(S.people)a.people=S.people;
     if(S.pilots)a.pilots=S.pilots;
@@ -2127,7 +2149,85 @@ async noModel(){
     delete S.nomodel;await P.press(P.$('#again'));await settle();eq(said(P),[false,own]);
     S.nomodel='Again.';await P.press(P.$('#again'));await settle();eq(said(P),[false,'Again.']);
     S.models=['a/model'];await P.press(P.$('#again'));await settle();eq(P.$('#nomodel').hidden,true)},
+async picturesBesideText(){
+    const S=boardWithPictures();const P=await page(S);
+    const bear=P.card('Bear'),shock=P.card('Shock'),mountain=P.card('Mountain'),words=bear.textContent;
+    eq([bear.classList.contains('p'),bear.children[0].tagName,bear.children[0].src,bear.children[0].alt],[true,'IMG','/picture/'+S.keys.Bear,'']);
+    eq(bear.children.slice(1).map(e=>e.className),['n','f']);
+    // only what is on the battlefield is fetched without being pointed at
+    eq(S.got,[S.keys.Bear,S.keys.Wall]);
+    // each is read to its end, so that the img element finds it in the browser's cache
+    eq(S.read,S.got);
+    for(const e of [shock,mountain])eq(e.querySelectorAll('img'),[]);
+    eq(P.$('#note').hidden,false);
+    // the text is that of a page without pictures, and complete
+    const without=await page(Object.assign(boardWithPictures(),{keys:undefined}));eq(without.card('Bear').textContent,words);
+    assert(words.includes('Bear')&&words.includes('+1/\u2060+1')&&words.includes('1 damage')&&words.includes('2/2'),words);
+    // pointed at: the picture beside the text, for a land and a card in a hand too
+    const tip=P.$('#tip'),over=async e=>{for(const f of P.moves)f({target:e,clientX:5,clientY:5});await P.pass(500)};
+    for(const name of ['Bear','Mountain','Shock']){
+        await over(P.card(name));
+        eq([tip.className,tip.style.display,tip.children.map(c=>c.tagName)],['p','grid',['IMG','DIV']],name);
+        eq([tip.children[0].src,tip.children[0].alt],['/picture/'+S.keys[name],'']);
+        eq(tip.children[1].children.map(c=>c.tagName).slice(0,3),['B','I','SPAN']);
+        assert(tip.children[1].textContent.includes('Text of '+name),tip.textContent)}
+    eq(S.got.length,4);
+    for(const name of ['Shock','Mountain'])eq(P.card(name).querySelectorAll('img'),[],name+' only on hover');
+    // no key, no picture: the box is as it was
+    await over(P.card('Unkeyed'));eq([tip.className,tip.style.display,tip.children.map(c=>c.tagName)],['','block',['B','I','SPAN']]);
+    await over(P.card('Bear'));await over(P.root);eq([tip.className,tip.style.display],['','none']);
+    // a reason has no picture, also after a card had one
+    await over(P.card('Bear'));const why=P.$('#table').all().find(e=>e.className=='say');why.dataset.why='Because.';await over(why);
+    eq([tip.className,tip.style.display,tip.textContent],['','block','Because.']);
+    // a card that is drawn again has its picture at once
+    S.frames.push(S.frames[0]);S.got=[];await P.pass(1000);
+    eq([P.card('Bear')!==bear,P.card('Bear').children[0].tagName,S.got],[true,'IMG',[]])},
+async picturesInTurn(){
+    const S=boardWithPictures();S.frames[0].players[0].bf=['Bear','Wall','Ox'].map((n,i)=>({i:20+i,n,pt:'1/1'}));
+    let free;S.wait=new Promise(r=>free=r);const P=await page(S);await P.pass(1000);
+    eq(S.got,[S.keys.Bear],'one at a time');
+    S.status={[S.keys.Bear]:202,[S.keys.Wall]:404};S.wait=null;S.got=[];free();
+    await P.pass(500);eq(S.got,[S.keys.Wall,S.keys.Ox],'the others meanwhile');
+    eq([P.card('Ox').children[0].tagName,P.card('Bear').children[0].tagName],['IMG','SPAN']);
+    S.got=[];await P.pass(400);eq(S.got,[],'not within the second');
+    await P.pass(700);eq(S.got,[S.keys.Bear]);
+    S.got=[];await P.pass(10000);assert(S.got.length>=8&&S.got.length<=10,'once a second: '+S.got.length);
+    eq([...new Set(S.got)],[S.keys.Bear],'not again after 404 or 200');
+    // a request that gets no answer is tried again, and then the picture is there
+    S.status={[S.keys.Bear]:'down'};S.got=[];await P.pass(2500);assert(S.got.length>=2&&S.got.length<=3,''+S.got.length);
+    S.status={};S.got=[];await P.pass(2000);eq([S.got,P.card('Bear').children[0].tagName],[[S.keys.Bear],'IMG']);
+    // many that wait are all asked, not only the first ones
+    const many=boardWithPictures(),names=[...Array(25).keys()].map(i=>'Card '+i);
+    many.frames[0].players[0].bf=names.map((n,i)=>({i:100+i,n,pt:'1/1'}));
+    many.keys=Object.fromEntries(names.map((n,i)=>[n,String(i).padStart(32,'0')]));
+    many.status=Object.fromEntries(Object.values(many.keys).map(k=>[k,202]));
+    const Q=await page(many);await Q.pass(3000);eq(new Set(many.got).size,25);
+    // what is pointed at goes first
+    many.got=[];const hand=Q.card('Shock');many.keys.Shock='f'.repeat(32);await Q.pass(1000);many.got=[];
+    for(const f of Q.moves)f({target:hand,clientX:5,clientY:5});await Q.pass(100);eq(many.got[0],'f'.repeat(32));
+    // before those that were never asked for either, and a box that was left does not come back with its picture
+    let go;const late=boardWithPictures();late.wait=new Promise(r=>go=r);const R=await page(late);
+    const tip=R.$('#tip'),at=e=>{for(const f of R.moves)f({target:e,clientX:5,clientY:5})};
+    at(R.card('Shock'));await R.pass(100);late.wait=new Promise(r=>late.free=r);late.got=[];go();await R.pass(100);eq(late.got,[late.keys.Shock]);
+    at(R.root);late.wait=null;late.free();await R.pass(1000);eq([tip.style.display,tip.className],['none','']);
+    assert(late.got.length>1)},
+async noPictures(){
+    const S=Object.assign(boardWithPictures(),{keys:undefined});const P=await page(S);await P.pass(2000);
+    eq(S.got,undefined);eq(P.$('#note').hidden,true);
+    eq(P.$('#table').all().filter(e=>e.tagName=='IMG'&&e.className!='av'),[]);
+    const bear=P.card('Bear');eq([bear.className,bear.children.map(e=>e.className)],['c',['n','f']]);
+    for(const f of P.moves)f({target:bear,clientX:5,clientY:5});await P.pass(500);
+    const tip=P.$('#tip');eq([S.got,tip.className,tip.style.display,tip.children.map(c=>c.tagName)],[undefined,'','block',['B','I','SPAN']]);
+    // a server that has pictures shows the note, and one without them takes it away
+    S.keys={};S.frames.push(S.frames[0]);await P.pass(1000);eq(P.$('#note').hidden,false);
+    S.keys=undefined;await P.pass(1000);eq(P.$('#note').hidden,true)},
 });
+// a finished board with a creature that is damaged and countered, a tapped one, a land and a hand
+function boardWithPictures(){const names=['Bear','Wall','Ox','Mountain','Shock','Unkeyed'];
+    const cards=Object.fromEntries(names.map(n=>[n,{cost:'{R}',type:'Type of '+n,text:'Text of '+n,col:'R'}]));
+    const f=picture();f.players[0].hand=[{i:1,n:'Shock'},{i:2,n:'Unkeyed'}];
+    f.players[0].bf=[{i:10,n:'Bear',pt:'2/2',d:1,c:'P1P1'},{i:11,n:'Wall',pt:'0/4',t:1},{i:12,n:'Mountain',l:1}];
+    return server({people:undefined,frames:[f],cards,keys:Object.fromEntries(names.filter(n=>n!='Unkeyed').map((n,i)=>[n,String(i).repeat(32)]))})}
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
     try{await f();out[name]='ok'}catch(e){out[name]=String(e&&e.stack||e).split('\n').slice(0,30).join('\n')}}
     process.stdout.write(JSON.stringify(out))})();
@@ -2877,6 +2977,32 @@ class Seat(unittest.TestCase):
         # at every width, so in its first rule
         self.assertIn('max-height', next(body for head, body in rules if head.strip() == '#ch'))
         self.assertIn('<div id="moves"><div id="ch"></div><div id="pass"></div></div>', HTML)
+
+    def test_pictures_beside_the_text(self):
+        self.played('picturesBesideText')
+        # What a page without a browser can hold of the layout.
+        css = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
+        for rule in (
+            '.c.p>img{grid-area:1/1/3/2;width:50px;height:70px;object-fit:contain}',
+            '#tip img{width:244px;height:340px}',
+            '.small .c.p>img{display:none}',
+            # A tapped card is turned, and only the text is faded.
+            '.c.p.t{opacity:1}.c.p.t:not(.a)>span{opacity:.62}',
+            '.c.p.new{animation-name:slide}@keyframes slide{from{transform:translateY(-12px)}}',
+            # A lost server dims the text of a board with pictures, not the pictures.
+            '#table.lost:has(.c>img){opacity:1}#table.lost:has(.c>img) :is(.bar,.h,.ld,.c>span,#mid,#phases){opacity:.5}',
+        ):
+            self.assertIn(rule, css)
+        for head, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
+            # rules for a picture itself, the avatars and the menu's apart
+            if re.search(r'img(?![\w)])', head) and '.av' not in head and 'legend' not in head:
+                self.assertNotRegex(body, 'radius|filter|opacity|transform|cover|clip', head)
+
+    def test_asks_for_pictures_in_turn(self):
+        self.played('picturesInTurn')
+
+    def test_no_pictures(self):
+        self.played('noPictures')
 
     def test_builds_no_html_from_text(self):
         self.assertEqual(len(re.findall(r'<script\b', HTML)), 1)

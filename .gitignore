@@ -4,6 +4,8 @@
 /runtime.zip.part
 # game records
 /games/
+# card pictures from Scryfall, and the choice to have none
+/pictures/
 last-*.txt
 # Python, macOS, builds
 __pycache__/

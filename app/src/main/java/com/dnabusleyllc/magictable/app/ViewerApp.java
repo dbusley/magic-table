@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.UnknownHostException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Objects;
@@ -30,6 +31,7 @@ public final class ViewerApp {
     String deckA = null;
     String deckB = null;
     String format = null;
+    String choice = null;
     for (String arg : args) {
       if (arg.startsWith("--folder=")) {
         folder = Path.of(arg.substring("--folder=".length()));
@@ -41,6 +43,9 @@ public final class ViewerApp {
         deckB = arg.substring("--deck-b=".length());
       } else if (arg.startsWith("--format=")) {
         format = arg.substring("--format=".length());
+      } else if (arg.equals("--pictures") || arg.startsWith("--pictures=")) {
+        // Without a value this is the word itself, which is refused like any other value.
+        choice = arg.substring(arg.indexOf('=') + 1);
       }
     }
     folder = folder.toAbsolutePath().normalize();
@@ -48,6 +53,7 @@ public final class ViewerApp {
     Launcher launcher = null;
     ConfigurableApplicationContext app = null;
     try {
+      Pictures pictures = pictures(folder, choice);
       // The menu plays Constructed only, so a format asks for decks too.
       if (deckA != null || deckB != null || format != null) {
         table =
@@ -58,10 +64,10 @@ public final class ViewerApp {
                 new Table.Player("Ada", "ai", Objects.toString(deckA, "")),
                 new Table.Player("Ben", "ai", Objects.toString(deckB, "")),
                 Duration.ofMinutes(30));
-        app = start(folder, table, 8777, 8796, args);
+        app = start(folder, table, pictures, 8777, 8796, args);
       } else {
         launcher = new Launcher(folder);
-        app = start(folder, launcher, 8777, 8796, args);
+        app = start(folder, launcher, pictures, 8777, 8796, args);
       }
     } catch (IllegalStateException e) {
       System.err.println(e.getMessage());
@@ -83,6 +89,29 @@ public final class ViewerApp {
     if (table != null) {
       play(folder, table, over);
     }
+  }
+
+  /**
+   * The pictures of cards, or null if they are off. `choice` is what --pictures says, or null. The
+   * last choice is kept as the file pictures/off.
+   */
+  private static Pictures pictures(Path folder, String choice) {
+    Path off = folder.resolve("pictures").resolve("off");
+    if (choice != null && !choice.equals("yes") && !choice.equals("no")) {
+      throw new IllegalStateException("--pictures must be yes or no.");
+    }
+    try {
+      if ("no".equals(choice)) {
+        Files.createDirectories(off.getParent());
+        Files.write(off, new byte[0]);
+      } else if ("yes".equals(choice)) {
+        Files.deleteIfExists(off);
+      }
+    } catch (IOException e) {
+      System.err.println("The choice for pictures could not be saved in " + off.getParent() + ".");
+    }
+    boolean on = choice != null ? choice.equals("yes") : !Files.exists(off);
+    return on ? new Pictures(folder) : null;
   }
 
   /** On Ctrl+C, a closed window or SIGTERM: stop the set and wait for its files. */
@@ -172,22 +201,40 @@ public final class ViewerApp {
     return start(folder, new Launcher(folder), first, last, args);
   }
 
+  /** The game of the command line, with the pictures of its cards. */
+  private static ConfigurableApplicationContext start(
+      Path folder, Table table, Pictures pictures, int first, int last, String[] args) {
+    return start(folder, table, null, pictures, first, last, args);
+  }
+
+  /** The menu, with the pictures of cards. */
+  private static ConfigurableApplicationContext start(
+      Path folder, Launcher launcher, Pictures pictures, int first, int last, String[] args) {
+    return start(folder, null, launcher, pictures, first, last, args);
+  }
+
   /** Starts the server with the menu of `launcher`. */
   static ConfigurableApplicationContext start(
       Path folder, Launcher launcher, int first, int last, String... args) {
-    return start(folder, null, launcher, first, last, args);
+    return start(folder, null, launcher, null, first, last, args);
   }
 
   /** The same, showing the game of `table` live. It does not play it. */
   static ConfigurableApplicationContext start(
       Path folder, Table table, int first, int last, String... args) {
-    return start(folder, table, null, first, last, args);
+    return start(folder, table, null, null, first, last, args);
   }
 
   private static ConfigurableApplicationContext start(
-      Path folder, Table table, Launcher launcher, int first, int last, String[] args) {
+      Path folder,
+      Table table,
+      Launcher launcher,
+      Pictures pictures,
+      int first,
+      int last,
+      String[] args) {
     for (int port = first; port <= last; port++) {
-      ConfigurableApplicationContext app = tryPort(folder, table, launcher, port, args);
+      ConfigurableApplicationContext app = tryPort(folder, table, launcher, pictures, port, args);
       if (app != null) {
         return app;
       }
@@ -197,14 +244,19 @@ public final class ViewerApp {
 
   /** null if the port is taken. */
   private static ConfigurableApplicationContext tryPort(
-      Path folder, Table table, Launcher launcher, int port, String[] args) {
+      Path folder,
+      Table table,
+      Launcher launcher,
+      Pictures pictures,
+      int port,
+      String[] args) {
     AtomicReference<String> problem = new AtomicReference<>();
     SpringApplication spring = new SpringApplication(ViewerApp.class);
     // Runs when Spring has read every setting, and before anything listens.
     spring.addInitializers(
         context -> {
           try {
-            Web web = check(context.getEnvironment(), folder, table, launcher);
+            Web web = check(context.getEnvironment(), folder, table, launcher, pictures);
             // Asked first, because Spring logs an error for a port it finds taken.
             new ServerSocket(port, 1, here()).close();
             ((GenericApplicationContext) context)
@@ -246,7 +298,8 @@ public final class ViewerApp {
     }
   }
 
-  private static Web check(Environment settings, Path folder, Table table, Launcher launcher) {
+  private static Web check(
+      Environment settings, Path folder, Table table, Launcher launcher, Pictures pictures) {
     String address = settings.getProperty("server.address");
     if (address != null && !address.equals(HERE)) {
       throw new IllegalStateException(
@@ -254,7 +307,7 @@ public final class ViewerApp {
               + address
               + "\".");
     }
-    return new Web(folder, table, launcher);
+    return new Web(folder, table, launcher, pictures);
   }
 
   private static void open(String url) {
