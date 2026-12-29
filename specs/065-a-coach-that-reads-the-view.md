@@ -2,7 +2,7 @@
 id: "065-a-coach-that-reads-the-view"
 title: "coach.py: a model says which move it would make in a person's seat, and why"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "030-seat-view"
