@@ -303,6 +303,44 @@ class Page(unittest.TestCase):
             raise AssertionError(r.stderr)
         return json.loads(r.stdout)
 
+    def test_deck_sentences(self):
+        def said(format, **more):
+            answer = dict(error='', usable=True, deck=60, sideboard=15, commander=0, problems=[])
+            return pure(['checked', dict(answer, **more), format])[0]
+
+        wrong = [dict(line=0, text='x')]
+        self.assertEqual(said('Standard', error='Pick a format.'), 'Pick a format.')
+        self.assertEqual(pure(['checked', dict(error='Nope.'), 'Standard']), ['Nope.'])
+        self.assertEqual(said('Standard'), 'This deck fits Standard. Deck 60, sideboard 15.')
+        self.assertEqual(
+            said('Standard', problems=wrong, deck=58, sideboard=0),
+            'This deck does not fit Standard yet. Deck 58, sideboard 0.',
+        )
+        self.assertEqual(
+            said('Standard', usable=False, problems=wrong), 'Some lines could not be read.'
+        )
+        self.assertEqual(said('Any cards'), 'This deck can be played. Deck 60, sideboard 15.')
+        self.assertEqual(
+            said('Any cards', problems=wrong),
+            'This deck cannot be played yet. Deck 60, sideboard 15.',
+        )
+        for name in ('Brawl', 'Commander'):
+            self.assertEqual(
+                said(name, commander=1, deck=99, sideboard=0),
+                f'This deck fits {name}. Commander 1, deck 99.',
+            )
+        self.assertEqual(
+            said('Standard', id='mine/standard/Burn'),
+            'Saved. This deck fits Standard. Deck 60, sideboard 15.',
+        )
+        self.assertEqual(
+            pure(
+                ['problem', dict(line=3, text='Black Lotus is banned in Commander')],
+                ['problem', dict(line=0, text='The deck should have at least 60 cards')],
+            ),
+            ['Line 3: Black Lotus is banned in Commander', 'The deck should have at least 60 cards'],
+        )
+
     def test_fan_content_note(self):
         note = (
             'Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not'
@@ -996,7 +1034,7 @@ process.stdout.write(JSON.stringify(seen));
 SEAT_RUN = """
 const calls = JSON.parse(SENT());
 const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE: () => FORGE,
-    clicks, steps, since, wentBy, seatKey};
+    clicks, steps, since, wentBy, seatKey, checked, problem};
 process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args))));
 """
 
@@ -1037,7 +1075,9 @@ class El{
         this.attrs={};this.dataset=new Proxy({},{set(o,k,v){o[k]=String(v);return true}});this.value='';this.disabled=false;this.hidden=false;this.open=false;
         this.scrollTop=this.scrollHeight=this.clientHeight=this.offsetTop=this.offsetWidth=this.offsetHeight=0;
         this.style={setProperty(k,v){this[k]=v}};this.className='';this.id='';
-        for(const[k,v]of Object.entries(attrs))this.setAttribute(k,v===null?'':v)}
+        for(const[k,v]of Object.entries(attrs))this.setAttribute(k,v===null?'':v);
+        if(this.tagName=='TEXTAREA'){let t='';Object.defineProperty(this,'value',{get:()=>t,set:v=>{t=String(v).replace(/\r\n?/g,'\n')}})}}
+    setSelectionRange(from,to){this.selection=[from,to]}
     get classList(){const e=this,has=()=>e.className.split(' ').filter(x=>x);
         return{contains:n=>has().includes(n),add(...n){e.className=[...new Set([...has(),...n])].join(' ')},
         remove(...n){e.className=has().filter(x=>!n.includes(x)).join(' ')},
@@ -1114,6 +1154,13 @@ async function serve(S,url,o){
     if(S.down)throw Error('down');
     const json=x=>({status:200,json:async()=>JSON.parse(JSON.stringify(x))});
     if(S.key)return friendsPort(S,url,o,json);
+    // the deck builder (spec 060): the lists, one deck, check and save
+    if(url=='/decks'){if(S.noDecks)throw Error('down');return json({formats:FORMATS,list:S.list})}
+    if(url.startsWith('/deck?')){const id=decodeURIComponent(url.slice(9));if(S.holdDeck)await S.holdDeck;
+        return json(S.texts[id]===undefined?{error:'There is no such deck.'}:
+            Object.assign({},S.list.find(d=>d.id==id),{text:S.texts[id]}))}
+    if(url=='/check'||url=='/save'){const body=JSON.parse(o.body);S.posts.push([url,body]);const reply=()=>S.reply;
+        if(S.holdCheck)await S.holdCheck;if(reply()=='down')throw Error('down');return json(reply())}
     if(S.forbidden&&url.startsWith('/game?'))return{status:403,json:async()=>{throw Error('Forbidden.')}};
     if(o&&o.method=='POST'){const body=JSON.parse(o.body);S.posts.push([url,body]);
         if(S.hold)await S.hold;
@@ -1125,7 +1172,7 @@ async function serve(S,url,o){
         const status=(S.status||{})[key]||200;if(status=='down')throw Error('down');
         return{status,blob:async()=>{(S.read=S.read||[]).push(key)}}}
     if(path=='/options'){const a=json(Object.assign({launch:true,running:S.running,note:'',error:S.error||'',
-            decks:[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{},
+            decks:S.menuDecks||[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{},S.builder?{builder:true}:{},
             S.friends?{friends:true}:{},S.link?{link:S.link}:{},
             S.nomodel?{nomodel:S.nomodel}:{}));
         S.answered=(S.answered||0)+1;if(S.slow)await S.slow;return a}
@@ -1747,6 +1794,7 @@ async theLink(){
 async friendAsks(){
     const S=friend('Ben');const P=await page(S);
     eq([P.$('#turn').textContent,P.panel()],['Waiting for the game to start',false]);eq(elsewhere(P),[]);
+    eq([P.$('#decks').hidden,P.$('#builder').open],[true,false]);
     S.ready=true;await comes(P,V('land'),5);eq(P.q(),'Your first main phase.');eq(elsewhere(P),[]);
     await P.press('Pass');await P.pass(1000);eq(P.q(),'Waiting for Ada');
     await comes(P,V('ok'),6);await P.press('Let it resolve');await P.pass(1000);
@@ -1754,6 +1802,7 @@ async friendAsks(){
     Object.assign(S,{live:false,result:'Ada wins on turn 1'});await P.pass(5000);eq(elsewhere(P),[]);
     for(const[url,headers,body]of S.all){
         assert(['/game','/answer','/concede'].includes(url.split('?')[0]),url);
+        assert(!/^\/(decks?|check|save)\b/.test(url),url);
         eq(headers['X-Magic-Seat'],KEY,url);
         assert(!(url+body).includes(KEY),url+body);
         assert(!/[?&](as|game|id|feed)=/.test(url),url);
@@ -1774,7 +1823,7 @@ async friendPlays(){
         assert(P.$('.them').querySelector('.bar').textContent.includes('a friend · '));
         // nothing of the menu can be seen or reached: each is hidden, or in a dialog that is shut
         const seen=e=>{for(;e;e=e.parent)if(e.hidden||e.tagName=='DIALOG'&&!e.open)return false;return true};
-        for(const id of ['#new','#stop','#pick','#go','#ada','#invite','#copylink','#link','#nolink'])eq(seen(P.$(id)),false,id);
+        for(const id of ['#new','#stop','#pick','#go','#ada','#invite','#copylink','#link','#nolink','#decks','#b_text','#b_save'])eq(seen(P.$(id)),false,id);
         eq(P.buttons('header'),[]);eq([P.$('#menu').open,P.$('#sure').open],[false,false]);
         // by a click on a card, and by a button, once
         await P.click(P.card('Multiversal Passage','.me'));await P.click(P.card('Multiversal Passage','.me'),2);
@@ -1849,7 +1898,7 @@ async deadLink(){
         eq([P.$('#nolink').hidden,P.$('#nolink').textContent,P.$('#nolink').getAttribute('role')],[false,'This link does not work.','alert']);
         // nothing of the page is left in it, and so none of the game
         eq(P.document.body.children.map(c=>c.id),['nolink']);
-        for(const part of ['header','main','aside','footer','dialog','input','button','select'])eq(P.root.querySelector(part),null,part);
+        for(const part of ['header','main','aside','footer','dialog','input','button','select','textarea','#builder'])eq(P.root.querySelector(part),null,part);
         eq(P.root.textContent.match(/Mountain|Island|Ada|Ben|Swamp/g),null);eq(elsewhere(P),[])};
     const quiet=async(P,S)=>{const n=S.all.length;await P.pass(60000);eq(S.all.length,n,'no more requests: '+S.all.slice(n));
         // and what is done to the window then raises nothing
@@ -2457,6 +2506,331 @@ async noPictures(){
     S.keys={};S.frames.push(S.frames[0]);await P.pass(1000);eq(P.$('#note').hidden,false);
     S.keys=undefined;await P.pass(1000);eq(P.$('#note').hidden,true)},
 });
+// the deck builder (spec 061)
+const FORMATS=Object.entries({standard:'Standard',pioneer:'Pioneer',modern:'Modern',historic:'Historic',any:'Any cards',
+    brawl:'Brawl',commander:'Commander'}).map(([id,name])=>({id,name}));
+const answered=more=>Object.assign({error:'',usable:true,name:'',text:'Deck\n60 Mountain\n',deck:60,sideboard:15,
+    commander:0,problems:[]},more);
+const GONE='Magic Table is not running any more. Start it again.';
+function decks(more){const entry=(id,name,format)=>({id,name,format,mine:id.startsWith('mine/')});
+    return server(Object.assign({id:'',people:null,frames:[],running:false,builder:true,reply:answered(),
+        list:[entry('mine/standard/Burn','Burn','standard'),entry('mine/brawl/Mice','Mice','brawl'),
+            entry('red','Mono-Red','any'),entry('brawl/torbran','torbran','brawl')],
+        texts:{'mine/standard/Burn':'Deck\n4 Shock\n','mine/brawl/Mice':'Commander\n1 Mice\n',red:'Deck\r\n20 Mountain\r\n',
+            'brawl/torbran':'Commander\n1 Torbran\n'},
+        menuDecks:[{id:'red',name:'Mono-Red'},{id:'mine/standard/Burn',name:'Burn (Standard)'}]},more))}
+// the builder, opened from the New game window of this page
+async function building(S,P){P=P||await page(S);if(!P.$('#menu').open)await P.press(P.$('#new'));await P.press(P.$('#decks'));
+    await settle();
+    P.text=()=>P.$('#b_text').value;P.said=()=>P.$('#b_said').textContent;
+    P.problems=()=>P.$('#b_problems').children.map(li=>li.textContent);
+    P.write=async(id,value)=>{const e=P.$(id);e.value=value;if(e.oninput)e.oninput();await settle()};
+    P.choose=async(id,value)=>{const e=P.$(id);e.value=value;await e.onchange();await settle()};
+    P.hit=async(id,detail)=>{await P.press(P.$(id),detail);await settle()};
+    P.off=()=>['#b_check','#b_save','#b_play','#b_copy','#b_close'].map(id=>P.$(id).disabled);
+    P.sent=()=>S.posts.filter(p=>p[0]=='/check'||p[0]=='/save');
+    P.saves=()=>S.posts.filter(p=>p[0]=='/save').map(p=>p[1]);
+    P.lists=()=>S.all.filter(x=>x[0]=='/decks').length;
+    // the answer to what is sent next waits until it is let go
+    P.hold=()=>{let go;S.holdCheck=new Promise(r=>go=r);return async()=>{S.holdCheck=null;go();await settle();await settle()}};
+    P.yes=async()=>{await P.pass(500);await P.press(P.$('#yes'));await settle()};
+    P.shown=()=>[P.$('#builder').open,P.$('#menu').open,P.$('#sure').open];
+    return P}
+const FREE=[false,false,false,false,false],WAITING=[true,true,true,false,false];
+const BUILDER={
+async builderOpens(){
+    const no=await page(server({id:'',people:null,frames:[],running:false}));
+    eq([no.$('#menu').open,no.$('#decks').hidden],[true,true],'no builder, no button');
+    const S=decks();const P=await page(S);
+    eq([P.$('#decks').hidden,P.$('#decks').textContent,P.$('#builder').open],[false,'Your decks',false]);
+    eq(S.all.filter(x=>x[0].startsWith('/deck')),[],'not before it is asked for');
+    await building(S,P);
+    eq(P.shown(),[true,false,false]);
+    eq(P.$('#b_open').children.map(o=>[o.value,o.textContent]),[['','New deck'],['mine/standard/Burn','Burn (Standard)'],
+        ['mine/brawl/Mice','Mice (Brawl)'],['red','Mono-Red'],['brawl/torbran','torbran (Brawl)']]);
+    eq(P.$('#b_format').children.map(o=>[o.value,o.textContent]),FORMATS.map(f=>[f.id,f.name]));
+    eq([P.$('#b_open').value,P.$('#b_name').value,P.$('#b_format').value,P.text(),P.said(),P.problems()],
+        ['','','standard','','',[]]);
+    eq([P.off(),P.$('#b_only').hidden,P.document.activeElement===P.$('#b_text')],[FREE,true,true]);
+    // the second click of a double click on the button that opened it closes nothing
+    await P.hit('#b_close',2);eq(P.shown(),[true,false,false]);
+    await P.write('#b_name','x');await P.hit('#b_close');eq(P.shown(),[false,true,false]);
+    eq(P.document.activeElement===P.$('#decks'),true,'back at the button');
+    // it starts anew each time
+    await P.hit('#decks');eq([P.$('#b_name').value,P.text(),P.$('#b_format').value],['','','standard']);
+    // the lists cannot be read
+    const T=decks({noDecks:true});const R=await building(T);
+    eq([R.shown(),R.said(),R.off()],[[true,false,false],GONE,[true,true,true,false,false]]);
+    await R.write('#b_text','4 Shock');eq(R.off(),[true,true,true,false,false]);
+    T.noDecks=false;await R.hit('#b_close');await R.yes();await R.hit('#decks');eq([R.said(),R.off()],['',FREE])},
+async builderKeys(){
+    // the keys of the page are not the builder's: a space types, and the arrows move in the text
+    const S=decks({id:'g1',live:false,frames:[picture(),picture({at:1,nlog:1}),picture({at:2,nlog:2})]});
+    const P=await building(S);const pos=P.$('#pos').value,text=P.$('#b_text');
+    let plays=0;P.$('#play').click=()=>plays++;P.$('#prev').click=P.$('#next').click=()=>plays++;
+    for(const target of [text,P.$('#b_name'),P.$('#b_check'),P.$('#builder'),P.document.body])
+        for(const k of [' ','ArrowLeft','ArrowRight'])eq(await P.key(k,false,target),false,k+' on '+(target.id||'body'));
+    eq([plays,P.$('#pos').value],[0,pos]);
+    // a key that is held down presses once, and still writes new lines
+    eq(await P.key('Enter',true,P.$('#b_check')),true);eq(await P.key('Enter',true,text),false);
+    eq(await P.key(' ',true,text),false);
+    await P.hit('#b_close');eq(await P.key(' '),true,'and then the space bar is the page\'s again');eq(plays,1)},
+async builderSteps(){
+    // moves of the opponent that wait are not ended by a space in the builder
+    const S=server({decision:5,view:V('land'),builder:true,list:[],texts:{},reply:answered()});const P=await page(S);
+    await P.press('Pass');await P.press(P.$('#new'));await P.press(P.$('#decks'));
+    S.frames.push(picture({at:1,nlog:1,log:['Land: Ben played Swamp (3)']}));await P.until('Ben played Swamp');
+    eq(await P.key(' ',false,P.$('#b_text')),false);eq(await P.key(' '),false);eq(P.q(),'Ben played Swamp')},
+async builderChecks(){
+    const S=decks({reply:answered({name:'Burn'})});const P=await building(S);
+    await P.write('#b_text','60 Mountain');await P.choose('#b_format','modern');
+    let go=P.hold();await P.hit('#b_check');
+    eq(P.sent(),[['/check',{format:'modern',text:'60 Mountain'}]]);
+    eq([P.said(),P.off()],['Checking...',WAITING]);
+    await P.hit('#b_check');await P.hit('#b_save');await P.hit('#b_play');eq(P.sent().length,1,'one at a time');
+    // the button that was pressed lost the focus when it was switched off
+    await go();
+    eq([P.text(),P.$('#b_name').value,P.said(),P.problems(),P.off()],
+        ['Deck\n60 Mountain\n','Burn','This deck fits Modern. Deck 60, sideboard 15.',[],FREE]);
+    P.$('#b_check').focus();go=P.hold();await P.hit('#b_check');P.document.activeElement=P.document.body;await go();
+    eq(P.document.activeElement===P.$('#b_check'),true,'the focus is back');
+    // and stays where the person has put it since
+    go=P.hold();await P.hit('#b_check');P.$('#b_text').focus();await go();eq(P.document.activeElement===P.$('#b_text'),true);
+    // a name that is there stays
+    await P.write('#b_name','Mine');await P.hit('#b_check');eq(P.$('#b_name').value,'Mine');
+    // not usable: the text stays as it is
+    S.reply=answered({usable:false,text:'',name:'No',problems:[{line:2,text:'there is no card "Shok"'},{line:0,text:'Too small'}]});
+    await P.write('#b_name','');await P.write('#b_text','Deck\n4 Shok');await P.hit('#b_check');
+    eq([P.text(),P.said(),P.problems()],['Deck\n4 Shok','Some lines could not be read.',
+        ['Line 2: there is no card "Shok"','Too small']]);
+    eq(P.$('#b_problems').children.map(li=>li.children.map(c=>[c.tagName,c.type])),[[['BUTTON','button']],[]]);
+    // after any change the last result goes away
+    for(const change of [()=>P.write('#b_text','4 Shock'),()=>P.choose('#b_format','standard'),()=>P.write('#b_name','Other')]){
+        await P.hit('#b_check');eq(P.problems().length,2);await change();eq([P.said(),P.problems()],['',[]])}
+    S.reply={error:'Paste a deck first.'};await P.write('#b_text',' ');await P.hit('#b_check');
+    eq([P.said(),P.text(),P.problems()],['Paste a deck first.',' ',[]])},
+async builderLate(){
+    const S=decks({reply:answered({name:'Late'})});const P=await building(S);
+    const late=async(change,want)=>{await P.write('#b_text','4 Shock');await P.choose('#b_format','standard');
+        const go=P.hold();await P.hit('#b_check');await change();await go();
+        eq([P.text(),P.$('#b_name').value,P.said(),P.problems(),P.off()],want,String(change))};
+    await late(()=>P.write('#b_text','4 Shock\n'),['4 Shock\n','','',[],FREE]);
+    await late(()=>P.choose('#b_format','modern'),['4 Shock','','',[],FREE]);
+    // still off until the answer has come
+    let off;await late(async()=>{await P.write('#b_text','x');off=[P.said(),P.off()]},['x','','',[],FREE]);eq(off,['',WAITING]);
+    // a name that is typed meanwhile does not undo a check
+    await late(()=>P.write('#b_name','Typed'),['Deck\n60 Mountain\n','Typed','This deck fits Standard. Deck 60, sideboard 15.',[],FREE]);
+    await P.write('#b_name','');
+    await late(async()=>{await P.choose('#b_open','mine/standard/Burn');await P.yes()},['Deck\n4 Shock\n','Burn','',[],FREE]);
+    // closed, and opened again: nothing of the old answer
+    await P.write('#b_name','');
+    await late(async()=>{await P.hit('#b_close');await P.yes();await P.hit('#decks');off=P.off()},['','','',[],FREE]);
+    eq(off,WAITING,'and no second request meanwhile');
+    // closed for good
+    await P.write('#b_text','4 Shock');let go=P.hold();await P.hit('#b_check');await P.hit('#b_close');await P.yes();await go();
+    eq([P.shown(),P.text(),P.said()],[[false,true,false],'4 Shock','Checking...']);
+    // the app is stopped during a check
+    await P.hit('#decks');await P.write('#b_text','4 Shock');S.reply='down';go=P.hold();await P.hit('#b_check');await go();
+    eq([P.text(),P.said(),P.off()],['4 Shock',GONE,FREE])},
+async builderTooLong(){
+    const S=decks();const P=await building(S);const long='This deck is too long to be checked. Take some text out.';
+    for(const text of ['x'.repeat(70000),'é'.repeat(33000)]){
+        for(const button of ['#b_check','#b_save','#b_play']){await P.write('#b_text',text);await P.hit(button);
+            eq([P.said(),P.sent(),P.text()==text,P.off()],[long,[],true,FREE])}}
+    // the largest that the server takes is sent
+    const room=65536-JSON.stringify({format:'standard',text:''}).length;
+    await P.write('#b_text','x'.repeat(room));await P.hit('#b_check');eq(P.sent().length,1);
+    await P.write('#b_text','x'.repeat(room+1));await P.hit('#b_check');eq([P.sent().length,P.said()],[1,long])},
+async builderLines(){
+    const text='Deck\r\n4 Shok\r\n\r\n20 Mountan';
+    const lines=[1,2,3,4,9].map(line=>({line,text:'wrong'}));
+    const S=decks({reply:answered({usable:false,text:'',problems:lines})});const P=await building(S);
+    await P.write('#b_text',text);await P.hit('#b_check');
+    const box=P.$('#b_text'),buttons=P.$('#b_problems').querySelectorAll('button');
+    box.clientHeight=100;
+    const press=async i=>{box.selection=null;box.scrollLeft=7;P.document.activeElement=null;await P.press(buttons[i]);
+        return box.selection&&box.value.slice(...box.selection)};
+    for(const[i,want]of [[0,'Deck'],[1,'4 Shok'],[2,''],[3,'20 Mountan']]){
+        eq(await press(i),want,'line '+(i+1));eq([P.document.activeElement===box,box.scrollLeft],[true,0]);
+        // the line is in the middle of what the box shows, each line 20 px high
+        eq(box.scrollTop,i*20-50)}
+    eq(box.selection,[13,23]);
+    // a line that the text does not have
+    eq(await press(4),null);eq(P.document.activeElement===box,true);
+    // every kind of line end counts, as it does in the app
+    await P.write('#b_text','a\u2028bb\u0085ccc\vd\fe\u2029ff');S.reply.problems=[2,3,6].map(line=>({line,text:'w'}));
+    await P.hit('#b_check');const more=P.$('#b_problems').querySelectorAll('button');
+    for(const[i,want]of ['bb','ccc','ff'].entries()){await P.press(more[i]);eq(box.value.slice(...box.selection),want)}},
+async builderSaves(){
+    const S=decks({reply:answered({id:'mine/standard/New one',problems:[{line:0,text:'Too small'}],deck:40,sideboard:0})});
+    const P=await building(S);
+    await P.write('#b_text','40 Mountain');await P.write('#b_name','New one');
+    S.list.push({id:'mine/standard/New one',name:'New one',format:'standard',mine:true});
+    let go=P.hold();await P.hit('#b_save');eq([P.said(),P.off()],['Checking...',WAITING]);await go();
+    eq(P.saves(),[{format:'standard',name:'New one',text:'40 Mountain',was:''}]);
+    eq([P.said(),P.problems(),P.text()],['Saved. This deck does not fit Standard yet. Deck 40, sideboard 0.',['Too small'],'Deck\n60 Mountain\n']);
+    // the lists are read again, and the saved deck is the opened one
+    eq([P.lists(),P.$('#b_open').value,P.$('#b_open').children.length],[2,'mine/standard/New one',6]);
+    await P.hit('#b_save');eq(P.saves()[1].was,'mine/standard/New one');
+    // and nothing has changed since
+    await P.hit('#b_close');eq(P.shown(),[false,true,false]);await P.hit('#decks');
+    // a deck of the player's own, and one of the repository
+    await P.choose('#b_open','mine/standard/Burn');eq([P.$('#b_name').value,P.$('#b_format').value,P.text()],['Burn','standard','Deck\n4 Shock\n']);
+    await P.hit('#b_save');eq(P.saves()[2].was,'mine/standard/Burn');
+    await P.choose('#b_open','red');if(P.$('#sure').open)await P.yes();
+    eq([P.$('#b_name').value,P.$('#b_format').value,P.text(),P.$('#b_open').value],['','any','Deck\n20 Mountain\n','red']);
+    S.reply={error:"A deck's name can have up to 40 letters."};await P.hit('#b_save');
+    eq([P.saves()[3],P.said(),P.text(),P.$('#b_open').value],[{format:'any',name:'',text:'Deck\n20 Mountain\n',was:''},S.reply.error,'Deck\n20 Mountain\n','red']);
+    // not usable: nothing is saved, so nothing is read again
+    const lists=P.lists();
+    S.reply=answered({usable:false,text:'',problems:[{line:1,text:'wrong'}]});await P.hit('#b_save');
+    eq([P.said(),P.problems(),P.lists()],['Some lines could not be read.',['Line 1: wrong'],lists]);
+    // lists that cannot be read again leave the sentence
+    S.reply=answered({id:'mine/standard/New one'});S.noDecks=true;await P.write('#b_name','New one');await P.hit('#b_save');
+    eq(P.said(),'Saved. This deck fits Any cards'.replace('This deck fits Any cards','This deck can be played. Deck 60, sideboard 15.'));
+    S.noDecks=false;
+    // a new deck again
+    await P.choose('#b_open','');eq([P.$('#b_name').value,P.$('#b_format').value,P.text(),P.said(),P.problems(),P.$('#b_open').value],['','standard','','',[],'']);
+    // a deck that is gone
+    delete S.texts.red;await P.write('#b_name','Keep');await P.choose('#b_open','red');
+    eq([P.said(),P.$('#b_name').value,P.$('#b_open').value],['There is no such deck.','Keep',''])},
+async builderSavesLate(){
+    const S=decks({reply:answered({id:'mine/standard/Burn'})});const P=await building(S);
+    const late=async change=>{const go=P.hold();await P.hit('#b_save');await change();await go()};
+    await P.write('#b_text','4 Shock');await P.write('#b_name','Burn');
+    // the text changes while it is saved: it is saved, and the box stays
+    await late(()=>P.write('#b_text','4 Shock\n2 Bolt'));
+    eq([P.text(),P.said(),P.$('#b_open').value,P.off()],['4 Shock\n2 Bolt','','mine/standard/Burn',FREE]);
+    await P.hit('#b_close');eq(P.shown(),[true,false,true],'what was typed since is not saved');await P.press(P.$('#back'));
+    await late(()=>{});eq(P.saves()[1].was,'mine/standard/Burn');
+    // the name changes: the answer is about the old one
+    await late(()=>P.write('#b_name','Burn 2'));eq([P.said(),P.$('#b_name').value],['','Burn 2']);
+    // another deck is opened meanwhile: it stays the opened one, and the list has what was saved
+    S.reply=answered({id:'mine/standard/Burn 2',text:'Deck\n1 Other\n'});
+    const lists=P.lists();
+    await late(async()=>{await P.choose('#b_open','red');if(P.$('#sure').open)await P.yes()});
+    eq([P.text(),P.$('#b_open').value,P.said(),P.lists()],['Deck\n20 Mountain\n','red','',lists+1]);
+    await P.hit('#b_close');eq(P.shown(),[false,true,false])},
+async builderLoadsLate(){
+    // what is typed while a deck is on its way stays
+    const S=decks();const P=await building(S);
+    const slow=()=>{let go;S.holdDeck=new Promise(r=>go=r);return async()=>{S.holdDeck=null;go();await settle();await settle()}};
+    for(const[id,value]of [['#b_text','4 Shock'],['#b_name','Mine']]){
+        const go=slow();await P.choose('#b_open','mine/standard/Burn');await P.write(id,value);await go();
+        eq([P.$(id).value,P.$('#b_open').value],[value,'']);assert(P.text()!='Deck\n4 Shock\n');await P.write(id,'')}
+    // of two that are asked for, the last one counts
+    let go=slow();await P.choose('#b_open','mine/standard/Burn');await P.choose('#b_open','red');await go();
+    eq([P.text(),P.$('#b_open').value],['Deck\n20 Mountain\n','red']);
+    // Save pressed while a deck is on its way: what it saved is not the deck that is shown then
+    go=slow();await P.choose('#b_open','mine/standard/Burn');
+    S.reply=answered({id:'mine/any/Old',text:'Deck\n1 Old\n'});await P.write('#b_name','Old');await P.choose('#b_open','mine/brawl/Mice');
+    if(P.$('#sure').open)await P.yes();
+    const loaded=slow();await P.choose('#b_open','mine/standard/Burn');const saved=P.hold();await P.hit('#b_save');
+    await loaded();await saved();eq([P.text(),P.$('#b_open').value],['Deck\n4 Shock\n','mine/standard/Burn']);
+    await P.hit('#b_save');eq(P.saves().at(-1).was,'mine/standard/Burn');await P.choose('#b_open','red');if(P.$('#sure').open)await P.yes();
+    // and one that comes after the builder was closed is dropped
+    go=slow();await P.choose('#b_open','mine/standard/Burn');await P.hit('#b_close');await go();
+    eq([P.shown(),P.text()],[[false,true,false],'Deck\n20 Mountain\n'])},
+async builderCopies(){
+    const S=decks();const P=await building(S);
+    await P.write('#b_text','4 Shock\n\n  2 Bolt ');const n=S.all.length;
+    await P.hit('#b_copy');
+    eq([P.copied,P.said(),S.all.length],[['4 Shock\n\n  2 Bolt '],'Copied. In Arena, press Import in your decks.',n]);
+    S.noClipboard=true;P.document.activeElement=null;await P.hit('#b_copy');
+    const box=P.$('#b_text');
+    eq([P.said(),box.selected,P.document.activeElement===box,S.all.length],['Press Cmd+C or Ctrl+C to copy.',true,true,n]);
+    // after a check the box has Arena's text, and copy works while the next one runs
+    delete S.noClipboard;await P.hit('#b_check');P.hold();await P.hit('#b_check');await P.hit('#b_copy');
+    eq([P.copied[1],P.said()],['Deck\n60 Mountain\n','Copied. In Arena, press Import in your decks.'])},
+async builderPlays(){
+    const id='mine/standard/Burn';
+    const S=decks({reply:answered({id})});const P=await building(S);
+    for(const format of ['brawl','commander']){await P.choose('#b_format',format);
+        eq([P.off(),P.$('#b_only').hidden,P.$('#b_only').textContent],[[false,false,true,false,false],false,'The menu plays Constructed games only for now.'])}
+    await P.choose('#b_open','mine/brawl/Mice');eq([P.$('#b_play').disabled,P.$('#b_only').hidden],[true,false]);
+    await P.hit('#b_play');eq(P.sent(),[]);
+    await P.choose('#b_open','mine/standard/Burn');eq([P.off(),P.$('#b_only').hidden],[FREE,true]);
+    // what keeps the builder open
+    for(const reply of [answered({id,problems:[{line:0,text:'Too small'}]}),{error:'There is already a deck called Burn.'},
+        answered({usable:false,text:'',problems:[{line:1,text:'wrong'}]}),'down']){
+        S.reply=reply;await P.hit('#b_play');eq(P.shown(),[true,false,false]);
+        assert(P.said(),JSON.stringify(reply));assert(P.said()!='Checking...')}
+    S.reply=answered({id});await P.hit('#b_play');
+    eq(P.sent().at(-1),['/save',{format:'standard',name:'Burn',text:'Deck\n60 Mountain\n',was:id}]);
+    eq(P.shown(),[false,true,false]);
+    eq([P.$('#deck_a').value,P.$('#ada').value,String(P.$('#games').value),P.$('#games').disabled],[id,'me','1',true]);
+    eq(P.document.activeElement===P.$('#deck_b'),true,'the opponent is next');
+    eq(S.posts.filter(p=>p[0]=='/start'),[],'the player presses Start');
+    await P.press(P.$('#go'));eq([S.posts.at(-1)[1].deck_a,S.posts.at(-1)[1].ada],[id,'me'])},
+async builderPlaysLate(){
+    const id='mine/standard/Burn';
+    const S=decks({reply:answered({id})});const P=await building(S);
+    await P.choose('#b_open','mine/standard/Burn');
+    const late=async change=>{const go=P.hold();await P.hit('#b_play');await change();await go()};
+    await late(()=>P.write('#b_text','x'));eq([P.shown(),P.text()],[[true,false,false],'x']);
+    // a question on the screen: what comes now does not take the builder away
+    await P.write('#b_text','z');await late(async()=>{await P.choose('#b_open','red')});eq(P.shown(),[true,false,true]);
+    await P.press(P.$('#back'));
+    // closed meanwhile: the menu keeps what it had
+    await P.write('#b_text','y');await late(async()=>{await P.hit('#b_close');await P.yes()});
+    eq([P.shown(),P.$('#deck_a').value,P.$('#ada').value],[[false,true,false],'red','ai'])},
+async builderKeepsChanges(){
+    const S=decks();const P=await building(S);
+    const asks=yes=>eq([P.shown(),P.$('#st').textContent,P.$('#yes').textContent],[[true,false,true],'Close without saving this deck?',yes]);
+    await P.hit('#b_close');eq(P.shown(),[false,true,false],'nothing was typed');
+    await P.hit('#decks');eq(await P.key('Escape'),true);await settle();eq(P.shown(),[false,true,false],'Escape too');
+    await P.hit('#decks');await P.write('#b_text','4 Shock');
+    await P.hit('#b_close');asks('Close it');await P.press(P.$('#back'));eq([P.shown(),P.text()],[[true,false,false],'4 Shock']);
+    // Escape asks, the next closes the question only, and a held one does nothing
+    eq(await P.key('Escape'),true);asks('Close it');
+    eq(await P.key('Escape',true),true);asks('Close it');
+    eq(await P.key('Escape'),true);eq(P.shown(),[true,false,false]);
+    eq(await P.key('Escape',true),true);eq(P.shown(),[true,false,false]);
+    // the browser's own way to close a window asks as well
+    let kept=false;P.$('#builder').oncancel({preventDefault(){kept=true}});await settle();eq(kept,true);asks('Close it');
+    // too soon, or the second click of a double click
+    await P.press(P.$('#yes'));asks('Close it');await P.pass(500);await P.press(P.$('#yes'),2);asks('Close it');
+    await P.press(P.$('#yes'));await settle();eq(P.shown(),[false,true,false]);
+    // and Escape is the page's again
+    eq(await P.key('Escape'),false);
+    // another deck
+    await P.hit('#decks');await P.write('#b_text','mine');await P.choose('#b_open','red');asks('Open it');
+    eq(P.$('#b_open').value,'','until the answer it shows what is open');
+    await P.press(P.$('#back'));eq([P.text(),P.$('#b_open').value],['mine','']);
+    await P.choose('#b_open','red');await P.yes();eq([P.shown(),P.text(),P.$('#b_open').value],[[true,false,false],'Deck\n20 Mountain\n','red']);
+    // a deck that was opened has no changes, also one with Windows line ends
+    await P.choose('#b_open','mine/standard/Burn');eq(P.shown(),[true,false,false]);
+    // the server is lost: the builder can still be left
+    await P.write('#b_text','kept');S.down=true;await P.pass(3000);await P.hit('#b_close');await P.yes();
+    eq(P.$('#builder').open,false)},
+async builderWhenASetRuns(){
+    const E='The table did not start.',S=decks();const P=await building(S);
+    await P.write('#b_text','kept');
+    // a set of another tab runs and fails
+    S.running=true;await P.pass(2000);S.running=false;S.error=E;await P.pass(5000);
+    eq([P.shown(),P.text()],[[true,false,false],'kept']);
+    await P.hit('#b_close');await P.yes();
+    eq([P.shown(),P.$('#bad').textContent],[[false,true,false],E]);
+    // a menu that was on its way does not open over the builder
+    let late;S.slow=new Promise(r=>late=r);P.$('#menu').close();P.$('#new').onclick();await settle();
+    S.slow=null;await P.press(P.$('#new'));await P.press(P.$('#decks'));late();await settle();await settle();
+    eq(P.shown(),[true,false,false]);
+    // nor does the one that a page shows when nothing is on
+    const T=decks({id:'g1',live:false,frames:[picture()]});const Q=await page(T);await Q.press(Q.$('#new'));await Q.press(Q.$('#decks'));
+    Object.assign(T,{id:'',frames:[],live:true});await Q.pass(5000);
+    eq([Q.$('#builder').open,Q.$('#menu').open],[true,false])},
+async builderShowsText(){
+    const bad='<img src=x onerror=alert(1)>';
+    const S=decks({reply:answered({usable:false,text:'',name:bad,problems:[{line:1,text:bad},{line:0,text:bad}]})});
+    S.list=[{id:'mine/standard/x',name:bad,format:'standard',mine:true}];S.texts={'mine/standard/x':'4 '+bad};
+    const P=await building(S);const count=()=>P.root.all().filter(e=>e.tagName=='IMG').length,before=count();
+    eq(P.$('#b_open').children[1].textContent,bad+' (Standard)');
+    await P.choose('#b_open','mine/standard/x');eq([P.text(),P.$('#b_name').value],['4 '+bad,bad]);
+    await P.hit('#b_check');eq(P.problems(),['Line 1: '+bad,bad]);
+    S.reply={error:bad};await P.hit('#b_save');eq(P.said(),bad);
+    eq(count(),before);eq(P.root.all().filter(e=>e.getAttribute('onerror')!==null),[])},
+};
+Object.assign(SCENARIOS,BUILDER);
 // a finished board with a creature that is damaged and countered, a tapped one, a land and a hand
 function boardWithPictures(){const names=['Bear','Wall','Ox','Mountain','Shock','Unkeyed'];
     const cards=Object.fromEntries(names.map(n=>[n,{cost:'{R}',type:'Type of '+n,text:'Text of '+n,col:'R'}]));
@@ -3281,6 +3655,36 @@ class Seat(unittest.TestCase):
 
     def test_no_pictures(self):
         self.played('noPictures')
+
+    def test_builder_opens(self):
+        self.played('builderOpens', 'builderKeys', 'builderSteps')
+        self.assertRegex(HTML, r'id="decks" hidden>Your decks</button><button type="button" id="cancel">')
+
+    def test_builder_checks(self):
+        self.played('builderChecks', 'builderLate', 'builderTooLong')
+
+    def test_problem_selects_its_line(self):
+        self.played('builderLines')
+        # a line of the box is one line of the text, of a height the page knows
+        self.assertRegex(HTML, r'<textarea id="b_text"[^>]*\swrap="off"')
+        self.assertIn('line-height:20px', rule('#b_text'))
+
+    def test_builder_saves(self):
+        self.played('builderSaves', 'builderSavesLate', 'builderLoadsLate')
+
+    def test_builder_copies(self):
+        self.played('builderCopies')
+
+    def test_builder_plays(self):
+        self.played('builderPlays', 'builderPlaysLate')
+
+    def test_builder_keeps_changes(self):
+        self.played('builderKeepsChanges', 'builderWhenASetRuns')
+
+    def test_builder_shows_text_only(self):
+        self.played('builderShowsText')
+        self.assertIn('<p id="b_said" role="status"></p>', HTML)
+        self.assertIn('<label for="b_text">Deck, as Arena exports it</label>', HTML)
 
     def test_builds_no_html_from_text(self):
         self.assertEqual(len(re.findall(r'<script\b', HTML)), 1)
