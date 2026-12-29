@@ -1,6 +1,6 @@
 # Magic Table
 
-Watch two pilots play Magic: The Gathering against each other on your own computer. A pilot can be a small AI model running locally, the computer player built into [Forge](https://github.com/Card-Forge/forge), a Claude agent, or you.
+Watch two pilots play Magic: The Gathering against each other on your own computer. A pilot can be a small AI model running locally, the computer player built into [Forge](https://github.com/Card-Forge/forge), a Claude agent, or you. You can also play against a friend on another computer.
 
 Forge is an open-source rules engine. It deals the cards and enforces the rules. Each pilot sees only its own hand and public information, and picks from a list of legal moves.
 
@@ -10,7 +10,9 @@ Forge is an open-source rules engine. It deals the cards and enforces the rules.
 
 ## Installation
 
-You need Java 21 or newer, Python 3.9 or newer and Git. There are no Python packages to install.
+You need a JDK 21 and Git. That is enough to play in your browser against Forge's AI, or to watch it play itself.
+
+For everything with a model, such as a local model in a seat, Claude agents and benchmarks, you also need Python 3.9 or newer. There are no Python packages to install. The programs in Python also work with a newer Java. The app needs 21.
 
 ### On a Mac
 
@@ -23,7 +25,7 @@ You need Java 21 or newer, Python 3.9 or newer and Git. There are no Python pack
 
        echo 'export PATH="$(brew --prefix openjdk@21)/bin:$PATH"' >> ~/.zshrc
 
-4. Check for Python with `python3 --version`. If it is missing, run `xcode-select --install`.
+4. For models, check for Python with `python3 --version`. If it is missing, run `xcode-select --install`.
 5. Get the code:
 
        git clone https://github.com/dbusley/magic-table.git
@@ -43,6 +45,8 @@ Linux is tested. Windows is not.
 
 ### Check that it works
 
+Start the app, as in the next section. Or, with Python, play one game without a browser:
+
     python3 play.py decks/red.txt decks/auras.txt --ada ai --ben ai --no-view
 
 The first run unpacks the card data into `runtime/`, which takes up to a minute. It should end by naming a winner. If it says the class file version is wrong, an older Java is being used. Set `JAVA` to the full path of the Java 21 `java`.
@@ -58,17 +62,19 @@ Only needed to change the code.
 
 ## Running it
 
-On a Mac, double-click `magic-table.command`. Anywhere else:
+On a Mac, double-click `magic-table-java.command`. On Linux, run it in this folder:
 
-    python3 app.py
+    ./magic-table-java.command
 
-It opens a page in your browser with a menu. Pick a deck and a pilot for Ada and Ben, and press Start. Leave the Terminal window open while you play. The Mac file also starts LM Studio's server if it can.
+It finds the JDK, unpacks the card data if needed and starts the app, which opens a menu in your browser. Pick a deck and a pilot for Ada and Ben, and press Start. To play yourself, pick `Me` for one seat. Leave the Terminal window open while you play. Ctrl+C stops the app.
 
-`magic-table-java.command` starts the Java app instead. It needs a JDK 21 and no Python. See below.
+The first start needs a network and can take a few minutes. Without a JDK 21 it asks before it installs one with Homebrew. For a local model, start LM Studio's server first, because this file does not.
 
 If you downloaded a ZIP instead of cloning, macOS may block the file the first time. Right-click it and choose Open.
 
-To skip the menu:
+**The older menu, in Python,** still works: double-click `magic-table.command` on a Mac, or run `python3 app.py`. It has nearly the same page, and the Mac file also starts LM Studio's server if it can. But you cannot play a seat in it, and it has no card pictures and no friends. It will be removed once the app does all that it does.
+
+To play a game from Terminal, without a menu:
 
     python3 play.py decks/red.txt decks/red.txt --ada ai --ben ai
 
@@ -76,7 +82,7 @@ To skip the menu:
 
 ## Choosing the pilots
 
-The menu covers most of this. The command line does more, such as letting you play a seat yourself. Ada plays the first deck and Ben plays the second.
+The app's menu has local models, Forge's AI and you. The command line also has cloud models, and runs that are compared and saved. Ada plays the first deck and Ben plays the second.
 
     python3 play.py DECK_A DECK_B --ada PILOT --ben PILOT
 
@@ -86,7 +92,7 @@ The menu covers most of this. The command line does more, such as letting you pl
 | `local:NAME` | a particular local model |
 | `cloud:NAME` | a model of a service on the internet, with your own API key. See [Cloud models](#cloud-models) |
 | `ai` | Forge's own AI |
-| `me` | you, typing move numbers |
+| `me` | you, typing move numbers. To play in the browser, use [the app](#the-app) |
 
 Useful options: `--games 5` plays several games, `--show` prints each decision, `--no-view` keeps the browser closed, and `--minutes 60` sets the time limit of a game. Run `python3 play.py -h` for the rest.
 
@@ -129,29 +135,29 @@ Behind the scenes, `table.py` starts a game and prints one private key per seat.
 
 ## The viewer
 
-It shows the board, both hands and the stack. Beside each model's picture is what it was thinking. A row between the players shows the phase, and you can click one to jump to the next time the game was in it.
+It shows the board, the stack and both hands. In a game that you play, the opponent's hand and thoughts stay hidden until it is over. Beside each model's picture is what it was thinking. A row between the players shows the phase, and you can click one to jump to the next time the game was in it.
 
 Each battlefield scrolls by itself, so both players' life and hands stay in view. The background of each half shows that deck's colors, as far as the game has shown them.
 
 "What happened" has one short line for each move by either player, grouped by turn. Hover over or click a line marked "why" to read the model's reason. "hit own side" means a spell or ability damaged its own player or their card. Forge's full log is folded away below. Forge's own AI does not explain itself, so it has no reasons.
 
-You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.
+You can pause, step back and replay. Finished games stay in `games/`. The app lists them after you press Cancel in its menu, and `python3 viewer.py` opens them too.
 
 Turns are counted for each player, as players do: "Ada's turn 3" is the third turn Ada takes. The files in `games/` keep Forge's number, which counts the turns of both players in one row.
 
-A Java version of that is being built. It has the same page, and you do not need it: `python3 app.py` and `python3 viewer.py` still work. It needs a JDK 21, and a network the first time.
+## The app
 
-On a Mac, double-click `magic-table-java.command`. It finds the JDK, unpacks the card data if needed and starts the app. Without a JDK 21 it asks before it installs one with Homebrew. It does not start LM Studio's server. It also runs on Linux, as `./magic-table-java.command`. It takes the options of the app, such as `--no-browser`, without spaces in them.
+[Running it](#running-it) says how to start it. `magic-table-java.command` takes the app's options, such as `--no-browser`, which keeps it from opening the browser. The options must have no spaces in them.
 
-Or start it yourself, with `JAVA_HOME` set to the JDK:
+You can also start it with Gradle, with `JAVA_HOME` set to the JDK:
 
     ./gradlew -q :app:run
 
-Add `--args="--no-browser"` to keep it from opening the browser. Ctrl+C stops it.
+Options then go into `--args`, such as `--args="--no-browser"`.
 
-The page opens with the New game menu. New game and Stop work, and one Start can play up to 100 games in a row. Finished games are in the list after Cancel. You can play a seat against Forge's AI, or watch it play both, so no model is needed.
+The page opens with the New game menu. New game and Stop work, and one Start can play up to 100 games in a row. Finished games are in the list after Cancel. You can play a seat against Forge's AI, a local model or a [friend](#play-with-a-friend), one game at a time. Or watch Forge's AI and local models play each other. No model is needed.
 
-**Local models.** The menu also lists the models that LM Studio or Ollama offer on this computer, for either seat or both, with the votes and help settings. You can watch a model play, with its reasons, or play against one, and then its reasons show when the game is over. The app does not talk to a model itself. It starts `pilot.py` for that, so local models need Python 3.9 or newer and the `pilot.py` in this folder. The app takes `python3` or `python`. To use another one, set `PYTHON` to its path. Without Python the app does everything else, and the menu says why there are no models. For a model server on another computer, start Magic Table with `python3 app.py`.
+**Local models.** The menu also lists the models that LM Studio or Ollama offer on this computer, for either seat or both, with the votes and help settings. You can watch a model play, with its reasons, or play against one, and then its reasons show when the game is over. The app does not talk to a model itself. It starts `pilot.py` for that, so local models need Python 3.9 or newer and the `pilot.py` in this folder. The app takes `python3` or `python`. To use another one, set `PYTHON` to its path. Without Python the app does everything else, and the menu says why there are no models. For a model server on another computer, use the older menu, with `python3 app.py --url ADDRESS`.
 
 You can also name a deck from `decks/` for each seat, to play one game without the menu:
 
@@ -159,7 +165,7 @@ You can also name a deck from `decks/` for each seat, to play one game without t
 
 The games are saved in `games/` like any other. With `./gradlew`, the card data has to be unpacked first, which `magic-table-java.command` or playing any game with Python does. If it is not, the app says how.
 
-**Playing in the browser.** Pick `Me` as the pilot of one seat and Forge's AI for the other, and press Start. You are at the bottom of the board. Every legal choice is a button in words, under the board. Pass and End turn stand at the right, each with what it will skip. After a mulligan you see all seven cards and say whether to keep them. You pick the cards for the bottom only after you keep. If you would end your turn with a land left to play, the page asks first. Everything also works with Tab and Enter.
+**Playing in the browser.** Pick `Me` as the pilot of one seat, and Forge's AI or a local model for the other, and press Start. You are at the bottom of the board. Every legal choice is a button in words, under the board. Pass and End turn stand at the right, each with what it will skip. After a mulligan you see all seven cards and say whether to keep them. You pick the cards for the bottom only after you keep. If you would end your turn with a land left to play, the page asks first. Everything also works with Tab and Enter.
 
 **Clicking the cards.** A card with a gold edge can be clicked, and does what its button does, with one difference: for a lone attacker or block the button sends at once, and a click on the card only picks it. A card in your hand with one choice is played at once. Every other card opens a small list first, so a wrong click sacrifices nothing. A target takes one click. So does an attacker or a block: to block, click your creature and then the attacker. The same again takes it back, and "Done" sends it, also when there is only one. To pick a player, click the name beside their life. Lands can be tapped by clicking after "Tap lands yourself".
 
@@ -186,8 +192,6 @@ The same command plays Brawl and two-player Commander, with `--format=brawl` or 
 Only Forge's AI plays these formats in the app, and only from the command line. The menu, `play.py`, `table.py` and `app.py` play 60-card games only. The page shows each commander, what it costs to cast now, and commander damage. The cost is in mana: convoke, delve and the like are not taken off.
 
 If the server stops answering, the page says that it is not live, dims the board and keeps trying to reconnect. When a set of games ends, the page shows the final score.
-
-If you play a seat yourself, your opponent's hand and thoughts stay hidden until the game is over.
 
 ## Play with a friend
 
@@ -341,7 +345,7 @@ Changes start from a spec. `INTENT.md` says what the project is for, `docs/ARCHI
     make smoke     # one real game between two AI pilots
     make java      # after editing the Java source
 
-`make verify` also tests the Java. It needs a JDK 21, and a network the first time, for Gradle, the jars and JUnit. It never touches `runtime/`, because the tests unpack their own copy of the engine into `build/engine`. Playing needs no JDK 21, Gradle or JUnit.
+`make verify` also tests the Java. It needs a JDK 21, and a network the first time, for Gradle, the jars and JUnit. It never touches `runtime/`, because the tests unpack their own copy of the engine into `build/engine`. The app needs a JDK 21 too, and gets Gradle and its libraries by itself. `play.py` and `app.py` need only Java 21 or newer.
 
 `make java` uses Gradle, which comes with the repository. Set `JAVA_HOME` to a JDK 21 first, because Gradle may not find it by itself. With Homebrew:
 
