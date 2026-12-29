@@ -265,8 +265,9 @@ class RandomGamesTest {
       try (var in = p.getOutputStream()) {
         in.write((seat1 + "\n" + seat2 + "\n" + referee + "\n").getBytes(StandardCharsets.UTF_8));
       }
-      // Before Gradle gives up on the tests, which would not say which game it was.
-      long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(40);
+      // Before Gradle gives up on the tests, which would not say which game it was. Two control
+      // decks take up to 18 seconds on a Mac, and more than 40 on GitHub's computers.
+      long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(80);
       while (!p.waitFor(100, TimeUnit.MILLISECONDS)) {
         // With what every thread was doing, to tell a long game from one that hangs.
         if (System.nanoTime() > end) fail("the game did not end: " + where + "\n" + threads(p));
