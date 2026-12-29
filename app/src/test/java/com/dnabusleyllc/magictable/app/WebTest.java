@@ -19,6 +19,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,8 +31,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
+import org.apache.catalina.connector.Connector;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.tomcat.TomcatWebServer;
 import org.springframework.boot.web.server.WebServer;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -1159,6 +1162,292 @@ class WebTest {
       for (String path : List.of("/answer", "/concede")) {
         assertEquals(403, ask(port, post(path, "{}").replace("%PORT%", "" + port)).status(), path);
       }
+    }
+  }
+
+  /** A friend game in which both have been asked. */
+  private static FriendTest.Servers friendGame(Path folder, String address) throws Exception {
+    FriendTest.friendly(folder);
+    FriendTest.Servers servers = FriendTest.serve(folder, address);
+    try {
+      FriendTest.startFriend(servers, 1);
+    } catch (Exception | AssertionError e) {
+      servers.close();
+      throw e;
+    }
+    return servers;
+  }
+
+  private static Answer theirGet(FriendTest.Servers servers, String path, List<String> headers)
+      throws IOException {
+    return servers.friend(get(path, headers.toArray(String[]::new)));
+  }
+
+  @Test
+  void ownersPortIsAsStrictAsBefore() throws Exception {
+    try (FriendTest.Servers servers = friendGame(temp.resolve("folder"), FriendTest.ADDRESS)) {
+      String secret = servers.secret();
+      String id = Games.JSON.readTree(servers.ask(get("/game")).text()).get("id").asString();
+      String answer =
+          "{\"as\": \"Ada\", \"game\": \"" + id + "\", \"decision\": 1, \"answer\": \"#0\"}";
+      String concede = "{\"as\": \"Ada\", \"game\": \"" + id + "\"}";
+      String[][] posts = {
+        {"/start", SET}, {"/stop", "{}"}, {"/answer", answer}, {"/concede", concede}
+      };
+      for (List<String> headers : otherSites()) {
+        for (String[] each : posts) {
+          Answer refused = servers.ask(post(each[0], each[1], headers));
+          assertNoPermission(refused, 403, each[0] + " " + headers);
+          assertEquals("Forbidden.", refused.text());
+        }
+      }
+      // The name of the setting is the friends', also with a link that works.
+      for (String seat : new String[] {null, "X-Magic-Seat: " + secret}) {
+        List<String> gets = new ArrayList<>(List.of("Host: " + FriendTest.HOST));
+        if (seat != null) {
+          gets.add(seat);
+        }
+        for (String path : List.of("/", "/ada.svg", "/game", "/options", "/games", "/nothing")) {
+          Answer refused = servers.ask(get(path, gets.toArray(String[]::new)));
+          assertNoPermission(refused, 403, path);
+          assertEquals("Forbidden.", refused.text());
+        }
+        List<String> posted = FriendTest.friendsHeaders(seat == null ? null : secret);
+        for (String[] each : posts) {
+          Answer refused = servers.ask(post(each[0], each[1], posted));
+          assertNoPermission(refused, 403, each[0]);
+          assertEquals("Forbidden.", refused.text());
+        }
+      }
+      // And https is not the owner's page.
+      for (String[] each : posts) {
+        List<String> headers = but("Origin", "https://127.0.0.1:%PORT%");
+        headers.add("X-Magic-Seat: " + secret);
+        assertEquals(403, servers.ask(post(each[0], each[1], headers)).status(), each[0]);
+      }
+      assertTrue(servers.options().get("running").asBoolean());
+      assertEquals(1, TableTest.games(temp.resolve("folder")).size());
+      assertFalse(Files.exists(temp.resolve("folder/decks/answers-Ada")));
+    }
+  }
+
+  @Test
+  void friendsPortIsAsStrict() throws Exception {
+    for (String address : List.of(FriendTest.ADDRESS, "https://test.tail1234.ts.net:8443")) {
+      String host = address.substring("https://".length());
+      Path folder = temp.resolve(host.replace(':', '_'));
+      try (FriendTest.Servers servers = friendGame(folder, address)) {
+        String secret = servers.secret();
+        List<String> right =
+            with(with(FriendTest.friendsHeaders(secret), "Host", host), "Origin", address);
+        // What a friend's browser sends is accepted, also without the two that it may leave out.
+        String stale = FriendTest.body(99, "#0");
+        for (List<String> headers :
+            List.of(
+                right,
+                without(right, "Origin"),
+                without(right, "Sec-Fetch-Site"),
+                without(without(right, "Origin"), "Sec-Fetch-Site"))) {
+          Answer answer = servers.friend(post("/answer", stale, headers));
+          assertNoPermission(answer, 200, headers.toString());
+          assertEquals(FriendTest.error(PersonTest.GONE), answer.text());
+          assertEquals(200, theirGet(servers, "/game", headers).status(), "" + headers);
+        }
+        for (String site : List.of("same-origin", "same-site", "none")) {
+          assertEquals(
+              200, theirGet(servers, "/game", with(right, "Sec-Fetch-Site", site)).status(), site);
+        }
+        for (String path : List.of("/game", "/ada.svg", "/nothing", "/options")) {
+          Answer refused = theirGet(servers, path, with(right, "Sec-Fetch-Site", "cross-site"));
+          assertNoPermission(refused, 403, path);
+          assertEquals("Forbidden.", refused.text());
+        }
+        assertEquals(
+            200, theirGet(servers, "/", with(right, "Sec-Fetch-Site", "cross-site")).status());
+
+        String name = FriendTest.HOST;
+        List<String> hosts =
+            new ArrayList<>(
+                List.of(
+                    "127.0.0.1",
+                    "127.0.0.1:" + servers.friendPort(),
+                    "127.0.0.1:" + servers.port(),
+                    "localhost",
+                    "localhost:" + servers.friendPort(),
+                    name + ":443",
+                    name + ":1",
+                    name + ".",
+                    name + ".evil.example",
+                    "evil." + name,
+                    "evil.example",
+                    name.toUpperCase(),
+                    host + "0",
+                    host + " ."));
+        if (host.contains(":")) {
+          hosts.add(name);
+        }
+        for (String wrong : hosts) {
+          List<String> headers = with(right, "Host", wrong);
+          headers.removeIf(h -> h.startsWith("Origin:"));
+          headers.add("Origin: https://" + wrong);
+          for (Answer refused :
+              List.of(
+                  theirGet(servers, "/game", headers),
+                  theirGet(servers, "/", headers),
+                  servers.friend(post("/answer", stale, headers)),
+                  servers.friend(post("/concede", "{}", headers)))) {
+            assertTrue(
+                refused.status() == 403 || refused.status() == 400, wrong + refused.status());
+            assertNoPermission(refused, refused.status(), wrong);
+            if (refused.status() == 403) {
+              assertEquals("Forbidden.", refused.text(), wrong);
+            }
+          }
+        }
+        // No Host at all, or an empty one: Tomcat may answer before the filter does.
+        List<String> none = without(right, "Host");
+        none.add("Host:none");
+        for (List<String> headers : List.of(none, with(right, "Host", ""))) {
+          assertNotEquals(200, theirGet(servers, "/game", headers).status(), "" + headers);
+        }
+        // Every case of the owner's port, as it looks here.
+        List<List<String>> others = new ArrayList<>();
+        for (String value : new String[] {null, "0", "11", "true", "1, 1", ""}) {
+          others.add(with(right, "X-Magic-Table", value));
+        }
+        for (String origin :
+            List.of(
+                "http://" + host,
+                "http://evil.example",
+                "null",
+                "",
+                "https://evil.example",
+                "https://127.0.0.1:" + servers.friendPort(),
+                "https://" + host + "/",
+                "https://" + host + ".evil.example",
+                "https://" + host + ":443",
+                host)) {
+          others.add(with(right, "Origin", origin));
+        }
+        for (String site : List.of("cross-site", "same-site", "none", "")) {
+          others.add(with(right, "Sec-Fetch-Site", site));
+        }
+        for (List<String> headers : others) {
+          for (String[] each :
+              new String[][] {{"/answer", FriendTest.body(1, "#0")}, {"/concede", "{}"}}) {
+            Answer refused = servers.friend(post(each[0], each[1], headers));
+            assertNoPermission(refused, 403, each[0] + " " + headers);
+            assertEquals("Forbidden.", refused.text(), "" + headers);
+          }
+        }
+        assertTrue(servers.options().get("running").asBoolean());
+        assertFalse(Files.exists(folder.resolve("decks/answers-Ben")));
+      }
+    }
+  }
+
+  private static List<String> with(List<String> headers, String name, String value) {
+    List<String> changed = without(headers, name);
+    if (value != null) {
+      changed.add(name + ": " + value);
+    }
+    return changed;
+  }
+
+  private static List<String> without(List<String> headers, String name) {
+    List<String> changed = new ArrayList<>(headers);
+    changed.removeIf(h -> h.startsWith(name + ":"));
+    return changed;
+  }
+
+  @Test
+  void funnelIsRefused() throws Exception {
+    try (FriendTest.Servers servers = friendGame(temp.resolve("folder"), FriendTest.ADDRESS)) {
+      String secret = servers.secret();
+      for (String funnel :
+          List.of(
+              "Tailscale-Funnel-Request: ?1",
+              "Tailscale-Funnel-Request: ",
+              "tailscale-funnel-request: 0")) {
+        List<String> headers = FriendTest.friendsHeaders(secret);
+        headers.add(funnel);
+        for (String path :
+            List.of("/", "/ada.svg", "/ben.svg", "/game", "/options", "/answer", "/nothing")) {
+          Answer refused = theirGet(servers, path, headers);
+          assertNoPermission(refused, 403, funnel + path);
+          assertEquals("Forbidden.", refused.text(), path);
+        }
+        for (String path : List.of("/answer", "/concede", "/coach", "/start")) {
+          Answer refused = servers.friend(post(path, FriendTest.body(1, "#0"), headers));
+          assertNoPermission(refused, 403, funnel + path);
+          assertEquals("Forbidden.", refused.text(), path);
+        }
+      }
+      assertTrue(servers.options().get("running").asBoolean());
+      assertFalse(Files.exists(temp.resolve("folder/decks/answers-Ben")));
+      // The owner's port does not look at it.
+      assertEquals(200, servers.ask(get("/game", "Tailscale-Funnel-Request: ?1")).status());
+    }
+  }
+
+  @Test
+  void friendsPortHasTheSameHeaders() throws Exception {
+    try (FriendTest.Servers servers = friendGame(temp.resolve("folder"), FriendTest.ADDRESS)) {
+      String secret = servers.secret();
+      String host = "Host: " + FriendTest.HOST;
+      Map<String, Integer> requests = new LinkedHashMap<>();
+      requests.put(get("/", host), 200);
+      requests.put(FriendTest.fget("/game", secret), 200);
+      requests.put(get("/game", host), 403);
+      requests.put(get("/nothing", host), 404);
+      requests.put(get("/|", host), 400);
+      requests.put(get("/", "Host:none"), 400);
+      requests.put(get("/", "Host: evil.example"), 403);
+      requests.put(get("/" + "a".repeat(70_000), host), 414);
+      // A long header line, such as the cookies of other local pages, is taken.
+      requests.put(get("/", host, "Cookie: a=" + "b".repeat(60_000)), 200);
+      requests.put(request("PUT /", host), 501);
+      requests.put(request("TRACE /", host), 501);
+      requests.put(request("OPTIONS *", host), 501);
+      requests.put(request("OPTIONS /game", host), 501);
+      requests.put(request("CONNECT a:1", host), 501);
+      requests.put(get("/", host, "Expect: nothing"), 417);
+      // Refused before the body, so it is not asked for.
+      requests.put(
+          request("POST /answer", host, "Content-Length: 100", "Expect: 100-continue"), 403);
+      List<String> right = FriendTest.friendsHeaders("x".repeat(43));
+      right.add("Content-Length: 100");
+      right.add("Expect: 100-continue");
+      requests.put(request("POST /answer", right.toArray(String[]::new)), 403);
+      for (var each : requests.entrySet()) {
+        String about = each.getKey().lines().findFirst().orElseThrow();
+        Answer answer = servers.friend(each.getKey());
+        assertNoPermission(answer, each.getValue(), about);
+        assertEquals("no-store", answer.header("Cache-Control"), about);
+        assertFalse(answer.text().toLowerCase().contains("exception"), about);
+        assertEquals(null, answer.header("Server"), about);
+        assertEquals(null, answer.header("Keep-Alive"), about);
+      }
+      assertEquals(
+          servers.ask(get("/")).header("Content-Security-Policy"),
+          servers.friend(get("/", host)).header("Content-Security-Policy"));
+      // The settings of the first connector, and the address.
+      Connector[] both =
+          ((TomcatWebServer) ((WebServerApplicationContext) servers.app()).getWebServer())
+              .getTomcat()
+              .getService()
+              .findConnectors();
+      assertEquals(2, both.length);
+      for (Connector connector : both) {
+        assertTrue(connector.getAllowTrace());
+        assertEquals("false", "" + connector.getProperty("useKeepAliveResponseHeader"));
+        assertEquals("onRead", "" + connector.getProperty("continueResponseTiming"));
+        assertEquals("65536", "" + connector.getProperty("maxHttpRequestHeaderSize"));
+        assertEquals("/127.0.0.1", "" + connector.getProperty("address"));
+      }
+      assertEquals(both[0].getURIEncoding(), both[1].getURIEncoding());
+      assertEquals(both[0].getProtocolHandlerClassName(), both[1].getProtocolHandlerClassName());
+      assertEquals(both[0].getMaxPostSize(), both[1].getMaxPostSize());
     }
   }
 

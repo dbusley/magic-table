@@ -17,20 +17,26 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.catalina.AccessLog;
+import org.apache.catalina.connector.Connector;
 import org.apache.catalina.connector.Request;
 import org.apache.catalina.connector.Response;
 import org.apache.catalina.valves.ErrorReportValve;
 import org.apache.catalina.valves.ValveBase;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServer;
+import org.springframework.boot.web.servlet.ServletContextInitializer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** The routes, the checks and the headers. */
 final class Web implements Filter {
+  private static final String NO_LINK = "This link does not work.";
   private static final Pattern SCRIPT = Pattern.compile("(?s)<script>(.*?)</script>");
 
   private final Path folder;
@@ -39,6 +45,11 @@ final class Web implements Filter {
   private final Launcher launcher;
   // Null when pictures are off.
   private final Pictures pictures;
+  // The setting, or null without --friends.
+  private final String friends;
+  // The ports of the server, from server(). The friends' port is 0 if there is none.
+  private int port;
+  private int friendsPort;
   private final byte[] page;
   private final Map<String, String> headers;
 
@@ -49,6 +60,12 @@ final class Web implements Filter {
 
   /** The same, with the pictures of cards. */
   Web(Path folder, Table table, Launcher launcher, Pictures pictures) {
+    this(folder, table, launcher, pictures, null);
+  }
+
+  /** The same, with a port for friends if `friends` is the setting. */
+  Web(Path folder, Table table, Launcher launcher, Pictures pictures, String friends) {
+    this.friends = friends;
     this.pictures = pictures;
     this.folder = folder;
     this.table = table;
@@ -93,7 +110,29 @@ final class Web implements Filter {
 
   /** A server that listens on 127.0.0.1 only, whatever the settings say. */
   TomcatServletWebServerFactory server(int port) {
-    TomcatServletWebServerFactory server = new TomcatServletWebServerFactory(port);
+    return server(port, 0);
+  }
+
+  /** `friendsPort` 0 means that there is none. */
+  TomcatServletWebServerFactory server(int port, int friendsPort) {
+    this.port = port;
+    this.friendsPort = friendsPort;
+    TomcatServletWebServerFactory server =
+        new TomcatServletWebServerFactory(port) {
+          @Override
+          public WebServer getWebServer(ServletContextInitializer... initializers) {
+            if (friendsPort != 0) {
+              // Spring sets up its first connector only, so this one is set up in the same way.
+              Connector other = new Connector(getProtocol());
+              customizeConnector(other);
+              // So that a port taken meanwhile is an error that ViewerApp knows.
+              other.setThrowOnFailure(true);
+              other.setPort(friendsPort);
+              addAdditionalConnectors(other);
+            }
+            return super.getWebServer(initializers);
+          }
+        };
     server.setAddress(ViewerApp.here());
     server.addEngineValves(new Headers());
     server.addConnectorCustomizers(
@@ -132,20 +171,40 @@ final class Web implements Filter {
     String path = asked.getRequestURI(); // Not decoded, so only the exact path matches.
     String host = asked.getHeader("Host");
     String name = host == null ? "" : host.split(":", -1)[0];
+    // By the socket. getServerPort() is from the Host header, which the sender writes. Whatever
+    // did not arrive on the owner's port is a friend's.
+    boolean friend = friendsPort != 0 && asked.getLocalPort() != port;
     if (!method.equals("GET") && !method.equals("POST")) {
       refuse(answer, 501, "Not supported.");
-    } else if (!name.equals("127.0.0.1") && !name.equals("localhost")) {
+    } else if (friend
+        ? !friends.substring("https://".length()).equals(host)
+            || asked.getHeader("Tailscale-Funnel-Request") != null
+        : !name.equals("127.0.0.1") && !name.equals("localhost")) {
       refuse(answer, 403, "Forbidden.");
     } else if (method.equals("POST")) {
-      post(asked, answer, host);
+      post(asked, answer, host, friend);
     } else if ("cross-site".equals(asked.getHeader("Sec-Fetch-Site")) && !path.equals("/")) {
       refuse(answer, 403, "Forbidden.");
     } else {
       try {
-        switch (path) {
+        switch (friend && !path.equals("/") && !path.endsWith(".svg") ? "friend " + path : path) {
           case "/" -> send(answer, "text/html; charset=utf-8", page);
           case "/ada.svg", "/ben.svg" ->
               send(answer, "image/svg+xml", Files.readAllBytes(folder.resolve(path.substring(1))));
+          case "friend /game" -> {
+            String query = asked.getQueryString();
+            // Built by the table for this friend. Nothing about pictures is added.
+            ObjectNode game =
+                launcher.shownToFriend(
+                    secret(asked),
+                    number(value(query, "from", "0")),
+                    number(value(query, "decision", "0")));
+            if (game == null) {
+              refuse(answer, 403, NO_LINK);
+            } else {
+              json(answer, game);
+            }
+          }
           case "/options" ->
               json(
                   answer,
@@ -171,7 +230,7 @@ final class Web implements Filter {
             json(answer, game);
           }
           default -> {
-            if (path.startsWith("/picture/")) {
+            if (!friend && path.startsWith("/picture/")) {
               picture(answer, path.substring("/picture/".length()));
             } else {
               refuse(answer, 404, "Not found.");
@@ -182,6 +241,12 @@ final class Web implements Filter {
         refuse(answer, 500, "Something went wrong.");
       }
     }
+  }
+
+  /** The one link of the request, or "", which opens nothing. */
+  private static String secret(HttpServletRequest asked) {
+    List<String> all = Collections.list(asked.getHeaders("X-Magic-Seat"));
+    return all.size() == 1 ? all.get(0) : "";
   }
 
   /** 200 with the picture, 202 while it is on its way, else 404. Only a picture may be kept. */
@@ -202,17 +267,32 @@ final class Web implements Filter {
    * Start, Stop, and a person's answer and concession, with the checks of do_POST in viewer.py, in
    * its order.
    */
-  private void post(HttpServletRequest asked, HttpServletResponse answer, String host)
+  private void post(
+      HttpServletRequest asked, HttpServletResponse answer, String host, boolean friend)
       throws IOException {
     String origin = asked.getHeader("Origin");
     String site = asked.getHeader("Sec-Fetch-Site");
     // Other sites cannot send X-Magic-Table without a permission that nobody gives them.
     if (launcher == null
         || !"1".equals(asked.getHeader("X-Magic-Table"))
-        || origin != null && !origin.equals("http://" + host)
+        || origin != null && !origin.equals((friend ? "https://" : "http://") + host)
         || site != null && !site.equals("same-origin")) {
       refuse(answer, 403, "Forbidden.");
       return;
+    }
+    String path = asked.getRequestURI();
+    String secret = null;
+    if (friend) {
+      // The path and then the link, both before anything of the body.
+      if (!path.equals("/answer") && !path.equals("/concede")) {
+        refuse(answer, 404, "Not found.");
+        return;
+      }
+      secret = secret(asked);
+      if (!launcher.invited(secret)) {
+        refuse(answer, 403, NO_LINK);
+        return;
+      }
     }
     String size = asked.getHeader("Content-Length");
     if (size == null || !size.matches("[0-9]+") || number(size) > 4096) {
@@ -232,26 +312,33 @@ final class Web implements Filter {
         refuse(answer, 400, "Bad request.");
         return;
       }
-      String path = asked.getRequestURI();
-      // viewer.py compares the path with its query.
+      // viewer.py compares the path with its query. A friend's query is not read.
       boolean plain = asked.getQueryString() == null;
       String error =
-          switch (plain ? path : "") {
-            case "/start" -> launcher.start(body);
-            case "/stop" -> launcher.stop();
-            case "/answer" ->
-                launcher.answer(
-                    body.path("as").stringValue(""),
-                    body.path("game").stringValue(""),
-                    Launcher.whole(body.path("decision")),
-                    body.path("answer").stringValue(null));
-            case "/concede" ->
-                launcher.concede(
-                    body.path("as").stringValue(""), body.path("game").stringValue(""));
-            default -> null;
-          };
+          friend
+              ? path.equals("/concede")
+                  ? launcher.concedeFriend(secret)
+                  : launcher.answerFriend(
+                      secret,
+                      Launcher.whole(body.path("decision")),
+                      body.path("answer").stringValue(null))
+              : switch (plain ? path : "") {
+                case "/start" -> launcher.start(body);
+                case "/stop" -> launcher.stop();
+                case "/answer" ->
+                    launcher.answer(
+                        body.path("as").stringValue(""),
+                        body.path("game").stringValue(""),
+                        Launcher.whole(body.path("decision")),
+                        body.path("answer").stringValue(null));
+                case "/concede" ->
+                    launcher.concede(
+                        body.path("as").stringValue(""), body.path("game").stringValue(""));
+                default -> null;
+              };
       if (error == null) {
-        refuse(answer, 404, "Not found.");
+        // For a friend: the link ended while the body came.
+        refuse(answer, friend ? 403 : 404, friend ? NO_LINK : "Not found.");
       } else {
         json(answer, Games.JSON.createObjectNode().put("error", error));
       }

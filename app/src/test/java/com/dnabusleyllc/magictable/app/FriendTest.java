@@ -1,0 +1,996 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.dnabusleyllc.magictable.app;
+
+import static com.dnabusleyllc.magictable.app.TableTest.tell;
+import static com.dnabusleyllc.magictable.app.TableTest.until;
+import static com.dnabusleyllc.magictable.app.WebTest.ask;
+import static com.dnabusleyllc.magictable.app.WebTest.get;
+import static com.dnabusleyllc.magictable.app.WebTest.post;
+import static com.dnabusleyllc.magictable.app.WebTest.request;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.dnabusleyllc.magictable.app.WebTest.Answer;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+class FriendTest {
+  static final String ADDRESS = "https://test.tail1234.ts.net";
+  static final String HOST = "test.tail1234.ts.net";
+  static final String BAD = "This link does not work.";
+  private static final String[] SEATS = {"Ada", "Ben"};
+
+  @TempDir Path temp;
+
+  /** The app with friends, on two ports of its own. */
+  record Servers(
+      ConfigurableApplicationContext app, Launcher launcher, int port, int friendPort, String host)
+      implements AutoCloseable {
+    Answer ask(String request) throws IOException {
+      return WebTest.ask(port, request.replace("%PORT%", "" + port));
+    }
+
+    Answer friend(String request) throws IOException {
+      return WebTest.ask(friendPort, request.replace("%PORT%", "" + friendPort));
+    }
+
+    ObjectNode options() throws IOException {
+      return (ObjectNode) Games.JSON.readTree(ask(get("/options")).text());
+    }
+
+    /** The secret of the link that the owner is told, or null. */
+    String secret() throws IOException {
+      JsonNode link = options().get("link");
+      return link == null ? null : link.asString().substring(link.asString().indexOf('=') + 1);
+    }
+
+    String start(String ada, String ben) throws IOException {
+      return ask(post("/start", set(ada, ben, "zzada_deck", "zzben_deck"))).text();
+    }
+
+    @Override
+    public void close() throws InterruptedException {
+      launcher.close();
+      app.close();
+    }
+  }
+
+  static String set(String ada, String ben, String deckA, String deckB) {
+    return Games.JSON
+        .createObjectNode()
+        .put("deck_a", deckA)
+        .put("deck_b", deckB)
+        .put("ada", ada)
+        .put("ben", ben)
+        .put("games", 1)
+        .put("votes", 5)
+        .put("help", true)
+        .toString();
+  }
+
+  static Servers serve(Path folder) throws IOException {
+    return serve(folder, ADDRESS);
+  }
+
+  static Servers serve(Path folder, String address) throws IOException {
+    // The same lock as WebTest.start: Spring cannot start two servers at once in one Java.
+    synchronized (WebTest.class) {
+      for (int again = 3; ; again--) {
+        int first = WebTest.freePorts(2);
+        Launcher launcher = new Launcher(folder, new Pilots(folder, null), address);
+        try {
+          ConfigurableApplicationContext app =
+              ViewerApp.start(folder, launcher, address, first + 1, first, first);
+          int port = ((WebServerApplicationContext) app).getWebServer().getPort();
+          return new Servers(app, launcher, port, first + 1, address.substring(8));
+        } catch (IllegalStateException e) {
+          if (again == 0) {
+            throw e;
+          }
+        }
+      }
+    }
+  }
+
+  static String fget(String target, String secret, String... more) {
+    List<String> headers = new ArrayList<>(List.of("Host: " + HOST));
+    if (secret != null) {
+      headers.add("X-Magic-Seat: " + secret);
+    }
+    headers.addAll(List.of(more));
+    return get(target, headers.toArray(String[]::new));
+  }
+
+  /** What a friend's browser sends. */
+  static List<String> friendsHeaders(String secret) {
+    List<String> headers =
+        new ArrayList<>(
+            List.of(
+                "Host: " + HOST,
+                "X-Magic-Table: 1",
+                "Origin: https://" + HOST,
+                "Sec-Fetch-Site: same-origin",
+                "Content-Type: application/json"));
+    if (secret != null) {
+      headers.add("X-Magic-Seat: " + secret);
+    }
+    return headers;
+  }
+
+  static String fpost(String path, String body, String secret) {
+    return post(path, body, friendsHeaders(secret));
+  }
+
+  static ObjectNode json(Answer answer) {
+    return (ObjectNode) Games.JSON.readTree(answer.text());
+  }
+
+  static String error(String text) {
+    return Games.JSON.createObjectNode().put("error", text).toString();
+  }
+
+  static String body(int decision, String answer) {
+    return Games.JSON.createObjectNode().put("decision", decision).put("answer", answer).toString();
+  }
+
+  private static String ownBody(String as, String game, int decision, String answer) {
+    return Games.JSON
+        .createObjectNode()
+        .put("as", as)
+        .put("game", game)
+        .put("decision", decision)
+        .put("answer", answer)
+        .toString();
+  }
+
+  // What each seat alone knows: names, ids, texts and words of its view.
+
+  private static String mark(int seat) {
+    return "Q" + SEATS[seat].toLowerCase();
+  }
+
+  private static String ids(int seat) {
+    return seat == 0 ? "9101001" : "9202002";
+  }
+
+  private static String view(int seat, int question) {
+    String mark = mark(seat);
+    return """
+           {"line":%d,"you":{"name":"%s","life":20},\
+           "hand":[{"id":%s0%d,"name":"%s Card","zone":"Hand","mine":true}],\
+           "said":[{"kind":"revealed","zone":"Library","of":1,"cards":[{"name":"%s Revealed"}]}],\
+           "worked":{"note":"%s Worked"},\
+           "question":{"kind":"choose","title":"%s Question %d","min":1,"max":1,\
+           "choices":[{"id":"#0","kind":"text","label":"%s Choice"}]},\
+           "cards":{"%s Card":{"type":"%s Type","text":"%s Text","colors":"C"}}}\
+           """
+        .formatted(
+            question,
+            SEATS[seat],
+            ids(seat),
+            question,
+            mark,
+            mark,
+            mark,
+            mark,
+            question,
+            mark,
+            mark,
+            mark,
+            mark);
+  }
+
+  /** A picture from a saved game with two hands that are named like nothing else. */
+  private static String picture(String from) {
+    ObjectNode all = PersonTest.object(from);
+    ObjectNode cards = (ObjectNode) all.get("cards");
+    for (int seat = 0; seat < 2; seat++) {
+      ObjectNode player = (ObjectNode) all.get("players").get(seat);
+      ArrayNode hand = player.putArray("hand");
+      hand.addObject().put("i", Integer.parseInt(ids(seat) + "01")).put("n", mark(seat) + " Card");
+      cards
+          .putObject(mark(seat) + " Card")
+          .put("type", mark(seat) + " Type")
+          .put("text", mark(seat) + " Text");
+      all.withArray("log")
+          .add(
+              "Zone Change: "
+                  + mark(seat)
+                  + " Drawn ("
+                  + ids(seat)
+                  + "09) was put into Hand from Library.");
+    }
+    all.put("nlog", all.get("nlog").asInt() + 2);
+    return all.toString();
+  }
+
+  /** The stand-in, with decks of the test and two questions for each seat. */
+  static Path friendly(Path folder) throws IOException {
+    TableTest.standIn(folder);
+    for (String deck : List.of("zzada_deck", "zzben_deck")) {
+      Files.writeString(folder.resolve("decks/" + deck + ".txt"), "60 Mountain\n");
+    }
+    for (int seat = 0; seat < 2; seat++) {
+      tell(folder, "views-" + SEATS[seat], view(seat, 1) + "\n" + view(seat, 2) + "\n");
+    }
+    tell(folder, "pictures", picture(PersonTest.EARLY) + "\n" + picture(PersonTest.LATE) + "\n");
+    return folder;
+  }
+
+  /** Starts a game with the friend in this seat and waits until both are asked. */
+  static void startFriend(Servers servers, int friend) throws Exception {
+    String[] pilots = {"me", "me"};
+    pilots[friend] = "friend";
+    for (int again = 3; ; again--) {
+      assertEquals(error(""), servers.start(pilots[0], pilots[1]));
+      String secret = servers.secret();
+      until(
+          "the questions, or an error",
+          () -> {
+            try {
+              return TableTest.portTaken(servers.options().get("error").asString())
+                  || asked(servers, secret, friend, 1);
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      if (again == 0 || !TableTest.portTaken(servers.options().get("error").asString())) {
+        return;
+      }
+    }
+  }
+
+  /** Whether both seats have been asked question `decision`, with the last picture. */
+  private static boolean asked(Servers servers, String secret, int friend, int decision)
+      throws IOException {
+    JsonNode theirs =
+        Games.JSON.readTree(
+            servers
+                .friend(get("/game", "Host: " + servers.host(), "X-Magic-Seat: " + secret))
+                .text());
+    JsonNode mine = Games.JSON.readTree(servers.ask(get("/game?as=" + SEATS[1 - friend])).text());
+    return theirs.path("seat").path("decision").asInt() == decision
+        && mine.path("seat").path("decision").asInt() == decision;
+  }
+
+  private static void untilAsked(Servers servers, String secret, int friend, int decision)
+      throws InterruptedException {
+    until(
+        "question " + decision,
+        () -> {
+          try {
+            return asked(servers, secret, friend, decision);
+          } catch (IOException e) {
+            return false;
+          }
+        });
+  }
+
+  private static String id(Servers servers) throws IOException {
+    return json(servers.ask(get("/game"))).get("id").asString();
+  }
+
+  private static void untilOver(Servers servers) throws InterruptedException {
+    until(
+        "the end of the set",
+        () -> {
+          try {
+            return !servers.options().get("running").asBoolean();
+          } catch (IOException e) {
+            return false;
+          }
+        });
+  }
+
+  private static void answerAll(Servers servers, String secret, int friend) throws Exception {
+    String mine = SEATS[1 - friend];
+    for (int question = 1; question <= 2; question++) {
+      untilAsked(servers, secret, friend, question);
+      String id = id(servers);
+      assertEquals(
+          error(""), servers.friend(fpost("/answer", body(question, "#0"), secret)).text());
+      assertEquals(
+          error(""), servers.ask(post("/answer", ownBody(mine, id, question, "#0"))).text());
+    }
+    untilOver(servers);
+  }
+
+  private static String all(Answer answer) {
+    return answer.status() + " " + answer.headers() + " " + answer.text();
+  }
+
+  private static void assertNothing(Answer answer, List<String> hidden, String about) {
+    for (String each : hidden) {
+      assertFalse(
+          all(answer).contains(each), each + " in the answer to " + about + ": " + all(answer));
+    }
+  }
+
+  // AC-4
+
+  @Test
+  void reachesOnlyTheirSeat() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    try (Servers servers = serve(folder)) {
+      // With no game on: nothing starts.
+      String set = set("ai", "ai", "zzada_deck", "zzben_deck");
+      assertEquals(404, servers.friend(fpost("/start", set, "x".repeat(43))).status());
+      assertFalse(Files.exists(folder.resolve("games")));
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      Answer unknown = servers.friend(fget("/nothing", secret));
+      assertEquals(404, unknown.status());
+      assertEquals("Not found.", unknown.text());
+      String key = "0".repeat(32);
+      for (String path :
+          List.of(
+              "/options",
+              "/games",
+              "/start",
+              "/stop",
+              "/decks",
+              "/deck",
+              "/check",
+              "/save",
+              "/picture/" + key,
+              "/picture/",
+              "/coach",
+              "/answer",
+              "/concede",
+              "/game/",
+              "//game",
+              "/ada.svg/",
+              "/index.html",
+              "/viewer.html")) {
+        for (String with : new String[] {secret, null, "x".repeat(43)}) {
+          Answer refused = servers.friend(fget(path, with));
+          assertEquals(404, refused.status(), path);
+          assertEquals("Not found.", refused.text(), path);
+        }
+      }
+      for (String path :
+          List.of(
+              "/options",
+              "/games",
+              "/start",
+              "/stop",
+              "/decks",
+              "/deck",
+              "/check",
+              "/save",
+              "/picture/" + key,
+              "/coach",
+              "/game",
+              "/nothing",
+              "/",
+              "/ada.svg")) {
+        for (String with : new String[] {secret, null}) {
+          Answer refused = servers.friend(fpost(path, set, with));
+          assertEquals(404, refused.status(), path);
+          assertEquals("Not found.", refused.text(), path);
+        }
+      }
+      for (String path : List.of("/", "/ada.svg", "/ben.svg")) {
+        Answer file = servers.friend(fget(path, null));
+        assertEquals(200, file.status(), path);
+        assertArrayEquals(servers.ask(get(path)).body(), file.body(), path);
+      }
+      assertTrue(servers.options().get("running").asBoolean());
+      assertEquals(1, TableTest.games(folder).size());
+      assertEquals(200, servers.friend(fget("/game", secret)).status());
+    }
+    // Pictures: the friends' port neither asks for them nor serves them.
+    Path pictured = friendly(temp.resolve("pictured"));
+    PicturesTest.Scryfall net = new PicturesTest.Scryfall();
+    Launcher launcher = new Launcher(pictured, new Pilots(pictured, null), ADDRESS);
+    try (Pictures pictures = new Pictures(pictured, net, Clock.systemUTC(), 0)) {
+      int port = WebTest.freePorts(2);
+      var server =
+          new Web(pictured, null, launcher, pictures, ADDRESS)
+              .server(port, port + 1)
+              .getWebServer();
+      server.start();
+      try {
+        assertEquals(
+            error(""),
+            ask(
+                    port,
+                    post("/start", set("me", "friend", "zzada_deck", "zzben_deck"))
+                        .replace("%PORT%", "" + port))
+                .text());
+        JsonNode link = Games.JSON.readTree(ask(port, get("/options")).text()).get("link");
+        String secret = link.asString().substring(link.asString().indexOf('=') + 1);
+        until(
+            "the friend's question",
+            () -> {
+              try {
+                return Games.JSON
+                        .readTree(ask(port + 1, fget("/game", secret)).text())
+                        .path("seat")
+                        .path("decision")
+                        .asInt()
+                    == 1;
+              } catch (IOException e) {
+                return false;
+              }
+            });
+        ObjectNode theirs =
+            (ObjectNode) Games.JSON.readTree(ask(port + 1, fget("/game", secret)).text());
+        assertFalse(theirs.has("pictures"), theirs.toString());
+        assertEquals(List.of(), net.asked);
+        // A key that the owner has been told is no more there for a friend.
+        JsonNode keys = Games.JSON.readTree(ask(port, get("/game?as=Ada")).text()).get("pictures");
+        assertTrue(keys.size() > 0, "the owner has pictures");
+        for (JsonNode each : keys) {
+          Answer picture = ask(port + 1, fget("/picture/" + each.asString(), secret));
+          assertEquals(404, picture.status());
+          assertEquals("Not found.", picture.text());
+        }
+      } finally {
+        launcher.close();
+        server.stop();
+        server.destroy();
+      }
+    }
+  }
+
+  // AC-5
+
+  @Test
+  void noOtherGames() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    WebTest.replay(
+        folder,
+        "g1",
+        "{\"id\":\"g1\",\"frames\":[\"OLDGAME\"],\"feed\":[],\"cards\":{},\"label\":\"OLDLABEL\"}");
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 0);
+      String first = id(servers);
+      assertEquals(error(""), servers.ask(post("/stop", "{}")).text());
+      untilOver(servers);
+      startFriend(servers, 0);
+      String secret = servers.secret();
+      String now = id(servers);
+      assertNotEquals(first, now);
+      ObjectNode own = json(servers.friend(fget("/game", secret)));
+      for (String query :
+          List.of("?id=g1", "?id=" + first, "?id=" + now, "?id=live", "?id=nothing", "?game=g1")) {
+        ObjectNode answer = json(servers.friend(fget("/game" + query, secret)));
+        assertEquals(own, answer, query);
+        assertEquals("friend", answer.get("id").asString());
+        assertFalse(answer.toString().contains("OLD"), query);
+        assertFalse(answer.toString().contains(first), query);
+      }
+    }
+  }
+
+  // AC-6
+
+  /** Every request that the port knows, with good and bad links. */
+  private static void searchFriends(Servers servers, String secret, List<String> hidden)
+      throws IOException {
+    for (String with : new String[] {secret, null, "", "x".repeat(43), "short"}) {
+      for (String path : List.of("/", "/ada.svg", "/ben.svg")) {
+        assertNothing(servers.friend(fget(path, with)), hidden, path);
+      }
+      for (String query :
+          List.of(
+              "",
+              "?from=0",
+              "?from=1",
+              "?from=1000000",
+              "?from=x&decision=1",
+              "?decision=1",
+              "?decision=2",
+              "?as=Ada",
+              "?as=Ben&id=live",
+              "?feed=0&from=0")) {
+        assertNothing(servers.friend(fget("/game" + query, with)), hidden, "/game" + query);
+      }
+      for (String path : List.of("/options", "/games", "/answer", "/coach", "/nothing")) {
+        assertNothing(servers.friend(fget(path, with)), hidden, path);
+      }
+      // Nothing that would take an answer or end the game.
+      for (String[] each :
+          new String[][] {
+            {"/answer", "{}"},
+            {"/answer", "{\"decision\":99,\"answer\":\"#0\"}"},
+            {"/answer", "{\"decision\":1,\"answer\":\"#99\"}"},
+            {"/answer", "["},
+            {"/concede", "["},
+            {"/start", "{}"},
+            {"/game", "{}"}
+          }) {
+        assertNothing(servers.friend(fpost(each[0], each[1], with)), hidden, each[0]);
+      }
+    }
+    for (String request :
+        List.of(
+            get("/game"),
+            request("PUT /game"),
+            request("TRACE /game"),
+            request("OPTIONS *"),
+            get("/game", "Host: " + HOST, "Expect: nothing"),
+            get("/game|", "Host: " + HOST),
+            get("/game?x=" + "a".repeat(70_000), "Host: " + HOST))) {
+      assertNothing(servers.friend(request), hidden, request);
+    }
+  }
+
+  @Test
+  void friendSeesNothingOfTheOwner() throws Exception {
+    for (int friend = 0; friend < 2; friend++) {
+      int owner = 1 - friend;
+      Path folder = friendly(temp.resolve("friend" + friend));
+      try (Servers servers = serve(folder)) {
+        startFriend(servers, friend);
+        String secret = servers.secret();
+        String id = id(servers);
+        ObjectNode mine = json(servers.ask(get("/game?as=" + SEATS[owner])));
+        assertTrue(mine.toString().contains(mark(owner) + " Card"), "the owner sees their hand");
+        assertTrue(mine.toString().contains(mark(owner) + " Worked"), mine.toString());
+        List<String> hidden =
+            new ArrayList<>(
+                List.of(
+                    mark(owner),
+                    ids(owner),
+                    "zzada",
+                    "zzben",
+                    "zz",
+                    id,
+                    secret,
+                    "\"record\"",
+                    "\"decks\"",
+                    "Ada 1, Ben 0"));
+        hidden.addAll(keys(folder));
+        ObjectNode theirs = json(servers.friend(fget("/game", secret)));
+        assertTrue(theirs.toString().contains(mark(friend) + " Card"), "their own hand");
+        assertTrue(theirs.toString().contains(mark(friend) + " Worked"), theirs.toString());
+        searchFriends(servers, secret, hidden);
+        // Some of the owner's questions are refused by the table, which the friend is not told.
+        assertEquals(
+            error(""), servers.ask(post("/answer", ownBody(SEATS[owner], id, 1, "#0"))).text());
+        searchFriends(servers, secret, hidden);
+        assertEquals(error(""), servers.friend(fpost("/answer", body(1, "#0"), secret)).text());
+        untilAsked(servers, secret, friend, 2);
+        searchFriends(servers, secret, hidden);
+        assertEquals(
+            error(""), servers.ask(post("/answer", ownBody(SEATS[owner], id, 2, "#0"))).text());
+        assertEquals(error(""), servers.friend(fpost("/answer", body(2, "#0"), secret)).text());
+        untilOver(servers);
+        ObjectNode over = json(servers.friend(fget("/game", secret)));
+        assertFalse(over.get("live").asBoolean(), over.toString());
+        assertEquals("Ada wins on turn 9", over.get("result").asString());
+        searchFriends(servers, secret, hidden);
+      }
+    }
+    // What the table says of the owner's answer is the owner's alone.
+    Path folder = friendly(temp.resolve("refused"));
+    tell(folder, "views-Ada", view(0, 1) + "\nREJECT Qada Problem\n" + view(0, 2) + "\n");
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      assertEquals(
+          error(""), servers.ask(post("/answer", ownBody("Ada", id(servers), 1, "#0"))).text());
+      until(
+          "the refusal",
+          () -> {
+            try {
+              return servers.ask(get("/game?as=Ada")).text().contains("Qada Problem");
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      searchFriends(servers, secret, List.of("Qada", "9101001", "zz"));
+    }
+  }
+
+  private static List<String> keys(Path folder) throws IOException {
+    List<String> keys = new ArrayList<>();
+    for (String line : Files.readString(folder.resolve("decks/stdin")).split("\n")) {
+      for (String word : line.split(" ")) {
+        if (word.matches("[0-9a-f]{16}")) {
+          keys.add(word);
+        }
+      }
+    }
+    assertEquals(3, keys.size());
+    return keys;
+  }
+
+  // AC-7
+
+  @Test
+  void ownerSeesNothingOfTheFriend() throws Exception {
+    for (int friend = 0; friend < 2; friend++) {
+      int owner = 1 - friend;
+      Path folder = friendly(temp.resolve("friend" + friend));
+      String problem = mark(friend) + " Problem";
+      tell(
+          folder,
+          "views-" + SEATS[friend],
+          view(friend, 1) + "\nREJECT " + mark(friend) + " Problem\n" + view(friend, 2) + "\n");
+      try (Servers servers = serve(folder)) {
+        startFriend(servers, friend);
+        String secret = servers.secret();
+        String id = id(servers);
+        List<String> hidden = List.of(mark(friend), ids(friend));
+        for (int question = 0; question < 2; question++) {
+          for (String game : List.of("live", id)) {
+            for (String as : List.of("Ada", "Ben", "", "Nobody")) {
+              for (String from : List.of("0", "1", "x")) {
+                Answer answer =
+                    servers.ask(get("/game?id=" + game + "&from=" + from + "&as=" + as));
+                assertNothing(answer, hidden, answer.text());
+                assertNothing(
+                    servers.ask(get("/game?id=" + game + "&as=" + as, "X-Magic-Seat: " + secret)),
+                    hidden,
+                    as);
+                ObjectNode shown = json(answer);
+                assertEquals(as.equals(SEATS[owner]), shown.has("seat"), as);
+                assertFalse(shown.has("label") || shown.has("decks"), shown.toString());
+                assertEquals("[\"" + SEATS[owner] + "\"]", shown.get("people").toString());
+                assertEquals("you", shown.get("pilots").get(owner).asString());
+                assertEquals("a friend", shown.get("pilots").get(friend).asString());
+              }
+            }
+          }
+          for (String path : List.of("/options", "/games")) {
+            assertNothing(servers.ask(get(path)), hidden, path);
+          }
+          String friendName = SEATS[friend];
+          assertEquals(
+              error(PersonTest.NO_SEAT),
+              servers.ask(post("/answer", ownBody(friendName, id, 1, "#0"))).text());
+          String concede =
+              Games.JSON.createObjectNode().put("as", friendName).put("game", id).toString();
+          assertEquals(error(PersonTest.NO_SEAT), servers.ask(post("/concede", concede)).text());
+          assertTrue(servers.options().get("running").asBoolean());
+          assertFalse(Files.exists(folder.resolve("decks/answers-" + friendName)));
+          if (question == 0) {
+            assertEquals(error(""), servers.friend(fpost("/answer", body(1, "#0"), secret)).text());
+            until(
+                "the refusal",
+                () -> {
+                  try {
+                    return servers.friend(fget("/game", secret)).text().contains(problem);
+                  } catch (IOException e) {
+                    return false;
+                  }
+                });
+          }
+        }
+      }
+    }
+  }
+
+  // AC-9
+
+  @Test
+  void theLinkDecidesTheSeat() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      String id = id(servers);
+      ObjectNode theirs = json(servers.friend(fget("/game", secret)));
+      assertEquals("Ben", theirs.get("seat").get("name").asString());
+      for (String request :
+          List.of(
+              fget("/game?as=Ada", secret),
+              fget("/game?as=Ada&game=" + id + "&id=" + id, secret),
+              fget("/game", secret, "X-Forwarded-Port: " + servers.port()),
+              fget("/game", secret, "X-Forwarded-Host: 127.0.0.1:" + servers.port()),
+              fget("/game", secret, "Forwarded: host=127.0.0.1:" + servers.port()),
+              fget("/game", secret, "Tailscale-User-Login: owner@example.com"),
+              fget("/game", secret, "Tailscale-User-Name: Ada"))) {
+        assertEquals(theirs, json(servers.friend(request)), request);
+      }
+      // A Host with the owner's port is not the friends' Host, and is refused.
+      Answer owners =
+          servers.friend(
+              get("/game", "Host: 127.0.0.1:" + servers.port(), "X-Magic-Seat: " + secret));
+      assertEquals(403, owners.status());
+      assertEquals("Forbidden.", owners.text());
+      // The owner's answers for the friend's seat, and the friend's for the owner's.
+      String claim = ownBody("Ada", id, 1, "#0");
+      assertEquals(
+          error(""), servers.friend(fpost("/answer?as=Ada&game=" + id, claim, secret)).text());
+      until("their answer", () -> Files.exists(folder.resolve("decks/answers-Ben")));
+      assertFalse(Files.exists(folder.resolve("decks/answers-Ada")));
+      // On the owner's port the link means nothing.
+      for (String query : List.of("", "?as=Ada", "?as=Ben", "?as=Nobody")) {
+        assertEquals(
+            servers.ask(get("/game" + query)).text(),
+            servers.ask(get("/game" + query, "X-Magic-Seat: " + secret)).text(),
+            query);
+      }
+      for (String path : List.of("/answer", "/concede")) {
+        List<String> headers = new ArrayList<>(WebTest.PAGE);
+        headers.add("X-Magic-Seat: " + secret);
+        assertEquals(
+            error(PersonTest.NO_SEAT),
+            servers.ask(post(path, ownBody("Ben", id, 2, "#0"), headers)).text(),
+            path);
+      }
+      assertTrue(servers.options().get("running").asBoolean());
+    }
+  }
+
+  // AC-10
+
+  /** Status, headers without Date, and body. */
+  private static String sameButDate(Answer answer) {
+    Map<String, List<String>> headers = new TreeMap<>(answer.headers());
+    headers.remove("Date");
+    return answer.status() + " " + headers + " " + answer.text();
+  }
+
+  private static List<String> badRequests(String old) {
+    String other = "x".repeat(43);
+    List<String> all = new ArrayList<>();
+    for (String[] route :
+        new String[][] {{"/game", null}, {"/answer", body(1, "#0")}, {"/concede", "{}"}}) {
+      List<List<String>> links = new ArrayList<>();
+      for (String bad : new String[] {other, "abc", other + "x", old, ""}) {
+        links.add(List.of("X-Magic-Seat: " + bad));
+      }
+      links.add(List.of());
+      links.add(List.of("X-Magic-Seat: " + other, "X-Magic-Seat: " + other));
+      for (List<String> link : links) {
+        if (route[1] == null) {
+          List<String> headers = new ArrayList<>(List.of("Host: " + HOST));
+          headers.addAll(link);
+          all.add(get(route[0], headers.toArray(String[]::new)));
+        } else {
+          List<String> headers = friendsHeaders(null);
+          headers.addAll(link);
+          all.add(post(route[0], route[1], headers));
+        }
+      }
+    }
+    return all;
+  }
+
+  @Test
+  void everyBadLinkIsRefusedAlike() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    try (Servers servers = serve(folder)) {
+      Map<String, String> answers = new TreeMap<>();
+      // No game yet: the link of a game before is one of this test's own.
+      for (String request : badRequests("y".repeat(43))) {
+        answers.put(request, sameButDate(servers.friend(request)));
+      }
+      startFriend(servers, 1);
+      String old = servers.secret();
+      assertEquals(error(""), servers.ask(post("/stop", "{}")).text());
+      untilOver(servers);
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      for (String request : badRequests(old)) {
+        answers.put(request, sameButDate(servers.friend(request)));
+      }
+      // Two headers, one of them right.
+      for (List<String> two :
+          List.of(
+              List.of("X-Magic-Seat: " + secret, "X-Magic-Seat: " + secret),
+              List.of("X-Magic-Seat: " + secret, "X-Magic-Seat: x"),
+              List.of("X-Magic-Seat: x", "X-Magic-Seat: " + secret))) {
+        List<String> headers = friendsHeaders(null);
+        headers.addAll(two);
+        answers.put(
+            post("/concede", "{}", headers),
+            sameButDate(servers.friend(post("/concede", "{}", headers))));
+      }
+      answers.values().forEach(a -> assertTrue(a.startsWith("403 "), a));
+      answers.values().forEach(a -> assertTrue(a.endsWith(" " + BAD), a));
+      assertEquals(
+          1,
+          answers.values().stream().distinct().count(),
+          "" + answers.values().stream().distinct().toList());
+      assertTrue(servers.options().get("running").asBoolean());
+      // No body comes. A server that asked for it would not answer before the test gives up.
+      for (String path : List.of("/answer", "/concede")) {
+        for (String length : List.of("100", "4097", "x")) {
+          List<String> headers = friendsHeaders("x".repeat(43));
+          headers.add("Content-Length: " + length);
+          headers.add("Expect: 100-continue");
+          Answer refused = servers.friend(request("POST " + path, headers.toArray(String[]::new)));
+          if (!length.equals("x")) {
+            assertEquals(403, refused.status(), path + length);
+            assertEquals(BAD, refused.text());
+          }
+        }
+        // And a right link gets the checks of size and JSON.
+        List<String> headers = friendsHeaders(secret);
+        headers.add("Content-Length: 4097");
+        headers.add("Expect: 100-continue");
+        assertEquals(
+            413, servers.friend(request("POST " + path, headers.toArray(String[]::new))).status());
+        assertEquals(
+            413,
+            servers
+                .friend(request("POST " + path, friendsHeaders(secret).toArray(String[]::new)))
+                .status());
+        assertEquals(400, servers.friend(fpost(path, "[", secret)).status());
+      }
+      assertTrue(servers.options().get("running").asBoolean());
+    }
+  }
+
+  // AC-13
+
+  /** The app as the person runs it, but for the ports. It stops when its stdin closes. */
+  static final class Child {
+    public static void main(String[] args) throws Exception {
+      Path folder = Path.of(args[0]);
+      int port = Integer.parseInt(args[1]);
+      Launcher launcher = new Launcher(folder, new Pilots(folder, null), ADDRESS);
+      var app = ViewerApp.start(folder, launcher, ADDRESS, port + 1, port, port);
+      System.out.println("ready");
+      System.in.readAllBytes();
+      launcher.close();
+      app.close();
+      System.exit(0);
+    }
+  }
+
+  @Test
+  void theSecretIsNeverWritten() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    Process app = null;
+    int port = 0;
+    StringBuilder printed = new StringBuilder();
+    try {
+      for (int again = 3; app == null; again--) {
+        port = WebTest.freePorts(2);
+        Process process =
+            new ProcessBuilder(
+                    Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                    "-cp",
+                    System.getProperty("java.class.path"),
+                    Child.class.getName(),
+                    folder.toString(),
+                    "" + port)
+                .redirectError(folder.resolveSibling("errors").toFile())
+                .start();
+        if ("ready".equals(ViewerAppTest.lines(process).readLine())) {
+          app = process;
+        } else {
+          assertTrue(again > 0, Files.readString(folder.resolveSibling("errors")));
+          process.destroyForcibly().waitFor();
+        }
+      }
+      int mine = port;
+      Servers servers = new Servers(null, null, mine, mine + 1, HOST);
+      startFriend(servers, 1);
+      String link = servers.options().get("link").asString();
+      String secret = servers.secret();
+      for (String request : badRequests(secret.substring(1) + "x")) {
+        servers.friend(request);
+      }
+      servers.friend(fpost("/answer", "[", secret));
+      servers.friend(fget("/game?from=x", secret));
+      answerAll(servers, secret, 1);
+      assertEquals(200, servers.friend(fget("/game", secret)).status());
+      app.getOutputStream().close();
+      printed.append(new String(app.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+      assertTrue(app.waitFor(30, TimeUnit.SECONDS));
+      assertEquals(ADDRESS + "/#seat=" + secret, link);
+      printed.append(Files.readString(folder.resolveSibling("errors")));
+      assertTrue(printed.toString().contains("Game 1: Ada"), printed.toString());
+      assertFalse(printed.toString().contains(secret), "printed");
+      int searched = 0;
+      try (Stream<Path> files = Files.walk(folder)) {
+        for (Path file : files.filter(Files::isRegularFile).toList()) {
+          byte[] bytes = Files.readAllBytes(file);
+          if (file.toString().endsWith(".gz")) {
+            bytes =
+                TableTest.replayOf(file.getParent()).toString().getBytes(StandardCharsets.UTF_8);
+          }
+          assertFalse(new String(bytes, StandardCharsets.ISO_8859_1).contains(secret), "" + file);
+          searched++;
+        }
+      }
+      assertTrue(searched > 20, "" + searched);
+      for (String name : List.of("args", "env", "command", "classpath", "stdin")) {
+        assertTrue(Files.exists(folder.resolve("decks/" + name)), name);
+      }
+    } finally {
+      if (app != null) {
+        app.destroyForcibly();
+      }
+    }
+    Invitation invitation = new Invitation(ADDRESS, System::nanoTime);
+    assertEquals("an invitation", invitation.toString());
+    assertEquals("an invitation", "" + invitation);
+  }
+
+  // AC-18
+
+  @Test
+  void twoPeoplePlayAGame() throws Exception {
+    for (int friend = 0; friend < 2; friend++) {
+      Path folder = friendly(temp.resolve("friend" + friend));
+      try (Servers servers = serve(folder)) {
+        startFriend(servers, friend);
+        String secret = servers.secret();
+        String[] stdin = Files.readString(folder.resolve("decks/stdin")).split("\n");
+        assertTrue(stdin[2].matches("[0-9a-f]{16} 1 2"), stdin[2]);
+        assertNull(PersonTest.field(PersonTest.field(servers.launcher(), "playing"), "limit"));
+        answerAll(servers, secret, friend);
+        for (String seat : SEATS) {
+          assertEquals("1 #0\n2 #0\n", Files.readString(folder.resolve("decks/answers-" + seat)));
+        }
+        ObjectNode over = json(servers.friend(fget("/game", secret)));
+        assertEquals("Ada wins on turn 9", over.get("result").asString());
+        assertFalse(over.get("live").asBoolean());
+        assertEquals("Ada", TableTest.summary(TableTest.game(folder)).get("winner").asString());
+        // The owner sees all of it now, as today.
+        ObjectNode mine = json(servers.ask(get("/game?as=" + SEATS[1 - friend])));
+        assertTrue(mine.toString().contains(mark(friend) + " Card"), mine.toString());
+        assertTrue(mine.has("label"));
+      }
+    }
+  }
+
+  // AC-22
+
+  private static void assertNoCoach(Answer answer) {
+    assertNull(json(answer).findValue("coach"), answer.text());
+  }
+
+  @Test
+  void noCoachForAFriend() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    try (Servers servers = serve(folder)) {
+      // The menu's request with a coach in it is not read.
+      assertEquals(error(""), servers.start("me", "friend"));
+      String secret = servers.secret();
+      assertNoCoach(servers.friend(fget("/game", secret)));
+      untilAsked(servers, secret, 1, 1);
+      for (String query : List.of("", "?coach=1", "?coach=Ben&from=0")) {
+        Answer answer = servers.friend(fget("/game" + query, secret));
+        assertNoCoach(answer);
+        assertEquals(servers.friend(fget("/game", secret)).text(), answer.text(), query);
+      }
+      Answer unknown = servers.friend(fpost("/nothing", "{}", secret));
+      for (String path : List.of("/coach", "/coach?as=Ben")) {
+        Answer coach = servers.friend(fpost(path, "{\"as\":\"Ben\"}", secret));
+        assertEquals(sameButDate(unknown), sameButDate(coach), path);
+      }
+      String stale = "{\"decision\":9,\"answer\":\"#0\",\"coach\":\"ai\"}";
+      for (String path : List.of("/answer", "/answer?coach=ai")) {
+        assertEquals(
+            error(PersonTest.GONE), servers.friend(fpost(path, stale, secret)).text(), path);
+      }
+      String right = "{\"decision\":1,\"answer\":\"#0\",\"coach\":\"ai\"}";
+      assertEquals(error(""), servers.friend(fpost("/answer?coach=ai", right, secret)).text());
+      assertNoCoach(servers.friend(fget("/game", secret)));
+      assertEquals(
+          error(""), servers.friend(fpost("/concede?coach=ai", "{\"coach\":true}", secret)).text());
+      untilOver(servers);
+      assertNoCoach(servers.friend(fget("/game?coach=1", secret)));
+    }
+  }
+}

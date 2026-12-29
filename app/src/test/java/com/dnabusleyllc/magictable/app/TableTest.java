@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.dnabusleyllc.magictable.Duel;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -1782,6 +1783,60 @@ class TableTest {
     } finally {
       pool.shutdownNow();
     }
+  }
+
+  @Test
+  void friendsFieldsAreAList() throws Exception {
+    Path folder = standIn(temp.resolve("friend"));
+    Files.createDirectories(folder.resolve("decks/brawl"));
+    Files.writeString(folder.resolve("decks/brawl/red.txt"), "60 Mountain\n");
+    // The stand-in looks beside the decks.
+    Files.writeString(folder.resolve("decks/brawl/views"), PersonTest.KEEP + "\n");
+    Table table =
+        new Table(
+            folder,
+            1,
+            "brawl",
+            new Table.Player("Ada", "me", "red"),
+            new Table.Player("Ben", "friend", "red"),
+            null);
+    assertEquals(
+        List.of("cards", "feed", "frames", "id", "live", "pilots", "result"),
+        sorted(table.shownToFriend(0, 0)));
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
+    try {
+      until(
+          "the friend's question",
+          () -> table.shownToFriend(0, 0).path("seat").path("decision").asInt() == 1);
+      // What a later spec adds to /game or to the seat does not reach a friend by itself.
+      ((ObjectNode) PersonTest.field(table, "meta")).put("coach", "ai").put("odds", 1);
+      ObjectNode shown = table.shownToFriend(0, 0);
+      assertEquals(
+          List.of("cards", "feed", "format", "frames", "id", "live", "pilots", "result", "seat"),
+          sorted(shown));
+      assertEquals("friend", shown.get("id").asString());
+      assertEquals("[\"a friend\",\"you\"]", shown.get("pilots").toString());
+      assertEquals(
+          List.of("decision", "name", "pictures", "problem", "revealed", "view"),
+          sorted(shown.get("seat")));
+      assertEquals("Ben", shown.at("/seat/name").asString());
+      // Without a new question there is no view.
+      assertFalse(table.shownToFriend(0, 1).get("seat").has("view"));
+      Method seat = Table.class.getDeclaredMethod("friendsSeat", ObjectNode.class);
+      seat.setAccessible(true);
+      ObjectNode all =
+          Games.JSON.createObjectNode().put("name", "Ben").put("coach", "ai").put("odds", 1);
+      assertEquals("{\"name\":\"Ben\"}", seat.invoke(null, all).toString());
+    } finally {
+      table.stop();
+      pool.shutdown();
+      assertTrue(pool.awaitTermination(30, TimeUnit.SECONDS));
+    }
+  }
+
+  private static List<String> sorted(JsonNode object) {
+    return object.properties().stream().map(Map.Entry::getKey).sorted().toList();
   }
 
   /** Waits until the seat of this name has asked the stand-in's table. */

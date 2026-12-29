@@ -1358,6 +1358,98 @@ class LauncherTest {
         PilotsTest.MODEL);
   }
 
+  private static final String ONLY_YOU = "A friend can only play against you for now.";
+
+  private static Launcher friendly(Path folder) {
+    return new Launcher(folder, new Pilots(folder, null), FriendTest.ADDRESS);
+  }
+
+  @Test
+  void aLinkForEachGame() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("links"));
+    tell(folder, "views", PersonTest.KEEP + "\n");
+    Launcher launcher = friendly(folder);
+    try {
+      ObjectNode options = launcher.options();
+      assertTrue(options.get("friends").asBoolean());
+      assertNull(options.get("link"));
+      List<String> links = new ArrayList<>();
+      for (int game = 0; game < 2; game++) {
+        assertEquals("", launcher.start(person("me", "friend")));
+        options = launcher.options();
+        String link = options.get("link").asString();
+        assertTrue(link.matches(FriendTest.ADDRESS + "/#seat=[A-Za-z0-9_-]{43}"), link);
+        assertEquals(
+            List.of("link", "friends"),
+            List.copyOf(options.propertyNames()).subList(options.size() - 2, options.size()));
+        links.add(link);
+        launcher.stop();
+        untilOver(launcher);
+      }
+      assertNotEquals(links.get(0), links.get(1));
+      assertEquals("", launcher.start(asked(1)));
+      assertNull(launcher.options().get("link"));
+      assertTrue(launcher.options().get("friends").asBoolean());
+      untilOver(launcher);
+    } finally {
+      launcher.close();
+    }
+  }
+
+  @Test
+  void startsWithAFriend() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("friends"));
+    tell(folder, "views", PersonTest.KEEP + "\n");
+    Launcher off = new Launcher(folder);
+    try {
+      for (String[] seats : new String[][] {{"friend", "me"}, {"me", "friend"}, {"friend", "ai"}}) {
+        assertEquals(PILOTS, off.start(person(seats[0], seats[1])));
+      }
+      assertNull(off.options().get("friends"));
+    } finally {
+      off.close();
+    }
+    Launcher launcher = friendly(folder);
+    try {
+      for (String[] seats :
+          new String[][] {{"friend", "ai"}, {"ai", "friend"}, {"friend", "friend"}}) {
+        assertEquals(ONLY_YOU, launcher.start(person(seats[0], seats[1])));
+        assertEquals(ONLY_YOU, launcher.start(person(seats[0], seats[1]).put("games", 3)));
+      }
+      assertEquals(ONE_GAME, launcher.start(person("me", "friend").put("games", 3)));
+      assertEquals(ONE_GAME, launcher.start(person("friend", "me").put("games", 2)));
+      // Today's checks come first.
+      assertEquals(VOTES, launcher.start(person("ai", "friend").put("votes", 2)));
+      assertEquals(PILOTS, launcher.start(person("friend", "nobody")));
+      assertNull(launcher.options().get("link"));
+      assertFalse(Files.exists(folder.resolve("games")));
+      for (String[] seats : new String[][] {{"friend", "me"}, {"me", "friend"}}) {
+        Files.deleteIfExists(folder.resolve("decks/stdin"));
+        tell(folder, "slow", "1500");
+        assertEquals("", launcher.start(person(seats[0], seats[1])));
+        String link = launcher.options().get("link").asString();
+        String secret = link.substring(link.indexOf('=') + 1);
+        // Before the table is ready there is nothing to see.
+        ObjectNode waiting = launcher.shownToFriend(secret, 0, 0);
+        String pilots = seats[0].equals("friend") ? "\"you\",\"a friend\"" : "\"a friend\",\"you\"";
+        assertEquals(
+            "{\"id\":\"\",\"live\":true,\"result\":\"\",\"pilots\":["
+                + pilots
+                + "],\"frames\":[],\"feed\":[],\"cards\":{}}",
+            waiting.toString());
+        assertEquals(Table.NO_SEAT, launcher.answerFriend(secret, 1, "#0"));
+        assertEquals(Table.NO_SEAT, launcher.concedeFriend(secret));
+        untilFile(folder, "stdin");
+        String[] lines = stdin(folder);
+        assertTrue(lines[2].matches("[0-9a-f]{16} 1 2"), lines[2]);
+        launcher.stop();
+        untilOver(launcher);
+      }
+    } finally {
+      launcher.close();
+    }
+  }
+
   @Test
   void playsWithoutPython() throws Exception {
     String none =
