@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import forge.game.GameLogEntryType;
 import forge.game.ability.AbilityFactory;
 import forge.game.ability.AbilityUtils;
+import forge.game.ability.ApiType;
 import forge.game.card.Card;
 import forge.game.card.CardCollection;
 import forge.game.card.CounterEnumType;
@@ -32,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -71,7 +73,7 @@ class SeatViewTest {
         "none");
     b.ask(p -> p.chooseCardsToDiscardToMaximumHandSize(1), "#1");
     assertEquals(
-"""
+        """
 == Turn 3 (MINE) MAIN1 | me 20 life, lib 0 | them 20 life, hand 1 | pool 0
   THEIRS {} | Hill Giant 3/3 [theirs] id3
   MINE {Mountain=1} | Grizzly Bears 2/2 [mine] id2
@@ -676,7 +678,8 @@ class SeatViewTest {
             List.of(),
             List.of(said),
             question,
-            new LinkedHashMap<>(Map.of(hard, new SeatView.Info("", "", "", ""))));
+            new LinkedHashMap<>(Map.of(hard, new SeatView.Info("", "", "", ""))),
+            null);
     String escaped =
         "q\\\" b\\\\ n\\n r\\r t\\t c\\u0001 d\\u007f e\\u0085 s\\u2028\\u2029 é 中 😀"
             + " h\\ud800 l\\udc00";
@@ -1621,5 +1624,309 @@ class SeatViewTest {
     Path ai = dir.resolve("seat2.jsonl.gz");
     Duel.writeViews(ai, true, views);
     assertFalse(Files.exists(ai));
+  }
+
+  /** worked in the view with this number, or null if it has none. */
+  private static Map<String, Object> worked(Board b, int view) {
+    Object worked = map(Json.read(b.views().get(view))).get("worked");
+    return worked == null ? null : map(worked);
+  }
+
+  private static Map<String, Object> worked(Board b) {
+    return worked(b, b.views().size() - 1);
+  }
+
+  private static String without(String view) {
+    int at = view.lastIndexOf(",\"worked\":");
+    return at < 0 ? view : view.substring(0, at) + "}";
+  }
+
+  /** A person's board on which Lightning Bolt wins now, and an attack does not. */
+  private static Board boltWins(boolean person) {
+    Board b = new Board(person);
+    b.yours("Mountain");
+    b.yours("Goblin Piker");
+    b.inHand("Lightning Bolt");
+    b.theirs("Grizzly Bears");
+    b.theirLife(3);
+    return b;
+  }
+
+  @Test
+  void numbersForThreeKindsOfQuestion() throws Exception {
+    Board b = boltWins(true);
+    priority(b, "pass");
+    assertEquals("#0", worked(b).get("win"), view(b).toString());
+    assertTrue(worked(b).toString().contains("aimed at the opponent"), view(b).toString());
+    attack(b, b.attacking(), "none");
+    assertEquals("attack", str(question(b), "kind"));
+    assertEquals(List.of("facts"), List.copyOf(worked(b).keySet()));
+    assertTrue(worked(b).toString().contains("Attacking with everything deals"));
+    assertFalse(worked(b).toString().contains("aimed"), view(b).toString());
+    Card giant = b.theirs("Hill Giant");
+    block(b, b.theyAttack(giant), "none");
+    assertEquals("block", str(question(b), "kind"));
+    assertEquals(List.of("facts"), List.copyOf(worked(b).keySet()));
+    assertTrue(worked(b).toString().contains("If you block nothing"));
+    assertFalse(worked(b).toString().contains("aimed"), view(b).toString());
+
+    int before = b.views().size();
+    b.step(PhaseType.MAIN1, true);
+    var bolt = b.game.getCardsIn(ZoneType.Hand).getFirst().getFirstSpellAbility();
+    bolt.setActivatingPlayer(b.you);
+    run(b, p -> p.askTargets(bolt), "#0");
+    run(b, p -> p.mulliganKeepHand(b.you, 0), "yes");
+    run(b, p -> p.arrangeForScry(new CardCollection(b.yourLibrary("Island"))), "none");
+    var sa = b.nowhere(b.you, "Shock").getFirstSpellAbility();
+    b.talk(p -> p.chooseCardName(sa, f -> true, "of any kind", ""), "Shock");
+    List<SpellAbility> triggers = new ArrayList<>();
+    for (String name : List.of("Soul Warden", "Impact Tremors")) {
+      var trigger = b.nowhere(b.you, name).getTriggers().iterator().next();
+      triggers.add(new WrappedAbility(trigger, trigger.ensureAbility(), b.you));
+    }
+    run(b, p -> p.orderSimultaneousSa(triggers), "#1;#0");
+    List<String> kinds = new ArrayList<>();
+    for (int i = before; i < b.views().size(); i++) {
+      assertNull(worked(b, i), b.views().get(i));
+      kinds.add(str(map(map(Json.read(b.views().get(i))).get("question")), "kind"));
+    }
+    assertEquals(List.of("choose", "choose", "choose", "name", "order"), kinds);
+
+    Board quiet = new Board(true);
+    priority(quiet, "pass");
+    assertTrue(quiet.views().get(0).contains(",\"worked\":{}}"), quiet.views().get(0));
+  }
+
+  /** The ability of the attack trigger of this card, replaced by this one. */
+  private static SpellAbility trigger(Card card, SpellAbility sa) {
+    card.getTriggers().forEach(t -> t.setOverridingAbility(sa));
+    return sa;
+  }
+
+  @Test
+  void onlyAPersonGetsTheNumbers() {
+    List<String> views = new ArrayList<>(), texts = new ArrayList<>();
+    for (boolean person : new boolean[] {false, true}) {
+      Board b = boltWins(person);
+      Card claw = b.yours("Hired Claw");
+      // Working the numbers out tells the trigger's ability who would use it.
+      var ping =
+          AbilityFactory.getAbility("DB$ DealDamage | ValidTgts$ Opponent | NumDmg$ 1", claw);
+      trigger(claw, ping);
+      priority(b, "pass");
+      assertEquals(person, ping.getActivatingPlayer() != null);
+      assertEquals(person, b.views().get(0).contains("\"worked\""), b.views().get(0));
+      assertEquals(person, b.pilot.worked("priority") != null);
+      views.add(b.views().get(0));
+      texts.add(b.text());
+    }
+    assertEquals(views.get(0), without(views.get(1)));
+    assertEquals(texts.get(0), texts.get(1));
+  }
+
+  /** amount: what Lightning Bolt deals, as a value of a card script. */
+  private static List<String> numbersViews(
+      String amount, String theirDown, String hand, String mine, String theirs) {
+    Board b = boltWins(true);
+    Card bolt = b.game.getCardsIn(ZoneType.Hand).getFirst();
+    bolt.setSVar("X", amount);
+    bolt.getFirstSpellAbility().putParam("NumDmg", "X");
+    b.faceDown(b.theirs(theirDown));
+    b.faceDown(b.theirExile(hand));
+    b.faceDown(b.yourExile(theirs));
+    b.theirHand(hand);
+    b.theirHand(theirDown);
+    b.yourLibrary(mine);
+    b.yourLibrary(theirs);
+    b.theirLibrary(theirs);
+    b.theirLibrary(mine);
+    priority(b, "pass");
+    attack(b, b.attacking(), "none");
+    Card giant = b.theirs("Hill Giant");
+    block(b, b.theyAttack(giant), "none");
+    assertEquals(3, b.views().size());
+    for (int i = 0; i < 3; i++) assertNotNull(worked(b, i).get("facts"), b.views().get(i));
+    return b.views();
+  }
+
+  @Test
+  void hiddenCardsDoNotChangeTheNumbers() {
+    // The last ones count cards that lie face down, where the card under it must not show.
+    for (String amount :
+        List.of(
+            "3",
+            "Count$Valid Creature$CardManaCost/Plus.3",
+            "Count$Valid Creature.Black/Plus.3",
+            "Count$ValidExile Card$CardManaCost/Plus.3",
+            "Count$ValidExile Creature.powerGE3/Plus.3",
+            "Count$ValidExile Card.Blue/Plus.3")) {
+      List<String> one = numbersViews(amount, "Serra Angel", "Counterspell", "Forest", "Craw Wurm");
+      List<String> other =
+          numbersViews(amount, "Darksteel Myr", "Fencing Ace", "Craw Wurm", "Typhoid Rats");
+      assertEquals(one, other, amount);
+      assertTrue(one.get(0).contains("aimed at the opponent"), one.get(0));
+      for (String name : List.of("Serra Angel", "Counterspell", "Forest", "Craw Wurm"))
+        assertFalse(one.toString().contains(name), name);
+    }
+  }
+
+  /** Lightning Bolt, dealing what this value of a card script says. */
+  private static Board boltFor(Map<String, String> svars) {
+    Board b = new Board(true);
+    b.yours("Mountain");
+    b.yours("Goblin Piker");
+    Card bolt = b.inHand("Lightning Bolt");
+    b.theirHand("Grizzly Bears");
+    b.theirHand("Island");
+    b.yourLibrary("Craw Wurm");
+    b.theirLibrary("Craw Wurm");
+    b.theirLife(1);
+    svars.forEach(bolt::setSVar);
+    bolt.getFirstSpellAbility().putParam("NumDmg", "X");
+    return b;
+  }
+
+  @Test
+  void numbersReadNothingHiddenOrRandom() {
+    for (Map<String, String> secret :
+        List.of(
+            Map.of("X", "Count$ValidLibrary Card.YouOwn"),
+            Map.of("X", "Count$ValidHand Creature.OppOwn"),
+            Map.of("X", "Count$ValidHand Card.YouOwn+Red"),
+            Map.of("X", "Count$ValidHand Card.Red"),
+            Map.of("X", "Count$ValidHand Card.YouOwn,Card.Red"),
+            Map.of("X", "Count$ValidSideboard Card/Plus.2"),
+            Map.of("X", "Count$ValidHand Card.OppOwn$CardManaCost"),
+            Map.of("X", "Count$ValidGraveyard,Hand Card"),
+            Map.of("X", "PlayerCountOpponents$HighestValidHand Creature.YouOwn"),
+            Map.of("X", "Count$TopOfLibraryCMC"),
+            Map.of("X", "Count$ValidAll Creature"),
+            Map.of("X", "Count$Random.2.5"),
+            Map.of("X", "SVar$Y/Plus.1", "Y", "SVar$Z", "Z", "Count$ValidLibrary Card"),
+            Map.of("X", "Number$1/Plus.Y", "Y", "Count$Random.2.5"),
+            Map.of("X", "Count$Valid Creature.powerGEY", "Y", "Count$TopOfLibraryCMC/Times.0"),
+            Map.of("X", "Count$Compare Y GE1.5.5", "Y", "Count$ValidLibrary Card"))) {
+      Board b = boltFor(secret);
+      MyRandom.setRandom(new Random(5));
+      priority(b, "pass");
+      assertEquals(new Random(5).nextLong(), MyRandom.getRandom().nextLong(), secret.toString());
+      assertFalse(worked(b).containsKey("win"), secret + " " + view(b));
+      assertFalse(worked(b).toString().contains("aimed"), secret + " " + view(b));
+      assertFalse(worked(b).containsKey("failed"), secret + " " + view(b));
+    }
+    // What facts tells a pilot is as it was, also where the view says nothing.
+    Board told = boltFor(Map.of("X", "Count$ValidLibrary Card.YouOwn"));
+    priority(told, "facts", "pass");
+    assertTrue(told.text().contains("  WINCAST cast Lightning Bolt "), told.text());
+    for (Map<String, String> open :
+        List.of(
+            Map.of("X", "3"),
+            Map.of("X", "Count$Valid Creature.YouCtrl"),
+            Map.of("X", "Count$ValidHand Card.YouOwn"),
+            Map.of("X", "Count$ValidHand Card.OppOwn"),
+            Map.of("X", "Count$ValidHand Card.OppOwn/Minus.1"),
+            Map.of("X", "PlayerCountOpponents$HighestCardsInHand"),
+            Map.of("X", "SVar$Y/Plus.1", "Y", "Count$Valid Creature.YouCtrl"),
+            // A value that no amount leads to is nobody's business.
+            Map.of("X", "3", "Unused", "Count$Random.2.5"),
+            // Nor is one whose name is only the start of a word.
+            Map.of("X", "Count$Valid Creature.YouCtrl", "Y", "Count$Random.2.5"))) {
+      Board b = boltFor(open);
+      MyRandom.setRandom(new Random(5));
+      priority(b, "pass");
+      assertEquals(new Random(5).nextLong(), MyRandom.getRandom().nextLong(), open.toString());
+      assertEquals("#0", worked(b).get("win"), open + " " + view(b));
+      assertTrue(worked(b).toString().contains("aimed"), open + " " + view(b));
+    }
+  }
+
+  @Test
+  void anAbilitysOwnValuesCountToo() {
+    Board b = boltFor(Map.of());
+    var bolt = b.game.getCardsIn(ZoneType.Hand).stream().filter(c -> c.getName().startsWith("Li"));
+    SpellAbility sa = bolt.findFirst().orElseThrow().getFirstSpellAbility();
+    sa.setSVar("X", "Count$ValidLibrary Card");
+    priority(b, "pass");
+    assertFalse(worked(b).containsKey("win"), view(b).toString());
+  }
+
+  @Test
+  void theFirstWinningSpellIsNamed() {
+    Board b = boltWins(true);
+    b.yours("Mountain");
+    b.inHand("Shock");
+    b.theirLife(2);
+    priority(b, "pass");
+    assertEquals(2, worked(b).toString().split("aimed at", -1).length - 1, view(b).toString());
+    assertEquals("#0", worked(b).get("win"), view(b).toString());
+  }
+
+  @Test
+  void failedNumbersLeaveTheView() throws Exception {
+    for (Throwable why :
+        new Throwable[] {
+          new IllegalStateException("Counterspell"), new StackOverflowError("Counterspell")
+        }) {
+      List<String> views = new ArrayList<>();
+      for (boolean fails : new boolean[] {false, true}) {
+        Board b = boltWins(true);
+        Card claw = b.yours("Hired Claw");
+        b.theirHand("Counterspell");
+        boolean[] armed = {false};
+        SpellAbility ping =
+            new SpellAbility.EmptySa(ApiType.DealDamage, claw) {
+              @Override
+              public void setActivatingPlayer(Player p) {
+                if (armed[0] && why instanceof Error e) throw e;
+                if (armed[0]) throw (RuntimeException) why;
+                super.setActivatingPlayer(p);
+              }
+            };
+        ping.putParam("ValidTgts", "Opponent");
+        ping.putParam("NumDmg", "1");
+        trigger(claw, ping);
+        armed[0] = fails;
+        var answer = b.start(p -> p.chooseSpellAbilityToPlay());
+        String asked = b.seat.requestView(List.of(), 10_000);
+        assertFalse(asked.contains("Counterspell"), asked);
+        views.add(b.views().get(0));
+        b.seat.requestView(List.of("D" + b.seat.prompts, "pass"), 0);
+        assertNull(answer.get(10, TimeUnit.SECONDS));
+      }
+      assertNotEquals(views.get(0), views.get(1));
+      assertEquals(without(views.get(0)) + " and worked", without(views.get(1)) + " and worked");
+      assertTrue(views.get(1).endsWith(",\"worked\":{\"failed\":true}}"), views.get(1));
+    }
+  }
+
+  @Test
+  void workingItOutChangesNothing() {
+    Board b = boltWins(true);
+    b.yours("Hired Claw");
+    // The first view also has what the log said so far.
+    priority(b, "pass");
+    String first = b.text();
+    priority(b, "pass");
+    String text = b.text(), asked = text.substring(first.length());
+    int decisions = b.seat.prompts, lines = b.seat.views.size();
+    var board = List.copyOf(b.game.getCardsIn(ZoneType.Battlefield));
+    MyRandom.setRandom(new Random(5));
+    for (String kind : List.of("priority", "attack", "block"))
+      assertFalse(b.pilot.worked(kind).failed());
+    assertNull(b.pilot.worked("choose"));
+    assertEquals(new Random(5).nextLong(), MyRandom.getRandom().nextLong());
+    assertEquals(text, b.text());
+    assertEquals(decisions, b.seat.prompts);
+    assertEquals(lines, b.views().size());
+    assertEquals(0, b.game.getStack().size());
+    assertEquals(board, List.copyOf(b.game.getCardsIn(ZoneType.Battlefield)));
+    var bolt = b.game.getCardsIn(ZoneType.Hand).getFirst().getFirstSpellAbility();
+    assertTrue(bolt.getTargets().isEmpty());
+    priority(b, "pass");
+    // The line is where the question stands in the text, so it has moved on.
+    assertEquals(
+        b.views().get(1).replaceFirst("\"line\":\\d+", ""),
+        b.views().get(2).replaceFirst("\"line\":\\d+", ""));
+    assertEquals(text + asked, b.text());
   }
 }

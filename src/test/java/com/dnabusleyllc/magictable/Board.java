@@ -58,6 +58,9 @@ final class Board {
     AiProfileUtil.loadAllProfiles(R + "ai/");
   }
 
+  /** While this is a list, every new board has a person in your seat and is added to it. */
+  static List<Board> persons;
+
   final ClaudeController.Seat seat;
   final Game game;
   final Player you, them;
@@ -78,7 +81,8 @@ final class Board {
 
   /** name: what your player is called. The log is told only under the names of a real game. */
   Board(GameType format, boolean person, String name) {
-    seat = new ClaudeController.Seat(name, "key", person);
+    seat = new ClaudeController.Seat(name, "key", person || persons != null);
+    if (persons != null) persons.add(this);
     GameRules rules = Duel.rules(format);
     RegisteredPlayer p1 = new RegisteredPlayer(new Deck("you")),
         p2 = new RegisteredPlayer(new Deck("them"));
