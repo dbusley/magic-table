@@ -314,7 +314,9 @@ class LauncherTest {
               "{\"launch\":true,\"running\":false,\"note\":\"\",\"error\":\"\",\"decks\":[{\"id\":\"auras\",\"name\":\"Mono-White"
                   + " Auras\"},{\"id\":\"control\",\"name\":\"Dimir"
                   + " Control\"},{\"id\":\"my_deck\",\"name\":\"my deck\"},"
-                  + "{\"id\":\"red\",\"name\":\"Mono-Red\"}],\"models\":[],\"person\":true,\"builder\":true}",
+                  + "{\"id\":\"red\",\"name\":\"Mono-Red\"}],\"models\":[],\"person\":true,\"builder\":true,"
+                  + "\"formats\":[{\"id\":\"brawl\",\"name\":\"Brawl\",\"decks\":[]},"
+                  + "{\"id\":\"commander\",\"name\":\"Commander\",\"decks\":[]}]}",
               launcher.options().toString());
           assertNull(live(launcher));
           tell(folder, "wait", "2");

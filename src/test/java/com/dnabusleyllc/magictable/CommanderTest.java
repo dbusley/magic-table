@@ -309,6 +309,11 @@ class CommanderTest {
     return str(map(view.get("question")), "title");
   }
 
+  /** The cards that the last view tells about. */
+  private static Set<String> told(Board b) {
+    return map(map(Json.read(b.views().get(b.views().size() - 1))).get("cards")).keySet();
+  }
+
   private static String wouldGo(String name, String place) {
     return name + " would go to your " + place + ". Put it into the command zone instead?";
   }
@@ -345,6 +350,14 @@ class CommanderTest {
     b.ask(p -> b.game.getAction().moveToHand(both.get(1), null), "no");
     assertEquals(wouldGo(prava, "hand"), lastTitle(b));
     assertEquals(List.of(prava), zone(b, ZoneType.Hand));
+    // The view tells about the card that asks, also from the library, where no other part has it.
+    Board deep = mine(GameType.Commander, DANITHA);
+    Card top = battlefield(deep, deep.you.getCommanders().get(0));
+    deep.ask(p -> deep.game.getAction().moveToLibrary(top, null), "no");
+    Card buried = deep.you.getCardsIn(ZoneType.Library).get(0);
+    deep.ask(p -> deep.game.getAction().moveToHand(buried, null), "no");
+    assertEquals(wouldGo(DANITHA, "hand"), lastTitle(deep));
+    assertTrue(told(deep).contains(DANITHA), told(deep).toString());
   }
 
   private static boolean apply(Board b, ReplacementEffect re, SpellAbility sa) {

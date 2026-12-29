@@ -3009,7 +3009,12 @@ async builderPlays(){
     // what Ben had in Constructed stays
     P.$('#deck_b').value=id;P.$('#ben').value='me';P.$('#menu').close();await P.press(P.$('#new'));
     await building(S,P);await P.choose('#b_open','mine/standard/Burn');await P.hit('#b_play');
-    eq([P.$('#deck_b').value,P.$('#ben').value],[id,'me'])},
+    eq([P.$('#deck_b').value,P.$('#ben').value],[id,'me']);
+    // a deck of Ben's that the new format has too is not kept: he gets the first of that format
+    P.$('#menu').close();await P.press(P.$('#new'));P.$('#deck_b').value='red';eq(P.$('#deck_b').value,'red');
+    S.reply=answered({id:'mine/brawl/Mice',commander:1,deck:99,sideboard:0});
+    await building(S,P);await P.choose('#b_format','brawl');await P.write('#b_name','x');await P.write('#b_text','1 x');
+    await P.hit('#b_play');eq([P.$('#format').value,P.$('#deck_b').value],['brawl','torbran'])},
 async builderPlaysLate(){
     const id='mine/standard/Burn';
     const S=decks({reply:answered({id})});const P=await building(S);
