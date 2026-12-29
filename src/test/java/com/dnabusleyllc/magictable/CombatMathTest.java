@@ -11,7 +11,10 @@ import forge.game.card.CounterEnumType;
 import forge.game.phase.PhaseType;
 import forge.game.spellability.SpellAbility;
 import forge.game.trigger.TriggerHandler;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -143,8 +146,7 @@ class CombatMathTest {
     b.theirs("Darksteel Myr");
     assertEquals(
         List.of(
-            attack(6, 0, 20),
-            attacker(wurm, "6/4", "blocked by Darksteel Myr 0/1: nothing dies")),
+            attack(6, 0, 20), attacker(wurm, "6/4", "blocked by Darksteel Myr 0/1: nothing dies")),
         b.facts());
   }
 
@@ -955,5 +957,114 @@ class CombatMathTest {
     b.theirLife(4);
     List<String> lines = b.factsWithSpells();
     assertFalse(has(lines, "  WINCAST"), lines.toString());
+  }
+
+  @Test
+  @Timeout(60)
+  void theViewSaysTheSame() throws Exception {
+    List<Board> boards = new ArrayList<>();
+    for (Method test : getClass().getDeclaredMethods()) {
+      if (!test.isAnnotationPresent(Test.class) || test.getName().equals("theViewSaysTheSame"))
+        continue;
+      Board.persons = boards;
+      try {
+        test.invoke(this);
+      } finally {
+        Board.persons = null;
+      }
+    }
+    int facts = 0, lethals = 0, wins = 0;
+    for (Board b : boards) {
+      SeatView.Worked worked = assertViewSaysTheSame(b);
+      facts += worked.facts().size();
+      lethals += worked.lethal().size();
+      if (!worked.win().isEmpty()) wins++;
+    }
+    assertTrue(
+        boards.size() > 50 && facts > 100 && lethals > 3 && wins > 5, boards.size() + " boards");
+  }
+
+  private static SeatView.Worked assertViewSaysTheSame(Board b) {
+    int before = b.text().length();
+    b.pilot.facts();
+    List<String> facts = new ArrayList<>();
+    List<Integer> lethal = new ArrayList<>();
+    String win = "";
+    for (String line : b.text().substring(before).lines().toList()) {
+      if (line.startsWith("  FACT ")) facts.add(line.substring(7));
+      else if (line.startsWith("  LETHAL "))
+        for (String id : line.substring(9).split(" "))
+          lethal.add(Integer.parseInt(id.substring(2)));
+      else if (win.isEmpty() && line.startsWith("  WINCAST ")) win = choice(b, line.substring(10));
+      else assertTrue(line.startsWith("  WINCAST "), line);
+    }
+    SeatView.Worked worked = b.pilot.worked("priority");
+    assertEquals(new SeatView.Worked(facts, lethal, win, false), worked, b.text());
+    return worked;
+  }
+
+  /** The id that the choice with this label has in the last priority question. */
+  private static String choice(Board b, String label) {
+    for (int i = b.views().size() - 1; i >= 0; i--) {
+      Map<String, Object> question =
+          SeatText.map(SeatText.map(Json.read(b.views().get(i))).get("question"));
+      if (!question.get("kind").equals("priority")) continue;
+      for (Object c : SeatText.list(question, "choices"))
+        if (SeatText.map(c).get("label").equals(label)) return (String) SeatText.map(c).get("id");
+      break;
+    }
+    throw new AssertionError("no choice " + label);
+  }
+
+  @Test
+  void factsAreAsBefore() {
+    Board b = new Board();
+    Card claw = b.yours("Hired Claw"), brute = b.yours("Boggart Brute");
+    Card drake = b.yours("Wind Drake");
+    b.yours("Mountain");
+    b.inHand("Lightning Bolt");
+    b.theirs("Grizzly Bears");
+    b.theirs("Hill Giant");
+    b.theirLife(6);
+    String bolt = "  WINCAST cast Lightning Bolt {{R}}  id" + (drake.getId() + 2);
+    assertEquals(
+        List.of(
+            burnWins("Lightning Bolt", 3, 4, 6),
+            bolt,
+            attack(7, 4, 6) + counting(1, "Hired Claw"),
+            attacker(
+                brute,
+                "3/2",
+                "only 2 or more of these together can block it: Grizzly Bears 2/2, Hill Giant 3/3"),
+            attacker(drake, "2/2", "nothing they have can block it"),
+            attacker(
+                claw,
+                "1/2",
+                "blocked by Grizzly Bears 2/2: Hired Claw dies; blocked by Hill Giant 3/3: Hired"
+                    + " Claw dies"),
+            hitBack(5)),
+        b.factsWithSpells());
+
+    Board lethal = new Board();
+    Card flyer = lethal.yours("Wind Drake");
+    lethal.theirLife(2);
+    assertEquals(
+        List.of(
+            attack(2, 2, 2),
+            "  FACT Attacking with everything WINS THE GAME unless they have a trick.",
+            lethal(flyer),
+            attacker(flyer, "2/2", "nothing they have can block it")),
+        lethal.facts());
+
+    Board block = new Board();
+    Card bears = block.yours("Grizzly Bears"), giant = block.theirs("Hill Giant");
+    block.yourLife(3);
+    block.theyAttack(giant);
+    assertEquals(
+        List.of(
+            "  FACT If you block nothing you take 3 and go to 0. THAT KILLS YOU, so you must block"
+                + " or respond.",
+            block(bears, "2/2", giant, "3/3", "Grizzly Bears dies", 3)),
+        block.facts());
   }
 }

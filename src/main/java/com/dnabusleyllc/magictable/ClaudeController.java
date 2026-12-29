@@ -21,6 +21,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.function.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -455,8 +456,8 @@ public class ClaudeController extends PlayerControllerAi {
     for (int i = n - 1 - logSeen; i >= 0; i--) {
       String s = l.get(i).toString();
       if (!s.matches(
-          "(?s)(Phase|Mana|Resolve Stack|Replacement Effect|Damage|Game Outcome|Match Result|Player"
-              + " Control):?.*|.* didn.t block .*")
+              "(?s)(Phase|Mana|Resolve Stack|Replacement Effect|Damage|Game Outcome|Match"
+                  + " Result|Player Control):?.*|.* didn.t block .*")
           && OpenLog.open(s)) {
         out.println("  | " + s);
         say("log", s);
@@ -706,23 +707,86 @@ public class ClaudeController extends PlayerControllerAi {
     return a.canTarget(o) ? Integer.parseInt(a.getParam("NumDmg")) : 0;
   }
 
+  // In the amount of a card script: what reads a library, looks into a hand or draws chance.
+  private static final Pattern SECRET =
+      Pattern.compile("Random|Library|Hand|Sideboard|Valid\\w*All");
+  // How many cards are in a hand is public.
+  private static final Pattern HAND_SIZE =
+      Pattern.compile(
+          "CardsIn(Your)?Hand|NumInAllHands|ValidHand Card"
+              + "(\\.(You|Opp|ActivePlayer|TargetedPlayer|RememberedPlayer|Chosen)(Own|Ctrl))?"
+              + "(?![\\w.+,$])");
+
+  /** Whether the damage of this leads to a value that the seat may not know. */
+  private static boolean secret(SpellAbility a) {
+    Map<String, String> values = new HashMap<>(a.getHostCard().getSVars());
+    values.putAll(a.getSVars());
+    Deque<String> left = new ArrayDeque<>(List.of(a.getParamOrDefault("NumDmg", "")));
+    while (!left.isEmpty()) {
+      String value = left.pop();
+      if (SECRET.matcher(HAND_SIZE.matcher(value).replaceAll("")).find()) return true;
+      for (String name : List.copyOf(values.keySet())) {
+        // A filter has the name right after its comparison, as in cmcLEX.
+        String used = "((?<![A-Za-z0-9])|(?<=EQ|NE|LT|LE|GT|GE))" + Pattern.quote(name);
+        if (Pattern.compile(used + "(?![A-Za-z0-9])").matcher(value).find())
+          left.add(values.remove(name));
+      }
+    }
+    return false;
+  }
+
+  /** The numbers for the view of this kind of question, or null if it gets none. Never throws. */
+  SeatView.Worked worked(String kind) {
+    // Not for others: working it out could change their games.
+    if (!seat.person || !List.of("priority", "attack", "block").contains(kind)) return null;
+    List<String> facts = new ArrayList<>();
+    List<Integer> lethal = new ArrayList<>();
+    String[] win = {""};
+    try {
+      numbers(
+          line -> {
+            if (line.startsWith("  FACT ")) facts.add(line.substring(7));
+            else if (line.startsWith("  LETHAL "))
+              for (String id : line.substring(9).split(" "))
+                lethal.add(Integer.parseInt(id.substring(2)));
+            else if (win[0].isEmpty()) win[0] = "#" + offeredNames.indexOf(line.substring(10));
+          },
+          // At an attack or a block the spells are from an earlier question.
+          kind.equals("priority") ? offered : List.of(),
+          true);
+    } catch (Throwable e) {
+      // An Error too, as in show. Its text may name a hidden card, so it goes nowhere.
+      return new SeatView.Worked(List.of(), List.of(), "", true);
+    }
+    return new SeatView.Worked(facts, lethal, win[0], false);
+  }
+
   void facts() {
+    numbers(out::println, offered, false);
+  }
+
+  /**
+   * The lines of facts, one at a time. With careful, a spell whose damage the seat may not know is
+   * left out.
+   */
+  private void numbers(Consumer<String> to, List<SpellAbility> spells, boolean careful) {
     Player foe = getGame().getPlayers().stream().filter(p -> p != player).findFirst().get();
-    for (int i = 0; i < offered.size(); i++) {
-      int d = burn(offered.get(i), foe);
+    for (int i = 0; i < spells.size(); i++) {
+      if (careful && secret(spells.get(i))) continue;
+      int d = burn(spells.get(i), foe);
       if (d <= 0) continue;
-      int sure = sureAttack(foe, offered.get(i));
+      int sure = sureAttack(foe, spells.get(i));
       if (d + sure >= foe.getLife()) {
-        out.println(
+        to.accept(
             "  FACT "
-                + offered.get(i).getHostCard().getName()
+                + spells.get(i).getHostCard().getName()
                 + " aimed at the opponent does "
                 + d
                 + (sure > 0 ? " and your attack does at least " + sure : "")
                 + ". They have "
                 + foe.getLife()
                 + " life. THAT WINS THE GAME unless they have a trick.");
-        out.println("  WINCAST " + offeredNames.get(i));
+        to.accept("  WINCAST " + offeredNames.get(i));
       }
     }
     Game g = getGame();
@@ -739,7 +803,7 @@ public class ClaudeController extends PlayerControllerAi {
       if (!at.isEmpty()) {
         List<String> names = new ArrayList<>();
         for (Card c : pings) names.add(c.getName());
-        out.println(
+        to.accept(
             "  FACT Attacking with everything deals "
                 + total
                 + " if nothing blocks, and at least "
@@ -755,10 +819,10 @@ public class ClaudeController extends PlayerControllerAi {
                         + String.join(", ", names)
                         + ")."));
         if (sure >= o.getLife()) {
-          out.println("  FACT Attacking with everything WINS THE GAME unless they have a trick.");
+          to.accept("  FACT Attacking with everything WINS THE GAME unless they have a trick.");
           StringBuilder b = new StringBuilder("  LETHAL");
           for (Card c : at) b.append(" id").append(c.getId());
-          out.println(b);
+          to.accept(b.toString());
         }
         for (Card a : at) {
           int need = CombatUtil.getMinNumBlockersForAttacker(a, o);
@@ -768,7 +832,7 @@ public class ClaudeController extends PlayerControllerAi {
               String who = b.getName() + " " + b.getNetPower() + "/" + b.getNetToughness();
               q.add(need > 1 ? who : "blocked by " + who + ": " + clash(a, b));
             }
-          out.println(
+          to.accept(
               "  FACT "
                   + a.getName()
                   + " "
@@ -791,7 +855,7 @@ public class ClaudeController extends PlayerControllerAi {
       int back = 0;
       for (Card c : theirs) if (!c.hasKeyword(forge.game.keyword.Keyword.DEFENDER)) back += hit(c);
       if (back > 0)
-        out.println(
+        to.accept(
             "  FACT Their creatures on the board can hit back for up to "
                 + back
                 + " next turn. You have "
@@ -805,7 +869,7 @@ public class ClaudeController extends PlayerControllerAi {
         at.add(a);
         if (cb.getDefenderByAttacker(a) == player) in += hit(a);
       }
-      out.println(
+      to.accept(
           "  FACT If you block nothing you take "
               + in
               + " and go to "
@@ -818,7 +882,7 @@ public class ClaudeController extends PlayerControllerAi {
                   <= player.getCreaturesInPlay().stream()
                       .filter(x -> CombatUtil.canBlock(a, x, cb))
                       .count())
-            out.println(
+            to.accept(
                 "  FACT Your "
                     + b.getName()
                     + " "

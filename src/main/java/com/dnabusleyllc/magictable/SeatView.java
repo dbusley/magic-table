@@ -48,7 +48,8 @@ public record SeatView(
     List<SeatView.OnStack> stack,
     List<SeatView.Said> said,
     SeatView.Question question,
-    Map<String, SeatView.Info> cards) {
+    Map<String, SeatView.Info> cards,
+    SeatView.Worked worked) {
 
   /** One side of the table. It has no field for a hand, only for its size. */
   record Side(
@@ -117,6 +118,12 @@ public record SeatView(
 
   record Info(String cost, String type, String text, String colors) {}
 
+  /**
+   * What the table worked out for the seat that is asked: the lines of `facts` without " FACT ",
+   * the ids of the creatures that win by attacking, and the id of the choice that wins now.
+   */
+  record Worked(List<String> facts, List<Integer> lethal, String win, boolean failed) {}
+
   static SeatView of(ClaudeController pilot, int line, List<Said> said, Question question) {
     Game g = pilot.getGame();
     PhaseHandler ph = g.getPhaseHandler();
@@ -171,7 +178,8 @@ public record SeatView(
         stack,
         said,
         question,
-        cards(tokens, asks, List.of(you, them), hand, stack, said, question));
+        cards(tokens, asks, List.of(you, them), hand, stack, said, question),
+        pilot.worked(question.kind()));
   }
 
   private static Side side(Player p, Player viewer) {
