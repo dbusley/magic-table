@@ -1052,7 +1052,7 @@ class El{
     querySelector(sel){return this.querySelectorAll(sel)[0]||null}
     closest(sel){for(let e=this;e&&e.matches;e=e.parent)if(e.matches(sel))return e;return null}
     getBoundingClientRect(){return{top:0,bottom:0,left:0,right:0}}
-    focus(){H.document.activeElement=this}
+    focus(options){H.document.activeElement=this;this.focused=options}
     showModal(){this.open=true}
     close(){this.open=false;(this.listeners||[]).forEach(f=>f())}
     addEventListener(type,f){if(type=='close')(this.listeners=this.listeners||[]).push(f)}
@@ -1100,15 +1100,15 @@ const settle=()=>new Promise(r=>setImmediate(()=>setImmediate(r)));
 // one load of the page
 async function page(S,more){
     const root=new El('root');root.append(tree(INPUT.tree));
-    const P={S,now:1000,timers:[],keys:[],ups:[],clicks:[],moves:[],sized:new Map(),seq:0};H=P;
+    const P={S,now:1000,timers:[],keys:[],ups:[],clicks:[],moves:[],scrolls:[],resizes:[],sized:new Map(),seq:0};H=P;
     root.querySelector('#speed').value='800';
     const document={activeElement:null,body:root.querySelector('body')||root,
-        createElement:t=>new El(t),querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
+        createElement:t=>new El(t),documentElement:{style:{},scrollTop:0,clientHeight:800,scrollHeight:800},querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
     P.document=document;P.root=root;
     const later=(f,ms,every)=>{const id=++P.seq;P.timers.push({id,f,at:P.now+ms,every});return id};
     class Clock{static now(){return P.now}toLocaleTimeString(){return'1:00'}}
     await start(document,(u,o)=>serve(S,u,o),(f,ms)=>later(f,ms||0),(f,ms)=>later(f,ms,ms),Clock,
-        {timeout:ms=>({ms})},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves}[t];if(to)c?to.unshift(f):to.push(f)},{hash:''},{replaceState(){}},
+        {timeout:ms=>({ms})},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves,scroll:P.scrolls,resize:P.resizes}[t];if(to)c?to.unshift(f):to.push(f)},{hash:''},{replaceState(){}},
         class{constructor(f){this.f=f}observe(e){P.sized.set(e,this.f)}},()=>({matches:!!more}),1280,800);
     P.$=s=>root.querySelector(s);
     P.pass=async ms=>{const end=P.now+ms;await settle();
@@ -1130,6 +1130,9 @@ async function page(S,more){
         for(const f of all){if(done)break;f({key,repeat,target:target||P.document.body,preventDefault(){stopped=true},
             stopImmediatePropagation(){done=true}})}
         await settle();return stopped};
+    // the window was scrolled, or changed its size
+    P.scroll=async()=>{for(const f of P.scrolls)f({});await settle()};
+    P.resize=async()=>{for(const f of P.resizes)f({});await settle()};
     P.key=(key,repeat,target)=>fire(P.keys,key,repeat,target);
     P.up=(key,target)=>fire(P.ups,key,false,target);
     // a click as a browser gives it: to the element, then to the window
@@ -1365,7 +1368,7 @@ async taps(){
 async unseen(){
     const S=server({decision:5,view:{line:3,error:'x'}});const P=await page(S);
     eq(P.q(),'Forge could not describe this question. Only Stop and Concede are left.');
-    eq(P.names('#moves'),[]);assert(P.buttons('header').some(b=>P.words(b)=='Concede'))},
+    eq(P.names('#moves'),[]);assert(P.names().includes('Concede'))},
 async lookingBack(){
     const S=server({decision:5,view:V('land'),frames:[picture(),picture({at:1,nlog:1})],pictures:2});const P=await page(S);
     await P.press(P.$('#prev'));
@@ -1382,14 +1385,74 @@ async ends(){
     eq(S.asked[1].replace(/&as.*/,''),'/game?id=live&from=0&feed=0','everything from 0');
     eq([P.panel(),P.q(),P.names('#moves')],[true,"Ben wins on Ada's turn 1",[]]);
     assert(P.$('.them').querySelectorAll('.c').some(c=>c.textContent.includes('Island')),'both hands');
-    assert(!P.buttons('header').some(b=>P.words(b)=='Concede'));
+    assert(!P.names().includes('Concede'));
     // Start: nothing of the last game stands there as the next one's
     await P.press(P.$('#go'));await P.pass(1000);eq(P.panel(),false,'after Start');
     Object.assign(S,{id:'g2',live:true,result:'',over:'',decision:0,view:null});await P.pass(2000);
     eq([P.panel(),P.q(),P.$('#told').textContent],[true,'Waiting for Ben','']);
     // and a game of Forge's AIs after it has no panel
     Object.assign(S,{id:'g3',people:null});await P.pass(2000);
-    eq([P.panel(),P.buttons('header').map(P.words).includes('Concede')],[false,false])},
+    eq([P.panel(),P.$('#concede').hidden],[false,true])},
+async concedeInPanel(){
+    const S=server({decision:5,view:V('land'),frames:[picture(),picture({at:1,nlog:1})],pictures:2});const P=await page(S);
+    const give=P.$('#concede'),there=()=>P.buttons('#ask').includes(give);
+    // last in the panel, so last with Tab, and not among the choices, which are rebuilt and switched off
+    assert(give.parent===P.$('#ask')&&P.$('#ask').children.at(-1)===give);
+    eq([P.$('header').querySelector('#concede'),P.words(give),there()],[null,'Concede',true],'during a question');
+    await P.press(P.$('#prev'));eq([P.q().slice(0,20),there()],['You are looking back',true]);
+    await P.press(P.$('#live'));await P.pass(500);await P.press('Pass');
+    eq([P.q(),there()],['Waiting for Ben',true]);
+    S.frames.push(picture({at:2,nlog:2,log:['Land: Ben played Swamp (3)']}));S.pictures=3;await P.until('Ben played Swamp');
+    assert(there(),'while the moves are shown one by one');
+    await comes(P,{line:3,error:'x'},6);await P.pass(3000);
+    eq([P.q().slice(0,30),there()],['Forge could not describe this ',true]);
+    Object.assign(S,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await P.pass(2000);
+    eq([P.panel(),P.q(),give.hidden],[true,"Ben wins on Ada's turn 1",true],'over');
+    Object.assign(S,{id:'old'});P.$('#pick').onchange({target:{value:'old'}});await P.pass(1000);
+    eq([P.panel(),give.hidden],[false,true],'a replay');
+    // a game whose first question has not come
+    const W=await page(server({}));
+    eq([W.q(),W.names().includes('Concede')],['Waiting for Ben',true])},
+async concedeKeepsFocus(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);const give=P.$('#concede');
+    const asks=async()=>{await P.press(give);eq(P.$('#sure').open,true);await P.pass(500);await P.press(P.$('#back'))};
+    give.focus();await comes(P,V('ok'),6);assert(P.document.activeElement===give,'a new question');
+    // in the time in which a new question takes no answer
+    Object.assign(S,{decision:7,view:V('land')});while(!P.names().includes('Pass'))await P.pass(50);
+    await P.press('Pass');eq(S.posts,[]);await asks();
+    // and while an answer is on its way, when the choices are off
+    let free;S.hold=new Promise(r=>free=r);await P.press('Pass');
+    assert(P.off(P.button('Pass')));assert(!P.off(give)&&!give.disabled);await asks();
+    S.hold=null;free();await settle();
+    // a game that ends leaves the focus on the panel, if Concede had it
+    await comes(P,V('ok'),8);give.focus();
+    Object.assign(S,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await P.pass(2000);
+    // without scrolling there, which would move what is under the pointer
+    eq([give.hidden,P.document.activeElement===P.$('#ask'),P.$('#ask').focused],[true,true,{preventScroll:true}]);
+    // the same while the dialog that Concede opened has it
+    const D=server({decision:5,view:V('land')});const R=await page(D);
+    await R.press(R.$('#concede'));eq([R.$('#sure').open,R.document.activeElement===R.$('#back')],[true,true]);
+    Object.assign(D,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await R.pass(2000);
+    eq([R.$('#sure').open,R.document.activeElement===R.$('#ask')],[false,true]);
+    // and leaves it where it is, if it was elsewhere
+    const T=server({decision:5,view:V('land')});const Q=await page(T);const out=Q.$('#prev');out.focus();
+    Object.assign(T,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await Q.pass(2000);
+    assert(Q.document.activeElement===out)},
+async neverShorter(){
+    const P=await page(server({decision:5,view:V('land')}));const e=P.document.documentElement;
+    const at=async(scrollTop,scrollHeight,clientHeight=800)=>{Object.assign(e,{scrollTop,scrollHeight,clientHeight});await P.scroll();return e.style.minHeight};
+    // as tall as the foot of what is on the screen, so that no shorter page is scrolled back
+    eq([await at(0,1400),await at(599.5,1400),await at(300,1400,700)],['800px','1400px','1000px']);
+    // and no taller than the page, when it is pulled past its end
+    eq(await at(650,1400),'1400px');
+    // a window made wider starts over. This page has the height a browser would give it: its content's, or what is held
+    let content=1400,top=600;const tall=()=>Math.max(content,parseInt(e.style.minHeight)||0,e.clientHeight);
+    Object.defineProperties(e,{scrollHeight:{get:tall},scrollTop:{get:()=>top=Math.min(top,tall()-e.clientHeight)}});
+    e.clientHeight=800;await P.scroll();eq(e.style.minHeight,'1400px');
+    content=e.clientHeight=700;await P.resize();eq([e.style.minHeight,e.scrollTop],['700px',0]);
+    // and the focus that a new question moves to the panel does not scroll there
+    P.button('Pass').focus();await comes(P,V('ok'),6);
+    eq([P.document.activeElement===P.$('#ask'),P.$('#ask').focused],[true,{preventScroll:true}])},
 async replayFromTheList(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
     Object.assign(S,{id:'old',live:false,result:'Ada wins on turn 1'});
@@ -2775,6 +2838,25 @@ class Seat(unittest.TestCase):
 
     def test_the_game_and_the_menu(self):
         self.played('stopAndConcede', 'replayFromTheList', 'asBen', 'menu', 'twoPeople', 'cards', 'stopOverAReplay', 'refusedConcede')
+
+    def test_concede_is_in_the_panel(self):
+        self.played('concedeInPanel', 'unseen', 'ends')
+        # quieter than the choices: no gold. How far it stands from them is checked by hand
+        css = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
+        own = [body for head, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css) if '#concede' in head]
+        self.assertTrue(own)
+        self.assertNotRegex(' '.join(own), 'gold')
+
+    def test_concede_keeps_the_focus(self):
+        self.played('concedeKeepsFocus')
+
+    def test_concede_stays_in_a_narrow_window(self):
+        # Where it lies needs a browser's layout. Held here: what keeps the panel's top where it is
+        self.played('neverShorter')
+        css = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
+        narrow = next(line for line in css.split('\n') if line.startswith('@media(max-width:860px){'))
+        self.assertIn('html{overflow-anchor:none}', narrow)
+        self.assertIn('#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap', narrow)
 
     def test_other_games_are_unchanged(self):
         self.played('other')

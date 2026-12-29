@@ -1,7 +1,7 @@
 ---
 id: "045-play-in-the-browser"
 title: "Play a seat in the browser: the page, and a new runtime.zip"
-version: 2
+version: 3
 status: implemented
 depends_on:
   - "000-baseline"
@@ -165,7 +165,7 @@ A choice whose cost has one of the second line's words, except for a card that p
 
 ### Stop, Concede and the end
 
-- While you play, `Concede` stands next to Stop in the header. It asks `Give up this game? It counts as a loss.` first. Stop asks `Throw this game out? It counts for nobody.`
+- While you play, `Concede` stands in the panel under the board, not in the header next to Stop (spec 058). It asks `Give up this game? It counts as a loss.` first. Stop asks `Throw this game out? It counts for nobody.`
 - When the game is over the panel shows the result, and the page loads the whole game again, now with both hands and any reasons. Replay, Back and Next work as for any game.
 
 ### Reloading

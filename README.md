@@ -159,7 +159,7 @@ You can also name a deck from `decks/` for each seat, to play one game without t
 
 The games are saved in `games/` like any other. With `./gradlew`, the card data has to be unpacked first, which `magic-table-java.command` or playing any game with Python does. If it is not, the app says how.
 
-**Playing in the browser.** Pick `Me` as the pilot of one seat and Forge's AI for the other, and press Start. You are at the bottom of the board. Every legal choice is a button in words, under the board. Pass and End turn stand at the right, each with what it will skip. If you would end your turn with a land left to play, the page asks first. Everything also works with Tab and Enter.
+**Playing in the browser.** Pick `Me` as the pilot of one seat and Forge's AI for the other, and press Start. You are at the bottom of the board. Every legal choice is a button in words, under the board. Pass and End turn stand at the right, each with what it will skip. After a mulligan you see all seven cards and say whether to keep them. You pick the cards for the bottom only after you keep. If you would end your turn with a land left to play, the page asks first. Everything also works with Tab and Enter.
 
 **Clicking the cards.** A card with a gold edge can be clicked, and does what its button does, with one difference: for a lone attacker or block the button sends at once, and a click on the card only picks it. A card in your hand with one choice is played at once. Every other card opens a small list first, so a wrong click sacrifices nothing. A target takes one click. So does an attacker or a block: to block, click your creature and then the attacker. The same again takes it back, and "Done" sends it, also when there is only one. To pick a player, click the name beside their life. Lands can be tapped by clicking after "Tap lands yourself".
 
@@ -167,7 +167,7 @@ The games are saved in `games/` like any other. With `./gradlew`, the card data 
 
 Forge still decides some things for you, and "What Forge decides for you" lists them on the page. Above all, it picks the lands that pay, unless you tap them first with "Tap lands yourself". It also picks what you sacrifice, exile, tap, return or reveal to pay a cost. A spell cannot be taken back halfway.
 
-While you play, Concede gives up the game, which counts as a loss, and Stop throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your computer can ask for your seat.
+While you play, Concede, in a corner of the panel under the board, gives up the game, which counts as a loss. Stop, at the top, throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your computer can ask for your seat.
 
 The same command plays Brawl and two-player Commander, with `--format=brawl` or `--format=commander`. The decks then come from `decks/brawl/` or `decks/commander/`:
 

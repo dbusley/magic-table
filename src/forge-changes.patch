@@ -41,7 +41,7 @@ diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,1798 @@
+@@ -0,0 +1,1821 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -1713,24 +1713,47 @@ new file mode 100644
 +  }
 +
 +  // ---- mulligan and combat
++  /** How many cards a person still has to put on the bottom, if they keep this hand. */
++  private int owed;
++
 +  @Override
 +  public boolean mulliganKeepHand(Player first, int ret) {
++    CardCollectionView hand = player.getCardsIn(ZoneType.Hand);
++    // Forge does nothing for a mulligan of no cards, so there is nothing to choose.
++    if (seat.person && hand.isEmpty()) return true;
 +    StringBuilder h = new StringBuilder();
-+    for (Card c : player.getCardsIn(ZoneType.Hand)) h.append(c.getName()).append(", ");
-+    return yesNo(
-+        "KEEP? "
-+            + (first == player ? "(on the play) " : "(on the draw) ")
-+            + "bottom "
-+            + ret
-+            + " | "
-+            + h);
++    for (Card c : hand) h.append(c.getName()).append(", ");
++    boolean keep =
++        yesNo(
++            "KEEP? "
++                + (first == player ? "(on the play) " : "(on the draw) ")
++                + "bottom "
++                + (ret + owed)
++                + " | "
++                + h);
++    if (keep && owed > 0) {
++      for (Card c : bottom(hand, owed)) getGame().getAction().moveToLibrary(c, -1, null);
++      owed = 0;
++    }
++    return keep;
 +  }
 +
 +  @Override
 +  public CardCollectionView tuckCardsViaMulligan(CardCollectionView hand, int n) {
-+    return n == 0
-+        ? CardCollection.EMPTY
-+        : new CardCollection(pick("BOTTOM after mulligan", hand, n, n));
++    // A person keeps or mulligans first, and picks after "keep". Not when the whole hand goes:
++    // Forge would allow one more mulligan from seven cards, and then keep them without asking.
++    owed = seat.person && n < hand.size() ? n : 0;
++    if (owed > 0 || n == 0) return CardCollection.EMPTY;
++    return seat.person ? new CardCollection(hand) : bottom(hand, n);
++  }
++
++  private CardCollection bottom(CardCollectionView hand, int n) {
++    while (true) {
++      CardCollection picked = new CardCollection(pick("BOTTOM after mulligan", hand, n, n));
++      // A card named twice is one card. A person would keep a card too many.
++      if (!seat.person || picked.size() == n) return picked;
++      err("need each one once");
++    }
 +  }
 +
 +  @Override

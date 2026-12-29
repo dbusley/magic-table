@@ -7,11 +7,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import forge.card.GamePieceType;
 import forge.game.GameType;
 import forge.game.card.Card;
+import forge.game.mulligan.MulliganService;
 import forge.game.spellability.SpellAbility;
 import forge.game.staticability.StaticAbility;
 import forge.game.trigger.Trigger;
 import forge.game.trigger.WrappedAbility;
 import forge.game.zone.ZoneType;
+import forge.util.MyRandom;
 import java.util.*;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
@@ -571,6 +573,259 @@ class PersonTest {
               b.yourLibrary("Swamp");
               b.theirLibrary("Pacifism");
             }));
+  }
+
+  private static final List<String> LIBRARY =
+      List.of(
+          "Mountain",
+          "Shock",
+          "Grizzly Bears",
+          "Forest",
+          "Island",
+          "Counterspell",
+          "Swamp",
+          "Pacifism",
+          "Plains",
+          "Soul Warden");
+
+  /** A game about to begin: Ada has twenty cards and seven of them in hand, as has the other. */
+  private static Board opening(String format, boolean person) {
+    // The same shuffles on every run.
+    MyRandom.setRandom(new Random(1));
+    // Named inside the call: Forge's formats need what Board loads first.
+    Board b = new Board(GameType.valueOf(format), person, "Ada");
+    for (int i = 0; i < 20; i++) b.yourLibrary(LIBRARY.get(i % LIBRARY.size()));
+    for (int i = 0; i < 3; i++) b.theirHand("Forest");
+    for (int i = 0; i < 4; i++) b.theirHand("Grizzly Bears");
+    b.you.drawCards(7);
+    return b;
+  }
+
+  /** Runs Forge's own mulligans with these answers, every one of which is asked for. */
+  private static void mulligans(Board b, String... answers) {
+    b.ask(
+        p -> {
+          new MulliganService(b.you).perform();
+          return null;
+        },
+        answers);
+    assertEquals(List.of(), List.copyOf(b.seat.in), b.text());
+  }
+
+  /** The title of each question, with the list of cards left off. */
+  private static List<String> titles(Board b) {
+    List<String> r = new ArrayList<>();
+    for (int i = 0; i < b.views().size(); i++)
+      r.add(str(question(b, i), "title").replaceFirst(" \\|.*", ""));
+    return r;
+  }
+
+  private static String keep(int bottom) {
+    return "KEEP? (on the play) bottom " + bottom;
+  }
+
+  private static final String BOTTOM = "BOTTOM after mulligan";
+
+  private static List<String> names(Iterable<Card> cards) {
+    List<String> r = new ArrayList<>();
+    for (Card c : cards) r.add(c.getName() + " " + c.getId());
+    return r;
+  }
+
+  private static List<String> hand(Board b) {
+    return names(b.you.getCardsIn(ZoneType.Hand));
+  }
+
+  private static List<String> library(Board b) {
+    return names(b.you.getCardsIn(ZoneType.Library));
+  }
+
+  /** The cards of a question's choices, as names(). */
+  private static List<String> offered(Board b, int i) {
+    return choices(b, i).stream()
+        .map(c -> str(map(c.get("card")), "name") + " " + num(map(c.get("card")), "id"))
+        .toList();
+  }
+
+  private static List<String> shownHand(Board b, int i) {
+    return list(view(b, i), "hand").stream()
+        .map(SeatText::map)
+        .map(c -> str(c, "name") + " " + num(c, "id"))
+        .toList();
+  }
+
+  private static String log(Board b) {
+    return Duel.log(b.game);
+  }
+
+  @Test
+  void keepComesBeforeTheBottom() {
+    Board b = opening("Constructed", true);
+    mulligans(b, "no", "no", "yes", "#0;#1");
+    assertEquals(List.of(keep(0), keep(1), keep(2), BOTTOM), titles(b));
+    for (int i = 0; i < 3; i++) {
+      assertEquals(7, shownHand(b, i).size(), b.views().get(i));
+      // The text lists the same seven.
+      String names =
+          shownHand(b, i).stream()
+              .map(c -> c.replaceFirst(" \\d+$", ", "))
+              .reduce("", String::concat);
+      assertTrue(str(question(b, i), "title").endsWith(" | " + names), b.views().get(i));
+    }
+    assertEquals(2, num(question(b, 3), "min"));
+    assertEquals(2, num(question(b, 3), "max"));
+    assertEquals(shownHand(b, 3), offered(b, 3));
+    assertEquals(7, offered(b, 3).size());
+    SeatText.check(b.text(), b.views(), "");
+  }
+
+  @Test
+  void thePickedCardsGoToTheBottom() {
+    Board b = opening("Constructed", true);
+    mulligans(b, "no", "no", "yes", "#4;#1");
+    List<String> seven = offered(b, 3);
+    List<String> under = List.of(seven.get(4), seven.get(1));
+    assertEquals(under, library(b).subList(13, 15));
+    assertEquals(seven.stream().filter(c -> !under.contains(c)).toList(), hand(b));
+    assertTrue(log(b).contains("Ada has kept a hand of 5 cards"), log(b));
+    assertTrue(log(b).contains("Ada has mulliganed down to 7 cards"), log(b));
+    // What anyone may read names no card of the hand or of the bottom.
+    for (String name : LIBRARY) assertFalse(log(b).contains(name), log(b));
+    // Forge puts a pilot's picks there in the same order.
+    Board pilot = opening("Constructed", false);
+    mulligans(pilot, "no", "#0", "no", "#4;#1", "yes");
+    List<String> theirs = offered(pilot, 3);
+    assertEquals(List.of(theirs.get(4), theirs.get(1)), library(pilot).subList(13, 15));
+  }
+
+  /** A card named twice would be one card, and the hand one too big. */
+  @Test
+  void aCardNamedTwiceIsAskedAgain() throws Exception {
+    Board b = opening("Constructed", true);
+    // One answer for each question, because an error drops what is queued.
+    b.talk(
+        p -> {
+          new MulliganService(b.you).perform();
+          return null;
+        },
+        "no",
+        "no",
+        "yes",
+        "#2;#2",
+        "#2;#3");
+    assertEquals(List.of(keep(0), keep(1), keep(2), BOTTOM, BOTTOM), titles(b));
+    assertTrue(b.text().contains("!! need each one once"), b.text());
+    assertEquals(5, hand(b).size());
+    assertEquals(15, library(b).size());
+    SeatText.check(b.text(), b.views(), "");
+  }
+
+  @Test
+  void theLastMulliganLeavesNoHand() {
+    Board b = opening("Constructed", true);
+    mulligans(b, "no", "no", "no", "no", "no", "no", "no");
+    assertEquals(List.of(keep(0), keep(1), keep(2), keep(3), keep(4), keep(5), keep(6)), titles(b));
+    assertEquals(List.of(), hand(b));
+    assertEquals(20, library(b).size());
+    assertTrue(log(b).contains("Ada has kept a hand of 0 cards"), log(b));
+    Board six = opening("Constructed", true);
+    mulligans(six, "no", "no", "no", "no", "no", "no", "yes", "#0;#1;#2;#3;#4;#5");
+    assertEquals(BOTTOM, titles(six).get(7));
+    assertEquals(6, num(question(six, 7), "min"));
+    assertEquals(List.of(offered(six, 7).get(6)), hand(six));
+    assertEquals(19, library(six).size());
+  }
+
+  @Test
+  void theFreeMulliganInBrawl() {
+    Board one = opening("Brawl", true);
+    mulligans(one, "no", "yes");
+    assertEquals(List.of(keep(0), keep(0)), titles(one));
+    assertEquals(7, hand(one).size());
+    Board two = opening("Brawl", true);
+    mulligans(two, "no", "no", "yes", "#0");
+    assertEquals(List.of(keep(0), keep(0), keep(1), BOTTOM), titles(two));
+    assertEquals(1, num(question(two, 3), "min"));
+    assertEquals(6, hand(two).size());
+    Board eight = opening("Brawl", true);
+    mulligans(eight, "no", "no", "no", "no", "no", "no", "no", "no");
+    assertEquals(
+        List.of(keep(0), keep(0), keep(1), keep(2), keep(3), keep(4), keep(5), keep(6)),
+        titles(eight));
+    assertEquals(List.of(), hand(eight));
+    assertEquals(20, library(eight).size());
+  }
+
+  @Test
+  void noFreeMulliganInCommander() {
+    Board b = opening("Commander", true);
+    mulligans(b, "no", "yes", "#0");
+    assertEquals(List.of(keep(0), keep(1), BOTTOM), titles(b));
+    assertEquals(1, num(question(b, 2), "min"));
+    assertEquals(6, hand(b).size());
+  }
+
+  @Test
+  void aPilotsMulliganIsAsBefore() {
+    Board b = opening("Constructed", false);
+    mulligans(b, "no", "#0", "no", "#0;#1", "yes");
+    assertEquals(
+        """
+? KEEP? (on the play) bottom 0 | Mountain, Shock, Grizzly Bears, Forest, Island, Counterspell, Swamp,   [choose 1]
+    #0 yes
+    #1 no
+  > no
+? BOTTOM after mulligan  [choose 1]
+    #0 Island (Hand) id5
+    #1 Pacifism (Hand) id18
+    #2 Mountain (Hand) id1
+    #3 Counterspell (Hand) id16
+    #4 Shock (Hand) id12
+    #5 Forest (Hand) id14
+    #6 Soul Warden 1/1 (Hand) id20
+  > #0
+  | Mulligan: Ada has mulliganed down to 6 cards.
+? KEEP? (on the play) bottom 0 | Pacifism, Mountain, Counterspell, Shock, Forest, Soul Warden,   [choose 1]
+    #0 yes
+    #1 no
+  > no
+? BOTTOM after mulligan  [choose 2]
+    #0 Plains (Hand) id9
+    #1 Forest (Hand) id14
+    #2 Mountain (Hand) id11
+    #3 Soul Warden 1/1 (Hand) id10
+    #4 Counterspell (Hand) id6
+    #5 Plains (Hand) id19
+    #6 Grizzly Bears 2/2 (Hand) id3
+  > #0;#1
+  | Mulligan: Ada has mulliganed down to 5 cards.
+? KEEP? (on the play) bottom 0 | Mountain, Soul Warden, Counterspell, Plains, Grizzly Bears,   [choose 1]
+    #0 yes
+    #1 no
+  > yes
+""",
+        b.text());
+  }
+
+  /** Asked for all seven, then about an empty hand. A card named twice counts once. */
+  @Test
+  void aPilotsOddMulligansAreAsBefore() {
+    Board b = opening("Constructed", false);
+    String all = "#0";
+    List<String> answers = new ArrayList<>();
+    for (int n = 1; n <= 7; n++) {
+      answers.add("no");
+      answers.add(all);
+      if (n < 7) all += ";#" + n;
+    }
+    answers.add("yes");
+    mulligans(b, answers.toArray(new String[0]));
+    assertEquals(keep(0), titles(b).getLast());
+    assertEquals(BOTTOM, titles(b).get(titles(b).size() - 2));
+    assertEquals(15, titles(b).size());
+    Board twice = opening("Constructed", false);
+    mulligans(twice, "no", "#0", "no", "#2;#2", "yes");
+    assertEquals(6, hand(twice).size());
   }
 
   private static Map<String, Object> view(Board b, int i) {
