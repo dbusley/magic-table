@@ -1796,6 +1796,7 @@ class SeatViewTest {
             Map.of("X", "Count$ValidHand Creature.OppOwn"),
             Map.of("X", "Count$ValidHand Card.YouOwn+Red"),
             Map.of("X", "Count$ValidHand Card.Red"),
+            Map.of("X", "Count$ValidHand Card.ChosenColor/Plus.1"),
             Map.of("X", "Count$ValidHand Card.YouOwn,Card.Red"),
             Map.of("X", "Count$ValidSideboard Card/Plus.2"),
             Map.of("X", "Count$ValidHand Card.OppOwn$CardManaCost"),
@@ -1848,7 +1849,8 @@ class SeatViewTest {
     Board showdown = new Board(true);
     for (int i = 0; i < 5; i++) showdown.yours("Mountain");
     for (String name : List.of("Fateful Showdown", "Forest", "Craw Wurm")) showdown.inHand(name);
-    showdown.theirLife(3);
+    // The card counts itself while it is in the hand. It deals one less, from the stack.
+    showdown.theirLife(2);
     priority(showdown, "pass");
     assertTrue(worked(showdown).containsKey("win"), view(showdown).toString());
     assertTrue(worked(showdown).toString().contains("Fateful Showdown aimed at"));
