@@ -1452,6 +1452,8 @@ class WebTest {
         assertEquals("65536", "" + connector.getProperty("maxHttpRequestHeaderSize"));
         assertEquals("/127.0.0.1", "" + connector.getProperty("address"));
       }
+      // A friends' port taken meanwhile is an error, not a server without it.
+      assertTrue(both[1].getThrowOnFailure());
       assertEquals(both[0].getURIEncoding(), both[1].getURIEncoding());
       assertEquals(both[0].getProtocolHandlerClassName(), both[1].getProtocolHandlerClassName());
       assertEquals(both[0].getMaxPostSize(), both[1].getMaxPostSize());

@@ -1055,6 +1055,55 @@ class FriendTest {
     ((Map<String, V>) map).put(key, value);
   }
 
+  /** The page's two numbers: the pictures it has, and the question. */
+  @Test
+  void theFriendsPortReadsFromAndDecision() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      until(
+          "both pictures",
+          () -> servers.launcher().shownToFriend(secret, 0, 0).get("frames").size() == 2);
+      ObjectNode all = json(servers.friend(fget("/game", secret)));
+      assertEquals(2, all.get("frames").size());
+      assertTrue(all.get("seat").has("view"), all.toString());
+      ObjectNode rest = json(servers.friend(fget("/game?from=1&decision=1", secret)));
+      assertEquals(1, rest.get("frames").size(), rest.toString());
+      assertEquals(all.get("frames").get(1), rest.get("frames").get(0));
+      assertFalse(rest.get("seat").has("view"), rest.toString());
+    }
+  }
+
+  /** The link was right when the headers came, and is not by the time the body has. */
+  @Test
+  void aLinkThatEndsWhileTheBodyComesIsRefused() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      String body = body(1, "#0");
+      List<String> headers = friendsHeaders(secret);
+      headers.add("Content-Length: " + body.length());
+      headers.add("Expect: 100-continue");
+      String head =
+          request("POST /answer", headers.toArray(String[]::new))
+              .replace("%PORT%", "" + servers.friendPort());
+      try (Socket socket = new Socket("127.0.0.1", servers.friendPort())) {
+        socket.setSoTimeout(5000);
+        socket.getOutputStream().write(head.getBytes(StandardCharsets.UTF_8));
+        // Asked for the body, so the link has been checked.
+        assertTrue(line(socket.getInputStream()).startsWith("HTTP/1.1 100"));
+        ((Invitation) PersonTest.field(servers.launcher(), "invitation")).close();
+        socket.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));
+        String said =
+            new String(socket.getInputStream().readAllBytes(), StandardCharsets.ISO_8859_1);
+        assertTrue(said.contains("HTTP/1.1 403 "), said);
+        assertTrue(said.endsWith(BAD), said);
+      }
+    }
+  }
+
   // AC-13
 
   /** The app as the person runs it, but for the ports. It stops when its stdin closes. */

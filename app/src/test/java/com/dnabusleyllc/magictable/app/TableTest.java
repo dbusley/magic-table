@@ -1280,13 +1280,20 @@ class TableTest {
         String name = friend + "-" + asked;
         // Bolt is in both hands. Duress is revealed to the asked seat only. Dragon is drawn later.
         Map<String, List<String>> with =
-            twoPeople("with" + name, friend, asked, "Bolt", "Dragon", "Duress");
+            twoPeople("with" + name, friend, asked, "Bolt", "Dragon", "Duress", true);
         Map<String, List<String>> without =
-            twoPeople("without" + name, friend, asked, "Opt", "Shock", "Ponder");
+            twoPeople("without" + name, friend, asked, "Opt", "Shock", "Ponder", true);
         int viewer = 1 - asked;
+        // Nor on whether the other seat was shown anything, or asked at all.
+        Map<String, List<String>> nothing =
+            twoPeople("nothing" + name, friend, asked, "Bolt", "Dragon", "", true);
+        Map<String, List<String>> never =
+            twoPeople("never" + name, friend, asked, "Bolt", "Dragon", "", false);
         // The owner's answers never depend on a friend's hand, nor a friend's on the owner's.
         for (String as : viewer == friend ? List.of("friend") : List.of("own", "nobody")) {
           assertEquals(with.get(as), without.get(as), name + " " + as);
+          assertEquals(with.get(as), nothing.get(as), name + " shown nothing, " + as);
+          assertEquals(with.get(as), never.get(as), name + " not asked, " + as);
           // Not even the public card: when it would come is the other seat's to know.
           for (String answer : with.get(as)) {
             assertEquals("{}", cards(answer).toString(), name + " " + as);
@@ -1316,7 +1323,7 @@ class TableTest {
    * and is shown `revealed`.
    */
   private Map<String, List<String>> twoPeople(
-      String into, int friend, int asked, String held, String drawn, String revealed)
+      String into, int friend, int asked, String held, String drawn, String revealed, boolean asks)
       throws Exception {
     List<String> names = List.of("Ada", "Ben");
     String[] hands = new String[2];
@@ -1326,17 +1333,20 @@ class TableTest {
     pictures.add(referees(1, "", "", hands[0], "", "", "Plains", hands[1], "", "", ""));
     hands[1 - asked] = "Bolt,Duress,Dragon";
     pictures.add(referees(2, "", "", hands[0], "", "", "Plains", hands[1], "", "", ""));
-    ObjectNode view = PersonTest.object(knows(held, drawn, revealed, "Plains"));
-    view.putArray("said")
-        .addObject()
-        .put("kind", "revealed")
-        .put("zone", "Library")
-        .put("of", 1)
-        .putArray("cards")
-        .addObject()
-        .put("name", revealed);
+    ObjectNode view = PersonTest.object(knows(held, drawn, "Plains"));
+    if (!revealed.isEmpty()) {
+      view = PersonTest.object(knows(held, drawn, revealed, "Plains"));
+      view.putArray("said")
+          .addObject()
+          .put("kind", "revealed")
+          .put("zone", "Library")
+          .put("of", 1)
+          .putArray("cards")
+          .addObject()
+          .put("name", revealed);
+    }
     Path folder = PersonTest.asks(temp.resolve(into), view.toString());
-    tell(folder, "views-" + names.get(asked), view + "\n" + view + "\n");
+    tell(folder, "views-" + names.get(asked), asks ? view + "\n" + view + "\n" : "HANG\n");
     // One request that is held, not twenty a second that are told to wait.
     tell(folder, "views-" + names.get(1 - asked), "HANG\n");
     tell(folder, "pictures", pictures.get(0) + "\n");
@@ -1352,12 +1362,14 @@ class TableTest {
     try (var game =
         new PersonTest.Game(folder, table, pool, pool.submit(() -> play(table, folder)))) {
       for (int question = 1; question <= 2; question++) {
-        if (question == 2) {
+        if (question == 2 && asks) {
           String told =
               asked == friend
                   ? table.answerFriend(1, "#0")
                   : table.answer(names.get(asked), game.id(), 1, "#0");
           assertEquals("", told);
+        }
+        if (question == 2) {
           tell(folder, "now", pictures.get(1));
         }
         int number = question;
@@ -1369,7 +1381,7 @@ class TableTest {
                       ? table.shownToFriend(0, 0)
                       : table.shown("live", 0, 0, names.get(asked), 0);
               return seen != null
-                  && seen.path("seat").path("decision").asInt() == number
+                  && (!asks || seen.path("seat").path("decision").asInt() == number)
                   && seen.path("frames").size() == number;
             });
         Map<String, ObjectNode> answers = new LinkedHashMap<>();
@@ -1946,6 +1958,8 @@ class TableTest {
         ((ObjectNode) PersonTest.field(sitter, "told")).put("coach", "ai").put("odds", 1);
       }
       assertTrue(table.shown("live", 0, 0, "Ada", 0).get("seat").has("coach"));
+      ((ArrayNode) PersonTest.field(table, "feed")).addObject().put("who", "Ada");
+      assertEquals("[]", table.shownToFriend(0, 0).get("feed").toString());
       assertEquals(
           List.of("decision", "name", "pictures", "problem", "revealed", "view"),
           sorted(table.shownToFriend(0, 0).get("seat")));
