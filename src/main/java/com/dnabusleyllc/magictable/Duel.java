@@ -134,17 +134,21 @@ public class Duel {
   }
 
   static Deck load(String f) throws Exception {
+    String file = new File(f).getName();
     Deck d = new Deck(new File(f).getName().replace(".txt", ""));
     int n = 0;
     for (String l : Files.readAllLines(Paths.get(f))) {
       l = l.trim();
       if (l.replace("\uFEFF", "").equals("Commander"))
-        throw new Refused(
-            new File(f).getName() + " has a commander. It needs the format brawl or commander.");
+        throw new Refused(file + " has a commander. It needs the format brawl or commander.");
       if (l.isEmpty()) continue;
       int k = l.indexOf(' ');
       int c = Integer.parseInt(l.substring(0, k));
-      d.getMain().add(l.substring(k + 1), c);
+      String name = l.substring(k + 1);
+      // Forge would make an empty card of a name it does not know.
+      if (!StaticData.instance().getCommonCards().contains(name))
+        throw new Refused(file + ": there is no card \"" + name + "\"");
+      d.getMain().add(name, c);
       n += c;
     }
     if (d.getMain().countAll() != n)

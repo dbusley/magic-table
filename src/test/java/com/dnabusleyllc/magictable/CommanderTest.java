@@ -473,6 +473,8 @@ class CommanderTest {
     Path bad =
         Files.writeString(temp.resolve("Jötun.txt"), with("1 " + TORBRAN + "\n", "99 Jötun\n"));
     Path worse = Files.writeString(temp.resolve("first.txt"), "Sideboard\n");
+    Path red = Path.of("decks/red.txt").toAbsolutePath();
+    Path misspelled = Files.writeString(temp.resolve("my.txt"), "4 Lightnig Strike\n20 Mountain\n");
     String only = "Refused: Only Forge's AI and people can play ";
     List<Start> all =
         List.of(
@@ -508,6 +510,13 @@ class CommanderTest {
                 "Ben AI " + bad,
                 "admin brawl",
                 "Refused: first.txt does not fit Brawl: line 1 is not understood: Sideboard"),
+            // A Constructed deck, in the second seat.
+            new Start(
+                "card",
+                "Ada AI " + red,
+                "Ben AI " + misspelled,
+                "admin",
+                "Refused: my.txt: there is no card \"Lightnig Strike\""),
             // Forge's AI may play both seats.
             new Start("ai", "Ada AI " + other, "Ben AI " + other, "admin commander", null));
     // Each one loads the card data, so a small computer starts few at a time.

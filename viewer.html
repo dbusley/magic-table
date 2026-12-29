@@ -571,11 +571,11 @@ addEventListener('keydown',e=>{if(e.key=='Escape'){pin=foc=null;hide()}});
 addEventListener('scroll',()=>{if(shown)tell(shown)},true);
 addEventListener('mousemove',e=>{const t=$('#tip'),x=e.target.closest&&e.target.closest('[data-why],[data-n],[data-list]');if(x&&x.dataset.why){tell(x);return}if(!x||(!x.dataset.n&&!x.dataset.list)||listing&&listing.at.contains(x)){rest();return}hide();t.textContent='';if(x.dataset.n){const c=G.cards[x.dataset.n]||{};t.append(el('b','',x.dataset.n+(c.cost?'  '+c.cost:'')),el('i','',c.type||''),el('span','',(c.text||'').replace(/\\n/g,'\n').replace(/CARDNAME/g,x.dataset.n)));if(x.dataset.more)t.append(el('i','',x.dataset.more))}else t.append(el('b','',x.dataset.h),el('span','',x.dataset.list));t.style.display='block';const w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.min(innerWidth-w-8,e.clientX+14)+'px';t.style.top=(e.clientY+16+h>innerHeight?Math.max(8,e.clientY-h-12):e.clientY+16)+'px'});
 let last=0;setInterval(()=>{if(G.live||!G.id||want=='live'||idle||lost)poll()},500);setInterval(()=>{tick();if(playing&&!live&&Date.now()-last>=+$('#speed').value){last=Date.now();if(at<G.frames.length-1)go(at+1);else if(!G.live&&G.frames.length){playing=false;draw()}}},50);
-const M=$('#menu');let O={launch:false},asked=false,touched=false;
+const M=$('#menu');let O={launch:false},asked=false,touched=false,closed='',starts=0;
 function fill(s,items,def){const was=s.value;s.textContent='';for(const[v,n]of items){const o=el('option','',n);o.value=v;s.append(o)}const has=v=>items.some(x=>x[0]==v);s.value=touched&&has(was)?was:has(def)?def:items[0]?items[0][0]:''}
-async function options(refill){try{O=await(await fetch('/options')).json()}catch(e){return}$('#new').hidden=!O.launch||O.running;$('#stop').hidden=!O.launch||!O.running;if(!O.launch)return;
+async function options(refill){const n=starts;let o;try{o=await(await fetch('/options')).json()}catch(e){return}if(n!=starts)return;O=o;if(O.running)closed='';$('#new').hidden=!O.launch||O.running;$('#stop').hidden=!O.launch||!O.running;if(!O.launch)return;
 if(refill){const d=O.decks.map(x=>[x.id,x.name]),p=(O.person?[['me','Me']]:[]).concat(O.models.map(m=>['local:'+m,m]),[['ai',"Forge's AI"]]);const gem=O.models.find(m=>/gemma/i.test(m))||O.models[0];fill($('#deck_a'),d,'control_lantern');fill($('#deck_b'),d,'red');fill($('#ada'),p,gem?'local:'+gem:'ai');fill($('#ben'),p,'ai');const no=$('#nomodel span');no.dataset.old=no.dataset.old||no.textContent;no.textContent=O.nomodel||no.dataset.old;$('#nomodel').hidden=O.models.length>0;touched=true;alone()}
-if(O.error&&!O.running&&!M.open&&O.error!=O.seen){$('#bad').textContent=O.error;M.showModal()}if(O.running&&!G.live)$('#turn').textContent=O.note||'Starting';if(!asked&&!O.running&&!G.id&&want=='live'){asked=true;menu()}}
+if(O.error&&!O.running&&!M.open&&O.error!=closed){$('#bad').textContent=O.error;M.showModal();asked=true;if(!touched)options(true)}if(O.running&&!G.live)$('#turn').textContent=O.note||'Starting';if(!asked&&!O.running&&!G.id&&want=='live'){asked=true;menu()}}
 // a person plays one game at a time
 function alone(){const me=[$('#ada').value,$('#ben').value].includes('me');if(me)$('#games').value=1;$('#games').disabled=me}
 $('#ada').onchange=$('#ben').onchange=alone;
@@ -592,8 +592,9 @@ $('#yes').onclick=e=>{const s=sure;if(!s||Date.now()-s.at<400||e.detail>1||lost|
 for(const text of FORGE)$('#forge ul').append(el('li','',text));
 // a key that is held down presses once
 addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can'))e.preventDefault()},true);
-$('#go').onclick=async()=>{const b={deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked};$('#go').disabled=true;let r;try{r=await send('/start',b)}catch(e){r={error:'Magic Table is not running any more. Start it again.'}}$('#go').disabled=false;if(r.error){$('#bad').textContent=r.error;return}M.close();G.old=true;G.queue=[];panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options()};
+$('#go').onclick=async()=>{const b={deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked};$('#go').disabled=true;let r;try{r=await send('/start',b)}catch(e){r={error:'Magic Table is not running any more. Start it again.'}}$('#go').disabled=false;if(r.error){$('#bad').textContent=r.error;return}starts++;O.error=closed='';M.close();G.old=true;G.queue=[];panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options()};
 let wasOn=false;setInterval(async()=>{if(!O.launch)return;await optionsQuiet()},1500);async function optionsQuiet(){const e=O.error;await options(false);if(O.running!=wasOn){wasOn=O.running;list()}}
-M.addEventListener('close',()=>{O.seen=O.error});
+// the next answer of /options replaces O, so this is kept beside it
+M.addEventListener('close',()=>{closed=O.error});
 list();poll().then(()=>options(false));
 </script></html>
