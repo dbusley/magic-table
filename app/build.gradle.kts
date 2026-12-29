@@ -59,6 +59,7 @@ tasks.test {
             "bench.py",
             "runtime.py",
             "pilot.py",
+            "coach.py",
         )
         .forEach {
             inputs.file(rootProject.file(it))
