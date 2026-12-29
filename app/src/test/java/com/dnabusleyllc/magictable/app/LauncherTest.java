@@ -1149,18 +1149,29 @@ class LauncherTest {
         throws Exception;
   }
 
-  /** A launcher on the stand-in, with a model server that has these models. */
+  /**
+   * A launcher on the stand-in, with a model server that has these models. Like with(), it starts
+   * again if another process took a game's port.
+   */
   private void modelled(Modelled scenario, String... models) throws Exception {
-    Path folder = TableTest.standIn(temp.resolve("models"));
-    try (var server = new PilotsTest.ModelServer(folder, models)) {
-      Pilots pilots = new Pilots(folder, server.url());
-      Launcher launcher = new Launcher(folder, pilots);
-      try {
-        scenario.run(folder, server, pilots, launcher);
-      } finally {
-        launcher.close();
+    for (int again = 3; ; again--) {
+      Path folder = TableTest.standIn(temp.resolve("models" + again));
+      try (var server = new PilotsTest.ModelServer(folder, models)) {
+        Pilots pilots = new Pilots(folder, server.url());
+        Launcher launcher = new Launcher(folder, pilots);
+        try {
+          scenario.run(folder, server, pilots, launcher);
+        } catch (Exception | AssertionError e) {
+          if (again == 0 || !TableTest.portTaken(text(launcher, "error"))) {
+            throw e;
+          }
+          continue;
+        } finally {
+          launcher.close();
+        }
+        PilotsTest.assertNoPilot(folder);
+        return;
       }
-      PilotsTest.assertNoPilot(folder);
     }
   }
 
