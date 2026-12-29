@@ -51,6 +51,9 @@ final class Pictures implements AutoCloseable {
   private static final String API = "api.scryfall.com";
   private static final int LARGEST = 5_000_000;
   private static final long AFTER_A_FAILURE = 60_000;
+  // What the app itself uses. The tests have their own.
+  static final long PAUSE = 1000;
+  static final Duration LIMIT = Duration.ofSeconds(10);
 
   /** A card that has a key. Its fields are read and written under the lock of the class. */
   private static final class Card {
@@ -62,7 +65,6 @@ final class Pictures implements AutoCloseable {
     final String file;
     URI address;
     boolean none;
-    boolean waits;
     // Only if the folder cannot be written.
     byte[] picture;
 
@@ -93,7 +95,7 @@ final class Pictures implements AutoCloseable {
   private boolean closed;
 
   Pictures(Path folder) {
-    this(folder, net(HttpClient.newBuilder(), Duration.ofSeconds(10)), Clock.systemUTC(), 1000);
+    this(folder, net(HttpClient.newBuilder(), LIMIT), Clock.systemUTC(), PAUSE);
   }
 
   Pictures(Path folder, Net net, Clock clock, long pauseMillis) {
@@ -160,7 +162,6 @@ final class Pictures implements AutoCloseable {
     if (card.none || stopped) {
       return null;
     }
-    card.waits = true;
     queue.add(card);
     notifyAll();
     return new byte[0];
@@ -373,7 +374,6 @@ final class Pictures implements AutoCloseable {
     card.address = match == null ? null : address(match, face);
     if (card.address == null) {
       card.none = true;
-      card.waits = false;
       queue.remove(card);
     }
   }
@@ -390,7 +390,6 @@ final class Pictures implements AutoCloseable {
         card.picture = picture;
       }
       card.address = null;
-      card.waits = false;
       queue.remove(card);
     }
   }

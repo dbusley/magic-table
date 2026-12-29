@@ -288,6 +288,7 @@ class PicturesTest {
       assertEquals(List.of(sha256("Shock") + ".webp"), files(temp));
     }
     Scryfall down = new Scryfall();
+    down.knows("Shock");
     Collections.addAll(down.answers, 0, 0, 0);
     try (Pictures pictures = down.pictures(temp)) {
       assertArrayEquals(webp(address("Shock")), pictures.get(key(pictures, "Shock")));
@@ -296,6 +297,8 @@ class PicturesTest {
       // A file that is no picture, such as an empty one, is fetched again.
       Files.write(temp.resolve("pictures").resolve(sha256("Shock") + ".webp"), new byte[0]);
       assertEquals(0, pictures.get(key(pictures, "Shock")).length);
+      passing(down.time, "it again", () -> there(pictures, key(pictures, "Shock")));
+      assertArrayEquals(webp(address("Shock")), pictures.get(key(pictures, "Shock")));
       // A new key at each start.
       try (Pictures other = down.pictures(temp)) {
         assertNotEquals(key(pictures, "Shock"), key(other, "Shock"));
@@ -312,6 +315,21 @@ class PicturesTest {
       assertArrayEquals(webp(address("Shock")), pictures.get(key));
       rest();
       assertEquals(asked, net.asked.size());
+    }
+    noPartStays(net);
+  }
+
+  /** A save that fails at its last step leaves no part behind. */
+  private void noPartStays(Scryfall net) throws Exception {
+    Path folder = temp.resolve("taken");
+    // The file's name is taken by a folder that is not empty, so the rename fails.
+    Path taken = folder.resolve("pictures").resolve(sha256("Shock") + ".webp");
+    Files.createDirectories(taken.resolve("inside"));
+    try (Pictures pictures = net.pictures(folder)) {
+      String key = key(pictures, "Shock");
+      pictures.get(key);
+      passing(net.time, "the picture", () -> there(pictures, key));
+      assertEquals(List.of(sha256("Shock") + ".webp"), files(folder));
     }
   }
 
@@ -526,6 +544,9 @@ class PicturesTest {
 
   @Test
   void headers() throws Exception {
+    // What the app itself waits: a second between two questions, and 10 seconds for an answer.
+    assertEquals(1000, Pictures.PAUSE);
+    assertEquals(Duration.ofSeconds(10), Pictures.LIMIT);
     List<String> seen = new CopyOnWriteArrayList<>();
     CountDownLatch never = new CountDownLatch(1);
     // It stands in as a proxy, so that no request leaves this computer.
@@ -624,13 +645,16 @@ class PicturesTest {
     net.cards.put("Fire // Ice", split);
     net.cards.put("Shock", shock);
     net.cards.put("Awe", two);
+    // Asked in this order, the answer has them the other way round.
     String[] names = {"back", "Front", "Ice", "Fire // Ice", "Shock", "Awe"};
     try (Pictures pictures = net.pictures(temp)) {
       Map<String, String> keys = keys(pictures, game(names));
       net.hold = new CountDownLatch(1);
-      pictures.get(keys.get("Shock"));
+      pictures.get(keys.get("back"));
       until("asked", () -> !net.asked.isEmpty());
-      keys.values().forEach(pictures::get);
+      for (String name : names) {
+        pictures.get(keys.get(name));
+      }
       net.hold.countDown();
       net.hold = null;
       passing(net.time, "all", () -> keys.values().stream().allMatch(k -> there(pictures, k)));
