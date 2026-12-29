@@ -2562,7 +2562,10 @@ async builderOpens(){
     const T=decks({noDecks:true});const R=await building(T);
     eq([R.shown(),R.said(),R.off()],[[true,false,false],GONE,[true,true,true,false,false]]);
     await R.write('#b_text','4 Shock');eq(R.off(),[true,true,true,false,false]);
-    T.noDecks=false;await R.hit('#b_close');await R.yes();await R.hit('#decks');eq([R.said(),R.off()],['',FREE])},
+    T.noDecks=false;await R.hit('#b_close');await R.yes();await R.hit('#decks');eq([R.said(),R.off()],['',FREE]);
+    // lists of an earlier opening do not count
+    T.noDecks=true;await R.hit('#b_close');await R.hit('#decks');
+    eq([R.said(),R.off(),R.$('#b_open').children],[GONE,[true,true,true,false,false],[]])},
 async builderKeys(){
     // the keys of the page are not the builder's: a space types, and the arrows move in the text
     const S=decks({id:'g1',live:false,frames:[picture(),picture({at:1,nlog:1}),picture({at:2,nlog:2})]});
@@ -2619,6 +2622,8 @@ async builderLate(){
     // still off until the answer has come
     let off;await late(async()=>{await P.write('#b_text','x');off=[P.said(),P.off()]},['x','','',[],FREE]);eq(off,['',WAITING]);
     // a name that is typed meanwhile does not undo a check
+    let waits;await late(async()=>{await P.write('#b_name','x');waits=P.said()},['Deck\n60 Mountain\n','x','This deck fits Standard. Deck 60, sideboard 15.',[],FREE]);
+    eq(waits,'Checking...');await P.write('#b_name','');
     await late(()=>P.write('#b_name','Typed'),['Deck\n60 Mountain\n','Typed','This deck fits Standard. Deck 60, sideboard 15.',[],FREE]);
     await P.write('#b_name','');
     await late(async()=>{await P.choose('#b_open','mine/standard/Burn');await P.yes()},['Deck\n4 Shock\n','Burn','',[],FREE]);
@@ -2672,15 +2677,17 @@ async builderSaves(){
     // the lists are read again, and the saved deck is the opened one
     eq([P.lists(),P.$('#b_open').value,P.$('#b_open').children.length],[2,'mine/standard/New one',6]);
     await P.hit('#b_save');eq(P.saves()[1].was,'mine/standard/New one');
+    // the format stays when the lists are read again
+    await P.choose('#b_format','modern');await P.hit('#b_save');eq([P.$('#b_format').value,P.lists()],['modern',4]);
     // and nothing has changed since
     await P.hit('#b_close');eq(P.shown(),[false,true,false]);await P.hit('#decks');
     // a deck of the player's own, and one of the repository
     await P.choose('#b_open','mine/standard/Burn');eq([P.$('#b_name').value,P.$('#b_format').value,P.text()],['Burn','standard','Deck\n4 Shock\n']);
-    await P.hit('#b_save');eq(P.saves()[2].was,'mine/standard/Burn');
+    await P.hit('#b_save');eq(P.saves().at(-1).was,'mine/standard/Burn');
     await P.choose('#b_open','red');if(P.$('#sure').open)await P.yes();
     eq([P.$('#b_name').value,P.$('#b_format').value,P.text(),P.$('#b_open').value],['','any','Deck\n20 Mountain\n','red']);
     S.reply={error:"A deck's name can have up to 40 letters."};await P.hit('#b_save');
-    eq([P.saves()[3],P.said(),P.text(),P.$('#b_open').value],[{format:'any',name:'',text:'Deck\n20 Mountain\n',was:''},S.reply.error,'Deck\n20 Mountain\n','red']);
+    eq([P.saves().at(-1),P.said(),P.text(),P.$('#b_open').value],[{format:'any',name:'',text:'Deck\n20 Mountain\n',was:''},S.reply.error,'Deck\n20 Mountain\n','red']);
     // not usable: nothing is saved, so nothing is read again
     const lists=P.lists();
     S.reply=answered({usable:false,text:'',problems:[{line:1,text:'wrong'}]});await P.hit('#b_save');
@@ -2739,6 +2746,11 @@ async builderCopies(){
     S.noClipboard=true;P.document.activeElement=null;await P.hit('#b_copy');
     const box=P.$('#b_text');
     eq([P.said(),box.selected,P.document.activeElement===box,S.all.length],['Press Cmd+C or Ctrl+C to copy.',true,true,n]);
+    // a copy that takes its time says nothing about a deck that was opened since
+    for(const refused of [false,true]){let go;P.navigator.clipboard.writeText=()=>new Promise((ok,no)=>go=refused?no:ok);
+        await P.hit('#b_copy');await P.choose('#b_open','red');if(P.$('#sure').open)await P.yes();box.selected=false;
+        go();await settle();await settle();eq([P.said(),box.selected],['',false]);await P.choose('#b_open','')}
+    P.navigator.clipboard.writeText=async t=>{P.copied.push(t)};await P.write('#b_text','x');
     // after a check the box has Arena's text, and copy works while the next one runs
     delete S.noClipboard;await P.hit('#b_check');P.hold();await P.hit('#b_check');await P.hit('#b_copy');
     eq([P.copied[1],P.said()],['Deck\n60 Mountain\n','Copied. In Arena, press Import in your decks.'])},

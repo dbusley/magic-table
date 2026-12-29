@@ -634,7 +634,7 @@ const M=$('#menu'),B=$('#builder'),T=$('#b_text'),GONE='Magic Table is not runni
 function fill(s,items,def){const was=s.value;s.textContent='';for(const[v,n]of items){const o=el('option','',n);o.value=v;s.append(o)}const has=v=>items.some(x=>x[0]==v);s.value=touched&&has(was)?was:has(def)?def:items[0]?items[0][0]:''}
 async function options(refill){const n=starts;let o;try{o=await(await fetch('/options')).json()}catch(e){return}if(n!=starts)return;O=o;invite(o.link||'');if(O.running)closed='';$('#decks').hidden=!O.builder;$('#new').hidden=!O.launch||O.running;$('#stop').hidden=!O.launch||!O.running;if(!O.launch)return;
 if(refill){const d=O.decks.map(x=>[x.id,x.name]),p=(O.person?[['me','Me']]:[]).concat(O.friends?[['friend','A friend']]:[],O.models.map(m=>['local:'+m,m]),[['ai',"Forge's AI"]]);const gem=O.models.find(m=>/gemma/i.test(m))||O.models[0];fill($('#deck_a'),d,'control_lantern');fill($('#deck_b'),d,'red');fill($('#ada'),p,gem?'local:'+gem:'ai');fill($('#ben'),p,'ai');const no=$('#nomodel span');no.dataset.old=no.dataset.old||no.textContent;no.textContent=O.nomodel||no.dataset.old;$('#nomodel').hidden=O.models.length>0;touched=true;alone()}
-if(O.error&&!O.running&&!M.open&&!B.open&&O.error!=closed){$('#bad').textContent=O.error;M.showModal();asked=true;if(!touched)options(true)}if(O.running&&!G.live)$('#turn').textContent=O.note||'Starting';if(!asked&&!B.open&&!O.running&&!G.id&&want=='live'){asked=true;menu()}}
+if(O.error&&!O.running&&!M.open&&!B.open&&O.error!=closed){$('#bad').textContent=O.error;M.showModal();asked=true;if(!touched)options(true)}if(O.running&&!G.live)$('#turn').textContent=O.note||'Starting';if(!asked&&!O.running&&!G.id&&want=='live'){asked=true;menu()}}
 // a person plays one game at a time
 function alone(){const one=[$('#ada').value,$('#ben').value].some(p=>p=='me'||p=='friend');if(one)$('#games').value=1;$('#games').disabled=one}
 // the link for a friend, while the server has one. It is put into the field's value and nowhere else
@@ -691,7 +691,7 @@ if(new TextEncoder().encode(JSON.stringify(body)).length>65536)r={error:'This de
 else try{r=await send(save?'/save':'/check',body)}catch(e){r={error:GONE}}
 bwait=false;bswitch();if(document.activeElement==document.body)had.focus();
 // it was saved, also if the box has changed since, and the list has it
-if(r.id&&B.open){if(deck==bdeck){bid=r.id;bkept=r.text}blists()}
+if(r.id){if(deck==bdeck){bid=r.id;bkept=r.text}blists()}
 if(deck!=bdeck)return;
 if(edit!=bedit||save&&name!=$('#b_name').value)return bsay('');
 if(r.usable){if(T.value!=r.text)T.value=r.text;if(!$('#b_name').value&&r.name)$('#b_name').value=r.name}
