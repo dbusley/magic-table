@@ -4,7 +4,7 @@ Watch two pilots play Magic: The Gathering against each other on your own comput
 
 Forge is an open-source rules engine. It deals the cards and enforces the rules. Each pilot sees only its own hand and public information, and picks from a list of legal moves.
 
-![The viewer, showing a game in progress](docs/viewer.png)
+![The page of the app, showing a finished game between a local model and Forge's AI](docs/viewer.png)
 
 **This is unofficial fan work.** It is not affiliated with, endorsed by or sponsored by Wizards of the Coast. Magic: The Gathering, its card names and its card text belong to Wizards of the Coast. This project does not connect to MTG Arena or any other online game, and it cannot play there for you.
 
