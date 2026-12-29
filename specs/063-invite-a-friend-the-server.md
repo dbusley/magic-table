@@ -2,7 +2,7 @@
 id: "063-invite-a-friend-the-server"
 title: "Invite a friend to one game: the server side"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "000-baseline"
   - "037-new-game-in-java"
