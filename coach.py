@@ -128,7 +128,8 @@ def _table(view):
                 other += ' | ' + _desc(c)
         lines.append(f"  {'MINE' if side is you else 'THEIRS'} {_counts(lands)}{other}")
     for whose, side in (('MY', you), ('THEIR', them)):
-        lines.append(f"  {whose} GY {_counts([c.get('name', '') for c in side.get('graveyard', [])])}")
+        gy = [c.get('name', '') for c in side.get('graveyard', [])]
+        lines.append(f'  {whose} GY {_counts(gy)}')
     lines.append('  MY HAND: ' + ''.join(c.get('name', '') + ', ' for c in view.get('hand', [])))
     for s in view.get('stack', []):
         lines.append(f"  STACK: {s.get('name', '')} by {s.get('by', '')} - {s.get('text', '')}")
@@ -149,6 +150,12 @@ def _attackers(view):
 
 def text(view: dict) -> str:
     """The question as the table prints it for a pilot, without the tap choices."""
+    return _written(view, False)
+
+
+def _written(view, board):
+    """As `text`. With board, a choose or order question has the board too, once the game has
+    begun. A pilot remembers the last one it was shown, and the coach has no memory."""
     q = view['question']
     kind, choices = q['kind'], q.get('choices', [])
     lines = [_told(s) for s in view.get('said', [])]
@@ -158,9 +165,7 @@ def text(view: dict) -> str:
     elif kind == 'name':
         lines.append(f"? {q.get('title', '')}")
     elif kind in ('attack', 'block', 'choose', 'order'):
-        # A pilot remembers the last board it was shown. The coach has no memory, so it gets the
-        # board with every question, once the game has begun.
-        if kind in ('attack', 'block') or view.get('turn', 0) > 0:
+        if kind in ('attack', 'block') or board and view.get('turn', 0) > 0:
             lines += _table(view)
         if kind == 'block':
             lines.append(_attackers(view))
@@ -205,7 +210,7 @@ def seat(view: dict) -> play.Seat:
 
     worked = view.get('worked') or {}
     s.facts = list(worked.get('facts', []))
-    s.lethal = {str(i) for i in worked.get('lethal', [])}
+    s.lethal = {f'id{i}' for i in worked.get('lethal', [])}  # as Seat.study keeps them
     wins = [_label(view, c) for c in choices if c.get('id') == worked.get('win')]
     s.win = wins[0].split('\n')[0].strip() if wins else None
     return s
@@ -214,7 +219,7 @@ def seat(view: dict) -> play.Seat:
 def _question(view):
     """The seat, the parsed question, the shorter menu and the choice id of each of its lines."""
     s = seat(view)
-    p = s.parse(text(view))
+    p = s.parse(_written(view, True))
     s.notice()
     choices = view['question']['choices']
     if p['kind'] == 'name':  # too many choices for the table to print
@@ -229,6 +234,8 @@ def _question(view):
                 by[c['id']] = c['id']  # pass, ok, next and turn are their own commands
         # one line of the menu may stand for several choices: the winning one goes first
         p['opts'].sort(key=lambda o: o.strip() != s.win)
+        if s.win:  # also where two choices read the same
+            by[s.win] = view['worked']['win']
     else:
         by = {f'#{i}': c['id'] for i, c in enumerate(choices)}
     card_of = {c['id']: c.get('card', {}).get('id') for c in choices}
@@ -238,13 +245,9 @@ def _question(view):
         if x.get('kind') == 'error' and hit:
             refused.add(int(hit[1]))
 
-    def menu(without):
+    def menu(without):  # only a spell or ability is refused, so only a priority question changes
         opts = [o for o in p['opts'] if not (act and card_of.get(by.get(o)) in without)]
-        return [
-            x
-            for x in s.menu(dict(p, opts=opts))
-            if x[1] in by and card_of.get(by[x[1]]) not in without
-        ]
+        return [x for x in s.menu(dict(p, opts=opts)) if x[1] in by]
 
     m = s.guard(p, menu(refused) or menu(set()))
     return s, p, m, [by[x[1]] for x in m]
@@ -364,10 +367,10 @@ def measured(folder: str, name: str) -> str:
                 # a later record with as many games takes the place
                 if bench._model(r, a) != name or games < best.get(bool(a['help']), (1,))[0]:
                     continue
-                decks = r['decks'][seat], r['decks'][1 - seat]
+                mine, theirs = _plain(r['decks'][seat]), _plain(r['decks'][1 - seat])
                 best[bool(a['help'])] = games, (
                     f"{a[('ada', 'ben')[seat]]} of {games} games",
-                    f"({a['low']:.0%} to {a['high']:.0%}, {_plain(decks[0])} against {_plain(decks[1])})",
+                    f"({a['low']:.0%} to {a['high']:.0%}, {mine} against {theirs})",
                 )
             except (KeyError, TypeError, ValueError, IndexError):
                 continue
@@ -452,7 +455,7 @@ def main():
         print(__doc__, file=sys.stderr)
         sys.exit(2)
     names = ('url', 'model') if mode == 'load' else ('url', 'model', 'view')
-    q = pilot._request(sys.stdin.buffer.readline(), *names)
+    q = pilot._request(open(0, 'rb', closefd=False).readline(), *names)
     if not all(x is None or isinstance(x, str) for x in q[:2]):
         sys.exit(2)
     # The work is done beside this thread, which only waits for stdin to close.
