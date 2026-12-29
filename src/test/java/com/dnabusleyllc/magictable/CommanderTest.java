@@ -262,18 +262,37 @@ class CommanderTest {
         for (int i = 0; i < 2; i++) faces.yours(land);
       assertEquals(2, offered(faces).size(), faces.text());
     }
+    // Another alternative cost, or another cost, is another choice.
+    String kolaghan = "Kolaghan, the Storm's Fury";
+    Board dash = mine(GameType.Commander, kolaghan);
+    for (int i = 0; i < 3; i++) dash.yours("Swamp");
+    for (int i = 0; i < 2; i++) dash.yours("Mountain");
+    // Dash costs what the card does.
+    assertEquals(List.of(kolaghan, kolaghan), offered(dash), dash.text());
+    Board suns = mine(GameType.Commander, DANITHA);
+    suns.yours("Fist of Suns");
+    for (String land : List.of("Plains", "Island", "Swamp", "Mountain", "Forest")) suns.yours(land);
+    assertEquals(2, offered(suns).size(), suns.text());
+    assertEquals(1, count(suns.text(), "{{W}{U}{B}{R}{G}}"), suns.text());
     // A seat that is not a person's gets it once too.
     Board b = new Board(GameType.Commander, false);
     b.commander(b.you, DANITHA);
     b.you.createCommanderEffect();
     for (int i = 0; i < 3; i++) b.yours("Plains");
     assertEquals(List.of(DANITHA), offered(b), b.text());
-    // Cards in other zones are offered as before: two of a name are two choices.
+    // Cards in other zones are offered as before: two of a name are two choices, and so are two
+    // ways to the same spell from the graveyard.
     Board hand = mine(GameType.Commander, DANITHA);
     hand.inHand("Savannah Lions");
     hand.inHand("Savannah Lions");
     hand.yours("Plains");
     assertEquals(List.of("Savannah Lions", "Savannah Lions"), offered(hand));
+    Board twice = mine(GameType.Commander, DANITHA);
+    twice.yours("Karador, Ghost Chieftain");
+    twice.yours("Karador, Ghost Chieftain");
+    twice.yourGraveyard("Savannah Lions");
+    twice.yours("Plains");
+    assertTrue(offered(twice).size() > 1, twice.text());
   }
 
   private static Card battlefield(Board b, Card c) {
@@ -363,6 +382,10 @@ class CommanderTest {
     assertEquals("Apply? Do it?", lastTitle(b));
     apply(b, commander, replaced(commander, c, ZoneType.Hand));
     assertEquals(wouldGo(DANITHA, "hand"), lastTitle(b));
+    // Under the name of something else it is named as the card that it is.
+    c.setName("Grizzly Bears");
+    apply(b, commander, replaced(commander, c, ZoneType.Library));
+    assertEquals(wouldGo(DANITHA, "library"), lastTitle(b));
     // Their commander, when you decide for them: it is not going to your hand.
     Card theirs = b.commander(b.them, TORBRAN);
     apply(b, commander, replaced(commander, theirs, ZoneType.Hand));

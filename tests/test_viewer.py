@@ -830,8 +830,8 @@ class Page(unittest.TestCase):
     def test_casting_a_commander(self):
         danitha, ardenn = 'Danitha Capashen, Paragon', 'Ardenn, Intrepid Archaeologist'
 
-        def says(you, casts, name=danitha, zone='Command', cost='{2}{W}', **more):
-            choice = offer('#0', 'cast', name, zone=zone, cost=cost, **more)
+        def says(you, casts, name=danitha, zone='Command', cost='{2}{W}', kind='cast', **more):
+            choice = offer('#0', kind, name, zone=zone, cost=cost, **more)
             v = view(
                 choices=[choice],
                 you=dict(name=you, commanders=casts),
@@ -879,6 +879,16 @@ class Page(unittest.TestCase):
         self.assertEqual(
             says('Ada', [of(ardenn, 2)]),
             (f'Cast {danitha}, {{2}}{{W}}', 'From your command zone'),
+        )
+        # their commander may have the same name: your casts say nothing about theirs
+        self.assertEqual(
+            says('Ada', [of(danitha, 2)], mine=False),
+            (f'Cast {danitha}, {{2}}{{W}}', "From Ben's command zone"),
+        )
+        # nor is a land that is played from there paid for again
+        self.assertEqual(
+            says('Ada', [of(danitha, 2)], kind='play', cost=''),
+            (f'Play {danitha}', 'From your command zone'),
         )
         # a card from another zone is told as before
         self.assertEqual(says('Ada', [], zone='Graveyard')[1], 'From your graveyard')
@@ -2672,6 +2682,14 @@ async menuFormats(){
     // what was wrong with the last format is not said of the next
     Q.$('#bad').textContent='Pick a deck for both players.';Q.$('#format').value='brawl';await Q.$('#format').onchange();
     eq(Q.$('#bad').textContent,'');
+    // a deck of a format that is called as the usual pick of Constructed is not picked for that
+    const lantern=server({id:'',people:null,frames:[],running:false,formats:[{id:'brawl',name:'Brawl',
+        decks:[{id:'torbran',name:'torbran'},{id:'control_lantern',name:'Lantern'}]}]});
+    const L=await page(lantern);L.$('#format').value='brawl';await L.$('#format').onchange();await settle();
+    eq([L.$('#deck_a').value,L.$('#deck_b').value],['torbran','torbran']);
+    // a server that has no formats any more: nothing of the one that was picked is sent
+    delete lantern.formats;await L.press(L.$('#again'));await L.press(L.$('#go'));
+    eq([seen(L.$('#format')),'format' in lantern.posts.at(-1)[1]],[false,false]);
     // a server without formats, as app.py
     const A=server({id:'',people:null,frames:[],running:false});const R=await page(A);
     eq(seen(R.$('#format')),false);await R.press(R.$('#go'));eq('format' in A.posts.at(-1)[1],false)},
