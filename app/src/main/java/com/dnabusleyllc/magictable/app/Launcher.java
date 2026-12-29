@@ -132,9 +132,7 @@ final class Launcher {
       stopping = false;
       record = over = error = "";
       note = "Getting ready";
-      if (invitation != null) {
-        invitation.close();
-      }
+      // The link before this one goes with its Invitation.
       friendsSeat = ada.equals("friend") ? "Ada" : ben.equals("friend") ? "Ben" : "";
       invitation = friendsSeat.isEmpty() ? null : new Invitation(friends, System::nanoTime);
       friendsGame = null;

@@ -114,69 +114,90 @@ class InvitationTest {
         && decision(launcher.shown("live", 0, 0, "Ada", 0)) == question;
   }
 
+  private interface Scenario {
+    void run(Path folder, Launcher launcher) throws Exception;
+  }
+
+  /** Again, if another process took the stand-in's port, as in LauncherTest. */
+  private void with(String name, Scenario scenario) throws Exception {
+    for (int again = 3; ; again--) {
+      Path folder = FriendTest.friendly(temp.resolve(name + again));
+      Launcher launcher = friends(folder);
+      try {
+        scenario.run(folder, launcher);
+        return;
+      } catch (Exception | AssertionError e) {
+        String error = launcher.options().get("error").asString();
+        if (again == 0 || !TableTest.portTaken(error)) {
+          throw e;
+        }
+      } finally {
+        launcher.close();
+      }
+    }
+  }
+
   private void afterAGame(Ending ending) throws Exception {
-    Path folder = FriendTest.friendly(temp.resolve(ending.name()));
+    with(ending.name(), (folder, launcher) -> afterAGame(ending, folder, launcher));
+  }
+
+  private void afterAGame(Ending ending, Path folder, Launcher launcher) throws Exception {
     if (ending == Ending.LOST_SEAT) {
       tell(folder, "views-Ben", "EXIT\n");
     }
-    Launcher launcher = friends(folder);
-    try {
-      String secret;
-      AtomicLong now;
-      if (ending == Ending.LOST_SEAT) {
-        tell(folder, "slow", "500");
-        assertEquals("", start(launcher, "me", "friend"));
-        secret = linkOf(launcher);
-        now = clock(launcher);
-      } else {
-        secret = playing(launcher);
-        now = clock(launcher);
-      }
-      switch (ending) {
-        case WIN -> {
-          for (int question = 1; question <= 2; question++) {
-            int asked = question;
-            until("question " + asked, () -> asked(launcher, secret, asked));
-            String id = launcher.shown("live", 0, 0).get("id").asString();
-            assertEquals("", launcher.answerFriend(secret, question, "#0"));
-            assertEquals("", launcher.answer("Ada", id, question, "#0"));
-          }
-        }
-        case FRIEND_CONCEDES -> assertEquals("", launcher.concedeFriend(secret));
-        case OWNER_CONCEDES ->
-            assertEquals(
-                "", launcher.concede("Ada", launcher.shown("live", 0, 0).get("id").asString()));
-        case STOP -> assertEquals("", launcher.stop());
-        case LOST_SEAT -> {}
-      }
-      until("the end", () -> !running(launcher));
-      ObjectNode shown = launcher.shownToFriend(secret, 0, 0);
-      assertNotNull(shown, ending.name());
-      assertFalse(shown.get("live").asBoolean(), shown.toString());
-      String result = shown.get("result").asString();
-      String expected =
-          switch (ending) {
-            case WIN -> "Ada wins on turn 9";
-            case FRIEND_CONCEDES -> "Ada wins on turn";
-            case OWNER_CONCEDES -> "Ben wins on turn";
-            case STOP, LOST_SEAT -> "Game not finished";
-          };
-      assertTrue(result.startsWith(expected), ending + ": " + result);
-      assertEquals(0, decision(shown), ending.name());
-      assertEquals(Table.NO_SEAT, launcher.answerFriend(secret, 1, "#0"));
-      assertEquals(Table.NO_SEAT, launcher.concedeFriend(secret));
-      assertEquals(secret, linkOf(launcher));
-      now.set(THIRTY - 1);
-      assertNotNull(launcher.shownToFriend(secret, 0, 0));
-      assertTrue(launcher.invited(secret));
-      now.set(THIRTY);
-      assertNull(launcher.shownToFriend(secret, 0, 0), ending.name());
-      assertNull(launcher.answerFriend(secret, 1, "#0"));
-      assertNull(launcher.concedeFriend(secret));
-      assertNull(linkOf(launcher));
-    } finally {
-      launcher.close();
+    String secret;
+    AtomicLong now;
+    if (ending == Ending.LOST_SEAT) {
+      tell(folder, "slow", "500");
+      assertEquals("", start(launcher, "me", "friend"));
+      secret = linkOf(launcher);
+      now = clock(launcher);
+    } else {
+      secret = playing(launcher);
+      now = clock(launcher);
     }
+    switch (ending) {
+      case WIN -> {
+        for (int question = 1; question <= 2; question++) {
+          int asked = question;
+          until("question " + asked, () -> asked(launcher, secret, asked));
+          String id = launcher.shown("live", 0, 0).get("id").asString();
+          assertEquals("", launcher.answerFriend(secret, question, "#0"));
+          assertEquals("", launcher.answer("Ada", id, question, "#0"));
+        }
+      }
+      case FRIEND_CONCEDES -> assertEquals("", launcher.concedeFriend(secret));
+      case OWNER_CONCEDES ->
+          assertEquals(
+              "", launcher.concede("Ada", launcher.shown("live", 0, 0).get("id").asString()));
+      case STOP -> assertEquals("", launcher.stop());
+      case LOST_SEAT -> {}
+    }
+    until("the end", () -> !running(launcher));
+    ObjectNode shown = launcher.shownToFriend(secret, 0, 0);
+    assertNotNull(shown, ending.name());
+    assertFalse(shown.get("live").asBoolean(), shown.toString());
+    String result = shown.get("result").asString();
+    String expected =
+        switch (ending) {
+          case WIN -> "Ada wins on turn 9";
+          case FRIEND_CONCEDES -> "Ada wins on turn";
+          case OWNER_CONCEDES -> "Ben wins on turn";
+          case STOP, LOST_SEAT -> "Game not finished";
+        };
+    assertTrue(result.startsWith(expected), ending + ": " + result);
+    assertEquals(0, decision(shown), ending.name());
+    assertEquals(Table.NO_SEAT, launcher.answerFriend(secret, 1, "#0"));
+    assertEquals(Table.NO_SEAT, launcher.concedeFriend(secret));
+    assertEquals(secret, linkOf(launcher));
+    now.set(THIRTY - 1);
+    assertNotNull(launcher.shownToFriend(secret, 0, 0));
+    assertTrue(launcher.invited(secret));
+    now.set(THIRTY);
+    assertNull(launcher.shownToFriend(secret, 0, 0), ending.name());
+    assertNull(launcher.answerFriend(secret, 1, "#0"));
+    assertNull(launcher.concedeFriend(secret));
+    assertNull(linkOf(launcher));
   }
 
   private void atOnce() throws Exception {
@@ -213,28 +234,26 @@ class InvitationTest {
       early.close();
     }
     // The next Start, with and without a friend.
-    Path next = FriendTest.friendly(temp.resolve("next"));
-    Launcher again = friends(next);
-    try {
-      String first = playing(again);
-      // A start that is refused changes nothing.
-      assertEquals("A game is already running. Stop it first.", start(again, "me", "friend"));
-      assertTrue(again.invited(first));
-      again.stop();
-      until("the end", () -> !running(again));
-      assertTrue(again.invited(first), "30 more seconds");
-      assertEquals("Pick a deck for both players.", again.start(LauncherTest.json("{}")));
-      assertTrue(again.invited(first));
-      String second = playing(again);
-      assertFalse(again.invited(first));
-      assertNull(again.shownToFriend(first, 0, 0));
-      again.stop();
-      until("the end", () -> !running(again));
-      assertEquals("", start(again, "ai", "ai"));
-      assertFalse(again.invited(second));
-      assertNull(linkOf(again));
-    } finally {
-      again.close();
-    }
+    with(
+        "next",
+        (next, again) -> {
+          String first = playing(again);
+          // A start that is refused changes nothing.
+          assertEquals("A game is already running. Stop it first.", start(again, "me", "friend"));
+          assertTrue(again.invited(first));
+          again.stop();
+          until("the end", () -> !running(again));
+          assertTrue(again.invited(first), "30 more seconds");
+          assertEquals("Pick a deck for both players.", again.start(LauncherTest.json("{}")));
+          assertTrue(again.invited(first));
+          String second = playing(again);
+          assertFalse(again.invited(first));
+          assertNull(again.shownToFriend(first, 0, 0));
+          again.stop();
+          until("the end", () -> !running(again));
+          assertEquals("", start(again, "ai", "ai"));
+          assertFalse(again.invited(second));
+          assertNull(linkOf(again));
+        });
   }
 }

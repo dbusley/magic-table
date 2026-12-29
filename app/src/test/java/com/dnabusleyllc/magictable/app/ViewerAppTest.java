@@ -201,6 +201,23 @@ class ViewerAppTest {
       }
       assertTrue(Files.notExists(folder.resolve("games")));
     }
+    // Without the setting there is no second port, whatever number comes with it.
+    Launcher launcher = new Launcher(folder);
+    try {
+      for (int again = 3; ; again--) {
+        int first = freePorts(2);
+        try (var app = ViewerApp.start(folder, launcher, null, first + 1, first, first)) {
+          assertEquals(1, connectors(app));
+          return;
+        } catch (IllegalStateException e) {
+          if (again == 0) {
+            throw e;
+          }
+        }
+      }
+    } finally {
+      launcher.close();
+    }
   }
 
   private static List<InetAddress> otherAddresses() throws IOException {
@@ -236,6 +253,25 @@ class ViewerAppTest {
       }
     }
     Launcher launcher = new Launcher(folder, new Pilots(folder, null), FriendTest.ADDRESS);
+    try {
+      for (int again = 3; ; again--) {
+        try {
+          onPortsOfTheTest(folder, launcher, here);
+          return;
+        } catch (IOException | IllegalStateException | AssertionError e) {
+          // Another program may take one of the ports. A fault in the app fails every time.
+          if (again == 0) {
+            throw e;
+          }
+        }
+      }
+    } finally {
+      launcher.close();
+    }
+  }
+
+  private static void onPortsOfTheTest(Path folder, Launcher launcher, InetAddress here)
+      throws Exception {
     int first = freePorts(3);
     for (String address : List.of("0.0.0.0", "::", "localhost", "")) {
       assertEquals(
@@ -274,7 +310,6 @@ class ViewerAppTest {
       assertEquals(first + 1, ((WebServerApplicationContext) app).getWebServer().getPort());
       assertTrue(answers(here, first + 2));
     }
-    launcher.close();
   }
 
   private static final String NOT_FRIENDS =
@@ -311,6 +346,7 @@ class ViewerAppTest {
             "https://a.ts.nets",
             "https://a.tsxnet",
             "https://a.example",
+            "https://a.evil.net",
             "https://evil.example/a.ts.net",
             "https://a.ts.net//",
             "https://a.ts.net/x",

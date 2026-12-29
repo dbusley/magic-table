@@ -1186,6 +1186,7 @@ class WebTest {
   @Test
   void ownersPortIsAsStrictAsBefore() throws Exception {
     try (FriendTest.Servers servers = friendGame(temp.resolve("folder"), FriendTest.ADDRESS)) {
+      int games = TableTest.games(temp.resolve("folder")).size();
       String secret = servers.secret();
       String id = Games.JSON.readTree(servers.ask(get("/game")).text()).get("id").asString();
       String answer =
@@ -1226,7 +1227,7 @@ class WebTest {
         assertEquals(403, servers.ask(post(each[0], each[1], headers)).status(), each[0]);
       }
       assertTrue(servers.options().get("running").asBoolean());
-      assertEquals(1, TableTest.games(temp.resolve("folder")).size());
+      assertEquals(games, TableTest.games(temp.resolve("folder")).size());
       assertFalse(Files.exists(temp.resolve("folder/decks/answers-Ada")));
     }
   }
