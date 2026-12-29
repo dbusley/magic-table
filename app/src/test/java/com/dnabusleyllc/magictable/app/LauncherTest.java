@@ -32,6 +32,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -1545,54 +1546,82 @@ class LauncherTest {
     own(folder, "standard/Burn", "Deck\n60 Mountain\n");
     tell(folder, "wait", "2");
     ExecutorService pool = Executors.newCachedThreadPool();
+    List<Future<?>> held = new ArrayList<>();
     try (WebTest.Running server = WebTest.start(folder)) {
-      assertEquals(
-          "{\"error\":\"\"}", server.ask(WebTest.post("/start", asked(1).toString())).text());
-      untilFile(folder, "waiting");
-      Files.writeString(folder.resolve("runtime/busy"), "");
-      Future<?> check =
-          pool.submit(
-              () ->
-                  server.ask(
-                      WebTest.post("/check", "{\"format\":\"any\",\"text\":\"60 Mountain\"}")));
-      untilChecking(folder, 1);
-      assertTrue(soon(server, WebTest.get("/game")).contains("\"live\":true"));
-      assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":true"));
-      assertTrue(soon(server, WebTest.get("/decks")).contains("mine/standard/Burn"));
-      assertTrue(soon(server, WebTest.get("/deck?id=red")).contains("\"text\""));
-      assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/stop", "{}")));
-      Files.delete(folder.resolve("runtime/busy"));
-      check.get(30, TimeUnit.SECONDS);
-      until(
-          "the end of the set",
-          () -> {
-            try {
-              return soon(server, WebTest.get("/options")).contains("\"running\":false");
-            } catch (IOException e) {
-              return false;
-            }
-          });
+      try {
+        assertEquals(
+            "{\"error\":\"\"}", server.ask(WebTest.post("/start", asked(1).toString())).text());
+        untilFile(folder, "waiting");
+        Files.writeString(folder.resolve("runtime/busy"), "");
+        Future<?> check =
+            pool.submit(
+                () ->
+                    patient(
+                        server,
+                        WebTest.post("/check", "{\"format\":\"any\",\"text\":\"60 Mountain\"}")));
+        held.add(check);
+        untilChecking(folder, 1);
+        assertTrue(soon(server, WebTest.get("/game")).contains("\"live\":true"));
+        assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":true"));
+        assertTrue(soon(server, WebTest.get("/decks")).contains("mine/standard/Burn"));
+        assertTrue(soon(server, WebTest.get("/deck?id=red")).contains("\"text\""));
+        assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/stop", "{}")));
+        Files.delete(folder.resolve("runtime/busy"));
+        check.get(30, TimeUnit.SECONDS);
+        until(
+            "the end of the set",
+            () -> {
+              try {
+                return soon(server, WebTest.get("/options")).contains("\"running\":false");
+              } catch (IOException e) {
+                return false;
+              }
+            });
 
-      // The same while a game is about to start with a deck of one's own. Another one starts.
-      Files.delete(folder.resolve("decks/wait"));
-      Files.writeString(folder.resolve("runtime/busy"), "");
-      ObjectNode mine = asked(1).put("deck_a", "mine/standard/Burn");
-      Future<WebTest.Answer> start =
-          pool.submit(() -> server.ask(WebTest.post("/start", mine.toString())));
-      untilChecking(folder, 2);
-      assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":false"));
-      assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/stop", "{}")));
-      tell(folder, "wait", "2");
-      assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/start", asked(1).toString())));
-      assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":true"));
-      Files.delete(folder.resolve("runtime/busy"));
-      // Asked after the check.
-      assertEquals(
-          Games.JSON.createObjectNode().put("error", BUSY).toString(),
-          start.get(30, TimeUnit.SECONDS).text());
+        // The same while a game is about to start with a deck of one's own. Another one starts.
+        Files.delete(folder.resolve("decks/wait"));
+        Files.writeString(folder.resolve("runtime/busy"), "");
+        ObjectNode mine = asked(1).put("deck_a", "mine/standard/Burn");
+        Future<WebTest.Answer> start =
+            pool.submit(() -> patient(server, WebTest.post("/start", mine.toString())));
+        held.add(start);
+        untilChecking(folder, 2);
+        assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":false"));
+        assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/stop", "{}")));
+        tell(folder, "wait", "2");
+        assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/start", asked(1).toString())));
+        assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":true"));
+        Files.delete(folder.resolve("runtime/busy"));
+        // Asked after the check.
+        assertEquals(
+            Games.JSON.createObjectNode().put("error", BUSY).toString(),
+            start.get(30, TimeUnit.SECONDS).text());
+      } finally {
+        // No check and no set may be left, also after a failure: the folder is deleted next.
+        DecksTest.release(folder, held);
+        Files.deleteIfExists(folder.resolve("decks/wait"));
+        server.ask(WebTest.post("/stop", "{}"));
+        until(
+            "no set",
+            () -> {
+              // Not so often: each look is a new connection.
+              LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
+              try {
+                return server.ask(WebTest.get("/options")).text().contains("\"running\":false");
+              } catch (IOException e) {
+                return false;
+              }
+            });
+      }
     } finally {
       pool.shutdownNow();
     }
+  }
+
+  /** For a request that a held check holds back: longer than the usual 5 seconds. */
+  private static WebTest.Answer patient(WebTest.Running server, String request) throws IOException {
+    byte[] bytes = request.replace("%PORT%", "" + server.port()).getBytes(StandardCharsets.UTF_8);
+    return WebTest.ask(server.port(), bytes, 60_000);
   }
 
   /**
@@ -1677,18 +1706,25 @@ class LauncherTest {
           // One check at a time, also the page's and a game's.
           Files.writeString(folder.resolve("runtime/busy"), "");
           int checks = DecksTest.runs(folder, "in").size();
-          var page = CompletableFuture.supplyAsync(() -> launcher.decks.check("any", "1 Island"));
-          untilChecking(folder, checks + 1);
-          var game =
-              CompletableFuture.supplyAsync(
-                  () -> launcher.start(asked(1).put("deck_a", "mine/any/Few")));
-          Thread.sleep(1000);
-          assertEquals(checks + 1, DecksTest.runs(folder, "pid").size());
-          Files.delete(folder.resolve("runtime/busy"));
-          page.get(30, TimeUnit.SECONDS);
-          assertEquals(
-              "Few cannot be played: should have at least 60 cards.",
-              game.get(30, TimeUnit.SECONDS));
+          List<CompletableFuture<?>> held = new ArrayList<>();
+          try {
+            var page = CompletableFuture.supplyAsync(() -> launcher.decks.check("any", "1 Island"));
+            held.add(page);
+            untilChecking(folder, checks + 1);
+            var game =
+                CompletableFuture.supplyAsync(
+                    () -> launcher.start(asked(1).put("deck_a", "mine/any/Few")));
+            held.add(game);
+            Thread.sleep(1000);
+            assertEquals(checks + 1, DecksTest.runs(folder, "pid").size());
+            Files.delete(folder.resolve("runtime/busy"));
+            page.get(30, TimeUnit.SECONDS);
+            assertEquals(
+                "Few cannot be played: should have at least 60 cards.",
+                game.get(30, TimeUnit.SECONDS));
+          } finally {
+            DecksTest.release(folder, held);
+          }
 
           // An answer for one of two decks is no answer.
           own(folder, "any/Quiet", "QUIET\n");

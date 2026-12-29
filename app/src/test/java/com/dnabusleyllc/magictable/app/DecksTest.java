@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -78,6 +80,21 @@ class DecksTest {
       }
     }
     return found;
+  }
+
+  /**
+   * Lets the held checks go on and waits for those who asked, also after a failure, so that nothing
+   * runs when the folder is deleted.
+   */
+  static void release(Path folder, List<? extends Future<?>> held) throws Exception {
+    Files.deleteIfExists(folder.resolve("runtime/busy"));
+    for (Future<?> each : held) {
+      try {
+        each.get(90, TimeUnit.SECONDS);
+      } catch (ExecutionException e) {
+        // The test says what went wrong.
+      }
+    }
   }
 
   private static void assertNoneLeft(Path folder) {
@@ -229,15 +246,22 @@ class DecksTest {
   @Test
   void oneCheckRunsAtATime() throws Exception {
     make();
-    Files.writeString(folder.resolve("runtime/busy"), "");
-    var first = CompletableFuture.supplyAsync(() -> decks.check("any", GOOD));
-    until("the first", () -> runs(folder, "in").size() == 1);
-    var second = CompletableFuture.supplyAsync(() -> decks.check("any", GOOD));
-    Thread.sleep(1500);
-    assertEquals(1, runs(folder, "pid").size());
-    Files.delete(folder.resolve("runtime/busy"));
-    for (var each : List.of(first, second)) {
-      assertEquals("", each.get(30, TimeUnit.SECONDS).get("error").asString());
+    List<Future<?>> held = new ArrayList<>();
+    try {
+      Files.writeString(folder.resolve("runtime/busy"), "");
+      var first = CompletableFuture.supplyAsync(() -> decks.check("any", GOOD));
+      held.add(first);
+      until("the first", () -> runs(folder, "in").size() == 1);
+      var second = CompletableFuture.supplyAsync(() -> decks.check("any", GOOD));
+      held.add(second);
+      Thread.sleep(1500);
+      assertEquals(1, runs(folder, "pid").size());
+      Files.delete(folder.resolve("runtime/busy"));
+      for (var each : List.of(first, second)) {
+        assertEquals("", each.get(30, TimeUnit.SECONDS).get("error").asString());
+      }
+    } finally {
+      release(folder, held);
     }
     assertEquals(2, runs(folder, "pid").size());
   }
@@ -410,15 +434,18 @@ class DecksTest {
     assertEquals(GOOD, decks.read("mine/standard/Burn").path("text").asString());
 
     // Two at once with one name: one of them is told.
-    Files.writeString(folder.resolve("runtime/busy"), "");
     List<CompletableFuture<ObjectNode>> both = new ArrayList<>();
-    int runs = runs(folder, "pid").size();
-    for (String name : List.of("Twice", "twice")) {
-      both.add(CompletableFuture.supplyAsync(() -> decks.save("any", name, GOOD, "")));
+    try {
+      Files.writeString(folder.resolve("runtime/busy"), "");
+      int runs = runs(folder, "pid").size();
+      for (String name : List.of("Twice", "twice")) {
+        both.add(CompletableFuture.supplyAsync(() -> decks.save("any", name, GOOD, "")));
+      }
+      until("the first", () -> runs(folder, "pid").size() > runs);
+      Thread.sleep(500);
+    } finally {
+      release(folder, both);
     }
-    until("the first", () -> runs(folder, "pid").size() > runs);
-    Thread.sleep(500);
-    Files.delete(folder.resolve("runtime/busy"));
     List<String> said = new ArrayList<>();
     for (var each : both) {
       said.add(
@@ -430,14 +457,20 @@ class DecksTest {
     // A deck of that name that comes while this one is checked: asked again before the write, under
     // the lock that every save takes.
     CompletableFuture<ObjectNode> late;
-    synchronized (decks) {
-      int before = runs(folder, "in").size();
-      late = CompletableFuture.supplyAsync(() -> decks.save("any", "Late", GOOD, ""));
-      until("the check", () -> runs(folder, "in").size() > before);
-      until("its end", () -> runs(folder, "pid").keySet().stream().noneMatch(TableTest::alive));
-      Thread.sleep(500);
-      assertFalse(late.isDone(), "a save does not wait for the other");
-      write(folder, "mine/any/late.txt", "first\n");
+    List<Future<?>> held = new ArrayList<>();
+    try {
+      synchronized (decks) {
+        int before = runs(folder, "in").size();
+        late = CompletableFuture.supplyAsync(() -> decks.save("any", "Late", GOOD, ""));
+        held.add(late);
+        until("the check", () -> runs(folder, "in").size() > before);
+        until("its end", () -> runs(folder, "pid").keySet().stream().noneMatch(TableTest::alive));
+        Thread.sleep(500);
+        assertFalse(late.isDone(), "a save does not wait for the other");
+        write(folder, "mine/any/late.txt", "first\n");
+      }
+    } finally {
+      release(folder, held);
     }
     assertEquals(
         error("There is already a deck called late for Any cards. Pick another name."),
@@ -627,13 +660,19 @@ class DecksTest {
     assertFalse(Files.exists(temp.resolve("nowhere")));
     // A folder that becomes a link while the deck is checked.
     Path any = Files.createDirectories(mine.resolve("any"));
-    Files.writeString(folder.resolve("runtime/busy"), "");
-    var save = CompletableFuture.supplyAsync(() -> decks.save("any", "New", GOOD, ""));
-    until("the check", () -> !runs(folder, "in").isEmpty());
-    Files.delete(any);
-    Files.createSymbolicLink(any, outside);
-    Files.delete(folder.resolve("runtime/busy"));
-    assertEquals(unsaved("its folder is a link"), save.get(30, TimeUnit.SECONDS).toString());
+    List<Future<?>> held = new ArrayList<>();
+    try {
+      Files.writeString(folder.resolve("runtime/busy"), "");
+      var save = CompletableFuture.supplyAsync(() -> decks.save("any", "New", GOOD, ""));
+      held.add(save);
+      until("the check", () -> !runs(folder, "in").isEmpty());
+      Files.delete(any);
+      Files.createSymbolicLink(any, outside);
+      release(folder, held);
+      assertEquals(unsaved("its folder is a link"), save.get(30, TimeUnit.SECONDS).toString());
+    } finally {
+      release(folder, held);
+    }
     assertEquals(before, files(outside));
 
     // decks/mine itself may be a link: only links below it are left out.

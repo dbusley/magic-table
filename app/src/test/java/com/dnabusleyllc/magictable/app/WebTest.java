@@ -87,9 +87,14 @@ class WebTest {
   }
 
   static Answer ask(int port, byte[] request) throws IOException {
+    return ask(port, request, 5000);
+  }
+
+  /** The same, waiting so many milliseconds for an answer that is held back. */
+  static Answer ask(int port, byte[] request, int patience) throws IOException {
     byte[] all;
     try (Socket socket = new Socket("127.0.0.1", port)) {
-      socket.setSoTimeout(5000);
+      socket.setSoTimeout(patience);
       socket.getOutputStream().write(request);
       all = socket.getInputStream().readAllBytes();
     }
