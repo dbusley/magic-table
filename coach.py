@@ -216,11 +216,30 @@ def seat(view: dict) -> play.Seat:
     return s
 
 
+def _old_marks(view, me):
+    """Whether HARMFUL, HELPFUL or BURN may be of another target question. The table writes them
+    before it asks, and picks an only target without asking, so they stay for the next one."""
+    said = [x.get('text', '') for x in view.get('said', [])]
+    source = re.match(r'TARGET for (.*?): ', view['question'].get('title', ''))
+    card = view.get('cards', {}).get(source[1] if source else None)
+    return (
+        sum(x in ('  HARMFUL', '  HELPFUL') for x in said) > 1
+        or sum(x.startswith('  BURN ') for x in said) > 1
+        # an earlier one that is on the stack by now
+        or any(x.startswith(f'Add To Stack: {me} ') and ' targeting ' in x for x in said)
+        # or an earlier part of this one, which is not
+        or card is None
+        or len(re.findall('target', re.sub(r'\([^()]*\)', '', card.get('text', '')), re.I)) > 1
+    )
+
+
 def _question(view):
     """The seat, the parsed question, the shorter menu and the choice id of each of its lines."""
     s = seat(view)
     p = s.parse(_written(view, True))
     s.notice()
+    if p['q'].startswith('TARGET') and _old_marks(view, s.name):
+        p.update(harm=False, good=False, burn=None)
     choices = view['question']['choices']
     if p['kind'] == 'name':  # too many choices for the table to print
         p.update(kind='pick', opts=[_label(view, c) for c in choices])
@@ -262,7 +281,7 @@ def _question(view):
     full = menu(refused) or menu(set())
     m = s.guard(p, full)
     if len(m) < p['lo']:  # BURN leaves one target also where the spell takes two
-        m = full
+        m = s.guard(dict(p, burn=None), full)
     return s, p, m, [by[x[1]] for x in m]
 
 

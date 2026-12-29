@@ -147,7 +147,7 @@ def target(*choices, burn=None, mark='  HARMFUL', **more):
     said = [dict(kind='note', text=mark)] if mark else []
     if burn:
         said.append(dict(kind='note', text=f'  BURN {burn}'))
-    title = 'TARGET for Shock (9): Shock deals 2 damage to any target.'
+    title = 'TARGET for Shock: Shock deals 2 damage to any target.'
     return view('choose', list(choices), title, said=said, **more)
 
 
@@ -660,12 +660,18 @@ class Help(unittest.TestCase):
         self.assertEqual(counts, {0, 1, 2})
 
     def test_never_fewer_than_the_question_takes(self):
-        both = 'TARGET for Test Reprisal (9): Test Reprisal deals 2 damage to each of two targets.'
-        for choices, why in (([SELF, FOE], None), ([FOE, SELF], WINS), ([SELF, FOE, OGRE], None)):
+        both = 'TARGET for Shock: Shock deals 2 damage to each of two targets.'
+        for choices, ids in (
+            ([SELF, FOE], ['#1', '#0']),
+            ([FOE, SELF], ['#0', '#1']),
+            # their side is enough, so the own player stays off
+            ([SELF, FOE, OGRE], ['#0', '#2']),
+            ([SELF, FOE, OGRE, BEAR], ['#0', '#2']),
+        ):
             with self.subTest(len(choices), first=choices[0]['label']):
                 v = aimed(burn='2 0 1')
                 v['question'].update(title=both, min=2, max=2, choices=copy.deepcopy(choices))
-                self.assertEqual(coach.messages(v)[1], [c['id'] for c in choices])
+                self.assertEqual(coach.messages(v)[1], ids)
                 advice = coach.advise(Fake(reply([1, 2])), v)
                 self.assertTrue(fits(v['question'], advice['picks']), advice)
                 # no claim that it wins, as no move was taken off
@@ -726,6 +732,7 @@ class Help(unittest.TestCase):
             (target(FOE, burn='2 0 20'), ['#0'], OTHERS),
             (target(FOE, mark=''), ['#0'], OTHERS),
             (target(SELF, OGRE, burn='2 0 2'), ['#2'], OTHERS),
+            (target(FOE, burn='2 0 3'), ['#0'], OTHERS),  # one short
             (priority(card(1, land), SHOCK, worked=dict(win='#1'), said=refused), ['#0'], LAND),
             # with the sure attack it wins
             (aimed(burn='2 3 5'), ['#0'], WINS),
@@ -744,6 +751,51 @@ class Help(unittest.TestCase):
         v['question']['choices'].append(choice('#1', 'attack', field(3, 'Test Bear'), other=40))
         v['them']['battlefield'] = [dict(id=40, name='Test Walker', planeswalker=True)]
         self.assertIsNone(coach.alone(v))
+
+    def test_marks_of_another_question(self):
+        # The table picks an only target without asking, and its marks stay in `said`.
+        def mark(text, kind='note'):
+            return dict(kind=kind, text=text)
+
+        def logged(who, line):
+            return mark(f'Add To Stack: {who} {line}', 'log')
+
+        harm, help_, burn = mark('  HARMFUL'), mark('  HELPFUL'), mark('  BURN 2 0 2')
+        mine = logged('Ada', 'triggered Test Rip targeting [Test Ogre (30)]')
+        twice = 'Destroy target creature. Target creature gains flying.'
+        for name, said, rules in (
+            ('two kinds', [harm, help_], None),
+            ('the same kind twice', [harm, harm], None),
+            ('an old BURN', [harm, burn, harm], None),
+            ('two BURN lines', [burn, harm, burn], None),
+            ('one old mark, and its ability is on the stack', [harm, mine], None),
+            ('one old mark, of an earlier part of this spell', [harm], twice),
+            ('a source that is not known', [harm], ''),
+        ):
+            with self.subTest(name):
+                v = target(FOE, SELF, OGRE, BEAR, mark='')
+                v['said'] = said
+                if rules:
+                    v['cards']['Shock']['text'] = rules
+                elif rules == '':
+                    del v['cards']['Shock']
+                self.assertEqual(coach.messages(v)[1], ['#0', '#1', '#2', '#3'])
+                self.assertIsNone(coach.alone(v))
+                advice = coach.advise(Fake(reply([4])), v)
+                self.assertEqual(advice['picks'], ['#3'])
+        # with these, the mark is of the question that is open
+        for name, said, rules in (
+            ('nothing else', [harm], None),
+            ('their ability', [harm, logged('Ben', 'cast Shock targeting [Ada]')], None),
+            ('an own one without a target', [harm, logged('Ada', 'cast Test Bear')], None),
+            ('reminder text', [harm], 'Destroy target creature. (A target is chosen.)'),
+        ):
+            with self.subTest(name):
+                v = target(FOE, SELF, mark='')
+                v['said'] = said
+                if rules:
+                    v['cards']['Shock']['text'] = rules
+                self.assertEqual(coach.alone(v), dict(picks=['#0'], why=OTHERS))
 
     def test_the_persons_options_stay(self):
         for name, (v, gone) in guarded().items():
@@ -1056,7 +1108,18 @@ class Measured(Process):
         return d
 
     def test_newest_of_the_largest(self):
-        records = os.path.join(ROOT, 'benchmarks')
+        # the numbers of the records in benchmarks/, which later runs may add to
+        gemma = dict(pilots=['local:google/gemma-3-4b', 'ai'], decks=['red', 'control_lantern'])
+        records = self.folder(
+            ([arm(ada=9, ben=9)], gemma),
+            (
+                [
+                    arm(ada=38, ben=62, low=0.29, high=0.48),
+                    arm(help=False, ada=13, ben=87, low=0.08, high=0.21),
+                ],
+                gemma,
+            ),
+        )
         self.assertEqual(
             coach.measured(records, 'google/gemma-3-4b'),
             "As a pilot against Forge's AI it won 38 of 100 games with help (29% to 48%, red"
@@ -1118,7 +1181,7 @@ class Measured(Process):
             said['measured'],
             coach.measured(os.path.join(ROOT, 'benchmarks'), 'google/gemma-3-4b'),
         )
-        self.assertIn('38 of 100', said['measured'])
+        self.assertIn("As a pilot against Forge's AI it won", said['measured'])
         self.assertFalse(os.path.exists(self.lms))  # it was loaded already
         # LM Studio is asked for a big enough context, as pilot.py asks it
         server.state = 'not-loaded'
