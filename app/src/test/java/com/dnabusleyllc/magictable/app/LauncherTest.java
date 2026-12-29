@@ -29,6 +29,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -308,11 +309,10 @@ class LauncherTest {
     with(
         (folder, launcher) -> {
           assertEquals(
-              "{\"launch\":true,\"running\":false,\"note\":\"\",\"error\":\"\",\"decks\":["
-                  + "{\"id\":\"auras\",\"name\":\"Mono-White Auras\"},"
-                  + "{\"id\":\"control\",\"name\":\"Dimir Control\"},"
-                  + "{\"id\":\"my_deck\",\"name\":\"my deck\"},"
-                  + "{\"id\":\"red\",\"name\":\"Mono-Red\"}],\"models\":[],\"person\":true}",
+              "{\"launch\":true,\"running\":false,\"note\":\"\",\"error\":\"\",\"decks\":[{\"id\":\"auras\",\"name\":\"Mono-White"
+                  + " Auras\"},{\"id\":\"control\",\"name\":\"Dimir"
+                  + " Control\"},{\"id\":\"my_deck\",\"name\":\"my deck\"},"
+                  + "{\"id\":\"red\",\"name\":\"Mono-Red\"}],\"models\":[],\"person\":true,\"builder\":true}",
               launcher.options().toString());
           assertNull(live(launcher));
           tell(folder, "wait", "2");
@@ -912,7 +912,7 @@ class LauncherTest {
         (folder, launcher) -> {
           assertTrue(launcher.options().get("person").asBoolean());
           assertEquals(
-              List.of("launch", "running", "note", "error", "decks", "models", "person"),
+              List.of("launch", "running", "note", "error", "decks", "models", "person", "builder"),
               List.copyOf(launcher.options().propertyNames()));
           // The order of the checks.
           ObjectNode both = person("me", "me").put("games", 2);
@@ -1393,8 +1393,8 @@ class LauncherTest {
         String link = options.get("link").asString();
         assertTrue(link.matches(FriendTest.ADDRESS + "/#seat=[A-Za-z0-9_-]{43}"), link);
         assertEquals(
-            List.of("link", "friends"),
-            List.copyOf(options.propertyNames()).subList(options.size() - 2, options.size()));
+            List.of("link", "friends", "builder"),
+            List.copyOf(options.propertyNames()).subList(options.size() - 3, options.size()));
         links.add(link);
         launcher.stop();
         untilOver(launcher);
@@ -1583,6 +1583,18 @@ class LauncherTest {
     }
   }
 
+  /**
+   * On a daemon thread, as a request's is. A check takes long, and oneSetAtATime() looks for other
+   * threads inside Launcher.
+   */
+  private static String startAside(Launcher launcher, JsonNode asked) throws Exception {
+    FutureTask<String> start = new FutureTask<>(() -> launcher.start(asked));
+    Thread thread = new Thread(start);
+    thread.setDaemon(true);
+    thread.start();
+    return start.get(60, TimeUnit.SECONDS);
+  }
+
   @Test
   void checksOwnDecksBeforeAGame() throws Exception {
     with(
@@ -1610,7 +1622,7 @@ class LauncherTest {
             for (String seat : List.of("deck_a", "deck_b")) {
               assertEquals(
                   each.getValue(),
-                  launcher.start(asked(1).put(seat, each.getKey())),
+                  startAside(launcher, asked(1).put(seat, each.getKey())),
                   seat + each.getKey());
             }
           }
@@ -1621,11 +1633,13 @@ class LauncherTest {
           Map<Long, String> before = DecksTest.runs(folder, "in");
           assertEquals(
               "Burn does not fit Standard: line 2: Black Lotus is not legal in Standard.",
-              launcher.start(
+              startAside(
+                  launcher,
                   asked(1).put("deck_a", "mine/pioneer/Good").put("deck_b", "mine/standard/Burn")));
           assertEquals(
               "Few cannot be played: should have at least 60 cards.",
-              launcher.start(asked(1).put("deck_a", "mine/any/Few").put("deck_b", "mine/any/Few")));
+              startAside(
+                  launcher, asked(1).put("deck_a", "mine/any/Few").put("deck_b", "mine/any/Few")));
           Map<Long, String> after = DecksTest.runs(folder, "in");
           before.keySet().forEach(after::remove);
           assertEquals(
@@ -1637,13 +1651,14 @@ class LauncherTest {
           // The checks of today come first, and then whether the engine is there.
           int runs = DecksTest.runs(folder, "pid").size();
           ObjectNode bad = asked(1).put("deck_a", "mine/standard/Burn");
-          assertEquals(VOTES, launcher.start(bad.deepCopy().put("votes", 2)));
-          assertEquals(DECKS, launcher.start(bad.deepCopy().put("deck_b", "mine/brawl/Burn")));
+          assertEquals(VOTES, startAside(launcher, bad.deepCopy().put("votes", 2)));
+          assertEquals(
+              DECKS, startAside(launcher, bad.deepCopy().put("deck_b", "mine/brawl/Burn")));
           Files.writeString(folder.resolve("runtime.zip"), "a newer archive");
-          assertEquals(mismatch(folder), launcher.start(bad));
+          assertEquals(mismatch(folder), startAside(launcher, bad));
           Files.writeString(folder.resolve("runtime.zip"), "a small archive");
           // With two decks of the repository nothing is started.
-          assertEquals("", launcher.start(asked(1)));
+          assertEquals("", startAside(launcher, asked(1)));
           untilOver(launcher);
           assertEquals(runs, DecksTest.runs(folder, "pid").size());
 
@@ -1651,9 +1666,9 @@ class LauncherTest {
           Files.writeString(folder.resolve("decks/mine/any/Few.txt"), "FAIL\n");
           assertEquals(
               "The deck could not be checked. The window that Magic Table runs in says why.",
-              launcher.start(asked(1).put("deck_a", "mine/any/Few")));
+              startAside(launcher, asked(1).put("deck_a", "mine/any/Few")));
           // One that fits plays.
-          assertEquals("", launcher.start(asked(1).put("deck_a", "mine/any/Lotus")));
+          assertEquals("", startAside(launcher, asked(1).put("deck_a", "mine/any/Lotus")));
           untilOver(launcher);
           assertEquals("", text(launcher, "error"));
           assertEquals("Finished: 1 of 1 games. Final score: Ada 1, Ben 0.", over(launcher));

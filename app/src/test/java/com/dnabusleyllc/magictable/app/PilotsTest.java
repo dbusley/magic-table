@@ -534,7 +534,9 @@ class PilotsTest {
         assertEquals(List.of(), pilots.models());
         ObjectNode after = launcher.options();
         assertEquals(gone, after.get("nomodel").asString());
-        assertEquals("nomodel", List.copyOf(after.propertyNames()).get(after.size() - 1));
+        assertEquals(
+            List.of("nomodel", "builder"),
+            List.copyOf(after.propertyNames()).subList(after.size() - 2, after.size()));
         assertEquals(gone, launcher.start(LauncherTest.asked(1).put("ada", "local:" + MODEL)));
         assertEquals(2, pids(folder, "models").size());
       } finally {

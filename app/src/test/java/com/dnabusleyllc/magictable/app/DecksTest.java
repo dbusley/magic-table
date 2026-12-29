@@ -90,14 +90,14 @@ class DecksTest {
     Map<String, String> found = new TreeMap<>();
     try (Stream<Path> all = Files.walk(root)) {
       for (Path file : all.toList()) {
-        String name = root.relativize(file).toString();
-        if (!name.startsWith("runtime")) {
-          found.put(
-              name,
-              Files.isSymbolicLink(file)
-                  ? "-> " + Files.readSymbolicLink(file)
-                  : Files.isRegularFile(file) ? Files.readString(file) : "");
-        }
+        found.put(
+            root.relativize(file).toString(),
+            Files.isSymbolicLink(file)
+                ? "-> " + Files.readSymbolicLink(file)
+                // Byte for byte, as the classes of the stand-in are no text.
+                : Files.isRegularFile(file)
+                    ? Files.readString(file, StandardCharsets.ISO_8859_1)
+                    : "");
       }
     }
     return found;
@@ -177,7 +177,7 @@ class DecksTest {
       assertTrue(flood.get("usable").asBoolean(), flood.toString());
       assertEquals("", said.toString(StandardCharsets.UTF_8));
 
-      for (String how : List.of("FAIL", "QUIET", "NOISE", "HALF", "DIES", "HUGE")) {
+      for (String how : List.of("FAIL", "QUIET", "NOISE", "HALF", "DIES", "HUGE", "PADDED")) {
         assertEquals(error(UNCHECKED), decks.check("any", GOOD + how).toString(), how);
         assertNoneLeft(folder);
       }
@@ -436,19 +436,15 @@ class DecksTest {
     assertFalse(why.contains(folder.toString()) || why.contains("/"), why);
     assertEquals(before, files(folder.resolve("decks/mine")));
 
-    // A folder of a format that is a link leads nowhere, and neither does a link in one.
+    // A link in a folder is replaced, and what it led to stays as it is.
     Path outside = Files.createDirectories(temp.resolve("outside"));
     Files.writeString(outside.resolve("Secret.txt"), "not a deck of yours\n");
-    Files.createSymbolicLink(folder.resolve("decks/mine/commander"), outside);
-    why = decks.save("commander", "New", GOOD, "").path("error").asString();
-    assertTrue(why.startsWith("The deck could not be saved: "), why);
-    assertFalse(why.contains(temp.toString()), why);
     Files.createSymbolicLink(
         folder.resolve("decks/mine/any/Linked.txt"), outside.resolve("Secret.txt"));
     Files.createSymbolicLink(
         folder.resolve("decks/mine/any/Dangling.txt"), outside.resolve("Made.txt"));
     for (String name : List.of("Linked", "Dangling")) {
-      decks.save("any", name, GOOD, "");
+      assertEquals("", decks.save("any", name, GOOD, "").path("error").asString());
     }
     assertEquals(Map.of("", "", "Secret.txt", "not a deck of yours\n"), files(outside));
     // A file that is made as any other, not for its owner alone.
@@ -553,5 +549,70 @@ class DecksTest {
     // A file that is not UTF-8 is still read.
     Files.write(folder.resolve("decks/mine/any/apes.txt"), new byte[] {'4', ' ', (byte) 0xE9});
     assertEquals("4 \uFFFD", decks.read("mine/any/apes").get("text").asString());
+  }
+
+  private static String unsaved(String why) {
+    return error("The deck could not be saved: " + why);
+  }
+
+  @Test
+  void neverSavesOutsideDecks() throws Exception {
+    make();
+    Path mine = Files.createDirectories(folder.resolve("decks/mine"));
+    Path outside = Files.createDirectories(temp.resolve("outside"));
+    Files.writeString(outside.resolve("Burn.txt"), "not a deck of yours\n");
+    Map<String, String> before = files(outside);
+    // In the place of a format's folder: a link to a folder, one to nothing, one to a file, a file.
+    Files.createSymbolicLink(mine.resolve("standard"), outside);
+    Files.createSymbolicLink(mine.resolve("pioneer"), temp.resolve("nowhere"));
+    Files.createSymbolicLink(mine.resolve("modern"), outside.resolve("Burn.txt"));
+    Files.writeString(mine.resolve("historic"), "a file\n");
+    assertEquals(
+        unsaved("its folder is a link"), decks.save("standard", "New", GOOD, "").toString());
+    for (String format : List.of("pioneer", "modern", "historic")) {
+      String said = decks.save(format, "New", GOOD, "").toString();
+      assertTrue(said.startsWith("{\"error\":\"The deck could not be saved: "), said);
+      assertFalse(said.contains("/"), said);
+    }
+    assertEquals(before, files(outside));
+    assertFalse(Files.exists(temp.resolve("nowhere")));
+    // A folder that becomes a link while the deck is checked.
+    Path any = Files.createDirectories(mine.resolve("any"));
+    Files.writeString(folder.resolve("runtime/busy"), "");
+    var save = CompletableFuture.supplyAsync(() -> decks.save("any", "New", GOOD, ""));
+    until("the check", () -> !runs(folder, "in").isEmpty());
+    Files.delete(any);
+    Files.createSymbolicLink(any, outside);
+    Files.delete(folder.resolve("runtime/busy"));
+    assertEquals(unsaved("its folder is a link"), save.get(30, TimeUnit.SECONDS).toString());
+    assertEquals(before, files(outside));
+
+    // decks/mine itself may be a link: only links below it are left out.
+    Path kept = Files.createDirectories(temp.resolve("kept"));
+    Path other = standIn(temp.resolve("other"));
+    Files.createSymbolicLink(other.resolve("decks/mine"), kept);
+    Decks synced = new Decks(other);
+    assertEquals("mine/any/Away", synced.save("any", "Away", GOOD, "").path("id").asString());
+    assertEquals(GOOD, Files.readString(kept.resolve("any/Away.txt")));
+    assertTrue(Decks.ids(other, "").contains("mine/any/Away"));
+  }
+
+  @Test
+  void refusesWhenTheNamesCannotBeSeen() throws Exception {
+    make();
+    Path burn = folder.resolve("decks/mine/standard/Burn.txt");
+    write(folder, "mine/standard/Burn.txt", "as it was\n");
+    // Files can be written and renamed here, but not listed.
+    Files.setPosixFilePermissions(burn.getParent(), PosixFilePermissions.fromString("-wx------"));
+    try {
+      for (String was : List.of("", "mine/standard/Burn")) {
+        assertEquals(
+            unsaved("permission denied"), decks.save("standard", "Burn", GOOD, was).toString());
+      }
+      assertEquals(Map.of(), runs(folder, "pid"));
+    } finally {
+      Files.setPosixFilePermissions(burn.getParent(), PosixFilePermissions.fromString("rwxr-xr-x"));
+    }
+    assertEquals("as it was\n", Files.readString(burn));
   }
 }

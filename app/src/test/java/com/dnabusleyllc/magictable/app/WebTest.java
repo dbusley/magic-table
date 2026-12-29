@@ -1564,7 +1564,7 @@ class WebTest {
               "?id=mine/standard/%2e%2e/%2e%2e/red",
               "?id=" + absolute,
               "?id=/etc/hosts",
-              "?id=..\\README",
+              "?id=..%5CREADME",
               "?id=red%00",
               "?id=red.txt",
               "?id=Red",

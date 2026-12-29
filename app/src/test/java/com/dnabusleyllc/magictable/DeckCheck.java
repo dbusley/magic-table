@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
  *
  * <p>A line of a deck can tell it what to do: HANG stays for good, FAIL ends with 1 after words on
  * stderr, NOISE prints to stdout before the answer, QUIET ends with 0 and no answer, DIES ends with
- * 1 after the answer, HALF gives half an answer, FLOOD fills stderr first, and HUGE fills stdout.
+ * 1 after the answer, HALF gives half an answer, FLOOD fills stderr first, HUGE fills stdout, and
+ * PADDED puts so much space before a right answer that its front cannot be kept.
  *
  * <p>It leaves files in runtime/checks, each with its process id: pid-N as it starts, in-N with all
  * of stdin, and args-N. While runtime/deaf is there it does not read, and while runtime/busy is, it
@@ -74,6 +75,9 @@ public class DeckCheck {
         System.out.print("much noise\n".repeat(3_000_000));
         System.exit(0);
       }
+      if (lines.contains("PADDED")) {
+        System.out.print(" ".repeat(20 << 20));
+      }
       if (lines.contains("NOISE")) {
         System.out.println("Read cards in 2 seconds");
       }
@@ -102,7 +106,7 @@ public class DeckCheck {
       String line = lines.get(i).strip();
       if (line.isEmpty()
           || line.equals("Deck")
-          || List.of("FLOOD", "DIES", "NOISE").contains(line)) {
+          || List.of("FLOOD", "DIES", "NOISE", "PADDED").contains(line)) {
         continue;
       }
       Matcher m = CARD.matcher(line);

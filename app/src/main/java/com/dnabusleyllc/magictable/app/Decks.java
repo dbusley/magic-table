@@ -10,6 +10,7 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -38,6 +39,10 @@ final class Decks {
   private static final String NONE = "There is no such deck.";
   private static final String UNCHECKED =
       "The deck could not be checked. The window that Magic Table runs in says why.";
+  private static final Duration WAIT = Duration.ofSeconds(5);
+  private static final String UNSAVED = "The deck could not be saved: ";
+  // More than any answer takes. What is cut in keep() has passed it.
+  private static final int ANSWERS = 8 << 20;
 
   private final Path folder;
   // Held while the program runs, so that one check runs at a time. Nothing else takes it.
@@ -113,7 +118,7 @@ final class Decks {
       try {
         write(folder.resolve("decks/mine").resolve(format), name, answer.get("text").asString());
       } catch (IOException e) {
-        return error("The deck could not be saved: " + reason(e));
+        return error(UNSAVED + reason(e));
       }
     }
     return answer.put("id", "mine/" + format + "/" + name);
@@ -251,17 +256,24 @@ final class Decks {
                       + shown(format)
                       + ". Pick another name.")
           .orElse("");
-    } catch (IOException e) {
+    } catch (NoSuchFileException e) {
       return "";
+    } catch (IOException e) {
+      // A folder that cannot be listed can still be written to, over a deck that is not seen.
+      return UNSAVED + reason(e);
     }
   }
 
   /** As a .part file beside it that is then renamed, so that a deck is never half written. */
   private static void write(Path dir, String name, String text) throws IOException {
-    // A link in the place of the format's folder is refused here.
     Files.createDirectories(dir);
     // A new name each time, which no link can have taken and no other save writes to.
     Path part = dir.resolve("." + UUID.randomUUID() + ".part");
+    // Right before the write: createDirectories accepts a link to a folder, which may lead
+    // anywhere.
+    if (Files.isSymbolicLink(dir)) {
+      throw new FileSystemException(null, null, "its folder is a link");
+    }
     try {
       Files.writeString(part, text, StandardOpenOption.CREATE_NEW);
       Files.move(part, dir.resolve(name + ".txt"), StandardCopyOption.ATOMIC_MOVE);
@@ -332,7 +344,7 @@ final class Decks {
       try {
         Runtime.getRuntime().addShutdownHook(kill);
         // Each in a thread of its own, so that no full pipe holds another up.
-        Thread out = start(() -> keep(program.getInputStream(), 8 << 20, said));
+        Thread out = start(() -> keep(program.getInputStream(), ANSWERS, said));
         Thread err = start(() -> keep(program.getErrorStream(), 4096, complained));
         start(
             () -> {
@@ -343,10 +355,15 @@ final class Decks {
               }
             });
         boolean done = program.waitFor(limit.toMillis(), TimeUnit.MILLISECONDS);
-        program.destroyForcibly();
-        out.join();
-        err.join();
-        List<ObjectNode> answers = done && program.exitValue() == 0 ? parse(said) : List.of();
+        if (!done) {
+          end(program);
+        }
+        // Before end(), which closes the pipes, and with a limit, for one that stays open.
+        boolean read = out.join(WAIT) && err.join(WAIT);
+        List<ObjectNode> answers =
+            done && read && program.exitValue() == 0 && said.size() < ANSWERS
+                ? parse(said)
+                : List.of();
         if (answers.size() == blocks.size()) {
           return answers;
         }
@@ -361,7 +378,7 @@ final class Decks {
         Thread.currentThread().interrupt();
         throw new IllegalStateException(UNCHECKED);
       } finally {
-        program.destroyForcibly();
+        end(program);
         try {
           Runtime.getRuntime().removeShutdownHook(kill);
         } catch (IllegalStateException e) {
@@ -369,6 +386,12 @@ final class Decks {
         }
       }
     }
+  }
+
+  /** Kills the program and waits until it is gone, so that no answer is given while it is there. */
+  private static void end(Process program) {
+    program.destroyForcibly();
+    program.onExit().completeOnTimeout(program, 5, TimeUnit.SECONDS).join();
   }
 
   private static Thread start(Runnable work) {
