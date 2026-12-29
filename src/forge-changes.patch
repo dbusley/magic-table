@@ -41,7 +41,7 @@ diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,1884 @@
+@@ -0,0 +1,1885 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -757,7 +757,8 @@ new file mode 100644
 +  // How many cards are in a hand is public.
 +  private static final Pattern HAND_SIZE =
 +      Pattern.compile(
-+          "CardsInHand|ValidHand Card(\\.(You|Opp|ActivePlayer|TargetedPlayer)(Own|Ctrl))?"
++          "CardsIn(Your)?Hand|NumInAllHands|ValidHand Card"
++              + "(\\.(You|Opp|ActivePlayer|TargetedPlayer|RememberedPlayer|Chosen)(Own|Ctrl))?"
 +              + "(?![\\w.+,$])");
 +
 +  /** Whether the damage of this leads to a value that the seat may not know. */

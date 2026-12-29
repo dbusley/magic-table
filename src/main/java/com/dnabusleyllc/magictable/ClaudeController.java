@@ -713,7 +713,8 @@ public class ClaudeController extends PlayerControllerAi {
   // How many cards are in a hand is public.
   private static final Pattern HAND_SIZE =
       Pattern.compile(
-          "CardsInHand|ValidHand Card(\\.(You|Opp|ActivePlayer|TargetedPlayer)(Own|Ctrl))?"
+          "CardsIn(Your)?Hand|NumInAllHands|ValidHand Card"
+              + "(\\.(You|Opp|ActivePlayer|TargetedPlayer|RememberedPlayer|Chosen)(Own|Ctrl))?"
               + "(?![\\w.+,$])");
 
   /** Whether the damage of this leads to a value that the seat may not know. */

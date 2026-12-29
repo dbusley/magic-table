@@ -23,8 +23,10 @@ import forge.game.trigger.WrappedAbility;
 import forge.game.zone.ZoneType;
 import forge.util.MyRandom;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -1731,7 +1733,7 @@ class SeatViewTest {
     Card bolt = b.game.getCardsIn(ZoneType.Hand).getFirst();
     bolt.setSVar("X", amount);
     bolt.getFirstSpellAbility().putParam("NumDmg", "X");
-    b.faceDown(b.theirs(theirDown));
+    Card down = b.faceDown(b.theirs(theirDown));
     b.faceDown(b.theirExile(hand));
     b.faceDown(b.yourExile(theirs));
     b.theirHand(hand);
@@ -1743,7 +1745,7 @@ class SeatViewTest {
     priority(b, "pass");
     attack(b, b.attacking(), "none");
     Card giant = b.theirs("Hill Giant");
-    block(b, b.theyAttack(giant), "none");
+    block(b, b.theyAttack(giant, down), "none");
     assertEquals(3, b.views().size());
     for (int i = 0; i < 3; i++) assertNotNull(worked(b, i).get("facts"), b.views().get(i));
     return b.views();
@@ -1826,6 +1828,10 @@ class SeatViewTest {
             Map.of("X", "Count$ValidHand Card.OppOwn"),
             Map.of("X", "Count$ValidHand Card.OppOwn/Minus.1"),
             Map.of("X", "PlayerCountOpponents$HighestCardsInHand"),
+            Map.of("X", "Count$CardsInYourHand"),
+            Map.of("X", "Count$NumInAllHands"),
+            Map.of("X", "Count$ValidHand Card.ChosenCtrl/Plus.1"),
+            Map.of("X", "Count$ValidHand Card.RememberedPlayerCtrl/Plus.1"),
             Map.of("X", "SVar$Y/Plus.1", "Y", "Count$Valid Creature.YouCtrl"),
             // A value that no amount leads to is nobody's business.
             Map.of("X", "3", "Unused", "Count$Random.2.5"),
@@ -1838,6 +1844,14 @@ class SeatViewTest {
       assertEquals("#0", worked(b).get("win"), open + " " + view(b));
       assertTrue(worked(b).toString().contains("aimed"), open + " " + view(b));
     }
+    // A card that deals as much as there are cards in your hand.
+    Board showdown = new Board(true);
+    for (int i = 0; i < 5; i++) showdown.yours("Mountain");
+    for (String name : List.of("Fateful Showdown", "Forest", "Craw Wurm")) showdown.inHand(name);
+    showdown.theirLife(3);
+    priority(showdown, "pass");
+    assertTrue(worked(showdown).containsKey("win"), view(showdown).toString());
+    assertTrue(worked(showdown).toString().contains("Fateful Showdown aimed at"));
   }
 
   @Test
@@ -1867,18 +1881,21 @@ class SeatViewTest {
         new Throwable[] {
           new IllegalStateException("Counterspell"), new StackOverflowError("Counterspell")
         }) {
-      List<String> views = new ArrayList<>();
+      List<String> views = new ArrayList<>(), texts = new ArrayList<>(), errors = new ArrayList<>();
       for (boolean fails : new boolean[] {false, true}) {
         Board b = boltWins(true);
         Card claw = b.yours("Hired Claw");
         b.theirHand("Counterspell");
         boolean[] armed = {false};
+        int[] calls = {0};
         SpellAbility ping =
             new SpellAbility.EmptySa(ApiType.DealDamage, claw) {
               @Override
               public void setActivatingPlayer(Player p) {
-                if (armed[0] && why instanceof Error e) throw e;
-                if (armed[0]) throw (RuntimeException) why;
+                // The first two are for the attack beside Lightning Bolt, whose line is then made.
+                boolean now = armed[0] && ++calls[0] > 2;
+                if (now && why instanceof Error e) throw e;
+                if (now) throw (RuntimeException) why;
                 super.setActivatingPlayer(p);
               }
             };
@@ -1886,16 +1903,33 @@ class SeatViewTest {
         ping.putParam("NumDmg", "1");
         trigger(claw, ping);
         armed[0] = fails;
-        var answer = b.start(p -> p.chooseSpellAbilityToPlay());
-        String asked = b.seat.requestView(List.of(), 10_000);
-        assertFalse(asked.contains("Counterspell"), asked);
-        views.add(b.views().get(0));
-        b.seat.requestView(List.of("D" + b.seat.prompts, "pass"), 0);
-        assertNull(answer.get(10, TimeUnit.SECONDS));
+        PrintStream err = System.err;
+        var printed = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(printed, true, StandardCharsets.UTF_8));
+        try {
+          var answer = b.start(p -> p.chooseSpellAbilityToPlay());
+          String asked = b.seat.requestView(List.of(), 10_000);
+          assertFalse(asked.contains("Counterspell"), asked);
+          b.seat.requestView(List.of("D" + b.seat.prompts, "pass"), 0);
+          assertNull(answer.get(10, TimeUnit.SECONDS));
+        } finally {
+          System.setErr(err);
+        }
+        errors.add(printed.toString(StandardCharsets.UTF_8));
+        assertEquals(fails, calls[0] > 2, "the numbers did not get that far");
+        // The next view has what was said meanwhile.
+        armed[0] = false;
+        priority(b, "pass");
+        views.addAll(b.views());
+        texts.add(b.text());
       }
-      assertNotEquals(views.get(0), views.get(1));
-      assertEquals(without(views.get(0)) + " and worked", without(views.get(1)) + " and worked");
-      assertTrue(views.get(1).endsWith(",\"worked\":{\"failed\":true}}"), views.get(1));
+      // Without and with the failure, two views each.
+      assertTrue(views.get(0).contains("aimed at the opponent"), views.get(0));
+      assertEquals(without(views.get(0)), without(views.get(2)));
+      assertTrue(views.get(2).endsWith(",\"worked\":{\"failed\":true}}"), views.get(2));
+      assertEquals(views.get(1), views.get(3));
+      assertEquals(texts.get(0), texts.get(1));
+      assertEquals(errors.get(0), errors.get(1));
     }
   }
 
