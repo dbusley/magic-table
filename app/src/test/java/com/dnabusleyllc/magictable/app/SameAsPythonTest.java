@@ -196,6 +196,7 @@ class SameAsPythonTest {
       if (request.startsWith("GET /options")) {
         // Only this app says that a person can have a seat.
         assertTrue(((ObjectNode) mine).remove("person").asBoolean(), about);
+        assertTrue(((ObjectNode) mine).remove("builder").asBoolean(), about);
       }
       assertEquals(
           PLAIN.writeValueAsString(PLAIN.readTree(theirs.text())),
@@ -1211,6 +1212,7 @@ class SameAsPythonTest {
   private String options(int port) throws IOException {
     ObjectNode options = (ObjectNode) PLAIN.readTree(body(port, get("/options")));
     options.remove("person");
+    options.remove("builder");
     return text(options);
   }
 
@@ -1401,6 +1403,7 @@ class SameAsPythonTest {
             JsonNode theirs = PLAIN.readTree(body(python, get("/options")));
             ObjectNode ours = (ObjectNode) PLAIN.readTree(body(app, get("/options")));
             assertTrue(ours.remove("person").asBoolean());
+            assertTrue(ours.remove("builder").asBoolean());
             assertEquals("[\"" + PilotsTest.MODEL + "\",\"other\"]", text(theirs.get("models")));
             assertEquals(text(theirs), text(ours));
             for (String seat : List.of("ada", "ben")) {
@@ -1412,7 +1415,32 @@ class SameAsPythonTest {
               assertEquals("{\"error\": \"\"}", body(python, request), request);
               stopBoth();
             }
+            ownDecksComeLast();
           });
     }
+  }
+
+  /** app.py knows no decks in mine/. The app puts the Constructed ones after those of both. */
+  private void ownDecksComeLast() throws IOException {
+    List<String> both = shownDecks(app);
+    for (String path :
+        List.of("mine/modern/Zoo", "mine/any/apes", "mine/brawl/Mice", "mine/commander/Big")) {
+      Path file = temp.resolve("folder/decks/" + path + ".txt");
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, "60 Mountain\n");
+    }
+    assertEquals(both, shownDecks(python));
+    List<String> more = new ArrayList<>(both);
+    more.add("mine/any/apes=apes (Any cards)");
+    more.add("mine/modern/Zoo=Zoo (Modern)");
+    assertEquals(more, shownDecks(app));
+  }
+
+  private List<String> shownDecks(int port) throws IOException {
+    List<String> shown = new ArrayList<>();
+    for (JsonNode deck : PLAIN.readTree(body(port, get("/options"))).get("decks")) {
+      shown.add(deck.get("id").asString() + "=" + deck.get("name").asString());
+    }
+    return shown;
   }
 }

@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -1490,7 +1491,9 @@ class LauncherTest {
         assertEquals("[]", options.get("models").toString(), without);
         assertEquals(text, options.get("nomodel").asString(), without);
         assertEquals(
-            List.of("launch", "running", "note", "error", "decks", "models", "person", "nomodel"),
+            List.of(
+                "launch", "running", "note", "error", "decks", "models", "person", "nomodel",
+                "builder"),
             List.copyOf(options.propertyNames()));
         assertEquals(text, launcher.start(asked(1).put("ada", LOCAL)), without);
         assertEquals(text, launcher.start(asked(1).put("ben", "local:x")), without);
@@ -1503,5 +1506,157 @@ class LauncherTest {
         launcher.close();
       }
     }
+  }
+
+  private static void own(Path folder, String path, String text) throws IOException {
+    Path file = folder.resolve("decks/mine/" + path + ".txt");
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, text);
+  }
+
+  /** The answer of the app, and how long it took. */
+  private static String soon(WebTest.Running server, String request) throws IOException {
+    long from = System.nanoTime();
+    WebTest.Answer answer = server.ask(request);
+    assertTrue(System.nanoTime() - from < 1e9, request);
+    assertEquals(200, answer.status(), request);
+    return answer.text();
+  }
+
+  private static void untilChecking(Path folder, int runs) throws InterruptedException {
+    until("check " + runs, () -> DecksTest.runs(folder, "in").size() == runs);
+  }
+
+  @Test
+  void aCheckHoldsNothingUp() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("held"));
+    own(folder, "standard/Burn", "Deck\n60 Mountain\n");
+    tell(folder, "wait", "2");
+    ExecutorService pool = Executors.newCachedThreadPool();
+    try (WebTest.Running server = WebTest.start(folder)) {
+      assertEquals(
+          "{\"error\":\"\"}", server.ask(WebTest.post("/start", asked(1).toString())).text());
+      untilFile(folder, "waiting");
+      Files.writeString(folder.resolve("runtime/busy"), "");
+      Future<?> check =
+          pool.submit(
+              () ->
+                  server.ask(
+                      WebTest.post("/check", "{\"format\":\"any\",\"text\":\"60 Mountain\"}")));
+      untilChecking(folder, 1);
+      assertTrue(soon(server, WebTest.get("/game")).contains("\"live\":true"));
+      assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":true"));
+      assertTrue(soon(server, WebTest.get("/decks")).contains("mine/standard/Burn"));
+      assertTrue(soon(server, WebTest.get("/deck?id=red")).contains("\"text\""));
+      assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/stop", "{}")));
+      Files.delete(folder.resolve("runtime/busy"));
+      check.get(30, TimeUnit.SECONDS);
+      until(
+          "the end of the set",
+          () -> {
+            try {
+              return soon(server, WebTest.get("/options")).contains("\"running\":false");
+            } catch (IOException e) {
+              return false;
+            }
+          });
+
+      // The same while a game is about to start with a deck of one's own. Another one starts.
+      Files.delete(folder.resolve("decks/wait"));
+      Files.writeString(folder.resolve("runtime/busy"), "");
+      ObjectNode mine = asked(1).put("deck_a", "mine/standard/Burn");
+      Future<WebTest.Answer> start =
+          pool.submit(() -> server.ask(WebTest.post("/start", mine.toString())));
+      untilChecking(folder, 2);
+      assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":false"));
+      assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/stop", "{}")));
+      tell(folder, "wait", "2");
+      assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/start", asked(1).toString())));
+      assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":true"));
+      Files.delete(folder.resolve("runtime/busy"));
+      // Asked after the check.
+      assertEquals(
+          Games.JSON.createObjectNode().put("error", BUSY).toString(),
+          start.get(30, TimeUnit.SECONDS).text());
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  void checksOwnDecksBeforeAGame() throws Exception {
+    with(
+        "checked",
+        (folder, launcher) -> {
+          own(folder, "standard/Burn", "Deck\n1 Black Lotus\n59 Mountain\n");
+          own(folder, "modern/Two", "Deck\n1 Black Lotus\n1 Black Lotus\n58 Mountain\n");
+          own(folder, "any/Few", "1 Mountain\n");
+          own(folder, "historic/Five", "1 Black Lotus\n".repeat(5) + "55 Mountain\n");
+          own(folder, "pioneer/Good", "60 Mountain\n");
+          own(folder, "any/Lotus", "1 Black Lotus\n59 Mountain\n");
+          Map<String, String> refused =
+              Map.of(
+                  "mine/standard/Burn",
+                  "Burn does not fit Standard: line 2: Black Lotus is not legal in Standard.",
+                  "mine/modern/Two",
+                  "Two does not fit Modern: line 2: Black Lotus is not legal in Modern. There is 1"
+                      + " more problem.",
+                  "mine/historic/Five",
+                  "Five does not fit Historic: line 2: Black Lotus is not legal in Historic. There"
+                      + " are 4 more problems.",
+                  "mine/any/Few",
+                  "Few cannot be played: should have at least 60 cards.");
+          for (var each : refused.entrySet()) {
+            for (String seat : List.of("deck_a", "deck_b")) {
+              assertEquals(
+                  each.getValue(),
+                  launcher.start(asked(1).put(seat, each.getKey())),
+                  seat + each.getKey());
+            }
+          }
+          assertFalse(Files.exists(folder.resolve("games")));
+          assertFalse(running(launcher));
+
+          // Both in one run, and the same one once. Only a player's own are sent.
+          Map<Long, String> before = DecksTest.runs(folder, "in");
+          assertEquals(
+              "Burn does not fit Standard: line 2: Black Lotus is not legal in Standard.",
+              launcher.start(
+                  asked(1).put("deck_a", "mine/pioneer/Good").put("deck_b", "mine/standard/Burn")));
+          assertEquals(
+              "Few cannot be played: should have at least 60 cards.",
+              launcher.start(asked(1).put("deck_a", "mine/any/Few").put("deck_b", "mine/any/Few")));
+          Map<Long, String> after = DecksTest.runs(folder, "in");
+          before.keySet().forEach(after::remove);
+          assertEquals(
+              Set.of(
+                  "pioneer 1\n60 Mountain\nstandard 3\nDeck\n1 Black Lotus\n59 Mountain\n",
+                  "any 1\n1 Mountain\n"),
+              Set.copyOf(after.values()));
+
+          // The checks of today come first, and then whether the engine is there.
+          int runs = DecksTest.runs(folder, "pid").size();
+          ObjectNode bad = asked(1).put("deck_a", "mine/standard/Burn");
+          assertEquals(VOTES, launcher.start(bad.deepCopy().put("votes", 2)));
+          assertEquals(DECKS, launcher.start(bad.deepCopy().put("deck_b", "mine/brawl/Burn")));
+          Files.writeString(folder.resolve("runtime.zip"), "a newer archive");
+          assertEquals(mismatch(folder), launcher.start(bad));
+          Files.writeString(folder.resolve("runtime.zip"), "a small archive");
+          // With two decks of the repository nothing is started.
+          assertEquals("", launcher.start(asked(1)));
+          untilOver(launcher);
+          assertEquals(runs, DecksTest.runs(folder, "pid").size());
+
+          // A check that cannot be made.
+          Files.writeString(folder.resolve("decks/mine/any/Few.txt"), "FAIL\n");
+          assertEquals(
+              "The deck could not be checked. The window that Magic Table runs in says why.",
+              launcher.start(asked(1).put("deck_a", "mine/any/Few")));
+          // One that fits plays.
+          assertEquals("", launcher.start(asked(1).put("deck_a", "mine/any/Lotus")));
+          untilOver(launcher);
+          assertEquals("", text(launcher, "error"));
+          assertEquals("Finished: 1 of 1 games. Final score: Ada 1, Ben 0.", over(launcher));
+        });
   }
 }

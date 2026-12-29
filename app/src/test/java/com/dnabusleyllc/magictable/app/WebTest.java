@@ -1529,4 +1529,133 @@ class WebTest {
       assertEquals(feed, Games.JSON.readTree(server.ask(get("/game?id=" + id)).text()).get("feed"));
     }
   }
+
+  @Test
+  void onlyDecksCanBeRead() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    Files.writeString(folder.resolve("README"), "not a deck\n");
+    Files.writeString(folder.resolve("README.txt"), "not a deck\n");
+    Files.createDirectories(folder.resolve("decks/mine/standard"));
+    Files.writeString(folder.resolve("decks/mine/standard/Burn.txt"), "60 Mountain\n");
+    Files.createDirectories(folder.resolve("decks/brawl"));
+    Files.writeString(folder.resolve("decks/brawl/torbran.txt"), "60 Mountain\n");
+    try (Running server = start(folder)) {
+      JsonNode list = Games.JSON.readTree(server.ask(get("/decks")).text()).get("list");
+      assertEquals(6, list.size());
+      for (JsonNode each : list) {
+        String id = each.get("id").asString();
+        Answer answer = server.ask(get("/deck?id=" + id.replace("/", "%2F")));
+        assertEquals(200, answer.status(), id);
+        assertEquals("application/json", answer.header("Content-Type"), id);
+        assertEquals("60 Mountain\n", Games.JSON.readTree(answer.text()).get("text").asString());
+      }
+      String none = "{\"error\":\"There is no such deck.\"}";
+      String absolute = folder.resolve("decks/red").toString();
+      for (String query :
+          List.of(
+              "",
+              "?id=",
+              "?id",
+              "?id=../README",
+              "?id=..%2FREADME",
+              "?id=%2e%2e%2fREADME",
+              "?id=%252e%252e%252fREADME",
+              "?id=mine/standard/../../red",
+              "?id=mine/standard/%2e%2e/%2e%2e/red",
+              "?id=" + absolute,
+              "?id=/etc/hosts",
+              "?id=..\\README",
+              "?id=red%00",
+              "?id=red.txt",
+              "?id=Red",
+              "?id=./red",
+              "?id=decks/red",
+              "?id=mine/standard/burn",
+              "?id=mine//standard/Burn",
+              "?id=brawl/../red",
+              "?id=torbran",
+              "?id=%zz",
+              "?ID=red",
+              "?id=nothing&id=red")) {
+        Answer answer = server.ask(get("/deck" + query));
+        assertEquals(200, answer.status(), query);
+        assertEquals(none, answer.text(), query);
+      }
+      for (String path : List.of("/deck/red", "/decks/", "/check", "/save", "/decks/mine")) {
+        assertEquals(404, server.ask(get(path)).status(), path);
+      }
+      for (String path : List.of("/decks", "/deck?id=red")) {
+        for (String[] header :
+            new String[][] {{"Host: evil.example"}, {"Sec-Fetch-Site: cross-site"}}) {
+          assertEquals(403, server.ask(get(path, header)).status(), path + header[0]);
+        }
+      }
+    }
+  }
+
+  @Test
+  void deckRoutesAreGuarded() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    String check = "{\"format\":\"any\",\"text\":\"60 Mountain\"}";
+    String save = "{\"format\":\"any\",\"name\":\"Mine\",\"text\":\"60 Mountain\",\"was\":\"\"}";
+    try (Running server = start(folder)) {
+      for (List<String> headers : otherSites()) {
+        for (String[] each : new String[][] {{"/check", check}, {"/save", save}}) {
+          Answer answer = server.ask(post(each[0], each[1], headers));
+          assertNoPermission(answer, 403, each[0] + " " + headers);
+          assertEquals("Forbidden.", answer.text());
+        }
+      }
+      assertFalse(Files.exists(folder.resolve("decks/mine")));
+      assertEquals(Map.of(), DecksTest.runs(folder, "pid"));
+      for (String path : List.of("/check", "/save")) {
+        String body = path.equals("/check") ? check : save;
+        // The body may have spaces after it, up to the limit.
+        Answer most = server.ask(post(path, body + " ".repeat(65_536 - body.length())));
+        assertEquals(200, most.status(), path);
+        assertTrue(most.text().startsWith("{\"error\":\"\""), most.text());
+        Answer more = server.ask(headersOnly(path, "65537"));
+        assertEquals("413 Too large.", more.status() + " " + more.text(), path);
+        assertEquals("413 Too large.", text(server.ask(headersOnly(path, null))), path);
+        assertEquals("404 Not found.", text(server.ask(post(path + "?x=1", body))), path);
+        assertEquals("400 Bad request.", text(server.ask(post(path, "{"))), path);
+      }
+      for (String path : List.of("/start", "/stop", "/answer", "/concede", "/checks", "/deck")) {
+        assertEquals("413 Too large.", text(server.ask(headersOnly(path, "4097"))), path);
+      }
+      assertEquals("{\"error\":\"Pick a format.\"}", server.ask(post("/check", "[]")).text());
+      assertEquals(
+          "{\"error\":\"A deck's name can have up to 40 letters, digits, spaces, - and '.\"}",
+          server.ask(post("/save", "{\"name\":7}")).text());
+      // The page's own words come back as they are, as JSON.
+      Answer echo = server.ask(post("/check", "{\"format\":\"any\",\"text\":\"<b>\"}"));
+      assertEquals("application/json", echo.header("Content-Type"));
+    }
+    // A game of the command line: no menu, so none of the four.
+    Table table = TableTest.table(folder, TableTest.LONG);
+    int first = freePorts(3);
+    try (ConfigurableApplicationContext app = ViewerApp.start(folder, table, first, first + 2)) {
+      int port = ((WebServerApplicationContext) app).getWebServer().getPort();
+      for (String path : List.of("/decks", "/deck?id=red", "/deck?id=mine/any/Mine")) {
+        assertEquals("404 Not found.", text(ask(port, get(path))), path);
+      }
+      for (String path : List.of("/check", "/save")) {
+        assertEquals("403 Forbidden.", text(ask(port, post(path, check))), path);
+      }
+    }
+  }
+
+  private static String text(Answer answer) {
+    return answer.status() + " " + answer.text();
+  }
+
+  /** A POST of the page's that only says how long its body is, so that none is waited for. */
+  private static String headersOnly(String path, String size) {
+    List<String> headers = new ArrayList<>(PAGE);
+    if (size != null) {
+      headers.add("Content-Length: " + size);
+      headers.add("Expect: 100-continue");
+    }
+    return request("POST " + path, headers.toArray(String[]::new));
+  }
 }

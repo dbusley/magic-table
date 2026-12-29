@@ -45,6 +45,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -2094,6 +2096,63 @@ class TableTest {
       } finally {
         app.destroyForcibly();
       }
+    }
+  }
+
+  private static void own(Path folder, String path, String text) throws IOException {
+    Path file = folder.resolve("decks/mine/" + path + ".txt");
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, text);
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void playsAnOwnDeck() throws Exception {
+    Path folder = standIn(temp.resolve("folder"));
+    own(folder, "standard/Burn", "Deck\n60 Mountain\n");
+    Path mine = folder.resolve("decks/mine/standard");
+    int first = WebTest.freePorts(3);
+    Launcher launcher = new Launcher(folder);
+    try (ConfigurableApplicationContext app = ViewerApp.start(folder, launcher, first, first + 2)) {
+      int port = ((WebServerApplicationContext) app).getWebServer().getPort();
+      String set =
+          LauncherTest.asked(1).put("deck_a", "mine/standard/Burn").put("deck_b", "red").toString();
+      assertEquals("{\"error\":\"\"}", WebTest.ask(port, WebTest.post("/start", set)).text());
+      until("the game", () -> !launcher.options().get("running").asBoolean());
+      JsonNode listed = Games.JSON.readTree(WebTest.ask(port, get("/games")).text());
+      assertEquals("Burn vs Mono-Red", summary(game(folder)).get("label").asString());
+      assertTrue(listed.toString().contains("\"Burn vs Mono-Red\""), listed.toString());
+    } finally {
+      launcher.close();
+    }
+    // The stand-in looks for its files beside Ada's deck.
+    assertEquals(
+        "Ada AI " + mine.resolve("Burn.txt"), Files.readAllLines(mine.resolve("stdin")).get(0));
+
+    for (String[] each :
+        new String[][] {
+          {"", "standard/My Deck", "red", "My Deck vs Mono-Red"},
+          {"brawl", "brawl/Mice", "torbran", "Mice vs torbran"},
+          {"commander", "commander/Ben's", "danitha", "Ben's vs danitha"}
+        }) {
+      Path other = standIn(temp.resolve("cli" + each[0]));
+      own(other, each[1], "Commander\n1 A card\n");
+      if (!each[0].isEmpty()) {
+        Files.createDirectories(other.resolve("decks/" + each[0]));
+        Files.writeString(other.resolve("decks/" + each[0] + "/" + each[2] + ".txt"), "1 A\n");
+      }
+      List<String> args =
+          new ArrayList<>(List.of("--deck-a=mine/" + each[1], "--deck-b=" + each[2]));
+      if (!each[0].isEmpty()) {
+        args.add("--format=" + each[0]);
+      }
+      playInTheApp(other, args.toArray(String[]::new));
+      assertEquals(each[3], summary(game(other)).get("label").asString());
+      List<String> lines =
+          Files.readAllLines(other.resolve("decks/mine/" + each[1]).resolveSibling("stdin"));
+      assertEquals("Ada AI " + other.resolve("decks/mine/" + each[1] + ".txt"), lines.get(0));
+      assertEquals(
+          "Ben AI " + other.resolve("decks/" + each[0]).resolve(each[2] + ".txt"), lines.get(1));
     }
   }
 }
