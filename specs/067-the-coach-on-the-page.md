@@ -31,7 +31,7 @@ touches:
 
 ## 1. Purpose
 
-The last of three parts. Spec 065 has the split and the words that `INTENT.md` needs first, and 066 the server. Here a person turns the coach on in the New game menu or during the game, sees the suggested move marked among their options with a reason, and can go back over it after the game. The index of games and the training data learn to tell coached games apart. It serves "follow what is happening and why" in `INTENT.md`.
+The last of four parts. Spec 065 has the split and the words that `INTENT.md` needs first, and 066 the server. Here a person turns the coach on in the New game menu or during the game, sees the suggested move marked among their options with a reason, and can go back over it after the game. The index of games and the training data learn to tell coached games apart. It serves "follow what is happening and why" in `INTENT.md`.
 
 ## 2. Non-goals
 
@@ -121,7 +121,7 @@ The model's name, reason and problem, and `measured`, are set with `textContent`
 
 ### Other files
 
-- `README.md`: the coach, what it sees and what not, that it is only for games against an AI, that it has no combat math, and what is saved.
+- `README.md`: the coach, what it sees and what not, that it is only for games against an AI, that it has the combat math and the guardrails of the models while you see every option, and what is saved.
 - `docs/ARCHITECTURE.md`: the rows of `viewer.html`, `tools/games_db.py` and `training/data.py`.
 - `specs/README.md`: backlog item 52 is done.
 - `specs/047-index-of-games.md` and `specs/048-win-probability-data-and-test.md`, one version up each: the two columns, and the rule for coached games.
@@ -183,6 +183,4 @@ Expect about 160 lines of code in three files: 140 in `viewer.html`, 12 in `tool
 
 ## 7. Open questions
 
-1. **Does the advice show at once?** Seeing it first makes it harder to think for yourself, and you said that you want to learn from it later. A button `Show advice` would let you decide first. But you asked for the page to show it at each decision. Suggestion: show it at once, and add the button later if you miss it. The saved `seen` tells the two apart then.
-2. **Does the menu remember the coach?** It would save a click. But a coach that is on without being chosen for this game marks the game as coached. Suggestion: it stands on `Off` each time.
-3. **Should the menu show how the model did before you choose it?** That needs one more answer from Python each time the menu opens. Suggestion: no. It stands in the panel for the whole game, from the moment the model is loaded.
+None

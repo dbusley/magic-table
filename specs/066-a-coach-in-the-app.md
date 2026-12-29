@@ -29,11 +29,11 @@ touches:
 
 ## 1. Purpose
 
-The second of three parts. Spec 065 has the split, `coach.py`, and the words that `INTENT.md` needs before this is built. Here the app starts the coach for a person's seat, refuses it when the opponent is a person, drops advice that comes too late, and saves what was suggested and what was played. It serves "follow what is happening and why" in `INTENT.md`.
+The third of four parts. Spec 065 has the split, `coach.py`, and the words that `INTENT.md` needs before this is built. Here the app starts the coach for a person's seat, refuses it when the opponent is a person, drops advice that comes too late, and saves what was suggested and what was played. It serves "follow what is happening and why" in `INTENT.md`.
 
 After this spec the server can do it and the page does not offer it yet.
 
-**When to build it.** After 062, because 060 and 062 change the same files and are approved already.
+**When to build it.** After 062, because 060 and 062 change the same files and are approved already. 068 and 065 come first too.
 
 ## 2. Non-goals
 
@@ -176,18 +176,21 @@ Backlog item 52 says so too.
 | `/coach` for no game, another game, or a seat that is not a person's | `You have no seat in a game that is on.` |
 
 - It is off unless the request turns it on, for each game anew.
+- The coach may be another model than the opponent. Whether both fit into memory is not known. If the second cannot be loaded, the page says so and the game goes on.
 - The model is loaded after the game has begun, with `coach.py load`. **The start of a game never waits for a coach**, and the game goes on while it loads. A model of the opponent is loaded before the game, as today, so the two do not load at once.
 - Turning it on during a question asks about that question as soon as the model is loaded. Turning it on with another model changes to that one. Turning it off ends what runs.
 - `/coach` asks for the list of models without a lock that `/game`, `/answer` or Stop needs.
 
 ### Advice
 
-1. When a question has its picture and the page may see it, the coach is asked. It gets **the object that the page gets as `view`**, after the same lines of the log were left out.
+1. When a question has its picture and the page may see it, the coach is asked. It gets **the object that the page gets as `view`**, after the same lines of the log were left out. The combat math of spec 068 is in it.
 2. A question is not `real`, and nothing is asked, if one of these holds. `tap` choices do not count here.
    - The view has an `error`, the question is a card name, or it has fewer than two choices.
    - It is a `priority` question with nothing but `pass`, `next`, `turn` and `ok`.
    - All choices have to be taken, and it is not an `order`.
    - All choices read the same but for their ids, and `min` equals `max`.
+
+   A question counts as real by what the person may choose. The guardrails of spec 065 may leave the coach one move there, and then its advice comes without a model.
 3. Each question gets a process of its own, `coach.py ask`. It keeps nothing from one question to the next.
 4. When the person answers, conceding and Stop included, the process is killed. Its connection to the model server closes with it. A line that it wrote before is not read.
 5. The advice is told only with the number of the open question. So advice for an older question cannot reach the page.
@@ -309,7 +312,4 @@ Expect about 290 lines of code in five files: 150 in `Coach`, 80 in `Table`, 35 
 
 ## 7. Open questions
 
-1. **How long may one piece of advice take?** Pilots take about 2.4 seconds with Gemma 3 4B, and an estimated 6 to 8 with 12B. The limit only matters when something hangs, as you never wait for it. Suggestion: 60 seconds, then "The coach took too long".
-2. **Is there a coach in Brawl and Commander?** After 062 you can play them against Forge's AI. No model has ever been asked about such a game here, and the prompt has no words for commanders. Suggestion: refuse it for now, until models can play these formats.
-3. **Build it after 062?** It could be built sooner, but 060 and 062 are approved and change `/start` and `Table` too. Then one of them would have to be written again. Suggestion: after 062. 065 depends on none of them and can be built at once.
-4. **What if the coach is another model than the opponent?** Then two models are in memory on a 24 GB laptop. Whether 4B and 12B fit together is not known. Suggestion: allow it, and let AC-17 find out. If loading fails, the page says so and the game goes on.
+None
