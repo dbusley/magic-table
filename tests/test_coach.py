@@ -761,16 +761,22 @@ class Help(unittest.TestCase):
             return mark(f'Add To Stack: {who} {line}', 'log')
 
         harm, help_, burn = mark('  HARMFUL'), mark('  HELPFUL'), mark('  BURN 2 0 2')
-        mine = logged('Ada', 'triggered Test Rip targeting [Test Ogre (30)]')
         twice = 'Destroy target creature. Target creature gains flying.'
         for name, said, rules in (
             ('two kinds', [harm, help_], None),
             ('the same kind twice', [harm, harm], None),
             ('an old BURN', [harm, burn, harm], None),
             ('two BURN lines', [burn, harm, burn], None),
-            ('one old mark, and its ability is on the stack', [harm, mine], None),
             ('one old mark, of an earlier part of this spell', [harm], twice),
             ('a source that is not known', [harm], ''),
+            ('two modes of a Spree card', [harm], SPREE),
+            ('two lines, of which two may be chosen', [harm], modes('one or more')),
+            ('two lines, of which two are chosen', [harm], modes('two')),
+            ('two lines, of which both may be chosen', [harm], modes('one or both')),
+            ('three lines, of which three are chosen', [harm], modes('three')),
+            ('two lines, of which up to two are chosen', [harm], modes('up to two')),
+            ('two lines that can be joined', [harm], 'Entwine {2}\\n' + modes('one')),
+            ('two lines that can be paid for', [harm], 'Escalate {2}\\n' + modes('one')),
         ):
             with self.subTest(name):
                 v = target(FOE, SELF, OGRE, BEAR, mark='')
@@ -787,7 +793,8 @@ class Help(unittest.TestCase):
         for name, said, rules in (
             ('nothing else', [harm], None),
             ('their ability', [harm, logged('Ben', 'cast Shock targeting [Ada]')], None),
-            ('an own one without a target', [harm, logged('Ada', 'cast Test Bear')], None),
+            ('an own spell before', [harm, logged('Ada', 'cast Shock targeting [Ada]')], None),
+            ('one of two lines is chosen', [harm], modes('one')),
             ('reminder text', [harm], 'Destroy target creature. (A target is chosen.)'),
         ):
             with self.subTest(name):
@@ -796,6 +803,44 @@ class Help(unittest.TestCase):
                 if rules:
                     v['cards']['Shock']['text'] = rules
                 self.assertEqual(coach.alone(v), dict(picks=['#0'], why=OTHERS))
+
+    def test_a_card_that_says_target_in_several_places(self):
+        def marked(name, rules, choices, *said, **more):
+            v = view('choose', list(choices), f'TARGET for {name}: ', said=list(said), **more)
+            v['cards'][name] = dict(cost='', type='', text=rules)
+            return v
+
+        def note(text):
+            return dict(kind='note', text=text)
+
+        # an ability and a line that only mentions targets
+        terror = (
+            'Flying\\nSpells your opponents cast that target Terror of the Peaks cost an additional'
+            " 3 life to cast.\\nWhenever another creature you control enters, Terror of the Peaks"
+            " deals damage equal to that creature's power to any target."
+        )
+        burn = [note('  HARMFUL'), note('  BURN 5 0 5')]
+        v = marked('Terror of the Peaks', terror, [SELF, FOE, OGRE], *burn)
+        with self.subTest('a line that mentions targets'):
+            self.assertEqual(coach.alone(v), dict(picks=['#0'], why=WINS))
+        saga = (
+            '\\nI — Create a token.\\nII — Put a +1/+1 counter on target creature you control.'
+            '\\nIII — Target creature you control gains double strike until end of turn.'
+        )
+        v = marked('Test Saga', saga, [OGRE, BEAR], note('  HELPFUL'))
+        with self.subTest('one target in each line'):
+            self.assertEqual(coach.alone(v), dict(picks=['#3'], why=OTHERS))
+        # the aura that made the trigger was cast on an own creature just before
+        aura = 'Add To Stack: Ada cast Ethereal Armor targeting [Test Bear (31)]'
+        v = marked(
+            'Optimistic Scavenger',
+            'Eerie — Whenever an enchantment enters, put a +1/+1 counter on target creature.',
+            [OGRE, BEAR],
+            note('  HELPFUL'),
+            dict(kind='log', text=aura),
+        )
+        with self.subTest('an own spell before'):
+            self.assertEqual(coach.alone(v), dict(picks=['#3'], why=OTHERS))
 
     def test_the_persons_options_stay(self):
         for name, (v, gone) in guarded().items():
@@ -806,6 +851,13 @@ class Help(unittest.TestCase):
                 self.assertEqual(set(advice), {'picks', 'why'})
                 coach.messages(v)
                 self.assertEqual(v, before)
+
+
+SPREE = 'Spree \\n+ {1}{U} — Counter target spell.\\n+ {3} — Copy target creature.'
+
+
+def modes(how_many):
+    return f'Choose {how_many} —\\n• Counter target spell.\\n• Destroy target creature.'
 
 
 def _one_line(rules):

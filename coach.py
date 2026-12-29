@@ -216,20 +216,24 @@ def seat(view: dict) -> play.Seat:
     return s
 
 
-def _old_marks(view, me):
+def _old_marks(view):
     """Whether HARMFUL, HELPFUL or BURN may be of another target question. The table writes them
     before it asks, and picks an only target without asking, so they stay for the next one."""
     said = [x.get('text', '') for x in view.get('said', [])]
     source = re.match(r'TARGET for (.*?): ', view['question'].get('title', ''))
     card = view.get('cards', {}).get(source[1] if source else None)
+    if card is None:
+        return True
+    rules = re.sub(r'\([^()]*\)', '', card.get('text', ''))
+    # A line is an ability, but some cards have two of their lines ask. The rules have a
+    # literal backslash and n between lines.
+    several = re.search(r'Spree|Entwine|Escalate|hoose (one or|two|three|up to two)', rules)
+    parts = [rules] if several else rules.split('\\n')
+    # Kept all the same: one old mark of another trigger, where this question has none of its own.
     return (
         sum(x in ('  HARMFUL', '  HELPFUL') for x in said) > 1
         or sum(x.startswith('  BURN ') for x in said) > 1
-        # an earlier one that is on the stack by now
-        or any(x.startswith(f'Add To Stack: {me} ') and ' targeting ' in x for x in said)
-        # or an earlier part of this one, which is not
-        or card is None
-        or len(re.findall('target', re.sub(r'\([^()]*\)', '', card.get('text', '')), re.I)) > 1
+        or any(len(re.findall('target', part, re.I)) > 1 for part in parts)
     )
 
 
@@ -238,7 +242,7 @@ def _question(view):
     s = seat(view)
     p = s.parse(_written(view, True))
     s.notice()
-    if p['q'].startswith('TARGET') and _old_marks(view, s.name):
+    if p['q'].startswith('TARGET') and _old_marks(view):
         p.update(harm=False, good=False, burn=None)
     choices = view['question']['choices']
     if p['kind'] == 'name':  # too many choices for the table to print
