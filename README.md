@@ -165,6 +165,16 @@ The games are saved in `games/` like any other. With `./gradlew`, the card data 
 
 **Following the opponent.** Each move of the opponent, and each new turn of theirs, is shown by itself, and the question waits for them. A move stays for twice the time set at "Replay speed": 1.6 seconds at Normal, 3.2 at Slow and 0.6 at Fast. "Skip" or the space bar ends them at once. With each question, "Since your last choice" lists what happened, and the page says so when a turn went by without one.
 
+**Card pictures.** The Java app shows the pictures of cards, from [Scryfall](https://scryfall.com): small beside each card on the battlefield, and large when you point at a card, also a land or a card in a hand. It is on at first. Turn it off with `--pictures=no`, and on again with `--pictures=yes`. The app remembers the choice. `python3 app.py` and `python3 viewer.py` show no pictures.
+
+    ./gradlew -q :app:run --args="--pictures=no"
+
+- **What Scryfall learns.** The names of the cards that show up, and your computer's internet address. The app asks only for a card that the page shows you, so never for one in a hidden hand.
+- **Where they are.** A picture is fetched when the card first shows up, and kept in `pictures/`, which is never committed. You can delete it. Saved pictures show without a network. A card without a picture looks as it always did.
+- **Which picture.** The newest printing of the card. A token gets one only if it is certain which token it is.
+
+> Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+
 Forge still decides some things for you, and "What Forge decides for you" lists them on the page. Above all, it picks the lands that pay, unless you tap them first with "Tap lands yourself". It also picks what you sacrifice, exile, tap, return or reveal to pay a cost. A spell cannot be taken back halfway.
 
 While you play, Concede, in a corner of the panel under the board, gives up the game, which counts as a loss. Stop, at the top, throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your computer can ask for your seat.
