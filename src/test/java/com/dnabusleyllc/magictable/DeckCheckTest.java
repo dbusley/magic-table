@@ -264,6 +264,8 @@ class DeckCheckTest {
     // About is not in the tidy text, so the lines are counted there.
     assertEquals(List.of(nemesis, bolt), check("Deck\n" + deck.substring(7), "standard"));
     assertEquals(List.of(), check(deck.substring(7), "any"));
+    // No list allows this one, so none may be looked at.
+    assertEquals(List.of(), check("4 Black Lotus\n56 Mountain\n", "any"));
     assertEquals(
         List.of(new Problem(5, "Screaming Nemesis is banned in Standard")),
         check("Sideboard\n1 Screaming Nemesis\nDeck\n60 Mountain\n", "standard"));
