@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.dnabusleyllc.magictable.Duel;
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.lang.reflect.Method;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -1272,6 +1271,124 @@ class TableTest {
     }
   }
 
+  /** What one seat's question has, its hand included, is no one else's. */
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void cardTextsStayWithTheSeatThatKnows() throws Exception {
+    for (int friend = 0; friend < 2; friend++) {
+      for (int asked = 0; asked < 2; asked++) {
+        String name = friend + "-" + asked;
+        // Bolt is in both hands. Duress is revealed to the asked seat only. Dragon is drawn later.
+        Map<String, List<String>> with =
+            twoPeople("with" + name, friend, asked, "Bolt", "Dragon", "Duress");
+        Map<String, List<String>> without =
+            twoPeople("without" + name, friend, asked, "Opt", "Shock", "Ponder");
+        int viewer = 1 - asked;
+        // The owner's answers never depend on a friend's hand, nor a friend's on the owner's.
+        for (String as : viewer == friend ? List.of("friend") : List.of("own", "nobody")) {
+          assertEquals(with.get(as), without.get(as), name + " " + as);
+          // Not even the public card: when it would come is the other seat's to know.
+          for (String answer : with.get(as)) {
+            assertEquals("{}", cards(answer).toString(), name + " " + as);
+          }
+        }
+        // The owner's question also describes what nobody's sight has, which is public.
+        if (asked != friend) {
+          assertEquals(
+              List.of("Plains"),
+              List.copyOf(cards(with.get("nobody").get(0)).propertyNames()),
+              name);
+        }
+        // The seat that was asked has the texts of its own cards.
+        String mine = asked == friend ? "friend" : "own";
+        assertEquals(
+            "Text of Bolt",
+            cards(with.get(mine).get(0)).path("Bolt").path("text").asString(),
+            name);
+      }
+    }
+  }
+
+  /**
+   * A game of two people in which only `asked` is asked, twice: what each is told, picture for
+   * picture. A Plains is on the battlefield. Both hold a Bolt, but for the asked seat's, which
+   * holds `held`. The viewer also holds a Duress and draws a Dragon; the asked seat holds `drawn`
+   * and is shown `revealed`.
+   */
+  private Map<String, List<String>> twoPeople(
+      String into, int friend, int asked, String held, String drawn, String revealed)
+      throws Exception {
+    List<String> names = List.of("Ada", "Ben");
+    String[] hands = new String[2];
+    hands[asked] = held + "," + drawn;
+    hands[1 - asked] = "Bolt,Duress";
+    List<String> pictures = new ArrayList<>();
+    pictures.add(referees(1, "", "", hands[0], "", "", "Plains", hands[1], "", "", ""));
+    hands[1 - asked] = "Bolt,Duress,Dragon";
+    pictures.add(referees(2, "", "", hands[0], "", "", "Plains", hands[1], "", "", ""));
+    ObjectNode view = PersonTest.object(knows(held, drawn, revealed, "Plains"));
+    view.putArray("said")
+        .addObject()
+        .put("kind", "revealed")
+        .put("zone", "Library")
+        .put("of", 1)
+        .putArray("cards")
+        .addObject()
+        .put("name", revealed);
+    Path folder = PersonTest.asks(temp.resolve(into), view.toString());
+    tell(folder, "views-" + names.get(asked), view + "\n" + view + "\n");
+    // One request that is held, not twenty a second that are told to wait.
+    tell(folder, "views-" + names.get(1 - asked), "HANG\n");
+    tell(folder, "pictures", pictures.get(0) + "\n");
+    Table table =
+        new Table(
+            folder,
+            1,
+            new Table.Player("Ada", friend == 0 ? "friend" : "me", "red"),
+            new Table.Player("Ben", friend == 1 ? "friend" : "me", "auras"),
+            null);
+    Map<String, List<String>> all = new LinkedHashMap<>();
+    ExecutorService pool = Executors.newCachedThreadPool();
+    try (var game =
+        new PersonTest.Game(folder, table, pool, pool.submit(() -> play(table, folder)))) {
+      for (int question = 1; question <= 2; question++) {
+        if (question == 2) {
+          String told =
+              asked == friend
+                  ? table.answerFriend(1, "#0")
+                  : table.answer(names.get(asked), game.id(), 1, "#0");
+          assertEquals("", told);
+          tell(folder, "now", pictures.get(1));
+        }
+        int number = question;
+        until(
+            "question " + question,
+            () -> {
+              ObjectNode seen =
+                  asked == friend
+                      ? table.shownToFriend(0, 0)
+                      : table.shown("live", 0, 0, names.get(asked), 0);
+              return seen != null
+                  && seen.path("seat").path("decision").asInt() == number
+                  && seen.path("frames").size() == number;
+            });
+        Map<String, ObjectNode> answers = new LinkedHashMap<>();
+        answers.put("friend", table.shownToFriend(0, 0));
+        answers.put("own", table.shown("live", 0, 0, names.get(1 - friend), 0));
+        answers.put("nobody", table.shown("live", 0, 0, "", 0));
+        for (var each : answers.entrySet()) {
+          all.computeIfAbsent(each.getKey(), k -> new ArrayList<>())
+              .add(
+                  Games.JSON
+                      .writeValueAsString(each.getValue())
+                      .replace(game.id(), "ID")
+                      .replaceAll("\"at\":[0-9.]+", "\"at\":0"));
+        }
+      }
+    }
+    return all;
+  }
+
   /** What the person sees, and the exit code. */
   private Void fromTheApp() throws Exception {
     Path folder = standIn(temp.resolve("nojava"));
@@ -1823,11 +1940,15 @@ class TableTest {
       assertEquals("Ben", shown.at("/seat/name").asString());
       // Without a new question there is no view.
       assertFalse(table.shownToFriend(0, 1).get("seat").has("view"));
-      Method seat = Table.class.getDeclaredMethod("friendsSeat", ObjectNode.class);
-      seat.setAccessible(true);
-      ObjectNode all =
-          Games.JSON.createObjectNode().put("name", "Ben").put("coach", "ai").put("odds", 1);
-      assertEquals("{\"name\":\"Ben\"}", seat.invoke(null, all).toString());
+      // What is kept for a seat is all told to its own page, and to a friend only what is named.
+      var sitters = (Map<?, ?>) PersonTest.field(table, "sitters");
+      for (Object sitter : sitters.values()) {
+        ((ObjectNode) PersonTest.field(sitter, "told")).put("coach", "ai").put("odds", 1);
+      }
+      assertTrue(table.shown("live", 0, 0, "Ada", 0).get("seat").has("coach"));
+      assertEquals(
+          List.of("decision", "name", "pictures", "problem", "revealed", "view"),
+          sorted(table.shownToFriend(0, 0).get("seat")));
     } finally {
       table.stop();
       pool.shutdown();

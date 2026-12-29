@@ -66,6 +66,8 @@ final class Table {
     int pictures;
     final ArrayNode revealed = Games.JSON.createArrayNode();
     int revealedUpTo;
+    // What is kept for the seat besides. Its own page is told all of it.
+    final ObjectNode told = Games.JSON.createObjectNode();
   }
 
   /** What one viewer may see while a person plays. */
@@ -476,7 +478,14 @@ final class Table {
         }
       }
     }
-    sights.values().forEach(sight -> describe(sight, question.view().path("cards")));
+    // A view has its seat's hand, and when it comes may say something of that hand. So it describes
+    // the cards of that seat's sight, and of nobody's only if the seat is not the friend's.
+    sights.forEach(
+        (viewer, sight) -> {
+          if (sitters.get(viewer) == sitter || viewer.isEmpty() && sitter != sitters.get(friend)) {
+            describe(sight, question.view().path("cards"));
+          }
+        });
     sitter.view = view;
     sitter.pictures = frames.size();
     sitter.decision = question.decision();
@@ -619,9 +628,9 @@ final class Table {
   }
 
   /**
-   * Takes texts from the person's view, which has the printed cards, and only those of the cards
-   * that this viewer sees now: the view has the person's hand too. The referee's texts would not
-   * do: one of theirs may be of a card in a hidden hand.
+   * Takes texts from a person's view, which has the printed cards, and only those of the cards that
+   * this viewer sees now: the view has the person's hand too. The referee's texts would not do: one
+   * of theirs may be of a card in a hidden hand.
    */
   private static void describe(Sight sight, JsonNode texts) {
     for (String name : sight.frames.path(sight.frames.size() - 1).findValuesAsString("n")) {
@@ -811,8 +820,9 @@ final class Table {
     // A question that has no picture yet is not told.
     int now = open != null && open.decision() == sitter.decision ? sitter.decision : 0;
     ObjectNode seat =
-        Games.JSON
-            .createObjectNode()
+        sitter
+            .told
+            .deepCopy()
             .put("name", name)
             .put("decision", now)
             .put("pictures", sitter.pictures)
