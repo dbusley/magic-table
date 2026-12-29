@@ -2,7 +2,7 @@
 id: "062-play-with-a-commander-in-the-browser"
 title: "A person plays Brawl and two-player Commander in the browser"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "041-games-with-a-commander"
   - "045-play-in-the-browser"
@@ -234,7 +234,4 @@ With throwaway code on `main`, Java 21 and macOS. A stand-in answered for the pe
 
 ## 7. Open questions
 
-1. **May this spec change the table and rebuild `runtime.zip`?** Without it everything else works, but the commander is offered twice, and the question about the hand or the library names neither the card nor the place. The page can hide the first, but it cannot know the second. Suggestion: yes, rebuild it here.
-2. **How is the extra cost shown on the button that casts the commander?** `{2}{W} plus {2}` shows why it costs more, and it is simple to get right. One total, `{4}{W}`, is shorter, but the page would have to add up costs, or the table would have to work out each choice. The bar shows the total in any case. Suggestion: `{2}{W} plus {2}`.
-3. **When does the commander's card lie beside your hand?** Only while you can use it, like cards in the graveyard, or always while it is in the command zone. Always is closer to a real table, but it takes room in the hand's row and shows a card that a click does nothing with. Suggestion: only while you can use it. The bar always names it.
-4. **May two of Forge's AIs play these formats from the menu, also as a set?** You asked for a person's games. It comes with no extra code, and the command line plays only one game at a time. Suggestion: yes.
+None
