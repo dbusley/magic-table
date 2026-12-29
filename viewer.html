@@ -579,7 +579,7 @@ addEventListener('keydown',e=>{if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.ta
 // a reason opens on hover or focus, and a click pins it
 let pin=null,foc=null,shown=null;
 function hide(){hover=null;$('#tip').className='';$('#tip').style.display='none';if(shown)shown.removeAttribute('aria-describedby');shown=null}
-function tell(n){const t=$('#tip');if(shown!=n)hide();hover=null;t.className='';shown=n;n.setAttribute('aria-describedby','tip');t.textContent='';t.append(el('span','',n.dataset.why));t.style.display='block';const r=n.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';t.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+'px'}
+function tell(n){const t=$('#tip');if(shown!=n)hide();shown=n;n.setAttribute('aria-describedby','tip');t.textContent='';t.append(el('span','',n.dataset.why));t.style.display='block';const r=n.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';t.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+'px'}
 function rest(){const n=pin||foc;if(n)tell(n);else hide()}
 const there=n=>n&&n.isConnected&&n.dataset.why;
 function sync(){if(!there(pin))pin=null;if(!there(foc))foc=null;if(shown){if(there(shown))tell(shown);else rest()}}

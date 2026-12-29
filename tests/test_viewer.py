@@ -1096,7 +1096,7 @@ async function serve(S,url,o){
     if(url.startsWith('/picture/')){const key=url.slice(9);(S.got=S.got||[]).push(key);
         if(S.wait)await S.wait;
         const status=(S.status||{})[key]||200;if(status=='down')throw Error('down');
-        return{status,blob:async()=>{}}}
+        return{status,blob:async()=>{(S.read=S.read||[]).push(key)}}}
     if(path=='/options'){const a=json(Object.assign({launch:true,running:S.running,note:'',error:S.error||'',
             decks:[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{},
             S.nomodel?{nomodel:S.nomodel}:{}));
@@ -2156,6 +2156,8 @@ async picturesBesideText(){
     eq(bear.children.slice(1).map(e=>e.className),['n','f']);
     // only what is on the battlefield is fetched without being pointed at
     eq(S.got,[S.keys.Bear,S.keys.Wall]);
+    // each is read to its end, so that the img element finds it in the browser's cache
+    eq(S.read,S.got);
     for(const e of [shock,mountain])eq(e.querySelectorAll('img'),[]);
     eq(P.$('#note').hidden,false);
     // the text is that of a page without pictures, and complete
@@ -2202,7 +2204,13 @@ async picturesInTurn(){
     const Q=await page(many);await Q.pass(3000);eq(new Set(many.got).size,25);
     // what is pointed at goes first
     many.got=[];const hand=Q.card('Shock');many.keys.Shock='f'.repeat(32);await Q.pass(1000);many.got=[];
-    for(const f of Q.moves)f({target:hand,clientX:5,clientY:5});await Q.pass(100);eq(many.got[0],'f'.repeat(32))},
+    for(const f of Q.moves)f({target:hand,clientX:5,clientY:5});await Q.pass(100);eq(many.got[0],'f'.repeat(32));
+    // before those that were never asked for either, and a box that was left does not come back with its picture
+    let go;const late=boardWithPictures();late.wait=new Promise(r=>go=r);const R=await page(late);
+    const tip=R.$('#tip'),at=e=>{for(const f of R.moves)f({target:e,clientX:5,clientY:5})};
+    at(R.card('Shock'));await R.pass(100);late.wait=new Promise(r=>late.free=r);late.got=[];go();await R.pass(100);eq(late.got,[late.keys.Shock]);
+    at(R.root);late.wait=null;late.free();await R.pass(1000);eq([tip.style.display,tip.className],['none','']);
+    assert(late.got.length>1)},
 async noPictures(){
     const S=Object.assign(boardWithPictures(),{keys:undefined});const P=await page(S);await P.pass(2000);
     eq(S.got,undefined);eq(P.$('#note').hidden,true);
@@ -2980,7 +2988,9 @@ class Seat(unittest.TestCase):
             '.small .c.p>img{display:none}',
             # A tapped card is turned, and only the text is faded.
             '.c.p.t{opacity:1}.c.p.t:not(.a)>span{opacity:.62}',
-            '@keyframes slide{from{transform:translateY(-12px)}}',
+            '.c.p.new{animation-name:slide}@keyframes slide{from{transform:translateY(-12px)}}',
+            # A lost server dims the text of a board with pictures, not the pictures.
+            '#table.lost:has(.c>img){opacity:1}#table.lost:has(.c>img) :is(.bar,.h,.ld,.c>span,#mid,#phases){opacity:.5}',
         ):
             self.assertIn(rule, css)
         for head, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
