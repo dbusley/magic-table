@@ -324,6 +324,12 @@ Sets and an `About` part are ignored here too, but a deck with a `Sideboard` or 
 
 A game does not start with a deck that breaks these rules: a commander that can be one, partners, 100 cards, one of each card except basic lands and cards that allow more, the commander's colors, and cards that Forge knows. **Banned cards are not checked, and neither are the sets that are legal in Brawl.**
 
+**Your own decks** go in `decks/mine/FORMAT/NAME.txt`, where `FORMAT` is `standard`, `pioneer`, `modern`, `historic`, `any`, `brawl` or `commander`, such as `decks/mine/standard/Burn.txt`. Git ignores this folder, so your decks are not published, and git does not back them up either. A name has up to 40 letters from A to Z, digits, spaces, `-` and `'`, and begins and ends with a letter or a digit. A link below `decks/mine/` is left out.
+
+The Java app lists your 60-card decks in its New game menu, such as `Burn (Standard)`. Before it starts a game from the menu, it checks your own decks against their format, banned cards and legal sets too, and says why one does not fit. A deck for `any` is checked for its size and copies only. The command line plays your decks without that check, such as `--deck-a=mine/standard/Burn` or `--format=brawl --deck-a=mine/brawl/Mice`. The menu does not start Brawl or Commander games yet. In a set of several games, each game reads the file anew and only the first check is made, so do not change a deck while its set runs.
+
+The app can also check and save a deck for the page that is coming. It does not delete or rename one: do that in the folder.
+
 ## Limitations
 
 - Small local models play badly. The help stops the worst mistakes, but it does not make them good. Expect them to lose to Forge's AI much of the time.
