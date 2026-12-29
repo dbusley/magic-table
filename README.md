@@ -242,7 +242,26 @@ The prompt has changed since some results were saved. It now calls the two playe
 
 ## Decks
 
-Decks are text files in `decks/`, with one `count card name` per line and 60 cards in total. Names must match Forge's, and a deck with an unknown card is refused. The card data is a copy from December 2026, so newer cards are missing.
+Decks are text files in `decks/`, with 60 cards. The simplest one has a line `count card name` for each card:
+
+    4 Lightning Strike
+    20 Mountain
+
+A deck as Arena exports it works too, so you can paste it into a file:
+
+    About
+    Name Burn
+
+    Deck
+    4 Lightning Strike (DMU) 137
+    20 Mountain
+
+    Sideboard
+    2 Shock
+
+A set in brackets and a number after it are ignored, and so is an `About` part. A sideboard and a companion are read and not played: the games are single games, and a card that looks for one outside the game finds nothing. Names must match Forge's, and a deck with an unknown card or a line that is not understood is refused. The card data is a copy from December 2026, so newer cards are missing.
+
+**For a 60-card deck a game checks no more than that.** It does not check the size, the number of copies, banned cards or legal sets.
 
 Brawl and Commander decks are in `decks/brawl/` and `decks/commander/`. A line `Commander` comes before the commander, or before two partners, and a line `Deck` before the other cards:
 
@@ -253,7 +272,7 @@ Brawl and Commander decks are in `decks/brawl/` and `decks/commander/`. A line `
     1 Sol Ring (C21) 263
     98 Plains
 
-A set in brackets and a number after it are ignored, and so is an `About` part, as Arena exports it. `Sideboard` and `Companion` are not read. There are 100 cards with the commander, in both formats. The 60-card Brawl of Arena is not supported.
+Sets and an `About` part are ignored here too, but a deck with a `Sideboard` or a `Companion` is refused. There are 100 cards with the commander, in both formats. The 60-card Brawl of Arena is not supported.
 
 A game does not start with a deck that breaks these rules: a commander that can be one, partners, 100 cards, one of each card except basic lands and cards that allow more, the commander's colors, and cards that Forge knows. **Banned cards are not checked, and neither are the sets that are legal in Brawl.**
 
