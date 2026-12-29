@@ -914,7 +914,16 @@ class LauncherTest {
         (folder, launcher) -> {
           assertTrue(launcher.options().get("person").asBoolean());
           assertEquals(
-              List.of("launch", "running", "note", "error", "decks", "models", "person", "builder"),
+              List.of(
+                  "launch",
+                  "running",
+                  "note",
+                  "error",
+                  "decks",
+                  "models",
+                  "person",
+                  "builder",
+                  "formats"),
               List.copyOf(launcher.options().propertyNames()));
           // The order of the checks.
           ObjectNode both = person("me", "me").put("games", 2);
@@ -967,6 +976,147 @@ class LauncherTest {
             assertEquals("", text(launcher, "error"));
             Files.deleteIfExists(folder.resolve("decks/answers"));
           }
+        });
+  }
+
+  private static final String FORMAT = "Pick a format.";
+
+  private static String only(String format) {
+    return "Only you and Forge's AI can play " + format + " for now.";
+  }
+
+  /** Two decks of the repository for each format with a commander. */
+  private static void commanderDecks(Path folder) throws IOException {
+    for (String deck :
+        List.of("brawl/torbran", "brawl/red", "commander/danitha", "commander/other")) {
+      Path file = folder.resolve("decks/" + deck + ".txt");
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, "Commander\n1 Mountain\n");
+    }
+  }
+
+  private static ObjectNode format(String format, String a, String b, String ada, String ben) {
+    ObjectNode asked = person(ada, ben);
+    return asked.put("format", format).put("deck_a", a).put("deck_b", b);
+  }
+
+  @Test
+  void startsAFormat() throws Exception {
+    with(
+        "formats",
+        (folder, launcher) -> {
+          commanderDecks(folder);
+          own(folder, "brawl/Mice", "60 Mountain\n");
+          // The stand-in reads and writes beside Ada's deck.
+          for (String dir : List.of("", "brawl/", "commander/", "mine/brawl/")) {
+            tell(folder, dir + "views", PersonTest.KEEP + "\n");
+          }
+          String[][] sets = {
+            {"brawl", "torbran", "red"},
+            {"commander", "danitha", "other"},
+            {"brawl", "mine/brawl/Mice", "torbran"},
+            {"", "red", "auras"},
+            {null, "red", "auras"}
+          };
+          for (String[] set : sets) {
+            for (String[] each :
+                new String[][] {{"me", "ai", " 1"}, {"ai", "me", " 2"}, {"ai", "ai", ""}}) {
+              ObjectNode asked = format(set[0], set[1], set[2], each[0], each[1]);
+              if (set[0] == null) {
+                asked.remove("format");
+              }
+              assertEquals("", launcher.start(asked), asked.toString());
+              if (!each[2].isEmpty()) {
+                String mine = each[0].equals("me") ? "Ada" : "Ben";
+                until(
+                    "the question",
+                    () -> {
+                      ObjectNode shown = launcher.shown("live", 0, 0, mine, 0);
+                      return shown != null && shown.path("seat").path("decision").asInt() == 1;
+                    });
+                assertEquals(
+                    "", launcher.answer(mine, live(launcher).get("id").asString(), 1, "#0"));
+              }
+              untilOver(launcher);
+              boolean constructed = set[0] == null || set[0].isEmpty();
+              String beside =
+                  constructed ? "" : set[1].startsWith("mine/") ? "mine/brawl/" : set[0] + "/";
+              String[] lines =
+                  Files.readString(folder.resolve("decks/" + beside + "stdin")).split("\n");
+              String third = (constructed ? "" : " " + set[0]) + each[2];
+              assertTrue(lines[2].matches("[0-9a-f]{16}" + third), lines[2]);
+              for (int seat = 0; seat < 2; seat++) {
+                String deck = set[1 + seat];
+                String file =
+                    deck.startsWith("mine/") || constructed ? deck : set[0] + "/" + deck;
+                assertTrue(lines[seat].endsWith("/decks/" + file + ".txt"), lines[seat]);
+              }
+              assertEquals("", text(launcher, "error"));
+              Files.deleteIfExists(folder.resolve("decks/" + beside + "answers"));
+            }
+          }
+          // A set of games between two of Forge's AIs.
+          assertEquals(
+              "",
+              launcher.start(
+                  format("commander", "danitha", "danitha", "ai", "ai").put("games", 2)));
+          untilOver(launcher);
+          String told = Files.readString(folder.resolve("decks/commander/stdin")).strip();
+          assertTrue(told.endsWith(" commander"), told);
+        });
+  }
+
+  @Test
+  void refusesWhatDoesNotFitTheFormat() throws Exception {
+    with(
+        "unfit",
+        (folder, launcher) -> {
+          commanderDecks(folder);
+          own(folder, "brawl/Mice", "1 Black Lotus\n");
+          own(folder, "standard/Burn", "Deck\n60 Mountain\n");
+          ObjectNode good = format("brawl", "torbran", "torbran", "ai", "ai");
+          for (String value :
+              List.of("\"modern\"", "\"Brawl\"", "\" brawl\"", "1", "null", "true", "[\"brawl\"]",
+                  "{\"brawl\": 1}")) {
+            ObjectNode asked = good.deepCopy();
+            asked.set("format", json(value));
+            assertEquals(FORMAT, launcher.start(asked), value);
+            // Before the decks and the pilots.
+            assertEquals(FORMAT, launcher.start(asked.put("deck_a", "x").put("ada", "x")), value);
+          }
+          for (String deck : List.of("deck_a", "deck_b")) {
+            for (String id :
+                List.of("auras", "danitha", "brawl/torbran", "../red", "../brawl/torbran",
+                    "mine/standard/Burn", "mine/brawl/../brawl/Mice", "")) {
+              assertEquals(DECKS, launcher.start(good.deepCopy().put(deck, id)), deck + " " + id);
+            }
+            // A Brawl deck in Commander and in Constructed.
+            ObjectNode commander = format("commander", "danitha", "danitha", "ai", "ai");
+            assertEquals(DECKS, launcher.start(commander.put(deck, "torbran")));
+            assertEquals(DECKS, launcher.start(person("ai", "ai").put(deck, "torbran")));
+            assertEquals(DECKS, launcher.start(person("ai", "ai").put(deck, "mine/brawl/Mice")));
+          }
+          // Before the pilots.
+          assertEquals(DECKS, launcher.start(good.deepCopy().put("deck_a", "x").put("ada", "x")));
+          for (String seat : List.of("ada", "ben")) {
+            for (String pilot : List.of("local:tiny", "friend", "", "AI")) {
+              ObjectNode brawl = good.deepCopy().put(seat, pilot);
+              assertEquals(only("Brawl"), launcher.start(brawl), seat + pilot);
+              // And before what is checked for every game.
+              assertEquals(only("Brawl"), launcher.start(brawl.put("games", 0)), seat + pilot);
+              ObjectNode commander = format("commander", "danitha", "danitha", "ai", "ai");
+              assertEquals(only("Commander"), launcher.start(commander.put(seat, pilot)));
+            }
+          }
+          // The checks of today come after.
+          assertEquals(ONE_SEAT, launcher.start(good.deepCopy().put("ada", "me").put("ben", "me")));
+          assertEquals(GAMES, launcher.start(good.deepCopy().put("games", 0)));
+          assertEquals(VOTES, launcher.start(good.deepCopy().put("votes", 2)));
+          ObjectNode unfit = good.deepCopy().put("deck_b", "mine/brawl/Mice");
+          String why = startAside(launcher, unfit);
+          assertTrue(why.startsWith("Mice does not fit Brawl: "), why);
+          assertFalse(Files.exists(folder.resolve("games")));
+          assertFalse(running(launcher));
         });
   }
 
@@ -1395,7 +1545,7 @@ class LauncherTest {
         String link = options.get("link").asString();
         assertTrue(link.matches(FriendTest.ADDRESS + "/#seat=[A-Za-z0-9_-]{43}"), link);
         assertEquals(
-            List.of("link", "friends", "builder"),
+            List.of("link", "friends", "builder", "formats"),
             List.copyOf(options.propertyNames()).subList(options.size() - 3, options.size()));
         links.add(link);
         launcher.stop();
@@ -1495,7 +1645,7 @@ class LauncherTest {
         assertEquals(
             List.of(
                 "launch", "running", "note", "error", "decks", "models", "person", "nomodel",
-                "builder"),
+                "builder", "formats"),
             List.copyOf(options.propertyNames()));
         assertEquals(text, launcher.start(asked(1).put("ada", LOCAL)), without);
         assertEquals(text, launcher.start(asked(1).put("ben", "local:x")), without);

@@ -15,6 +15,8 @@ import tools.jackson.databind.node.ObjectNode;
 /** Runs one set of games at a time, as asked by the page's menu. */
 final class Launcher {
   private static final Duration LIMIT = Duration.ofMinutes(30);
+  // The formats with a commander, in the order of the menu.
+  private static final List<String> FORMATS = List.of("brawl", "commander");
 
   private final Path folder;
   private final Pilots pilots;
@@ -78,12 +80,30 @@ final class Launcher {
       }
       answer.put("friends", true);
     }
-    return answer.put("builder", true);
+    answer.put("builder", true);
+    ArrayNode formats = answer.putArray("formats");
+    for (String id : FORMATS) {
+      ObjectNode format = formats.addObject().put("id", id).put("name", named(id));
+      ArrayNode decks = format.putArray("decks");
+      Table.decks(folder, id)
+          .forEach(d -> decks.addObject().put("id", d).put("name", Decks.label(d)));
+    }
+    return answer;
+  }
+
+  /** "Brawl" for "brawl". */
+  private static String named(String format) {
+    return Character.toUpperCase(format.charAt(0)) + format.substring(1);
   }
 
   /** Checks every value and starts a set. Returns the reason why not, for the person, or "". */
   String start(JsonNode asked) {
-    List<String> known = Table.decks(folder);
+    JsonNode given = asked.path("format");
+    String format = given.isMissingNode() ? "" : given.stringValue(null);
+    if (format == null || !format.isEmpty() && !FORMATS.contains(format)) {
+      return "Pick a format.";
+    }
+    List<String> known = Table.decks(folder, format);
     String deckA = asked.path("deck_a").stringValue("");
     String deckB = asked.path("deck_b").stringValue("");
     if (!known.contains(deckA) || !known.contains(deckB)) {
@@ -91,6 +111,9 @@ final class Launcher {
     }
     String ada = asked.path("ada").stringValue("");
     String ben = asked.path("ben").stringValue("");
+    if (!format.isEmpty() && !(mayPlay(ada) && mayPlay(ben))) {
+      return "Only you and Forge's AI can play " + named(format) + " for now.";
+    }
     boolean local = ada.startsWith("local:") || ben.startsWith("local:");
     List<String> models = local ? pilots.models() : List.of();
     for (String pilot : List.of(ada, ben)) {
@@ -148,11 +171,16 @@ final class Launcher {
       Table.Player second = new Table.Player("Ben", ben, deckB);
       // Off only if it is false, as in app.py.
       boolean help = !asked.path("help").equals(BooleanNode.FALSE);
-      set = new Thread(() -> play(first, second, games, votes, help), "games");
+      set = new Thread(() -> play(format, first, second, games, votes, help), "games");
       set.setDaemon(true);
       set.start();
     }
     return "";
+  }
+
+  /** Whether this pilot may have a seat in a format with a commander. */
+  private static boolean mayPlay(String pilot) {
+    return pilot.equals("me") || pilot.equals("ai");
   }
 
   /** -1 for anything but a whole number that fits an int. */
@@ -290,7 +318,8 @@ final class Launcher {
   }
 
   /** The thread of a set. */
-  private void play(Table.Player ada, Table.Player ben, int games, int votes, boolean help) {
+  private void play(
+      String format, Table.Player ada, Table.Player ben, int games, int votes, boolean help) {
     Map<String, Integer> wins = new HashMap<>();
     String problem = "";
     boolean ended = false;
@@ -308,7 +337,7 @@ final class Launcher {
           // A person can think as long as they like, also against a model.
           boolean person = ada.pilot().equals("me") || ben.pilot().equals("me");
           Duration limit = models.isEmpty() ? LIMIT : LIMIT.multipliedBy(votes);
-          table = new Table(folder, number, ada, ben, person ? null : limit);
+          table = new Table(folder, number, format, ada, ben, person ? null : limit);
           table.with(pilots, models, votes, help);
         } catch (IllegalStateException e) {
           problem = e.getMessage();

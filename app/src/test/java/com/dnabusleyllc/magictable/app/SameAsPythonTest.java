@@ -197,6 +197,7 @@ class SameAsPythonTest {
         // Only this app says that a person can have a seat.
         assertTrue(((ObjectNode) mine).remove("person").asBoolean(), about);
         assertTrue(((ObjectNode) mine).remove("builder").asBoolean(), about);
+        assertEquals(2, ((ObjectNode) mine).remove("formats").size(), about);
       }
       assertEquals(
           PLAIN.writeValueAsString(PLAIN.readTree(theirs.text())),
@@ -1213,6 +1214,7 @@ class SameAsPythonTest {
     ObjectNode options = (ObjectNode) PLAIN.readTree(body(port, get("/options")));
     options.remove("person");
     options.remove("builder");
+    options.remove("formats");
     return text(options);
   }
 
@@ -1404,6 +1406,11 @@ class SameAsPythonTest {
             ObjectNode ours = (ObjectNode) PLAIN.readTree(body(app, get("/options")));
             assertTrue(ours.remove("person").asBoolean());
             assertTrue(ours.remove("builder").asBoolean());
+            assertEquals("formats", List.copyOf(ours.propertyNames()).get(ours.size() - 1));
+            assertEquals(
+                "[{\"id\":\"brawl\",\"name\":\"Brawl\",\"decks\":[]},"
+                    + "{\"id\":\"commander\",\"name\":\"Commander\",\"decks\":[]}]",
+                text(ours.remove("formats")));
             assertEquals("[\"" + PilotsTest.MODEL + "\",\"other\"]", text(theirs.get("models")));
             assertEquals(text(theirs), text(ours));
             for (String seat : List.of("ada", "ben")) {
@@ -1434,6 +1441,22 @@ class SameAsPythonTest {
     more.add("mine/any/apes=apes (Any cards)");
     more.add("mine/modern/Zoo=Zoo (Modern)");
     assertEquals(more, shownDecks(app));
+    // The decks of the repository come first, and a player's own are named with the format.
+    for (String path : List.of("brawl/torbran", "brawl/red", "commander/danitha")) {
+      Path file = temp.resolve("folder/decks/" + path + ".txt");
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, "Commander\n1 Mountain\n");
+    }
+    assertEquals(more, shownDecks(app));
+    JsonNode options = PLAIN.readTree(body(app, get("/options")));
+    assertEquals(
+        "[{\"id\":\"brawl\",\"name\":\"Brawl\",\"decks\":[{\"id\":\"red\",\"name\":\"Mono-Red\"},"
+            + "{\"id\":\"torbran\",\"name\":\"torbran\"},"
+            + "{\"id\":\"mine/brawl/Mice\",\"name\":\"Mice (Brawl)\"}]},"
+            + "{\"id\":\"commander\",\"name\":\"Commander\",\"decks\":["
+            + "{\"id\":\"danitha\",\"name\":\"danitha\"},"
+            + "{\"id\":\"mine/commander/Big\",\"name\":\"Big (Commander)\"}]}]",
+        text(options.get("formats")));
   }
 
   private List<String> shownDecks(int port) throws IOException {
