@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
@@ -152,10 +153,13 @@ class InvitationTest {
     String secret;
     AtomicLong now;
     if (ending == Ending.LOST_SEAT) {
-      tell(folder, "slow", "500");
+      // This game ends by itself, and its thread reads the clock then. So the table is not ready
+      // before the clock is the test's.
+      tell(folder, "hold", "");
       assertEquals("", start(launcher, "me", "friend"));
       secret = linkOf(launcher);
       now = clock(launcher);
+      Files.delete(folder.resolve("decks/hold"));
     } else {
       secret = playing(launcher);
       now = clock(launcher);

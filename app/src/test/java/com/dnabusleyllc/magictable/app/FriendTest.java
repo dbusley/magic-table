@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -1026,33 +1027,57 @@ class FriendTest {
     }
   }
 
-  /** What went wrong inside is not the friend's to read. */
+  /**
+   * What went wrong inside is not the friend's to read. The fault is in a second table that nobody
+   * plays, so only the friend's requests meet it, and the game's own thread goes on.
+   */
   @Test
   void aFaultTellsAFriendNothing() throws Exception {
     Path folder = friendly(temp.resolve("folder"));
     try (Servers servers = serve(folder)) {
       startFriend(servers, 1);
       String secret = servers.secret();
-      Object table = PersonTest.field(servers.launcher(), "playing");
-      Map<?, ?> sights = (Map<?, ?>) PersonTest.field(table, "sights");
-      Object sight = sights.remove("Ben");
-      Answer fault = servers.friend(fget("/game", secret));
-      put(sights, "Ben", sight);
-      assertEquals("500 Something went wrong.", fault.status() + " " + fault.text());
-      Object sitter = ((Map<?, ?>) PersonTest.field(table, "sitters")).get("Ben");
-      Object person = PersonTest.field(sitter, "person");
-      Field field = sitter.getClass().getDeclaredField("person");
-      field.setAccessible(true);
-      field.set(sitter, null);
-      Answer posted = servers.friend(fpost("/answer", body(1, "#0"), secret));
-      field.set(sitter, person);
-      assertEquals("500 Something went wrong.", posted.status() + " " + posted.text());
+      // It says that it is on, and has no process and no seat that was ever asked.
+      Table broken =
+          new Table(
+              folder,
+              1,
+              new Table.Player("Ada", "me", "zzada_deck"),
+              new Table.Player("Ben", "friend", "zzben_deck"),
+              null);
+      set(broken, "id", "x");
+      Object playing = PersonTest.field(servers.launcher(), "friendsGame");
+      List<String> said = new ArrayList<>();
+      synchronized (servers.launcher()) {
+        set(servers.launcher(), "friendsGame", broken);
+      }
+      try {
+        for (String request :
+            List.of(
+                fget("/game", secret),
+                fpost("/answer", body(1, "#0"), secret),
+                fpost("/concede", "{}", secret))) {
+          Answer fault = servers.friend(request);
+          said.add(fault.status() + " " + fault.text());
+        }
+      } finally {
+        synchronized (servers.launcher()) {
+          set(servers.launcher(), "friendsGame", playing);
+        }
+      }
+      assertEquals(Collections.nCopies(3, "500 Something went wrong."), said);
+      // The game is on, and the link still works.
+      assertTrue(servers.launcher().options().get("running").asBoolean());
+      assertTrue(json(servers.friend(fget("/game", secret))).get("live").asBoolean());
+      assertEquals(error(""), servers.friend(fpost("/answer", body(1, "#0"), secret)).text());
     }
   }
 
-  @SuppressWarnings("unchecked")
-  private static <V> void put(Map<?, ?> map, String key, V value) {
-    ((Map<String, V>) map).put(key, value);
+  private static void set(Object of, String name, Object value)
+      throws ReflectiveOperationException {
+    Field field = of.getClass().getDeclaredField(name);
+    field.setAccessible(true);
+    field.set(of, value);
   }
 
   /** The page's two numbers: the pictures it has, and the question. */
