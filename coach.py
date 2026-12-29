@@ -226,14 +226,24 @@ def _question(view):
         p.update(kind='pick', opts=[_label(view, c) for c in choices])
     act = p['kind'] == 'act'
     by = {}
+    if not act:  # a title of two lines hides how many it takes from a reader of the text
+        p['lo'], p['hi'] = view['question'].get('min', 0), view['question'].get('max', 0)
     if act:
         for c in choices:
             if c['kind'] in _PRINTED:
                 by.setdefault(_label(view, c).split('\n')[0], c['id'])
             else:
                 by[c['id']] = c['id']  # pass, ok, next and turn are their own commands
-        # one line of the menu may stand for several choices: the winning one goes first
-        p['opts'].sort(key=lambda o: o.strip() != s.win)
+        # Seat.menu calls the way out `ok` whenever something is on the stack. Over an own spell
+        # the table offers only `pass`.
+        if 'pass' in by:
+            by.setdefault('ok', 'pass')
+        # one line of the menu may stand for several choices: the winning one goes before them
+        opts = p['opts']
+        if s.win in (o.strip() for o in opts):
+            plain = [re.sub(r'\s+id\d+$', '', o) for o in opts]
+            win = [o.strip() for o in opts].index(s.win)
+            opts.insert(plain.index(plain[win]), opts.pop(win))
         if s.win:  # also where two choices read the same
             by[s.win] = view['worked']['win']
     else:
@@ -249,7 +259,10 @@ def _question(view):
         opts = [o for o in p['opts'] if not (act and card_of.get(by.get(o)) in without)]
         return [x for x in s.menu(dict(p, opts=opts)) if x[1] in by]
 
-    m = s.guard(p, menu(refused) or menu(set()))
+    full = menu(refused) or menu(set())
+    m = s.guard(p, full)
+    if len(m) < p['lo']:  # BURN leaves one target also where the spell takes two
+        m = full
     return s, p, m, [by[x[1]] for x in m]
 
 
@@ -282,7 +295,7 @@ def alone(view: dict) -> dict | None:
         return None
     s, p, m, ids = _question(view)
     picks = s.automatic(p, m) if m else None
-    if picks is None or s.check(p, m, picks):
+    if picks is None or len(m) < p['lo'] or s.check(p, m, picks):
         return None
     label, command = m[picks[0]] if picks else ('', '')
     foe = 'Ben' if s.name == 'Ada' else 'Ada'
@@ -298,7 +311,11 @@ def alone(view: dict) -> dict | None:
     elif s.lethal and (p['q'].startswith('ATTACK') or command == 'next'):
         why = 'Attacking with everything wins the game unless they have a trick.'
     elif (p['kind'] == 'act' and s.win and command.strip() == s.win) or (
-        p['q'].startswith('TARGET') and burn and burn[0] + burn[1] >= burn[2] and label == foe
+        p['q'].startswith('TARGET')
+        and len(picks) == 1  # with two targets, no move was taken off
+        and burn
+        and burn[0] + burn[1] >= burn[2]
+        and label == foe
     ):
         why = 'This wins the game unless they have a trick.'
     elif p['kind'] == 'act' and label.startswith('play '):
@@ -325,7 +342,7 @@ def advise(model, view: dict) -> dict:
         if known:
             return known
         s, p, m, ids = _question(view)
-        if not ids:
+        if not ids or len(ids) < p['lo']:
             return {'problem': _NOTHING}
         base = _messages(s, p, m)
     except Exception:  # its text is not printed, as it may hold a name

@@ -1,12 +1,16 @@
 """coach.py with a stand-in model server (spec 065). No real model server is asked: every address is
 a stand-in's, also the two that pilot.py takes for itself.
 
-coach_views.json holds 54 views of a person's seat from games of RandomGamesTest, each with the
+coach_views.json holds 57 views of a person's seat from games of RandomGamesTest, each with the
 lines that the table printed for it, and the deck of that seat. To make it again: play games as
 that test does (RandomGamesTest$Seeded, -Dfuzz=true, referee "admin 1 2"), seeds 1000 to 1079 with
 two of the decks each, and 1500 to 1503 in Brawl and commander. Then keep views until every kind of
 question, every guardrail and every row of "When one move is left" that came up is there twice, and
 leave out an attack or a block that was only asked again. A game may differ on another computer.
+Its last three views are of an own spell on the stack, with none, one and two other cards to cast.
+They are from games against Forge's AI in which a script had the seat, tapped one or two lands by
+hand and then cast, seeds 2021 to 2032. board is the last board that the table had printed before a
+choose or order question: a pilot remembers it.
 Under seat_views are the lines that SeatText.java writes for each view of seat_views.json."""
 
 import copy, http.server, json, os, re, shutil, signal, sys, tempfile, threading, time, unittest
@@ -346,6 +350,12 @@ class Question(Process):
         self.assertEqual(coach.text(many), said)
         # and the coach still has each of them on its menu
         self.assertEqual(coach.messages(many)[1], [f'#{i}' for i in range(46)])
+        most = view('choose', texts(*map(str, range(45))), 'NUMBER', turn=0)
+        self.assertEqual(coach.text(most).split('\n')[1:-1], [f'    #{i} {i}' for i in range(45)])
+        # a rules text of two lines is one line, as the table has it
+        two = priority(card(1, 'Test Bear'))
+        two['cards']['Test Bear']['text'] = 'Grow.\nThen rest.'
+        self.assertIn('| Grow.\\nThen rest.', coach.messages(two)[0][1]['content'])
 
     def test_only_the_view_is_told(self):
         face_down = field(50, '', False, creature=True, power=2, toughness=2, faceDown=True)
@@ -465,6 +475,10 @@ class Question(Process):
         self.assertEqual(coach.messages(two)[1], ['#0', 'next'])
         two['worked'] = dict(win='#9')
         self.assertEqual(coach.messages(two)[1], ['#9'])  # and only it, as it wins
+        # the lines stay in the table's order, also where the guardrails let a winning spell be
+        both = dict(win='#1', lethal=[3])
+        v = priority(SHOCK, card(2, 'Test Bear'), ends=('pass',), phase='COMBAT_BEGIN', worked=both)
+        self.assertEqual(coach.messages(v)[1], ['#0', '#1', 'pass'])
         # a card's text of two lines is one line of a menu
         two = priority(card(1, 'Test Bear'))
         two['question']['choices'][0].update(kind='activate', cost='{G}', text='Grow.\nThen rest.')
@@ -522,7 +536,7 @@ def guarded():
 
 class Help(unittest.TestCase):
     def test_combat_math_is_told(self):
-        facts = ['Attacking with everything deals 2.', 'Their creatures can hit back for 3.']
+        facts = ['Their creatures can hit back for 3.', 'Attacking with everything deals 2.']
         asked = coach.messages(priority(card(1, 'Test Bear'), worked=dict(facts=facts)))[0][1]
         parts = asked['content'].split('\n\n')
         at = parts.index('\n'.join([HEADING, *facts]))
@@ -559,7 +573,7 @@ class Help(unittest.TestCase):
                 continue
             with self.subTest(x['game'], line=v.get('line')):
                 _, _, m, _ = coach._question(v)
-                pilot = [label for label, _ in pilot_menu(v, x['deck'])]
+                pilot = [label for label, _ in pilot_menu(x)]
                 # a pilot drops a refused spell by its command, after the guardrails (AC-8)
                 for said in v.get('said', []):
                     hit = re.match(r'engine could not play (.+?) \(\d+\)', said.get('text', ''))
@@ -613,6 +627,68 @@ class Help(unittest.TestCase):
         v = target(FOE, choice('#1', 'card', field(36, 'Test Ogre', False)), mark='')
         v['said'] = refused
         self.assertEqual(coach.messages(v)[1], ['#0', '#1'])
+
+    def test_passes_over_an_own_spell(self):
+        stack = [dict(name='Test Bear', by='Ada', text='Test Bear')]
+        own = dict(ends=('pass',), stack=stack, pool=dict(R=1))
+        nothing = priority(**own)
+        self.assertEqual(coach.alone(nothing), dict(picks=['pass'], why=OTHERS))
+        for cards, ids in (
+            ([SHOCK], ['#0', 'pass']),
+            ([SHOCK, card(2, 'Test Bear')], ['#0', '#1', 'pass']),
+        ):
+            with self.subTest(len(cards)):
+                v = priority(*cards, **own)
+                self.assertIsNone(coach.alone(v))
+                msgs, got = coach.messages(v)
+                self.assertEqual(got, ids)
+                self.assertEqual(menu_of(msgs[1]['content'])[-1], 'do not respond, let it resolve')
+                advice = coach.advise(Fake(reply([len(ids)])), v)
+                self.assertEqual(advice['picks'], ['pass'])
+        # against their spell the table offers ok, and that is what the line stands for
+        v = priority(SHOCK, ends=('pass', 'ok'), stack=stack)
+        self.assertEqual(coach.messages(v)[1], ['#0', 'ok'])
+        counts = set()
+        for name, v, _ in real():
+            q = v['question']
+            kinds = [c['kind'] for c in q.get('choices', [])]
+            if q['kind'] == 'priority' and v.get('stack') and 'pass' in kinds and 'ok' not in kinds:
+                with self.subTest(name):
+                    msgs, ids = coach.messages(v)
+                    self.assertEqual(ids[-1], 'pass')
+                    counts.add(min(len(ids) - 1, 2))
+        self.assertEqual(counts, {0, 1, 2})
+
+    def test_never_fewer_than_the_question_takes(self):
+        both = 'TARGET for Test Reprisal (9): Test Reprisal deals 2 damage to each of two targets.'
+        for choices, why in (([SELF, FOE], None), ([FOE, SELF], WINS), ([SELF, FOE, OGRE], None)):
+            with self.subTest(len(choices), first=choices[0]['label']):
+                v = aimed(burn='2 0 1')
+                v['question'].update(title=both, min=2, max=2, choices=copy.deepcopy(choices))
+                self.assertEqual(coach.messages(v)[1], [c['id'] for c in choices])
+                advice = coach.advise(Fake(reply([1, 2])), v)
+                self.assertTrue(fits(v['question'], advice['picks']), advice)
+                # no claim that it wins, as no move was taken off
+                self.assertNotEqual(advice['why'], WINS)
+        # a title of two lines: how many it takes comes from the question, not from the line
+        v = view('choose', texts('a', 'b', 'c'), 'PICK for Test: Two.\nThen rest.', 2, 2)
+        self.assertEqual(coach.advise(Fake(reply([1]), reply([1, 3])), v)['picks'], ['#0', '#2'])
+        self.assertIn('Choose exactly 2.', coach.messages(v)[0][1]['content'])
+        # fewer choices than it takes
+        v = view('choose', texts('a'), 'PICK', 2, 2)
+        self.assertEqual(coach.advise(Fake(None), v), NOTHING)
+        self.assertIsNone(coach.alone(v))
+        # and over every saved view, whatever the model says
+        replies = [reply([]), reply([0]), reply([1, 1]), reply([2, 1]), 'no idea']
+        replies += [reply(list(range(1, n + 1))) for n in range(1, 13)]
+        checked = 0
+        for name, v in with_choices():
+            for said in replies:
+                advice = coach.advise(Fake(said), v)
+                if 'picks' in advice:
+                    self.assertTrue(fits(v['question'], advice['picks']), (name, said, advice))
+                    checked += 1
+        self.assertGreater(checked, 300)
 
     def test_one_move_left(self):
         land, field_ = 'Test Field', ['Test Field']
@@ -684,8 +760,9 @@ def _one_line(rules):
     return rules.replace('\n', '\\n')
 
 
-def pilot_menu(v, deck):
-    """The menu that a play.Seat with help makes when a table prints this view's text."""
+def pilot_menu(x):
+    """The menu that a play.Seat with help makes of the lines that the table printed."""
+    v, deck = x['view'], x['deck']
     worked = v.get('worked', {})
     with open(os.path.join(ROOT, 'decks', deck + '.txt'), encoding='utf-8') as f:
         lines = [x.strip().split(' ', 1) for x in f]
@@ -700,9 +777,9 @@ def pilot_menu(v, deck):
             said = [f'  FACT {x}' for x in worked.get('facts', [])]
             if worked.get('lethal'):
                 said.append('  LETHAL ' + ' '.join(f'id{i}' for i in worked['lethal']))
-            for c in v['question']['choices']:
-                if c['id'] == worked.get('win'):
-                    said.append('  WINCAST ' + coach._label(v, c))
+            if worked.get('win'):
+                line = f'(?m)^    {worked["win"]} (.*)$'
+                said.append('  WINCAST ' + re.search(line, x['printed'])[1])
             return '\n'.join(said)
         return cards.get(command.removeprefix('card '), '')
 
@@ -711,10 +788,10 @@ def pilot_menu(v, deck):
     s.deck = [n for _, n in deck]
     s.count = {n: k for k, n in deck}
     s.cards = dict(cards)
-    if v['question']['kind'] in ('choose', 'order') and v.get('turn', 0) > 0:
-        s.parse('\n'.join(coach._table(v)))  # the board it was shown before
+    if x.get('board'):
+        s.parse(x['board'])
         s.notice()
-    p = s.parse(coach.text(v))
+    p = s.parse(x['printed'])
     s.notice()
     s.study(p)
     return s.guard(p, s.menu(p))
@@ -742,26 +819,36 @@ class Answer(Process):
 
     def test_asks_once_more(self):
         several = view('choose', texts('a', 'b', 'c'), 'PICK', 1, 2)
-        for bad, reason in (
-            (reply([4]), '[4] is not on the menu.'),
-            (reply([1, 2, 3]), 'You chose 3 options'),
-            ('I would pick the first.', 'No JSON answer found.'),
-            ('', 'No JSON answer found.'),
-            ('{"choice": [1e999]}', 'No JSON answer found.'),
-            ('choice: ' + '9' * 5000, 'found.' if sys.version_info >= (3, 11) else 'menu'),
-        ):
-            with self.subTest(bad[:40]):
-                model = Fake(bad, reply([2]))
-                self.assertEqual(coach.advise(model, several)['picks'], ['#1'])
-                (first, temp), (second, again) = model.asked
-                self.assertEqual((temp, again), (0.3, 0.3))
-                self.assertEqual(second[:2], first)
-                self.assertEqual(second[2], dict(role='assistant', content=bad[-500:] or '(empty)'))
-                self.assertIn(reason, second[3]['content'])
-                self.assertTrue(second[3]['content'].endswith(' Reply again with only the JSON.'))
-                model = Fake(bad)
-                self.assertEqual(coach.advise(model, several), NO_ANSWER)
-                self.assertEqual(len(model.asked), 2)
+        limits = [0]
+        if hasattr(sys, 'get_int_max_str_digits'):
+            self.addCleanup(sys.set_int_max_str_digits, sys.get_int_max_str_digits())
+            limits.append(4300)
+        for limit in limits:
+            if hasattr(sys, 'set_int_max_str_digits'):
+                sys.set_int_max_str_digits(limit)
+            for bad, reason in (
+                (reply([4]), '[4] is not on the menu.'),
+                (reply([1, 2, 3]), 'You chose 3 options'),
+                ('I would pick the first.', 'No JSON answer found.'),
+                ('', 'No JSON answer found.'),
+                ('{"choice": [1e999]}', 'No JSON answer found.'),
+                # later releases of Python stop int() at so many digits, and earlier ones do not
+                ('choice: ' + '9' * 5000, 'found.' if limit else 'menu'),
+            ):
+                with self.subTest(bad[:40]):
+                    model = Fake(bad, reply([2]))
+                    self.assertEqual(coach.advise(model, several)['picks'], ['#1'])
+                    (first, temp), (second, again) = model.asked
+                    self.assertEqual((temp, again), (0.3, 0.3))
+                    self.assertEqual(second[:2], first)
+                    said = dict(role='assistant', content=bad[-500:] or '(empty)')
+                    self.assertEqual(second[2], said)
+                    self.assertIn(reason, second[3]['content'])
+                    asked = second[3]['content']
+                    self.assertTrue(asked.endswith(' Reply again with only the JSON.'))
+                    model = Fake(bad)
+                    self.assertEqual(coach.advise(model, several), NO_ANSWER)
+                    self.assertEqual(len(model.asked), 2)
         # the combat rules that a pilot is told of hold here too
         two = [field(3, 'Test Bear'), field(4, 'Test Bear')]
         block = view(
