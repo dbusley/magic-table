@@ -104,6 +104,7 @@ The secret is sent in the header `X-Magic-Seat`. It is never in a path or a quer
      "frames": [...], "feed": [], "cards": {...}, "seat": {...}}
 
 - `frames`, `cards` and `seat` are those of spec 044 for the friend's seat. `format` is there too if the game has one.
+- `seat` has exactly `name`, `decision`, `pictures`, `problem`, `revealed` and `view`.
 - `pilots` is in the order Ada, Ben. The friend's seat is `you` and the owner's `a friend`.
 - Before the table is ready, `id` is `""`, `live` is true, and `frames` and `cards` are empty.
 - So there is no `label`, `decks`, `people`, `record` or `over`, and `id` is not the name of the game's folder.
@@ -231,16 +232,42 @@ In those 30 seconds the friend gets the last picture as during the game, without
 | `pilots` | See section 3 | `you` and `a friend` |
 | The link | Never | In `/options` only |
 
-- **The friend's answer is built from nothing, field by field.** It is not a copy of the owner's with some fields taken out. So a field that a later spec adds to `/game` does not reach a friend until somebody adds it there.
+- **The friend's answer is built from nothing, field by field.** It is not a copy of the owner's with some fields taken out. So a field that a later spec adds to `/game` does not reach a friend until somebody adds it there. `seat` is built the same way, because later fields may go there too, such as `coach` of spec 066.
 - That includes `pictures` of spec 056. A picture that is there at once was fetched before, perhaps because the card is in the owner's hand. So friends get no pictures for now, and the page looks as it does without them.
 - Once the game is over and its files are written, the owner sees everything, as today. The saved game is on the owner's computer.
 - The friend's port shares no finished game, no list and no other game.
 
-**What is left**, all small:
+### No coach between people
+
+**When both seats are people, the server refuses a coach for either of them, at the start and during the game, whatever the page sends.**
+
+The coach is spec 066, a draft on `docs/spec-065` when this was written, and it is not built yet. So there are two steps:
+
+- **Here:** nothing in this spec gives a friend a coach. The friend's answers have no field for one, the friends' port has no `/coach`, and a `coach` in a friend's request is not read.
+- **Spec 066 brings the refusal and its tests.** Its `Coach.allowed` lets a coach in only for `me` against an AI, so it refuses the pilot `friend`. Its AC-1 tests the start and its AC-2 the game. If 066 is built first, `Coach.allowed` does not change here, and both tests still pass.
+
+### What is left
+
+These tells stay, all small:
 
 - The table asks a person only when there is something to decide. So each side can guess from the waiting that the other can do something. Arena has the same tell.
 - Card ids follow the order of card names in a deck (backlog item 39), so the id of a card that was shown says a little about the others.
 - `nlog` and the number of pictures can tell that something hidden changed (spec 044).
+
+### Settled by the owner
+
+On 2026-12-28 the owner decided:
+
+- Friends connect through Tailscale Serve, on a port of their own (ADR 0008).
+- The link works for 30 more seconds after the end, for reading only, so that the friend sees who won. The owner's hand and the deck names stay hidden.
+- Anyone whom Tailscale lets in may open the empty page. The secret stands after `#`, so that it cannot end up in a log on the way.
+- A friend can concede in this version.
+- The link is not tied to the first browser that opens it.
+- Friends get no card pictures for now, because how fast one comes can tell that it was fetched for the owner.
+- The tells under "What is left" are fine for games with friends.
+- `--friends` is given at each start and not remembered.
+- `INTENT.md` gets the sentence under "Other files".
+- There is no coach when both seats are people.
 
 ### When things go wrong
 
@@ -288,7 +315,7 @@ The stand-in `Duel.java` learns to ask two people. In the tests each side's hand
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/FriendTest.java::friendSeesNothingOfTheOwner
 - **AC-7** While the game is on, no answer of the owner's port has anything of the friend's: a card in hand, its id or text, the open question, or what was revealed. It is asked with `as` for each seat, for nobody and for a wrong name, for `live` and for the folder's name. `/answer` and `/concede` for the friend's seat are refused, and the table gets nothing.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/FriendTest.java::ownerSeesNothingOfTheFriend
-- **AC-8** The friend's answer has exactly the fields of section 3, also when the table's own answer gets a new one.
+- **AC-8** The friend's answer and the `seat` in it have exactly the fields of section 3, also when the table's own answer or `seat` gets a new one.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java::friendsFieldsAreAList
 
 **The link decides**
@@ -326,6 +353,11 @@ The stand-in `Duel.java` learns to ask two people. In the tests each side's hand
 - **AC-21** The page, the table and the Python side are unchanged.
   Check: manual: `git diff --stat main...spec/063-invite-a-friend-the-server` lists none of `viewer.html`, `src/`, `runtime.zip` and `.py` files.
 
+**No coach**
+
+- **AC-22** A friend's answers and requests have no coach in them. In a game with a friend, no answer of the friends' port has a field `coach`, at any depth, before, during and after the game. `POST /coach` there is the same 404 as an unknown path, with a working link too. `/game`, `/answer` and `/concede` with a `coach` in the query or the body give the same as without it. The test for the refusal itself, on the owner's port, comes with spec 066.
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/FriendTest.java::noCoachForAFriend
+
 ## 6. Context files
 
 - `docs/adr/0008-friends-through-tailscale-serve.md`: the two ways, and what was checked in Tailscale's docs.
@@ -333,6 +365,7 @@ The stand-in `Duel.java` learns to ask two people. In the tests each side's hand
 - `Table.java`: `shown`, `seat`, `sitting`, `seen`, `publish` and `begin`. `Launcher.java`: `start`, `play`, `shown` and `keep`.
 - `specs/044-a-persons-seat-in-the-app.md`: "What stays hidden" and "Room for more".
 - `specs/038-a-persons-seat.md`: `REFEREEKEY 1 2`. `RandomGamesTest` plays games with a person in both seats.
+- `specs/066-a-coach-in-the-app.md`, on `docs/spec-065` until it is merged: "Who may have a coach".
 - Specs 056, 060 and 062, all approved, change `Web`, `Launcher` and `Table` too. This spec needs none of them. Whichever is built later starts from a `main` that has the others.
 - Spring Boot 4.2.1, `TomcatWebServerFactory.addAdditionalConnectors`: its comment says that connector customizers are not applied to them.
 
@@ -340,12 +373,4 @@ The stand-in `Duel.java` learns to ask two people. In the tests each side's hand
 
 ## 7. Open questions
 
-1. **Tailscale Serve, or listening on the Tailscale address?** ADR 0008 compares them. Serve costs a few more steps once, and puts the computer's Tailscale name on a public list. Listening means that the app itself opens to a network and has to be sure which one. Suggestion: Serve, on a port of its own.
-2. **May the link work for 30 more seconds after the end, only to show the result?** Strictly, it should stop at once. Then the friend's page can only say that the link does not work, and not who won. Suggestion: yes, for reading only, without your hand or the deck names.
-3. **May anyone whom Tailscale lets in open the empty page?** The secret stands after `#`, so it cannot end up in a log on the way. The price is that the server cannot refuse the page itself, only everything in it. The page is public in the repository. Suggestion: yes.
-4. **May a friend concede in this version?** The backlog puts it in the second spec, but it is a few lines, and without it a friend can only leave and you have to press Stop. Suggestion: yes, now.
-5. **Is the link tied to the first browser that opens it?** That would stop a friend from passing it on, but a friend who changes browsers would be locked out. A stranger needs your Tailscale share too. Suggestion: no.
-6. **No card pictures for friends for now?** How fast a picture comes can tell that the card was fetched for you before. Suggestion: none, until a spec solves that.
-7. **Are the small tells under "What is left" fine?** The waiting shows when the other side has something to decide, and ids say a little about a deck. Hiding the first means stopping at every step, as with full control in Arena. Suggestion: fine for games with friends.
-8. **Does `--friends` have to be given at each start?** Remembering it would be handier, but then the port is open whenever the app runs. Suggestion: each time.
-9. **The new sentence in `INTENT.md`, principle 5?** Suggestion: as in "Other files".
+None

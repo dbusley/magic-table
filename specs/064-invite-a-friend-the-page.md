@@ -85,6 +85,13 @@ The page is a **friend's page** when `seatKey(location.hash)` is not empty. It t
 
 All text is set with `textContent`. The policy with one pinned script stays. The page writes the secret into no text, title, attribute or message.
 
+### Settled by the owner
+
+On 2026-12-28 the owner decided:
+
+- The link stays on the owner's page while it works.
+- The owner's hand stays hidden from the friend after the end too.
+
 ### `README.md`: "Play with a friend"
 
 Short steps, in this order. The builder reads the pages of Tailscale that ADR 0008 names, in full, before writing them.
@@ -162,5 +169,4 @@ The page runs in Node with a stand-in server, as in spec 045.
 
 ## 7. Open questions
 
-1. **Does the link stay on your page for the whole game?** You can copy it again if the friend lost it, but someone who looks at your screen sees it. They would need your Tailscale share to use it. Suggestion: yes, while it works.
-2. **Is the friend's last board enough at the end, without your hand?** Against Forge's AI you see both hands after a game. You asked that yours never reaches the friend's browser. Suggestion: yes, keep it hidden after the end too.
+None
