@@ -41,7 +41,7 @@ diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,1885 @@
+@@ -0,0 +1,1886 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -1475,7 +1475,8 @@ new file mode 100644
 +        continue;
 +      if (intent(a) != null) note(intent(a));
 +      Player foe = getGame().getPlayers().stream().filter(p -> p != player).findFirst().get();
-+      if (burn(a, foe) > 0)
++      // A person must not learn a hidden card from the number. A pilot's guardrails read the line.
++      if (!(seat.person && secret(a)) && burn(a, foe) > 0)
 +        note("  BURN " + burn(a, foe) + " " + sureAttack(foe, root) + " " + foe.getLife());
 +      String title = "TARGET for " + src(a) + a.getDescription();
 +      for (GameObject o : about(a, () -> pick(title, c, min, max))) a.getTargets().add(o);

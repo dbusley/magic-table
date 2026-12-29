@@ -470,6 +470,40 @@ class SeatViewTest {
     assertEquals(2, num(map(first.get("you")), "library"));
   }
 
+  /** The views up to and at the target question of this spell, with this card on your library. */
+  private static Board atTheTarget(boolean person, String spell, String top) {
+    Board b = new Board(person);
+    for (int i = 0; i < 5; i++) b.yours("Mountain");
+    Card card = b.inHand(spell);
+    b.yourLibrary(top);
+    b.yourLibrary("Island");
+    priority(b, "pass");
+    SpellAbility sa = priority(b, id(b, "cast", card)).get(0);
+    run(b, p -> p.askTargets(sa), "#1");
+    assertEquals("choose", str(question(b), "kind"));
+    return b;
+  }
+
+  @Test
+  void aBurnLineSaysNothingAboutTheLibrary() {
+    Board creature = atTheTarget(true, "Riddle of Lightning", "Craw Wurm");
+    Board land = atTheTarget(true, "Riddle of Lightning", "Forest");
+    assertEquals(land.views(), creature.views());
+    assertEquals(land.text(), creature.text());
+    assertFalse(creature.text().contains("BURN"), creature.text());
+  }
+
+  @Test
+  void aBurnLineIsKeptWhereItSaysNothingHidden() {
+    Board person = atTheTarget(true, "Lightning Bolt", "Craw Wurm");
+    assertTrue(person.text().contains("\n  BURN 3 0 20\n"), person.text());
+    assertTrue(view(person).toString().contains("BURN 3 0 20"), view(person).toString());
+    // A pilot's guardrails read the line, and it is as it was.
+    Board pilot = atTheTarget(false, "Riddle of Lightning", "Craw Wurm");
+    assertTrue(pilot.text().contains("\n  BURN 6 0 20\n"), pilot.text());
+    assertTrue(view(pilot).toString().contains("BURN 6 0 20"), view(pilot).toString());
+  }
+
   private static List<String> revealViews(String shown, String kept, boolean discard) {
     Board b = new Board();
     b.yours("Mountain");
