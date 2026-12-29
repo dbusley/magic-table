@@ -115,8 +115,15 @@ final class Decks {
       if (!taken.isEmpty()) {
         return error(taken);
       }
+      // The deck that was opened, if only upper and lower case of its name change.
+      String mine = "mine/" + format + "/";
+      String old =
+          was.startsWith(mine) && was.substring(mine.length()).equalsIgnoreCase(name)
+              ? was.substring(mine.length())
+              : name;
       try {
-        write(folder.resolve("decks/mine").resolve(format), name, answer.get("text").asString());
+        write(
+            folder.resolve("decks/mine").resolve(format), old, name, answer.get("text").asString());
       } catch (IOException e) {
         return error(UNSAVED + reason(e));
       }
@@ -265,7 +272,7 @@ final class Decks {
   }
 
   /** As a .part file beside it that is then renamed, so that a deck is never half written. */
-  private static void write(Path dir, String name, String text) throws IOException {
+  private static void write(Path dir, String old, String name, String text) throws IOException {
     Files.createDirectories(dir);
     // A new name each time, which no link can have taken and no other save writes to.
     Path part = dir.resolve("." + UUID.randomUUID() + ".part");
@@ -276,7 +283,13 @@ final class Decks {
     }
     try {
       Files.writeString(part, text, StandardOpenOption.CREATE_NEW);
-      Files.move(part, dir.resolve(name + ".txt"), StandardCopyOption.ATOMIC_MOVE);
+      Path file = dir.resolve(name + ".txt");
+      Path before = dir.resolve(old + ".txt");
+      // Renamed first: a Mac would keep the old name of a file that is written over.
+      if (!old.equals(name) && Files.isRegularFile(before, LinkOption.NOFOLLOW_LINKS)) {
+        Files.move(before, file, StandardCopyOption.ATOMIC_MOVE);
+      }
+      Files.move(part, file, StandardCopyOption.ATOMIC_MOVE);
     } finally {
       Files.deleteIfExists(part);
     }

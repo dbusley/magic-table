@@ -392,11 +392,18 @@ class DecksTest {
         "mine/standard/Burn",
         decks.save("standard", "Burn", GOOD, "mine/standard/Burn").path("id").asString());
     assertEquals(GOOD, Files.readString(burn));
+    // A change of upper and lower case alone renames the deck, on every system.
     assertEquals(
         "mine/standard/burn",
         decks.save("standard", "burn", "60 Island", "mine/standard/Burn").path("id").asString());
     assertEquals(
-        "Deck\n60 Island\n", Files.readString(folder.resolve("decks/mine/standard/burn.txt")));
+        List.of("mine/standard/burn"),
+        Decks.ids(folder, "").stream().filter(id -> id.startsWith("mine/standard/")).toList());
+    assertEquals("Deck\n60 Island\n", decks.read("mine/standard/burn").get("text").asString());
+    assertEquals(
+        "mine/standard/Burn",
+        decks.save("standard", "Burn", GOOD, "mine/standard/burn").path("id").asString());
+    assertEquals(GOOD, decks.read("mine/standard/Burn").path("text").asString());
 
     // Two at once with one name: one of them is told.
     Files.writeString(folder.resolve("runtime/busy"), "");
