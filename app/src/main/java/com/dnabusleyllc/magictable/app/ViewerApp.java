@@ -8,10 +8,13 @@ import java.net.UnknownHostException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
@@ -24,6 +27,11 @@ import tools.jackson.databind.node.ObjectNode;
 
 public final class ViewerApp {
   private static final String HERE = "127.0.0.1";
+  static final int FRIENDS_PORT = 8797;
+  // https, a name that ends in .ts.net, maybe a port and maybe a slash.
+  private static final Pattern FRIENDS =
+      Pattern.compile(
+          "(?i)https://(?:[a-z0-9]+(?:-+[a-z0-9]+)*\\.)+ts\\.net(?::([1-9][0-9]{0,4}))?/?");
 
   public static void main(String[] args) {
     Path folder = Path.of("");
@@ -32,6 +40,7 @@ public final class ViewerApp {
     String deckB = null;
     String format = null;
     String choice = null;
+    String setting = null;
     for (String arg : args) {
       if (arg.startsWith("--folder=")) {
         folder = Path.of(arg.substring("--folder=".length()));
@@ -46,6 +55,8 @@ public final class ViewerApp {
       } else if (arg.equals("--pictures") || arg.startsWith("--pictures=")) {
         // Without a value this is the word itself, which is refused like any other value.
         choice = arg.substring(arg.indexOf('=') + 1);
+      } else if (arg.equals("--friends") || arg.startsWith("--friends=")) {
+        setting = arg.substring(arg.indexOf('=') + 1);
       }
     }
     folder = folder.toAbsolutePath().normalize();
@@ -53,6 +64,12 @@ public final class ViewerApp {
     Launcher launcher = null;
     ConfigurableApplicationContext app = null;
     try {
+      // Before the pictures, so that a start that is refused writes nothing.
+      String friends = setting == null ? null : friends(setting);
+      if (friends != null && (deckA != null || deckB != null || format != null)) {
+        throw new IllegalStateException(
+            "--friends works only with the menu, without decks on the command line.");
+      }
       Pictures pictures = pictures(folder, choice);
       // The menu plays Constructed only, so a format asks for decks too.
       if (deckA != null || deckB != null || format != null) {
@@ -66,8 +83,12 @@ public final class ViewerApp {
                 Duration.ofMinutes(30));
         app = start(folder, table, pictures, 8777, 8796, args);
       } else {
-        launcher = new Launcher(folder);
-        app = start(folder, launcher, pictures, 8777, 8796, args);
+        launcher = new Launcher(folder, new Pilots(folder, null), friends);
+        if (friends == null) {
+          app = start(folder, launcher, pictures, 8777, 8796, args);
+        } else {
+          app = start(folder, null, launcher, pictures, friends, FRIENDS_PORT, 8777, 8796, args);
+        }
       }
     } catch (IllegalStateException e) {
       System.err.println(e.getMessage());
@@ -185,6 +206,18 @@ public final class ViewerApp {
         + ")";
   }
 
+  /** The setting in its short form. IllegalStateException, with the text for the person. */
+  static String friends(String setting) {
+    Matcher address = FRIENDS.matcher(setting);
+    if (!address.matches()
+        || address.group(1) != null && Integer.parseInt(address.group(1)) > 65535) {
+      throw new IllegalStateException(
+          "--friends must be the address that Tailscale Serve shows, such as"
+              + " https://my-computer.tail1234.ts.net.");
+    }
+    return setting.toLowerCase(Locale.ROOT).replaceFirst("/$", "").replaceFirst(":443$", "");
+  }
+
   static InetAddress here() {
     try {
       return InetAddress.getByName(HERE);
@@ -204,25 +237,37 @@ public final class ViewerApp {
   /** The game of the command line, with the pictures of its cards. */
   private static ConfigurableApplicationContext start(
       Path folder, Table table, Pictures pictures, int first, int last, String[] args) {
-    return start(folder, table, null, pictures, first, last, args);
+    return start(folder, table, null, pictures, null, 0, first, last, args);
   }
 
   /** The menu, with the pictures of cards. */
   private static ConfigurableApplicationContext start(
       Path folder, Launcher launcher, Pictures pictures, int first, int last, String[] args) {
-    return start(folder, null, launcher, pictures, first, last, args);
+    return start(folder, null, launcher, pictures, null, 0, first, last, args);
   }
 
   /** Starts the server with the menu of `launcher`. */
   static ConfigurableApplicationContext start(
       Path folder, Launcher launcher, int first, int last, String... args) {
-    return start(folder, null, launcher, null, first, last, args);
+    return start(folder, null, launcher, null, null, 0, first, last, args);
   }
 
   /** The same, showing the game of `table` live. It does not play it. */
   static ConfigurableApplicationContext start(
       Path folder, Table table, int first, int last, String... args) {
-    return start(folder, table, null, null, first, last, args);
+    return start(folder, table, null, null, null, 0, first, last, args);
+  }
+
+  /** The same, with a port for friends if `friends` is the setting. */
+  static ConfigurableApplicationContext start(
+      Path folder,
+      Launcher launcher,
+      String friends,
+      int friendsPort,
+      int first,
+      int last,
+      String... args) {
+    return start(folder, null, launcher, null, friends, friendsPort, first, last, args);
   }
 
   private static ConfigurableApplicationContext start(
@@ -230,11 +275,15 @@ public final class ViewerApp {
       Table table,
       Launcher launcher,
       Pictures pictures,
+      String friends,
+      int friendsPort,
       int first,
       int last,
       String[] args) {
     for (int port = first; port <= last; port++) {
-      ConfigurableApplicationContext app = tryPort(folder, table, launcher, pictures, port, args);
+      int other = friends == null ? 0 : friendsPort;
+      ConfigurableApplicationContext app =
+          tryPort(folder, table, launcher, pictures, friends, other, port, args);
       if (app != null) {
         return app;
       }
@@ -248,6 +297,8 @@ public final class ViewerApp {
       Table table,
       Launcher launcher,
       Pictures pictures,
+      String friends,
+      int friendsPort,
       int port,
       String[] args) {
     AtomicReference<String> problem = new AtomicReference<>();
@@ -256,11 +307,23 @@ public final class ViewerApp {
     spring.addInitializers(
         context -> {
           try {
-            Web web = check(context.getEnvironment(), folder, table, launcher, pictures);
+            Web web = check(context.getEnvironment(), folder, table, launcher, pictures, friends);
             // Asked first, because Spring logs an error for a port it finds taken.
+            if (friendsPort != 0) {
+              try {
+                new ServerSocket(friendsPort, 1, here()).close();
+              } catch (IOException e) {
+                throw new IllegalStateException(
+                    "Port "
+                        + friendsPort
+                        + " is taken, and friends need it. Close the other program, or start"
+                        + " without --friends.");
+              }
+            }
             new ServerSocket(port, 1, here()).close();
             ((GenericApplicationContext) context)
-                .registerBean(TomcatServletWebServerFactory.class, () -> web.server(port));
+                .registerBean(
+                    TomcatServletWebServerFactory.class, () -> web.server(port, friendsPort));
             return;
           } catch (IllegalStateException e) {
             problem.set(e.getMessage());
@@ -290,7 +353,7 @@ public final class ViewerApp {
       }
       return null;
     } catch (RuntimeException e) {
-      // Another program took the port between the two.
+      // Another program took a port between the two.
       if (e instanceof PortInUseException || e.getCause() instanceof PortInUseException) {
         return null;
       }
@@ -299,7 +362,12 @@ public final class ViewerApp {
   }
 
   private static Web check(
-      Environment settings, Path folder, Table table, Launcher launcher, Pictures pictures) {
+      Environment settings,
+      Path folder,
+      Table table,
+      Launcher launcher,
+      Pictures pictures,
+      String friends) {
     String address = settings.getProperty("server.address");
     if (address != null && !address.equals(HERE)) {
       throw new IllegalStateException(
@@ -307,7 +375,7 @@ public final class ViewerApp {
               + address
               + "\".");
     }
-    return new Web(folder, table, launcher, pictures);
+    return new Web(folder, table, launcher, pictures, friends);
   }
 
   private static void open(String url) {

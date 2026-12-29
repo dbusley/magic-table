@@ -37,12 +37,12 @@ import tools.jackson.databind.node.ObjectNode;
 /** One game, from its process to the files it leaves. It does not import Spring. */
 final class Table {
   /**
-   * `pilot` is "ai", "me" for a person, or "local:" and a name. Anything else is an
-   * IllegalArgumentException, for now.
+   * `pilot` is "ai", "me" for a person, "friend" for the person with the link, or "local:" and a
+   * name. Anything else is an IllegalArgumentException, for now.
    */
   record Player(String name, String pilot, String deck) {
     Player {
-      if (!"ai".equals(pilot) && !"me".equals(pilot) && !local(pilot)) {
+      if (!"ai".equals(pilot) && !"me".equals(pilot) && !"friend".equals(pilot) && !local(pilot)) {
         throw new IllegalArgumentException("There is no pilot \"" + pilot + "\" yet.");
       }
     }
@@ -66,6 +66,8 @@ final class Table {
     int pictures;
     final ArrayNode revealed = Games.JSON.createArrayNode();
     int revealedUpTo;
+    // What is kept for the seat besides. Its own page is told all of it.
+    final ObjectNode told = Games.JSON.createObjectNode();
   }
 
   /** What one viewer may see while a person plays. */
@@ -106,6 +108,8 @@ final class Table {
   private final String format;
   private final Player ada;
   private final Player ben;
+  // The seat of the friend, or "".
+  private final String friend;
   private final Duration limit;
   private final CountDownLatch stopped = new CountDownLatch(1);
   private volatile Socket asking;
@@ -118,7 +122,7 @@ final class Table {
   private final ArrayNode frames = Games.JSON.createArrayNode();
   private final ObjectNode cards = Games.JSON.createObjectNode();
   private final ObjectNode meta = Games.JSON.createObjectNode();
-  private String id;
+  private volatile String id;
   private boolean done;
   private String record = "";
   private String over = "";
@@ -188,8 +192,10 @@ final class Table {
     this.ada = ada;
     this.ben = ben;
     this.limit = limit;
+    this.friend =
+        ada.pilot().equals("friend") ? ada.name() : ben.pilot().equals("friend") ? ben.name() : "";
     for (Player player : List.of(ada, ben)) {
-      if (player.pilot().equals("me")) {
+      if (player.pilot().equals("me") || player.name().equals(friend)) {
         sitters.put(player.name(), new Sitter());
       }
     }
@@ -472,7 +478,14 @@ final class Table {
         }
       }
     }
-    sights.values().forEach(sight -> describe(sight, question.view().path("cards")));
+    // A view has its seat's hand, and when it comes may say something of that hand. So it describes
+    // the cards of that seat's sight, and of nobody's only if the seat is not the friend's.
+    sights.forEach(
+        (viewer, sight) -> {
+          if (sitters.get(viewer) == sitter || viewer.isEmpty() && sitter != sitters.get(friend)) {
+            describe(sight, question.view().path("cards"));
+          }
+        });
     sitter.view = view;
     sitter.pictures = frames.size();
     sitter.decision = question.decision();
@@ -535,10 +548,15 @@ final class Table {
       pilots.add(
           player.pilot().equals("me")
               ? "you"
-              : player.pilot().equals("ai") ? "Forge's AI" : models.get(player.pilot()).name());
+              : player.pilot().equals("friend")
+                  ? "a friend"
+                  : player.pilot().equals("ai") ? "Forge's AI" : models.get(player.pilot()).name());
     }
     if (!sitters.isEmpty()) {
-      sitters.keySet().forEach(meta.putArray("people")::add);
+      // The owner's page knows of the owner's seat only.
+      sitters.keySet().stream()
+          .filter(n -> !n.equals(friend))
+          .forEach(meta.putArray("people")::add);
     }
     meta.put("result", "");
   }
@@ -610,9 +628,9 @@ final class Table {
   }
 
   /**
-   * Takes texts from the person's view, which has the printed cards, and only those of the cards
-   * that this viewer sees now: the view has the person's hand too. The referee's texts would not
-   * do: one of theirs may be of a card in a hidden hand.
+   * Takes texts from a person's view, which has the printed cards, and only those of the cards that
+   * this viewer sees now: the view has the person's hand too. The referee's texts would not do: one
+   * of theirs may be of a card in a hidden hand.
    */
   private static void describe(Sight sight, JsonNode texts) {
     for (String name : sight.frames.path(sight.frames.size() - 1).findValuesAsString("n")) {
@@ -775,9 +793,13 @@ final class Table {
     }
     // Once the game is over and its files are written, there is nothing left to hide.
     boolean hide = !sitters.isEmpty() && !done;
-    String viewer = hide && sitters.containsKey(as) ? as : "";
+    // The friend's seat is nobody here: it is reached by its link, on the other port.
+    String viewer = hide && sitters.containsKey(as) && !as.equals(friend) ? as : "";
     Sight sight = hide ? sights.get(viewer) : null;
     ObjectNode answer = meta.deepCopy().put("id", this.id).put("live", !done);
+    if (!friend.isEmpty() && !done) {
+      answer.remove(List.of("label", "decks"));
+    }
     ArrayNode all = hide ? sight.frames : frames;
     ArrayNode rest = answer.putArray("frames");
     for (int i = from; i < all.size(); i++) {
@@ -798,8 +820,9 @@ final class Table {
     // A question that has no picture yet is not told.
     int now = open != null && open.decision() == sitter.decision ? sitter.decision : 0;
     ObjectNode seat =
-        Games.JSON
-            .createObjectNode()
+        sitter
+            .told
+            .deepCopy()
             .put("name", name)
             .put("decision", now)
             .put("pictures", sitter.pictures)
@@ -807,6 +830,54 @@ final class Table {
     seat.set("revealed", sitter.revealed.deepCopy());
     if (now != 0 && now != have) {
       seat.set("view", sitter.view);
+    }
+    return seat;
+  }
+
+  /**
+   * What the friend may see before the table is ready. `seat` is theirs. All that is there later is
+   * added here, field by field, so that nothing new in /game reaches a friend by itself.
+   */
+  static ObjectNode friendsAnswer(String seat) {
+    ObjectNode answer =
+        Games.JSON.createObjectNode().put("id", "").put("live", true).put("result", "");
+    ArrayNode pilots = answer.putArray("pilots");
+    for (String name : List.of("Ada", "Ben")) {
+      pilots.add(name.equals(seat) ? "you" : "a friend");
+    }
+    answer.putArray("frames");
+    answer.putArray("feed");
+    answer.putObject("cards");
+    return answer;
+  }
+
+  /** What the friend may see of this game. */
+  synchronized ObjectNode shownToFriend(int from, int decision) {
+    ObjectNode answer = friendsAnswer(friend);
+    if (id == null) {
+      return answer;
+    }
+    answer.put("id", "friend").put("live", !done).put("result", meta.path("result").asString());
+    // Their own view of the game, also when it is over and nothing is hidden from the owner.
+    Sight sight = sights.get(friend);
+    ArrayNode frames = answer.withArray("frames");
+    for (int i = from; i < sight.frames.size(); i++) {
+      frames.add(sight.frames.get(i));
+    }
+    answer.set("cards", sight.cards.deepCopy());
+    if (!format.isEmpty()) {
+      answer.put("format", format);
+    }
+    answer.set("seat", friendsSeat(seat(friend, decision)));
+    return answer;
+  }
+
+  private static ObjectNode friendsSeat(ObjectNode all) {
+    ObjectNode seat = Games.JSON.createObjectNode();
+    for (String field : List.of("name", "decision", "pictures", "problem", "revealed", "view")) {
+      if (all.has(field)) {
+        seat.set(field, all.get(field));
+      }
     }
     return seat;
   }
@@ -819,6 +890,15 @@ final class Table {
 
   /** The answer to POST /answer. */
   String answer(String as, String game, int decision, String answer) {
+    return friend.equals(as) ? NO_SEAT : take(as, game, decision, answer);
+  }
+
+  /** The answer to the friend's POST /answer. */
+  String answerFriend(int decision, String answer) {
+    return take(friend, id, decision, answer);
+  }
+
+  private String take(String as, String game, int decision, String answer) {
     Person person;
     synchronized (this) {
       Sitter sitter = sitting(as, game);
@@ -834,6 +914,15 @@ final class Table {
 
   /** Ends the game as lost for this person. It does not wait. The answer to POST /concede. */
   String concede(String as, String game) {
+    return friend.equals(as) ? NO_SEAT : giveUp(as, game);
+  }
+
+  /** The answer to the friend's POST /concede. */
+  String concedeFriend() {
+    return giveUp(friend, id);
+  }
+
+  private String giveUp(String as, String game) {
     synchronized (this) {
       if (sitting(as, game) == null) {
         return NO_SEAT;

@@ -18,6 +18,8 @@ final class Launcher {
 
   private final Path folder;
   private final Pilots pilots;
+  // Null without --friends.
+  private final String friends;
   // All that follows is read and written under the lock of this.
   private Thread set;
   private boolean running;
@@ -29,14 +31,23 @@ final class Launcher {
   // The game of the set that is prepared or played, and the newest one before it that had begun.
   private Table playing;
   private Table before;
+  // The link of the newest set with a friend, the friend's seat in it, and its game.
+  private Invitation invitation;
+  private String friendsSeat = "";
+  private Table friendsGame;
 
   Launcher(Path folder) {
     this(folder, new Pilots(folder, null));
   }
 
   Launcher(Path folder, Pilots pilots) {
+    this(folder, pilots, null);
+  }
+
+  Launcher(Path folder, Pilots pilots, String friends) {
     this.folder = folder.toAbsolutePath();
     this.pilots = pilots;
+    this.friends = friends;
   }
 
   /** What /options answers. */
@@ -54,6 +65,15 @@ final class Launcher {
     answer.put("person", true);
     if (!missing.isEmpty()) {
       answer.put("nomodel", missing);
+    }
+    if (friends != null) {
+      synchronized (this) {
+        String link = invitation == null ? "" : invitation.link();
+        if (invited(link.substring(link.indexOf('=') + 1))) {
+          answer.put("link", link);
+        }
+      }
+      answer.put("friends", true);
     }
     return answer;
   }
@@ -73,6 +93,7 @@ final class Launcher {
     for (String pilot : List.of(ada, ben)) {
       if (!pilot.equals("ai")
           && !pilot.equals("me")
+          && !(pilot.equals("friend") && friends != null)
           && !(Table.Player.local(pilot) && models.contains(pilot.substring("local:".length())))) {
         String missing = local ? pilots.missing() : "";
         return missing.isEmpty()
@@ -95,6 +116,9 @@ final class Launcher {
     if (votes != 1 && votes != 3 && votes != 5) {
       return "Choose 1, 3 or 5 votes.";
     }
+    if (ada.equals("friend") && !ben.equals("me") || ben.equals("friend") && !ada.equals("me")) {
+      return "A friend can only play against you for now.";
+    }
     try {
       Engine.ready(folder);
     } catch (IllegalStateException e) {
@@ -108,6 +132,10 @@ final class Launcher {
       stopping = false;
       record = over = error = "";
       note = "Getting ready";
+      // The link before this one goes with its Invitation.
+      friendsSeat = ada.equals("friend") ? "Ada" : ben.equals("friend") ? "Ben" : "";
+      invitation = friendsSeat.isEmpty() ? null : new Invitation(friends, System::nanoTime);
+      friendsGame = null;
       Table.Player first = new Table.Player("Ada", ada, deckA);
       Table.Player second = new Table.Player("Ben", ben, deckB);
       // Off only if it is false, as in app.py.
@@ -129,11 +157,19 @@ final class Launcher {
     if (running) {
       stopping = true;
       note = "Stopping";
+      // Before the table is ready, there is no game to look back at.
+      if (invitation != null && !begun(playing)) {
+        invitation.close();
+      }
       if (playing != null) {
         playing.stop();
       }
     }
     return "";
+  }
+
+  private static boolean begun(Table table) {
+    return table != null && table.shown("live", Integer.MAX_VALUE, 0) != null;
   }
 
   /**
@@ -184,6 +220,36 @@ final class Launcher {
     return playing == null ? Table.NO_SEAT : playing.concede(as, game);
   }
 
+  synchronized boolean invited(String secret) {
+    return invitation != null && invitation.opens(secret);
+  }
+
+  /** For the friend with this link, or null if it does not work. */
+  synchronized ObjectNode shownToFriend(String secret, int from, int decision) {
+    if (!invited(secret)) {
+      return null;
+    }
+    return friendsGame == null
+        ? Table.friendsAnswer(friendsSeat)
+        : friendsGame.shownToFriend(from, decision);
+  }
+
+  /** The answer to the friend's POST /answer, or null if the link does not work. */
+  synchronized String answerFriend(String secret, int decision, String answer) {
+    if (!invited(secret)) {
+      return null;
+    }
+    return friendsGame == null ? Table.NO_SEAT : friendsGame.answerFriend(decision, answer);
+  }
+
+  /** The answer to the friend's POST /concede, or null if the link does not work. */
+  synchronized String concedeFriend(String secret) {
+    if (!invited(secret)) {
+      return null;
+    }
+    return friendsGame == null ? Table.NO_SEAT : friendsGame.concedeFriend();
+  }
+
   private synchronized boolean stopping() {
     return stopping;
   }
@@ -219,6 +285,7 @@ final class Launcher {
   private void play(Table.Player ada, Table.Player ben, int games, int votes, boolean help) {
     Map<String, Integer> wins = new HashMap<>();
     String problem = "";
+    boolean ended = false;
     try {
       Map<String, Pilots.Model> models = load(ada, ben);
       for (int number = 1; models != null && number <= games; number++) {
@@ -245,11 +312,13 @@ final class Launcher {
             break;
           }
           playing = table;
+          friendsGame = invitation == null ? null : table;
         }
         ObjectNode game = table.play();
         if (game == null) {
           break;
         }
+        ended = true;
         count(game, number, wins);
         // As app.py: the next game would only find the server gone again.
         if (game.get("winner").asString().equals("void")
@@ -263,6 +332,14 @@ final class Launcher {
       problem = "Something went wrong: " + e;
     } finally {
       synchronized (this) {
+        if (invitation != null) {
+          // Not ended: the table did not start, or did not end as a game does.
+          if (ended) {
+            invitation.over();
+          } else {
+            invitation.close();
+          }
+        }
         keep();
         if (!problem.isEmpty()) {
           error = problem;
@@ -302,7 +379,7 @@ final class Launcher {
 
   /** Puts the game that was played where the page finds it until the next one has begun. */
   private synchronized void keep() {
-    if (playing != null && playing.shown("live", Integer.MAX_VALUE, 0) != null) {
+    if (begun(playing)) {
       before = playing;
     }
     playing = null;
