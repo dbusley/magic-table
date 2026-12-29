@@ -15,6 +15,7 @@ __pycache__/
 .env.*
 # per-user IDE files
 .idea/workspace.xml
+.idea/inspectionProfiles/
 .idea/usage.statistics.xml
 .idea/tasks.xml
 .idea/shelf/
