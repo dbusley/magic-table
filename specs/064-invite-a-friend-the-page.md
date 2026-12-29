@@ -2,7 +2,7 @@
 id: "064-invite-a-friend-the-page"
 title: "Invite a friend to one game: the page, the setup, and a game on two computers"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "045-play-in-the-browser"
   - "046-click-cards-and-follow-the-game"
