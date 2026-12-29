@@ -57,6 +57,7 @@ Step P is permanent. It is how a model plays in the app, not a bridge to a Java 
 
 - **The pilot is a process of its own.** Python's `Seat` needs only a port, a key, a name and a model, so P starts with a small script that gets the key on stdin. The app starts one for each seat that has a model.
 - **It begins with the text** and changes to the view in step R. The app does not notice the difference.
+- **A coach is a Python program too** (spec 065). `coach.py` gets the view of a person's seat and has no way to the table. The app starts it, from spec 066 on.
 - **Python finds the models.** The app asks it for the list, and never calls a model server itself.
 - **Without Python nothing breaks.** The app looks for Python 3.9 or newer. If there is none, the menu says so and offers Forge's AI and a person. The ZIP for players holds the pilot's Python files, but not Python itself.
 - **Reasons stay hidden from a person.** The pilot passes them back for the replay. The page shows them when the game is over.

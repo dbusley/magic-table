@@ -171,9 +171,9 @@ The guardrails often leave one move where the person has several, above all when
 | Keep, with five cards or fewer | `It has a land, and another mulligan would cost more.` |
 | Mulligan | `It has too few or too many lands, or they cannot pay for the cheap cards.` |
 | Combat or an attack that is sure to win | `Attacking with everything wins the game unless they have a trick.` |
-| A spell, an ability or a target that is sure to win | `This wins the game unless they have a trick.` |
+| A spell, an ability or a target that is sure to win | `This can win the game this turn, unless they have a trick.` |
 | One land | `Play a land first. You can do the rest afterwards.` |
-| Anything else | `The other moves waste something or help your opponent.` |
+| Anything else | `This is the only move left after the table's checks.` |
 
 `Seat.automatic` says when one move is left. **An `order` question is the exception:** `automatic` would take the triggers as they stand, because no pilot is ever asked to order them. A person is, so there the model is asked.
 
