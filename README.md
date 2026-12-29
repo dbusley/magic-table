@@ -328,11 +328,25 @@ Sets and an `About` part are ignored here too, but a deck with a `Sideboard` or 
 
 A game does not start with a deck that breaks these rules: a commander that can be one, partners, 100 cards, one of each card except basic lands and cards that allow more, the commander's colors, and cards that Forge knows. **Banned cards are not checked, and neither are the sets that are legal in Brawl.**
 
-**Your own decks** go in `decks/mine/FORMAT/NAME.txt`, where `FORMAT` is `standard`, `pioneer`, `modern`, `historic`, `any`, `brawl` or `commander`, such as `decks/mine/standard/Burn.txt`. Git ignores this folder, so your decks are not published, and git does not back them up either. A name has up to 40 letters from A to Z, digits, spaces, `-` and `'`, and begins and ends with a letter or a digit. A link below `decks/mine/` is left out.
+### Your own decks
 
-The Java app lists your 60-card decks in its New game menu, such as `Burn (Standard)`. Before it starts a game from the menu, it checks your own decks against their format, banned cards and legal sets too, and says why one does not fit. A deck for `any` is checked for its size and copies only. The command line plays your decks without that check, such as `--deck-a=mine/standard/Burn` or `--format=brawl --deck-a=mine/brawl/Mice`. The menu does not start Brawl or Commander games yet. In a set of several games, each game reads the file anew and only the first check is made, so do not change a deck while its set runs.
+In the app's menu, open **New game** and press **Your decks**.
 
-The app can also check and save a deck for the page that is coming. It does not delete or rename one: do that in the folder.
+1. In Arena, export a deck. It is then on your clipboard.
+2. Paste it into the box, pick its format and press **Check**. A problem with a line number is a button that selects that line. Correct the text and check again.
+3. Give the deck a name and press **Save**. A deck with problems can be saved too, if every line is understood and every card exists, so an unfinished deck is kept.
+4. **Play it** saves, then opens the New game window with the deck and `Me` for Ada. Pick the opponent and press Start.
+5. To take a deck back, open it, press **Copy**, and press Import in Arena's decks.
+
+The formats are Standard, Pioneer, Modern, Historic, Any cards, Brawl and Commander. A deck of the repository can be opened and changed, and saving it makes a deck of your own.
+
+**What is checked:** that every card exists, the size, the number of copies, banned cards and legal sets. A deck for Any cards is checked for its size and copies only. The card data and the lists are a copy from December 2026. Cards that Arena has changed, with `A-` before the name, may be reported as not legal.
+
+**What is not checked:** a companion, against the banned list and the legal sets, and whether Arena takes the text back exactly as it gave it. A game from the command line does not check your decks against their format.
+
+**Where they are:** `decks/mine/FORMAT/NAME.txt`, where `FORMAT` is `standard`, `pioneer`, `modern`, `historic`, `any`, `brawl` or `commander`, such as `decks/mine/standard/Burn.txt`. Git ignores this folder, so your decks are not published, and git does not back them up either. A name has up to 40 letters from A to Z, digits, spaces, `-` and `'`, and begins and ends with a letter or a digit. A link below `decks/mine/` is left out. The app does not delete or rename a deck: do that in the folder. Saving under another name or format makes a new file.
+
+The New game menu lists your 60-card decks, such as `Burn (Standard)`. Before it starts a game from the menu, it checks your own decks again and says why one does not fit. The command line plays your decks without that check, such as `--deck-a=mine/standard/Burn` or `--format=brawl --deck-a=mine/brawl/Mice`. The menu does not start Brawl or Commander games yet. In a set of several games, each game reads the file anew and only the first check is made, so do not change a deck while its set runs.
 
 ## Limitations
 
