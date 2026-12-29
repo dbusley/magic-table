@@ -20,6 +20,8 @@ final class Launcher {
   private final Pilots pilots;
   // Null without --friends.
   private final String friends;
+  // For the menu and its routes, so that one check runs at a time.
+  final Decks decks;
   // All that follows is read and written under the lock of this.
   private Thread set;
   private boolean running;
@@ -46,6 +48,7 @@ final class Launcher {
 
   Launcher(Path folder, Pilots pilots, String friends) {
     this.folder = folder.toAbsolutePath();
+    this.decks = new Decks(this.folder);
     this.pilots = pilots;
     this.friends = friends;
   }
@@ -59,8 +62,8 @@ final class Launcher {
     synchronized (this) {
       answer.put("running", running).put("note", note).put("error", error);
     }
-    ArrayNode decks = answer.putArray("decks");
-    Table.decks(folder).forEach(d -> decks.addObject().put("id", d).put("name", Table.title(d)));
+    ArrayNode list = answer.putArray("decks");
+    Table.decks(folder).forEach(d -> list.addObject().put("id", d).put("name", Decks.label(d)));
     models.forEach(answer.putArray("models")::add);
     answer.put("person", true);
     if (!missing.isEmpty()) {
@@ -75,15 +78,15 @@ final class Launcher {
       }
       answer.put("friends", true);
     }
-    return answer;
+    return answer.put("builder", true);
   }
 
   /** Checks every value and starts a set. Returns the reason why not, for the person, or "". */
   String start(JsonNode asked) {
-    List<String> decks = Table.decks(folder);
+    List<String> known = Table.decks(folder);
     String deckA = asked.path("deck_a").stringValue("");
     String deckB = asked.path("deck_b").stringValue("");
-    if (!decks.contains(deckA) || !decks.contains(deckB)) {
+    if (!known.contains(deckA) || !known.contains(deckB)) {
       return "Pick a deck for both players.";
     }
     String ada = asked.path("ada").stringValue("");
@@ -123,6 +126,11 @@ final class Launcher {
       Engine.ready(folder);
     } catch (IllegalStateException e) {
       return e.getMessage();
+    }
+    // Takes seconds for a player's own deck, so without the lock.
+    String unfit = decks.problem(List.of(deckA, deckB));
+    if (!unfit.isEmpty()) {
+      return unfit;
     }
     synchronized (this) {
       if (running) {

@@ -182,7 +182,7 @@ class ViewerAppTest {
       assertEquals(1, connectors(server.app()));
       String options = server.ask(get("/options")).text();
       assertEquals(
-          List.of("launch", "running", "note", "error", "decks", "models", "person"),
+          List.of("launch", "running", "note", "error", "decks", "models", "person", "builder"),
           Games.JSON.readTree(options).properties().stream()
               .map(Map.Entry::getKey)
               .filter(k -> !k.equals("nomodel"))

@@ -212,6 +212,17 @@ final class Web implements Filter {
                       ? Games.JSON.createObjectNode().put("launch", false)
                       : launcher.options());
           case "/games" -> json(answer, games.list());
+          case "/decks", "/deck" -> {
+            if (launcher == null) {
+              refuse(answer, 404, "Not found.");
+            } else {
+              json(
+                  answer,
+                  path.equals("/decks")
+                      ? launcher.decks.list()
+                      : launcher.decks.read(value(asked.getQueryString(), "id", "")));
+            }
+          }
           case "/game" -> {
             String query = asked.getQueryString();
             String id = value(query, "id", "live");
@@ -294,8 +305,10 @@ final class Web implements Filter {
         return;
       }
     }
+    // A deck's text is longer than anything else that is sent. A friend has been refused above.
+    boolean deck = path.equals("/check") || path.equals("/save");
     String size = asked.getHeader("Content-Length");
-    if (size == null || !size.matches("[0-9]+") || number(size) > 4096) {
+    if (size == null || !size.matches("[0-9]+") || number(size) > (deck ? 65_536 : 4096)) {
       refuse(answer, 413, "Too large.");
       return;
     }
@@ -314,6 +327,20 @@ final class Web implements Filter {
       }
       // viewer.py compares the path with its query. A friend's query is not read.
       boolean plain = asked.getQueryString() == null;
+      if (deck && plain) {
+        String format = body.path("format").stringValue("");
+        String text = body.path("text").stringValue("");
+        json(
+            answer,
+            path.equals("/check")
+                ? launcher.decks.check(format, text)
+                : launcher.decks.save(
+                    format,
+                    body.path("name").stringValue(""),
+                    text,
+                    body.path("was").stringValue("")));
+        return;
+      }
       String error =
           friend
               ? path.equals("/concede")

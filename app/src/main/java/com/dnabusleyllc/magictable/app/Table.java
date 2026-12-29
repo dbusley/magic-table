@@ -148,20 +148,15 @@ final class Table {
 
   /** The names of the decks for this format, sorted. "" is Constructed. */
   static List<String> decks(Path folder, String format) {
-    try (Stream<Path> all = Files.list(folder.resolve("decks").resolve(format))) {
-      return all.filter(Files::isRegularFile)
-          .map(f -> f.getFileName().toString())
-          .filter(f -> f.endsWith(".txt") && !f.startsWith("."))
-          .map(f -> f.substring(0, f.length() - 4))
-          .sorted()
-          .toList();
-    } catch (IOException e) {
-      return List.of();
-    }
+    return Decks.ids(folder, format);
   }
 
   /** A deck's display name, as viewer.title has it. */
   static String title(String deck) {
+    // A player's own deck is called as its file.
+    if (Decks.own(deck)) {
+      return deck.substring(deck.lastIndexOf('/') + 1);
+    }
     return NAMES.getOrDefault(deck, deck.replace('_', ' '));
   }
 
@@ -492,7 +487,7 @@ final class Table {
   }
 
   private String line(Player player, Map<String, String> keys) {
-    Path deck = folder.resolve("decks").resolve(format).resolve(player.deck() + ".txt");
+    Path deck = Decks.file(folder, format, player.deck());
     Sitter sitter = sitters.get(player.name());
     String key = sitter == null ? keys.getOrDefault(player.name(), "AI") : sitter.key;
     return player.name() + " " + key + " " + deck + "\n";

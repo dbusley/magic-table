@@ -1325,4 +1325,50 @@ class FriendTest {
       assertNoCoach(servers.friend(fget("/game?coach=1", secret)));
     }
   }
+
+  @Test
+  void noDecksForAFriend() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    Path mine = folder.resolve("decks/mine/standard/zzsecret.txt");
+    Files.createDirectories(mine.getParent());
+    Files.writeString(mine, "60 Mountain\nzzcard\n");
+    String check = "{\"format\":\"any\",\"text\":\"60 Mountain\"}";
+    String save =
+        "{\"format\":\"standard\",\"name\":\"zzsecret\",\"text\":\"60 Island\",\"was\":\"\"}";
+    try (Servers servers = serve(folder)) {
+      // The owner's port has them, with a friend's port beside it.
+      assertTrue(servers.ask(get("/decks")).text().contains("zzsecret"));
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      List<String> requests = new ArrayList<>();
+      for (String with : new String[] {secret, null}) {
+        for (String path :
+            List.of(
+                "/decks",
+                "/deck",
+                "/deck?id=mine/standard/zzsecret",
+                "/deck?id=red",
+                "/check",
+                "/save")) {
+          requests.add(fget(path, with));
+        }
+        for (String path : List.of("/check", "/save", "/decks", "/deck")) {
+          requests.add(fpost(path, path.equals("/save") ? save : check, with));
+          // Longer than the friend's port ever takes: it is not found before it is measured.
+          requests.add(fpost(path, check + " ".repeat(5000), with));
+        }
+      }
+      for (String request : requests) {
+        Answer answer = servers.friend(request);
+        String about = request.lines().findFirst().orElse("");
+        assertEquals("404 Not found.", answer.status() + " " + answer.text(), about);
+      }
+      for (String path : List.of("/answer", "/concede")) {
+        Answer answer = servers.friend(fpost(path, check + " ".repeat(5000), secret));
+        assertEquals("413 Too large.", answer.status() + " " + answer.text(), path);
+      }
+      assertEquals("60 Mountain\nzzcard\n", Files.readString(mine));
+      assertEquals(Map.of(), DecksTest.runs(folder, "pid"));
+    }
+  }
 }
