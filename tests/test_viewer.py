@@ -1365,7 +1365,7 @@ async taps(){
 async unseen(){
     const S=server({decision:5,view:{line:3,error:'x'}});const P=await page(S);
     eq(P.q(),'Forge could not describe this question. Only Stop and Concede are left.');
-    eq(P.names('#moves'),[]);assert(P.buttons('header').some(b=>P.words(b)=='Concede'))},
+    eq(P.names('#moves'),[]);assert(P.names().includes('Concede'))},
 async lookingBack(){
     const S=server({decision:5,view:V('land'),frames:[picture(),picture({at:1,nlog:1})],pictures:2});const P=await page(S);
     await P.press(P.$('#prev'));
@@ -1382,14 +1382,53 @@ async ends(){
     eq(S.asked[1].replace(/&as.*/,''),'/game?id=live&from=0&feed=0','everything from 0');
     eq([P.panel(),P.q(),P.names('#moves')],[true,"Ben wins on Ada's turn 1",[]]);
     assert(P.$('.them').querySelectorAll('.c').some(c=>c.textContent.includes('Island')),'both hands');
-    assert(!P.buttons('header').some(b=>P.words(b)=='Concede'));
+    assert(!P.names().includes('Concede'));
     // Start: nothing of the last game stands there as the next one's
     await P.press(P.$('#go'));await P.pass(1000);eq(P.panel(),false,'after Start');
     Object.assign(S,{id:'g2',live:true,result:'',over:'',decision:0,view:null});await P.pass(2000);
     eq([P.panel(),P.q(),P.$('#told').textContent],[true,'Waiting for Ben','']);
     // and a game of Forge's AIs after it has no panel
     Object.assign(S,{id:'g3',people:null});await P.pass(2000);
-    eq([P.panel(),P.buttons('header').map(P.words).includes('Concede')],[false,false])},
+    eq([P.panel(),P.$('#concede').hidden],[false,true])},
+async concedeInPanel(){
+    const S=server({decision:5,view:V('land'),frames:[picture(),picture({at:1,nlog:1})],pictures:2});const P=await page(S);
+    const give=P.$('#concede'),there=()=>P.buttons('#ask').includes(give);
+    // last in the panel, so last with Tab, and not among the choices, which are rebuilt and switched off
+    assert(give.parent===P.$('#ask')&&P.$('#ask').children.at(-1)===give);
+    eq([P.$('header').querySelector('#concede'),P.words(give),there()],[null,'Concede',true],'during a question');
+    await P.press(P.$('#prev'));eq([P.q().slice(0,20),there()],['You are looking back',true]);
+    await P.press(P.$('#live'));await P.pass(500);await P.press('Pass');
+    eq([P.q(),there()],['Waiting for Ben',true]);
+    S.frames.push(picture({at:2,nlog:2,log:['Land: Ben played Swamp (3)']}));S.pictures=3;await P.until('Ben played Swamp');
+    assert(there(),'while the moves are shown one by one');
+    await comes(P,{line:3,error:'x'},6);await P.pass(3000);
+    eq([P.q().slice(0,30),there()],['Forge could not describe this ',true]);
+    Object.assign(S,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await P.pass(2000);
+    eq([P.panel(),P.q(),give.hidden],[true,"Ben wins on Ada's turn 1",true],'over');
+    Object.assign(S,{id:'old'});P.$('#pick').onchange({target:{value:'old'}});await P.pass(1000);
+    eq([P.panel(),give.hidden],[false,true],'a replay');
+    // a game whose first question has not come
+    const W=await page(server({}));
+    eq([W.q(),W.names().includes('Concede')],['Waiting for Ben',true])},
+async concedeKeepsFocus(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);const give=P.$('#concede');
+    const asks=async()=>{await P.press(give);eq(P.$('#sure').open,true);await P.pass(500);await P.press(P.$('#back'))};
+    give.focus();await comes(P,V('ok'),6);assert(P.document.activeElement===give,'a new question');
+    // in the time in which a new question takes no answer
+    Object.assign(S,{decision:7,view:V('land')});while(!P.names().includes('Pass'))await P.pass(50);
+    await P.press('Pass');eq(S.posts,[]);await asks();
+    // and while an answer is on its way, when the choices are off
+    let free;S.hold=new Promise(r=>free=r);await P.press('Pass');
+    assert(P.off(P.button('Pass')));assert(!P.off(give)&&!give.disabled);await asks();
+    S.hold=null;free();await settle();
+    // a game that ends leaves the focus on the panel, if Concede had it
+    await comes(P,V('ok'),8);give.focus();
+    Object.assign(S,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await P.pass(2000);
+    eq([give.hidden,P.document.activeElement===P.$('#ask')],[true,true]);
+    // and leaves it where it is, if it was elsewhere
+    const T=server({decision:5,view:V('land')});const Q=await page(T);const out=Q.$('#prev');out.focus();
+    Object.assign(T,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await Q.pass(2000);
+    assert(Q.document.activeElement===out)},
 async replayFromTheList(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
     Object.assign(S,{id:'old',live:false,result:'Ada wins on turn 1'});
@@ -2775,6 +2814,17 @@ class Seat(unittest.TestCase):
 
     def test_the_game_and_the_menu(self):
         self.played('stopAndConcede', 'replayFromTheList', 'asBen', 'menu', 'twoPeople', 'cards', 'stopOverAReplay', 'refusedConcede')
+
+    def test_concede_is_in_the_panel(self):
+        self.played('concedeInPanel', 'unseen', 'ends')
+        # quieter than the choices: no gold. How far it stands from them is checked by hand
+        css = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
+        own = [body for head, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css) if '#concede' in head]
+        self.assertTrue(own)
+        self.assertNotRegex(' '.join(own), 'gold')
+
+    def test_concede_keeps_the_focus(self):
+        self.played('concedeKeepsFocus')
 
     def test_other_games_are_unchanged(self):
         self.played('other')
