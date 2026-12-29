@@ -41,7 +41,7 @@ Spec 020 lists the settings. A benchmark needs one mark or two. `python3 tools/m
 
 ## Size
 
-One spec is at most about 300 lines of code without tests, and five code files. Docs and tests do not count towards the five. If it is bigger, split it.
+One spec is at most about 450 lines of code without tests, and five code files. Docs and tests do not count towards the five. If it is bigger, split it.
 
 ## Acceptance criteria
 

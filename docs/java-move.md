@@ -32,7 +32,7 @@ Step M is four specs. Spec 030 makes the `SeatView`, proves it against the text 
 
 **What L waits for:** D2, D3, C2, O, P and a model server on another computer, as with `--url` of `app.py`, which the Java app cannot use yet. C2 is needed because `play.py` then no longer serves a page, so its games are watched in the app. R can come before or after L.
 
-B can be built at any time. Several steps are close to the limit of 300 lines. Split them when the spec is written, O and P first.
+B can be built at any time. Several steps are close to the limit of 450 lines. Split them when the spec is written, O and P first.
 
 ### Dropped by ADR 0007
 
