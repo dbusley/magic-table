@@ -221,14 +221,14 @@ def _old_marks(view):
     before it asks, and picks an only target without asking, so they stay for the next one."""
     said = [x.get('text', '') for x in view.get('said', [])]
     source = re.match(r'TARGET for (.*?): ', view['question'].get('title', ''))
-    card = view.get('cards', {}).get(source[1] if source else None)
-    if card is None:
-        return True
+    card = view.get('cards', {}).get(source[1] if source else None, {})  # an emblem has none
     rules = re.sub(r'\([^()]*\)', '', card.get('text', ''))
     # A line is an ability, but some cards have two of their lines ask. The rules have a
     # literal backslash and n between lines.
     several = re.search(r'Spree|Entwine|Escalate|hoose (one or|two|three|up to two)', rules)
     parts = [rules] if several else rules.split('\\n')
+    # "any target" first in its line is never picked by the table, as both players are one.
+    parts = [re.sub(r'^(?:(?!target).)*?any (other )?target', '', x, flags=re.I) for x in parts]
     # Kept all the same: one old mark of another trigger, where this question has none of its own.
     return (
         sum(x in ('  HARMFUL', '  HELPFUL') for x in said) > 1

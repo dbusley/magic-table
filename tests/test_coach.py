@@ -768,7 +768,9 @@ class Help(unittest.TestCase):
             ('an old BURN', [harm, burn, harm], None),
             ('two BURN lines', [burn, harm, burn], None),
             ('one old mark, of an earlier part of this spell', [harm], twice),
-            ('a source that is not known', [harm], ''),
+            ('one line of three asks twice', [harm], f'Flying\\n{twice}\\nVigilance'),
+            ('any target after another', [harm], 'Target creature deals damage to any target.'),
+            ('any target and two more', [harm], f'Deals damage to any target. {twice}'),
             ('two modes of a Spree card', [harm], SPREE),
             ('two lines, of which two may be chosen', [harm], modes('one or more')),
             ('two lines, of which two are chosen', [harm], modes('two')),
@@ -783,8 +785,6 @@ class Help(unittest.TestCase):
                 v['said'] = said
                 if rules:
                     v['cards']['Shock']['text'] = rules
-                elif rules == '':
-                    del v['cards']['Shock']
                 self.assertEqual(coach.messages(v)[1], ['#0', '#1', '#2', '#3'])
                 self.assertIsNone(coach.alone(v))
                 advice = coach.advise(Fake(reply([4])), v)
@@ -795,6 +795,8 @@ class Help(unittest.TestCase):
             ('their ability', [harm, logged('Ben', 'cast Shock targeting [Ada]')], None),
             ('an own spell before', [harm, logged('Ada', 'cast Shock targeting [Ada]')], None),
             ('one of two lines is chosen', [harm], modes('one')),
+            # an emblem has no card in the view
+            ('a source that is not known', [harm], ''),
             ('reminder text', [harm], 'Destroy target creature. (A target is chosen.)'),
         ):
             with self.subTest(name):
@@ -802,12 +804,15 @@ class Help(unittest.TestCase):
                 v['said'] = said
                 if rules:
                     v['cards']['Shock']['text'] = rules
+                elif rules == '':
+                    del v['cards']['Shock']
                 self.assertEqual(coach.alone(v), dict(picks=['#0'], why=OTHERS))
 
     def test_a_card_that_says_target_in_several_places(self):
         def marked(name, rules, choices, *said, **more):
             v = view('choose', list(choices), f'TARGET for {name}: ', said=list(said), **more)
-            v['cards'][name] = dict(cost='', type='', text=rules)
+            if rules is not None:
+                v['cards'][name] = dict(cost='', type='', text=rules)
             return v
 
         def note(text):
@@ -823,6 +828,19 @@ class Help(unittest.TestCase):
         v = marked('Terror of the Peaks', terror, [SELF, FOE, OGRE], *burn)
         with self.subTest('a line that mentions targets'):
             self.assertEqual(coach.alone(v), dict(picks=['#0'], why=WINS))
+        # the table never picks "any target" by itself, as both players are one
+        dragon = (
+            'Flying\\nWhenever Drakuseth, Maw of Flames attacks, it deals 4 damage to any target'
+            ' and 3 damage to each of up to two other targets.'
+        )
+        burn = [note('  HARMFUL'), note('  BURN 4 0 2')]
+        for name, source, rules in (
+            ('any target first in its line', 'Drakuseth, Maw of Flames', dragon),
+            ('an emblem', 'Emblem — Chandra, Torch of Defiance', None),
+        ):
+            v = marked(source, rules, [SELF, FOE, OGRE], *burn)
+            with self.subTest(name):
+                self.assertEqual(coach.alone(v), dict(picks=['#0'], why=WINS))
         saga = (
             '\\nI — Create a token.\\nII — Put a +1/+1 counter on target creature you control.'
             '\\nIII — Target creature you control gains double strike until end of turn.'
