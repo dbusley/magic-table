@@ -1052,7 +1052,7 @@ class El{
     querySelector(sel){return this.querySelectorAll(sel)[0]||null}
     closest(sel){for(let e=this;e&&e.matches;e=e.parent)if(e.matches(sel))return e;return null}
     getBoundingClientRect(){return{top:0,bottom:0,left:0,right:0}}
-    focus(){H.document.activeElement=this}
+    focus(options){H.document.activeElement=this;this.focused=options}
     showModal(){this.open=true}
     close(){this.open=false;(this.listeners||[]).forEach(f=>f())}
     addEventListener(type,f){if(type=='close')(this.listeners=this.listeners||[]).push(f)}
@@ -1100,15 +1100,15 @@ const settle=()=>new Promise(r=>setImmediate(()=>setImmediate(r)));
 // one load of the page
 async function page(S,more){
     const root=new El('root');root.append(tree(INPUT.tree));
-    const P={S,now:1000,timers:[],keys:[],ups:[],clicks:[],moves:[],sized:new Map(),seq:0};H=P;
+    const P={S,now:1000,timers:[],keys:[],ups:[],clicks:[],moves:[],views:[],sized:new Map(),seq:0};H=P;
     root.querySelector('#speed').value='800';
     const document={activeElement:null,body:root.querySelector('body')||root,
-        createElement:t=>new El(t),querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
+        createElement:t=>new El(t),documentElement:{style:{},scrollTop:0,clientHeight:800,scrollHeight:800},querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
     P.document=document;P.root=root;
     const later=(f,ms,every)=>{const id=++P.seq;P.timers.push({id,f,at:P.now+ms,every});return id};
     class Clock{static now(){return P.now}toLocaleTimeString(){return'1:00'}}
     await start(document,(u,o)=>serve(S,u,o),(f,ms)=>later(f,ms||0),(f,ms)=>later(f,ms,ms),Clock,
-        {timeout:ms=>({ms})},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves}[t];if(to)c?to.unshift(f):to.push(f)},{hash:''},{replaceState(){}},
+        {timeout:ms=>({ms})},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves,scroll:P.views,resize:P.views}[t];if(to)c?to.unshift(f):to.push(f)},{hash:''},{replaceState(){}},
         class{constructor(f){this.f=f}observe(e){P.sized.set(e,this.f)}},()=>({matches:!!more}),1280,800);
     P.$=s=>root.querySelector(s);
     P.pass=async ms=>{const end=P.now+ms;await settle();
@@ -1130,6 +1130,8 @@ async function page(S,more){
         for(const f of all){if(done)break;f({key,repeat,target:target||P.document.body,preventDefault(){stopped=true},
             stopImmediatePropagation(){done=true}})}
         await settle();return stopped};
+    // the window was scrolled, or changed its size
+    P.scroll=async()=>{for(const f of P.views)f({});await settle()};
     P.key=(key,repeat,target)=>fire(P.keys,key,repeat,target);
     P.up=(key,target)=>fire(P.ups,key,false,target);
     // a click as a browser gives it: to the element, then to the window
@@ -1424,11 +1426,24 @@ async concedeKeepsFocus(){
     // a game that ends leaves the focus on the panel, if Concede had it
     await comes(P,V('ok'),8);give.focus();
     Object.assign(S,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await P.pass(2000);
-    eq([give.hidden,P.document.activeElement===P.$('#ask')],[true,true]);
+    // without scrolling there, which would move what is under the pointer
+    eq([give.hidden,P.document.activeElement===P.$('#ask'),P.$('#ask').focused],[true,true,{preventScroll:true}]);
+    // the same while the dialog that Concede opened has it
+    const D=server({decision:5,view:V('land')});const R=await page(D);
+    await R.press(R.$('#concede'));eq([R.$('#sure').open,R.document.activeElement===R.$('#back')],[true,true]);
+    Object.assign(D,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await R.pass(2000);
+    eq([R.$('#sure').open,R.document.activeElement===R.$('#ask')],[false,true]);
     // and leaves it where it is, if it was elsewhere
     const T=server({decision:5,view:V('land')});const Q=await page(T);const out=Q.$('#prev');out.focus();
     Object.assign(T,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await Q.pass(2000);
     assert(Q.document.activeElement===out)},
+async neverShorter(){
+    const P=await page(server({decision:5,view:V('land')}));const e=P.document.documentElement;
+    const at=async(scrollTop,scrollHeight,clientHeight=800)=>{Object.assign(e,{scrollTop,scrollHeight,clientHeight});await P.scroll();return e.style.minHeight};
+    // as tall as the foot of what is on the screen, so that no shorter page is scrolled back
+    eq([await at(0,1400),await at(599.5,1400),await at(300,1400,700)],['800px','1400px','1000px']);
+    // and no taller than the page, when it is pulled past its end
+    eq(await at(650,1400),'1400px')},
 async replayFromTheList(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
     Object.assign(S,{id:'old',live:false,result:'Ada wins on turn 1'});
@@ -2825,6 +2840,14 @@ class Seat(unittest.TestCase):
 
     def test_concede_keeps_the_focus(self):
         self.played('concedeKeepsFocus')
+
+    def test_concede_stays_in_a_narrow_window(self):
+        # Where it lies needs a browser's layout. Held here: what keeps the panel's top where it is
+        self.played('neverShorter')
+        css = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
+        narrow = next(line for line in css.split('\n') if line.startswith('@media(max-width:860px){'))
+        self.assertIn('html{overflow-anchor:none}', narrow)
+        self.assertIn('#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap', narrow)
 
     def test_other_games_are_unchanged(self):
         self.played('other')
