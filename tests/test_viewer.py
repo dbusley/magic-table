@@ -1100,7 +1100,7 @@ const settle=()=>new Promise(r=>setImmediate(()=>setImmediate(r)));
 // one load of the page
 async function page(S,more){
     const root=new El('root');root.append(tree(INPUT.tree));
-    const P={S,now:1000,timers:[],keys:[],ups:[],clicks:[],moves:[],views:[],sized:new Map(),seq:0};H=P;
+    const P={S,now:1000,timers:[],keys:[],ups:[],clicks:[],moves:[],scrolls:[],resizes:[],sized:new Map(),seq:0};H=P;
     root.querySelector('#speed').value='800';
     const document={activeElement:null,body:root.querySelector('body')||root,
         createElement:t=>new El(t),documentElement:{style:{},scrollTop:0,clientHeight:800,scrollHeight:800},querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
@@ -1108,7 +1108,7 @@ async function page(S,more){
     const later=(f,ms,every)=>{const id=++P.seq;P.timers.push({id,f,at:P.now+ms,every});return id};
     class Clock{static now(){return P.now}toLocaleTimeString(){return'1:00'}}
     await start(document,(u,o)=>serve(S,u,o),(f,ms)=>later(f,ms||0),(f,ms)=>later(f,ms,ms),Clock,
-        {timeout:ms=>({ms})},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves,scroll:P.views,resize:P.views}[t];if(to)c?to.unshift(f):to.push(f)},{hash:''},{replaceState(){}},
+        {timeout:ms=>({ms})},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves,scroll:P.scrolls,resize:P.resizes}[t];if(to)c?to.unshift(f):to.push(f)},{hash:''},{replaceState(){}},
         class{constructor(f){this.f=f}observe(e){P.sized.set(e,this.f)}},()=>({matches:!!more}),1280,800);
     P.$=s=>root.querySelector(s);
     P.pass=async ms=>{const end=P.now+ms;await settle();
@@ -1131,7 +1131,8 @@ async function page(S,more){
             stopImmediatePropagation(){done=true}})}
         await settle();return stopped};
     // the window was scrolled, or changed its size
-    P.scroll=async()=>{for(const f of P.views)f({});await settle()};
+    P.scroll=async()=>{for(const f of P.scrolls)f({});await settle()};
+    P.resize=async()=>{for(const f of P.resizes)f({});await settle()};
     P.key=(key,repeat,target)=>fire(P.keys,key,repeat,target);
     P.up=(key,target)=>fire(P.ups,key,false,target);
     // a click as a browser gives it: to the element, then to the window
@@ -1443,7 +1444,15 @@ async neverShorter(){
     // as tall as the foot of what is on the screen, so that no shorter page is scrolled back
     eq([await at(0,1400),await at(599.5,1400),await at(300,1400,700)],['800px','1400px','1000px']);
     // and no taller than the page, when it is pulled past its end
-    eq(await at(650,1400),'1400px')},
+    eq(await at(650,1400),'1400px');
+    // a window made wider starts over. This page has the height a browser would give it: its content's, or what is held
+    let content=1400,top=600;const tall=()=>Math.max(content,parseInt(e.style.minHeight)||0,e.clientHeight);
+    Object.defineProperties(e,{scrollHeight:{get:tall},scrollTop:{get:()=>top=Math.min(top,tall()-e.clientHeight)}});
+    e.clientHeight=800;await P.scroll();eq(e.style.minHeight,'1400px');
+    content=e.clientHeight=700;await P.resize();eq([e.style.minHeight,e.scrollTop],['700px',0]);
+    // and the focus that a new question moves to the panel does not scroll there
+    P.button('Pass').focus();await comes(P,V('ok'),6);
+    eq([P.document.activeElement===P.$('#ask'),P.$('#ask').focused],[true,{preventScroll:true}])},
 async replayFromTheList(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
     Object.assign(S,{id:'old',live:false,result:'Ada wins on turn 1'});
