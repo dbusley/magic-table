@@ -290,7 +290,7 @@ class PicturesTest {
     }
     Scryfall down = new Scryfall();
     down.knows("Shock");
-    Collections.addAll(down.answers, 0, 0, 0);
+    down.answers.add(0);
     try (Pictures pictures = down.pictures(temp)) {
       assertArrayEquals(webp(address("Shock")), pictures.get(key(pictures, "Shock")));
       rest();
@@ -298,6 +298,9 @@ class PicturesTest {
       // A file that is no picture, such as an empty one, is fetched again.
       Files.write(temp.resolve("pictures").resolve(sha256("Shock") + ".webp"), new byte[0]);
       assertEquals(0, pictures.get(key(pictures, "Shock")).length);
+      until("asked", () -> !down.asked.isEmpty());
+      rest();
+      waitsAMinute(down);
       passing(down.time, "it again", () -> there(pictures, key(pictures, "Shock")));
       assertArrayEquals(webp(address("Shock")), pictures.get(key(pictures, "Shock")));
       // A new key at each start.
@@ -417,6 +420,9 @@ class PicturesTest {
       net.hold.countDown();
       net.hold = null;
       until("the broken picture", () -> net.asked.size() == asked + 2);
+      // The failure is noted after the request, and nothing outside shows when. The minute starts
+      // then, so the clock must not move before.
+      rest();
       waitsAMinute(net);
       passing(net.time, "the other", () -> there(pictures, key(pictures, "Whole")));
     }
@@ -585,6 +591,8 @@ class PicturesTest {
                   String.valueOf(headers.get("User-Agent")),
                   String.valueOf(headers.get("Accept")),
                   String.valueOf(headers.get("Content-Type")),
+                  // Over plain http, a client that would take HTTP/2 asks for h2c.
+                  String.valueOf(headers.get("Upgrade")),
                   new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
           String path = exchange.getRequestURI().getPath();
           if (path.startsWith("/refused/")) {
@@ -633,7 +641,6 @@ class PicturesTest {
     try {
       HttpClient.Builder builder =
           HttpClient.newBuilder()
-              .version(HttpClient.Version.HTTP_1_1)
               .proxy(ProxySelector.of((InetSocketAddress) server.getAddress()));
       Pictures.Net net = Pictures.net(builder, Duration.ofSeconds(1));
       String api = "http://api.invalid/cards/";
@@ -642,13 +649,18 @@ class PicturesTest {
       net.send(URI.create(api + "collection"), "{\"a\":1}");
       net.send(URI.create(image + "a.webp"), null);
       assertEquals(302, net.send(URI.create(image + "moved"), null).status());
+      // The app's own client, asking the server itself: a proxy would hide an offer of HTTP/2.
+      Pictures.Net direct = Pictures.net(HttpClient.newBuilder(), Duration.ofSeconds(1));
+      String here = "http://127.0.0.1:" + server.getAddress().getPort() + "/direct";
+      direct.send(URI.create(here), null);
+      assertTrue(seen.removeLast().startsWith("GET /direct [MagicTable/1.0] [application/json] null null "));
       String agent = " [MagicTable/1.0] ";
       assertEquals(
           List.of(
-              "GET " + api + "search?q=x" + agent + "[application/json] null ",
-              "POST " + api + "collection" + agent + "[application/json] [application/json] {\"a\":1}",
-              "GET " + image + "a.webp" + agent + "[image/webp] null ",
-              "GET " + image + "moved" + agent + "[image/webp] null "),
+              "GET " + api + "search?q=x" + agent + "[application/json] null null ",
+              "POST " + api + "collection" + agent + "[application/json] [application/json] null {\"a\":1}",
+              "GET " + image + "a.webp" + agent + "[image/webp] null null ",
+              "GET " + image + "moved" + agent + "[image/webp] null null "),
           seen);
       // A refusal counts by its status, whatever its body does.
       for (int status : new int[] {401, 403, 429}) {

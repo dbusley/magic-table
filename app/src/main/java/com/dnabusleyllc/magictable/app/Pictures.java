@@ -444,8 +444,13 @@ final class Pictures implements AutoCloseable {
 
   /** The real network: no redirects, and an end after `limit` and 5 MB. */
   static Net net(HttpClient.Builder builder, Duration limit) {
+    // HTTP/1.1: over HTTP/2, giving up the body of a refusal fails the whole answer, status and all.
     HttpClient client =
-        builder.followRedirects(HttpClient.Redirect.NEVER).connectTimeout(limit).build();
+        builder
+            .version(HttpClient.Version.HTTP_1_1)
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .connectTimeout(limit)
+            .build();
     return (to, json) -> {
       boolean image = to.getHost().endsWith(".scryfall.io");
       HttpRequest.Builder request =
