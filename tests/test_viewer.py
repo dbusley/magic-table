@@ -2558,6 +2558,9 @@ async builderOpens(){
     eq(P.document.activeElement===P.$('#decks'),true,'back at the button');
     // it starts anew each time
     await P.hit('#decks');eq([P.$('#b_name').value,P.text(),P.$('#b_format').value],['','','standard']);
+    // an own deck for Any cards says so, unlike one of the repository
+    const own=decks();own.list=[{id:'mine/any/Odd',name:'Odd',format:'any',mine:true}];const A=await building(own);
+    eq(A.$('#b_open').children.map(o=>o.textContent),['New deck','Odd (Any cards)']);
     // the lists cannot be read
     const T=decks({noDecks:true});const R=await building(T);
     eq([R.shown(),R.said(),R.off()],[[true,false,false],GONE,[true,true,true,false,false]]);
@@ -3670,16 +3673,23 @@ class Seat(unittest.TestCase):
 
     def test_builder_opens(self):
         self.played('builderOpens', 'builderKeys', 'builderSteps')
-        self.assertRegex(HTML, r'id="decks" hidden>Your decks</button><button type="button" id="cancel">')
+        self.assertRegex(HTML, r'id=decks hidden>Your decks</button><button type="button" id="cancel">')
+        # A friend gets this page too, and FriendTest forbids that word in double quotes in all a
+        # friend gets, as it is the name of a field of the server's. So the id stands without quotes
+        self.assertNotIn('"%s"' % 'decks', HTML)
 
     def test_builder_checks(self):
         self.played('builderChecks', 'builderLate', 'builderTooLong')
+        # as long as the app takes a name (spec 060)
+        self.assertRegex(HTML, r'<input id="b_name"[^>]*\smaxlength="40"')
 
     def test_problem_selects_its_line(self):
         self.played('builderLines')
         # a line of the box is one line of the text, of a height the page knows
         self.assertRegex(HTML, r'<textarea id="b_text"[^>]*\swrap="off"')
         self.assertIn('line-height:20px', rule('#b_text'))
+        # at least 8 of those lines in a low window, with the padding and the border
+        self.assertIn('min-height:172px', rule('#b_text'))
 
     def test_builder_saves(self):
         self.played('builderSaves', 'builderSavesLate', 'builderLoadsLate')

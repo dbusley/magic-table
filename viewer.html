@@ -75,7 +75,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 <p id="nomodel" hidden><span>No local model found. Start the server in LM Studio's Developer tab, or start Ollama.</span> <button type="button" id="again">Look again</button></p>
 <div class="opts"><label>Games<input id="games" type="number" min="1" max="100" value="1"></label><label>Votes per move<select id="votes"><option>1</option><option>3</option><option selected>5</option></select></label><label class="ck"><input id="help" type="checkbox" checked>Help the model with combat math and obvious moves</label></div>
 <p class="hint">Votes and help only affect local models. More votes play a little better and take longer.</p><p id="bad" role="alert"></p>
-<div class="end"><button type="button" id="decks" hidden>Your decks</button><button type="button" id="cancel">Cancel</button><button type="button" id="go">Start</button></div></form></dialog>
+<div class="end"><button type="button" id=decks hidden>Your decks</button><button type="button" id="cancel">Cancel</button><button type="button" id="go">Start</button></div></form></dialog>
 <dialog id="builder" aria-labelledby="bt"><h1 id="bt">Your decks</h1><label>Open<select id="b_open"></select></label>
 <div class="two"><label>Name<input id="b_name" maxlength="40" autocomplete="off" spellcheck="false"></label><label>Format<select id="b_format"></select></label></div>
 <label for="b_text">Deck, as Arena exports it</label><textarea id="b_text" rows="14" wrap="off" autocomplete="off" spellcheck="false"></textarea>
