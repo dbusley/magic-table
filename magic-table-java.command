@@ -1,12 +1,14 @@
 #!/bin/bash
 # Starts the Java app of Magic Table with a double click. Options go to the app unchanged.
 # Works with the bash 3.2 that macOS ships.
-# Nothing from the environment but JAVA_HOME, HOME and PATH has a say in what this file does.
+# Neither may send cd elsewhere or hide a folder from a search.
 unset CDPATH GLOBIGNORE
 cd "$(dirname "$0")" || exit 1
 
-# Also a JVM that exits by itself on Ctrl+C must end this file, without a message.
-trap 'exit 130' INT TERM HUP
+# Also a JVM that exits by itself on Ctrl+C must end this file, without a message. A second signal
+# is ignored, so that it cannot end the cleaning up after the first one.
+on_signals() { trap "trap '' INT TERM HUP; exit 130" INT TERM HUP; }
+on_signals
 
 pause() { if [ -t 0 ]; then printf 'Press Return to close. '; read -r _; fi; }
 stop() { echo "$1"; pause; exit 1; }
@@ -99,7 +101,7 @@ unpack() {
   # One start at a time changes runtime/. A lock that was left behind is taken after 10 seconds.
   # From taking it until it is given back, no signal ends this file, so none leaves it behind.
   until trap '' INT TERM HUP; mkdir runtime.tmp-lock 2>/dev/null || [ $n -ge 10 ]; do
-    trap 'exit 130' INT TERM HUP
+    on_signals
     n=$((n + 1)); sleep 1
   done
   # Another program may have finished the same unpacking meanwhile. Then that one stays.
@@ -109,7 +111,7 @@ unpack() {
     rm -rf "runtime/$new"
   fi
   rmdir runtime.tmp-lock 2>/dev/null
-  trap 'exit 130' INT TERM HUP
+  on_signals
   current || failed
   clean_up
   trap - EXIT

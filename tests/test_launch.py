@@ -325,7 +325,7 @@ esac"""
         self.assertEqual(self.run_it(), (1, [UNPACKING, NOT_UNPACKED]))
         self.assertEqual(self.tree(self.runtime), was)
         self.assert_no_leftovers()
-        # A signal between the two moves waits until both are done.
+        # A signal between the two moves is dropped, so both are done.
         kills = 'kill -INT $PPID; kill -TERM $PPID; kill -HUP $PPID'
         self.tool('mv', f'case $2 in */old) "{which("mv")}" "$@"; {kills}; exit 0 ;; esac\n{mv}')
         self.assertEqual(self.run_it()[0], 0)
