@@ -2,7 +2,7 @@
 id: "068-combat-math-in-the-view"
 title: "The view of a person's seat holds the table's combat math"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "016-java-tests"
   - "027-count-the-attack-right"
