@@ -73,6 +73,17 @@ class Unpacking(unittest.TestCase):
         self.assertNotIn('app/forge/ai/ClaudeController.class', names)
         self.assertIn('LICENSE', names)
 
+    def test_shipped_formats(self):
+        with zipfile.ZipFile(os.path.join(ROOT, 'runtime.zip')) as z:
+            names = set(z.namelist())
+        self.assertIn('app/com/dnabusleyllc/magictable/DeckCheck.class', names)
+        for f in ('Sanctioned/Standard', 'Sanctioned/Pioneer', 'Sanctioned/Modern') + (
+            'Sanctioned/Historic',
+            'Casual/Brawl',
+            'Casual/Commander',
+        ):
+            self.assertIn(f'res/formats/{f}.txt', names)
+
     def test_shipped_jars(self):
         with zipfile.ZipFile(os.path.join(ROOT, 'runtime.zip')) as z:
             names = set(z.namelist())
