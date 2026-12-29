@@ -1095,6 +1095,7 @@ async function friendsPort(S,url,o,json){
     const refuse=(status,text)=>({status,json:async()=>{throw Error(text)}});
     if(!['/game','/answer','/concede'].includes(path))return refuse(404,'Not found.');
     if((o&&o.headers||{})['X-Magic-Seat']!==S.key)return refuse(403,'This link does not work.');
+    if(S.missing)return refuse(404,'Not found.');
     if(o.method=='POST'){const body=JSON.parse(o.body);S.posts.push([url,body]);
         if(S.hold){await S.hold;if(S.gone)return refuse(403,'This link does not work.')}
         const error=S.refuse;if(!error&&path=='/answer')S.decision=0;return json({error})}
@@ -1695,6 +1696,10 @@ async other(){
 const KEY='Ab-_0123456789'.repeat(4).slice(0,43);
 // a friend's page on the friends' port
 function friend(seat,more){return server(Object.assign({seat,key:KEY,hash:'#seat='+KEY,ready:false,people:null},more))}
+// where the page has the secret, or all of it but one end: texts, properties, attributes and data
+const elsewhere=(P,field)=>[P.root,...P.root.all()].flatMap(e=>[e,e.attrs,{...e.dataset}].flatMap((o,i)=>Object.entries(o)
+    .filter(([k,v])=>typeof v=='string'&&(v.includes(KEY.slice(1))||v.includes(KEY.slice(0,-1)))&&!(!i&&k=='value'&&e===field))
+    .map(([k])=>e.tagName+'#'+e.id+' '+k)));
 Object.assign(SCENARIOS,{
 async friendInTheMenu(){
     const S=server({id:'',people:null,frames:[],running:false,friends:true});const P=await page(S);
@@ -1720,10 +1725,8 @@ async theLink(){
     S.link=link;S.running=true;await P.pass(2000);
     eq([P.$('#invite').hidden,P.$('#link').value],[false,link]);
     assert(P.$('#invite').textContent.includes('Send this link to your friend. It is good for one seat in this game.'));
-    // in the value of the field and nowhere else
-    const elsewhere=P=>[P.root,...P.root.all()].flatMap(e=>Object.entries({...e,...e.attrs,...e.dataset})
-        .filter(([k,v])=>typeof v=='string'&&v.includes(KEY)&&!(e===P.$('#link')&&k=='value')).map(([k])=>e.id+' '+k));
-    eq(elsewhere(P),[]);eq([P.replaced.length,JSON.stringify(P.S.all).includes(KEY),P.location.hash],[0,false,'']);
+    // in the value of the field and nowhere else, its value attribute included
+    eq(elsewhere(P,P.$('#link')),[]);eq([P.replaced.length,JSON.stringify(P.S.all).includes(KEY),P.location.hash],[0,false,'']);
     await P.press(P.$('#copylink'));eq([P.copied,P.$('#copylink').textContent],[[link],'Copied.']);
     await P.pass(3000);eq(P.$('#copylink').textContent,'Copied.','the same link');
     // a reload shows it again
@@ -1736,16 +1739,18 @@ async theLink(){
     eq([R.$('#link').value,R.$('#copylink').textContent],[S.link,'Copy link']);
     // an answer that does not come says nothing about the link
     S.down=true;await R.pass(2000);eq(R.$('#invite').hidden,false);S.down=false;
+    // for a while after the game the server has it still
+    S.running=false;await R.pass(2000);eq([R.$('#invite').hidden,R.$('#link').value],[false,S.link],'the game is over');
     // and it goes away with the server's
     delete S.link;await R.pass(2000);eq([R.$('#invite').hidden,R.$('#link').value],[true,''])},
 async friendAsks(){
     const S=friend('Ben');const P=await page(S);
-    eq([P.$('#turn').textContent,P.panel()],['Waiting for the game to start',false]);
-    S.ready=true;await comes(P,V('land'),5);eq(P.q(),'Your first main phase.');
+    eq([P.$('#turn').textContent,P.panel()],['Waiting for the game to start',false]);eq(elsewhere(P),[]);
+    S.ready=true;await comes(P,V('land'),5);eq(P.q(),'Your first main phase.');eq(elsewhere(P),[]);
     await P.press('Pass');await P.pass(1000);eq(P.q(),'Waiting for Ada');
     await comes(P,V('ok'),6);await P.press('Let it resolve');await P.pass(1000);
     await P.press(P.$('#concede'));await P.pass(500);await P.press(P.$('#yes'));
-    Object.assign(S,{live:false,result:'Ada wins on turn 1'});await P.pass(5000);
+    Object.assign(S,{live:false,result:'Ada wins on turn 1'});await P.pass(5000);eq(elsewhere(P),[]);
     for(const[url,headers,body]of S.all){
         assert(['/game','/answer','/concede'].includes(url.split('?')[0]),url);
         eq(headers['X-Magic-Seat'],KEY,url);
@@ -1812,7 +1817,7 @@ async friendSeesTheResult(){
     S.frames.push(picture({at:1,nlog:1}));Object.assign(S,end);await P.pass(3000);
     eq([P.$('#sure').open,P.panel(),P.q(),P.names('#moves'),P.$('#concede').hidden],[false,true,"Ben wins on Ada's turn 1",[],true]);
     eq([P.$('#big').textContent,P.$('#pos').value],["Ben wins on Ada's turn 1",1]);
-    eq(hand(P),[''],'the other hand stays hidden');
+    eq(hand(P),[''],'the other hand stays hidden');eq(elsewhere(P),[]);
     const asked=S.all.length;assert(!S.all.some((x,i)=>i>0&&x[0].includes('from=0')),'not loaded again');
     // nothing asks any more, so the end of the link shows no error over the result
     S.key='gone';await P.pass(60000);
@@ -1824,7 +1829,7 @@ async friendSeesTheResult(){
     let free;T.hold=new Promise(r=>free=r);await Q.press('Pass');
     Object.assign(T,{live:false,result:'Game not finished',decision:0});await Q.pass(2000);
     const sent=T.all.length;T.refuse='You have no seat in a game that is on.';T.hold=null;free();await settle();await Q.pass(5000);
-    eq([T.all.length,Q.q(),Q.$('#told').textContent],[sent,'Game not finished','']);
+    eq([T.all.length,Q.q(),Q.$('#told').textContent],[sent,'Game not finished','']);eq(elsewhere(Q),[]);
     // the same after an answer that was taken: nothing follows it
     const U=friend('Ben',{ready:true,decision:5,view:V('land')});const R=await page(U);
     let go;U.hold=new Promise(r=>go=r);await R.press('Pass');
@@ -1832,14 +1837,14 @@ async friendSeesTheResult(){
     const had=U.all.length;U.hold=null;go();await settle();await R.pass(5000);eq(U.all.length,had);
     // a page that opens in the 30 seconds after the end
     const V2=friend('Ben',{ready:true,live:false,result:'Ada wins on turn 1'});const L=await page(V2);await L.pass(5000);
-    eq([V2.all.length,L.q(),L.panel()],[1,"Ada wins on Ada's turn 1",true])},
+    eq([V2.all.length,L.q(),L.panel()],[1,"Ada wins on Ada's turn 1",true]);eq(elsewhere(L),[])},
 async deadLink(){
     const nothing=(P,S)=>{
         eq([P.$('#nolink').hidden,P.$('#nolink').textContent,P.$('#nolink').getAttribute('role')],[false,'This link does not work.','alert']);
         // nothing of the page is left in it, and so none of the game
         eq(P.document.body.children.map(c=>c.id),['nolink']);
         for(const part of ['header','main','aside','footer','dialog','input','button','select'])eq(P.root.querySelector(part),null,part);
-        eq(P.root.textContent.match(/Mountain|Island|Ada|Ben|Swamp/g),null)};
+        eq(P.root.textContent.match(/Mountain|Island|Ada|Ben|Swamp/g),null);eq(elsewhere(P),[])};
     const quiet=async(P,S)=>{const n=S.all.length;await P.pass(60000);eq(S.all.length,n,'no more requests: '+S.all.slice(n));
         // and what is done to the window then raises nothing
         for(const f of P.moves)f({target:P.root,clientX:1,clientY:1});
@@ -1873,6 +1878,9 @@ async deadLink(){
         if(late){W.forbidden=true;await N.pass(2000)}
         nothing(N,W);await quiet(N,W);
         if(!late)eq(W.all.filter(x=>x[0]=='/options').length,0)}
+    // only a 403 says that about the link
+    const M=friend('Ben',{ready:true,missing:true});const L=await page(M);await L.pass(3000);
+    eq([L.$('#nolink').hidden,!!L.root.querySelector('header'),L.$('#notice').textContent.includes('Trying to reconnect')],[true,true,true]);
     // a friend's page that works loads another link too, and no other page does
     const F=await page(friend('Ben',{ready:true}));for(const f of F.hashes)f({});eq(F.reloads,1);
     const O=await page(server({people:null,frames:[picture()]}));for(const f of O.hashes)f({});eq(O.reloads,0)},
