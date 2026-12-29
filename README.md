@@ -170,7 +170,7 @@ The games are saved in `games/` like any other. With `./gradlew`, the card data 
     ./gradlew -q :app:run --args="--pictures=no"
 
 - **What Scryfall learns.** The names of the cards that show up, and your computer's internet address. The app asks only for a card that the page shows you, so never for one in a hidden hand.
-- **Where they are.** A picture is fetched when the card first shows up, and kept in `pictures/`, which is never committed. You can delete it. Saved pictures show without a network. A card without a picture looks as it always did.
+- **Where they are.** A picture is fetched when the card first shows up, and kept in `pictures/`, which is never committed. You can delete it, but that also forgets `--pictures=no`, so pictures are on again at the next start. Saved pictures show without a network. A card without a picture looks as it always did.
 - **Which picture.** The newest printing of the card. A token gets one only if it is certain which token it is.
 
 > Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.

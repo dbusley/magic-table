@@ -103,8 +103,9 @@ class PicturesTest {
     @Override
     public Pictures.Answer send(URI to, String json) throws IOException, InterruptedException {
       asked.add(new Asked(to, json, time.millis()));
-      if (hold != null) {
-        hold.await();
+      CountDownLatch held = hold;
+      if (held != null) {
+        held.await();
       }
       if (!answers.isEmpty()) {
         int status = answers.remove(0);
@@ -317,6 +318,23 @@ class PicturesTest {
       assertEquals(asked, net.asked.size());
     }
     noPartStays(net);
+    writtenBeside(net);
+  }
+
+  /** The file gets its name when it is whole: nothing is written through what has the name. */
+  private void writtenBeside(Scryfall net) throws Exception {
+    Path folder = temp.resolve("linked");
+    Path elsewhere = Files.writeString(temp.resolve("elsewhere"), "no picture");
+    Path file = folder.resolve("pictures").resolve(sha256("Shock") + ".webp");
+    Files.createDirectories(file.getParent());
+    Files.createSymbolicLink(file, elsewhere);
+    try (Pictures pictures = net.pictures(folder)) {
+      String key = key(pictures, "Shock");
+      pictures.get(key);
+      passing(net.time, "the picture", () -> there(pictures, key));
+      assertEquals("no picture", Files.readString(elsewhere));
+      assertFalse(Files.isSymbolicLink(file));
+    }
   }
 
   /** A save that fails at its last step leaves no part behind. */
@@ -475,8 +493,11 @@ class PicturesTest {
       assertNull(pictures.get(keys.get("")));
       net.hold.countDown();
       net.hold = null;
-      passing(net.time, "the last", () -> there(pictures, keys.get("Last")));
-      assertTrue(there(pictures, keys.get("Low")));
+      // Both at once: either of the two may be fetched first.
+      passing(
+          net.time,
+          "both pictures",
+          () -> there(pictures, keys.get("Low")) && there(pictures, keys.get("Last")));
       int asked = net.asked.size();
       for (String name : without) {
         assertNull(pictures.get(keys.get(name)), name);
@@ -530,7 +551,7 @@ class PicturesTest {
       try (Pictures pictures = other.pictures(folder)) {
         String key = key(pictures, "A");
         pictures.get(key);
-        passing(other.time, "loaded", () -> other.asked.size() == 2);
+        until("loaded", () -> other.asked.size() == 2);
         rest();
         assertEquals(0, pictures.get(key).length);
         assertFalse(Files.exists(folder.resolve("pictures")));
@@ -566,7 +587,23 @@ class PicturesTest {
                   String.valueOf(headers.get("Content-Type")),
                   new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
           String path = exchange.getRequestURI().getPath();
-          if (path.equals("/moved")) {
+          if (path.startsWith("/refused/")) {
+            // The status, and then a body that is too large or never ends.
+            exchange.sendResponseHeaders(Integer.parseInt(path.split("/")[2]), 0);
+            try {
+              if (path.endsWith("/large")) {
+                exchange.getResponseBody().write(new byte[5_000_001]);
+              } else {
+                exchange.getResponseBody().write(1);
+                exchange.getResponseBody().flush();
+                never.await();
+              }
+            } catch (IOException e) {
+              // Given up by the client.
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+          } else if (path.equals("/moved")) {
             exchange.getResponseHeaders().set("Location", "http://cards.invalid.scryfall.io/next");
             exchange.sendResponseHeaders(302, -1);
           } else if (path.equals("/large")) {
@@ -613,6 +650,13 @@ class PicturesTest {
               "GET " + image + "a.webp" + agent + "[image/webp] null ",
               "GET " + image + "moved" + agent + "[image/webp] null "),
           seen);
+      // A refusal counts by its status, whatever its body does.
+      for (int status : new int[] {401, 403, 429}) {
+        for (String body : List.of("large", "slow")) {
+          URI to = URI.create(image + "refused/" + status + "/" + body);
+          assertEquals(status, net.send(to, null).status(), body);
+        }
+      }
       assertThrows(IOException.class, () -> net.send(URI.create(image + "large"), null));
       long before = System.nanoTime();
       assertThrows(IOException.class, () -> net.send(URI.create(image + "slow"), null));
@@ -717,11 +761,16 @@ class PicturesTest {
     pictures.name(game);
     String key = game.get("pictures").properties().iterator().next().getValue().asString();
     pictures.get(key);
+    // Read once: the answer changes while the other thread works.
+    byte[][] got = new byte[1][];
     passing(
         net.time,
         "an answer",
-        () -> pictures.get(key) == null || pictures.get(key).length > 0);
-    return pictures.get(key);
+        () -> {
+          got[0] = pictures.get(key);
+          return got[0] == null || got[0].length > 0;
+        });
+    return got[0];
   }
 
   @Test

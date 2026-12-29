@@ -457,7 +457,15 @@ final class Pictures implements AutoCloseable {
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(json));
       }
-      var answer = client.sendAsync(request.build(), info -> new Limited());
+      // The status is enough for these. A body that drips or is too large must not hide a refusal.
+      var answer =
+          client.sendAsync(
+              request.build(),
+              info ->
+                  switch (info.statusCode()) {
+                    case 401, 403, 429 -> new Unread();
+                    default -> new Limited();
+                  });
       try {
         var got = answer.get(limit.toMillis(), TimeUnit.MILLISECONDS);
         return new Answer(got.statusCode(), got.body());
@@ -467,6 +475,28 @@ final class Pictures implements AutoCloseable {
         answer.cancel(true); // Ends the request if it is still on.
       }
     };
+  }
+
+  /** A body that is given up before any of it is read. */
+  private static final class Unread implements BodySubscriber<byte[]> {
+    @Override
+    public CompletionStage<byte[]> getBody() {
+      return CompletableFuture.completedFuture(new byte[0]);
+    }
+
+    @Override
+    public void onSubscribe(Flow.Subscription subscription) {
+      subscription.cancel();
+    }
+
+    @Override
+    public void onNext(List<ByteBuffer> buffers) {}
+
+    @Override
+    public void onError(Throwable problem) {}
+
+    @Override
+    public void onComplete() {}
   }
 
   /** A body that is given up when it grows past the limit. */

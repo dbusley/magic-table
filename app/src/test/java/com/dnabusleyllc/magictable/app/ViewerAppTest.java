@@ -415,15 +415,28 @@ class ViewerAppTest {
     // At first they are on, and nothing is written.
     assertTrue(asked(folder).contains("\"pictures\":{\"Shock\":\""), "on at first");
     assertTrue(Files.notExists(folder.resolve("pictures")));
+    // A game from the command line has them too.
+    Process game = playing(folder, Map.of());
+    try (BufferedReader out = lines(game)) {
+      int port = port(out, new StringBuilder());
+      String answer = WebTest.ask(port, get("/game?id=p1")).text();
+      assertTrue(answer.contains("\"pictures\":{\"Shock\":\""), answer);
+    } finally {
+      game.destroy();
+      assertTrue(game.waitFor(20, TimeUnit.SECONDS));
+    }
     assertEquals(before, asked(folder, "--pictures=no"));
     assertEquals(0, Files.size(off));
     assertEquals(before, asked(folder));
     assertTrue(asked(folder, "--pictures=yes").contains("\"pictures\":{\"Shock\":\""));
     assertTrue(Files.notExists(off));
     assertTrue(asked(folder).contains("\"pictures\""));
-    for (String value : List.of("--pictures=off", "--pictures=", "--pictures=No")) {
+    for (String value :
+        List.of("--pictures=off", "--pictures=", "--pictures=No", "--pictures", "--pictures no")) {
+      List<String> all = new ArrayList<>(List.of("--folder=" + folder));
+      all.addAll(List.of(value.split(" ")));
       assertStops(
-          child(folder, Map.of(), "--folder=" + folder, value), "--pictures must be yes or no.");
+          child(folder, Map.of(), all.toArray(String[]::new)), "--pictures must be yes or no.");
     }
     assertTrue(Files.notExists(off));
     // A choice that cannot be saved still counts for this start.

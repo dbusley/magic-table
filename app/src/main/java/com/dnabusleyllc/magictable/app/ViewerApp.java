@@ -43,8 +43,9 @@ public final class ViewerApp {
         deckB = arg.substring("--deck-b=".length());
       } else if (arg.startsWith("--format=")) {
         format = arg.substring("--format=".length());
-      } else if (arg.startsWith("--pictures=")) {
-        choice = arg.substring("--pictures=".length());
+      } else if (arg.equals("--pictures") || arg.startsWith("--pictures=")) {
+        // Without a value this is the word itself, which is refused like any other value.
+        choice = arg.substring(arg.indexOf('=') + 1);
       }
     }
     folder = folder.toAbsolutePath().normalize();
