@@ -1431,7 +1431,8 @@ public class ClaudeController extends PlayerControllerAi {
         continue;
       if (intent(a) != null) note(intent(a));
       Player foe = getGame().getPlayers().stream().filter(p -> p != player).findFirst().get();
-      if (burn(a, foe) > 0)
+      // A person must not learn a hidden card from the number. A pilot's guardrails read the line.
+      if (!(seat.person && secret(a)) && burn(a, foe) > 0)
         note("  BURN " + burn(a, foe) + " " + sureAttack(foe, root) + " " + foe.getLife());
       String title = "TARGET for " + src(a) + a.getDescription();
       for (GameObject o : about(a, () -> pick(title, c, min, max))) a.getTargets().add(o);
