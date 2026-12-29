@@ -340,11 +340,11 @@ def alone(view: dict) -> dict | None:
         and burn[0] + burn[1] >= burn[2]
         and label == foe
     ):
-        why = 'This wins the game unless they have a trick.'
+        why = 'This can win the game this turn, unless they have a trick.'
     elif p['kind'] == 'act' and label.startswith('play '):
         why = 'Play a land first. You can do the rest afterwards.'
     else:
-        why = 'The other moves waste something or help your opponent.'
+        why = "This is the only move left after the table's checks."
     return {'picks': [ids[i] for i in picks], 'why': why}
 
 

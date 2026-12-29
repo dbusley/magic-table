@@ -47,8 +47,8 @@ NO_MATH = {'problem': 'There is no combat math for this question.'}
 UNREADABLE = {'problem': 'The question could not be read.'}
 NO_ANSWER = {'problem': 'The model gave no usable answer.'}
 ATTACK_WINS = 'Attacking with everything wins the game unless they have a trick.'
-WINS = 'This wins the game unless they have a trick.'
-OTHERS = 'The other moves waste something or help your opponent.'
+WINS = 'This can win the game this turn, unless they have a trick.'
+OTHERS = "This is the only move left after the table's checks."
 LAND = 'Play a land first. You can do the rest afterwards.'
 
 
