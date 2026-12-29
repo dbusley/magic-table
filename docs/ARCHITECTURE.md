@@ -93,9 +93,11 @@ The owner's port:
 | Request | What it does |
 | --- | --- |
 | `GET /`, `/ada.svg`, `/ben.svg` | The page and its pictures |
-| `GET /options` | What the menu needs. With friends also `link`, while one works, and `"friends": true` |
+| `GET /options` | What the menu needs. With friends also `link`, while one works, and `"friends": true`. Last, `"builder": true` |
 | `GET /games`, `/game` | The finished games, and one game, also the live one |
 | `GET /picture/KEY` | The picture of a card (spec 056) |
+| `GET /decks`, `/deck?id=` | The decks, and one with its text (spec 060) |
+| `POST /check`, `/save` | A check of a deck's text, and saving one of the player's own (spec 060) |
 | `POST /start`, `/stop`, `/answer`, `/concede` | A set, its end, and what a person does |
 
 The friends' port has these and no others. Every other path is a 404:

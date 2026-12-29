@@ -66,6 +66,8 @@ public class DeckCheck {
         System.exit(1);
       }
       if (lines.contains("QUIET")) {
+        // What was answered before is heard.
+        System.out.flush();
         System.exit(0);
       }
       if (lines.contains("FLOOD")) {

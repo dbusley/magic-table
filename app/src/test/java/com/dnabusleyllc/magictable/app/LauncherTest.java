@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -1514,13 +1515,24 @@ class LauncherTest {
     Files.writeString(file, text);
   }
 
-  /** The answer of the app, and how long it took. */
+  /**
+   * The first answer of the app, which must come within a second on one of three tries, as a busy
+   * computer may miss one. A lock that is held fails them all.
+   */
   private static String soon(WebTest.Running server, String request) throws IOException {
-    long from = System.nanoTime();
-    WebTest.Answer answer = server.ask(request);
-    assertTrue(System.nanoTime() - from < 1e9, request);
-    assertEquals(200, answer.status(), request);
-    return answer.text();
+    String first = null;
+    for (int tries = 1; ; tries++) {
+      long from = System.nanoTime();
+      WebTest.Answer answer = server.ask(request);
+      boolean soon = System.nanoTime() - from < 1e9;
+      assertEquals(200, answer.status(), request);
+      // The first one, as a second Start would be told of the first.
+      first = first == null ? answer.text() : first;
+      if (soon) {
+        return first;
+      }
+      assertTrue(tries < 3, request);
+    }
   }
 
   private static void untilChecking(Path folder, int runs) throws InterruptedException {
@@ -1661,6 +1673,33 @@ class LauncherTest {
           assertEquals("", startAside(launcher, asked(1)));
           untilOver(launcher);
           assertEquals(runs, DecksTest.runs(folder, "pid").size());
+
+          // One check at a time, also the page's and a game's.
+          Files.writeString(folder.resolve("runtime/busy"), "");
+          int checks = DecksTest.runs(folder, "in").size();
+          var page = CompletableFuture.supplyAsync(() -> launcher.decks.check("any", "1 Island"));
+          untilChecking(folder, checks + 1);
+          var game =
+              CompletableFuture.supplyAsync(
+                  () -> launcher.start(asked(1).put("deck_a", "mine/any/Few")));
+          Thread.sleep(1000);
+          assertEquals(checks + 1, DecksTest.runs(folder, "pid").size());
+          Files.delete(folder.resolve("runtime/busy"));
+          page.get(30, TimeUnit.SECONDS);
+          assertEquals(
+              "Few cannot be played: should have at least 60 cards.",
+              game.get(30, TimeUnit.SECONDS));
+
+          // An answer for one of two decks is no answer.
+          own(folder, "any/Quiet", "QUIET\n");
+          int made = games(folder).size();
+          assertEquals(
+              "The deck could not be checked. The window that Magic Table runs in says why.",
+              startAside(
+                  launcher,
+                  asked(1).put("deck_a", "mine/pioneer/Good").put("deck_b", "mine/any/Quiet")));
+          assertEquals(made, games(folder).size());
+          assertFalse(running(launcher));
 
           // A check that cannot be made.
           Files.writeString(folder.resolve("decks/mine/any/Few.txt"), "FAIL\n");

@@ -7,6 +7,7 @@ import static com.dnabusleyllc.magictable.app.TableTest.until;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -159,7 +160,7 @@ class DecksTest {
   void whenACheckFails() throws Exception {
     make();
     assertEquals(Duration.ofSeconds(30), decks.limit);
-    for (String format : List.of("", "vintage", "Standard", "standard 1", "brawl\n")) {
+    for (String format : List.of("", "vintage", "../..", "Standard", "standard 1", "brawl\n")) {
       assertEquals(error("Pick a format."), decks.check(format, GOOD).toString(), format);
     }
     for (String text : List.of("", "   ", "\n\r\n \t")) {
@@ -309,6 +310,8 @@ class DecksTest {
     assertFalse(Files.exists(folder.resolve("decks/mine/brawl")));
     // Nor one that could not be checked.
     assertEquals(error("Paste a deck first."), decks.save("any", "Empty", " ", "").toString());
+    // decks/mine/../.. is the folder itself, which no name is looked for in.
+    Files.writeString(folder.resolve("Nowhere.txt"), "");
     for (String format : List.of("", "..", "../..", "mine", "standard/x", "Standard")) {
       assertEquals(
           error("Pick a format."), decks.save(format, "Nowhere", GOOD, "").toString(), format);
@@ -371,7 +374,8 @@ class DecksTest {
     write(folder, "mine/standard/Burn.txt", "as it was\n");
     String taken = error("There is already a deck called Burn for Standard. Pick another name.");
     for (String name : List.of("Burn", "burn", "BURN")) {
-      for (String was : List.of("", "mine/standard/Other", "mine/modern/Burn", "Burn", "burn")) {
+      for (String was :
+          List.of("", "mine/standard/Other", "mine/modern/Burn", "Burn", "mine/standard/burn")) {
         assertEquals(taken, decks.save("standard", name, GOOD, was).toString(), name + " " + was);
       }
     }
@@ -472,9 +476,31 @@ class DecksTest {
     assertEquals(Map.of("", "", "Secret.txt", "not a deck of yours\n"), files(outside));
     // A file that is made as any other, not for its owner alone.
     write(folder, "mine/any/usual", "");
+    // Either of the two saves at once may have won.
+    Path won = folder.resolve("decks/mine/any/Twice.txt");
     assertEquals(
         Files.getPosixFilePermissions(folder.resolve("decks/mine/any/usual")),
-        Files.getPosixFilePermissions(folder.resolve("decks/mine/any/Twice.txt")));
+        Files.getPosixFilePermissions(Files.exists(won) ? won : won.resolveSibling("twice.txt")));
+  }
+
+  @Test
+  void twoDecksThatDifferInCaseAlone() throws Exception {
+    make();
+    write(folder, "mine/standard/Burn.txt", "as it was\n");
+    Path other = folder.resolve("decks/mine/standard/burn.txt");
+    assumeFalse(Files.exists(other), "this file system takes them for one");
+    Files.writeString(other, "the other\n");
+    assertEquals(
+        error("There is already a deck called Burn for Standard. Pick another name."),
+        decks.save("standard", "Burn", GOOD, "mine/standard/burn").toString());
+    assertEquals("as it was\n", Files.readString(other.resolveSibling("Burn.txt")));
+  }
+
+  @Test
+  void aDeckThatIsGoneStartsNoGame() throws Exception {
+    make();
+    assertEquals("There is no such deck.", decks.problem(List.of("mine/any/Gone")));
+    assertEquals(Map.of(), runs(folder, "pid"));
   }
 
   @Test
