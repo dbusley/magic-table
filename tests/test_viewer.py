@@ -1095,7 +1095,7 @@ async function friendsPort(S,url,o,json){
     const refuse=(status,text)=>({status,json:async()=>{throw Error(text)}});
     if(!['/game','/answer','/concede'].includes(path))return refuse(404,'Not found.');
     if((o&&o.headers||{})['X-Magic-Seat']!==S.key)return refuse(403,'This link does not work.');
-    if(S.missing)return refuse(404,'Not found.');
+    if(S.fails)return refuse(S.fails,'Something is wrong.');
     if(o.method=='POST'){const body=JSON.parse(o.body);S.posts.push([url,body]);
         if(S.hold){await S.hold;if(S.gone)return refuse(403,'This link does not work.')}
         const error=S.refuse;if(!error&&path=='/answer')S.decision=0;return json({error})}
@@ -1110,7 +1110,7 @@ async function friendsPort(S,url,o,json){
         if(view.you){view.you.name=seat;view.them.name=seat=='Ben'?'Ada':'Ben'}}
     return json(a)}
 async function serve(S,url,o){
-    (S.all=S.all||[]).push([url,(o&&o.headers)||{},(o&&o.body)||'']);
+    (S.all=S.all||[]).push([url,(o&&o.headers)||{},(o&&o.body)||'',o&&o.signal&&o.signal.ms]);
     if(S.down)throw Error('down');
     const json=x=>({status:200,json:async()=>JSON.parse(JSON.stringify(x))});
     if(S.key)return friendsPort(S,url,o,json);
@@ -1697,9 +1697,10 @@ const KEY='Ab-_0123456789'.repeat(4).slice(0,43);
 // a friend's page on the friends' port
 function friend(seat,more){return server(Object.assign({seat,key:KEY,hash:'#seat='+KEY,ready:false,people:null},more))}
 // where the page has the secret, or all of it but one end: texts, properties, attributes and data
+const secret=v=>typeof v=='string'&&(v.includes(KEY.slice(1))||v.includes(KEY.slice(0,-1)));
 const elsewhere=(P,field)=>[P.root,...P.root.all()].flatMap(e=>[e,e.attrs,{...e.dataset}].flatMap((o,i)=>Object.entries(o)
-    .filter(([k,v])=>typeof v=='string'&&(v.includes(KEY.slice(1))||v.includes(KEY.slice(0,-1)))&&!(!i&&k=='value'&&e===field))
-    .map(([k])=>e.tagName+'#'+e.id+' '+k)));
+    .filter(([k,v])=>secret(v)&&!(!i&&k=='value'&&e===field)).map(([k])=>e.tagName+'#'+e.id+' '+k)))
+    .concat(secret(P.document.title)?['the title of the window']:[]);
 Object.assign(SCENARIOS,{
 async friendInTheMenu(){
     const S=server({id:'',people:null,frames:[],running:false,friends:true});const P=await page(S);
@@ -1758,6 +1759,8 @@ async friendAsks(){
         assert(!/[?&](as|game|id|feed)=/.test(url),url);
         if(body)eq(Object.keys(JSON.parse(body)).filter(k=>k=='as'||k=='game'),[],body)}
     eq(S.all[0][0],'/game?from=0&decision=0');
+    // one that gets no answer is given up after 10 seconds, or the page would never ask again
+    eq([...new Set(S.all.filter(x=>x[0].startsWith('/game')).map(x=>x[3]))],[10000]);
     assert(S.all.some(x=>x[0]=='/game?from=1&decision=5'),'the question it has');
     eq(P.posts(),[{decision:5,answer:'pass'},{decision:6,answer:'ok'},{}]);
     eq([P.replaced,P.location.hash],[[],'#seat='+KEY])},
@@ -1835,6 +1838,9 @@ async friendSeesTheResult(){
     let go;U.hold=new Promise(r=>go=r);await R.press('Pass');
     Object.assign(U,{live:false,result:'Game not finished',decision:0});await R.pass(2000);
     const had=U.all.length;U.hold=null;go();await settle();await R.pass(5000);eq(U.all.length,had);
+    // only the end of the game ends the asking, not a result alone
+    const W=friend('Ben',{ready:true,result:'Ada wins on turn 1'});const N=await page(W);
+    const before=W.all.length;await N.pass(5000);assert(W.all.length>before+5,W.all.length+' after '+before);
     // a page that opens in the 30 seconds after the end
     const V2=friend('Ben',{ready:true,live:false,result:'Ada wins on turn 1'});const L=await page(V2);await L.pass(5000);
     eq([V2.all.length,L.q(),L.panel()],[1,"Ada wins on Ada's turn 1",true]);eq(elsewhere(L),[])},
@@ -1852,10 +1858,12 @@ async deadLink(){
         for(const f of P.clicks)f({target:P.root,detail:1});await P.scroll();await P.resize();
         for(const f of P.sized.values())f();await settle();eq(S.all.length,n)};
     // a wrong secret, and an address without one
-    for(const hash of ['#seat='+'w'.repeat(43),'','#seat='+KEY.slice(1),'#seat='+KEY+'.','#Seat='+KEY]){
+    for(const hash of ['#seat='+'w'.repeat(43),'','#seat='+KEY.slice(1),'#seat='+KEY+'.','#Seat='+KEY,'#seat%3D'+KEY,'#seat%3d'+KEY]){
         const S=friend('Ben',{ready:true,hash});const P=await page(S);nothing(P,S);await quiet(P,S);
         // the secret is in no path, also when the address is cut off or spoiled
-        for(const[url,headers]of S.all){assert(!url.includes(KEY.slice(1)),url);assert(!url.includes('seat'),url)}
+        for(const[url]of S.all){assert(!url.includes(KEY.slice(1)),url);assert(!url.includes('seat'),url);
+            // only the game that is on is asked for, by a link that is no friend's
+            if(url.startsWith('/game?')&&!hash.startsWith('#seat=w'))assert(url.startsWith('/game?id=live&'),url)}
         // a new link in the same tab loads the page again
         eq(P.reloads,0);for(const f of P.hashes)f({});eq(P.reloads,1)}
     // in the middle of a game
@@ -1879,8 +1887,9 @@ async deadLink(){
         nothing(N,W);await quiet(N,W);
         if(!late)eq(W.all.filter(x=>x[0]=='/options').length,0)}
     // only a 403 says that about the link
-    const M=friend('Ben',{ready:true,missing:true});const L=await page(M);await L.pass(3000);
-    eq([L.$('#nolink').hidden,!!L.root.querySelector('header'),L.$('#notice').textContent.includes('Trying to reconnect')],[true,true,true]);
+    for(const fails of [401,404,500]){
+        const M=friend('Ben',{ready:true,fails});const L=await page(M);await L.pass(3000);
+        eq([L.$('#nolink').hidden,!!L.root.querySelector('header'),L.$('#notice').textContent.includes('Trying to reconnect')],[true,true,true],fails)}
     // a friend's page that works loads another link too, and no other page does
     const F=await page(friend('Ben',{ready:true}));for(const f of F.hashes)f({});eq(F.reloads,1);
     const O=await page(server({people:null,frames:[picture()]}));for(const f of O.hashes)f({});eq(O.reloads,0)},

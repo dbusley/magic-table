@@ -210,20 +210,22 @@ Below, `my-computer.tail1234.ts.net` is made up. Use the address that Tailscale 
    Look for another rule that allows them more. A rule with `"src": ["*"]` covers your friend too. Change it to `"src": ["autogroup:member"]`, which is only the people of your own network.
 4. **You:** share this one computer with your friend, by email, from the Machines page of the admin console. The invitation works once, and an unused one ends after 30 days.
 5. **Your friend:** makes a Tailscale account, installs the app, accepts the invitation and stays connected.
-6. **You:** start the app with `--friends=` and your address:
+6. **You:** start the app with `--friends=` and your address, on a Mac or Linux, in this folder:
 
-       ./gradlew -q :app:run --args="--friends=https://my-computer.tail1234.ts.net"
+       ./magic-table-java.command --friends=https://my-computer.tail1234.ts.net
+
+   It finds a JDK 21, unpacks the card data if needed and starts the app. It needs a network the first time.
 
    Pick `Me` for one seat and `A friend` for the other, press Start, and send your friend the link that the page shows.
 7. **To end it for good:** run `tailscale serve --https=443 off`, and stop sharing the computer. Until then Serve stays on, also when the app is closed and after a restart.
 
 **Never use `tailscale funnel` for this**, which opens the port to the whole internet, **or Tailscale's userspace mode** (`--tun=userspace-networking`), in which a friend could reach more than their own seat.
 
-**The link.** It is good for one seat in one game. Whoever has the link and your share can play that seat. It works for 30 seconds after the game, so that your friend sees who won. Then, or if it is wrong or old, the page says `This link does not work.` Your friend opens it in a browser and gets the board and their own seat, with no menu, no saved games and no card pictures. They never see your hand or the names of the decks, also after the game.
+**The link.** It is good for one seat in one game. Whoever has the link and your share can play that seat. While the game is on, a friend who closed the page can open the same link again. It works for 30 seconds after the game, so that your friend sees who won. After that, or if it is wrong or old, a page that is opened or reloaded says `This link does not work.` A page that already shows the result keeps it. Your friend opens it in a browser and gets the board and their own seat, with no menu, no saved games and no card pictures. They never see your hand or the names of the decks, also after the game.
 
 **What a friend can guess, and you about them.** The table asks a person only when there is something to decide, so a wait tells that the other one can do something. The page and the log can also tell that something hidden changed, and the number behind a card that was shown says a little about the rest of the deck.
 
-The owner of the computer runs the game, so your friend has to trust you. So far you pick both decks, and a friend who closes the page leaves the game waiting until you press Stop or Concede.
+The owner of the computer runs the game, so your friend has to trust you. So far you pick both decks, and a friend who closes the page leaves the game waiting until they open the link again, or you press Stop or Concede.
 
 ## Help for small models
 
