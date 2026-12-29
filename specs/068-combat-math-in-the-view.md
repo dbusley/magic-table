@@ -161,5 +161,4 @@ Expect about 80 lines of code in two files: 65 in `ClaudeController` and 15 in `
 
 ## 7. Open questions
 
-1. **Only in the views of a person's seat?** I read "for that seat only" this way. A model's view could have the numbers too, and step R would need them. But then plain games would work them out as well, and that may change those games, so new benchmarks could not be compared with old ones. Suggestion: only a person's seat for now.
-2. **Should the page show you the numbers too?** They will be in the view, also without a coach, and it would be a small change. But then every game of yours has help, and nothing in the saved game says so. Suggestion: no. If you want them, it gets a switch and a spec of its own.
+None

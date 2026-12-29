@@ -38,7 +38,7 @@ After this spec the server can do it and the page does not offer it yet.
 ## 2. Non-goals
 
 - Any change to `viewer.html`, to a Python file, to `src/` or to `runtime.zip`.
-- Two people in one game. Section 4 has the rule that the spec for it must keep.
+- Two people in one game. That is spec 063, and section 4 has the rule that both keep.
 - A coach in Brawl or Commander, on the command line, or in `play.py` and `app.py`.
 - A coach for a model or for Forge's AI.
 - Waiting for the coach anywhere, or a button that plays what it suggests.
@@ -160,9 +160,9 @@ It is asked in three places on the server, and what the page shows does not matt
 2. `Table.coach`, before the game.
 3. `POST /coach`, during the game.
 
-**The rule for the play-with-friends spec.** That is spec 063, a draft on `docs/spec-063` when this was written. The two fit: its pilot is called `friend`, which `Coach.allowed` refuses, and a friend's answer is built field by field, so `seat.coach` does not reach a friend by itself. But 063 does not mention the coach yet. It has to have this sentence and a criterion for it:
+**Playing with a friend.** Spec 063 is approved and has the same rule, under "No coach between people". It gives a friend's side no coach (its AC-22) and leaves the refusal on the owner's port and its tests to this spec. Its pilot `friend` is one of the texts that `Coach.allowed` refuses. This holds whichever of the two is built first:
 
-> When both seats are people, the server refuses a coach for either of them, at the start and during the game, whatever the page sends. `Coach.allowed` does not change, and the tests of AC-1 and AC-2 of spec 066 still pass.
+> When both seats are people, the server refuses a coach for either of them, at the start and during the game, whatever the page sends.
 
 Backlog item 52 says so too.
 
@@ -241,9 +241,9 @@ Expect about 290 lines of code in five files: 150 in `Coach`, 80 in `Table`, 35 
 
 **Only against an AI**
 
-- **AC-1** `allowed` is true for `me` against `ai` and against `local:NAME`, in either seat. It is false for two people, two AIs, and every other text as the opponent. With `me` in both seats and a coach, `/start` gives the text of `NO_COACH`, and not the one about two people.
+- **AC-1** `allowed` is true for `me` against `ai` and against `local:NAME`, in either seat. It is false for two people, for `me` against `friend` in either seat, for two AIs, and for every other text as the opponent. With `me` in both seats and a coach, `/start` gives the text of `NO_COACH`, and not the one about two people.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/LauncherTest.java::coachOnlyAgainstAnAi
-- **AC-2** In a `Table` with two people, `coach` before the game throws, `POST /coach` for each seat gives the text of `NO_COACH`, no process is started, and `seat` has no `coach`. The requests are sent without the page.
+- **AC-2** In a `Table` with two people, and in one with `me` and `friend` if spec 063 is built, `coach` before the game throws, `POST /coach` for each seat gives the text of `NO_COACH`, no process is started, and `seat` has no `coach`. The requests are sent without the page.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java::noCoachBetweenPeople
 - **AC-3** Without `coach` in `/start`, no `coach.py` is started in the whole game, and `state` is `off`.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/LauncherTest.java::coachIsOffByDefault

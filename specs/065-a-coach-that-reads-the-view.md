@@ -300,4 +300,4 @@ The model server in these tests is a stand-in. The views come from real games, o
 
 ## 7. Open questions
 
-1. **Who gives the reason when the guardrails leave one move?** The move is fixed, so a model could only explain it. That takes seconds, and a small model may give a wrong reason for a right move. But a fixed sentence says less about your board, and you will see the ones for a land and for keeping a hand often. Suggestion: the fixed sentences of section 4, at once and without a model.
+None
