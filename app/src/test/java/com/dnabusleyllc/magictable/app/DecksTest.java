@@ -423,6 +423,22 @@ class DecksTest {
     said.sort(null);
     assertEquals(List.of("", "There is already a deck  for Any cards. Pick another name."), said);
 
+    // A deck of that name that comes while this one is checked: asked again before the write, under
+    // the lock that every save takes.
+    CompletableFuture<ObjectNode> late;
+    synchronized (decks) {
+      int before = runs(folder, "in").size();
+      late = CompletableFuture.supplyAsync(() -> decks.save("any", "Late", GOOD, ""));
+      until("the check", () -> runs(folder, "in").size() > before);
+      until("its end", () -> runs(folder, "pid").keySet().stream().noneMatch(TableTest::alive));
+      Thread.sleep(500);
+      assertFalse(late.isDone(), "a save does not wait for the other");
+      write(folder, "mine/any/late.txt", "first\n");
+    }
+    assertEquals(
+        error("There is already a deck called late for Any cards. Pick another name."),
+        late.get(30, TimeUnit.SECONDS).toString());
+
     // A write that fails leaves the old file, and no part of the new one.
     Path mine = burn.getParent();
     write(folder, "mine/standard/Burn.txt", "as it was\n");

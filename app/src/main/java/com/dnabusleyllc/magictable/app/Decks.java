@@ -61,8 +61,8 @@ final class Decks {
     FORMATS.forEach(f -> formats.addObject().put("id", f).put("name", shown(f)));
     Comparator<ObjectNode> order =
         Comparator.<ObjectNode, Boolean>comparing(e -> !e.get("mine").asBoolean())
-            .thenComparing(e -> e.get("name").asString(), String.CASE_INSENSITIVE_ORDER)
-            .thenComparing(e -> FORMATS.indexOf(e.get("format").asString()));
+            // all() has decks of one name in the order of the formats.
+            .thenComparing(e -> e.get("name").asString(), String.CASE_INSENSITIVE_ORDER);
     all().stream().map(Decks::entry).sorted(order).forEach(answer.putArray("list")::add);
     return answer;
   }
