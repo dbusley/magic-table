@@ -270,6 +270,12 @@ Small models are bad at arithmetic and easy to distract. So by default the table
 
 `--plain` turns off the first three. A few things stay on: duplicate actions, endless repeats and unpayable X values are left off the menu, forced choices are answered, and Cavern of Souls is tapped. An endless repeat is an action tried three times in a turn, or the same answer given three times to the same question while nothing in the game changes. The model gets extra tries if its answer cannot be used. After that, a safe legal move is made for it. The summary counts those moves. More than a few percent means the model is too small, or its context is.
 
+### A trial: the target first
+
+With help, some models rarely attack a planeswalker. `--target-first` asks such an attack as two questions: first who to attack, then which creatures. It applies only when there is a planeswalker to attack. It is a trial, to find out whether it wins more games, and is off unless you give it. It needs a model and help, so it cannot be used with `--plain` or `--compare`. To measure it, play two runs on the same deals, one with it, and compare them with `bench.py`.
+
+    python3 play.py decks/red.txt decks/control_lantern.txt --ada local --ben ai --games 200 --deals 3 --save --target-first
+
 ## Does the help work?
 
 The mirror test gives both sides the same deck, so 50% means the model plays as well as Forge's AI. Each round is played once plain and once with help. Both use the same number of votes (`--votes`, default 1), so help is the only difference.
