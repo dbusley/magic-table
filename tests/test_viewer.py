@@ -1740,7 +1740,7 @@ async function friendsPort(S,url,o,json){
     if(!picture&&!['/game','/answer','/concede'].includes(path))return refuse(404,'Not found.');
     if((o&&o.headers||{})['X-Magic-Seat']!==S.key)return refuse(403,'This link does not work.');
     // the pictures of spec 074
-    if(picture){const key=path.slice(9);(S.got=S.got||[]).push(key);
+    if(picture){const key=path.slice(9);(S.got=S.got||[]).push(key);if(S.wait)await S.wait;
         const status=(S.status||{})[key]||200;if(status=='down')throw Error('down');
         return{status,arrayBuffer:async()=>{if(S.cut==key)throw Error('cut');
             return new TextEncoder().encode('RIFF....WEBP'+key).buffer}}}
@@ -3120,7 +3120,9 @@ async friendsPictures(){
     // they are ready later, when nothing else happens: the hand is drawn with them. A copy of a card that just
     // left goes as a picture makes the cards wider
     const ghost=P.document.createElement('div');ghost.className='ghost';P.$('#fx').append(ghost);
-    S.keys=keys;await P.pass(3000);eq(P.$('#fx').querySelectorAll('.ghost'),[]);
+    // One picture at a time, as on the owner's page.
+    let free;S.wait=new Promise(r=>free=r);S.keys=keys;await P.pass(3000);eq(S.got.length,1,'one at a time');
+    S.wait=null;free();await P.pass(3000);eq(P.$('#fx').querySelectorAll('.ghost'),[]);
     eq([h().classList.contains('pics'),P.$('#note').hidden],[true,false]);
     eq([has('Shock'),has('Bear'),has('Wall'),has('Gone'),has('Cut')],[[src(keys.Shock)],[],[],[],[]]);
     // once each, but again after 202 and after a body that was cut off
@@ -3136,7 +3138,10 @@ async friendsPictures(){
     for(const[url,headers]of S.all){eq(headers['X-Magic-Seat'],KEY,url);assert(!url.includes(KEY),url)}
     for(const e of P.root.all())assert(!(String(e.src)+JSON.stringify(e.attrs)).includes(KEY)&&!String(e.src).startsWith('/picture/'),e.src);
     // the owner's page asks as before: an address, and no header
-    const O=boardWithPictures(),Q=await page(O);await Q.pass(2000);
+    const O=boardWithPictures();let go;O.wait=new Promise(r=>go=r);const Q=await page(O);
+    // and its pictures leave a copy of a card that left where it is
+    const copy=Q.document.createElement('div');copy.className='ghost';Q.$('#fx').append(copy);
+    O.wait=null;go();await Q.pass(2000);eq(Q.$('#fx').querySelectorAll('.ghost').length,1);
     eq(Q.card('Bear').children[0].src,'/picture/'+O.keys.Bear);
     const mine=O.all.filter(x=>x[0].startsWith('/picture/'));assert(mine.length);
     for(const[url,headers]of mine)eq(headers,{},url)},

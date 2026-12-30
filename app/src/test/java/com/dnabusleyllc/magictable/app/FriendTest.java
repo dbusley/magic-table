@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import com.dnabusleyllc.magictable.app.WebTest.Answer;
 import java.io.ByteArrayOutputStream;
@@ -28,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -1403,7 +1405,10 @@ class FriendTest {
   @Test
   void picturesNeedTheLink() throws Exception {
     PicturesTest.Scryfall net = scryfall();
-    try (Pictured app = pictured(pictureFolder("folder"), net)) {
+    Path written = pictureFolder("folder");
+    // As a person may write it.
+    Files.writeString(written.resolve("decks/zzada_deck.txt"), "1 qada card\n59 Mountain\n");
+    try (Pictured app = pictured(written, net)) {
       String none = dated(app.friend(fget("/game", null)));
       assertTrue(none.startsWith("403 ") && none.endsWith(BAD), none);
       assertEquals(none, dated(app.friend(fget("/picture/" + "0".repeat(32), null))));
@@ -1418,7 +1423,7 @@ class FriendTest {
             }
           });
       // All of both decks, asked for at once.
-      assertEquals(List.of("Mountain", "Qada Card", "Qben Card"), net.asked.get(0).names());
+      assertEquals(List.of("Mountain", "Qben Card", "qada card"), net.asked.get(0).names());
       ObjectNode theirs = app.theirs(old);
       // Only names of the cards in this answer: nothing of the owner's deck.
       for (String name : theirs.get("pictures").propertyNames()) {
@@ -1449,6 +1454,11 @@ class FriendTest {
           "the owner's picture",
           () -> ("" + app.launcher().shown("live", 0, 0, "Ada", 0)).contains("Qada Card"));
       JsonNode mine = json(app.ask(get("/game?as=Ada"))).get("pictures").get("Qada Card");
+      // By the pilots of this answer the owner's page is known to be in a game with a friend, and the
+      // picture that was fetched at the start is theirs at once, however the deck wrote the name.
+      String pilots = json(app.ask(get("/game?as=Ada"))).get("pilots").toString();
+      assertTrue(pilots.contains("a friend"), pilots);
+      assertEquals(200, app.ask(get("/picture/" + mine.asString())).status());
       Answer owners = app.friend(fget("/picture/" + mine.asString(), old));
       assertEquals(404, owners.status());
       assertEquals(dated(app.friend(fget("/picture/" + "0".repeat(32), old))), dated(owners));
@@ -1494,6 +1504,18 @@ class FriendTest {
       // With one, the decks are, at the start.
       app.start("me", "friend");
       until("the decks", () -> !net.asked.isEmpty());
+      assertEquals(error(""), app.ask(post("/stop", "{}")).text());
+    }
+    // A deck that cannot be read leaves no names, also not those of the other one.
+    Path unread = pictureFolder("unread");
+    Path second = unread.resolve("decks/zzben_deck.txt");
+    Files.setPosixFilePermissions(second, Set.of());
+    assumeFalse(Files.isReadable(second), "this user reads everything");
+    PicturesTest.Scryfall none = scryfall();
+    try (Pictured app = pictured(unread, none)) {
+      app.start("me", "friend");
+      Thread.sleep(200);
+      assertEquals(List.of(), none.asked);
     }
   }
 }

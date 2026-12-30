@@ -16,8 +16,10 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -66,7 +68,9 @@ final class Pictures implements AutoCloseable {
     final Set<String> colors;
     final Set<String> types;
     final String text;
-    final String file;
+    // A card of prepare() has its name as a person wrote it, until Scryfall says how it is spelled.
+    String file;
+    boolean written;
     URI address;
     boolean none;
     // Whether a page has asked for it, so it stays in line when a new game takes its own out.
@@ -101,6 +105,8 @@ final class Pictures implements AutoCloseable {
   private long until;
   // The ones that had a picture then, or null before. It does not change after.
   private Set<Card> ready;
+  // The key of each of them, by its name without case and accents.
+  private final Map<String, String> spellings = new HashMap<>();
   // The keys that the friend has been told.
   private final Set<String> given = new HashSet<>();
   private final Thread thread = new Thread(this::fetch, "pictures");
@@ -125,10 +131,42 @@ final class Pictures implements AutoCloseable {
 
   /** Adds `pictures` to an answer of /game. */
   synchronized void name(ObjectNode game) {
+    boolean withFriend = false;
+    for (JsonNode pilot : game.path("pilots")) {
+      withFriend |= pilot.asString("").equals("a friend");
+    }
     ObjectNode pictures = game.putObject("pictures");
     for (var each : game.path("cards").properties()) {
-      pictures.put(each.getKey(), register(card(each.getKey(), each.getValue())));
+      Card card = card(each.getKey(), each.getValue());
+      String key = withFriend ? prepared(card) : null;
+      // What is saved under this very name stays the owner's picture.
+      if (key == null || !cards.get(key).file.equals(card.file) && saved(card) != null) {
+        key = register(card);
+      }
+      pictures.put(each.getKey(), key);
     }
+  }
+
+  /**
+   * The key of the card of prepare() that this one is, however the deck writes it, or null. So it
+   * is one card, fetched at the start, and not another one that a page asks for.
+   */
+  private String prepared(Card card) {
+    if (card.colors != null) {
+      return null;
+    }
+    String key = spellings.get(plain(card.name));
+    for (String side : card.name.split(" // ")) {
+      key = key != null ? key : spellings.get(plain(side));
+    }
+    return key;
+  }
+
+  /** The name without case and accents. */
+  private static String plain(String name) {
+    return Normalizer.normalize(name, Normalizer.Form.NFD)
+        .replaceAll("\\p{M}", "")
+        .toLowerCase(Locale.ROOT);
   }
 
   /** The key of this card. The first card of a file is the one that the key stands for. */
@@ -146,9 +184,16 @@ final class Pictures implements AutoCloseable {
       wanted.stream().filter(c -> !c.asked).forEach(queue::remove);
     }
     // By name, so that the order says nothing about a hand or a deck.
-    wanted =
-        new TreeSet<>(names)
-            .stream().map(n -> cards.get(register(new Card(n, null, null, null)))).toList();
+    spellings.clear();
+    wanted = new ArrayList<>();
+    for (String name : new TreeSet<>(names)) {
+      if (!spellings.containsKey(plain(name))) {
+        String key = register(new Card(name, null, null, null));
+        spellings.put(plain(name), key);
+        cards.get(key).written = true;
+        wanted.add(cards.get(key));
+      }
+    }
     ready = null;
     given.clear();
     until = clock.millis() + FOR_A_FRIEND;
@@ -183,7 +228,9 @@ final class Pictures implements AutoCloseable {
     }
     ObjectNode pictures = answer.putObject("pictures");
     for (var each : answer.path("cards").properties()) {
-      String key = register(card(each.getKey(), each.getValue()));
+      Card shown = card(each.getKey(), each.getValue());
+      String key = prepared(shown);
+      key = key != null ? key : register(shown);
       Card card = cards.get(key);
       // A token is on the battlefield, where both see it.
       if (card.colors != null || ready.contains(card)) {
@@ -388,16 +435,33 @@ final class Pictures implements AutoCloseable {
         JsonNode face = null;
         // The card of this name, else one with a face of this name. The order says nothing.
         for (JsonNode each : found.path("data")) {
-          JsonNode side = face(each, card.name);
-          boolean whole = each.path("name").asString("").equalsIgnoreCase(card.name);
+          JsonNode side = face(each, card.name, card.written);
+          String name = each.path("name").asString("");
+          boolean whole =
+              card.written
+                  ? plain(name).equals(plain(card.name))
+                  : name.equalsIgnoreCase(card.name);
           if (whole || match == null && side != null) {
             match = each;
             face = side;
           }
         }
+        if (card.written && match != null) {
+          spell(card, match, face);
+        }
         found(card, match, face);
       }
     }
+  }
+
+  /**
+   * Keeps a picture of prepare() under Scryfall's spelling of the name, which is Forge's too, so
+   * that there is one file for the card. Forge calls a split card by both halves.
+   */
+  private static void spell(Card card, JsonNode match, JsonNode face) {
+    boolean both = face == null || match.path("layout").asString("").equals("split");
+    String name = (both ? match : face).path("name").asString("");
+    card.file = sha256(name) + ".webp";
   }
 
   private void search(Card token) throws IOException, InterruptedException {
@@ -415,7 +479,7 @@ final class Pictures implements AutoCloseable {
     JsonNode face = null;
     Set<String> sizes = new TreeSet<>();
     for (JsonNode each : found.path("data")) {
-      JsonNode side = face(each, token.name);
+      JsonNode side = face(each, token.name, false);
       JsonNode one = side != null ? side : each;
       if (one.path("name").asString("").equalsIgnoreCase(token.name) && fits(token, each, one)) {
         sizes.add(one.path("power").asString("") + "/" + one.path("toughness").asString(""));
@@ -448,9 +512,10 @@ final class Pictures implements AutoCloseable {
     return list;
   }
 
-  private static JsonNode face(JsonNode card, String name) {
+  private static JsonNode face(JsonNode card, String name, boolean written) {
     for (JsonNode face : card.path("card_faces")) {
-      if (face.path("name").asString("").equalsIgnoreCase(name)) {
+      String other = face.path("name").asString("");
+      if (written ? plain(other).equals(plain(name)) : other.equalsIgnoreCase(name)) {
         return face;
       }
     }
@@ -484,6 +549,14 @@ final class Pictures implements AutoCloseable {
   }
 
   private void download(Card card) throws IOException, InterruptedException {
+    synchronized (this) {
+      // Saved already, under the name that Scryfall gave.
+      if (card.written && saved(card) != null) {
+        card.address = null;
+        done(card);
+        return;
+      }
+    }
     byte[] picture = ask(card.address, null, 0);
     if (!webp(picture)) {
       throw new IOException("not WebP");

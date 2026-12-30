@@ -734,6 +734,9 @@ class DecksTest {
             "Island",
             "Cut Down"),
         Decks.cards(deck));
+    // A byte order mark right before a card.
+    Files.writeString(deck, "\uFEFF4 Shock\n56 Mountain\n");
+    assertEquals(Set.of("Shock", "Mountain"), Decks.cards(deck));
     assertThrows(IOException.class, () -> Decks.cards(temp.resolve("none.txt")));
   }
 }
