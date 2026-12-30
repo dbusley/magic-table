@@ -400,7 +400,8 @@ class SameAsPythonTest {
           for (String raw : List.of("|", "\"", "{", "[", "\\", "é")) {
             differs(400, get("/game?id=" + raw));
           }
-          differs(414, get("/" + "a".repeat(70_000)));
+          // Longer than Tomcat's buffer (73,728). A shorter one gets 400 if it arrives in parts.
+          differs(414, get("/" + "a".repeat(80_000)));
           refused(404, get("//games", "Sec-Fetch-Site: none").replace("//games", "/nothing"));
           differs(404, get("//games"));
           differs(404, get("/games;x=1"));
