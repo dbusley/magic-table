@@ -2,7 +2,7 @@
 id: "071-results-and-room-on-the-page"
 title: "The page says what a turn did to you, and gives the board more room"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "046-click-cards-and-follow-the-game"
   - "056-card-pictures"
