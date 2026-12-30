@@ -532,66 +532,167 @@ class Page(unittest.TestCase):
         self.assertIn('visibility:hidden', rule('#fx>.ghost img'))
 
     def test_which_sounds_a_picture_makes(self):
-        def picture(log=(), ada=20, ben=20):
-            players = [dict(name='Ada', life=ada), dict(name='Ben', life=ben)]
+        def picture(log=(), ada=20, ben=20, bf=(), gy=()):
+            players = [dict(name='Ada', life=ada, bf=[], gy=[]), dict(name='Ben', life=ben, bf=list(bf), gy=list(gy))]
             return dict(players=players, log=list(log))
 
         def add(who, verb, what):
             return f'Add To Stack: {who} {verb} {what}'
 
-        def damage(to, kind='non-combat '):
-            return f'Damage: Burst Lightning (63) deals 2 {kind}damage to {to}.'
-
+        # The lines are those that Forge's engine wrote on a board set up by hand, as in Board.java, with Ben for
+        # the board's Them. Its GameLogFormatter makes the Damage lines: a permanent has no 'combat', a player has
         still = picture()
         rows = [
-            ('your spell', [add('Ada', 'cast', 'Hired Claw')], {}, 'Ada', ['mine']),
+            ('your spell', [add('Ada', 'cast', 'Shock targeting [Hill Giant (1)]')], {}, 'Ada', ['mine']),
             ('their spell', [add('Ben', 'cast', 'Opt')], {}, 'Ada', ['theirs']),
-            ('at targets', [add('Ada', 'cast', 'Burn targeting [Hired Claw (17), Ben]')], {}, 'Ada', ['mine']),
+            ('two targets', [add('Ada', 'cast', 'Arc Trail targeting [Hill Giant (2)] [Ben]')], {}, 'Ada', ['mine']),
             ('an ability', [add('Ada', 'activated', 'Fanatical Firebrand targeting [Ben]')], {}, 'Ada', []),
-            ('a trigger', [add('Ben', 'triggered', 'Hired Claw targeting [Ada]')], {}, 'Ada', []),
+            ('a trigger', [add('Ben', 'triggered', 'Soul Warden')], {}, 'Ada', []),
             ('cast in a name', [add('Ben', 'activated', 'Cast Out')], {}, 'Ada', []),
-            ('a survivor', [damage('Hired Claw (18)')], {}, 'Ada', ['hurt']),
+            ('a survivor', ['Damage: Fanatical Firebrand (1) deals 1 damage to Hill Giant (2).'], {}, 'Ada', ['hurt']),
             (
-                'one that dies',
+                'one that dies, in combat',
                 [
-                    'Damage: Hired Claw (18) deals 2 combat damage to Ox (20).',
-                    'Zone Change: Ox (20) was put into Graveyard from Battlefield.',
+                    'Damage: Hill Giant (1) deals 3 damage to Grizzly Bears (2).',
+                    'Zone Change: Grizzly Bears (2) was put into Graveyard from Battlefield.',
                 ],
                 {},
                 'Ada',
                 ['hurt'],
             ),
-            ('a planeswalker', [damage('The Theorist, Jace Beleren (109)')], {}, 'Ada', ['hurt']),
-            ("a player's name in a card's", [damage("Ada's Familiar (5)")], {}, 'Ada', ['hurt']),
-            ('a card named as a player', [damage('Ben (5)')], {}, 'Ada', ['hurt']),
-            ('a face-down card', [damage('Face-down card (H1)')], {}, 'Ada', ['hurt']),
-            ('damage to you', [damage('Ada'), 'Life: Life: Ada 20 > 18'], dict(ada=18), 'Ada', ['life']),
-            ('damage to them', [damage('Ben', 'combat ')], dict(ben=18), 'Ada', ['life']),
-            ('poison', [damage('Ben (as poison counters)')], {}, 'Ada', []),
+            ('deathtouch', ['Damage: Typhoid Rats (1) deals 1 damage (Deathtouch) to Hill Giant (2).'], {}, 'Ada', ['hurt']),
+            ('wither', ['Damage: Boggart Ram-Gang (1) deals 3 damage (As -1/-1 Counters) to Hill Giant (2).'], {}, 'Ada', ['hurt']),
+            ('infect', ['Damage: Glistener Elf (1) deals 1 damage (As -1/-1 Counters) to Hill Giant (2).'], {}, 'Ada', ['hurt']),
+            (
+                'deathtouch and lifelink',
+                ['Damage: Vampire Nighthawk (1) deals 2 damage (Deathtouch) to Hill Giant (2).', 'Life: Life: Ben 20 > 22'],
+                dict(ben=22),
+                'Ada',
+                ['hurt'],
+            ),
+            ('redirected', ['Damage: Hill Giant (1) deals 3 damage to Palisade Giant (2).'], {}, 'Ada', ['hurt']),
+            ('prevented', ['Replacement Effect: Protection from black'], {}, 'Ada', []),
+            ('a token', ['Damage: Fanatical Firebrand (3) deals 1 damage to Goblin Token (2).'], {}, 'Ada', ['hurt']),
+            (
+                'brackets in a name',
+                ['Damage: B.O.B. (Bevy of Beebles) (1) deals 1 damage to B.O.B. (Bevy of Beebles) (2).'],
+                {},
+                'Ada',
+                ['hurt'],
+            ),
+            (
+                "' to ' in a name",
+                ['Damage: Tolsimir, Friend to Wolves (1) deals 1 damage to Tolsimir, Friend to Wolves (2).'],
+                {},
+                'Ada',
+                ['hurt'],
+            ),
+            # two cards that are not real, in the engine's form
+            ("a player's name in a card's", ["Damage: Hill Giant (1) deals 3 damage to Ada's Familiar (2)."], {}, 'Ada', ['hurt']),
+            ('a card named as a player', ['Damage: Hill Giant (1) deals 3 damage to Ben (2).'], {}, 'Ada', ['hurt']),
+            ('a face-down card', ['Damage: Hill Giant (2) deals 1 damage to Face-down card (H1).'], {}, 'Ada', ['hurt']),
+            (
+                'damage to you',
+                ['Damage: Fanatical Firebrand (1) deals 1 non-combat damage to Ada.', 'Life: Life: Ada 20 > 19'],
+                dict(ada=19),
+                'Ada',
+                ['life'],
+            ),
+            (
+                'damage to them',
+                ['Damage: Vampire Nighthawk (1) deals 2 combat damage to Ben.', 'Life: Life: Ben 20 > 18'],
+                dict(ben=18),
+                'Ada',
+                ['life'],
+            ),
+            # infect takes no life, and names a player: no sound
+            (
+                'poison in combat',
+                [
+                    'Damage: Glistener Elf (1) deals 1 combat damage to Ben(as poison counters).',
+                    'Damage: Ben receives 1 poison counter from Ada',
+                ],
+                {},
+                'Ada',
+                [],
+            ),
+            (
+                'poison outside combat',
+                ['Damage: Glistener Elf (1) deals 1 non-combat damage to Ada(as poison counters).'],
+                {},
+                'Ada',
+                [],
+            ),
+            (
+                'several at once',
+                [
+                    'Damage: Hill Giant (1) deals 2 damage to Grizzly Bears (2).',
+                    'Damage: Hill Giant (1) deals 1 damage to Runeclaw Bear (3).',
+                    'Damage: Hill Giant (1) deals 1 combat damage to Ada.',
+                    'Life: Life: Ada 20 > 19',
+                ],
+                dict(ada=19),
+                'Ada',
+                ['life'],
+            ),
             ('life paid', ['Life: Life: Ben 20 > 17'], dict(ben=17), 'Ada', ['life']),
-            ('life gained', ['Life: Life: Ben 20 > 23'], dict(ben=23), 'Ada', []),
+            ('life gained', ['Life: Life: Ben 20 > 22'], dict(ben=22), 'Ada', []),
             ("a name in a card's", [add('Ben', 'cast', "Ada's Familiar")], {}, 'Ada', ['theirs']),
             ('your turn', [turn(3, 'Ada')], {}, 'Ada', ['turn']),
             ('an extra turn of yours', [turn(3, 'Ada'), turn(4, 'Ada')], {}, 'Ada', ['turn']),
             ("another's turn", [turn(2, 'Ben')], {}, 'Ada', []),
             ('over in the same picture', [turn(3, 'Ada'), turn(4, 'Ben')], {}, 'Ada', []),
             ('without a seat', [turn(3, 'Ada'), add('Ada', 'cast', 'Opt')], {}, '', ['theirs']),
-            ('one entry of two lines', ['Damage: ' + damage('Ox (2)')[8:] + '\n' + damage('Ada')[8:]], {}, 'Ada', ['hurt']),
+            # one entry of two lines, as SeatViewTest.openLinesAreTold writes a spell with a mode
+            ('a spell with a mode', [add('Ada', 'cast', 'Three Steps Ahead\n• Counter target spell.')], {}, 'Ada', ['mine']),
+            # made up, to be unreadable
             ('lines it cannot read', ['Damage: something', 'Add To Stack: cast Duress', 'Turn: soon', ''], {}, 'Ada', []),
             ('nothing new', [], {}, 'Ada', []),
         ]
         got = pure(*[('sounds', still, picture(log, **life), me) for _, log, life, me, _ in rows])
         for (name, _, _, _, want), have in zip(rows, got):
             self.assertEqual(have, want, name)
+        # A planeswalker, which Forge writes no damage line for. Its card in a picture is as Duel.spectate wrote it, and
+        # a card in a graveyard keeps its number
+        def jace(loyalty, i=1, **more):
+            return dict(i=i, n='Jace Beleren', lo=loyalty, **more)
+
+        def chandra(loyalty):
+            return dict(i=3, n='Chandra, Torch of Defiance', lo=loyalty)
+
+        buried = [dict(i=1, n='Jace Beleren')]
+        use = add('Ben', 'activated', 'Jace Beleren')
+        walkers = [
+            ('hit and alive', [jace(4)], dict(bf=[jace(2)]), [], ['hurt']),
+            ('hit and dead', [jace(2)], dict(gy=buried), [], ['hurt']),
+            ('a token that is gone', [jace(3, k=1)], {}, [], ['hurt']),
+            ('ability used', [jace(4)], dict(bf=[jace(3)]), [use], []),
+            ('ability used, to the graveyard', [jace(1)], dict(gy=buried), [use], []),
+            ('ability with a target', [chandra(4)], dict(bf=[chandra(1)]), [add('Ben', 'activated', 'Chandra, Torch of Defiance targeting [Hill Giant (2)]')], []),
+            ('back to a hand', [jace(4)], {}, [], []),
+            ('loyalty up', [jace(4)], dict(bf=[jace(6)]), [], []),
+            ('the same loyalty', [jace(4)], dict(bf=[jace(4)]), [], []),
+            ('one used its ability, the other was hit', [jace(4), chandra(4)], dict(bf=[jace(3), chandra(2)]), [use], ['hurt']),
+            ('a new one', [], dict(bf=[jace(3)]), [], []),
+            ("a creature's ability that names it", [jace(4)], dict(bf=[jace(3)]), [add('Ada', 'activated', 'Fanatical Firebrand targeting [Jace Beleren (1)]')], ['hurt']),
+            ('a longer name is another', [dict(i=1, n='Jace', lo=4)], dict(bf=[dict(i=1, n='Jace', lo=3)]), [use], ['hurt']),
+            ('a creature that dies has no loyalty', [dict(i=1, n='Ox', pt='2/2')], dict(gy=[dict(i=1, n='Ox')]), [], []),
+        ]
+        got = pure(*[('sounds', picture(bf=bf), picture(log, **after), 'Ada') for _, bf, after, log, _ in walkers])
+        for (name, _, _, _, want), have in zip(walkers, got):
+            self.assertEqual(have, want, name)
+        # life goes before the hit
+        got = pure(('sounds', picture(bf=[jace(4)]), picture(ben=18, bf=[jace(2)]), 'Ada'))
+        self.assertEqual(got, [['life']])
         # the first picture of a page has none before it
         first = picture([add('Ben', 'cast', 'Opt'), turn(1, 'Ada')])
         self.assertEqual(pure(('sounds', None, first, 'Ada')), [[]])
 
     def test_one_sound_at_a_time(self):
         spells = ['Add To Stack: Ben cast Opt', 'Add To Stack: Ada cast Opt', 'Add To Stack: Ben cast Shock']
-        hits = [f'Damage: Shock (3) deals 2 damage to Ox ({i}).' for i in range(4)]
-        players = [dict(name='Ada', life=20), dict(name='Ben', life=20)]
-        lost = [dict(name='Ada', life=20), dict(name='Ben', life=18)]
+        hits = [f'Damage: Shock (3) deals 2 damage to Grizzly Bears ({i}).' for i in range(4)]
+        players = [dict(name=n, life=20, bf=[], gy=[]) for n in ('Ada', 'Ben')]
+        lost = [dict(players[0]), dict(players[1], life=18)]
         before = dict(players=players, log=[])
         two = dict(players=players, log=spells + hits)
         three = dict(players=players, log=[turn(3, 'Ada')] + spells + hits)
@@ -4500,7 +4601,9 @@ async handPictures(){
 // spec 078: sounds. The first frequency of a source says which sound it begins
 const TUNES={500:'mine',1100:'theirs',220:'hurt',140:'life',660:'turn'};
 const heardOf=A=>A.played.filter(x=>TUNES[x[0]]).map(x=>TUNES[x[0]]),timed=A=>A.played.filter(x=>TUNES[x[0]]).map(x=>[TUNES[x[0]],Math.round((x[1]-A.played[0][1])*1000)]);
-const cast=(who,card='Shock')=>`Add To Stack: ${who} cast ${card}`,hit=(to='Bear (10)')=>`Damage: Shock (30) deals 2 non-combat damage to ${to}.`;
+const cast=(who,card='Shock')=>`Add To Stack: ${who} cast ${card}`;
+// only damage to a player says 'non-combat' (GameLogFormatter)
+const hit=(to='Bear (10)')=>`Damage: Shock (30) deals 2 ${to.endsWith(')')?'':'non-combat '}damage to ${to}.`;
 const logged=(log,life,more)=>{const f=boardOf([],[],Object.assign({log},more));if(life!==undefined)f.players[0].life=life;return f};
 const gesture=P=>P.click(P.$('#title'));
 // a live game someone watches, on a computer with sound, after a first click
@@ -4532,6 +4635,10 @@ async soundsPlayed(){
     A.played=[];A.time=2;await P.press(P.$('#hands'));await P.pass(1500);eq(heardOf(A),[]);
     // pictures that are passed over between two that are drawn are heard: what was cast and died in them
     A.time=3;S.frames.push(logged([cast('Ben')]),logged([hit()]),logged([]));await P.pass(4000);eq(heardOf(A),['theirs','hurt']);
+    // a planeswalker is compared with the last picture that was drawn, and the lines of all between are read
+    const walker=(lo,log)=>{const f=logged(log||[]);f.players[1].bf=[{i:9,n:'Jace Beleren',lo}];return f};
+    const p=await listening({},walker(4));p.S.frames.push(walker(4,['Add To Stack: Ben activated Jace Beleren']),walker(3));await p.P.pass(3000);eq(heardOf(p.A),[],'its own ability, in a picture that was passed over');
+    p.A.time=40;await push(p.P,walker(1));eq(heardOf(p.A),['hurt'],'a planeswalker is hit');
     // without a seat every spell is theirs and no turn has a sound. Less motion does not turn it off
     const w=await listening({still:true});await push(w.P,logged([cast('Ada'),'Turn: Turn 3 (Ada)']));eq(heardOf(w.A),['theirs'])},
 async soundQuiet(){
@@ -4588,7 +4695,9 @@ async soundButton(){
     P.$('#pick').value='g1';P.$('#pick').onchange({target:P.$('#pick')});await P.pass(1000);eq(look(P)[0],true,'picked from the list');
     // a person and a friend have it too
     const k=await seatedAt();eq(look(k.P)[0],false);
-    const F=await page(friend('Ben',{audio:speakers(),ready:true,frames:[logged([])]}));eq(look(F)[0],false,'a friend')},
+    // a friend too, whose browser keeps the choice and nothing of the link
+    const kept=keeps(),F=await page(friend('Ben',{audio:speakers(),store:kept,ready:true,frames:[logged([])]}));eq(look(F)[0],false,'a friend');
+    await F.press(F.$('#sound'));eq(kept.all,{sound:'off'});await F.press(F.$('#sound'));eq(kept.all,{sound:'on'})},
 async soundNoError(){
     const view=()=>{const v=V('land');v.hand=[{id:1,name:'Mountain'}];return v};
     // no AudioContext: no button. One that throws, refuses, breaks or cannot make a sound: the page works
@@ -5676,8 +5785,8 @@ class Seat(unittest.TestCase):
 
     def assertKeepsOnlySound(self):
         self.assertEqual(
-            re.findall(r"localStorage(?:\.\w+\('\w+')?", HTML),
-            ["localStorage.getItem('sound'", "localStorage.setItem('sound'"],
+            re.findall(r'localStorage[^;}]*', HTML),
+            ["localStorage.getItem('sound')=='off'", "localStorage.setItem('sound',muted?'off':'on')"],
         )
 
 

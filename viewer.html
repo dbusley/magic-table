@@ -378,15 +378,21 @@ for(const p of after.players){const b=before.players.find(x=>x.name==p.name);if(
 const left=new Map(),key=s=>s.by+'\n'+s.n;for(const s of before.stack)left.set(key(s),(left.get(key(s))||0)+1);
 for(let i=after.stack.length-1;i>=0;i--){const s=after.stack[i],k=left.get(key(s));if(k)left.set(key(s),k-1);else add('cast',0,s.n,i)}
 return out}
-// The sounds that a picture makes (spec 078), from the lines that are new in it and the life totals: [] or up to three of
-// 'mine','theirs','hurt','life','turn', in the order they play. me is your name, or '' without a seat
+// The sounds that a picture makes (spec 078), from the lines that are new in it, the life totals and the planeswalkers:
+// [] or up to three of 'mine','theirs','hurt','life','turn', in the order they play. me is your name, or '' without a seat
 function sounds(before,after,me){
-if(!before||!after)return[];const out=[],lines=entryLines(after.log),names=after.players.map(p=>p.name);
+if(!before||!after)return[];const out=[],lines=after.log,names=after.players.map(p=>p.name);
 const casters=names.filter(n=>lines.some(l=>l.startsWith(`Add To Stack: ${n} cast `)));
 if(casters.length)out.push(casters.some(n=>n!=me)?'theirs':'mine');
-// a player is hit where the line ends in their name. A permanent has a number after it, so a card may be named like one
-const struck=l=>{const m=/^Damage: .*? deals \d+ (?:non-combat |combat )?damage to (.*?)\.?$/.exec(l);return m&&!names.some(n=>m[1]==n||m[1].startsWith(n+' (as '))};
-if(after.players.some(p=>before.players.some(b=>b.name==p.name&&b.life>p.life)))out.push('life');else if(lines.some(struck))out.push('hurt');
+// a player is hit where the line ends in their name. A permanent has a number after it, so a card may be named like one.
+// Forge puts '(Deathtouch)' or the like before 'to', and '(as poison counters)' after a player's name with no space
+const struck=l=>{const m=/^Damage: .*? deals \d+ (?:non-combat |combat )?damage(?: \([^)]*\))? to (.*?)\.?$/.exec(l);return m&&!names.some(n=>m[1]==n||m[1].startsWith(n+'(as '))};
+// Forge writes no line for damage to a planeswalker. It is hit where its loyalty fell, or where it has died, unless an
+// ability of its name was used, which costs loyalty. A token leaves no card in a graveyard
+const cards=(f,zone)=>f.players.flatMap(p=>p[zone]),now=new Map(cards(after,'bf').map(c=>[c.i,c])),dead=new Set(cards(after,'gy').map(c=>c.i));
+const used=n=>lines.some(l=>names.some(p=>{const h=`Add To Stack: ${p} activated ${n}`;return l.startsWith(h)&&/^($| targeting |\n)/.test(l.slice(h.length))}));
+const walker=c=>{const is=now.get(c.i);return c.lo!==undefined&&(is?is.lo<c.lo:!!c.k||dead.has(c.i))&&!used(c.n)};
+if(after.players.some(p=>before.players.some(b=>b.name==p.name&&b.life>p.life)))out.push('life');else if(lines.some(struck)||cards(before,'bf').some(walker))out.push('hurt');
 const turns=lines.map(l=>TURN.exec(l)).filter(m=>m);if(turns.length&&turns[turns.length-1][2]==me)out.push('turn');
 return out}
 // The phases that one answer leads to (spec 076), as {'Attack':{id:'pass',hint:'...'}}. Only what the question offers,
