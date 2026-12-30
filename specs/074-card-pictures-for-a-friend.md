@@ -1,7 +1,7 @@
 ---
 id: "074-card-pictures-for-a-friend"
 title: "A friend sees the card pictures too"
-version: 2
+version: 3
 status: approved
 depends_on:
   - "056-card-pictures"
@@ -103,7 +103,9 @@ A friend's request never starts the fetching of a card from a deck. The owner's 
 
 The owner's page works as before, but for one thing. It shows its pictures sooner, because they are there. Scryfall now learns the names of all cards in both decks when a game with a friend starts, also of those that never show up.
 
-The one thing: during a game with a friend, a card that is in neither deck and is no token, such as one made during the game, is not fetched while only the owner sees it. It has its name and text on the owner's page. Once it is in the `cards` of the friend's answer too, for example because it was played, it is fetched as in spec 056. A picture that is saved already is shown at once. Otherwise a token of the friend's would wait in line behind a card in the owner's hand, and for a minute or two if its download fails, and so would tell of it. After the game nothing is held back.
+The one thing: during a game with a friend, a card that is in neither deck and is no token is not fetched at all, wherever it is and whoever sees it. Such a card was made during the game, is the back of a card, or has another name in Forge than in the deck. It has its name and text on the owner's page for the whole game, as on the friend's. A picture that is saved already is shown at once. After the game nothing is held back.
+
+The rule does not ask who sees the card. If the picture came as soon as the friend saw the card, it would come when the friend draws the same card as the owner, and so tell of the friend's hand. And a token of the friend's would wait in line behind it.
 
 ### After the game
 
@@ -135,7 +137,7 @@ The friend's pictures work as long as the link does, so for 30 more seconds. Wha
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/PicturesTest.java::fetchesBothDecksForAFriend
 - **AC-3** Until every card is done, `nameForFriend` adds nothing. Then it adds a key for each name in `cards` that has a picture, and none for a name that is not in `cards`.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/PicturesTest.java::aFriendGetsThemAllAtOnce
-- **AC-4** A card whose picture failed stays without one for the friend after the 2 minutes, also when the owner's page fetches it afterwards. The answers are the same whether the owner's page asked for a card or not. A card in the owner's hand that is in neither deck is not fetched before the friend sees it too, so a token of the friend's takes as long with it as without it.
+- **AC-4** A card whose picture failed stays without one for the friend after the 2 minutes, also when the owner's page fetches it afterwards. The answers are the same whether the owner's page asked for a card or not. During the game a card that is in neither deck and is no token is not fetched for the owner either, also when both players have it, and is fetched after the game. So a token of the friend's takes as long with it as without it.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/PicturesTest.java::whatTheOwnerFetchesTellsAFriendNothing
 - **AC-5** A friend's request for a card that is in neither deck and is no token is 404 and starts no request. One for a token does start one.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/PicturesTest.java::onlyDecksAndTokensForAFriend
