@@ -18,9 +18,12 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -37,6 +40,9 @@ final class Decks {
   private static final Pattern NAME =
       Pattern.compile("[A-Za-z0-9](?:[A-Za-z0-9 '-]{0,38}[A-Za-z0-9])?");
   private static final String NONE = "There is no such deck.";
+  // A line of a deck, as DeckCheck reads it: a count, a name, and maybe a set with a number.
+  private static final Pattern CARD =
+      Pattern.compile("\\d{1,4}x? (.+?)(?: \\([A-Za-z0-9]+\\)(?: \\S+)?)?");
   private static final String UNCHECKED =
       "The deck could not be checked. The window that Magic Table runs in says why.";
   private static final Duration WAIT = Duration.ofSeconds(5);
@@ -183,6 +189,24 @@ final class Decks {
   /** The file of an id that ids() gave. */
   static Path file(Path folder, String format, String id) {
     return folder.resolve("decks").resolve(own(id) ? "" : format).resolve(id + ".txt");
+  }
+
+  /**
+   * The names of the cards in this deck file, with the commander and the sideboard, each once. A
+   * name with " // " is there as a whole and as each of its two sides.
+   */
+  static Set<String> cards(Path file) throws IOException {
+    Set<String> names = new LinkedHashSet<>();
+    // Only a card's line starts with a count, so headings and the deck's name are left out.
+    for (String line : text(file).replaceFirst("^\\uFEFF", "").lines().toList()) {
+      Matcher card = CARD.matcher(line.split("\\|", 2)[0].strip());
+      if (card.matches()) {
+        String name = card.group(1).replace(" /// ", " // ");
+        names.add(name);
+        names.addAll(List.of(name.split(" // ")));
+      }
+    }
+    return names;
   }
 
   /** What a menu shows: a player's own deck has its format behind it. */

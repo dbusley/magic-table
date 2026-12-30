@@ -199,7 +199,7 @@ The games are saved in `games/` like any other. With `./gradlew`, the card data 
 
     ./gradlew -q :app:run --args="--pictures=no"
 
-- **What Scryfall learns.** The names of the cards that show up, and your computer's internet address. The app asks only for a card that the page shows you, so never for one in a hidden hand.
+- **What Scryfall learns.** The names of the cards that show up, and your computer's internet address. The app asks only for a card that the page shows you, so never for one in a hidden hand. A game with a friend is different: when it starts, the app asks for all cards of both decks, so Scryfall also learns the names of those that never show up.
 - **Where they are.** A picture is fetched when the card first shows up, and kept in `pictures/`, which is never committed. You can delete it, but that also forgets `--pictures=no`, so pictures are on again at the next start. Saved pictures show without a network. A card without a picture looks as it always did.
 - **Which picture.** The newest printing of the card. A token gets one only if it is certain which token it is.
 
@@ -252,7 +252,7 @@ Below, `my-computer.tail1234.ts.net` is made up. Use the address that Tailscale 
 
 **Never use `tailscale funnel` for this**, which opens the port to the whole internet, **or Tailscale's userspace mode** (`--tun=userspace-networking`), in which a friend could reach more than their own seat.
 
-**The link.** It is good for one seat in one game. Whoever has the link and your share can play that seat. While the game is on, a friend who closed the page can open the same link again. It works for 30 seconds after the game, so that your friend sees who won. After that, or if it is wrong or old, a page that is opened or reloaded says `This link does not work.` A page that already shows the result keeps it. Your friend opens it in a browser and gets the board and their own seat, with no menu, no saved games and no card pictures. They never see your hand or the names of the decks, also after the game.
+**The link.** It is good for one seat in one game. Whoever has the link and your share can play that seat. While the game is on, a friend who closed the page can open the same link again. It works for 30 seconds after the game, so that your friend sees who won. After that, or if it is wrong or old, a page that is opened or reloaded says `This link does not work.` A page that already shows the result keeps it. Your friend opens it in a browser and gets the board and their own seat, with no menu and no saved games. They see the card pictures too. Those come from your computer, not from Scryfall, all at the same moment, at the latest 2 minutes after the start. A card whose picture was not there by then has its name and text for that game. A card that is in neither deck and is no token, such as one made during the game, has no picture on your own page until the game is over, unless it was saved before. They never see your hand or the names of the decks, also after the game.
 
 **What a friend can guess, and you about them.** The table asks a person only when there is something to decide, so a wait tells that the other one can do something. The page and the log can also tell that something hidden changed, and the number behind a card that was shown says a little about the rest of the deck.
 

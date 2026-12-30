@@ -24,6 +24,7 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,8 +33,11 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -42,6 +46,7 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -99,6 +104,12 @@ class PicturesTest {
     final List<Integer> answers = new CopyOnWriteArrayList<>();
     final Map<String, byte[]> files = new HashMap<>();
     volatile CountDownLatch hold;
+    // The requests for an address that has this in it wait for this latch, or fail.
+    volatile String stuck;
+    final CountDownLatch release = new CountDownLatch(1);
+    volatile String broken;
+    // A name is found only as it is spelled.
+    volatile boolean exact;
 
     @Override
     public Pictures.Answer send(URI to, String json) throws IOException, InterruptedException {
@@ -106,6 +117,12 @@ class PicturesTest {
       CountDownLatch held = hold;
       if (held != null) {
         held.await();
+      }
+      if (stuck != null && to.toString().contains(stuck)) {
+        release.await();
+      }
+      if (broken != null && to.toString().contains(broken)) {
+        return new Pictures.Answer(500, new byte[0]);
       }
       if (!answers.isEmpty()) {
         int status = answers.remove(0);
@@ -121,8 +138,16 @@ class PicturesTest {
         ArrayNode data = list.putArray("data");
         List<ObjectNode> found = new ArrayList<>();
         for (String name : new Asked(to, json, 0).names()) {
-          if (cards.containsKey(name)) {
-            found.add(cards.get(name));
+          ObjectNode card = cards.get(name);
+          for (ObjectNode each : exact ? List.<ObjectNode>of() : cards.values()) {
+            boolean other = plain(each.path("name").asString()).equals(plain(name));
+            for (JsonNode face : each.path("card_faces")) {
+              other |= plain(face.path("name").asString()).equals(plain(name));
+            }
+            card = card == null && other ? each : card;
+          }
+          if (card != null && !found.contains(card)) {
+            found.add(card);
           }
         }
         Collections.reverse(found); // The order says nothing.
@@ -152,6 +177,12 @@ class PicturesTest {
     Pictures pictures(Path folder) {
       return new Pictures(folder, this, time, 1000);
     }
+  }
+
+  private static String plain(String name) {
+    return Normalizer.normalize(name, Normalizer.Form.NFD)
+        .replaceAll("\\p{M}", "")
+        .toLowerCase(Locale.ROOT);
   }
 
   private static Pictures.Answer ok(byte[] body) {
@@ -859,6 +890,531 @@ class PicturesTest {
       pictures.get(shock);
       net.time.millis.addAndGet(1000);
       until("a card", () -> there(pictures, shock));
+    }
+  }
+
+  // Spec 074: a game with a friend.
+
+  private static final long TWO_MINUTES = 120_000;
+
+  /** The names that a friend is given a picture for, with their keys, or null for none yet. */
+  private static Map<String, String> friend(Pictures pictures, String... cards) {
+    ObjectNode answer = game(cards);
+    pictures.nameForFriend(answer);
+    if (!answer.has("pictures")) {
+      return null;
+    }
+    Map<String, String> keys = new HashMap<>();
+    answer.get("pictures").properties().forEach(p -> keys.put(p.getKey(), p.getValue().asString()));
+    return keys;
+  }
+
+  /** What was asked for, in words: the names of a lookup, or the last part of an address. */
+  private static List<String> log(Scryfall net) {
+    return net.asked.stream()
+        .map(
+            a ->
+                a.json() != null
+                    ? "look up " + String.join(",", a.names())
+                    : a.to().getPath().substring(a.to().getPath().lastIndexOf('/') + 1))
+        .toList();
+  }
+
+  private static Set<String> names(String... names) {
+    return new LinkedHashSet<>(List.of(names));
+  }
+
+  private static void save(Path folder, String name) throws Exception {
+    Files.createDirectories(folder.resolve("pictures"));
+    Files.write(folder.resolve("pictures").resolve(sha256(name) + ".webp"), webp(address(name)));
+  }
+
+  // AC-2
+  @Test
+  void fetchesBothDecksForAFriend() throws Exception {
+    Scryfall net = new Scryfall();
+    List.of("Ant", "Bat", "Cat", "Dog", "Eel", "Saved").forEach(net::knows);
+    save(temp, "Saved");
+    net.hold = new CountDownLatch(1);
+    try (Pictures pictures = net.pictures(temp)) {
+      // A page has asked for two of them before, so they are in line already.
+      pictures.get(key(pictures, "Eel"));
+      until("the page's request", () -> !net.asked.isEmpty());
+      pictures.get(key(pictures, "Bat"));
+      pictures.prepare(names("Eel", "Saved", "Cat", "Nothing", "Ant", "Dog", "Bat"));
+      net.hold.countDown();
+      net.hold = null;
+      passing(net.time, "every picture", () -> net.asked.size() == 7);
+      rest();
+      // All at once and by name, with the one that was looked up already. None that is saved.
+      assertEquals(
+          List.of(
+              "look up Eel",
+              "look up Ant,Bat,Cat,Dog,Nothing",
+              "Ant.webp",
+              "Bat.webp",
+              "Cat.webp",
+              "Dog.webp",
+              "Eel.webp"),
+          log(net));
+      // What is saved, or known to have no picture, is not asked for in the next game.
+      pictures.prepare(names("Ant", "Nothing", "Saved"));
+      net.time.millis.addAndGet(1000);
+      rest();
+      assertEquals(7, net.asked.size());
+      assertEquals(Set.of("Ant", "Saved"), friend(pictures, "Ant", "Nothing", "Saved").keySet());
+    }
+  }
+
+  // As a deck may write them, and as Forge calls them in /game.
+  private static final String[] WRITTEN = {
+    "lightning strike", "Seance", "Juzam Djinn", "Fire", "qeda front"
+  };
+  private static final String[] FORGE = {
+    "Lightning Strike", "Séance", "Juzám Djinn", "Fire // Ice", "Qéda Front"
+  };
+
+  private static Scryfall spelled() {
+    Scryfall net = new Scryfall();
+    List.of("Lightning Strike", "Séance", "Juzám Djinn").forEach(net::knows);
+    faces(net.knows("Fire // Ice").put("layout", "split"), "Fire", "Ice");
+    ObjectNode turns = net.knows("Qéda Front // Qéda Back");
+    turns.put("layout", "transform").remove("image_uris");
+    ArrayNode sides = faces(turns, "Qéda Front", "Qéda Back");
+    for (JsonNode side : sides) {
+      ((ObjectNode) side)
+          .putObject("image_uris")
+          .put("grid", address(side.path("name").asString()));
+    }
+    return net;
+  }
+
+  private static ArrayNode faces(ObjectNode card, String... names) {
+    ArrayNode faces = card.putArray("card_faces");
+    for (String name : names) {
+      faces.addObject().put("name", name);
+    }
+    return faces;
+  }
+
+  /** The owner's answer in a game with a friend. */
+  private static ObjectNode withFriend(String... names) {
+    ObjectNode game = game(names);
+    game.putArray("pilots").add("you").add("a friend");
+    return game;
+  }
+
+  private static Map<String, String> filesOf(String... names) throws Exception {
+    Map<String, String> files = new HashMap<>();
+    for (String name : names) {
+      files.put(sha256(name) + ".webp", name);
+    }
+    return files;
+  }
+
+  // AC-3, AC-4: a card that the deck writes another way than Forge is one card with it.
+  private void writtenAnotherWay() throws Exception {
+    for (boolean owner : new boolean[] {false, true}) {
+      Path folder = temp.resolve("spelled" + owner);
+      Scryfall net = spelled();
+      net.hold = new CountDownLatch(1);
+      try (Pictures pictures = net.pictures(folder)) {
+        pictures.prepare(names(WRITTEN));
+        until("asked", () -> !net.asked.isEmpty());
+        Map<String, String> mine = keys(pictures, withFriend(FORGE));
+        if (owner) {
+          mine.values().forEach(k -> assertEquals(0, pictures.get(k).length));
+        }
+        assertNull(friend(pictures, FORGE));
+        net.hold.countDown();
+        net.hold = null;
+        passing(net.time, "ready", () -> friend(pictures, FORGE) != null);
+        Map<String, String> theirs = friend(pictures, FORGE);
+        assertEquals(Set.of(FORGE), theirs.keySet());
+        assertEquals(mine, theirs);
+        assertEquals(mine, keys(pictures, withFriend(FORGE)));
+        for (String name : FORGE) {
+          assertTrue(pictures.getForFriend(theirs.get(name)).length > 0, name);
+          if (owner) {
+            assertTrue(there(pictures, mine.get(name)), name);
+          }
+        }
+        net.time.millis.addAndGet(1000);
+        rest();
+        // One lookup by the names as written, one picture each, one file each.
+        assertEquals(6, net.asked.size(), log(net).toString());
+        assertEquals(
+            List.of("Fire", "Juzam Djinn", "Seance", "lightning strike", "qeda front"),
+            net.asked.get(0).names());
+        assertEquals(filesOf(FORGE).keySet(), Set.copyOf(files(folder)));
+      }
+    }
+    // Saved under Forge's name before: nothing is downloaded again, for either.
+    Path folder = temp.resolve("before");
+    save(folder, "Séance");
+    save(folder, "Fire // Ice");
+    Scryfall net = spelled();
+    net.hold = new CountDownLatch(1);
+    try (Pictures pictures = net.pictures(folder)) {
+      pictures.prepare(names("Seance", "Fire"));
+      // The owner has theirs at once, also while Scryfall has not answered.
+      Map<String, String> mine = keys(pictures, withFriend("Séance", "Fire // Ice"));
+      assertTrue(there(pictures, mine.get("Séance")));
+      assertTrue(there(pictures, mine.get("Fire // Ice")));
+      net.hold.countDown();
+      net.hold = null;
+      passing(net.time, "ready", () -> friend(pictures, "Séance") != null);
+      assertEquals(
+          Set.of("Séance", "Fire // Ice"), friend(pictures, "Séance", "Fire // Ice").keySet());
+      rest();
+      assertEquals(List.of("look up Fire,Seance"), log(net));
+    }
+    // Should Scryfall not know a name as written, the owner still has the card by Forge's name.
+    Scryfall strict = spelled();
+    strict.exact = true;
+    try (Pictures pictures = strict.pictures(temp.resolve("strict"))) {
+      pictures.prepare(names("Seance"));
+      passing(strict.time, "ready", () -> friend(pictures, "Séance") != null);
+      String mine = keys(pictures, withFriend("Séance")).get("Séance");
+      passing(strict.time, "the owner's", () -> there(pictures, mine));
+      assertEquals(Set.of(), friend(pictures, "Séance").keySet());
+    }
+    // Both decks, each its own way: still one card. And without a friend a name is only itself.
+    Scryfall two = spelled();
+    two.hold = new CountDownLatch(1);
+    try (Pictures pictures = two.pictures(temp.resolve("two"))) {
+      pictures.prepare(names("Lightning Strike", "lightning strike", "Seance"));
+      until("asked", () -> !two.asked.isEmpty());
+      assertEquals(List.of("Lightning Strike", "Seance"), two.asked.get(0).names());
+      String theirs = keys(pictures, withFriend("Séance")).get("Séance");
+      assertNotEquals(theirs, keys(pictures, game("Séance")).get("Séance"));
+      two.hold.countDown();
+    }
+  }
+
+  // AC-3
+  @Test
+  void aFriendGetsThemAllAtOnce() throws Exception {
+    Scryfall net = new Scryfall();
+    List.of("Ant", "Bat", "Cat").forEach(net::knows);
+    // A card that is in neither deck, saved from an earlier game.
+    save(temp, "Other");
+    net.stuck = "Cat.webp";
+    String[] cards = {"Ant", "Bat", "Cat", "Nothing", "Other", "Goblin Token"};
+    try (Pictures pictures = net.pictures(temp)) {
+      // Without a game with a friend there is nothing for one.
+      assertNull(friend(pictures, cards));
+      pictures.prepare(names("Ant", "Bat", "Cat", "Nothing", "Unseen"));
+      passing(net.time, "the last request", () -> log(net).contains("Cat.webp"));
+      // Ant and Bat are here, and a friend is told nothing yet, not even of a token.
+      assertNull(friend(pictures, cards));
+      assertNull(pictures.getForFriend(key(pictures, "Ant")));
+      net.release.countDown();
+      until("all of them", () -> friend(pictures, cards) != null);
+      Map<String, String> keys = friend(pictures, cards);
+      assertEquals(Set.of("Ant", "Bat", "Cat", "Goblin Token"), keys.keySet());
+      assertEquals(key(pictures, "Ant"), keys.get("Ant"));
+      assertArrayEquals(webp(address("Ant")), pictures.getForFriend(keys.get("Ant")));
+      assertEquals(Set.of("Bat"), friend(pictures, "Bat", "Other").keySet());
+    }
+    writtenAnotherWay();
+    // After a refusal nothing more is asked, so they are ready at once with what is saved.
+    Scryfall refused = new Scryfall();
+    refused.answers.add(403);
+    PrintStream err = System.err;
+    System.setErr(new PrintStream(new ByteArrayOutputStream()));
+    try (Pictures pictures = refused.pictures(temp)) {
+      pictures.prepare(names("Other", "Zed"));
+      until("ready", () -> friend(pictures, "Other", "Zed") != null);
+      assertEquals(Set.of("Other"), friend(pictures, "Other", "Zed").keySet());
+      pictures.prepare(names("Other", "Zed"));
+      assertEquals(Set.of("Other"), friend(pictures, "Other", "Zed").keySet());
+    } finally {
+      System.setErr(err);
+    }
+  }
+
+  // AC-4
+  @Test
+  void whatTheOwnerFetchesTellsAFriendNothing() throws Exception {
+    List<List<String>> asked = new ArrayList<>();
+    String[] cards = {"Ant", "Bat", "Cat", "Hand", "Goblin Token"};
+    for (boolean owner : new boolean[] {false, true}) {
+      Path folder = temp.resolve("" + owner);
+      Scryfall net = new Scryfall();
+      List.of("Ant", "Bat", "Cat", "Hand").forEach(net::knows);
+      net.broken = "Cat.webp";
+      try (Pictures pictures = net.pictures(folder)) {
+        long start = net.time.millis();
+        pictures.prepare(names("Cat", "Bat", "Ant"));
+        Map<String, String> mine = keys(pictures, game(cards));
+        Runnable ask = () -> mine.values().forEach(k -> pictures.get(k));
+        until("the first try", () -> net.asked.size() == 4);
+        rest(); // Until the failure is counted, and the minute runs.
+        if (owner) {
+          ask.run();
+        }
+        // Again a minute later, and again it fails.
+        net.time.millis.set(start + 60_000);
+        until("the second try", () -> net.asked.size() == 5);
+        if (owner) {
+          ask.run();
+        }
+        rest();
+        net.time.millis.set(start + TWO_MINUTES - 1);
+        rest();
+        assertNull(friend(pictures, cards));
+        // Nothing but the decks' cards, whatever the owner's page has asked for.
+        asked.add(log(net));
+        net.broken = null;
+        net.time.millis.set(start + TWO_MINUTES);
+        passing(net.time, "Cat, late", () -> there(pictures, mine.get("Cat")));
+        passing(net.time, "the owner's", () -> !owner || there(pictures, mine.get("Hand")));
+        Map<String, String> theirs = friend(pictures, cards);
+        assertEquals(Set.of("Ant", "Bat", "Goblin Token"), theirs.keySet());
+        assertNull(pictures.getForFriend(mine.get("Cat")));
+        assertNull(pictures.getForFriend(mine.get("Hand")));
+      }
+    }
+    assertEquals(
+        List.of("look up Ant,Bat,Cat", "Ant.webp", "Bat.webp", "Cat.webp", "Cat.webp"),
+        asked.get(0));
+    assertEquals(asked.get(0), asked.get(1));
+    // What the owner's page asks for meanwhile does not join the decks' line: here it never comes.
+    Scryfall other = new Scryfall();
+    List.of("Ant", "Bat", "Hand").forEach(other::knows);
+    other.hold = new CountDownLatch(1);
+    other.stuck = "Hand.webp";
+    try (Pictures pictures = other.pictures(temp.resolve("other"))) {
+      pictures.prepare(names("Ant", "Bat"));
+      until("asked", () -> !other.asked.isEmpty());
+      pictures.get(key(pictures, "Hand"));
+      other.hold.countDown();
+      other.hold = null;
+      until("ready", () -> friend(pictures, "Ant", "Bat") != null);
+      assertEquals(List.of("look up Ant,Bat", "Ant.webp", "Bat.webp"), log(other));
+      other.release.countDown();
+    }
+    // A picture that comes after the 2 minutes is not in, also when nobody has looked meanwhile.
+    Scryfall slow = new Scryfall();
+    List.of("Ant", "Cat").forEach(slow::knows);
+    slow.stuck = "Cat.webp";
+    try (Pictures pictures = slow.pictures(temp.resolve("slow"))) {
+      pictures.prepare(names("Ant", "Cat"));
+      until("asked", () -> log(slow).contains("Cat.webp"));
+      slow.time.millis.addAndGet(TWO_MINUTES);
+      slow.release.countDown();
+      String cat = key(pictures, "Cat");
+      // By the file, so that nothing of the class is called before the picture is saved.
+      Path file = temp.resolve("slow").resolve("pictures").resolve(sha256("Cat") + ".webp");
+      until("saved", () -> Files.exists(file));
+      assertTrue(there(pictures, cat));
+      assertEquals(Set.of("Ant"), friend(pictures, "Ant", "Cat").keySet());
+    }
+    // And the 2 minutes end also while a request is on its way.
+    aCardOfNeitherDeckWaits();
+    Scryfall hung = new Scryfall();
+    hung.knows("Ant");
+    hung.stuck = "/cards/collection";
+    save(temp.resolve("hung"), "Bat");
+    try (Pictures pictures = hung.pictures(temp.resolve("hung"))) {
+      pictures.prepare(names("Ant", "Bat"));
+      until("asked", () -> !hung.asked.isEmpty());
+      hung.time.millis.addAndGet(TWO_MINUTES - 1);
+      assertNull(friend(pictures, "Ant", "Bat"));
+      hung.time.millis.addAndGet(1);
+      assertEquals(Set.of("Bat"), friend(pictures, "Ant", "Bat").keySet());
+      hung.release.countDown();
+    }
+  }
+
+  // AC-4: a card of neither deck waits until the game is over, whoever has it.
+  private void aCardOfNeitherDeckWaits() throws Exception {
+    List<List<String>> asked = new ArrayList<>();
+    for (boolean owner : new boolean[] {false, true}) {
+      Path folder = temp.resolve("made" + owner);
+      Scryfall net = new Scryfall();
+      List.of("Ant", "Made", "Old").forEach(net::knows);
+      save(folder, "Kept");
+      net.broken = "Made.webp";
+      net.hold = new CountDownLatch(1);
+      try (Pictures pictures = net.pictures(folder)) {
+        // The owner's page asked before the game, and that request is still waiting.
+        pictures.get(key(pictures, "Ant"));
+        until("asked", () -> !net.asked.isEmpty());
+        pictures.get(key(pictures, "Old"));
+        pictures.prepare(names("Ant"));
+        net.hold.countDown();
+        net.hold = null;
+        passing(net.time, "ready", () -> friend(pictures) != null);
+        net.time.millis.addAndGet(1000);
+        Map<String, String> mine = keys(pictures, game("Kept", "Made"));
+        // In the owner's hand only, then in the friend's answer too, then on the battlefield.
+        for (String[] theirs : new String[][] {{}, {"Made"}, {"Made", "Goblin Token"}}) {
+          friend(pictures, theirs);
+          if (owner) {
+            // Name and text: on its way, and never said to be missing.
+            assertEquals(0, pictures.get(mine.get("Made"), true).length);
+            assertTrue(pictures.get(mine.get("Kept"), true).length > 0);
+            rest();
+          }
+        }
+        String token = friend(pictures, "Goblin Token").get("Goblin Token");
+        assertEquals(0, pictures.getForFriend(token).length);
+        passing(net.time, "the token", () -> log(net).contains("search"));
+        rest();
+        asked.add(log(net));
+        if (owner) {
+          net.broken = null;
+          passing(net.time, "after", () -> pictures.get(mine.get("Made"), false).length > 0);
+        }
+      }
+    }
+    assertEquals(List.of("look up Ant", "Ant.webp", "search"), asked.get(0));
+    assertEquals(asked.get(0), asked.get(1));
+    // A token and a card of a deck are fetched as ever.
+    Scryfall as = new Scryfall();
+    as.knows("Ant");
+    try (Pictures pictures = as.pictures(temp.resolve("as"))) {
+      pictures.prepare(names("Ant"));
+      passing(as.time, "ready", () -> friend(pictures) != null);
+      Files.delete(temp.resolve("as").resolve("pictures").resolve(sha256("Ant") + ".webp"));
+      pictures.get(key(pictures, "Ant"), true);
+      passing(as.time, "Ant again", () -> log(as).size() == 4);
+      pictures.get(keys(pictures, game("Goblin Token")).get("Goblin Token"), true);
+      passing(as.time, "the token", () -> log(as).contains("search"));
+    }
+    // Without a friend nothing is held back.
+    Scryfall alone = new Scryfall();
+    alone.knows("Made");
+    try (Pictures pictures = alone.pictures(temp.resolve("alone"))) {
+      String made = key(pictures, "Made");
+      passing(alone.time, "alone", () -> pictures.get(made).length > 0);
+    }
+  }
+
+  // AC-5
+  @Test
+  void onlyDecksAndTokensForAFriend() throws Exception {
+    Scryfall net = new Scryfall();
+    List.of("Ant", "Bat", "Back").forEach(net::knows);
+    String[] cards = {"Ant", "Back", "Bat", "Goblin Token"};
+    try (Pictures pictures = net.pictures(temp)) {
+      Map<String, String> mine = keys(pictures, game("Ant", "Bat", "Back", "Goblin Token"));
+      pictures.prepare(names("Ant", "Bat"));
+      passing(net.time, "ready", () -> friend(pictures) != null);
+      Map<String, String> theirs = friend(pictures, cards);
+      assertEquals(Set.of("Ant", "Bat", "Goblin Token"), theirs.keySet());
+      net.time.millis.addAndGet(1000);
+      int asked = net.asked.size();
+      // The back of a card, one that the friend has not seen, and what is no key.
+      friend(pictures, "Ant");
+      String unseen = key(pictures, "Unseen");
+      for (String key : List.of(mine.get("Back"), unseen, "0".repeat(32), "Back")) {
+        assertNull(pictures.getForFriend(key), key);
+      }
+      rest();
+      assertEquals(asked, net.asked.size());
+      // A card of a deck whose file has gone is not fetched again for a friend.
+      Files.delete(temp.resolve("pictures").resolve(sha256("Ant") + ".webp"));
+      assertNull(pictures.getForFriend(theirs.get("Ant")));
+      rest();
+      assertEquals(asked, net.asked.size());
+      // A token is fetched when a friend asks for it.
+      assertEquals(0, pictures.getForFriend(theirs.get("Goblin Token")).length);
+      until("the token", () -> net.asked.size() == asked + 1);
+      assertEquals("search", log(net).get(asked));
+      // The next game starts over: nothing that was told before is there.
+      net.hold = new CountDownLatch(1);
+      pictures.prepare(names("Cat"));
+      assertNull(pictures.getForFriend(theirs.get("Bat")));
+      assertNull(pictures.getForFriend(theirs.get("Goblin Token")));
+      assertNull(friend(pictures, cards));
+      net.hold.countDown();
+    }
+  }
+
+  @Test
+  void aNewGameEndsTheOneBefore() throws Exception {
+    Scryfall net = new Scryfall();
+    List.of("Ant", "Bat", "Cat", "Dog").forEach(net::knows);
+    net.hold = new CountDownLatch(1);
+    try (Pictures pictures = net.pictures(temp)) {
+      pictures.prepare(names("Ant", "Bat", "Cat"));
+      until("asked", () -> !net.asked.isEmpty());
+      pictures.get(key(pictures, "Bat"));
+      pictures.prepare(names("Dog"));
+      // The request of the old game fails, and brings none of its cards back into line.
+      net.answers.add(0);
+      net.hold.countDown();
+      net.hold = null;
+      passing(net.time, "Dog", () -> log(net).contains("Dog.webp"));
+      // Bat is of no deck now, and may be in a hand: it has left the line until a page asks again.
+      net.time.millis.addAndGet(1000);
+      rest();
+      assertEquals(List.of("look up Ant,Bat,Cat", "look up Dog", "Dog.webp"), log(net));
+      pictures.get(key(pictures, "Bat"));
+      passing(net.time, "Bat", () -> log(net).contains("Bat.webp"));
+      rest();
+      assertEquals(
+          List.of("look up Ant,Bat,Cat", "look up Dog", "Dog.webp", "look up Bat", "Bat.webp"),
+          log(net));
+    }
+    // The same when the 2 minutes of the old game were over, and its cards still in line.
+    Scryfall slow = new Scryfall();
+    List.of("Ant", "Bat", "Dog").forEach(slow::knows);
+    slow.hold = new CountDownLatch(1);
+    try (Pictures pictures = slow.pictures(temp.resolve("slow"))) {
+      pictures.prepare(names("Ant", "Bat"));
+      until("asked", () -> !slow.asked.isEmpty());
+      slow.time.millis.addAndGet(TWO_MINUTES);
+      assertEquals(Set.of(), friend(pictures, "Ant", "Bat").keySet());
+      pictures.prepare(names("Dog"));
+      slow.answers.add(0);
+      slow.hold.countDown();
+      slow.hold = null;
+      passing(slow.time, "Dog", () -> log(slow).contains("Dog.webp"));
+      // Long enough for the old cards' next lookup, if they were still in line.
+      slow.time.millis.addAndGet(1000);
+      rest();
+      assertEquals(List.of("look up Ant,Bat", "look up Dog", "Dog.webp"), log(slow));
+    }
+  }
+
+  @Test
+  void eachGameHasItsTwoMinutes() throws Exception {
+    Scryfall net = new Scryfall();
+    net.stuck = "/cards/collection";
+    save(temp, "Saved");
+    try (Pictures pictures = net.pictures(temp)) {
+      pictures.prepare(names("Ant"));
+      until("asked", () -> !net.asked.isEmpty());
+      net.time.millis.addAndGet(TWO_MINUTES);
+      assertEquals(Set.of(), friend(pictures, "Ant").keySet());
+      pictures.prepare(names("Bat", "Saved"));
+      net.time.millis.addAndGet(TWO_MINUTES - 1);
+      assertNull(friend(pictures, "Bat", "Saved"));
+      net.time.millis.addAndGet(1);
+      assertEquals(Set.of("Saved"), friend(pictures, "Bat", "Saved").keySet());
+      net.release.countDown();
+    }
+  }
+
+  @Test
+  void whatIsLeftAfterTheTwoMinutesGoesFirst() throws Exception {
+    Scryfall net = new Scryfall();
+    List.of("Ant", "Hand").forEach(net::knows);
+    net.broken = "Ant.webp";
+    try (Pictures pictures = net.pictures(temp)) {
+      pictures.prepare(names("Ant"));
+      until("the first try", () -> net.asked.size() == 2);
+      rest();
+      assertEquals(0, pictures.get(key(pictures, "Hand")).length);
+      net.broken = null;
+      net.time.millis.addAndGet(TWO_MINUTES);
+      passing(net.time, "Hand", () -> log(net).contains("Hand.webp"));
+      assertEquals(
+          List.of("look up Ant", "Ant.webp", "Ant.webp", "look up Hand", "Hand.webp"), log(net));
     }
   }
 }

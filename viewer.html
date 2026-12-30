@@ -570,17 +570,22 @@ for(const c of p.hand)h.append(hands?card(c):el('div','c x'));
 // a card in a pile is on the board only while the question has a choice for it
 for(const[pile,cards]of[['graveyard',p.gy],['exile',p.ex],['command zone',p.cz||[]]])for(const c of cards)if(piles[c.i]){const e=card(c);e.classList.add('from');e.append(el('i','zone',pile));h.append(e)}const rows=[lands(L),ot,cr].filter(r=>r.firstChild);if(first)rows.reverse();field.append(...rows)}
 // Card pictures (spec 056). By key: true when it is there, false when there is none, else when to ask again
-const pics={};let asking=false,hover=null;
+const pics={},data={};let asking=false,hover=null;
 const keyOf=n=>G.pictures&&Object.prototype.hasOwnProperty.call(G.pictures,n)?G.pictures[n]:'';
-const picture=k=>{const e=el('img');e.alt='';e.src='/picture/'+k;return e};
+const picture=k=>{const e=el('img');e.alt='';e.src=friend?data[k]:'/picture/'+k;return e};
+// a friend's page sends its link for a picture, which an img cannot, and keeps it in memory only (spec 074)
+async function inline(r){let s='';for(const b of new Uint8Array(await r.arrayBuffer()))s+=String.fromCharCode(b);return'data:image/webp;base64,'+btoa(s)}
 // at the left of a card, on the battlefield and in your hand. The hand's cards are of another size
 const withPictures=()=>[...$('#table').querySelectorAll('.field .c'),...(matchMedia('(max-width:860px)').matches?[]:$('#table').querySelectorAll('.h.pics>.c[data-n]'))].filter(e=>!e.classList.contains('from'));
 function pictures(){for(const e of withPictures()){const k=keyOf(e.dataset.n),cls=e.parentNode.classList.contains('pics')?'hp':'p';if(pics[k]===true&&!e.classList.contains(cls)){e.classList.add(cls);e.insertBefore(picture(k),e.firstChild)}}}
 // one at a time: for the card that is pointed at, then for those on the battlefield and in your hand, the one asked longest ago first
 async function fetchPicture(){if(asking||!G.pictures)return;const now=Date.now(),keys=withPictures().map(e=>keyOf(e.dataset.n));if(hover)keys.unshift(keyOf(hover.n));
 let k='';for(const x of keys)if(x&&(pics[x]===undefined||typeof pics[x]=='number'&&pics[x]<=now)&&(!k||(pics[x]||0)<(pics[k]||0)))k=x;if(!k)return;
-asking=true;let s=0;try{const r=await fetch('/picture/'+k,{signal:AbortSignal.timeout(10000)});s=r.status;if(s==200)await r.blob()}catch(e){}asking=false;
-pics[k]=s==200?true:s==404?false:Date.now()+1000;if(s!=200)return;fit();if(hover&&keyOf(hover.n)==k)point(hover)}
+asking=true;let s=0;try{const r=await fetch('/picture/'+k,{signal:AbortSignal.timeout(10000),...friend&&{headers:proof}});s=r.status;if(s==200)if(friend){s=0;data[k]=await inline(r);s=200}else await r.blob()}catch(e){}asking=false;
+// a friend's 403 is a link that has ended, and it does not come back
+pics[k]=s==200?true:s==404||friend&&s==403?false:Date.now()+1000;if(s!=200)return;fit();if(hover&&keyOf(hover.n)==k)point(hover);
+// a friend's pictures all come at once and make the cards wider: a copy of one that left would then lie on another
+if(friend)for(const e of $('#fx').querySelectorAll('.ghost'))e.remove()}
 let held={},drawn='';
 // in a live game a reason often arrives as its turn ends, so it is held long enough to read
 function bubble(name){const h=held[name];return h&&Date.now()<h.until?h.why:thought(G.frames,G.feed,at,name)}
@@ -807,7 +812,8 @@ const who=wanted=='live'&&!G.me&&r.people&&r.people.length==1&&r.people[0];
 if(who){if(r.live){G={id:r.id,frames:[],feed:[],cards:{},me:who};at=0;return true}G.me=who}
 // a game that is over hides nothing, so all of it is asked for again
 if(!friend&&G.part&&!r.live){G={id:G.id,frames:[],feed:[],cards:{},me:G.me,q:G.q,old:G.old,shown:G.shown,queue:G.queue,seen:G.seen,t:G.t};return true}
-const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe,me:G.me,q:G.q,old:G.old,shown:G.shown,problem:G.problem,queue:G.queue,seen:G.seen,t:G.t,part:!!(G.me&&r.live)});$('#title').textContent=heading(G);$('#rec').textContent=G.record||'';
+const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);// a friend's pictures can come when nothing else does, and the hand is then drawn for them
+const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live||!G.pictures!=!r.pictures;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe,me:G.me,q:G.q,old:G.old,shown:G.shown,problem:G.problem,queue:G.queue,seen:G.seen,t:G.t,part:!!(G.me&&r.live)});$('#title').textContent=heading(G);$('#rec').textContent=G.record||'';
 const news=!!r.seat&&seated(r.seat);if(G.q)for(const[n,c]of Object.entries(G.q.view.cards||{}))if(!G.cards[n])G.cards[n]={cost:c.cost,type:c.type,text:c.text,col:c.colors};
 // the moves of pictures that are new here. The first pictures of a page are not news, so a reload has no steps
 if(G.me&&!G.old&&(G.part||G.seen!=null)){const end=G.frames.length-1;
