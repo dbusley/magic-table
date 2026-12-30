@@ -393,7 +393,7 @@ class Games(Home):
         duel = 'com.dnabusleyllc.magictable.Duel'
         guard = 'com.dnabusleyllc.magictable.app.Engine$Guard'
         java = '/opt/homebrew/opt/openjdk@21/bin/java -Xmx3g -Ddir=/a b/games/1 -cp a.jar:b.jar'
-        tools = 'formats several advice attacks steps walkers'.split()
+        tools = 'formats several advice attacks steps walkers target_first'.split()
         # spec 043 lets the app keep the one that lists models, which asks none
         for command in (
             f'{brew} play.py decks/red.txt decks/auras.txt --ada ai',
