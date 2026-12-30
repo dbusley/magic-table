@@ -395,6 +395,10 @@ class ViewerAppTest {
             "app = start(folder, null, launcher, pictures, friends, FRIENDS_PORT, 8777, 8796,"
                 + " args);"),
         "main has to give friends port 8797, and the pictures too");
+    // Spec 074: without them here, no friend would get a picture.
+    assertTrue(
+        main.contains("new Launcher(folder, new Pilots(folder, null), friends, pictures);"),
+        "main has to give the pictures to the launcher");
   }
 
   @Test

@@ -6,6 +6,7 @@ import static com.dnabusleyllc.magictable.app.TableTest.standIn;
 import static com.dnabusleyllc.magictable.app.TableTest.until;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
@@ -22,6 +23,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -702,5 +704,39 @@ class DecksTest {
       Files.setPosixFilePermissions(burn.getParent(), PosixFilePermissions.fromString("rwxr-xr-x"));
     }
     assertEquals("as it was\n", Files.readString(burn));
+  }
+
+  // AC-1 of spec 074
+  @Test
+  void theCardsOfADeck() throws Exception {
+    Path deck = temp.resolve("deck.txt");
+    Files.writeString(deck, "4 Lightning Strike\n2 Shock\n\n3x Mountain\n2 Shock\n");
+    assertEquals(Set.of("Lightning Strike", "Shock", "Mountain"), Decks.cards(deck));
+    Files.writeString(
+        deck, "Commander\n1 Danitha Capashen, Paragon\n\nDeck\n1 Sun Titan\n98 Plains\n");
+    assertEquals(Set.of("Danitha Capashen, Paragon", "Sun Titan", "Plains"), Decks.cards(deck));
+    Files.writeString(
+        deck,
+        "\uFEFFAbout\nName 4 Colour Soup\n\nDeck\r\n4 Opt (M21) 59\n2 Duress|M19|2\n"
+            + "1 Negate (DMU)\n1 Fire // Ice\n1 Wear /// Tear\n  56 Island  \n\nSideboard\n"
+            + "2 Duress\nnot a card\n\n[metadata]\n1 Cut Down | SET\n");
+    assertEquals(
+        Set.of(
+            "Opt",
+            "Duress",
+            "Negate",
+            "Fire // Ice",
+            "Fire",
+            "Ice",
+            "Wear // Tear",
+            "Wear",
+            "Tear",
+            "Island",
+            "Cut Down"),
+        Decks.cards(deck));
+    // A byte order mark right before a card.
+    Files.writeString(deck, "\uFEFF4 Shock\n56 Mountain\n");
+    assertEquals(Set.of("Shock", "Mountain"), Decks.cards(deck));
+    assertThrows(IOException.class, () -> Decks.cards(temp.resolve("none.txt")));
   }
 }
