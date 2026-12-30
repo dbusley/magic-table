@@ -127,5 +127,4 @@ No new request, field or option. Three functions between `pure:start` and `pure:
 
 ## 7. Open questions
 
-1. **May a long ability be cut after two lines?** It keeps the opponent in sight on a laptop, but you read the whole text only when the mouse is on the button. Suggestion: yes. You can also read it by pointing at the card itself.
-2. **Should the line above the question also name what the opponent lost?** It is good to know after your own attack, and it makes the line longer. Suggestion: yes, after your own losses.
+None
