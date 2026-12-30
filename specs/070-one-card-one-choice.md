@@ -1,7 +1,7 @@
 ---
 id: "070-one-card-one-choice"
 title: "One card is one choice, and a question says what the card does"
-version: 2
+version: 3
 status: approved
 depends_on:
   - "030-seat-view"
@@ -56,8 +56,12 @@ No new file, option or field. Two titles of a person's questions get more text a
 - the cost
 - the alternative cost and the set of optional costs
 - the permission, that is the id of what `getMayPlay()` gives, or none
+- whether it is cast face down (`isCastFaceDown()`)
+- whether it is the prototype version (`hasParam("Prototype")`)
 
-The description is not compared. When another card gives the permission, Forge writes `by Karador, Ghost Chieftain (7)` at the end of one description and twice at the end of the other, so equal spells would stay apart. Nothing is lost by it: of Forge's 34,491 card files, twelve have a face with two spells of its own, and there the second always has a cost of its own (cleave).
+The description is not compared. When another card gives the permission, Forge writes `by Karador, Ghost Chieftain (7)` at the end of one description and twice at the end of the other, so equal spells would stay apart. Of Forge's 34,491 card files, twelve have a face with two spells of its own, and there the second always has a cost of its own (cleave).
+
+**Face down and prototype are compared** because the rest can be equal. Proteus Machine costs {3} face up and {3} face down. When a card may be cast without paying, a prototype card is free in both sizes. The two lines of Proteus Machine still look the same, as before.
 
 It holds in every zone and for every seat. It looks at spells only. The rule of spec 062 for abilities in the command zone stays as it is. Two cards of one name in your hand have two ids, so both stay.
 
@@ -111,7 +115,7 @@ The rule itself, the titles and the check of the cost were not tried.
   Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::aSpellIsOfferedOnce
 - **AC-2** The same boards give the same numbers for a seat that is not a person's.
   Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::aSpellIsOfferedOnceToEverySeat
-- **AC-3** Nothing else goes: two equal cards in hand, both faces of a card, each set of optional costs, two abilities of one permanent with the same cost, and the commander of spec 062 with its own rule.
+- **AC-3** Nothing else goes: two equal cards in hand, Proteus Machine face up and face down, a prototype card in both sizes when it is free, both faces of a card, each set of optional costs, two abilities of one permanent with the same cost, and the commander of spec 062 with its own rule.
   Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::differentChoicesStay
 - **AC-4** A person's target question for a trigger of Optimistic Scavenger and of Nova Hellkite has the trigger's text in the title. For Ethereal Armor nothing stands after the colon. A seat that is not a person's gets today's titles.
   Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::targetQuestionsSayWhatFor
