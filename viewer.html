@@ -26,7 +26,7 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 /* a card's picture is whole, and nothing lies on it or changes it: a tapped one is turned, and only the text beside it is faded */
 .c.p{width:174px;min-height:81px;display:grid;grid-template:auto minmax(0,1fr)/50px minmax(0,1fr);column-gap:6px}.c.p>img{grid-area:1/1/3/2;width:50px;height:70px;object-fit:contain}.c.p>span{grid-column:2}.c.p>.f{align-self:end}.c.p.t{opacity:1}.c.p.t:not(.a)>span{opacity:.62}.small .c.p{width:100px;min-height:54px;display:flex}.small .c.p>img{display:none}
 /* your hand (spec 077): the picture whole and small, the card as wide as without one. One height with and without a picture */
-.h.pics:not(.small):not(.bare)>.c:not(.x){min-height:58px;padding:3px 2px 3px 3px;border-left-width:5px;font-size:10px;letter-spacing:-.2px;line-height:1.15;overflow-wrap:anywhere;hyphens:auto}.h.pics:not(.small):not(.bare)>.c.hp{display:grid;grid-template:auto minmax(0,1fr)/36px minmax(0,1fr);column-gap:3px}.h.pics:not(.small):not(.bare)>.c.hp>img{grid-area:1/1/3/2;width:36px;height:50px;object-fit:contain}.h.pics:not(.small):not(.bare)>.c.hp>span{grid-column:2}.h.pics:not(.small):not(.bare)>.c.hp>.f{align-self:end;flex-wrap:wrap;margin-top:1px}.h.small>.c>img,.h.bare>.c>img{display:none}
+.h.pics:not(.small):not(.bare)>.c:not(.x){min-height:58px;padding:3px 1px;border-left-width:5px;font-size:9.5px;letter-spacing:-.3px;line-height:1.15;overflow-wrap:anywhere;hyphens:auto}.h.pics:not(.small):not(.bare)>.c.hp{display:grid;grid-template:auto minmax(0,1fr)/36px minmax(0,1fr);column-gap:2px}.h.pics:not(.small):not(.bare)>.c.hp>img{grid-area:1/1/3/2;width:36px;height:50px;object-fit:contain}.h.pics:not(.small):not(.bare)>.c.hp>span{grid-column:2}.h.pics:not(.small):not(.bare)>.c.hp>.f{align-self:end;flex-wrap:wrap;margin-top:1px}.h.small>.c>img,.h.bare>.c>img{display:none}
 #table.lost:has(.c>img){opacity:1}#table.lost:has(.c>img) :is(.bar,.h,.ld,.c>span,#mid,#phases){opacity:.5}
 #mid{border-block:1px solid var(--line);background:var(--felt);padding:7px 16px;min-height:52px;display:flex;gap:10px;align-items:center;overflow:auto}.st{background:#26332f;border:1px solid var(--gold);border-radius:6px;padding:4px 10px;font-size:13px;max-width:480px}.st em{font-style:normal;color:var(--dim)}#big{font-size:19px;font-weight:700;color:var(--gold)}
 /* the bubble gives up the width of the chance to win, so that the number adds no line to the bar (spec 072) */
@@ -309,17 +309,18 @@ c.sick?'new':'',c.token&&!/Token/.test(c.name)?'token':'',c.damage&&!(told&&c.cr
 const targets=[...new Set((q.choices||[]).map(c=>c.other).filter(x=>x))],called=c=>name(c)+pt(c);
 const target=c=>{const same=targets.filter(i=>field[i]&&called(field[i])==called(c));return called(c)+(same.length>1?` (${same.indexOf(c.id)+1} of ${same.length})`:'')};
 const places={Hand:'in hand',Graveyard:'in the graveyard',Exile:'in exile',Library:'in the library',Stack:'on the stack'};
-for(const c of q.choices||[]){const card=c.card||{},n=c.card?name(card):about(q.title||''),other=field[c.other]||{};let text=c.label,hint=c.card?state(card,false,c.kind!='card',/^(attack|block|card)$/.test(c.kind)):'';
+for(const c of q.choices||[]){const card=c.card||{},n=c.card?name(card):about(q.title||''),other=field[c.other]||{};let text=c.label,hint=c.card?state(card,false,c.kind!='card',/^(attack|block|card|activate|tap|trigger)$/.test(c.kind)):'';
+const hurt=card.creature&&card.damage?n+pt(card):n;
 if(c.kind=='play'||c.kind=='cast'){text=c.kind=='play'?`Play ${n}`:`Cast ${n}`+(c.text?' with '+c.text:'')+(c.cost?', '+c.cost:'');hint=card.zone=='Hand'?'':`From ${card.mine?'your':foe+"'s"} ${(card.zone||'').toLowerCase()}`.replace(/From .* exile/,'From exile')
 // a commander costs {2} more for each time it was cast from the command zone
 if(card.zone=='Command'){hint+=' zone';const cast=c.kind=='cast'&&card.mine&&((view.you.commanders||[]).find(x=>x.name==card.name)||{}).cast;
 if(cast){text+=` plus {${2*cast}}`;hint+=`. You cast it from there ${cast==1?'once':cast+' times'}`}}}
-else if(c.kind=='activate')text=`Use ${n}: ${c.text||c.cost}`;
-else if(c.kind=='tap')text=`Tap ${n} for ${c.color}`;
+else if(c.kind=='activate')text=`Use ${hurt}: ${c.text||c.cost}`;
+else if(c.kind=='tap')text=`Tap ${hurt} for ${c.color}`;
 else if(c.kind=='attack')text=`${n}${pt(card)}${card.creature&&card.damage?',':''} attacks `+(c.other?target(other)+(other.planeswalker?` (loyalty ${other.loyalty||0})`:''):foe);
 else if(c.kind=='block'){text=`${n}${pt(card)}${card.creature&&card.damage?',':''} blocks ${target(other)}`+(c.needs>1?`, needs ${c.needs} blockers`:'');const its=state(other,true,false,true);hint=[hint,its&&`${name(other)}: ${its}`].filter(x=>x).join('; ')}
 else if(c.kind=='card')text=`${n}${pt(card)}, ${card.mine?'yours':foe+"'s"}`+(card.zone=='Battlefield'?card.tapped?', tapped':'':places[card.zone]?', '+places[card.zone]:'');
-else if(c.kind=='trigger'){text=`${n}: ${c.text}`;hint=''}
+else if(c.kind=='trigger'){text=`${hurt}: ${c.text}`;hint=''}
 else if(c.id=='pass'||c.id=='next'||c.id=='turn'||c.id=='ok'){text={pass:'Pass',next:view.yourTurn?'Pass this phase':'Pass until my turn',turn:'End turn',ok:'Let it resolve'}[c.id];hint=skips(c.id,view)}
 if(forgePays(c.cost))hint=[hint,'Forge picks what pays'].filter(x=>x).join('. ');
 text=unnumbered(text.replace(/CARDNAME|NICKNAME/g,n));hint=unnumbered(hint.replace(/CARDNAME|NICKNAME/g,n));
@@ -573,7 +574,7 @@ const pics={};let asking=false,hover=null;
 const keyOf=n=>G.pictures&&Object.prototype.hasOwnProperty.call(G.pictures,n)?G.pictures[n]:'';
 const picture=k=>{const e=el('img');e.alt='';e.src='/picture/'+k;return e};
 // at the left of a card, on the battlefield and in your hand. The hand's cards are of another size
-const withPictures=()=>[...$('#table').querySelectorAll('.field .c'),...$('#table').querySelectorAll('.h.pics>.c[data-n]')].filter(e=>!e.classList.contains('from'));
+const withPictures=()=>[...$('#table').querySelectorAll('.field .c'),...(matchMedia('(max-width:860px)').matches?[]:$('#table').querySelectorAll('.h.pics>.c[data-n]'))].filter(e=>!e.classList.contains('from'));
 function pictures(){for(const e of withPictures()){const k=keyOf(e.dataset.n),cls=e.parentNode.classList.contains('pics')?'hp':'p';if(pics[k]===true&&!e.classList.contains(cls)){e.classList.add(cls);e.insertBefore(picture(k),e.firstChild)}}}
 // one at a time: for the card that is pointed at, then for those on the battlefield and in your hand, the one asked longest ago first
 async function fetchPicture(){if(asking||!G.pictures)return;const now=Date.now(),keys=withPictures().map(e=>keyOf(e.dataset.n));if(hover)keys.unshift(keyOf(hover.n));
@@ -600,10 +601,11 @@ for(const b of document.querySelectorAll('#phases button')){if(b.dataset.p==now)
 // What happened since the picture before moves for a moment (spec 077). Only between two pictures of a live game that
 // follow each other: looking back, a replay and a jump leave none to follow
 let before={id:'',f:null,live:false},moving=null;
+const inView=(e,r)=>[e.closest('.field'),e.closest('.side'),$('#table')].every(x=>{const b=x.getBoundingClientRect();return r.top>=b.top-1&&r.bottom<=b.bottom+1});
 const onField=id=>[...$('#table').querySelectorAll('.field [data-i]')].find(e=>e.dataset.i.split(',').includes(String(id)));
 // a copy of each creature that leaves, taken before the board is drawn again, with the line of cards below it
 function leaving(news){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return[];return news.filter(x=>x.kind=='gone').map(x=>{const e=onField(x.id);if(!e)return null;
-const field=e.closest('.field'),r=e.getBoundingClientRect(),room=field.getBoundingClientRect();if(r.top<room.top-1||r.bottom>room.bottom+1)return null;
+const field=e.closest('.field'),r=e.getBoundingClientRect();if(!inView(e,r))return null;
 const under=[...field.querySelectorAll('[data-i]')].filter(o=>o!==e).map(o=>[o,o.getBoundingClientRect().top]).filter(([,top])=>top>=r.bottom-1),next=Math.min(...under.map(([,top])=>top));
 return{copy:e.cloneNode(true),r,w:e.offsetWidth,h:e.offsetHeight,small:field.classList.contains('small'),line:under.filter(([,top])=>top<next+4).map(([o,top])=>[o.dataset.i.split(',')[0],top])}}).filter(x=>x)}
 function unmove(){moving=null;$('#fx').textContent='';for(const e of $('#table').querySelectorAll('.fx-in,.fx-hurt,.fx-shake,.fx-big,.fx-cast')){e.classList.remove('fx-in','fx-hurt','fx-shake','fx-big','fx-cast');e.style.animationDelay=''}}
@@ -614,19 +616,23 @@ function rising(at,n,above){const r=at.getBoundingClientRect();lay(el('span','nu
 // puts the movement on the board as it is drawn now, as far along as it is
 function move(){const m=moving;if(!m)return;const age=Date.now()-m.at,first=!m.shown;m.shown=true;if(age>=600)return;
 const on=(e,cls)=>{e.style.animationDelay=-age+'ms';e.classList.add(cls)},stack=$('#mid').querySelectorAll('.st');
+const stands=first?[...$('#table').querySelectorAll('.field .c,.field .ld,.h>.c')].map(e=>e.getBoundingClientRect()):[];
+if(first)for(const g of m.copies){if(!g.line.every(([id,top])=>{const o=onField(id);return o&&Math.abs(o.getBoundingClientRect().top-top)<1}))continue;
+const left=g.r.left+(g.r.width-g.w)/2,top=g.r.top+(g.r.height-g.h)/2;
+// nothing lies on a card that now stands there
+if(stands.some(o=>o.left<left+g.w-1&&o.right>left+1&&o.top<top+g.h-1&&o.bottom>top+1))continue;
+const box=el('div','ghost'+(g.small?' small':'')),c=g.copy;for(const x of['data-i','data-n','role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])c.removeAttribute(x);c.classList.remove('can');
+c.style.width=g.w+'px';c.style.height=g.h+'px';box.append(c);lay(box,left,top)}
 for(const x of m.news){
 if(x.kind=='cast'){if(stack[x.n])on(stack[x.n],'fx-cast')}
 else if(x.kind=='life'){const side=[...$('#table').querySelectorAll('.side')].find(s=>s.dataset.side==x.name),life=side&&side.querySelector('.life');if(!life)continue;
 life.classList.add(x.n<0?'hit':'up');on(life,'fx-big');setTimeout(()=>life.classList.remove('hit','up'),600-age);
 // the half is the same element from one drawing to the next, so it is set once
 if(first){if(x.n<0)on(side,'fx-shake');rising(life,x.n,10)}}
-else{const e=x.kind!='gone'&&onField(x.id);if(!e)continue;on(e,x.kind=='enter'?'fx-in':'fx-hurt');if(first&&x.kind=='hurt')rising(e,-x.n,6)}}
-if(first)for(const g of m.copies){if(!g.line.every(([id,top])=>{const o=onField(id);return o&&Math.abs(o.getBoundingClientRect().top-top)<1}))continue;
-const box=el('div','ghost'+(g.small?' small':'')),c=g.copy;for(const x of['data-i','data-n','role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])c.removeAttribute(x);c.classList.remove('can');
-c.style.width=g.w+'px';c.style.height=g.h+'px';box.append(c);lay(box,g.r.left+(g.r.width-g.w)/2,g.r.top+(g.r.height-g.h)/2)}}
+else{const e=x.kind!='gone'&&onField(x.id);if(!e)continue;on(e,x.kind=='enter'?'fx-in':'fx-hurt');if(first&&x.kind=='hurt'&&inView(e,e.getBoundingClientRect()))rising(e,-x.n,6)}}}
 // the newer picture replaces what still moves
-function follow(f){const follows=live&&playing,news=follows&&before.live&&before.id==G.id?happenings(before.f,f):[];before=follows?{id:G.id,f,live:!!G.live}:{id:'',f:null,live:false};
-if(!follows)unmove();if(!news.length)return;const copies=leaving(news);unmove();const m=moving={news,at:Date.now(),copies};setTimeout(()=>{if(moving===m)unmove()},600)}
+function follow(f){const follows=live&&playing,same=before.id==G.id,news=follows&&same&&before.live?happenings(before.f,f):[];before=follows?{id:G.id,f,live:!!G.live&&!lost}:{id:'',f:null,live:false};
+if(!follows||!same)unmove();if(!news.length)return;const copies=leaving(news);unmove();const m=moving={news,at:Date.now(),copies};setTimeout(()=>{if(moving===m)unmove()},600)}
 const nice=s=>(s||'').toLowerCase().replace(/^main1$/,'first main phase').replace(/^main2$/,'second main phase').replace(/_/g,' ').replace(/combat declare (\w+)/,'declare $1');
 function draw(){if(G.id!=drawn){drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
 // while a question is open the board is that of its view, which says more than a picture
@@ -789,7 +795,7 @@ catch(e){if(++fails>1){lost=true;before.live=false;status()}return}
 if(!r)return unlinked();
 if(wanted!=want)return;fails=0;$('#note').hidden=!r.pictures;
 // another game is named at once: the last one's label may be of the same decks
-if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};ids=new Set();over='';$('#title').textContent=heading(r);return true}
+if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};over='';$('#title').textContent=heading(r);return true}
 // idle: a server with no game, after a loss or after a live position. A server never forgets its game, so that is a new one
 const none=!r.id&&!!(idle||lost||heard),changed=lost||idle!=none;lost=false;idle=none;
 // a replay's frames are no position of a live game, so they leave no time behind

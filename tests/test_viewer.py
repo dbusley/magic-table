@@ -322,6 +322,39 @@ class Page(unittest.TestCase):
         red = [int(red[i : i + 2], 16) for i in (0, 2, 4)]
         self.assertGreaterEqual(contrast(red, color('--card')), 4.5)
         self.assertGreater(red[0], 2 * max(red[1], red[2]), 'it is red')
+        # every entry that names a damaged creature writes what is left, once
+        bear = dict(id=1, name='Bear', mine=True, creature=True, power=4, toughness=4, damage=1, zone='Battlefield')
+        ox = dict(id=2, name='Ox', mine=True, creature=True, power=2, toughness=2, zone='Battlefield')
+        goblin = dict(id=3, name='Goblin', creature=True, power=3, toughness=3, damage=2, zone='Battlefield')
+
+        def offered(*choices):
+            question = dict(kind='priority', choices=[dict(id=f'#{i}', label='x', **c) for i, c in enumerate(choices)])
+            view = dict(you=dict(name='Ada', battlefield=[bear, ox]), them=dict(name='Ben', battlefield=[goblin]), question=question)
+            (entries,) = pure(('choices', view))
+            return [(e['text'], e['hint']) for e in entries]
+
+        self.assertEqual(
+            offered(
+                dict(kind='activate', card=bear, text='Grows'),
+                dict(kind='activate', card=ox, text='Grows'),
+                dict(kind='tap', card=bear, color='G'),
+                dict(kind='tap', card=ox, color='G'),
+                dict(kind='trigger', card=bear, text='Draw a card'),
+                dict(kind='block', card=ox, other=3),
+                dict(kind='block', card=bear, other=3),
+                dict(kind='card', card=goblin),
+            ),
+            [
+                ('Use Bear 4/3, 1 damage: Grows', ''),
+                ('Use Ox: Grows', ''),
+                ('Tap Bear 4/3, 1 damage for G', ''),
+                ('Tap Ox for G', ''),
+                ('Bear 4/3, 1 damage: Draw a card', ''),
+                ('Ox 2/2 blocks Goblin 3/1, 2 damage', ''),
+                ('Bear 4/3, 1 damage, blocks Goblin 3/1, 2 damage', ''),
+                ("Goblin 3/1, 2 damage, Ben's", ''),
+            ],
+        )
 
     @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 077 by hand')
     def test_a_new_creature_has_a_sign(self):
@@ -369,6 +402,15 @@ class Page(unittest.TestCase):
             sorted(happened(first, after)),
             sorted([('hurt', 1, 'Bear', 2), ('enter', 5, 'Elk', 0), ('gone', 2, 'Wall', 0), ('life', 0, 'Ada', -3), ('life', 0, 'Ben', 2), ('cast', 0, 'Bolt', 0)]),
         )
+        # a life total is matched by the player's name, not by the place
+        turned = board(ada_life=17, ben_life=23)
+        turned['players'].reverse()
+        self.assertEqual(sorted(happened(board(ada_life=17, ben_life=23), turned)), [])
+        # two players' spells of one name are two spells
+        self.assertEqual(happened(board(stack=[('Shock', 'Ben')]), board(stack=[('Shock', 'Ada')])), [('cast', 0, 'Shock', 0)])
+        # damage on what is no creature is not told
+        jace = dict(i=8, n='Jace', lo=3)
+        self.assertEqual(happened(board([jace]), board([dict(jace, d=2)])), [])
         # a face-down card has no name in a picture, and none is made up
         down = dict(i=7, n='', pt='2/2')
         self.assertEqual(happened(board(), board([down])), [('enter', 7, '', 0)])
@@ -381,7 +423,7 @@ class Page(unittest.TestCase):
     @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 077 by hand')
     def test_a_movement_disturbs_nothing(self):
         got = played()
-        for name in ('moves', 'replaced', 'ghost', 'disturbsNothing'):
+        for name in ('moves', 'replaced', 'ghost', 'slidIn', 'outOfSight', 'disturbsNothing'):
             self.assertEqual(got[name], 'ok', name + ': ' + got[name])
         style = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
         # what moves moves by at most 6 pixels sideways, and only by what changes no box
@@ -399,17 +441,40 @@ class Page(unittest.TestCase):
         self.assertIn('pointer-events:none', rule('.fx-in::after'))
         self.assertIn('position:fixed', rule('#fx'))
         self.assertIn('overflow:hidden auto', rule('#table'))
+        # each row of the table: what enters drops in with a gold edge, what is hurt or loses shakes
+        self.assertIn('animation:drop', rule('.fx-in'))
+        self.assertIn('animation-name:slide', rule('.c.p.fx-in'))
+        for want in ('content:""', 'solid var(--gold)', 'animation:fade'):
+            self.assertIn(want, rule('.fx-in::after'))
+        self.assertIn('animation:shake', rule('.fx-hurt,.fx-shake'))
+        for name in ('drop', 'slide', 'shake'):
+            self.assertRegex(frames[name], r'translate:(0 )?-?[1-9]')
+        # a life total grows and is red or green, and so is its number
+        self.assertIn('animation:big', rule('.fx-big'))
+        self.assertIn('scale:1.3', frames['big'])
+        self.assertIn('animation:rise', rule('#fx>.num'))
+        for selector, name in (('.life.hit', '--hit'), ('#fx>.down', '--hit'), ('.life.up', '--up'), ('#fx>.gain', '--up')):
+            self.assertIn(f'color:var({name})', rule(selector))
+        self.assertGreater(color('--hit')[0], color('--hit')[1], 'red')
+        self.assertGreater(color('--up')[1], color('--up')[0], 'green')
+        # a spell's entry is lit and grows
+        for want in ('background:#', 'animation:grow'):
+            self.assertIn(want, rule('#table .st.fx-cast'))
+        self.assertIn('scale:1.0', frames['grow'])
+        # the copy is pale and fades, and shows no see-through picture
+        for want in ('opacity:.45', 'animation:fade'):
+            self.assertIn(want, rule('#fx>.ghost'))
+        self.assertIn('visibility:hidden', rule('#fx>.ghost img'))
 
     @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 077 by hand')
     def test_when_nothing_moves(self):
         got = played()
-        for name in ('still', 'skipped'):
+        for name in ('still', 'skipped', 'anotherGame'):
             self.assertEqual(got[name], 'ok', name + ': ' + got[name])
         # also not what is drawn before or after an element
-        self.assertIn(
-            '@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}',
-            HTML,
-        )
+        less = re.search(r'@media\(prefers-reduced-motion:reduce\)\{([^{}]*)\{([^{}]*)\}\}', HTML)
+        self.assertLessEqual({'*', '*::before', '*::after'}, {x.strip() for x in less[1].split(',')})
+        self.assertIn('animation:none!important', less[2])
 
     @staticmethod
     def call(name, *args):
@@ -3951,6 +4016,7 @@ async sickSign(){
 async moves(){
     const first=boardOf([ursa(10,'Bear'),ursa(11,'Wall'),{i:12,n:'Mountain',l:1}]);first.players[1].bf=[ursa(20,'Ox')];
     const S=watched(first);const P=await page(S);
+    P.rects=e=>e.classList.contains('life')?{top:e.closest('.them')?100:500,bottom:0,left:0,right:0,width:0,height:0}:null;
     // the first picture: nothing happened before it
     eq([marks(P),layer(P)],[[],[]]);
     const next=boardOf([ursa(10,'Bear',{d:2}),{i:12,n:'Mountain',l:1},ursa(13,'Elk'),{i:14,n:'Mountain',l:1}],[ursa(20,'Ox')],{stack:[{n:'Shock',by:'Ben'}]});
@@ -3959,6 +4025,8 @@ async moves(){
     await push(P,next);
     eq(marks(P).sort(),['fx-big 17','fx-big 23','fx-cast Shock','fx-hurt 10','fx-in 12,14','fx-in 13','fx-shake Ada'].sort());
     const life=side=>P.$(side).querySelector('.life');
+    const at=Object.fromEntries(P.$('#fx').children.filter(e=>e.className.startsWith('num')).map(e=>[e.textContent,e.style.top]));
+    eq([at['\u22123'],at['+3']],['490px','90px'],'each number by its own total');
     eq([life('.me').classList.contains('hit'),life('.them').classList.contains('up')],[true,true]);
     // the numbers, and the copy of the creature that left
     eq(layer(P).sort(),['ghost Wall4/4','num down \u22122','num down \u22123','num gain +3']);
@@ -3988,13 +4056,34 @@ async ghost(){
     for(const moved of[false,true]){const land={i:12,n:'Mountain',l:1};
         const S=watched(boardOf([ursa(10,'Bear'),ursa(11,'Wall'),land]));const P=await page(S);
         const gone=()=>!P.$('.me .field').all().some(e=>e.dataset.i=='11');
-        P.rects=e=>{const box=top=>({top,bottom:top+80,left:40,right:140,width:100,height:80});
-            if(e.classList.contains('field'))return{top:0,bottom:900,left:0,right:900,width:900,height:900};
-            return e.dataset.i=='12'?box(moved&&gone()?150:200):e.dataset.i?box(100):null};
+        P.rects=e=>{const box=(top,left=40)=>({top,bottom:top+80,left,right:left+100,width:100,height:80});
+            if(e.id=='table'||e.classList.contains('side')||e.classList.contains('field'))return{top:0,bottom:900,left:0,right:900,width:900,height:900};
+            return e.dataset.i=='12'?box(moved&&gone()?150:200):e.dataset.i=='10'?box(100,160):e.dataset.i=='11'?box(100):null};
         await push(P,boardOf([ursa(10,'Bear'),land]));
         eq(layer(P),moved?[]:['ghost Wall4/4'],'moved: '+moved);
         if(!moved)eq([P.$('#fx').firstChild.style.left,P.$('#fx').firstChild.style.top],['90px','140px']);
         P.rects=null}},
+async slidIn(){
+    // the second of three leaves, and the third slides into its place: no copy. The last keeps its copy
+    for(const[half,side]of[[0,'.me'],[1,'.them']]){
+        const three=[ursa(10,'Bear'),ursa(11,'Wall'),ursa(12,'Ox')],both=bf=>half?boardOf([],bf):boardOf(bf);
+        const S=watched(both(three));const P=await page(S);
+        const box=(left,width)=>({top:100,bottom:180,left,right:left+(width||100),width:width||100,height:80}),big={top:0,bottom:900,left:0,right:900,width:900,height:900};
+        const gone=i=>!P.$(side+' .field').all().some(e=>e.dataset.i==i);
+        P.rects=e=>e.id=='table'||e.classList.contains('side')||e.classList.contains('field')?big:
+            e.dataset.i=='10'?box(0):e.dataset.i=='11'?box(105):e.dataset.i=='12'?box(gone('11')?105:210):null;
+        await push(P,both([three[0],three[2]]));eq(layer(P),[],side+' the third stands there');
+        await P.pass(700);await push(P,both([three[0]]));eq(layer(P),['ghost Ox4/4'],side+' the last keeps its copy');
+        P.rects=null}},
+async outOfSight(){
+    // a damaged creature that is scrolled out of its field, its half or the table shakes, and no number floats
+    for(const where of['field','side','table',null]){
+        const S=watched(boardOf([ursa(10,'Bear')]));const P=await page(S);
+        const box=(top,bottom)=>({top,bottom,left:0,right:900,width:900,height:bottom-top});
+        P.rects=e=>e.dataset.i=='10'?box(200,280):e.id=='table'?box(0,where=='table'?150:900):
+            e.classList.contains('side')?box(0,where=='side'?150:900):e.classList.contains('field')?box(0,where=='field'?150:900):null;
+        await push(P,boardOf([ursa(10,'Bear',{d:1})]));
+        eq([marks(P),layer(P).length],[['fx-hurt 10'],where?0:1],String(where));P.rects=null}},
 async disturbsNothing(){
     const bf=[own(10,'Bear'),own(11,'Wall')];
     const S=server({decision:5,view:attackers(bf),cards:CARDS});const P=await page(S);
@@ -4027,11 +4116,25 @@ async still(){
     await Q.press(Q.$('#live'));eq([marks(Q),layer(Q)],[[],[]],'and forth');
     await Q.press(Q.$('#prev'));T.frames.push(first);await Q.pass(1000);await Q.press(Q.$('#live'));eq([marks(Q),layer(Q)],[[],[]],'what came meanwhile');
     // what comes after the connection was lost is a jump too
-    T.down=true;await Q.pass(2000);const was=+Q.$('#pos').max;T.frames.push(hit);T.down=false;
-    for(let i=0;i<30;i++){await Q.pass(100);eq([marks(Q),layer(Q)],[[],[]],'after a loss')}
-    eq([+Q.$('#pos').max-was,Q.$('#pos').max-Q.$('#pos').value],[1,0],'the game is back');
+    // with and without a redraw while the server is away
+    for(const[drawn,frame]of[[false,hit],[true,first]]){
+        T.down=true;await Q.pass(2000);const was=+Q.$('#pos').max;
+        if(drawn){await Q.press(Q.$('#hands'));await Q.press(Q.$('#hands'))}
+        T.frames.push(frame);T.down=false;
+        for(let i=0;i<30;i++){await Q.pass(100);eq([marks(Q),layer(Q)],[[],[]],'after a loss, drawn '+drawn)}
+        eq([+Q.$('#pos').max-was,Q.$('#pos').max-Q.$('#pos').value],[1,0],'the game is back')}
     // looking back while something moves ends it
-    await push(Q,first);assert(marks(Q).length);await Q.press(Q.$('#prev'));eq([marks(Q),layer(Q)],[[],[]])},
+    await push(Q,hit);assert(marks(Q).length);await Q.press(Q.$('#prev'));eq([marks(Q),layer(Q)],[[],[]])},
+async anotherGame(){
+    const S=watched(boardOf([ursa(10,'Bear'),ursa(11,'Wall')]));const P=await page(S);
+    await push(P,boardOf([ursa(10,'Bear',{d:1})]));assert(marks(P).length&&layer(P).length);
+    // another game within 0.6 s: nothing moves on its board, also not what still moved
+    const next=boardOf([ursa(10,'Bear',{d:3}),ursa(14,'Elk')]);next.players[0].life=12;
+    Object.assign(S,{id:'g2',frames:[next]});
+    for(let i=0;i<100&&!P.$('#table').all().some(e=>e.dataset.i=='14');i++)await P.pass(5);
+    assert(P.$('#table').all().some(e=>e.dataset.i=='14'),'the new game is shown');
+    eq([marks(P),layer(P)],[[],[]]);
+    assert(!('ids' in globalThis),'no name of the page is left in the window')},
 async skipped(){
     // the steps of the other player's turn, skipped with Skip: a jump
     const own=turn=>{const v=ask('priority',[way('pass'),way('next')],{turn,cards:CARDS});v.you.life=v.them.life=20;v.you.battlefield=[];v.them.battlefield=[];return v};
@@ -4068,14 +4171,18 @@ async handPictures(){
     // a hand that does not fit in one line loses the pictures: the small form, as before
     P.wrap=1;await comes(P,view,S.decision+1);eq(h().classList.contains('small'),true);
     P.wrap=0;await comes(P,view,S.decision+1);eq(h().classList.contains('small'),false);
-    // below 860 pixels there are none
-    const N=await page(server({decision:5,view,cards:CARDS,keys}),true);eq(N.$('.me .h').classList.contains('small'),true);
+    // from 860 pixels down there are none, and none is asked for the hand
+    const narrow=server({decision:5,view,cards:CARDS,keys}),N=await page(narrow,true);await N.pass(2000);
+    eq([N.$('.me .h').classList.contains('small'),N.$('.me .h').querySelectorAll('img'),[...narrow.got]],[true,[],[keys.Bear]]);
     // without pictures the hand is as before: a friend's page
     const Q=await page(server({decision:5,view,cards:CARDS}));
     eq([Q.$('.me .h').classList.contains('pics'),Q.$('.me .h').querySelectorAll('img')],[false,[]]);
     // a game that others play, with both hands shown, and a finished one
     const R=await page(server({people:undefined,person:false,frames:[boardOf([])],cards:CARDS,keys:{Mountain:'7'.repeat(32),Island:'8'.repeat(32)}}));await R.pass(2000);
-    eq([R.$('#table').querySelectorAll('.h.pics'),R.$('#table').querySelectorAll('.h img')],[[],[]])},
+    eq([R.$('#table').querySelectorAll('.h.pics'),R.$('#table').querySelectorAll('.h img')],[[],[]]);
+    // once another game is started, the board that still stands is a finished game's: hands as today
+    await P.press(P.$('#go'));await P.press(P.$('#hands'));await P.press(P.$('#hands'));
+    eq([P.$('#table').querySelectorAll('.h.pics'),P.$('.me .h').querySelectorAll('img'),P.$('.me .h').querySelectorAll('.c').length],[[],[],3])},
 });
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
     if(INPUT.only?name!=INPUT.only:name=='everyChoice')continue;
@@ -4262,7 +4369,6 @@ class Seat(unittest.TestCase):
         rows = [
             (dict(tapped=True), 'tapped'),
             (dict(sick=True), 'new'),
-            (dict(damage=1), '1 damage'),
             (dict(counters={'P1P1': 1}), '+1/+1'),
             (dict(keywords=['Flying']), 'Flying'),
             (dict(chosenType='Goblin'), 'Goblin'),
@@ -4273,6 +4379,9 @@ class Seat(unittest.TestCase):
             got = two('activate', differs)
             self.assertEqual([ids for _, _, ids in got], [['#0'], ['#1']], word)
             self.assertIn(word, got[0][1])
+        # damage is told in the text of the one that has it, and not a second time beside it (spec 077)
+        got = two('activate', dict(damage=1))
+        self.assertEqual([(t, h, i) for t, h, i in got], [('Use Hired Claw 0/-1, 1 damage: Ping.', '', ['#0']), ('Use Hired Claw: Ping.', '', ['#1'])])
         # two cards alike but for one thing that the text or the number then tells
         for differs in (
             dict(power=1),

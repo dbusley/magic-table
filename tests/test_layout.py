@@ -92,7 +92,9 @@ const SAID=id=>`(()=>{const x=document.querySelector('${id}'),line=document.quer
 // spec 077: nine cards in hand have pictures where they fit in one line, and the creatures keep their room
 const nine=[...hand,'Kumano Faces Kakkazan','Emberheart Challenger'].map((n,i)=>({id:100+i,name:n}));
 const HAND=`(()=>{const c=[...document.querySelectorAll('.me>.h>.c')],img=c.flatMap(x=>[...x.querySelectorAll('img')].filter(i=>i.offsetParent).map(i=>i.offsetWidth+'x'+i.offsetHeight));
-  return{img:img.join(),n:c.length,lines:new Set(c.map(x=>x.offsetTop)).size,high:[...new Set(c.map(x=>x.offsetHeight))],wide:[...new Set(c.map(x=>x.offsetWidth))],
+  // a word of a name that is broken over two lines
+  const broken=c.flatMap(x=>{const t=x.querySelector('.n').firstChild,r=document.createRange();return[...t.data.matchAll(/[^ -]+/g)].filter(m=>{r.setStart(t,m.index);r.setEnd(t,m.index+m[0].length);return r.getClientRects().length>1}).map(m=>m[0])});
+  return{broken:broken.join(),img:img.join(),n:c.length,lines:new Set(c.map(x=>x.offsetTop)).size,high:[...new Set(c.map(x=>x.offsetHeight))],wide:[...new Set(c.map(x=>x.offsetWidth))],
   cut:c.filter(x=>x.offsetParent&&!x.closest('.small')&&[...x.querySelectorAll('span,i')].some(y=>{const r=y.getBoundingClientRect(),b=x.getBoundingClientRect();return y.scrollWidth>y.clientWidth+1&&y.clientWidth||r.right>b.right+.5||r.bottom>b.bottom+.5})).length,
   creature:[...document.querySelectorAll('.me .field .c')].map(x=>x.offsetWidth)[0],
   lives:[...document.querySelectorAll('.life')].filter(e=>{const b=e.getBoundingClientRect();return b.height>0&&b.top>=0&&b.bottom<=innerHeight}).length}})()`;
@@ -101,19 +103,36 @@ const hands=async size=>{const{at,run,until,comes,check}=await open(size),wide=s
   // every picture has come: the page asks for one at a time
   if(wide)await until(`document.querySelectorAll('.me>.h img').length==9&&document.querySelectorAll('.me .field img').length==5`);await sleep(300);
   const h=await run(HAND);check(h.n==9&&h.lives==(size[0]<861?h.lives:2),`${at} hand: ${JSON.stringify(h)}`);
-  if(wide)check(h.img==Array(9).fill('36x50').join()&&h.lines==1&&h.high.length==1&&h.wide.join()=='104'&&!h.cut&&h.creature==174,`${at} hand with pictures: ${JSON.stringify(h)}`);
+  if(wide)check(h.img==Array(9).fill('36x50').join()&&h.lines==1&&h.high.length==1&&h.wide.join()=='104'&&!h.cut&&!h.broken&&h.creature==174,`${at} hand with pictures: ${JSON.stringify(h)}`);
   else check(!h.img&&(size[0]<861||h.lines==1),`${at} a hand without pictures: ${JSON.stringify(h)}`)};
 // spec 077: what a movement does to the page while it runs, and what it leaves
 const crew=more=>[...mine.map((n,i)=>Object.assign(creature(10+i,n,true),(more||{})[10+i])),land(30,'Mountain',true)];
-const board=(life,bf,theirs,stack)=>ask(['pass','next','turn'],{you:Object.assign({},you,{life,battlefield:bf}),them:Object.assign({},them,{battlefield:theirs}),stack,
+const board=(life,bf,theirs,stack,foe=12)=>ask(['pass','next','turn'],{you:Object.assign({},you,{life,battlefield:bf}),them:Object.assign({},them,{life:foe,battlefield:theirs}),stack,
   question:{kind:'priority',title:'',min:1,max:1,choices:[...bf.filter(c=>c.creature).map((c,i)=>({id:'#'+i,kind:'activate',card:c,cost:'{1}',text:'Grows'})),...['pass','next','turn'].map(id=>({id,kind:id,label:id}))]}});
 const theirs0=them.battlefield,before077=board(17,crew(),theirs0,[]);
-const after077=board(14,[...crew({11:{damage:1},12:{sick:true}}).filter(c=>c.id!=14),creature(19,'Elk Token',true)],theirs0,[{card:200,name:'Lightning Strike',by:'Ben',text:'x'}]);
+const after077=board(14,[...crew({11:{damage:1},12:{sick:true}}).filter(c=>c.id!=14)],[...theirs0,creature(59,'Elk Token',false)],[{card:200,name:'Lightning Strike',by:'Ben',text:'x'}],15);
 // where layout puts each box, which no translate or scale changes. The offsets are added up, as a moved half becomes the parent
 const BOXES=`JSON.stringify([...document.querySelectorAll('#table .c,#table .ld,#table .side,#table .field,#table button,#ask,#phases,header,footer')].map(e=>{let t=0,l=0;for(let x=e;x;x=x.offsetParent){t+=x.offsetTop;l+=x.offsetLeft}return[t,l,e.offsetWidth,e.offsetHeight]}).concat([[document.querySelector('#table').clientWidth,document.querySelector('#table').clientHeight,document.documentElement.scrollWidth]]))`;
 const REACH=`[...document.querySelectorAll('#table .can,#pass button,#concede,#prev,#live')].filter(e=>{const r=e.getBoundingClientRect(),y=r.top+r.height/2;const f=e.closest('.field'),room=f&&f.getBoundingClientRect();return y>0&&y<innerHeight&&(!room||r.top>=room.top&&r.bottom<=room.bottom)&&!e.contains(document.elementFromPoint(r.left+r.width/2,y))}).map(e=>e.dataset.n||e.textContent)`;
 const TRACES=`[document.querySelectorAll('.fx-in,.fx-hurt,.fx-shake,.fx-big,.fx-cast,#fx *,.hit,.up').length,[...document.querySelectorAll('[style*="animation"]')].length,document.getAnimations().length]`;
-const movement=async([size,less])=>{const{T,at,cdp,run,until,comes,check}=await open(size);
+// what each row of the table looks like while it moves: the style as the browser computes it
+const LOOK=`(()=>{const q=s=>document.querySelector(s),style=(s,p)=>q(s)&&getComputedStyle(q(s),p),runs=(s,p)=>q(s)?style(s,p).animationName:'',
+  rgb=(s,k='color',p)=>q(s)?style(s,p)[k].match(/[0-9.]+/g).map(Number):[0,0,0],red=s=>rgb(s)[0]>rgb(s)[1]+40,green=s=>rgb(s)[1]>rgb(s)[0]+40,
+  moves=(s,k)=>!!q(s)&&q(s).getAnimations().some(a=>a.effect.getKeyframes().some(f=>f[k]&&!/^(none|0px|0px 0px|1)$/.test(f[k]))),gold=rgb('.fx-in','borderTopColor','::after');
+  return{runs:['.fx-in','.fx-hurt','.side.fx-shake','.life.fx-big','.st.fx-cast','#fx .num'].map(s=>runs(s)).concat(runs('.fx-in','::after')).join(),
+    moves:moves('.fx-in','translate')&&moves('.fx-hurt','translate')&&moves('.side.fx-shake','translate')&&moves('.life.fx-big','scale')&&moves('.st.fx-cast','scale')&&moves('#fx .num','translate'),
+    colors:[red('.life.hit'),red('#fx .down'),green('.life.up'),green('#fx .gain'),gold[0]>gold[2]+80&&rgb('.fx-in','borderTopWidth','::after')[0]>=2,rgb('.st.fx-cast','backgroundColor')[0]>rgb('.st.fx-cast','backgroundColor')[2]+30].join(),
+    copy:[...document.querySelectorAll('#fx .ghost img')].map(i=>getComputedStyle(i).visibility).join()}})()`;
+// the copies that lie on a card
+const ON=`[...document.querySelectorAll('#fx .ghost')].flatMap(g=>{const a=g.getBoundingClientRect();return[...document.querySelectorAll('#table .c,#table .ld')].filter(c=>{const b=c.getBoundingClientRect();return a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1}).map(c=>c.dataset.n||c.textContent)})`;
+// the second creature of each half leaves and the next slides into its place, then the last of each
+const copies=async({T,until,run,check},what,wide)=>{for(const[gone,left]of[[[11,51],0],[[14,54],2]]){
+    await sleep(700);T.view=before077;T.decision++;await until(`document.querySelectorAll('.field [data-i="11"],.field [data-i="51"],.field [data-i="14"],.field [data-i="54"]').length==4`);await sleep(700);
+    T.view=board(17,crew().filter(c=>c.id!=gone[0]),theirs0.filter(c=>c.id!=gone[1]),[]);T.decision++;
+    await until(`!document.querySelector('.field [data-i="${gone[0]}"]')`);await sleep(100);
+    const on=await run(ON),n=await run(`document.querySelectorAll('#fx .ghost').length`);
+    check(!on.length&&(!wide||n==left),`${what}: ${n} copies after ${gone} left, lying on ${on}`)}};
+const movement=async([size,less])=>{const page=await open(size),{T,at,cdp,run,until,comes,check}=page;
   if(less)await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   const what=`${at}${less?' with less motion':''} movement`;await comes(before077);
   await run(`document.querySelector('#prev').focus()`);
@@ -122,10 +141,13 @@ const movement=async([size,less])=>{const{T,at,cdp,run,until,comes,check}=await 
     !!document.querySelector('.fx-in')&&!!document.querySelector('.fx-shake')&&!!document.querySelector('.fx-cast')&&!!document.querySelector('.life.hit'),document.activeElement.id]`);
   // a number that stays where it is, with less motion, hides no life total
   if(less)check(await run(`[...document.querySelectorAll('#fx .num')].every(n=>{const a=n.getBoundingClientRect();return[...document.querySelectorAll('.life')].every(l=>{const b=l.getBoundingClientRect();return a.bottom<=b.top+3||b.bottom<=a.top||a.right<=b.left||b.right<=a.left})})`),`${what}: a number lies on a life total`);
-  check(seen[0]==2&&seen[3]&&seen[4]=='prev'&&(less?!seen[1]&&!seen[2]:(seen[1]==1||size[0]<861)&&seen[2]>4),`${what}: ${JSON.stringify(seen)}`);
+  const look=await run(LOOK),still=less?/^(none,){5}none,none$/:/^(drop|slide),shake,shake,big,grow,rise,fade$/;
+  check(still.test(look.runs)&&(less||look.moves)&&look.colors=='true,true,true,true,true,true'&&/^(hidden(,hidden)*)?$/.test(look.copy)&&(size[0]!=1440||less||look.copy),`${what}: ${JSON.stringify(look)}`);
+  check(seen[0]==3&&seen[3]&&seen[4]=='prev'&&(less?!seen[1]&&!seen[2]:(seen[1]==1||size[0]!=1440&&!seen[1])&&seen[2]>4),`${what}: ${JSON.stringify(seen)}`);
   const out=await run(REACH);check(!out.length,`${what}: out of reach: ${out}`);
   await sleep(700);check(await run(BOXES)==during,`${what}: a box was moved or changed its size`);
-  const left=await run(TRACES);check(left.every(x=>!x),`${what}: traces ${left}`)};
+  const left=await run(TRACES);check(left.every(x=>!x),`${what}: traces ${left}`);
+  if(!less&&size[0]>=900)await copies(page,what,size[0]==1440)};
 
 const measure=async([w,h])=>{const{T,at,cdp,run,comes,check,SENTENCES,SAID}=await open([w,h]);
   const heights=new Set();
