@@ -136,7 +136,4 @@ About 260 lines of code are expected, all in `viewer.html`.
 
 ## 7. Open questions
 
-1. **Should the panel at the bottom go away completely?** Some questions have no card to click, such as yes or no and modes. They need buttons somewhere. Suggestion: yes, it goes away. The strip in the middle has the few buttons that are left.
-2. **Should the buttons for cards on the page go too?** They are there twice today, but they also list everything you can do in one place. Suggestion: they go. The gold edge shows what can be clicked.
-3. **What does a click on `Main 2` do in your first main phase?** It would skip the attack without asking. Suggestion: nothing. Click `Attack`, then `Main 2`.
-4. **Do the buttons for passing stay beside the phases?** `OK` has to, since no phase means it. Suggestion: they all stay, small, in the strip.
+None

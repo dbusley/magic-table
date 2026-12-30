@@ -115,6 +115,4 @@ About 220 lines of code are expected, all in `viewer.html`.
 
 ## 7. Open questions
 
-1. **Should the page really shake?** It is the plainest sign that you were hit, and some people do not like it. Suggestion: yes, only the half of the player who loses life, once and short, and never for those who turned movement off in their system.
-2. **Which sign for a creature that cannot attack yet?** `💫` is the dizzy star, `😵‍💫` is the dizzy face, which older computers show as two signs. Suggestion: `💫`.
-3. **Should the hand show the whole card or only its art?** Scryfall allows a cut picture only with the artist's name beside it, which takes the room that was saved. Suggestion: the whole card, small.
+None
