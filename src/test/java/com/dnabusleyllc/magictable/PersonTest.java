@@ -698,11 +698,8 @@ class PersonTest {
 
   private static final String VENDOR = "Use trigger? Spellbook Vendor: ";
 
-  /** The combat of your turn begins with a Spellbook Vendor and a land, and you say no. */
-  private static Board vendor(boolean person, boolean untapped) {
-    Board b = new Board(person);
-    b.yours("Spellbook Vendor");
-    b.yours("Plains").setTapped(!untapped);
+  /** Your combat begins, and the one trigger of that goes on the stack. */
+  private static void combatBegins(Board b) {
     b.step(PhaseType.COMBAT_BEGIN, true);
     b.game.getTriggerHandler().resetActiveTriggers();
     b.game
@@ -710,6 +707,14 @@ class PersonTest {
         .runTrigger(TriggerType.Phase, AbilityKey.mapFromPlayer(b.you), false);
     b.stackTriggers();
     assertEquals(1, b.game.getStack().size());
+  }
+
+  /** The combat of your turn begins with a Spellbook Vendor and a land, and you say no. */
+  private static Board vendor(boolean person, boolean untapped) {
+    Board b = new Board(person);
+    b.yours("Spellbook Vendor");
+    b.yours("Plains").setTapped(!untapped);
+    combatBegins(b);
     b.ask(
         p -> {
           b.game.getStack().resolveStack();
@@ -729,6 +734,12 @@ class PersonTest {
         asked.get(0).startsWith(VENDOR + "At the beginning of combat on your turn, you may pay"),
         asked.get(0));
     assertEquals(List.of(), asked(vendor(true, false)));
+    // And the answer is no.
+    Board broke = new Board(true);
+    broke.yours("Spellbook Vendor");
+    combatBegins(broke);
+    WrappedAbility unpaid = (WrappedAbility) broke.game.getStack().peekAbility();
+    assertFalse(broke.<Boolean>ask(p -> p.confirmTrigger(unpaid)));
     assertEquals(List.of(VENDOR), asked(vendor(false, true)));
     assertEquals(List.of(VENDOR), asked(vendor(false, false)));
     // Without a cost there is nothing that could not be paid.
