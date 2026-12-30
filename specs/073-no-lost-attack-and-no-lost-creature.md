@@ -2,7 +2,7 @@
 id: "073-no-lost-attack-and-no-lost-creature"
 title: "A second click keeps your attack, and the page names what you lost"
 version: 2
-status: approved
+status: implemented
 depends_on:
   - "071-results-and-room-on-the-page"
 produces: []
