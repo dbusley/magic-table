@@ -135,6 +135,6 @@ Do not switch branches, run `make java` or rebuild `runtime.zip` in this folder 
 
 ## Settled by the owner
 
-1. **Players get the app as a ZIP on GitHub Releases.** What is in it, how it is built and how it is updated is settled in detail before step L. A git clone is then for people who build it. Until L, a clone runs the Python app as it does today, and trying the Java app means building it.
+1. **Players get the app as a download on GitHub Releases.** On Windows it is an installer with Java in it, for playing Forge's AI (spec 069). For the Mac, what is in it, how it is built and how it is updated is settled in a spec of its own, before step L. A git clone is then for people who build it. Until L, a clone runs the Python app as it does today, and trying the Java app means building it.
 2. **Everything about models stays in Python for good** (ADR 0007, 2026-12-27). This replaces the earlier plan to port the pilots and to compare 20 rounds in each language.
 3. **The browser seat comes before a model in the app**, and gives a person no guardrails.

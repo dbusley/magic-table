@@ -36,10 +36,13 @@ final class Pilots {
       "Python could not look for local models. The window that Magic Table runs in says why.";
   private static final String NOT_LOADED =
       "Python could not load the model. The window that Magic Table runs in says why.";
+  private static final String NOT_ON_WINDOWS =
+      "Local models do not work on Windows yet. Forge's AI plays without them.";
 
   private final Path folder;
   private final String url;
   private final Map<String, String> environment;
+  private final String os;
   // Read and written under the lock of this.
   private boolean looked;
   private String python;
@@ -59,6 +62,12 @@ final class Pilots {
 
   /** The same, looking for PYTHON and PATH in `environment` and not in that of the app. */
   Pilots(Path folder, String url, Map<String, String> environment) {
+    this(folder, url, environment, System.getProperty("os.name"));
+  }
+
+  /** The same, on the system that `os` names. */
+  Pilots(Path folder, String url, Map<String, String> environment, String os) {
+    this.os = os;
     this.folder = folder.toAbsolutePath();
     this.url = url;
     this.environment = Map.copyOf(environment);
@@ -121,8 +130,7 @@ final class Pilots {
 
   private synchronized String found() {
     if (!looked) {
-      boolean mac = System.getProperty("os.name").startsWith("Mac");
-      python = python(environment, mac, Pilots::ends);
+      python = python(environment, os.startsWith("Mac"), Pilots::ends);
       looked = true;
     }
     return python;
@@ -133,6 +141,9 @@ final class Pilots {
    * time.
    */
   String missing() {
+    if (os.startsWith("Windows")) {
+      return NOT_ON_WINDOWS;
+    }
     if (found() == null) {
       return NO_PYTHON;
     }

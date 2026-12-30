@@ -31,6 +31,8 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
@@ -183,14 +185,7 @@ class ViewerAppTest {
       String options = server.ask(get("/options")).text();
       assertEquals(
           List.of(
-              "launch",
-              "running",
-              "note",
-              "error",
-              "decks",
-              "models",
-              "person",
-              "builder",
+              "launch", "running", "note", "error", "decks", "models", "person", "builder",
               "formats"),
           Games.JSON.readTree(options).properties().stream()
               .map(Map.Entry::getKey)
@@ -1048,6 +1043,105 @@ class ViewerAppTest {
       } finally {
         app.destroyForcibly();
       }
+    }
+  }
+
+  @Test
+  void opensTheBrowserOnEachSystem() {
+    String url = "http://127.0.0.1:8777/";
+    assertEquals(List.of("open", url), ViewerApp.opener("Mac OS X", url));
+    for (String os : List.of("Windows 11", "Windows Server 2022")) {
+      assertEquals(
+          List.of("rundll32", "url.dll,FileProtocolHandler", url), ViewerApp.opener(os, url));
+    }
+    assertEquals(List.of("xdg-open", url), ViewerApp.opener("Linux", url));
+  }
+
+  /** The app with a start that is refused, on the system `os`, with a stand-in for cmd. */
+  private Process refused(String os, Path bin, String... args) throws IOException {
+    List<String> command =
+        new ArrayList<>(
+            List.of(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Dos.name=" + os,
+                "-cp",
+                System.getProperty("java.class.path"),
+                ViewerApp.class.getName(),
+                "--pictures=maybe"));
+    command.addAll(List.of(args));
+    ProcessBuilder builder = new ProcessBuilder(command).directory(temp.toFile());
+    builder.environment().merge("PATH", bin.toString(), (old, first) -> first + ":" + old);
+    return builder.start();
+  }
+
+  @Test
+  @EnabledOnOs({OS.MAC, OS.LINUX})
+  void aFailedStartCanBeRead() throws Exception {
+    Path bin = Files.createDirectories(temp.resolve("bin"));
+    Path cmd = bin.resolve("cmd");
+    Files.writeString(cmd, "#!/bin/sh\necho \"asked $*\"\nread -r key\n");
+    assertTrue(cmd.toFile().setExecutable(true));
+
+    Process windows = refused("Windows 11", bin);
+    try {
+      var out = new BufferedReader(new InputStreamReader(windows.getInputStream()));
+      assertEquals("asked /c pause", out.readLine());
+      assertTrue(!windows.waitFor(1, TimeUnit.SECONDS), "it did not wait");
+      windows.getOutputStream().write('\n');
+      windows.getOutputStream().flush();
+      assertTrue(windows.waitFor(20, TimeUnit.SECONDS), "a key does not end it");
+      assertEquals(1, windows.exitValue());
+      assertEquals(
+          "--pictures must be yes or no.\n",
+          new String(windows.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+    } finally {
+      windows.destroyForcibly();
+    }
+    assertStops(refused("Linux", bin), "--pictures must be yes or no.");
+    assertStops(refused("Mac OS X", bin), "--pictures must be yes or no.");
+    assertStops(refused("Windows 11", bin, "--no-browser"), "--pictures must be yes or no.");
+  }
+
+  /** A start that copies and is then refused, so that no port is taken. */
+  private static void refusedAfterCopying(Path in, Path local, String... args) throws Exception {
+    List<String> all = new ArrayList<>(List.of("--pictures=maybe"));
+    all.addAll(List.of(args));
+    Process process =
+        child(in, Map.of("LOCALAPPDATA", local.toString()), all.toArray(String[]::new));
+    try {
+      assertTrue(process.waitFor(20, TimeUnit.SECONDS), "still running");
+      assertEquals(
+          "--pictures must be yes or no.\n",
+          new String(process.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+    } finally {
+      process.destroyForcibly();
+    }
+  }
+
+  @Test
+  void ownFolderOfTheDownload() throws Exception {
+    Path from = ShippedTest.shipped(temp.resolve("from"));
+    Path local = Files.createDirectories(temp.resolve("local"));
+    Path in = Files.createDirectories(temp.resolve("in"));
+
+    refusedAfterCopying(in, local);
+    try (Stream<Path> all = Stream.concat(Files.list(in), Files.list(local))) {
+      assertEquals(List.of(), all.toList());
+    }
+
+    Path given = temp.resolve("given");
+    refusedAfterCopying(in, local, "--from=" + from, "--folder=" + given);
+    assertTrue(Files.exists(given.resolve("viewer.html")));
+    assertTrue(Files.exists(given.resolve("runtime/app/Duel.class")));
+    try (Stream<Path> all = Stream.concat(Files.list(in), Files.list(local))) {
+      assertEquals(List.of(), all.toList());
+    }
+
+    refusedAfterCopying(in, local, "--from=" + from);
+    assertTrue(Files.exists(local.resolve("Magic Table Files/viewer.html")));
+    assertTrue(Files.exists(local.resolve("Magic Table Files/runtime/app/Duel.class")));
+    try (Stream<Path> all = Files.list(in)) {
+      assertEquals(List.of(), all.toList());
     }
   }
 }

@@ -4,9 +4,29 @@ Watch two pilots play Magic: The Gathering against each other on your own comput
 
 Forge is an open-source rules engine. It deals the cards and enforces the rules. Each pilot sees only its own hand and public information, and picks from a list of legal moves.
 
+**On Windows** you can play Forge's AI with one download, and install nothing else: see [Download for Windows](#download-for-windows).
+
 ![The page of the app, showing a finished game between a local model and Forge's AI](docs/viewer.png)
 
 **This is unofficial fan work.** It is not affiliated with, endorsed by or sponsored by Wizards of the Coast. Magic: The Gathering, its card names and its card text belong to Wizards of the Coast. This project does not connect to MTG Arena or any other online game, and it cannot play there for you.
+
+## Download for Windows
+
+For Windows 10 and 11. You play against Forge's AI in your browser. You need no Java, no Python and no Git.
+
+1. Open [the latest release](https://github.com/dbusley/magic-table/releases/latest) and download `Magic-Table-VERSION-windows.exe`.
+2. Open the file. It is not signed, so Windows may say `Windows protected your PC` because it does not know the publisher. Press `More info`, then `Run anyway`. Do this only for a file that you got from the page above. Beside it is its SHA-256, in the file that ends in `.sha256`.
+3. It installs for you alone and asks for no administrator's password. There is an entry `Magic Table` in the Start menu and on the desktop.
+4. Start it. A window with text opens, and then your browser with the New game window. The first start, and the first one after an update, takes about a minute, because it unpacks the cards.
+5. To stop, close the window with the text. A running game stops too.
+
+**Your files** are in `%LOCALAPPDATA%\Magic Table Files`: your decks, your games and the card pictures. Paste that into the address bar of the Explorer to open it. Save your own decks in the deck builder, which puts them into `decks\mine`. A change to a deck that came with the app, such as `decks\red.txt`, is replaced at the next start.
+
+**A newer version** is the same kind of file. Close Magic Table first, then open it. Your files stay. The app does not look for new versions.
+
+**To remove it**, use Windows Settings, Apps, `Magic Table`. `Magic Table Files` stays. Delete that folder yourself if you want nothing to be left.
+
+The download plays Forge's AI only. Local models, cloud models and the coach do not work on Windows yet, and you cannot host a game with a friend from it. To join a friend's game you do not need the download: see [Play with a friend](#play-with-a-friend).
 
 ## Installation
 
@@ -41,7 +61,7 @@ Install Java 21, Python 3 and Git with your package manager. On Ubuntu:
 
 Then get the code as in step 5 above. For a local model, use LM Studio or [Ollama](https://ollama.com).
 
-Linux is tested. Windows is not.
+Linux is tested. On Windows only the download above is tested: GitHub builds it, installs it and plays a game between two of Forge's AIs. Running the code on Windows is not tested.
 
 ### Check that it works
 
