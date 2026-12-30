@@ -295,14 +295,14 @@ class LauncherTest {
           }
           untilFile(folder, "pid");
           assertEquals(1, games(folder).size());
-          // Its thread does not keep the app from ending.
-          assertTrue(
-              Thread.getAllStackTraces().entrySet().stream()
-                  .filter(
-                      t ->
-                          java.util.Arrays.stream(t.getValue())
-                              .anyMatch(f -> f.getClassName().equals(Launcher.class.getName())))
-                  .allMatch(t -> t.getKey().isDaemon()));
+          // Its thread does not keep the app from ending. Other tests run beside this one and have
+          // threads of their own in the launcher, so only those with its name count.
+          List<Thread> sets =
+              Thread.getAllStackTraces().keySet().stream()
+                  .filter(t -> t.getName().equals("games"))
+                  .toList();
+          assertFalse(sets.isEmpty());
+          assertTrue(sets.stream().allMatch(Thread::isDaemon));
         });
   }
 
