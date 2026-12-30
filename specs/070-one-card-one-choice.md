@@ -2,7 +2,7 @@
 id: "070-one-card-one-choice"
 title: "One card is one choice, and a question says what the card does"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "030-seat-view"
   - "038-a-persons-seat"
