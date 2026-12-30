@@ -1452,7 +1452,7 @@ class FriendTest {
       // A key of the owner's for a card that the friend has not seen is no more than a wrong one.
       until(
           "the owner's picture",
-          () -> ("" + app.launcher().shown("live", 0, 0, "Ada", 0)).contains("Qada Card"));
+          () -> ownerKnows(app, "Qada Card"));
       JsonNode mine = json(app.ask(get("/game?as=Ada"))).get("pictures").get("Qada Card");
       // By the pilots of this answer the owner's page is known to be in a game with a friend, and
       // the picture that was fetched at the start is theirs at once, however the deck wrote it.
@@ -1470,6 +1470,12 @@ class FriendTest {
       assertNotEquals(old, next);
       assertEquals(none, dated(app.friend(fget("/picture/" + key, old))));
     }
+  }
+
+  /** Whether the owner's page has the card's text. A hand names it earlier, without a picture. */
+  private static boolean ownerKnows(Pictured app, String card) {
+    ObjectNode shown = app.launcher().shown("live", 0, 0, "Ada", 0);
+    return shown != null && shown.path("cards").has(card);
   }
 
   // AC-4 of spec 074: through the app and both its ports.
@@ -1497,7 +1503,7 @@ class FriendTest {
             () -> {
               try {
                 return app.theirs(secret).path("cards").has(shared)
-                    && ("" + app.launcher().shown("live", 0, 0, "Ada", 0)).contains("Qada Card");
+                    && ownerKnows(app, "Qada Card");
               } catch (IOException e) {
                 return false;
               }
