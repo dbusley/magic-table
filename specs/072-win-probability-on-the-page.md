@@ -2,7 +2,7 @@
 id: "072-win-probability-on-the-page"
 title: "The page shows each player's chance to win"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "048-win-probability-data-and-test"
 produces:
