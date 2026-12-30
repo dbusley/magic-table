@@ -5,8 +5,10 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.BooleanNode;
@@ -22,6 +24,8 @@ final class Launcher {
   private final Pilots pilots;
   // Null without --friends.
   private final String friends;
+  // For a friend's page. null when pictures are off.
+  private final Pictures pictures;
   // For the menu and its routes, so that one check runs at a time.
   final Decks decks;
   // All that follows is read and written under the lock of this.
@@ -49,6 +53,11 @@ final class Launcher {
   }
 
   Launcher(Path folder, Pilots pilots, String friends) {
+    this(folder, pilots, friends, null);
+  }
+
+  Launcher(Path folder, Pilots pilots, String friends, Pictures pictures) {
+    this.pictures = pictures;
     this.folder = folder.toAbsolutePath();
     this.decks = new Decks(this.folder);
     this.pilots = pilots;
@@ -184,6 +193,10 @@ final class Launcher {
       friendsSeat = ada.equals("friend") ? "Ada" : ben.equals("friend") ? "Ben" : "";
       invitation = friendsSeat.isEmpty() ? null : new Invitation(friends, System::nanoTime);
       friendsGame = null;
+      // Before the first game: the friend gets all pictures at once (spec 074).
+      if (invitation != null && pictures != null) {
+        pictures.prepare(cards(format, List.of(deckA, deckB)));
+      }
       Table.Player first = new Table.Player("Ada", ada, deckA);
       Table.Player second = new Table.Player("Ben", ben, deckB);
       // Off only if it is false, as in app.py.
@@ -193,6 +206,19 @@ final class Launcher {
       set.start();
     }
     return "";
+  }
+
+  /** The names of the cards in these decks, or none if one cannot be read. */
+  private Set<String> cards(String format, List<String> ids) {
+    Set<String> names = new HashSet<>();
+    try {
+      for (String id : ids) {
+        names.addAll(Decks.cards(Decks.file(folder, format, id)));
+      }
+    } catch (IOException e) {
+      return Set.of(); // The game does not start either.
+    }
+    return names;
   }
 
   /** Whether this pilot may have a seat in a format with a commander. */
@@ -292,9 +318,20 @@ final class Launcher {
     if (!invited(secret)) {
       return null;
     }
-    return friendsGame == null
-        ? Table.friendsAnswer(friendsSeat)
-        : friendsGame.shownToFriend(from, decision);
+    ObjectNode answer =
+        friendsGame == null
+            ? Table.friendsAnswer(friendsSeat)
+            : friendsGame.shownToFriend(from, decision);
+    // Here, under the lock, so that the pictures are those of this game and no other.
+    if (pictures != null) {
+      pictures.nameForFriend(answer);
+    }
+    return answer;
+  }
+
+  /** Whether a game with a friend is on. The owner's page then has less fetched (spec 074). */
+  synchronized boolean friendGame() {
+    return running && invitation != null;
   }
 
   /** The answer to the friend's POST /answer, or null if the link does not work. */

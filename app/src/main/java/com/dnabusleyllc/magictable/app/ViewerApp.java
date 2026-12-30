@@ -99,7 +99,7 @@ public final class ViewerApp {
                 Duration.ofMinutes(30));
         app = start(folder, table, pictures, 8777, 8796, args);
       } else {
-        launcher = new Launcher(folder, new Pilots(folder, null), friends);
+        launcher = new Launcher(folder, new Pilots(folder, null), friends, pictures);
         if (friends == null) {
           app = start(folder, launcher, pictures, 8777, 8796, args);
         } else {
