@@ -1,7 +1,7 @@
 ---
 id: "078-sounds-for-spells-and-damage"
 title: "Sounds when a spell is cast and when damage is dealt"
-version: 2
+version: 3
 status: approved
 depends_on:
   - "077-see-that-something-happened"
@@ -42,16 +42,18 @@ A player who looks at their hand or at another window misses what the opponent d
 
 ### What makes a sound
 
-A picture's `log` has the lines that are new in it. The page reads these lines and the life totals, and nothing else.
+A picture's `log` has the lines that are new in it. The page reads these lines, the life totals and what the table shows of each planeswalker, and nothing else.
 
 | What happened | Name | Sound |
 | --- | --- | --- |
 | You cast a spell: `Add To Stack: Ada cast ...` | `mine` | A soft whoosh that rises |
 | Another player casts one | `theirs` | The same whoosh, lower, and falling |
-| Damage is dealt to a creature or another permanent: a `Damage:` line that does not name a player as the one who is hit | `hurt` | A short, dull hit |
+| Damage is dealt to a creature: a `Damage:` line that does not name a player as the one who is hit | `hurt` | A short, dull hit |
+| A planeswalker is hit, see below | `hurt` | The same |
 | A player's life total goes down, for any reason | `life` | A deeper and longer hit |
 | Your own turn starts: the last `Turn:` line of the picture names you | `turn` | A soft chime, two notes that rise |
 
+- **A planeswalker.** Forge writes no line for damage to one. So it counts as hit when its loyalty is lower than in the picture before, or when it was on the battlefield then and lies in a graveyard now, and no new line says that an ability of a planeswalker with its name was activated (`Add To Stack: Ada activated Chandra, Torch of Defiance`). It is told from others by its id. A planeswalker that is destroyed without damage sounds as a hit too, and one that is hit in the same picture in which its ability was used makes no sound.
 - An ability that is activated or triggers makes no sound. Only `cast` counts.
 - A spell that is cast and resolves between two pictures still has its sound, because its line is there. So does damage that kills a creature.
 - Without a seat, every spell is `theirs`, and no turn has a sound.
@@ -91,7 +93,7 @@ The page makes them with `AudioContext`, from oscillators and noise. There is on
 
 ## 5. Acceptance criteria
 
-- **AC-1** `sounds` gives every row of the table, with lines as Forge writes them: a spell of yours, a spell of theirs, an ability and a trigger (nothing), damage to a creature that survives and to one that dies, damage to a player, life paid, a player whose name is in a card's name, your turn, an extra turn of yours, another player's turn, a turn of yours that is over in the same picture, your turn without a seat, and an empty list for a line it cannot read and for the first picture.
+- **AC-1** `sounds` gives every row of the table, with lines as Forge writes them: a spell of yours, a spell of theirs, an ability and a trigger (nothing), damage to a creature that survives and to one that dies, a planeswalker that is hit, one that dies, one whose ability was used, one that goes back to a hand, damage to a player, life paid, a player whose name is in a card's name, your turn, an extra turn of yours, another player's turn, a turn of yours that is over in the same picture, your turn without a seat, and an empty list for a line it cannot read and for the first picture.
   Check: tests/test_viewer.py::Page.test_which_sounds_a_picture_makes
 - **AC-2** Three spells and four hits in one picture make two sounds, and with the start of your turn three, in the right order, and the same kind within 200 milliseconds is left out.
   Check: tests/test_viewer.py::Page.test_one_sound_at_a_time
