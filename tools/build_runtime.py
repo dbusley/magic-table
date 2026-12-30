@@ -19,6 +19,12 @@ FILES = [
     'languages/en-US.properties',
     'lists/TypeLists.txt',
     'lists/NonStackingKWList.txt',
+    'formats/Sanctioned/Standard.txt',
+    'formats/Sanctioned/Pioneer.txt',
+    'formats/Sanctioned/Modern.txt',
+    'formats/Sanctioned/Historic.txt',
+    'formats/Casual/Brawl.txt',
+    'formats/Casual/Commander.txt',
 ]  # the other lists are image and deck links that this project does not use
 JARS = [
     'commons-lang3.jar',
@@ -31,6 +37,7 @@ OURS = [  # our Java that is not in the patch
     'src/main/java/com/dnabusleyllc/magictable/Duel.java',
     'src/main/java/com/dnabusleyllc/magictable/SeatView.java',
     'src/main/java/com/dnabusleyllc/magictable/OpenLog.java',
+    'src/main/java/com/dnabusleyllc/magictable/DeckCheck.java',
 ]
 REPLACED = 'forge-core/src/main/java/forge/util/RSSReader.java'  # stubs/ has a version that never goes online
 

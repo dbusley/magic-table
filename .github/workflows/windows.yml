@@ -1,0 +1,86 @@
+# The download for Windows (spec 069). By hand, or for a tag vVERSION. A tag makes a draft
+# release, which the owner looks at and publishes.
+name: windows
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Three numbers with dots, such as 0.0.1
+        required: true
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Version
+        shell: bash
+        env:
+          GIVEN: ${{ inputs.version }}
+        run: |
+          version=${GIVEN:-${GITHUB_REF_NAME#v}}
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: ./gradlew.bat --console=plain :app:windowsApp "-PappVersion=$env:VERSION"
+      - run: python tools/check_app.py "app/build/windows/Magic Table/Magic Table.exe"
+      - run: ./gradlew.bat --console=plain :app:windowsInstaller "-PappVersion=$env:VERSION"
+      - name: Install for this user
+        run: |
+          $file = "app\build\windows\Magic-Table-$env:VERSION-windows.exe"
+          $setup = Start-Process $file -ArgumentList '/qn', '/norestart' -Wait -PassThru
+          exit $setup.ExitCode
+      - run: python tools/check_app.py "$env:LOCALAPPDATA\Magic Table\Magic Table.exe"
+      - name: Remove it again
+        run: |
+          $keys = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                  'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
+          $entry = Get-ItemProperty $keys -ErrorAction SilentlyContinue |
+                   Where-Object DisplayName -eq 'Magic Table'
+          if (-not $entry) { throw 'It is not in the list of installed programs.' }
+          $arguments = '/x', $entry.PSChildName, '/qn', '/norestart'
+          $setup = Start-Process msiexec -ArgumentList $arguments -Wait -PassThru
+          if ($setup.ExitCode) { exit $setup.ExitCode }
+          if (Test-Path "$env:LOCALAPPDATA\Magic Table\Magic Table.exe") { throw 'It is still there.' }
+          exit 0 # The search above leaves a failure behind where there is none.
+      - name: Checksum
+        shell: bash
+        working-directory: app/build/windows
+        run: |
+          file=Magic-Table-$VERSION-windows.exe
+          sha256sum "$file" > "$file.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            app/build/windows/*.exe
+            app/build/windows/*.exe.sha256
+          if-no-files-found: error
+          retention-days: 14
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --repo "$GITHUB_REPOSITORY" --title "Magic Table ${GITHUB_REF_NAME#v} for Windows" --notes "See README, Download for Windows." Magic-Table-*-windows.exe Magic-Table-*-windows.exe.sha256

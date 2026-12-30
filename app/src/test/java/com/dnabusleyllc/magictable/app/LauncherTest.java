@@ -22,12 +22,17 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -42,8 +47,7 @@ import tools.jackson.databind.node.ObjectNode;
 class LauncherTest {
   private static final String DECKS = "Pick a deck for both players.";
   private static final String PILOTS =
-      "Only Forge's AI can play in the Java app so far. For a local model, start Magic Table with"
-          + " python3 app.py.";
+      "That pilot is not available. If it is a local model, check that its server is running.";
   private static final String GAMES = "Choose between 1 and 100 games.";
   private static final String VOTES = "Choose 1, 3 or 5 votes.";
   private static final String BUSY = "A game is already running. Stop it first.";
@@ -307,11 +311,12 @@ class LauncherTest {
     with(
         (folder, launcher) -> {
           assertEquals(
-              "{\"launch\":true,\"running\":false,\"note\":\"\",\"error\":\"\",\"decks\":["
-                  + "{\"id\":\"auras\",\"name\":\"Mono-White Auras\"},"
-                  + "{\"id\":\"control\",\"name\":\"Dimir Control\"},"
-                  + "{\"id\":\"my_deck\",\"name\":\"my deck\"},"
-                  + "{\"id\":\"red\",\"name\":\"Mono-Red\"}],\"models\":[],\"person\":true}",
+              "{\"launch\":true,\"running\":false,\"note\":\"\",\"error\":\"\",\"decks\":[{\"id\":\"auras\",\"name\":\"Mono-White"
+                  + " Auras\"},{\"id\":\"control\",\"name\":\"Dimir"
+                  + " Control\"},{\"id\":\"my_deck\",\"name\":\"my deck\"},"
+                  + "{\"id\":\"red\",\"name\":\"Mono-Red\"}],\"models\":[],\"person\":true,\"builder\":true,"
+                  + "\"formats\":[{\"id\":\"brawl\",\"name\":\"Brawl\",\"decks\":[]},"
+                  + "{\"id\":\"commander\",\"name\":\"Commander\",\"decks\":[]}],\"coach\":true}",
               launcher.options().toString());
           assertNull(live(launcher));
           tell(folder, "wait", "2");
@@ -396,8 +401,8 @@ class LauncherTest {
           assertNull(launcher.shown(second, 0, 0));
           assertEquals(
               List.of(
-                  "label", "decks", "pilots", "result", "id", "live", "frames", "feed", "cards",
-                  "record", "over"),
+                  "label", "decks", "pilots", "help", "result", "id", "live", "frames", "feed",
+                  "cards", "record", "over"),
               List.copyOf(live(launcher).propertyNames()));
           // A set that follows another behaves the same.
           Files.delete(folder.resolve("decks/go-1"));
@@ -911,7 +916,17 @@ class LauncherTest {
         (folder, launcher) -> {
           assertTrue(launcher.options().get("person").asBoolean());
           assertEquals(
-              List.of("launch", "running", "note", "error", "decks", "models", "person"),
+              List.of(
+                  "launch",
+                  "running",
+                  "note",
+                  "error",
+                  "decks",
+                  "models",
+                  "person",
+                  "builder",
+                  "formats",
+                  "coach"),
               List.copyOf(launcher.options().propertyNames()));
           // The order of the checks.
           ObjectNode both = person("me", "me").put("games", 2);
@@ -964,6 +979,147 @@ class LauncherTest {
             assertEquals("", text(launcher, "error"));
             Files.deleteIfExists(folder.resolve("decks/answers"));
           }
+        });
+  }
+
+  private static final String FORMAT = "Pick a format.";
+
+  private static String only(String format) {
+    return "Only you and Forge's AI can play " + format + " for now.";
+  }
+
+  /** Two decks of the repository for each format with a commander. */
+  private static void commanderDecks(Path folder) throws IOException {
+    for (String deck :
+        List.of("brawl/torbran", "brawl/red", "commander/danitha", "commander/other")) {
+      Path file = folder.resolve("decks/" + deck + ".txt");
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, "Commander\n1 Mountain\n");
+    }
+  }
+
+  private static ObjectNode format(String format, String a, String b, String ada, String ben) {
+    ObjectNode asked = person(ada, ben);
+    return asked.put("format", format).put("deck_a", a).put("deck_b", b);
+  }
+
+  @Test
+  void startsAFormat() throws Exception {
+    with(
+        "formats",
+        (folder, launcher) -> {
+          commanderDecks(folder);
+          own(folder, "brawl/Mice", "60 Mountain\n");
+          // The stand-in reads and writes beside Ada's deck.
+          for (String dir : List.of("", "brawl/", "commander/", "mine/brawl/")) {
+            tell(folder, dir + "views", PersonTest.KEEP + "\n");
+          }
+          String[][] sets = {
+            {"brawl", "torbran", "red"},
+            {"commander", "danitha", "other"},
+            {"brawl", "mine/brawl/Mice", "torbran"},
+            {"", "red", "auras"},
+            {null, "red", "auras"}
+          };
+          for (String[] set : sets) {
+            for (String[] each :
+                new String[][] {{"me", "ai", " 1"}, {"ai", "me", " 2"}, {"ai", "ai", ""}}) {
+              ObjectNode asked = format(set[0], set[1], set[2], each[0], each[1]);
+              if (set[0] == null) {
+                asked.remove("format");
+              }
+              assertEquals("", launcher.start(asked), asked.toString());
+              if (!each[2].isEmpty()) {
+                String mine = each[0].equals("me") ? "Ada" : "Ben";
+                until(
+                    "the question",
+                    () -> {
+                      ObjectNode shown = launcher.shown("live", 0, 0, mine, 0);
+                      return shown != null && shown.path("seat").path("decision").asInt() == 1;
+                    });
+                assertEquals(
+                    "", launcher.answer(mine, live(launcher).get("id").asString(), 1, "#0"));
+              }
+              untilOver(launcher);
+              boolean constructed = set[0] == null || set[0].isEmpty();
+              String beside =
+                  constructed ? "" : set[1].startsWith("mine/") ? "mine/brawl/" : set[0] + "/";
+              String[] lines =
+                  Files.readString(folder.resolve("decks/" + beside + "stdin")).split("\n");
+              String third = (constructed ? "" : " " + set[0]) + each[2];
+              assertTrue(lines[2].matches("[0-9a-f]{16}" + third), lines[2]);
+              for (int seat = 0; seat < 2; seat++) {
+                String deck = set[1 + seat];
+                String file =
+                    deck.startsWith("mine/") || constructed ? deck : set[0] + "/" + deck;
+                assertTrue(lines[seat].endsWith("/decks/" + file + ".txt"), lines[seat]);
+              }
+              assertEquals("", text(launcher, "error"));
+              Files.deleteIfExists(folder.resolve("decks/" + beside + "answers"));
+            }
+          }
+          // A set of games between two of Forge's AIs.
+          assertEquals(
+              "",
+              launcher.start(
+                  format("commander", "danitha", "danitha", "ai", "ai").put("games", 2)));
+          untilOver(launcher);
+          String told = Files.readString(folder.resolve("decks/commander/stdin")).strip();
+          assertTrue(told.endsWith(" commander"), told);
+        });
+  }
+
+  @Test
+  void refusesWhatDoesNotFitTheFormat() throws Exception {
+    with(
+        "unfit",
+        (folder, launcher) -> {
+          commanderDecks(folder);
+          own(folder, "brawl/Mice", "1 Black Lotus\n");
+          own(folder, "standard/Burn", "Deck\n60 Mountain\n");
+          ObjectNode good = format("brawl", "torbran", "torbran", "ai", "ai");
+          for (String value :
+              List.of("\"modern\"", "\"Brawl\"", "\" brawl\"", "1", "null", "true", "[\"brawl\"]",
+                  "{\"brawl\": 1}")) {
+            ObjectNode asked = good.deepCopy();
+            asked.set("format", json(value));
+            assertEquals(FORMAT, launcher.start(asked), value);
+            // Before the decks and the pilots.
+            assertEquals(FORMAT, launcher.start(asked.put("deck_a", "x").put("ada", "x")), value);
+          }
+          for (String deck : List.of("deck_a", "deck_b")) {
+            for (String id :
+                List.of("auras", "danitha", "brawl/torbran", "../red", "../brawl/torbran",
+                    "mine/standard/Burn", "mine/brawl/../brawl/Mice", "")) {
+              assertEquals(DECKS, launcher.start(good.deepCopy().put(deck, id)), deck + " " + id);
+            }
+            // A Brawl deck in Commander and in Constructed.
+            ObjectNode commander = format("commander", "danitha", "danitha", "ai", "ai");
+            assertEquals(DECKS, launcher.start(commander.put(deck, "torbran")));
+            assertEquals(DECKS, launcher.start(person("ai", "ai").put(deck, "torbran")));
+            assertEquals(DECKS, launcher.start(person("ai", "ai").put(deck, "mine/brawl/Mice")));
+          }
+          // Before the pilots.
+          assertEquals(DECKS, launcher.start(good.deepCopy().put("deck_a", "x").put("ada", "x")));
+          for (String seat : List.of("ada", "ben")) {
+            for (String pilot : List.of("local:tiny", "friend", "", "AI")) {
+              ObjectNode brawl = good.deepCopy().put(seat, pilot);
+              assertEquals(only("Brawl"), launcher.start(brawl), seat + pilot);
+              // And before what is checked for every game.
+              assertEquals(only("Brawl"), launcher.start(brawl.put("games", 0)), seat + pilot);
+              ObjectNode commander = format("commander", "danitha", "danitha", "ai", "ai");
+              assertEquals(only("Commander"), launcher.start(commander.put(seat, pilot)));
+            }
+          }
+          // The checks of today come after.
+          assertEquals(ONE_SEAT, launcher.start(good.deepCopy().put("ada", "me").put("ben", "me")));
+          assertEquals(GAMES, launcher.start(good.deepCopy().put("games", 0)));
+          assertEquals(VOTES, launcher.start(good.deepCopy().put("votes", 2)));
+          ObjectNode unfit = good.deepCopy().put("deck_b", "mine/brawl/Mice");
+          String why = startAside(launcher, unfit);
+          assertTrue(why.startsWith("Mice does not fit Brawl: "), why);
+          assertFalse(Files.exists(folder.resolve("games")));
+          assertFalse(running(launcher));
         });
   }
 
@@ -1113,6 +1269,8 @@ class LauncherTest {
       }
     } finally {
       pool.shutdownNow();
+      // After a failure the others end their sets before the folders are deleted.
+      pool.awaitTermination(30, TimeUnit.SECONDS);
     }
   }
 
@@ -1138,5 +1296,724 @@ class LauncherTest {
                   Thread.getAllStackTraces().keySet().stream()
                       .noneMatch(t -> t.getName().equals("seat Ada " + id)));
         });
+  }
+
+  private static final String LOCAL = "local:" + PilotsTest.MODEL;
+  private static final String NOT_LOADED =
+      "Python could not load the model. The window that Magic Table runs in says why.";
+
+  private interface Modelled {
+    void run(Path folder, PilotsTest.ModelServer server, Pilots pilots, Launcher launcher)
+        throws Exception;
+  }
+
+  /**
+   * A launcher on the stand-in, with a model server that has these models. Like with(), it starts
+   * again if another process took a game's port.
+   */
+  private void modelled(Modelled scenario, String... models) throws Exception {
+    for (int again = 3; ; again--) {
+      Path folder = TableTest.standIn(temp.resolve("models" + again));
+      try (var server = new PilotsTest.ModelServer(folder, models)) {
+        Pilots pilots = new Pilots(folder, server.url());
+        Launcher launcher = new Launcher(folder, pilots);
+        try {
+          scenario.run(folder, server, pilots, launcher);
+        } catch (Exception | AssertionError e) {
+          if (again == 0 || !TableTest.portTaken(text(launcher, "error"))) {
+            throw e;
+          }
+          continue;
+        } finally {
+          launcher.close();
+        }
+        PilotsTest.assertNoPilot(folder);
+        return;
+      }
+    }
+  }
+
+  private static Object limit(Launcher launcher) throws ReflectiveOperationException {
+    return PersonTest.field(PersonTest.field(launcher, "playing"), "limit");
+  }
+
+  private static String loaded(Path folder) {
+    try {
+      Path file = folder.resolve("decks/loaded");
+      return Files.exists(file) ? Files.readString(file) : "";
+    } catch (IOException e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  @Test
+  void loadsEachModelOnce() throws Exception {
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          PilotsTest.asks(folder, "Ada", "Ben");
+          // One model in both seats.
+          tell(folder, "hold-load", "");
+          tell(folder, "wait-1", "2");
+          assertEquals(
+              "", launcher.start(asked(2).put("ada", LOCAL).put("ben", LOCAL).put("votes", 3)));
+          until("the model loads", () -> !loaded(folder).isEmpty());
+          assertEquals("Loading " + PilotsTest.MODEL, text(launcher, "note"));
+          assertFalse(Files.exists(folder.resolve("games")));
+          Files.delete(folder.resolve("decks/hold-load"));
+          untilFile(folder, "waiting-1");
+          assertEquals("Game 1 of 2", text(launcher, "note"));
+          assertEquals(Duration.ofMinutes(90), limit(launcher));
+          tell(folder, "go-1", "");
+          untilOver(launcher);
+          assertEquals("", text(launcher, "error"));
+          assertEquals(2, games(folder).size());
+          assertEquals(PilotsTest.MODEL + "\n", loaded(folder));
+          assertEquals(1, PilotsTest.pids(folder, "load").size());
+          assertEquals(List.of("3 true", "3 true", "3 true", "3 true"), votesAndHelp(folder));
+
+          // Two models: Ada's first, although Ben's comes first in the alphabet.
+          Files.delete(folder.resolve("decks/loaded"));
+          Files.delete(folder.resolve("decks/waiting-1"));
+          Files.delete(folder.resolve("decks/go-1"));
+          assertEquals(
+              "",
+              launcher.start(
+                  asked(1)
+                      .put("ada", "local:z/model")
+                      .put("ben", "local:a/model")
+                      .put("help", false)));
+          untilFile(folder, "waiting-1");
+          assertEquals("z/model\na/model\n", loaded(folder));
+          assertEquals(Duration.ofMinutes(150), limit(launcher));
+          assertEquals("[\"z/model\",\"a/model\"]", live(launcher).get("pilots").toString());
+          tell(folder, "go-1", "");
+          untilOver(launcher);
+          assertEquals(2, votesAndHelp(folder).stream().filter("5 false"::equals).count());
+
+          // Without a model the votes change nothing.
+          Files.delete(folder.resolve("decks/waiting-1"));
+          Files.delete(folder.resolve("decks/go-1"));
+          assertEquals("", launcher.start(asked(1)));
+          untilFile(folder, "waiting-1");
+          assertEquals(Duration.ofMinutes(30), limit(launcher));
+          tell(folder, "go-1", "");
+          untilOver(launcher);
+        },
+        PilotsTest.MODEL,
+        "a/model",
+        "z/model");
+  }
+
+  /** The votes and help that each pilot of a seat was started with. */
+  private static List<String> votesAndHelp(Path folder) throws IOException {
+    List<String> all = new ArrayList<>();
+    for (Path note : PilotsTest.notes(folder, "stdin-")) {
+      JsonNode line = Games.JSON.readTree(Files.readString(note));
+      if (line.has("votes")) {
+        all.add(line.get("votes").asInt() + " " + line.get("help").asBoolean());
+      }
+    }
+    return all;
+  }
+
+  private static void assertNotLoaded(Path folder, Launcher launcher, String error)
+      throws Exception {
+    assertEquals("", launcher.start(asked(2).put("ada", LOCAL)));
+    untilOver(launcher);
+    String said = text(launcher, "error");
+    assertTrue(said.startsWith(error), said);
+    assertEquals("", text(launcher, "note"));
+    assertNull(live(launcher));
+    assertFalse(Files.exists(folder.resolve("games")));
+  }
+
+  @Test
+  void loadingFailsOrIsStopped() throws Exception {
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          tell(folder, "vanish-load", "");
+          assertNotLoaded(folder, launcher, "No local model found.");
+          Files.delete(folder.resolve("decks/vanish-load"));
+          tell(folder, "die-load", "");
+          assertNotLoaded(folder, launcher, NOT_LOADED);
+          Files.delete(folder.resolve("decks/die-load"));
+          // Python is gone after the models were listed, so it cannot be started.
+          Path python = PilotsTest.program(folder.resolve("bin/python"), "exec python3 \"$@\"");
+          Launcher other =
+              new Launcher(
+                  folder, new Pilots(folder, server.url(), Map.of("PYTHON", python.toString())));
+          try {
+            assertEquals(
+                "[\"" + PilotsTest.MODEL + "\"]", other.options().get("models").toString());
+            Files.delete(python);
+            assertNotLoaded(folder, other, NOT_LOADED);
+          } finally {
+            other.close();
+          }
+
+          tell(folder, "hold-load", "");
+          assertEquals("", launcher.start(asked(2).put("ada", LOCAL)));
+          until("the model loads", () -> loaded(folder).contains(PilotsTest.MODEL));
+          long from = System.nanoTime();
+          launcher.stop();
+          untilOver(launcher);
+          long waited = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
+          assertTrue(waited < 2000, "Stop took " + waited + " ms");
+          assertEquals("", text(launcher, "error"));
+          assertNull(live(launcher));
+          assertFalse(Files.exists(folder.resolve("games")));
+          PilotsTest.assertNoPilot(folder);
+
+          Files.delete(folder.resolve("decks/hold-load"));
+          PilotsTest.asks(folder, "Ada");
+          assertEquals("", launcher.start(asked(1).put("ada", LOCAL)));
+          untilOver(launcher);
+          assertEquals("", text(launcher, "error"));
+          assertEquals("Finished: 1 of 1 games. Final score: Ada 1, Ben 0.", over(launcher));
+        },
+        PilotsTest.MODEL);
+  }
+
+  @Test
+  void personAgainstAModelHasNoTimeLimit() throws Exception {
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          tell(folder, "views", PersonTest.KEEP + "\n"); // The person never answers.
+          String before = "";
+          for (String[] seats : new String[][] {{"me", LOCAL}, {LOCAL, "me"}}) {
+            assertEquals("", launcher.start(asked(1).put("ada", seats[0]).put("ben", seats[1])));
+            String old = before;
+            until(
+                "the game",
+                () -> live(launcher) != null && !live(launcher).get("id").asString().equals(old));
+            before = live(launcher).get("id").asString();
+            assertNull(limit(launcher), seats[0] + " against " + seats[1]);
+            launcher.stop();
+            untilOver(launcher);
+          }
+        },
+        PilotsTest.MODEL);
+  }
+
+  private static String over(Launcher launcher) {
+    return live(launcher).get("over").asString();
+  }
+
+  @Test
+  void lostServerEndsTheSet() throws Exception {
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          PilotsTest.asks(folder, "Ada");
+          server.gone = true;
+          assertEquals("", launcher.start(asked(3).put("ada", LOCAL)));
+          untilOver(launcher);
+          String error = text(launcher, "error");
+          assertTrue(
+              error.startsWith(
+                  "Game 1 was not finished: Ada: the model server stopped answering ("),
+              error);
+          assertEquals(1, games(folder).size());
+
+          // Another problem ends its game only.
+          server.gone = false;
+          tell(folder, "noise-Ada", "{\"end\": {\"problem\": \"stuck: once\"}}\n");
+          assertEquals("", launcher.start(asked(3).put("ada", LOCAL)));
+          untilOver(launcher);
+          assertEquals("Game 1 was not finished: Ada: stuck: once", text(launcher, "error"));
+          assertEquals(4, games(folder).size());
+          assertEquals(
+              "Finished: 3 of 3 games. Final score: Ada 2, Ben 0, not counted 1.", over(launcher));
+        },
+        PilotsTest.MODEL);
+  }
+
+  private static final String ONLY_YOU = "A friend can only play against you for now.";
+
+  private static Launcher friendly(Path folder) {
+    return new Launcher(folder, new Pilots(folder, null), FriendTest.ADDRESS);
+  }
+
+  @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
+  void aLinkForEachGame() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("links"));
+    tell(folder, "views", PersonTest.KEEP + "\n");
+    Launcher launcher = friendly(folder);
+    try {
+      ObjectNode options = launcher.options();
+      assertTrue(options.get("friends").asBoolean());
+      assertNull(options.get("link"));
+      List<String> links = new ArrayList<>();
+      for (int game = 0; game < 2; game++) {
+        assertEquals("", launcher.start(person("me", "friend")));
+        options = launcher.options();
+        String link = options.get("link").asString();
+        assertTrue(link.matches(FriendTest.ADDRESS + "/#seat=[A-Za-z0-9_-]{43}"), link);
+        assertEquals(
+            List.of("link", "friends", "builder", "formats", "coach"),
+            List.copyOf(options.propertyNames()).subList(options.size() - 5, options.size()));
+        links.add(link);
+        launcher.stop();
+        untilOver(launcher);
+      }
+      assertNotEquals(links.get(0), links.get(1));
+      assertEquals("", launcher.start(asked(1)));
+      assertNull(launcher.options().get("link"));
+      assertTrue(launcher.options().get("friends").asBoolean());
+      untilOver(launcher);
+    } finally {
+      launcher.close();
+    }
+  }
+
+  @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
+  void startsWithAFriend() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("friends"));
+    tell(folder, "views", PersonTest.KEEP + "\n");
+    Launcher off = new Launcher(folder);
+    try {
+      for (String[] seats : new String[][] {{"friend", "me"}, {"me", "friend"}, {"friend", "ai"}}) {
+        assertEquals(PILOTS, off.start(person(seats[0], seats[1])));
+      }
+      assertNull(off.options().get("friends"));
+    } finally {
+      off.close();
+    }
+    Launcher launcher = friendly(folder);
+    try {
+      for (String[] seats :
+          new String[][] {{"friend", "ai"}, {"ai", "friend"}, {"friend", "friend"}}) {
+        assertEquals(ONLY_YOU, launcher.start(person(seats[0], seats[1])));
+        assertEquals(ONLY_YOU, launcher.start(person(seats[0], seats[1]).put("games", 3)));
+      }
+      assertEquals(ONE_GAME, launcher.start(person("me", "friend").put("games", 3)));
+      assertEquals(ONE_GAME, launcher.start(person("friend", "me").put("games", 2)));
+      // Today's checks come first.
+      assertEquals(VOTES, launcher.start(person("ai", "friend").put("votes", 2)));
+      assertEquals(PILOTS, launcher.start(person("friend", "nobody")));
+      assertNull(launcher.options().get("link"));
+      assertFalse(Files.exists(folder.resolve("games")));
+      for (String[] seats : new String[][] {{"friend", "me"}, {"me", "friend"}}) {
+        Files.deleteIfExists(folder.resolve("decks/stdin"));
+        tell(folder, "slow", "1500");
+        assertEquals("", launcher.start(person(seats[0], seats[1])));
+        String link = launcher.options().get("link").asString();
+        String secret = link.substring(link.indexOf('=') + 1);
+        // Before the table is ready there is nothing to see.
+        ObjectNode waiting = launcher.shownToFriend(secret, 0, 0);
+        String pilots = seats[0].equals("friend") ? "\"you\",\"a friend\"" : "\"a friend\",\"you\"";
+        assertEquals(
+            "{\"id\":\"\",\"live\":true,\"result\":\"\",\"pilots\":["
+                + pilots
+                + "],\"frames\":[],\"feed\":[],\"cards\":{}}",
+            waiting.toString());
+        assertEquals(Table.NO_SEAT, launcher.answerFriend(secret, 1, "#0"));
+        assertEquals(Table.NO_SEAT, launcher.concedeFriend(secret));
+        untilFile(folder, "stdin");
+        String[] lines = stdin(folder);
+        assertTrue(lines[2].matches("[0-9a-f]{16} 1 2"), lines[2]);
+        launcher.stop();
+        untilOver(launcher);
+      }
+    } finally {
+      launcher.close();
+    }
+  }
+
+  @Test
+  void playsWithoutPython() throws Exception {
+    String none =
+        "Local models need Python 3.9 or newer, and none was found. Install it from python.org and"
+            + " start Magic Table again. Forge's AI plays without it.";
+    for (String without : List.of("none", "old", "pilot")) {
+      Path folder = TableTest.standIn(temp.resolve(without));
+      Map<String, String> environment = System.getenv();
+      String text = none;
+      if (without.equals("none")) {
+        environment = Map.of("PYTHON", "/nowhere", "PATH", System.getenv("PATH"));
+      } else if (without.equals("old")) {
+        Path old = PilotsTest.program(folder.resolve("bin/python3"), "exit 1");
+        environment = Map.of("PATH", old.getParent().toString());
+      } else {
+        Files.delete(folder.resolve("pilot.py"));
+        text =
+            "Local models need pilot.py, and it is not in "
+                + folder.toAbsolutePath()
+                + ". Forge's AI plays without it.";
+      }
+      Launcher launcher = new Launcher(folder, new Pilots(folder, null, environment));
+      try {
+        ObjectNode options = launcher.options();
+        assertEquals("[]", options.get("models").toString(), without);
+        assertEquals(text, options.get("nomodel").asString(), without);
+        assertEquals(
+            List.of(
+                "launch", "running", "note", "error", "decks", "models", "person", "nomodel",
+                "builder", "formats", "coach"),
+            List.copyOf(options.propertyNames()));
+        assertEquals(text, launcher.start(asked(1).put("ada", LOCAL)), without);
+        assertEquals(text, launcher.start(asked(1).put("ben", "local:x")), without);
+        assertEquals("", launcher.start(asked(1)));
+        untilOver(launcher);
+        assertEquals("", text(launcher, "error"), without);
+        assertEquals("Finished: 1 of 1 games. Final score: Ada 1, Ben 0.", over(launcher));
+        assertEquals(List.of(), PilotsTest.processes(folder), without);
+      } finally {
+        launcher.close();
+      }
+    }
+  }
+
+  private static void own(Path folder, String path, String text) throws IOException {
+    Path file = folder.resolve("decks/mine/" + path + ".txt");
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, text);
+  }
+
+  /**
+   * The first answer of the app, which must come within a second on one of three tries, as a busy
+   * computer may miss one. A lock that is held fails them all.
+   */
+  private static String soon(WebTest.Running server, String request) throws IOException {
+    String first = null;
+    for (int tries = 1; ; tries++) {
+      long from = System.nanoTime();
+      WebTest.Answer answer = server.ask(request);
+      boolean soon = System.nanoTime() - from < 1e9;
+      assertEquals(200, answer.status(), request);
+      // The first one, as a second Start would be told of the first.
+      first = first == null ? answer.text() : first;
+      if (soon) {
+        return first;
+      }
+      assertTrue(tries < 3, request);
+    }
+  }
+
+  private static void untilChecking(Path folder, int runs) throws InterruptedException {
+    until("check " + runs, () -> DecksTest.runs(folder, "in").size() == runs);
+  }
+
+  @Test
+  void aCheckHoldsNothingUp() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("held"));
+    own(folder, "standard/Burn", "Deck\n60 Mountain\n");
+    tell(folder, "wait", "2");
+    ExecutorService pool = Executors.newCachedThreadPool();
+    List<Future<?>> held = new ArrayList<>();
+    try (WebTest.Running server = WebTest.start(folder)) {
+      try {
+        assertEquals(
+            "{\"error\":\"\"}", server.ask(WebTest.post("/start", asked(1).toString())).text());
+        untilFile(folder, "waiting");
+        Files.writeString(folder.resolve("runtime/busy"), "");
+        Future<?> check =
+            pool.submit(
+                () ->
+                    patient(
+                        server,
+                        WebTest.post("/check", "{\"format\":\"any\",\"text\":\"60 Mountain\"}")));
+        held.add(check);
+        untilChecking(folder, 1);
+        assertTrue(soon(server, WebTest.get("/game")).contains("\"live\":true"));
+        assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":true"));
+        assertTrue(soon(server, WebTest.get("/decks")).contains("mine/standard/Burn"));
+        assertTrue(soon(server, WebTest.get("/deck?id=red")).contains("\"text\""));
+        assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/stop", "{}")));
+        Files.delete(folder.resolve("runtime/busy"));
+        check.get(30, TimeUnit.SECONDS);
+        until(
+            "the end of the set",
+            () -> {
+              try {
+                return soon(server, WebTest.get("/options")).contains("\"running\":false");
+              } catch (IOException e) {
+                return false;
+              }
+            });
+
+        // The same while a game is about to start with a deck of one's own. Another one starts.
+        Files.delete(folder.resolve("decks/wait"));
+        Files.writeString(folder.resolve("runtime/busy"), "");
+        ObjectNode mine = asked(1).put("deck_a", "mine/standard/Burn");
+        Future<WebTest.Answer> start =
+            pool.submit(() -> patient(server, WebTest.post("/start", mine.toString())));
+        held.add(start);
+        untilChecking(folder, 2);
+        assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":false"));
+        assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/stop", "{}")));
+        tell(folder, "wait", "2");
+        assertEquals("{\"error\":\"\"}", soon(server, WebTest.post("/start", asked(1).toString())));
+        assertTrue(soon(server, WebTest.get("/options")).contains("\"running\":true"));
+        Files.delete(folder.resolve("runtime/busy"));
+        // Asked after the check.
+        assertEquals(
+            Games.JSON.createObjectNode().put("error", BUSY).toString(),
+            start.get(30, TimeUnit.SECONDS).text());
+      } finally {
+        // No check and no set may be left, also after a failure: the folder is deleted next.
+        DecksTest.release(folder, held);
+        Files.deleteIfExists(folder.resolve("decks/wait"));
+        server.ask(WebTest.post("/stop", "{}"));
+        until(
+            "no set",
+            () -> {
+              // Not so often: each look is a new connection.
+              LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
+              try {
+                return server.ask(WebTest.get("/options")).text().contains("\"running\":false");
+              } catch (IOException e) {
+                return false;
+              }
+            });
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  /** For a request that a held check holds back: longer than the usual 5 seconds. */
+  private static WebTest.Answer patient(WebTest.Running server, String request) throws IOException {
+    byte[] bytes = request.replace("%PORT%", "" + server.port()).getBytes(StandardCharsets.UTF_8);
+    return WebTest.ask(server.port(), bytes, 60_000);
+  }
+
+  /**
+   * On a daemon thread, as a request's is. A check takes long, and oneSetAtATime() looks for other
+   * threads inside Launcher.
+   */
+  private static String startAside(Launcher launcher, JsonNode asked) throws Exception {
+    FutureTask<String> start = new FutureTask<>(() -> launcher.start(asked));
+    Thread thread = new Thread(start);
+    thread.setDaemon(true);
+    thread.start();
+    return start.get(60, TimeUnit.SECONDS);
+  }
+
+  @Test
+  void checksOwnDecksBeforeAGame() throws Exception {
+    with(
+        "checked",
+        (folder, launcher) -> {
+          own(folder, "standard/Burn", "Deck\n1 Black Lotus\n59 Mountain\n");
+          own(folder, "modern/Two", "Deck\n1 Black Lotus\n1 Black Lotus\n58 Mountain\n");
+          own(folder, "any/Few", "1 Mountain\n");
+          own(folder, "historic/Five", "1 Black Lotus\n".repeat(5) + "55 Mountain\n");
+          own(folder, "pioneer/Good", "60 Mountain\n");
+          own(folder, "any/Lotus", "1 Black Lotus\n59 Mountain\n");
+          Map<String, String> refused =
+              Map.of(
+                  "mine/standard/Burn",
+                  "Burn does not fit Standard: line 2: Black Lotus is not legal in Standard.",
+                  "mine/modern/Two",
+                  "Two does not fit Modern: line 2: Black Lotus is not legal in Modern. There is 1"
+                      + " more problem.",
+                  "mine/historic/Five",
+                  "Five does not fit Historic: line 2: Black Lotus is not legal in Historic. There"
+                      + " are 4 more problems.",
+                  "mine/any/Few",
+                  "Few cannot be played: should have at least 60 cards.");
+          for (var each : refused.entrySet()) {
+            for (String seat : List.of("deck_a", "deck_b")) {
+              assertEquals(
+                  each.getValue(),
+                  startAside(launcher, asked(1).put(seat, each.getKey())),
+                  seat + each.getKey());
+            }
+          }
+          assertFalse(Files.exists(folder.resolve("games")));
+          assertFalse(running(launcher));
+
+          // Both in one run, and the same one once. Only a player's own are sent.
+          Map<Long, String> before = DecksTest.runs(folder, "in");
+          assertEquals(
+              "Burn does not fit Standard: line 2: Black Lotus is not legal in Standard.",
+              startAside(
+                  launcher,
+                  asked(1).put("deck_a", "mine/pioneer/Good").put("deck_b", "mine/standard/Burn")));
+          assertEquals(
+              "Few cannot be played: should have at least 60 cards.",
+              startAside(
+                  launcher, asked(1).put("deck_a", "mine/any/Few").put("deck_b", "mine/any/Few")));
+          Map<Long, String> after = DecksTest.runs(folder, "in");
+          before.keySet().forEach(after::remove);
+          assertEquals(
+              Set.of(
+                  "pioneer 1\n60 Mountain\nstandard 3\nDeck\n1 Black Lotus\n59 Mountain\n",
+                  "any 1\n1 Mountain\n"),
+              Set.copyOf(after.values()));
+
+          // The checks of today come first, and then whether the engine is there.
+          int runs = DecksTest.runs(folder, "pid").size();
+          ObjectNode bad = asked(1).put("deck_a", "mine/standard/Burn");
+          assertEquals(VOTES, startAside(launcher, bad.deepCopy().put("votes", 2)));
+          assertEquals(
+              DECKS, startAside(launcher, bad.deepCopy().put("deck_b", "mine/brawl/Burn")));
+          Files.writeString(folder.resolve("runtime.zip"), "a newer archive");
+          assertEquals(mismatch(folder), startAside(launcher, bad));
+          Files.writeString(folder.resolve("runtime.zip"), "a small archive");
+          // With two decks of the repository nothing is started.
+          assertEquals("", startAside(launcher, asked(1)));
+          untilOver(launcher);
+          assertEquals(runs, DecksTest.runs(folder, "pid").size());
+
+          // One check at a time, also the page's and a game's.
+          Files.writeString(folder.resolve("runtime/busy"), "");
+          int checks = DecksTest.runs(folder, "in").size();
+          List<CompletableFuture<?>> held = new ArrayList<>();
+          try {
+            var page = CompletableFuture.supplyAsync(() -> launcher.decks.check("any", "1 Island"));
+            held.add(page);
+            untilChecking(folder, checks + 1);
+            var game =
+                CompletableFuture.supplyAsync(
+                    () -> launcher.start(asked(1).put("deck_a", "mine/any/Few")));
+            held.add(game);
+            Thread.sleep(1000);
+            assertEquals(checks + 1, DecksTest.runs(folder, "pid").size());
+            Files.delete(folder.resolve("runtime/busy"));
+            page.get(30, TimeUnit.SECONDS);
+            assertEquals(
+                "Few cannot be played: should have at least 60 cards.",
+                game.get(30, TimeUnit.SECONDS));
+          } finally {
+            DecksTest.release(folder, held);
+          }
+
+          // An answer for one of two decks is no answer.
+          own(folder, "any/Quiet", "QUIET\n");
+          int made = games(folder).size();
+          assertEquals(
+              "The deck could not be checked. The window that Magic Table runs in says why.",
+              startAside(
+                  launcher,
+                  asked(1).put("deck_a", "mine/pioneer/Good").put("deck_b", "mine/any/Quiet")));
+          assertEquals(made, games(folder).size());
+          assertFalse(running(launcher));
+
+          // A check that cannot be made.
+          Files.writeString(folder.resolve("decks/mine/any/Few.txt"), "FAIL\n");
+          assertEquals(
+              "The deck could not be checked. The window that Magic Table runs in says why.",
+              startAside(launcher, asked(1).put("deck_a", "mine/any/Few")));
+          // One that fits plays.
+          assertEquals("", startAside(launcher, asked(1).put("deck_a", "mine/any/Lotus")));
+          untilOver(launcher);
+          assertEquals("", text(launcher, "error"));
+          assertEquals("Finished: 1 of 1 games. Final score: Ada 1, Ben 0.", over(launcher));
+        });
+  }
+
+  private static final String NO_COACH =
+      "A coach is only for a game against Forge's AI or a model.";
+  private static final String NO_COACH_MODEL =
+      "That coach is not available. Check that its model server is running.";
+
+  private static Table.Player player(String pilot) {
+    return new Table.Player("Ada", pilot, "red");
+  }
+
+  /** One reference, to find where the fields of an object begin. */
+  private static final class One {
+    String only;
+  }
+
+  /**
+   * A player of a kind of pilot that does not exist yet, which the constructor refuses to make. It
+   * finds where a record keeps the pilot's text, and puts another there.
+   */
+  @SuppressWarnings({"deprecation", "removal"})
+  private static Table.Player unknown(String pilot) throws Exception {
+    var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+    field.setAccessible(true);
+    var memory = (sun.misc.Unsafe) field.get(null);
+    String there = new String("ai");
+    Table.Player real = new Table.Player("Ada", there, "red");
+    Table.Player made = (Table.Player) memory.allocateInstance(Table.Player.class);
+    // Unsafe does not say where the fields of a record are. They begin where those of any object
+    // do, one reference apart. What is before them is not a reference, and must not be read as one.
+    long first = memory.objectFieldOffset(One.class.getDeclaredField("only"));
+    long apart = memory.arrayIndexScale(Object[].class);
+    for (long at = first; at < first + 3 * apart; at += apart) {
+      if (memory.getObject(real, at) == there) {
+        memory.putObject(made, at, pilot);
+        assertEquals(pilot, made.pilot());
+        return made;
+      }
+    }
+    throw new AssertionError("the pilot of a player was not found");
+  }
+
+  @Test
+  void coachOnlyAgainstAnAi() throws Exception {
+    for (String ai : List.of("ai", CoachTest.LOCAL)) {
+      assertTrue(Coach.allowed(player("me"), player(ai)), ai);
+      assertTrue(Coach.allowed(player(ai), player("me")), ai);
+    }
+    for (String[] each :
+        new String[][] {
+          {"me", "me"},
+          {"me", "friend"},
+          {"friend", "me"},
+          {"ai", "ai"},
+          {"ai", CoachTest.LOCAL},
+          {"friend", "ai"}
+        }) {
+      assertFalse(Coach.allowed(player(each[0]), player(each[1])), each[0] + " " + each[1]);
+    }
+    for (String other : List.of("", "x", "cloud:x", "local:", "AI")) {
+      assertFalse(Coach.allowed(player("me"), unknown(other)), "me " + other);
+      assertFalse(Coach.allowed(unknown(other), player("me")), other + " me");
+    }
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          ObjectNode both = person("me", "me").put("coach", CoachTest.LOCAL);
+          assertEquals(NO_COACH, launcher.start(both));
+          assertEquals(NO_COACH, launcher.start(both.deepCopy().put("coach", "x")));
+          assertEquals(ONE_SEAT, launcher.start(both.deepCopy().put("coach", "")));
+          assertEquals(NO_COACH, launcher.start(person("ai", "ai").put("coach", CoachTest.LOCAL)));
+          for (String model : List.of("local:nothing", "local:", "tiny", PilotsTest.MODEL)) {
+            assertEquals(
+                NO_COACH_MODEL, launcher.start(person("me", "ai").put("coach", model)), model);
+          }
+          assertEquals(NO_COACH_MODEL, launcher.start(person("me", "ai").put("coach", 1)));
+          assertFalse(Files.exists(folder.resolve("games")));
+        },
+        PilotsTest.MODEL);
+  }
+
+  @Test
+  void coachIsOffByDefault() throws Exception {
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          CoachTest.standIn(folder);
+          for (ObjectNode asked :
+              List.of(person("me", "ai"), person("me", "ai").put("coach", ""))) {
+            tell(folder, "views", PersonTest.KEEP + "\n");
+            assertEquals("", launcher.start(asked));
+            until(
+                "the question",
+                () -> {
+                  ObjectNode shown = launcher.shown("live", 0, 0, "Ada", 0);
+                  return shown != null && shown.path("seat").path("decision").asInt() == 1;
+                });
+            JsonNode coach = launcher.shown("live", 0, 0, "Ada", 0).at("/seat/coach");
+            assertEquals(
+                "{\"state\":\"off\",\"model\":\"\",\"measured\":\"\",\"decision\":0,"
+                    + "\"picks\":[],\"why\":\"\",\"problem\":\"\"}",
+                coach.toString());
+            assertEquals("", launcher.answer("Ada", live(launcher).get("id").asString(), 1, "#0"));
+            untilOver(launcher);
+            assertEquals(List.of(), CoachTest.runs(folder));
+            Path game = numbered(folder).get(games(folder).size() - 1);
+            assertFalse(TableTest.summary(game).has("coach"));
+            assertFalse(TableTest.replayOf(game).has("coach"));
+            assertFalse(live(launcher).has("coach"));
+            Files.deleteIfExists(folder.resolve("decks/answers"));
+            Files.deleteIfExists(folder.resolve("decks/asked-1"));
+          }
+        },
+        PilotsTest.MODEL);
   }
 }

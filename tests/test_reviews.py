@@ -44,7 +44,8 @@ class Workflow(unittest.TestCase):
         )
         self.assertIn(
             "      - uses: actions/setup-java@v6\n        with:\n"
-            "          distribution: temurin\n          java-version: '21'\n",
+            "          distribution: temurin\n          java-version: '21'\n"
+            "          cache: gradle\n",
             self.text,
         )
         self.assertNotRegex(self.text, r'(?m)^\s+(- )?(if|continue-on-error|exclude|include):')

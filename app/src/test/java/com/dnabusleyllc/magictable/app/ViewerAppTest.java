@@ -31,10 +31,14 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.springframework.boot.tomcat.TomcatWebServer;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
 import tools.jackson.databind.node.ObjectNode;
 
 class ViewerAppTest {
@@ -165,6 +169,234 @@ class ViewerAppTest {
     assertStops(written, refusal("0.0.0.0"));
   }
 
+  private static int connectors(ConfigurableApplicationContext app) {
+    return ((TomcatWebServer) ((WebServerApplicationContext) app).getWebServer())
+        .getTomcat()
+        .getService()
+        .findConnectors()
+        .length;
+  }
+
+  @Test
+  void friendsAreOffByDefault() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    try (var server = start(folder)) {
+      assertEquals(1, connectors(server.app()));
+      String options = server.ask(get("/options")).text();
+      assertEquals(
+          List.of(
+              "launch", "running", "note", "error", "decks", "models", "person", "builder",
+              "formats", "coach"),
+          Games.JSON.readTree(options).properties().stream()
+              .map(Map.Entry::getKey)
+              .filter(k -> !k.equals("nomodel"))
+              .toList());
+      assertEquals(
+          "{\"id\":\"\",\"frames\":[],\"feed\":[],\"cards\":{},\"live\":false}",
+          server.ask(get("/game")).text());
+      for (String[] seats : new String[][] {{"me", "friend"}, {"friend", "me"}}) {
+        String set = FriendTest.set(seats[0], seats[1], "red", "auras");
+        String refused = server.ask(WebTest.post("/start", set)).text();
+        assertEquals(
+            FriendTest.error(
+                "That pilot is not available. If it is a local model, check that its server is"
+                    + " running."),
+            refused);
+      }
+      assertTrue(Files.notExists(folder.resolve("games")));
+    }
+    // Without the setting there is no second port, whatever number comes with it.
+    Launcher launcher = new Launcher(folder);
+    try {
+      for (int again = 3; ; again--) {
+        int first = freePorts(2);
+        try (var app = ViewerApp.start(folder, launcher, null, first + 1, first, first)) {
+          assertEquals(1, connectors(app));
+          return;
+        } catch (IllegalStateException e) {
+          if (again == 0) {
+            throw e;
+          }
+        }
+      }
+    } finally {
+      launcher.close();
+    }
+  }
+
+  private static List<InetAddress> otherAddresses() throws IOException {
+    List<InetAddress> others =
+        new ArrayList<>(
+            NetworkInterface.networkInterfaces()
+                .flatMap(NetworkInterface::inetAddresses)
+                .filter(a -> !a.getHostAddress().equals("127.0.0.1"))
+                .filter(a -> !(a instanceof Inet6Address && a.isLinkLocalAddress()))
+                .toList());
+    others.add(InetAddress.getByName("::1"));
+    return others;
+  }
+
+  private static String taken(int port) {
+    return "Port "
+        + port
+        + " is taken, and friends need it. Close the other program, or start"
+        + " without --friends.";
+  }
+
+  @Test
+  void friendsPortIsThisComputerOnly() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    InetAddress here = InetAddress.getByName("127.0.0.1");
+    try (var servers = FriendTest.serve(folder)) {
+      assertEquals(2, connectors(servers.app()));
+      for (int port : List.of(servers.port(), servers.friendPort())) {
+        assertTrue(answers(here, port), "" + port);
+        for (InetAddress address : otherAddresses()) {
+          assertTrue(!answers(address, port), port + " answers on " + address);
+        }
+      }
+    }
+    Launcher launcher = new Launcher(folder, new Pilots(folder, null), FriendTest.ADDRESS);
+    try {
+      for (int again = 3; ; again--) {
+        try {
+          onPortsOfTheTest(folder, launcher, here);
+          return;
+        } catch (IOException | IllegalStateException | AssertionError e) {
+          // Another program may take one of the ports. A fault in the app fails every time.
+          if (again == 0) {
+            throw e;
+          }
+        }
+      }
+    } finally {
+      launcher.close();
+    }
+  }
+
+  private static void onPortsOfTheTest(Path folder, Launcher launcher, InetAddress here)
+      throws Exception {
+    int first = freePorts(3);
+    for (String address : List.of("0.0.0.0", "::", "localhost", "")) {
+      assertEquals(
+          refusal(address),
+          assertThrows(
+                  IllegalStateException.class,
+                  () ->
+                      ViewerApp.start(
+                          folder,
+                          launcher,
+                          FriendTest.ADDRESS,
+                          first + 1,
+                          first,
+                          first,
+                          "--server.address=" + address))
+              .getMessage());
+      assertTrue(!answers(here, first), address);
+      assertTrue(!answers(here, first + 1), address);
+    }
+    // A friends' port that is taken is said, and the owner's does not listen.
+    try (ServerSocket other = new ServerSocket(first + 1, 1, here)) {
+      assertEquals(
+          taken(first + 1),
+          assertThrows(
+                  IllegalStateException.class,
+                  () ->
+                      ViewerApp.start(
+                          folder, launcher, FriendTest.ADDRESS, first + 1, first, first))
+              .getMessage());
+      assertTrue(!answers(here, first));
+    }
+    // An owner's port that is taken is passed over, and friends get theirs all the same.
+    try (ServerSocket other = new ServerSocket(first, 1, here);
+        var app =
+            ViewerApp.start(folder, launcher, FriendTest.ADDRESS, first + 2, first, first + 1)) {
+      assertEquals(first + 1, ((WebServerApplicationContext) app).getWebServer().getPort());
+      assertTrue(answers(here, first + 2));
+    }
+  }
+
+  private static final String NOT_FRIENDS =
+      "--friends must be the address that Tailscale Serve shows, such as"
+          + " https://my-computer.tail1234.ts.net.";
+
+  @Test
+  void friendsSetting() throws Exception {
+    Map<String, String> good = new java.util.LinkedHashMap<>();
+    good.put("https://my-computer.tail1234.ts.net", "https://my-computer.tail1234.ts.net");
+    good.put("https://my-computer.tail1234.ts.net/", "https://my-computer.tail1234.ts.net");
+    good.put("https://my-computer.tail1234.ts.net:443", "https://my-computer.tail1234.ts.net");
+    good.put("https://my-computer.tail1234.ts.net:443/", "https://my-computer.tail1234.ts.net");
+    good.put("HTTPS://My-Computer.Tail1234.TS.net", "https://my-computer.tail1234.ts.net");
+    good.put("https://a.ts.net:8443/", "https://a.ts.net:8443");
+    good.put("https://a.ts.net:65535", "https://a.ts.net:65535");
+    good.put("https://a.ts.net:4430", "https://a.ts.net:4430");
+    good.put("https://xn--a-b.b.ts.net", "https://xn--a-b.b.ts.net");
+    good.forEach((from, to) -> assertEquals(to, ViewerApp.friends(from), from));
+    for (String bad :
+        List.of(
+            "",
+            "--friends",
+            "http://a.ts.net",
+            "a.ts.net",
+            "https://ts.net",
+            "https://.ts.net",
+            "https://a..ts.net",
+            "https://-a.ts.net",
+            "https://a-.ts.net",
+            "https://a_b.ts.net",
+            "https://a.ts.net.",
+            "https://a.ts.net.evil.example",
+            "https://a.ts.nets",
+            "https://a.tsxnet",
+            "https://a.example",
+            "https://a.evil.net",
+            "https://evil.example/a.ts.net",
+            "https://a.ts.net//",
+            "https://a.ts.net/x",
+            "https://a.ts.net/?x",
+            "https://a.ts.net#x",
+            "https://a.ts.net:",
+            "https://a.ts.net:0",
+            "https://a.ts.net:0443",
+            "https://a.ts.net:65536",
+            "https://a.ts.net:x",
+            "https://user@a.ts.net",
+            "https://a.ts.net ",
+            " https://a.ts.net",
+            "https://a.ts.net\n",
+            "https://a.\u212A.ts.net",
+            "https://100.64.0.1")) {
+      assertEquals(
+          NOT_FRIENDS,
+          assertThrows(IllegalStateException.class, () -> ViewerApp.friends(bad), bad).getMessage(),
+          bad);
+    }
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    for (String bad : List.of("--friends", "--friends=", "--friends=http://a.ts.net")) {
+      assertStops(child(folder, Map.of(), "--folder=" + folder, bad), NOT_FRIENDS);
+    }
+    String menu = "--friends works only with the menu, without decks on the command line.";
+    for (String with : List.of("--deck-a=red", "--deck-b=auras", "--format=brawl", "--format=")) {
+      assertStops(
+          child(folder, Map.of(), "--folder=" + folder, "--friends=" + FriendTest.ADDRESS, with),
+          menu);
+    }
+    // Nothing is written for a start that is refused.
+    assertStops(
+        child(folder, Map.of(), "--folder=" + folder, "--friends=x", "--pictures=no"), NOT_FRIENDS);
+    assertTrue(Files.notExists(folder.resolve("pictures")));
+    // The port is one that the tests do not use, so what main does with it is read from the source.
+    assertEquals(8797, ViewerApp.FRIENDS_PORT);
+    String main =
+        Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"));
+    assertTrue(
+        main.contains(
+            "app = start(folder, null, launcher, pictures, friends, FRIENDS_PORT, 8777, 8796,"
+                + " args);"),
+        "main has to give friends port 8797, and the pictures too");
+  }
+
   @Test
   void noForge() throws IOException {
     try (Stream<Path> sources = Files.walk(Path.of("src/main/java"))) {
@@ -200,7 +432,7 @@ class ViewerAppTest {
         Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"));
     for (String of : List.of("table", "launcher")) {
       assertTrue(
-          main.contains("app = start(folder, " + of + ", 8777, 8796, args);"),
+          main.contains("app = start(folder, " + of + ", pictures, 8777, 8796, args);"),
           "main has to use 8777 to 8796");
     }
     // main: its range, no game after the address, two lines and nothing else. No setting moves the
@@ -333,8 +565,7 @@ class ViewerAppTest {
    * An app that gets as far as listening. Two test JVMs that start one at once can want the same
    * port, and Spring then says so on stdout. So one starts at a time.
    */
-  private static synchronized Process listening(
-      Path in, Map<String, String> environment, String... args)
+  static synchronized Process listening(Path in, Map<String, String> environment, String... args)
       throws IOException, InterruptedException {
     Path lock = Path.of(System.getProperty("java.io.tmpdir"), "magic-table-app-tests.lock");
     try (FileChannel file =
@@ -382,6 +613,75 @@ class ViewerAppTest {
           2,
           new String(app.getInputStream().readAllBytes(), StandardCharsets.UTF_8).lines().count());
       assertEquals(1, app.exitValue());
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  /** The answer for the saved game p1 from a start of the app with these options. */
+  private static String asked(Path folder, String... options) throws Exception {
+    List<String> all = new ArrayList<>(List.of("--folder=" + folder));
+    all.addAll(List.of(options));
+    Process app = listening(folder, Map.of(), all.toArray(String[]::new));
+    try (BufferedReader out = lines(app)) {
+      int port = port(out, new StringBuilder());
+      String game = WebTest.ask(port, get("/game?id=p1")).text();
+      // Only a key that nobody was given: a real one would ask Scryfall.
+      assertEquals(404, WebTest.ask(port, get("/picture/" + "0".repeat(32))).status());
+      app.getOutputStream().close();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+      assertEquals("", new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+      return game;
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  @Test
+  void picturesOff() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("pictured"));
+    WebTest.replay(folder, "p1", "{\"frames\": [1], \"feed\": [], \"cards\": {\"Shock\": {}}}");
+    String before = "{\"frames\":[1],\"feed\":[],\"cards\":{\"Shock\":{}},\"live\":false}";
+    Path off = folder.resolve("pictures/off");
+    // At first they are on, and nothing is written.
+    assertTrue(asked(folder).contains("\"pictures\":{\"Shock\":\""), "on at first");
+    assertTrue(Files.notExists(folder.resolve("pictures")));
+    // A game from the command line has them too.
+    Process game = playing(folder, Map.of());
+    try (BufferedReader out = lines(game)) {
+      int port = port(out, new StringBuilder());
+      String answer = WebTest.ask(port, get("/game?id=p1")).text();
+      assertTrue(answer.contains("\"pictures\":{\"Shock\":\""), answer);
+    } finally {
+      game.destroy();
+      assertTrue(game.waitFor(20, TimeUnit.SECONDS));
+    }
+    assertEquals(before, asked(folder, "--pictures=no"));
+    assertEquals(0, Files.size(off));
+    assertEquals(before, asked(folder));
+    assertTrue(asked(folder, "--pictures=yes").contains("\"pictures\":{\"Shock\":\""));
+    assertTrue(Files.notExists(off));
+    assertTrue(asked(folder).contains("\"pictures\""));
+    for (String value :
+        List.of("--pictures=off", "--pictures=", "--pictures=No", "--pictures", "--pictures no")) {
+      List<String> all = new ArrayList<>(List.of("--folder=" + folder));
+      all.addAll(List.of(value.split(" ")));
+      assertStops(
+          child(folder, Map.of(), all.toArray(String[]::new)), "--pictures must be yes or no.");
+    }
+    assertTrue(Files.notExists(off));
+    // A choice that cannot be saved still counts for this start.
+    Files.delete(folder.resolve("pictures"));
+    Files.writeString(folder.resolve("pictures"), "not a folder");
+    Process app = listening(folder, Map.of(), "--folder=" + folder, "--pictures=no");
+    try (BufferedReader out = lines(app)) {
+      int port = port(out, new StringBuilder());
+      assertEquals(before, WebTest.ask(port, get("/game?id=p1")).text());
+      app.getOutputStream().close();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+      assertEquals(
+          "The choice for pictures could not be saved in " + folder.resolve("pictures") + ".\n",
+          new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
     } finally {
       app.destroyForcibly();
     }
@@ -657,6 +957,272 @@ class ViewerAppTest {
     } finally {
       app.destroyForcibly();
       game.destroyForcibly();
+    }
+  }
+
+  /**
+   * The app with a game between two models, started from its menu, while the first model has not
+   * replied and the second pilot waits for the table. `said` gets the first lines.
+   */
+  private static Process twoModels(Path folder, PilotsTest.ModelServer server, BufferedReader[] out)
+      throws Exception {
+    PilotsTest.asks(folder, "Ada", "Ben");
+    server.hold = 0;
+    Process app = listening(folder, Map.of(), "--folder=" + folder);
+    try {
+      out[0] = lines(app);
+      int port = port(out[0], new StringBuilder());
+      String model = "local:" + PilotsTest.MODEL;
+      String set = LauncherTest.asked(2).put("ada", model).put("ben", model).toString();
+      assertEquals("{\"error\":\"\"}", WebTest.ask(port, WebTest.post("/start", set)).text());
+      TableTest.until("the model is asked", () -> server.calls.get() > 0);
+      TableTest.untilSent(folder, "Ben");
+    } catch (Exception | AssertionError e) {
+      app.destroyForcibly();
+      throw e;
+    }
+    assertEquals(2, PilotsTest.pids(folder, "seat").size());
+    assertEquals(1, PilotsTest.pids(folder, "models").size());
+    return app;
+  }
+
+  /** The pilots, the table and the process that lists the models. */
+  private static List<Long> started(Path folder) throws IOException {
+    List<Long> all = new ArrayList<>(PilotsTest.pids(folder, "seat"));
+    all.addAll(PilotsTest.pids(folder, "models"));
+    all.add(TableTest.pid(folder));
+    all.forEach(pid -> assertTrue(TableTest.alive(pid), "not there: " + pid));
+    return all;
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void stoppedAppEndsThePilots() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    BufferedReader[] out = new BufferedReader[1];
+    try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
+      Process app = twoModels(folder, server, out);
+      try (BufferedReader lines = out[0]) {
+        List<Long> all = started(folder);
+        long from = System.nanoTime();
+        app.toHandle().destroy(); // SIGTERM. Process.destroy() would close the pipes too.
+        assertTrue(app.waitFor(20, TimeUnit.SECONDS));
+        long waited = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
+        assertTrue(waited < 6000, "it took " + waited + " ms");
+        all.forEach(pid -> assertTrue(!TableTest.alive(pid), "left behind: " + pid));
+        Path made = TableTest.game(folder);
+        assertEquals("stopped", TableTest.summary(made).get("detail").asString());
+        assertEquals(
+            List.of("Ada", "Ben"),
+            List.copyOf(TableTest.summary(made).get("seats").propertyNames()));
+        assertTrue(Files.exists(made.resolve("decisions-Ada.txt")));
+        assertTrue(Files.exists(made.resolve("decisions-Ben.txt")));
+      } finally {
+        app.destroyForcibly();
+      }
+    }
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void killedAppEndsThePilots() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    BufferedReader[] out = new BufferedReader[1];
+    try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
+      Process app = twoModels(folder, server, out);
+      try (BufferedReader lines = out[0]) {
+        List<Long> all = started(folder);
+        app.toHandle().destroyForcibly(); // SIGKILL, with the pipes left open.
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (all.stream().anyMatch(TableTest::alive)) {
+          assertTrue(
+              System.nanoTime() < end,
+              "left behind: " + all.stream().filter(TableTest::alive).toList());
+          Thread.sleep(20);
+        }
+      } finally {
+        app.destroyForcibly();
+      }
+    }
+  }
+
+  @Test
+  void opensTheBrowserOnEachSystem() {
+    String url = "http://127.0.0.1:8777/";
+    assertEquals(List.of("open", url), ViewerApp.opener("Mac OS X", url));
+    for (String os : List.of("Windows 11", "Windows Server 2022")) {
+      assertEquals(
+          List.of("rundll32", "url.dll,FileProtocolHandler", url), ViewerApp.opener(os, url));
+    }
+    assertEquals(List.of("xdg-open", url), ViewerApp.opener("Linux", url));
+  }
+
+  /** The app with a start that is refused, on the system `os`, with a stand-in for cmd. */
+  private Process refused(String os, Path bin, String... args) throws IOException {
+    List<String> command =
+        new ArrayList<>(
+            List.of(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Dos.name=" + os,
+                "-cp",
+                System.getProperty("java.class.path"),
+                ViewerApp.class.getName(),
+                "--pictures=maybe"));
+    command.addAll(List.of(args));
+    ProcessBuilder builder = new ProcessBuilder(command).directory(temp.toFile());
+    builder.environment().merge("PATH", bin.toString(), (old, first) -> first + ":" + old);
+    return builder.start();
+  }
+
+  @Test
+  @EnabledOnOs({OS.MAC, OS.LINUX})
+  void aFailedStartCanBeRead() throws Exception {
+    Path bin = Files.createDirectories(temp.resolve("bin"));
+    Path cmd = bin.resolve("cmd");
+    Files.writeString(cmd, "#!/bin/sh\necho \"asked $*\"\nread -r key\n");
+    assertTrue(cmd.toFile().setExecutable(true));
+
+    Process windows = refused("Windows 11", bin);
+    try {
+      var out = new BufferedReader(new InputStreamReader(windows.getInputStream()));
+      assertEquals("asked /c pause", out.readLine());
+      assertTrue(!windows.waitFor(1, TimeUnit.SECONDS), "it did not wait");
+      windows.getOutputStream().write('\n');
+      windows.getOutputStream().flush();
+      assertTrue(windows.waitFor(20, TimeUnit.SECONDS), "a key does not end it");
+      assertEquals(1, windows.exitValue());
+      assertEquals(
+          "--pictures must be yes or no.\n",
+          new String(windows.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+    } finally {
+      windows.destroyForcibly();
+    }
+    // Also a start that fails on a file: the folder of --from is missing.
+    Process missing =
+        refused("Windows 11", bin, "--from=" + temp.resolve("none"), "--folder=" + temp);
+    try {
+      var out = new BufferedReader(new InputStreamReader(missing.getInputStream()));
+      assertEquals("asked /c pause", out.readLine());
+      assertTrue(!missing.waitFor(1, TimeUnit.SECONDS), "it did not wait");
+      missing.getOutputStream().write('\n');
+      missing.getOutputStream().flush();
+      assertTrue(missing.waitFor(20, TimeUnit.SECONDS), "a key does not end it");
+      assertEquals(1, missing.exitValue());
+      String told = new String(missing.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
+      assertTrue(told.startsWith("Something went wrong: java.nio.file.NoSuchFileException"), told);
+    } finally {
+      missing.destroyForcibly();
+    }
+    // And an error that nobody expected: Spring throws for a file of settings that is not there.
+    // The folder has no page, so no port is taken if that ever changes.
+    Process unexpected =
+        refused(
+            "Windows 11",
+            bin,
+            "--pictures=no",
+            "--folder=" + temp,
+            "--spring.config.location=file:none.properties");
+    try {
+      var out = new BufferedReader(new InputStreamReader(unexpected.getInputStream()));
+      String line = out.readLine();
+      while (line != null && !line.equals("asked /c pause")) {
+        line = out.readLine();
+      }
+      assertEquals("asked /c pause", line, "it did not wait");
+      assertTrue(!unexpected.waitFor(1, TimeUnit.SECONDS), "it did not wait");
+      unexpected.getOutputStream().write('\n');
+      unexpected.getOutputStream().flush();
+      assertTrue(unexpected.waitFor(20, TimeUnit.SECONDS), "a key does not end it");
+      assertEquals(1, unexpected.exitValue());
+      String told = new String(unexpected.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
+      assertTrue(told.contains("ConfigDataResourceNotFoundException"), told);
+      assertTrue(told.endsWith("Magic Table could not start.\n"), told);
+    } finally {
+      unexpected.destroyForcibly();
+    }
+    assertStops(refused("Linux", bin), "--pictures must be yes or no.");
+    assertStops(refused("Mac OS X", bin), "--pictures must be yes or no.");
+    assertStops(refused("Windows 11", bin, "--no-browser"), "--pictures must be yes or no.");
+  }
+
+  /**
+   * A real app that has its folder and takes no port: its start is refused, and it waits for a key.
+   */
+  @Test
+  @EnabledOnOs({OS.MAC, OS.LINUX})
+  void aRunningAppHoldsItsFolder() throws Exception {
+    Path bin = Files.createDirectories(temp.resolve("bin"));
+    Path cmd = bin.resolve("cmd");
+    Files.writeString(cmd, "#!/bin/sh\necho \"asked $*\"\nread -r key\n");
+    assertTrue(cmd.toFile().setExecutable(true));
+    Path from = ShippedTest.shipped(temp.resolve("from"));
+    Path folder = temp.resolve("folder");
+    Shipped.into(from, folder, line -> {});
+    // The cards are there, the lock's file is not: the app makes it again.
+    Files.delete(folder.resolve(".running"));
+    Process app = refused("Windows 11", bin, "--from=" + from, "--folder=" + folder);
+    try {
+      var out = new BufferedReader(new InputStreamReader(app.getInputStream()));
+      assertEquals("asked /c pause", out.readLine());
+      assertTrue(Files.exists(folder.resolve(".running")));
+      // A newer download, started while this one runs.
+      Path newer = ShippedTest.shipped(temp.resolve("newer"));
+      Files.write(newer.resolve("runtime.zip"), new byte[] {0}, StandardOpenOption.APPEND);
+      assertEquals(
+          "Magic Table is still running. Close its window and start it again.",
+          assertThrows(IOException.class, () -> Shipped.into(newer, folder, line -> {}))
+              .getMessage());
+      app.getOutputStream().write('\n');
+      app.getOutputStream().flush();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS), "a key does not end it");
+      assertEquals(
+          "--pictures must be yes or no.\n",
+          new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  /** A start that copies and is then refused, so that no port is taken. */
+  private static void refusedAfterCopying(Path in, Path local, String... args) throws Exception {
+    List<String> all = new ArrayList<>(List.of("--pictures=maybe"));
+    all.addAll(List.of(args));
+    Process process =
+        child(in, Map.of("LOCALAPPDATA", local.toString()), all.toArray(String[]::new));
+    try {
+      assertTrue(process.waitFor(20, TimeUnit.SECONDS), "still running");
+      assertEquals(
+          "--pictures must be yes or no.\n",
+          new String(process.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+    } finally {
+      process.destroyForcibly();
+    }
+  }
+
+  @Test
+  void ownFolderOfTheDownload() throws Exception {
+    Path from = ShippedTest.shipped(temp.resolve("from"));
+    Path local = Files.createDirectories(temp.resolve("local"));
+    Path in = Files.createDirectories(temp.resolve("in"));
+
+    refusedAfterCopying(in, local);
+    try (Stream<Path> all = Stream.concat(Files.list(in), Files.list(local))) {
+      assertEquals(List.of(), all.toList());
+    }
+
+    Path given = temp.resolve("given");
+    refusedAfterCopying(in, local, "--from=" + from, "--folder=" + given);
+    assertTrue(Files.exists(given.resolve("viewer.html")));
+    assertTrue(Files.exists(given.resolve("runtime/app/Duel.class")));
+    try (Stream<Path> all = Stream.concat(Files.list(in), Files.list(local))) {
+      assertEquals(List.of(), all.toList());
+    }
+
+    refusedAfterCopying(in, local, "--from=" + from);
+    assertTrue(Files.exists(local.resolve("Magic Table Files/viewer.html")));
+    assertTrue(Files.exists(local.resolve("Magic Table Files/runtime/app/Duel.class")));
+    try (Stream<Path> all = Files.list(in)) {
+      assertEquals(List.of(), all.toList());
     }
   }
 }

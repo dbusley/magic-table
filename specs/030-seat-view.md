@@ -1,7 +1,7 @@
 ---
 id: "030-seat-view"
 title: "Describe each decision as data, next to the text"
-version: 1
+version: 2
 status: implemented
 depends_on:
   - "000-baseline"
@@ -73,7 +73,8 @@ In the package `com.dnabusleyllc.magictable`. All lists and maps keep their orde
         List<OnStack> stack,           // top first, as in the text
         List<Said> said,               // what was printed since the last view
         Question question,
-        Map<String, Info> cards) {     // by name, for every card named anywhere in this view
+        Map<String, Info> cards,       // by name, for every card named anywhere in this view
+        Worked worked) {               // for a person's seat only, see below (spec 068)
 
       /** One side of the table. It has no field for a hand, only for its size. */
       record Side(String name, int life, int library, int handSize, Map<String, Integer> counters,
@@ -100,6 +101,9 @@ In the package `com.dnabusleyllc.magictable`. All lists and maps keep their orde
 
       record Info(String cost, String type, String text, String colors) {}
 
+      /** What the table worked out for the seat that is asked (spec 068). */
+      record Worked(List<String> facts, List<Integer> lethal, String win, boolean failed) {}
+
       static SeatView of(ClaudeController pilot, int line, List<Said> said, Question question)
 
       /** One line of JSON. */
@@ -110,6 +114,14 @@ In the package `com.dnabusleyllc.magictable`. All lists and maps keep their orde
     }
 
 **JSON.** The keys are the names of the fields. A field that is `false`, `0`, `""`, `null` or empty is left out, and a reader takes a missing one as exactly that. Strings are escaped as JSON asks, so a view is always one line.
+
+**`Worked`** (spec 068). The lines of `facts` without `  FACT `, the ids of the creatures that win by attacking (`LETHAL`), and the id of the choice that wins now (`WINCAST`). Only for a person's seat, at `priority`, `attack` and `block`. It depends only on what the seat may know.
+
+| `worked` | Meaning |
+| --- | --- |
+| Absent | Nothing was worked out: another kind of question, or not a person's seat |
+| `{}` | It was worked out and there is nothing to say |
+| `{"failed": true}` | It could not be worked out. No other field is there. |
 
 **`Shown`**
 

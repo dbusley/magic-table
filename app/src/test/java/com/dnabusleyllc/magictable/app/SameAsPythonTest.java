@@ -9,6 +9,7 @@ import static com.dnabusleyllc.magictable.app.WebTest.replay;
 import static com.dnabusleyllc.magictable.app.WebTest.request;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -41,6 +42,7 @@ import tools.jackson.core.json.JsonReadFeature;
 import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -59,8 +61,12 @@ class SameAsPythonTest {
       import app, play, runtime, viewer
       app.H = play.H = runtime.H = viewer.H = folder = sys.argv[2]
       # A test never reaches a model server, also when it is wrong.
-      play.Model.available = staticmethod(lambda url=None: [])
-      play.Model._get = play.Model.__init__ = None
+      # With the address of a stand-in as the fourth argument, its models are listed.
+      url = sys.argv[4] if len(sys.argv) > 4 else 'http://127.0.0.1:9'
+      if len(sys.argv) == 4:
+          play.Model.available = staticmethod(lambda url=None: [])
+          play.Model._get = None
+      play.Model.__init__ = None
       def idle(self, a):
           while not self.show.stop:
               time.sleep(0.01)
@@ -85,7 +91,7 @@ class SameAsPythonTest {
                       shutil.rmtree(games + '/' + game)
       play.one_game = again_if_taken
       show = viewer.Show()
-      show.launcher = app.Launcher(show, 'http://127.0.0.1:9')
+      show.launcher = app.Launcher(show, url)
       Server = viewer.ThreadingHTTPServer
       viewer.ThreadingHTTPServer = lambda address, handler: Server((address[0], 0), handler)
       with contextlib.redirect_stdout(io.StringIO()):
@@ -95,11 +101,14 @@ class SameAsPythonTest {
       sys.stdin.read()
       """;
 
-  private static Process viewerPy(Path folder, String games) throws IOException {
+  private static Process viewerPy(Path folder, String games, String... url) throws IOException {
+    List<String> command =
+        new ArrayList<>(
+            List.of(
+                "python3", "-c", VIEWER, WebTest.REPOSITORY.toString(), folder.toString(), games));
+    command.addAll(List.of(url));
     ProcessBuilder builder =
-        new ProcessBuilder(
-                "python3", "-c", VIEWER, WebTest.REPOSITORY.toString(), folder.toString(), games)
-            .redirectError(ProcessBuilder.Redirect.DISCARD);
+        new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD);
     builder.environment().put("PYTHONDONTWRITEBYTECODE", "1");
     builder
         .environment()
@@ -124,13 +133,18 @@ class SameAsPythonTest {
   }
 
   private void against(Path folder, Comparison comparison) throws IOException {
+    against(folder, null, comparison);
+  }
+
+  /** The same, with app.py asking the model server at `url`, if it is not null. */
+  private void against(Path folder, String url, Comparison comparison) throws IOException {
     Path decks = Files.createDirectories(folder.resolve("decks"));
     for (String deck : List.of("red", "my_deck")) {
       if (!Files.exists(decks.resolve(deck + ".txt"))) {
         Files.writeString(decks.resolve(deck + ".txt"), "60 Mountain\n");
       }
     }
-    Process process = viewerPy(folder, "idle");
+    Process process = url == null ? viewerPy(folder, "idle") : viewerPy(folder, "idle", url);
     try (WebTest.Running server = WebTest.start(folder);
         BufferedReader out =
             new BufferedReader(
@@ -183,6 +197,9 @@ class SameAsPythonTest {
       if (request.startsWith("GET /options")) {
         // Only this app says that a person can have a seat.
         assertTrue(((ObjectNode) mine).remove("person").asBoolean(), about);
+        assertTrue(((ObjectNode) mine).remove("builder").asBoolean(), about);
+        assertEquals(2, ((ObjectNode) mine).remove("formats").size(), about);
+        assertTrue(((ObjectNode) mine).remove("coach").asBoolean(), about);
       }
       assertEquals(
           PLAIN.writeValueAsString(PLAIN.readTree(theirs.text())),
@@ -531,7 +548,8 @@ class SameAsPythonTest {
           return server
       viewer.serve = served
       decks = [folder + '/decks/red.txt', folder + '/decks/auras.txt']
-      sys.argv = ['play.py', *decks, '--ada', 'ai', '--ben', 'ai']
+      more = sys.argv[4:] or ['--ada', 'ai', '--ben', 'ai']
+      sys.argv = ['play.py', *decks, *more]
       if view != 'view':
           sys.argv.append('--no-view')
       # Another process may take a port between play.py finding it free and the table binding it.
@@ -558,11 +576,13 @@ class SameAsPythonTest {
       sys.stdin.read()
       """;
 
-  private static Process playPy(Path folder, String view) throws IOException {
+  private static Process playPy(Path folder, String view, String... more) throws IOException {
+    List<String> command =
+        new ArrayList<>(
+            List.of("python3", "-c", PLAY, WebTest.REPOSITORY.toString(), folder.toString(), view));
+    command.addAll(List.of(more));
     ProcessBuilder builder =
-        new ProcessBuilder(
-                "python3", "-c", PLAY, WebTest.REPOSITORY.toString(), folder.toString(), view)
-            .redirectError(ProcessBuilder.Redirect.INHERIT);
+        new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT);
     builder.environment().put("PYTHONDONTWRITEBYTECODE", "1");
     builder
         .environment()
@@ -648,6 +668,7 @@ class SameAsPythonTest {
   private static ObjectNode withoutTimes(JsonNode replay) {
     ObjectNode copy = (ObjectNode) replay.deepCopy();
     copy.put("id", "");
+    copy.remove("help"); // Only the app tells it (spec 072).
     double last = 0;
     for (JsonNode frame : copy.get("frames")) {
       double at = frame.get("at").asDouble();
@@ -738,6 +759,7 @@ class SameAsPythonTest {
     // Thirteen questions, 0.2 seconds apart.
     assertTrue(replay.get("frames").get(KEPT - 1).get("at").asDouble() >= 1.5, replay.toString());
     // 56 lines are new, and the last 40 are looked at: 21 to 60, less the Phase and Mana ones.
+    assertEquals("[null,null]", replay.get("help").toString());
     JsonNode log = replay.get("frames").get(2).get("log");
     assertTrue(log.get(0).asString().startsWith("Add to stack: 21 "), log.toString());
     assertEquals(
@@ -784,6 +806,7 @@ class SameAsPythonTest {
   private static String live(int port, String query) throws IOException {
     ObjectNode answer = (ObjectNode) PLAIN.readTree(ask(port, get("/game" + query)).text());
     answer.put("id", "");
+    answer.remove("help"); // Only the app tells it (spec 072).
     for (JsonNode frame : answer.get("frames")) {
       ((ObjectNode) frame).put("at", 0);
     }
@@ -963,12 +986,9 @@ class SameAsPythonTest {
     return all;
   }
 
-  private static final String THEIRS =
+  private static final String NOT_AVAILABLE =
       "{\"error\":\"That pilot is not available. If it is a local model, check that its server is"
           + " running.\"}";
-  private static final String OURS =
-      "{\"error\":\"Only Forge's AI can play in the Java app so far. For a local model, start Magic"
-          + " Table with python3 app.py.\"}";
 
   @Test
   void sameMenu() throws Exception {
@@ -1118,12 +1138,11 @@ class SameAsPythonTest {
           same(WebTest.post("/start", set("games", "0")));
           stopBoth();
 
-          // Where it differs: a pilot other than ai.
+          // A pilot that is not there.
           for (String pilot : List.of("ada", "ben")) {
-            for (String value : new String[] {null, "\"ME\"", "\"local:tiny\"", "1"}) {
-              String request = WebTest.post("/start", set(pilot, value));
-              assertEquals(THEIRS, body(python, request).replace("\": \"", "\":\""), request);
-              assertEquals(OURS, body(app, request), request);
+            for (String value :
+                new String[] {null, "\"ME\"", "\"local:tiny\"", "\"local:\"", "1"}) {
+              same(WebTest.post("/start", set(pilot, value)));
             }
           }
           // A list or an object for a deck or a pilot: Python drops the connection.
@@ -1132,7 +1151,9 @@ class SameAsPythonTest {
               String request = WebTest.post("/start", set(field, value));
               assertEquals(0, ask(python, request).status(), request);
               assertEquals(
-                  field.startsWith("deck") ? "{\"error\":\"Pick a deck for both players.\"}" : OURS,
+                  field.startsWith("deck")
+                      ? "{\"error\":\"Pick a deck for both players.\"}"
+                      : NOT_AVAILABLE,
                   body(app, request),
                   request);
             }
@@ -1154,8 +1175,17 @@ class SameAsPythonTest {
 
   @Test
   void sameSet() throws Exception {
-    Path python = TableTest.standIn(temp.resolve("python"));
-    Path java = TableTest.standIn(temp.resolve("java"));
+    for (int again = 3; portTakenInSet(temp.resolve("set-" + again)); again--) {
+      assertTrue(again > 0, "a port was taken in every set");
+    }
+  }
+
+  /**
+   * Compares one set. Another process can take the port of a game: true then, and no comparison.
+   */
+  private boolean portTakenInSet(Path folders) throws Exception {
+    Path python = TableTest.standIn(folders.resolve("python"));
+    Path java = TableTest.standIn(folders.resolve("java"));
     for (Path folder : List.of(python, java)) {
       TableTest.tell(folder, "wait-1", "2");
       TableTest.tell(folder, "result-2", "GAME OVER. Winner: draw on turn 30 | Ada life 1\n");
@@ -1169,8 +1199,17 @@ class SameAsPythonTest {
       for (int port : new int[] {theirs, ours}) {
         assertTrue(body(port, start).replace(" ", "").equals("{\"error\":\"\"}"));
       }
-      TableTest.untilFile(python, "waiting-1");
-      TableTest.untilFile(java, "waiting-1");
+      TableTest.until(
+          "the first game on both sides, or a port that was taken",
+          () ->
+              portTaken(theirs, ours)
+                  || Files.exists(python.resolve("decks/waiting-1"))
+                      && Files.exists(java.resolve("decks/waiting-1")));
+      if (portTaken(theirs, ours)) {
+        TableTest.tell(python, "go-1", "");
+        TableTest.tell(java, "go-1", "");
+        return true;
+      }
       String during = options(ours);
       assertEquals(options(theirs), during);
       assertTrue(during.contains("\"running\":true,\"note\":\"Game 1 of 2\""), during);
@@ -1178,6 +1217,9 @@ class SameAsPythonTest {
       TableTest.tell(java, "go-1", "");
       untilIdle(theirs);
       untilIdle(ours);
+      if (portTaken(theirs, ours)) {
+        return true;
+      }
       String after = options(ours);
       assertEquals(options(theirs), after);
       assertTrue(after.contains("Game 2 was not finished: Ada life 1"), after);
@@ -1188,8 +1230,17 @@ class SameAsPythonTest {
               "\"record\":\"Ada 1, Ben 0\",\"over\":\"Finished: 2 of 2 games. Final score: Ada 1,"
                   + " Ben 0, draws 1.\""),
           last);
+      return false;
     } finally {
       process.destroyForcibly();
+    }
+  }
+
+  private boolean portTaken(int theirs, int ours) {
+    try {
+      return TableTest.portTaken(options(theirs)) || TableTest.portTaken(options(ours));
+    } catch (IOException e) {
+      return false;
     }
   }
 
@@ -1197,6 +1248,9 @@ class SameAsPythonTest {
   private String options(int port) throws IOException {
     ObjectNode options = (ObjectNode) PLAIN.readTree(body(port, get("/options")));
     options.remove("person");
+    options.remove("builder");
+    options.remove("formats");
+    options.remove("coach");
     return text(options);
   }
 
@@ -1237,5 +1291,224 @@ class SameAsPythonTest {
 
   private static void summary(Path folder, String id, String json) throws IOException {
     Files.writeString(folder.resolve("games").resolve(id).resolve("summary.json"), json);
+  }
+
+  /** What each seat sent to the stand-in's table, by the seat's name. */
+  private static Map<String, List<String>> sent(Path folder) throws IOException {
+    Map<String, String> names = new LinkedHashMap<>();
+    for (String line : Files.readAllLines(folder.resolve("decks/stdin")).subList(0, 2)) {
+      names.put(line.split(" ")[1], line.split(" ")[0]);
+    }
+    Map<String, List<String>> sent = new LinkedHashMap<>();
+    for (String line : Files.readAllLines(folder.resolve("decks/sent"))) {
+      String[] request = line.split(" ", 2);
+      sent.computeIfAbsent(names.get(request[0]), name -> new ArrayList<>()).add(request[1]);
+    }
+    return sent;
+  }
+
+  /** A game's files, without what differs between two runs. The order of the fields stays. */
+  private static Map<String, String> files(Path game) throws IOException {
+    ObjectNode replay = (ObjectNode) TableTest.replayOf(game);
+    replay.put("id", "");
+    replay.remove("help"); // Only the app tells it (spec 072).
+    replay.get("frames").forEach(frame -> ((ObjectNode) frame).put("at", 0));
+    replay.get("feed").forEach(entry -> ((ObjectNode) entry).put("at", 0));
+    // Two models may answer at the same moment, so only the order of each one's answers counts.
+    ArrayNode feed = PLAIN.createArrayNode();
+    for (String seat : List.of("Ada", "Ben")) {
+      for (JsonNode entry : replay.get("feed")) {
+        if (entry.get("who").asString().equals(seat)) {
+          feed.add(entry);
+        }
+      }
+    }
+    assertEquals(replay.get("feed").size(), feed.size(), "an answer of nobody");
+    replay.set("feed", feed);
+    ObjectNode summary = (ObjectNode) TableTest.summary(game);
+    summary.put("folder", "");
+    summary.get("seats").forEach(seat -> ((ObjectNode) seat).put("seconds", 0));
+    Map<String, String> files = new LinkedHashMap<>();
+    files.put("replay", text(replay));
+    files.put("summary", text(summary));
+    for (String seat : List.of("Ada", "Ben")) {
+      Path log = game.resolve("decisions-" + seat + ".txt");
+      if (Files.exists(log)) {
+        files.put(seat, Files.readString(log));
+      }
+    }
+    return files;
+  }
+
+  private void sameGame(Path at, ExecutorService pool, String ada, String ben, int votes)
+      throws Exception {
+    String about = ada + " against " + ben + ", votes " + votes;
+    Path python = TableTest.standIn(at.resolve("python"));
+    Path java = TableTest.standIn(at.resolve("java"));
+    for (Path folder : List.of(python, java)) {
+      for (int seat = 0; seat < 2; seat++) {
+        if (!List.of(ada, ben).get(seat).equals("ai")) {
+          PilotsTest.asks(folder, List.of("Ada", "Ben").get(seat));
+        }
+      }
+    }
+    // A server for each, so that both get the same replies.
+    try (var theirs = new PilotsTest.ModelServer(python, PilotsTest.MODEL);
+        var ours = new PilotsTest.ModelServer(java, PilotsTest.MODEL)) {
+      Future<?> played =
+          pool.submit(
+              () -> {
+                Process process =
+                    playPy(
+                        python,
+                        "no-view",
+                        "--ada",
+                        ada,
+                        "--ben",
+                        ben,
+                        "--votes",
+                        "" + votes,
+                        "--url",
+                        theirs.url());
+                try (BufferedReader out = reader(process)) {
+                  assertEquals("done", out.readLine(), "play.py did not finish: " + about);
+                } finally {
+                  process.destroyForcibly();
+                }
+                return null;
+              });
+      String local = "local:" + PilotsTest.MODEL;
+      Table table =
+          new Table(
+              java,
+              1,
+              new Table.Player("Ada", ada, "red"),
+              new Table.Player("Ben", ben, "auras"),
+              TableTest.LONG);
+      table.with(
+          new Pilots(java, ours.url()),
+          Map.of(local, new Pilots.Model(PilotsTest.MODEL, ours.url())),
+          votes,
+          true);
+      TableTest.play(table, java);
+      played.get(60, TimeUnit.SECONDS);
+    }
+    assertEquals(
+        "[%s,%s]".formatted(ada.equals("ai") ? null : true, ben.equals("ai") ? null : true),
+        TableTest.replayOf(TableTest.game(java)).get("help").toString(),
+        about);
+    Map<String, String> expected = files(TableTest.game(python));
+    assertEquals(expected, files(TableTest.game(java)), about);
+    assertEquals(sent(python), sent(java), about);
+    // No coach was turned on, so no file says anything of one.
+    assertFalse(TableTest.replayOf(TableTest.game(java)).has("coach"), about);
+    assertFalse(TableTest.summary(TableTest.game(java)).has("coach"), about);
+    // It did play: a model was asked, gave reasons and could not always be understood.
+    assertTrue(expected.get("replay").contains("reason "), about);
+    assertTrue(expected.values().stream().anyMatch(f -> f.contains("bad reply")), about);
+    assertEquals(ada.equals("ai") || ben.equals("ai") ? 1 : 2, sent(java).size(), about);
+  }
+
+  @Test
+  void sameGameWithModels() throws Exception {
+    String local = "local:" + PilotsTest.MODEL;
+    ExecutorService pool = Executors.newCachedThreadPool();
+    try {
+      List<Future<Void>> games = new ArrayList<>();
+      for (int votes : new int[] {1, 5}) {
+        for (List<String> seats :
+            List.of(List.of(local, "ai"), List.of("ai", local), List.of(local, local))) {
+          Path at = temp.resolve("case" + games.size());
+          games.add(
+              pool.submit(
+                  () -> {
+                    sameGame(at, pool, seats.get(0), seats.get(1), votes);
+                    return null;
+                  }));
+        }
+      }
+      for (Future<Void> game : games) {
+        game.get(90, TimeUnit.SECONDS);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  void sameMenuWithModels() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    // The app's games never get ready, and app.py's set only waits for Stop.
+    TableTest.tell(folder, "silent", "");
+    String model = "local:" + PilotsTest.MODEL;
+    try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL, "other", "text-embed")) {
+      against(
+          folder,
+          server.url(),
+          () -> {
+            JsonNode theirs = PLAIN.readTree(body(python, get("/options")));
+            ObjectNode ours = (ObjectNode) PLAIN.readTree(body(app, get("/options")));
+            assertTrue(ours.remove("person").asBoolean());
+            assertTrue(ours.remove("builder").asBoolean());
+            assertTrue(ours.remove("coach").asBoolean());
+            assertEquals("formats", List.copyOf(ours.propertyNames()).get(ours.size() - 1));
+            assertEquals(
+                "[{\"id\":\"brawl\",\"name\":\"Brawl\",\"decks\":[]},"
+                    + "{\"id\":\"commander\",\"name\":\"Commander\",\"decks\":[]}]",
+                text(ours.remove("formats")));
+            assertEquals("[\"" + PilotsTest.MODEL + "\",\"other\"]", text(theirs.get("models")));
+            assertEquals(text(theirs), text(ours));
+            for (String seat : List.of("ada", "ben")) {
+              for (String value : List.of("local:nothing", "local:", "local:text-embed")) {
+                same(WebTest.post("/start", set(seat, "\"" + value + "\"")));
+              }
+              String request = WebTest.post("/start", set(seat, "\"" + model + "\""));
+              assertTrue(body(app, request).contains("\"error\":\"\""), request);
+              assertEquals("{\"error\": \"\"}", body(python, request), request);
+              stopBoth();
+            }
+            ownDecksComeLast();
+          });
+    }
+  }
+
+  /** app.py knows no decks in mine/. The app puts the Constructed ones after those of both. */
+  private void ownDecksComeLast() throws IOException {
+    List<String> both = shownDecks(app);
+    for (String path :
+        List.of("mine/modern/Zoo", "mine/any/apes", "mine/brawl/Mice", "mine/commander/Big")) {
+      Path file = temp.resolve("folder/decks/" + path + ".txt");
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, "60 Mountain\n");
+    }
+    assertEquals(both, shownDecks(python));
+    List<String> more = new ArrayList<>(both);
+    more.add("mine/any/apes=apes (Any cards)");
+    more.add("mine/modern/Zoo=Zoo (Modern)");
+    assertEquals(more, shownDecks(app));
+    // The decks of the repository come first, and a player's own are named with the format.
+    for (String path : List.of("brawl/torbran", "brawl/red", "commander/danitha")) {
+      Path file = temp.resolve("folder/decks/" + path + ".txt");
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, "Commander\n1 Mountain\n");
+    }
+    assertEquals(more, shownDecks(app));
+    JsonNode options = PLAIN.readTree(body(app, get("/options")));
+    assertEquals(
+        "[{\"id\":\"brawl\",\"name\":\"Brawl\",\"decks\":[{\"id\":\"red\",\"name\":\"Mono-Red\"},"
+            + "{\"id\":\"torbran\",\"name\":\"torbran\"},"
+            + "{\"id\":\"mine/brawl/Mice\",\"name\":\"Mice (Brawl)\"}]},"
+            + "{\"id\":\"commander\",\"name\":\"Commander\",\"decks\":["
+            + "{\"id\":\"danitha\",\"name\":\"danitha\"},"
+            + "{\"id\":\"mine/commander/Big\",\"name\":\"Big (Commander)\"}]}]",
+        text(options.get("formats")));
+  }
+
+  private List<String> shownDecks(int port) throws IOException {
+    List<String> shown = new ArrayList<>();
+    for (JsonNode deck : PLAIN.readTree(body(port, get("/options"))).get("decks")) {
+      shown.add(deck.get("id").asString() + "=" + deck.get("name").asString());
+    }
+    return shown;
   }
 }

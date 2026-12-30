@@ -15,19 +15,30 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
+import org.apache.catalina.connector.Connector;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
+import org.springframework.boot.tomcat.TomcatWebServer;
+import org.springframework.boot.web.server.WebServer;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import tools.jackson.databind.JsonNode;
@@ -60,13 +71,36 @@ class WebTest {
     }
   }
 
-  record Running(ConfigurableApplicationContext app, int port) implements AutoCloseable {
+  record Running(ConfigurableApplicationContext app, Launcher launcher, int port)
+      implements AutoCloseable {
     Answer ask(String request) throws IOException {
       return WebTest.ask(port, request);
     }
 
     @Override
     public void close() {
+      try {
+        end(launcher, app);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
+  /**
+   * The end of the app. The set is over before the server closes, so that no game writes into a
+   * folder that JUnit deletes next. A failure here does not hide the failure of the test.
+   */
+  static void end(Launcher launcher, ConfigurableApplicationContext app)
+      throws InterruptedException {
+    try {
+      launcher.close();
+      // After 5 seconds close() kills the game and does not wait for the set.
+      Thread set = (Thread) PersonTest.field(launcher, "set");
+      assertTrue(set == null || set.join(Duration.ofSeconds(30)), "the set is not over");
+    } catch (ReflectiveOperationException e) {
+      throw new AssertionError(e);
+    } finally {
       app.close();
     }
   }
@@ -77,9 +111,14 @@ class WebTest {
   }
 
   static Answer ask(int port, byte[] request) throws IOException {
+    return ask(port, request, 5000);
+  }
+
+  /** The same, waiting so many milliseconds for an answer that is held back. */
+  static Answer ask(int port, byte[] request, int patience) throws IOException {
     byte[] all;
     try (Socket socket = new Socket("127.0.0.1", port)) {
-      socket.setSoTimeout(5000);
+      socket.setSoTimeout(patience);
       socket.getOutputStream().write(request);
       all = socket.getInputStream().readAllBytes();
     }
@@ -290,6 +329,7 @@ class WebTest {
     for (String name : List.of("viewer.html", "ada.svg", "ben.svg")) {
       Files.copy(REPOSITORY.resolve(name), folder.resolve(name));
     }
+    PilotsTest.guard(folder);
     replay(
         folder,
         "g1",
@@ -329,12 +369,194 @@ class WebTest {
   // One at a time: Spring cannot start two servers at once in one Java.
   static synchronized Running start(Path folder, String... args) throws IOException {
     int first = freePorts(3);
-    ConfigurableApplicationContext app = ViewerApp.start(folder, first, first + 2, args);
-    return new Running(app, ((WebServerApplicationContext) app).getWebServer().getPort());
+    Launcher launcher = new Launcher(folder);
+    ConfigurableApplicationContext app = ViewerApp.start(folder, launcher, first, first + 2, args);
+    return new Running(app, launcher, ((WebServerApplicationContext) app).getWebServer().getPort());
+  }
+
+  /** The app's routes with these pictures. ViewerApp's own start makes them from its options. */
+  record Served(WebServer server, int port) implements AutoCloseable {
+    Answer ask(String request) throws IOException {
+      return WebTest.ask(port, request);
+    }
+
+    @Override
+    public void close() {
+      server.stop();
+      server.destroy();
+    }
+  }
+
+  static synchronized Served serve(Path folder, Launcher launcher, Pictures pictures)
+      throws IOException {
+    int port = freePorts(1);
+    WebServer server = new Web(folder, null, launcher, pictures).server(port).getWebServer();
+    server.start();
+    return new Served(server, port);
+  }
+
+  private static ObjectNode game(Served server, String query) throws IOException {
+    return (ObjectNode) Games.JSON.readTree(server.ask(get("/game" + query)).text());
+  }
+
+  private static List<String> names(JsonNode object) {
+    return object.properties().stream().map(Map.Entry::getKey).sorted().toList();
+  }
+
+  private static Answer untilNot202(Served server, String key) throws Exception {
+    Answer[] answer = new Answer[1];
+    TableTest.until(
+        "a picture or none",
+        () -> {
+          try {
+            answer[0] = server.ask(get("/picture/" + key));
+          } catch (IOException e) {
+            return false;
+          }
+          return answer[0].status() != 202;
+        });
+    return answer[0];
   }
 
   @Test
-  void headersOnEveryAnswer() throws IOException {
+  void picturesByKey() throws Exception {
+    Path folder = folder(temp);
+    replay(
+        folder,
+        "p1",
+        "{\"frames\": [], \"feed\": [], \"cards\": {\"Shock\": {}, \"Nothing\": {}}}");
+    PicturesTest.Scryfall net = new PicturesTest.Scryfall();
+    net.knows("Shock");
+    net.hold = new CountDownLatch(1);
+    try (Pictures pictures = new Pictures(folder, net, Clock.systemUTC(), 0);
+        Served server = serve(folder, null, pictures)) {
+      JsonNode keys = game(server, "?id=p1").get("pictures");
+      assertEquals(List.of("Nothing", "Shock"), names(keys));
+      assertEquals(keys, game(server, "?id=p1").get("pictures"));
+      assertEquals(0, game(server, "?id=none").get("pictures").size());
+      String key = keys.get("Shock").asString();
+      assertTrue(key.matches("[0-9a-f]{32}"), key);
+      Answer waiting = server.ask(get("/picture/" + key));
+      assertEquals(202, waiting.status());
+      assertEquals("0", waiting.header("Content-Length"));
+      assertEquals(0, waiting.body().length);
+      assertEquals("no-store", waiting.header("Cache-Control"));
+      net.hold.countDown();
+      Answer picture = untilNot202(server, key);
+      assertEquals(200, picture.status());
+      assertEquals("image/webp", picture.header("Content-Type"));
+      assertEquals("private, max-age=86400", picture.header("Cache-Control"));
+      for (String name : SIX) {
+        assertEquals(1, picture.headers().getOrDefault(name, List.of()).size(), name);
+      }
+      assertArrayEquals(
+          PicturesTest.webp("https://cards.scryfall.io/grid/Shock.webp"), picture.body());
+      Answer none = untilNot202(server, keys.get("Nothing").asString());
+      assertEquals(404, none.status());
+      assertEquals("no-store", none.header("Cache-Control"));
+      int asked = net.asked.size();
+      for (String other :
+          List.of(
+              "/picture/Shock",
+              "/picture/..",
+              "/picture/%2e%2e",
+              "/picture/../viewer.html",
+              "/picture/",
+              "/picture",
+              "/picture/" + "0".repeat(32),
+              "/picture/" + key + "0",
+              "/picture/" + key.toUpperCase())) {
+        Answer answer = server.ask(get(other));
+        assertEquals(404, answer.status(), other);
+        assertEquals("Not found.", answer.text(), other);
+        assertEquals("no-store", answer.header("Cache-Control"), other);
+      }
+      assertEquals(asked, net.asked.size());
+      // The checks of every other GET, also for a picture that is there.
+      String path = "/picture/" + key;
+      assertEquals(403, server.ask(get(path, "Host: evil.example")).status());
+      assertEquals(400, server.ask(get(path, "Host:none")).status());
+      assertEquals(403, server.ask(get(path, "Sec-Fetch-Site: cross-site")).status());
+      assertEquals(200, server.ask(get(path, "Sec-Fetch-Site: same-origin")).status());
+      assertEquals(200, server.ask(get(path, "Host: localhost")).status());
+      assertEquals(403, server.ask(request("POST " + path)).status());
+    }
+    try (Served server = serve(folder, null, null)) {
+      assertFalse(game(server, "?id=p1").has("pictures"));
+      assertEquals(404, server.ask(get("/picture/" + "0".repeat(32))).status());
+    }
+  }
+
+  /** The pictures that are saved, or nothing. */
+  private static List<String> saved(Path folder) throws IOException {
+    if (!Files.isDirectory(folder.resolve("pictures"))) {
+      return List.of();
+    }
+    try (var files = Files.list(folder.resolve("pictures"))) {
+      return files.map(f -> f.getFileName().toString()).toList();
+    }
+  }
+
+  @Test
+  void noPictureOfAHiddenCard() throws Exception {
+    Path folder = personFolder(temp.resolve("folder"), 1, PersonTest.KEEP, PersonTest.PRIORITY);
+    PicturesTest.Scryfall net = new PicturesTest.Scryfall();
+    // Ben's alone: two cards of the hand, a spell that went back, and a card that was drawn.
+    List<String> theirs =
+        List.of("Xyzzy One", "Xyzzy Two", "Xyzzy Spell", "Xyzzy Card", "Soulstone Sanctuary");
+    theirs.forEach(net::knows);
+    Launcher launcher = new Launcher(folder);
+    try (Pictures pictures = new Pictures(folder, net, Clock.systemUTC(), 0);
+        Served server = serve(folder, launcher, pictures)) {
+      assertEquals(error(""), server.ask(post("/start", set("me", "ai"))).text());
+      Set<String> shown = new TreeSet<>();
+      String id = null;
+      for (int decision = 1; decision <= 2; decision++) {
+        int wanted = decision;
+        TableTest.until(
+            "question " + wanted,
+            () -> {
+              try {
+                ObjectNode live = game(server, "?id=live&as=Ada");
+                return live.path("seat").path("decision").asInt() == wanted
+                    && live.get("frames").size() == 2;
+              } catch (IOException e) {
+                return false;
+              }
+            });
+        // Nothing was fetched for a card that the page has not asked for.
+        if (decision == 1) {
+          assertEquals(List.of(), net.asked);
+          assertEquals(List.of(), saved(folder));
+        }
+        // The page asks for all that it is given, in every way that it can ask for the game.
+        for (String as : List.of("Ada", "Ben", "", "Nobody")) {
+          ObjectNode live = game(server, "?id=live&as=" + as);
+          id = live.get("id").asString();
+          assertEquals(names(live.get("cards")), names(live.get("pictures")), as);
+          for (var each : live.get("pictures").properties()) {
+            assertFalse(theirs.contains(each.getKey()), each.getKey() + " for " + as);
+            untilNot202(server, each.getValue().asString());
+          }
+          shown.addAll(names(live.get("cards")));
+        }
+        if (decision == 1) {
+          assertEquals(error(""), answer(server.port(), "Ada", id, decision, "#0"));
+        }
+      }
+      assertTrue(shown.contains("Chandra, Torch of Defiance") || shown.contains("Mountain"));
+      Set<String> asked = new TreeSet<>();
+      net.api().forEach(a -> asked.addAll(a.names()));
+      assertEquals(shown, asked);
+      // Scryfall knows no card here but theirs, so nothing was saved.
+      assertEquals(List.of(), saved(folder));
+    } finally {
+      launcher.close();
+    }
+  }
+
+  @Test
+  void headersOnEveryAnswer() throws Exception {
     Path folder = folder(temp);
     Files.delete(folder.resolve("ben.svg"));
     try (Running server = start(folder)) {
@@ -347,6 +569,7 @@ class WebTest {
       requests.put(get("/", "Host: evil.example"), 403);
       requests.put(request("POST /games"), 403);
       requests.put(get("/nothing"), 404);
+      requests.put(get("/picture/" + "0".repeat(32)), 404);
       requests.put(get("/" + "a".repeat(70_000)), 414);
       requests.put(get("/ben.svg"), 500);
       requests.put(request("PUT /"), 501);
@@ -368,8 +591,8 @@ class WebTest {
         assertEquals("same-origin", answer.header("Cross-Origin-Resource-Policy"), about);
         assertEquals("no-referrer", answer.header("Referrer-Policy"), about);
         assertEquals("DENY", answer.header("X-Frame-Options"), about);
-        assertTrue(
-            answer.header("Content-Security-Policy").startsWith("default-src 'none'; "), about);
+        // Word for word the policy from before the pictures, but for the hash of the script.
+        assertEquals(script(folder), answer.header("Content-Security-Policy"), about);
         assertFalse(answer.headers().containsKey("Access-Control-Allow-Origin"), about);
       }
       // A browser that asks to keep the connection gets no header for it.
@@ -384,6 +607,11 @@ class WebTest {
           server.ask(request("POST /", "Content-Length: 2", "Expect: 100-continue") + "{}");
       assertEquals(403, body.status());
     }
+  }
+
+  private static String script(Path folder) throws Exception {
+    String page = Files.readString(folder.resolve("viewer.html"));
+    return policy(page.substring(page.indexOf("<script>") + 8, page.indexOf("</script>")));
   }
 
   private static String policy(String script) throws Exception {
@@ -518,6 +746,8 @@ class WebTest {
     } finally {
       table.stop();
       pool.shutdown();
+      // Also after a failure: the game writes its files before the folder is deleted.
+      pool.awaitTermination(30, TimeUnit.SECONDS);
     }
   }
 
@@ -604,10 +834,15 @@ class WebTest {
 
   private static String answer(Running server, String as, String game, int decision, String answer)
       throws IOException {
+    return answer(server.port(), as, game, decision, answer);
+  }
+
+  private static String answer(int port, String as, String game, int decision, String answer)
+      throws IOException {
     ObjectNode body =
         Games.JSON.createObjectNode().put("as", as).put("game", game).put("decision", decision);
     body.put("answer", answer);
-    return server.ask(post("/answer", body.toString())).text();
+    return ask(port, post("/answer", body.toString())).text();
   }
 
   private static String concede(Running server, String as, String game) throws IOException {
@@ -632,6 +867,10 @@ class WebTest {
     return keys;
   }
 
+  private static final String OFF_COACH =
+      "\"coach\":{\"state\":\"off\",\"model\":\"\",\"measured\":\"\",\"decision\":0,"
+          + "\"picks\":[],\"why\":\"\",\"problem\":\"\"}";
+
   /** Every request goes through here: nothing of the answer may hold one of these. */
   private static Answer checked(Running server, List<String> hidden, String request)
       throws IOException {
@@ -642,6 +881,8 @@ class WebTest {
       throw new IOException(request, e);
     }
     String all = answer.status() + " " + answer.headers() + " " + answer.text();
+    // A seat with no coach has a field "why" of its own (spec 066). Only that exact one, empty.
+    all = all.replace(OFF_COACH, "");
     String about = request.lines().findFirst().orElseThrow();
     for (String each : hidden) {
       assertFalse(all.contains(each), each + " in the answer to " + about + ": " + all);
@@ -651,6 +892,13 @@ class WebTest {
 
   /** Every request the app knows, but for those that would end the game. */
   private static void searchAll(Running server, List<String> hidden, String id) throws IOException {
+    searchAll(server, hidden, id, "Ada", "Ben");
+  }
+
+  /** `mine` is the seat of the person, whose answers and concession here are wrong ones. */
+  private static void searchAll(
+      Running server, List<String> hidden, String id, String mine, String other)
+      throws IOException {
     for (String path : List.of("/", "/ada.svg", "/ben.svg", "/options", "/games")) {
       assertEquals(200, checked(server, hidden, get(path)).status(), path);
     }
@@ -706,10 +954,10 @@ class WebTest {
     }
     for (String[] wrong :
         new String[][] {
-          {"Ben", id, "1", "#0"},
-          {"Ada", "g1", "1", "#0"},
-          {"Ada", id, "99", "#0"},
-          {"Ada", id, "1", "#99"}
+          {other, id, "1", "#0"},
+          {mine, "g1", "1", "#0"},
+          {mine, id, "99", "#0"},
+          {mine, id, "1", "#99"}
         }) {
       String body =
           Games.JSON
@@ -721,8 +969,9 @@ class WebTest {
               .toString();
       checked(server, hidden, post("/answer", body));
     }
-    checked(server, hidden, post("/concede", "{\"as\": \"Ben\", \"game\": \"" + id + "\"}"));
-    checked(server, hidden, post("/concede", "{\"as\": \"Ada\", \"game\": \"g1\"}"));
+    checked(
+        server, hidden, post("/concede", "{\"as\": \"" + other + "\", \"game\": \"" + id + "\"}"));
+    checked(server, hidden, post("/concede", "{\"as\": \"" + mine + "\", \"game\": \"g1\"}"));
   }
 
   @Test
@@ -956,8 +1205,593 @@ class WebTest {
     }
   }
 
+  /** A friend game in which both have been asked. */
+  private static FriendTest.Servers friendGame(Path folder, String address) throws Exception {
+    FriendTest.friendly(folder);
+    FriendTest.Servers servers = FriendTest.serve(folder, address);
+    try {
+      FriendTest.startFriend(servers, 1);
+    } catch (Exception | AssertionError e) {
+      servers.close();
+      throw e;
+    }
+    return servers;
+  }
+
+  private static Answer theirGet(FriendTest.Servers servers, String path, List<String> headers)
+      throws IOException {
+    return servers.friend(get(path, headers.toArray(String[]::new)));
+  }
+
+  @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
+  void ownersPortIsAsStrictAsBefore() throws Exception {
+    try (FriendTest.Servers servers = friendGame(temp.resolve("folder"), FriendTest.ADDRESS)) {
+      int games = TableTest.games(temp.resolve("folder")).size();
+      String secret = servers.secret();
+      String id = Games.JSON.readTree(servers.ask(get("/game")).text()).get("id").asString();
+      String answer =
+          "{\"as\": \"Ada\", \"game\": \"" + id + "\", \"decision\": 1, \"answer\": \"#0\"}";
+      String concede = "{\"as\": \"Ada\", \"game\": \"" + id + "\"}";
+      String[][] posts = {
+        {"/start", SET}, {"/stop", "{}"}, {"/answer", answer}, {"/concede", concede}
+      };
+      for (List<String> headers : otherSites()) {
+        for (String[] each : posts) {
+          Answer refused = servers.ask(post(each[0], each[1], headers));
+          assertNoPermission(refused, 403, each[0] + " " + headers);
+          assertEquals("Forbidden.", refused.text());
+        }
+      }
+      // The name of the setting is the friends', also with a link that works.
+      for (String seat : new String[] {null, "X-Magic-Seat: " + secret}) {
+        List<String> gets = new ArrayList<>(List.of("Host: " + FriendTest.HOST));
+        if (seat != null) {
+          gets.add(seat);
+        }
+        for (String path : List.of("/", "/ada.svg", "/game", "/options", "/games", "/nothing")) {
+          Answer refused = servers.ask(get(path, gets.toArray(String[]::new)));
+          assertNoPermission(refused, 403, path);
+          assertEquals("Forbidden.", refused.text());
+        }
+        List<String> posted = FriendTest.friendsHeaders(seat == null ? null : secret);
+        for (String[] each : posts) {
+          Answer refused = servers.ask(post(each[0], each[1], posted));
+          assertNoPermission(refused, 403, each[0]);
+          assertEquals("Forbidden.", refused.text());
+        }
+      }
+      // And https is not the owner's page.
+      for (String[] each : posts) {
+        List<String> headers = but("Origin", "https://127.0.0.1:%PORT%");
+        headers.add("X-Magic-Seat: " + secret);
+        assertEquals(403, servers.ask(post(each[0], each[1], headers)).status(), each[0]);
+      }
+      assertTrue(servers.options().get("running").asBoolean());
+      assertEquals(games, TableTest.games(temp.resolve("folder")).size());
+      assertFalse(Files.exists(temp.resolve("folder/decks/answers-Ada")));
+    }
+  }
+
+  @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
+  void friendsPortIsAsStrict() throws Exception {
+    for (String address : List.of(FriendTest.ADDRESS, "https://test.tail1234.ts.net:8443")) {
+      String host = address.substring("https://".length());
+      Path folder = temp.resolve(host.replace(':', '_'));
+      try (FriendTest.Servers servers = friendGame(folder, address)) {
+        String secret = servers.secret();
+        List<String> right =
+            with(with(FriendTest.friendsHeaders(secret), "Host", host), "Origin", address);
+        // What a friend's browser sends is accepted, also without the two that it may leave out.
+        String stale = FriendTest.body(99, "#0");
+        for (List<String> headers :
+            List.of(
+                right,
+                without(right, "Origin"),
+                without(right, "Sec-Fetch-Site"),
+                without(without(right, "Origin"), "Sec-Fetch-Site"))) {
+          Answer answer = servers.friend(post("/answer", stale, headers));
+          assertNoPermission(answer, 200, headers.toString());
+          assertEquals(FriendTest.error(PersonTest.GONE), answer.text());
+          assertEquals(200, theirGet(servers, "/game", headers).status(), "" + headers);
+        }
+        for (String site : List.of("same-origin", "same-site", "none")) {
+          assertEquals(
+              200, theirGet(servers, "/game", with(right, "Sec-Fetch-Site", site)).status(), site);
+        }
+        for (String path : List.of("/game", "/ada.svg", "/nothing", "/options")) {
+          Answer refused = theirGet(servers, path, with(right, "Sec-Fetch-Site", "cross-site"));
+          assertNoPermission(refused, 403, path);
+          assertEquals("Forbidden.", refused.text());
+        }
+        assertEquals(
+            200, theirGet(servers, "/", with(right, "Sec-Fetch-Site", "cross-site")).status());
+
+        String name = FriendTest.HOST;
+        List<String> hosts =
+            new ArrayList<>(
+                List.of(
+                    "127.0.0.1",
+                    "127.0.0.1:" + servers.friendPort(),
+                    "127.0.0.1:" + servers.port(),
+                    "localhost",
+                    "localhost:" + servers.friendPort(),
+                    name + ":443",
+                    name + ":1",
+                    name + ".",
+                    name + ".evil.example",
+                    "evil." + name,
+                    "evil.example",
+                    name.toUpperCase(),
+                    host + "0",
+                    host + " ."));
+        if (host.contains(":")) {
+          hosts.add(name);
+        }
+        for (String wrong : hosts) {
+          List<String> headers = with(right, "Host", wrong);
+          headers.removeIf(h -> h.startsWith("Origin:"));
+          headers.add("Origin: https://" + wrong);
+          for (Answer refused :
+              List.of(
+                  theirGet(servers, "/game", headers),
+                  theirGet(servers, "/", headers),
+                  servers.friend(post("/answer", stale, headers)),
+                  servers.friend(post("/concede", "{}", headers)))) {
+            assertTrue(
+                refused.status() == 403 || refused.status() == 400, wrong + refused.status());
+            assertNoPermission(refused, refused.status(), wrong);
+            if (refused.status() == 403) {
+              assertEquals("Forbidden.", refused.text(), wrong);
+            }
+          }
+        }
+        // No Host at all, or an empty one: Tomcat may answer before the filter does.
+        List<String> none = without(right, "Host");
+        none.add("Host:none");
+        for (List<String> headers : List.of(none, with(right, "Host", ""))) {
+          assertNotEquals(200, theirGet(servers, "/game", headers).status(), "" + headers);
+        }
+        // Every case of the owner's port, as it looks here.
+        List<List<String>> others = new ArrayList<>();
+        for (String value : new String[] {null, "0", "11", "true", "1, 1", ""}) {
+          others.add(with(right, "X-Magic-Table", value));
+        }
+        for (String origin :
+            List.of(
+                "http://" + host,
+                "http://evil.example",
+                "null",
+                "",
+                "https://evil.example",
+                "https://127.0.0.1:" + servers.friendPort(),
+                "https://" + host + "/",
+                "https://" + host + ".evil.example",
+                "https://" + host + ":443",
+                host)) {
+          others.add(with(right, "Origin", origin));
+        }
+        for (String site : List.of("cross-site", "same-site", "none", "")) {
+          others.add(with(right, "Sec-Fetch-Site", site));
+        }
+        for (List<String> headers : others) {
+          for (String[] each :
+              new String[][] {{"/answer", FriendTest.body(1, "#0")}, {"/concede", "{}"}}) {
+            Answer refused = servers.friend(post(each[0], each[1], headers));
+            assertNoPermission(refused, 403, each[0] + " " + headers);
+            assertEquals("Forbidden.", refused.text(), "" + headers);
+          }
+        }
+        assertTrue(servers.options().get("running").asBoolean());
+        assertFalse(Files.exists(folder.resolve("decks/answers-Ben")));
+      }
+    }
+  }
+
+  private static List<String> with(List<String> headers, String name, String value) {
+    List<String> changed = without(headers, name);
+    if (value != null) {
+      changed.add(name + ": " + value);
+    }
+    return changed;
+  }
+
+  private static List<String> without(List<String> headers, String name) {
+    List<String> changed = new ArrayList<>(headers);
+    changed.removeIf(h -> h.startsWith(name + ":"));
+    return changed;
+  }
+
+  @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
+  void funnelIsRefused() throws Exception {
+    try (FriendTest.Servers servers = friendGame(temp.resolve("folder"), FriendTest.ADDRESS)) {
+      String secret = servers.secret();
+      for (String funnel :
+          List.of(
+              "Tailscale-Funnel-Request: ?1",
+              "Tailscale-Funnel-Request: ",
+              "tailscale-funnel-request: 0")) {
+        List<String> headers = FriendTest.friendsHeaders(secret);
+        headers.add(funnel);
+        for (String path :
+            List.of("/", "/ada.svg", "/ben.svg", "/game", "/options", "/answer", "/nothing")) {
+          Answer refused = theirGet(servers, path, headers);
+          assertNoPermission(refused, 403, funnel + path);
+          assertEquals("Forbidden.", refused.text(), path);
+        }
+        for (String path : List.of("/answer", "/concede", "/coach", "/start")) {
+          Answer refused = servers.friend(post(path, FriendTest.body(1, "#0"), headers));
+          assertNoPermission(refused, 403, funnel + path);
+          assertEquals("Forbidden.", refused.text(), path);
+        }
+      }
+      assertTrue(servers.options().get("running").asBoolean());
+      assertFalse(Files.exists(temp.resolve("folder/decks/answers-Ben")));
+      // The owner's port does not look at it.
+      assertEquals(200, servers.ask(get("/game", "Tailscale-Funnel-Request: ?1")).status());
+    }
+  }
+
+  @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
+  void friendsPortHasTheSameHeaders() throws Exception {
+    try (FriendTest.Servers servers = friendGame(temp.resolve("folder"), FriendTest.ADDRESS)) {
+      String secret = servers.secret();
+      String host = "Host: " + FriendTest.HOST;
+      Map<String, Integer> requests = new LinkedHashMap<>();
+      requests.put(get("/", host), 200);
+      requests.put(FriendTest.fget("/game", secret), 200);
+      requests.put(get("/game", host), 403);
+      requests.put(get("/nothing", host), 404);
+      requests.put(get("/|", host), 400);
+      requests.put(get("/", "Host:none"), 400);
+      requests.put(get("/", "Host: evil.example"), 403);
+      requests.put(get("/" + "a".repeat(70_000), host), 414);
+      // A long header line, such as the cookies of other local pages, is taken.
+      requests.put(get("/", host, "Cookie: a=" + "b".repeat(60_000)), 200);
+      requests.put(request("PUT /", host), 501);
+      requests.put(request("TRACE /", host), 501);
+      requests.put(request("OPTIONS *", host), 501);
+      requests.put(request("OPTIONS /game", host), 501);
+      requests.put(request("CONNECT a:1", host), 501);
+      requests.put(get("/", host, "Expect: nothing"), 417);
+      // Refused before the body, so it is not asked for.
+      requests.put(
+          request("POST /answer", host, "Content-Length: 100", "Expect: 100-continue"), 403);
+      List<String> right = FriendTest.friendsHeaders("x".repeat(43));
+      right.add("Content-Length: 100");
+      right.add("Expect: 100-continue");
+      requests.put(request("POST /answer", right.toArray(String[]::new)), 403);
+      for (var each : requests.entrySet()) {
+        String about = each.getKey().lines().findFirst().orElseThrow();
+        Answer answer = servers.friend(each.getKey());
+        assertNoPermission(answer, each.getValue(), about);
+        assertEquals("no-store", answer.header("Cache-Control"), about);
+        assertFalse(answer.text().toLowerCase().contains("exception"), about);
+        assertEquals(null, answer.header("Server"), about);
+        assertEquals(null, answer.header("Keep-Alive"), about);
+      }
+      assertEquals(
+          servers.ask(get("/")).header("Content-Security-Policy"),
+          servers.friend(get("/", host)).header("Content-Security-Policy"));
+      // The settings of the first connector, and the address.
+      Connector[] both =
+          ((TomcatWebServer) ((WebServerApplicationContext) servers.app()).getWebServer())
+              .getTomcat()
+              .getService()
+              .findConnectors();
+      assertEquals(2, both.length);
+      for (Connector connector : both) {
+        assertTrue(connector.getAllowTrace());
+        assertEquals("false", "" + connector.getProperty("useKeepAliveResponseHeader"));
+        assertEquals("onRead", "" + connector.getProperty("continueResponseTiming"));
+        assertEquals("65536", "" + connector.getProperty("maxHttpRequestHeaderSize"));
+        assertEquals("/127.0.0.1", "" + connector.getProperty("address"));
+      }
+      // A friends' port taken meanwhile is an error, not a server without it.
+      assertTrue(both[1].getThrowOnFailure());
+      assertEquals(both[0].getURIEncoding(), both[1].getURIEncoding());
+      assertEquals(both[0].getProtocolHandlerClassName(), both[1].getProtocolHandlerClassName());
+      assertEquals(both[0].getMaxPostSize(), both[1].getMaxPostSize());
+    }
+  }
+
   private static void assertRefused(int port, String id) throws IOException {
     assertEquals(403, ask(port, get("/game?id=" + id, "Sec-Fetch-Site: cross-site")).status());
     assertEquals(403, ask(port, get("/game?id=" + id, "Host: evil.example")).status());
+  }
+
+  /** Spec 043: a reason names cards of the model's hand, so none is told while the game is on. */
+  @Test
+  void noReasonReachesThePerson() throws Exception {
+    noReasonReaches(0, "Ada", "Ben");
+    noReasonReaches(1, "Ben", "Ada");
+  }
+
+  private void noReasonReaches(int seat, String mine, String theirs) throws Exception {
+    Path folder = personFolder(temp.resolve(mine), 1 - seat, PersonTest.KEEP, PersonTest.PRIORITY);
+    PilotsTest.asks(folder, theirs);
+    try (var model = new PilotsTest.ModelServer(folder, PilotsTest.MODEL);
+        Running server = start(folder)) {
+      model.reason = "SECRETWHY";
+      String local = "local:" + PilotsTest.MODEL;
+      assertEquals(
+          error(""),
+          server
+              .ask(post("/start", set(seat == 0 ? "me" : local, seat == 0 ? local : "me")))
+              .text());
+      JsonNode shown = untilAsked(server, mine, 1);
+      String id = shown.get("id").asString();
+      TableTest.untilSent(folder, theirs);
+      // The pilot has played all it had, and ends. So the app has its reasons.
+      TableTest.until(
+          "the end of the pilot",
+          () -> {
+            try {
+              List<Long> pilots = PilotsTest.pids(folder, "seat");
+              return !pilots.isEmpty() && !TableTest.alive(pilots.get(0));
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      // What the model said, the cards it picked and its plan, beside the keys and its own cards.
+      List<String> hidden = new ArrayList<>(SECRETS);
+      hidden.addAll(List.of("SECRETWHY", "Test Bear", "Test Bolt", "attack next turn"));
+      for (String line : Files.readString(folder.resolve("decks/stdin")).split("\n")) {
+        for (String word : line.split(" ")) {
+          if (word.matches("[0-9a-f]{16}")) {
+            hidden.add(word);
+          }
+        }
+      }
+      searchAll(server, hidden, id, mine, theirs);
+      assertEquals(error(""), answer(server, mine, id, 1, "#0"));
+      untilAsked(server, mine, 2);
+      searchAll(server, hidden, id, mine, theirs);
+      assertEquals(error(""), answer(server, mine, id, 2, "pass"));
+      TableTest.until(
+          "the end of the game",
+          () -> {
+            try {
+              return !live(server, "").get("live").asBoolean();
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      // Now it is all there, from the number of entries that the page had: none.
+      JsonNode feed = live(server, "&as=" + mine).get("feed");
+      assertTrue(feed.size() > 0, "no reasons");
+      assertTrue(feed.toString().contains("SECRETWHY 0"), feed.toString());
+      assertEquals(feed, Games.JSON.readTree(server.ask(get("/game?id=" + id)).text()).get("feed"));
+    }
+  }
+
+  @Test
+  void onlyDecksCanBeRead() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    Files.writeString(folder.resolve("README"), "not a deck\n");
+    Files.writeString(folder.resolve("README.txt"), "not a deck\n");
+    Files.createDirectories(folder.resolve("decks/mine/standard"));
+    Files.writeString(folder.resolve("decks/mine/standard/Burn.txt"), "60 Mountain\n");
+    Files.createDirectories(folder.resolve("decks/brawl"));
+    Files.writeString(folder.resolve("decks/brawl/torbran.txt"), "60 Mountain\n");
+    try (Running server = start(folder)) {
+      JsonNode list = Games.JSON.readTree(server.ask(get("/decks")).text()).get("list");
+      assertEquals(6, list.size());
+      for (JsonNode each : list) {
+        String id = each.get("id").asString();
+        Answer answer = server.ask(get("/deck?id=" + id.replace("/", "%2F")));
+        assertEquals(200, answer.status(), id);
+        assertEquals("application/json", answer.header("Content-Type"), id);
+        assertEquals("60 Mountain\n", Games.JSON.readTree(answer.text()).get("text").asString());
+      }
+      String none = "{\"error\":\"There is no such deck.\"}";
+      String absolute = folder.resolve("decks/red").toString();
+      for (String query :
+          List.of(
+              "",
+              "?id=",
+              "?id",
+              "?id=../README",
+              "?id=..%2FREADME",
+              "?id=%2e%2e%2fREADME",
+              "?id=%252e%252e%252fREADME",
+              "?id=mine/standard/../../red",
+              "?id=mine/standard/%2e%2e/%2e%2e/red",
+              "?id=" + absolute,
+              "?id=/etc/hosts",
+              "?id=..%5CREADME",
+              "?id=red%00",
+              "?id=red.txt",
+              "?id=Red",
+              "?id=./red",
+              "?id=decks/red",
+              "?id=mine/standard/burn",
+              "?id=mine//standard/Burn",
+              "?id=brawl/../red",
+              "?id=torbran",
+              "?id=%zz",
+              "?ID=red",
+              "?id=nothing&id=red")) {
+        Answer answer = server.ask(get("/deck" + query));
+        assertEquals(200, answer.status(), query);
+        assertEquals(none, answer.text(), query);
+      }
+      for (String path : List.of("/deck/red", "/decks/", "/check", "/save", "/decks/mine")) {
+        assertEquals(404, server.ask(get(path)).status(), path);
+      }
+      for (String path : List.of("/decks", "/deck?id=red")) {
+        for (String[] header :
+            new String[][] {{"Host: evil.example"}, {"Sec-Fetch-Site: cross-site"}}) {
+          assertEquals(403, server.ask(get(path, header)).status(), path + header[0]);
+        }
+      }
+    }
+  }
+
+  @Test
+  void deckRoutesAreGuarded() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    String check = "{\"format\":\"any\",\"text\":\"60 Mountain\"}";
+    String save = "{\"format\":\"any\",\"name\":\"Mine\",\"text\":\"60 Mountain\",\"was\":\"\"}";
+    try (Running server = start(folder)) {
+      for (List<String> headers : otherSites()) {
+        for (String[] each : new String[][] {{"/check", check}, {"/save", save}}) {
+          Answer answer = server.ask(post(each[0], each[1], headers));
+          assertNoPermission(answer, 403, each[0] + " " + headers);
+          assertEquals("Forbidden.", answer.text());
+        }
+      }
+      assertFalse(Files.exists(folder.resolve("decks/mine")));
+      assertEquals(Map.of(), DecksTest.runs(folder, "pid"));
+      for (String path : List.of("/check", "/save")) {
+        String body = path.equals("/check") ? check : save;
+        // The body may have spaces after it, up to the limit.
+        Answer most = server.ask(post(path, body + " ".repeat(65_536 - body.length())));
+        assertEquals(200, most.status(), path);
+        assertTrue(most.text().startsWith("{\"error\":\"\""), most.text());
+        Answer more = server.ask(headersOnly(path, "65537"));
+        assertEquals("413 Too large.", more.status() + " " + more.text(), path);
+        assertEquals("413 Too large.", text(server.ask(headersOnly(path, null))), path);
+        assertEquals("404 Not found.", text(server.ask(post(path + "?x=1", body))), path);
+        assertEquals("400 Bad request.", text(server.ask(post(path, "{"))), path);
+      }
+      for (String path : List.of("/start", "/stop", "/answer", "/concede", "/checks", "/deck")) {
+        assertEquals("413 Too large.", text(server.ask(headersOnly(path, "4097"))), path);
+      }
+      assertEquals("{\"error\":\"Pick a format.\"}", server.ask(post("/check", "[]")).text());
+      assertEquals(
+          "{\"error\":\"A deck's name can have up to 40 letters, digits, spaces, - and '.\"}",
+          server.ask(post("/save", "{\"name\":7}")).text());
+      // The page's own words come back as they are, as JSON.
+      Answer echo = server.ask(post("/check", "{\"format\":\"any\",\"text\":\"<b>\"}"));
+      assertEquals("application/json", echo.header("Content-Type"));
+    }
+    // A game of the command line: no menu, so none of the four.
+    Table table = TableTest.table(folder, TableTest.LONG);
+    int first = freePorts(3);
+    try (ConfigurableApplicationContext app = ViewerApp.start(folder, table, first, first + 2)) {
+      int port = ((WebServerApplicationContext) app).getWebServer().getPort();
+      for (String path : List.of("/decks", "/deck?id=red", "/deck?id=mine/any/Mine")) {
+        assertEquals("404 Not found.", text(ask(port, get(path))), path);
+      }
+      for (String path : List.of("/check", "/save")) {
+        assertEquals("403 Forbidden.", text(ask(port, post(path, check))), path);
+      }
+    }
+  }
+
+  private static String text(Answer answer) {
+    return answer.status() + " " + answer.text();
+  }
+
+  /** A POST of the page's that only says how long its body is, so that none is waited for. */
+  private static String headersOnly(String path, String size) {
+    List<String> headers = new ArrayList<>(PAGE);
+    if (size != null) {
+      headers.add("Content-Length: " + size);
+      headers.add("Expect: 100-continue");
+    }
+    return request("POST " + path, headers.toArray(String[]::new));
+  }
+
+  private static String coach(Running server, String as, String game, String model)
+      throws IOException {
+    ObjectNode body = Games.JSON.createObjectNode().put("as", as).put("game", game);
+    if (model != null) {
+      body.put("model", model);
+    }
+    Answer answer = server.ask(post("/coach", body.toString()));
+    assertNoPermission(answer, 200, "coach " + body);
+    return answer.text();
+  }
+
+  @Test
+  void refusesWrongCoachRequests() throws Exception {
+    String refused = "A coach is only for a game against Forge's AI or a model.";
+    String format = "There is no coach in this format yet.";
+    String model = "That coach is not available. Check that its model server is running.";
+    Path folder = PersonTest.asks(temp.resolve("folder"), PersonTest.KEEP);
+    CoachTest.standIn(folder);
+    for (String deck : List.of("brawl/torbran", "brawl/red")) {
+      Path file = folder.resolve("decks/" + deck + ".txt");
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, "Commander\n1 Mountain\n");
+    }
+    TableTest.tell(folder, "brawl/views", PersonTest.KEEP + "\n");
+    try (var models = new PilotsTest.ModelServer(folder, PilotsTest.MODEL);
+        Running server = start(folder)) {
+      assertEquals(error(PersonTest.NO_SEAT), coach(server, "Ada", "none", CoachTest.LOCAL));
+
+      // Nobody in a seat.
+      TableTest.tell(folder, "wait", "2");
+      String ai = set("ai", "ai");
+      String withCoach = ai.replace("}", ", \"coach\": \"" + CoachTest.LOCAL + "\"}");
+      assertEquals(error(refused), server.ask(post("/start", withCoach)).text());
+      assertEquals(error(""), server.ask(post("/start", ai)).text());
+      TableTest.untilFile(folder, "waiting");
+      String watched = live(server, "").get("id").asString();
+      assertEquals(error(refused), coach(server, "Ada", watched, CoachTest.LOCAL));
+      TableTest.tell(folder, "go", "");
+      TableTest.until("the end", () -> !server.launcher().options().get("running").asBoolean());
+      Files.delete(folder.resolve("decks/wait"));
+
+      // A format with a commander.
+      String brawl =
+          set("me", "ai")
+              .replace("\"red\"", "\"torbran\"")
+              .replace("\"auras\"", "\"red\"")
+              .replace("{", "{\"format\": \"brawl\", ");
+      String brawlCoach = brawl.replace("}", ", \"coach\": \"" + CoachTest.LOCAL + "\"}");
+      assertEquals(error(format), server.ask(post("/start", brawlCoach)).text());
+      assertEquals(error(""), server.ask(post("/start", brawl)).text());
+      String id = untilAskedOnce(server);
+      assertEquals(error(format), coach(server, "Ada", id, CoachTest.LOCAL));
+      assertFalse(live(server, "&as=Ada").get("seat").has("coach"));
+      assertEquals(error(""), server.ask(post("/stop", "{}")).text());
+      TableTest.until("the end", () -> !server.launcher().options().get("running").asBoolean());
+
+      // A game that may have a coach, and everything else that is wrong.
+      assertEquals(error(""), server.ask(post("/start", set("me", "ai"))).text());
+      String on = untilAskedOnce(server);
+      for (List<String> headers : otherSites()) {
+        String body =
+            "{\"as\": \"Ada\", \"game\": \"" + on + "\", \"model\": \"" + CoachTest.LOCAL + "\"}";
+        Answer answer = server.ask(post("/coach", body, headers));
+        assertNoPermission(answer, 403, "/coach " + headers);
+        assertEquals("Forbidden.", answer.text());
+      }
+      assertEquals(error(PersonTest.NO_SEAT), coach(server, "Ada", watched, CoachTest.LOCAL));
+      assertEquals(error(PersonTest.NO_SEAT), coach(server, "Ben", on, CoachTest.LOCAL));
+      assertEquals(error(PersonTest.NO_SEAT), coach(server, "", on, CoachTest.LOCAL));
+      for (String wrong : new String[] {"local:nothing", "local:", PilotsTest.MODEL, null}) {
+        assertEquals(error(model), coach(server, "Ada", on, wrong), wrong);
+      }
+      Path pilot = folder.resolve("pilot.py");
+      Files.move(pilot, folder.resolve("away"));
+      String missing =
+          "Local models need pilot.py, and it is not in "
+              + folder.toAbsolutePath()
+              + ". Forge's AI plays without it.";
+      assertEquals(error(missing), coach(server, "Ada", on, CoachTest.LOCAL));
+      assertEquals("off", live(server, "&as=Ada").at("/seat/coach/state").asString());
+      assertEquals(List.of(), CoachTest.runs(folder));
+    }
+  }
+
+  private static String untilAskedOnce(Running server) throws Exception {
+    TableTest.until(
+        "the question",
+        () -> {
+          try {
+            JsonNode live = live(server, "&as=Ada");
+            return live.path("seat").path("decision").asInt() == 1 && live.path("live").asBoolean();
+          } catch (IOException e) {
+            return false;
+          }
+        });
+    return live(server, "").get("id").asString();
   }
 }

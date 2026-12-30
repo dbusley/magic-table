@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Check that the specs are well formed and that finished ones are backed by real tests.   python3 tools/speccheck.py [FOLDER]"""
+"""Check that the specs are well formed and that finished ones are backed by real tests.   python3 tools/speccheck.py [FOLDER]
 
-import ast, glob, os, re, sys
+On the branch spec/ID, the tests of that spec must exist too."""
+
+import ast, glob, os, re, subprocess, sys
 
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LISTS, TEXT = ('depends_on', 'produces', 'touches'), ('id', 'title', 'status')
@@ -21,8 +23,9 @@ HEADINGS = [
 _JAVA_NOISE = re.compile(
     r'//[^\n]*|/\*.*?\*/|"""(?:\\.|[^\\])*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S
 )
-# With arguments, which may hold brackets of their own, two deep.
-_ANNOTATION = r'@[\w.]+(?:\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?'
+# Brackets may hold brackets of their own, two deep. A method's parameters, or an annotation's.
+_PARAMETERS = r'\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)'
+_ANNOTATION = rf'@[\w.]+(?:\s*{_PARAMETERS})?'
 
 
 def frontmatter(text):
@@ -66,10 +69,12 @@ def _has_java_test(root, path, method):
         return False
     test = (
         rf'(?:\A|(?<=[{{}};]))\s*((?:(?:{_ANNOTATION}|public\b)\s*)*)'
-        rf'\bvoid\s+{method}\s*\(\s*\)\s*(?:throws\s+[\w.]+(?:\s*,\s*[\w.]+)*\s*)?\{{'
+        rf'\bvoid\s+{method}\s*{_PARAMETERS}\s*(?:throws\s+[\w.]+(?:\s*,\s*[\w.]+)*\s*)?\{{'
     )
     return any(
-        re.search(r'@(?:org\.junit\.jupiter\.api\.)?Test\b(?!\.)', m[1])
+        re.search(
+            r'@(?:org\.junit\.jupiter\.(?:api\.|params\.)?)?(?:Parameterized)?Test\b(?!\.)', m[1]
+        )
         for m in re.finditer(test, code)
     )
 
@@ -110,8 +115,30 @@ def _bad_jobs(jobs):
     return bad + [f'two jobs of kind {k}' for k in sorted(set(kinds)) if kinds.count(k) > 1]
 
 
-def check(root):
-    """Every problem found, as text."""
+def building(root: str, env: dict) -> str:
+    """The ID in the branch name spec/ID that is being checked, or ''."""
+    # GitHub sets this for a pull request, where no branch is checked out.
+    branch = env.get('GITHUB_HEAD_REF')
+    if not branch:
+        try:
+            branch = subprocess.run(
+                ['git', 'symbolic-ref', '-q', 'HEAD'],
+                cwd=root,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                encoding='utf-8',
+                errors='replace',
+            ).stdout.strip()
+        except OSError:
+            return ''
+        branch = branch.removeprefix('refs/heads/')
+    m = re.fullmatch(r'spec/(.+)', branch)
+    return m[1] if m else ''
+
+
+def check(root, building=''):
+    """Every problem found, as text. The tests of the spec with the ID `building` must exist."""
     bad, specs = [], {}
     for p in sorted(glob.glob(os.path.join(root, 'specs', '[0-9]*.md'))):
         name = os.path.basename(p)[:-3]
@@ -151,6 +178,10 @@ def check(root):
         part = {h: x for h, x in zip(HEADINGS, re.split(r'(?m)^## .*$', body)[1:])}
         if d['status'] in ('approved', 'implemented') and _open_questions(body):
             say('has open questions, so it cannot be ' + d['status'])
+        # What must exist: of a finished spec, and of the one whose branch this is.
+        built = d['status'] == 'implemented' or (
+            name == building and d['status'] in ('draft', 'approved')
+        )
         found = re.split(r'(?m)^- \*\*(AC-\d+)\*\*', part[HEADINGS[4]])[1:]
         ids = found[::2]
         if ids != [f'AC-{i + 1}' for i in range(len(ids))] or not ids:
@@ -163,9 +194,11 @@ def check(root):
                 if c.startswith('manual:'):
                     if len(c) < 20:
                         say(f'{ac}: say what to do by hand')
-                elif d['status'] == 'implemented' and not has_test(root, c):
-                    say(f'{ac}: no such test: {c}')
-        if d['status'] == 'implemented':
+                else:
+                    d['_tests'] = d.get('_tests', 0) + 1
+                    if built and not has_test(root, c):
+                        say(f'{ac}: no such test: {c}')
+        if built:
             for f in d['produces']:
                 if not os.path.exists(os.path.join(root, f)):
                     say(f'{f} does not exist')
@@ -201,7 +234,9 @@ def check(root):
 
 
 if __name__ == '__main__':
-    problems, found = check(sys.argv[1] if len(sys.argv) > 1 else H)
+    root = sys.argv[1] if len(sys.argv) > 1 else H
+    branch = building(root, os.environ)
+    problems, found = check(root, branch)
     for x in problems:
         print('spec: ' + x)
     if not found and not problems:
@@ -210,3 +245,9 @@ if __name__ == '__main__':
     if problems:
         sys.exit(1)
     print('specs: ' + ', '.join(f"{n} ({d['status']})" for n, d in found.items()))
+    spec = found.get(branch, {})
+    if spec.get('status') in ('draft', 'approved', 'implemented'):
+        n = spec.get('_tests', 0)
+        if n or spec['produces']:
+            tests = 'test exists' if n == 1 else 'tests exist'
+            print(f'specs: {branch} is being built here, and its {n} {tests}')

@@ -1,8 +1,8 @@
 ---
 id: "043-models-in-the-java-app"
 title: "Local models in the Java app, in either seat or both"
-version: 2
-status: approved
+version: 3
+status: implemented
 depends_on:
   - "000-baseline"
   - "031-start-a-game-in-java"
@@ -160,7 +160,7 @@ If both are `ai`, Python is not asked. `help` is off only if it is `false`, as i
 
 ### A set with models
 
-1. Before the first game, each model is loaded, Ada's first, and one that has both seats only once. `note` is `Loading NAME`. If it fails, `error` is the problem, and the set ends without a game. Stop ends the loading and the set.
+1. Before the first game, each model is loaded, Ada's first, and one that has both seats only once. `note` is `Loading NAME`. If it fails, `error` is the problem, and the set ends without a game. If `pilot.py load` ends without an answer or cannot be started, `error` is `Python could not load the model. The window that Magic Table runs in says why.` Stop ends the loading and the set.
 2. The time limit of each game is 30 minutes for each vote if a model plays, so 150 with 5 votes. Between two of Forge's AIs it stays 30 minutes.
 3. The games follow each other as in spec 037. If a game is `void` and its detail contains `server stopped`, the set ends, as in `app.py`. After any other void game it goes on.
 
@@ -231,6 +231,8 @@ This replaces the rows about pilots, `models`, the time limit and "Stop before t
 
 On 2026-12-27 the owner decided three things: this spec may make its one edit to `viewer.html` before step O, a model server on another computer waits until before step L, and the reasons show as soon as a game against a person is over.
 
+On 2026-12-28, after a first version had about 500 lines, the owner decided two more: the limit is 600 lines and this stays one spec, and the menu has the text above for a `pilot.py load` that ends without an answer.
+
 ### Other files
 
 - `app/build.gradle.kts`: `pilot.py` becomes an input of the tests. The first comment says that models can play.
@@ -241,7 +243,7 @@ On 2026-12-27 the owner decided three things: this spec may make its one edit to
 - `specs/031-start-a-game-in-java.md`, one version up: `Player` takes a model, and the feed is empty only without one.
 - `specs/037-new-game-in-java.md`, one version up: its non-goal about models, `models`, the message for a pilot, votes and help, and AC-7 hold until this spec.
 
-Expect about 240 lines of code in five files: about 125 in `Pilots`, 75 in `Table`, 35 in `Launcher`, and a few in `viewer.html` and `app/build.gradle.kts`. That is an estimate. If it grows past 300, stop and follow rule 8.
+Expect about 500 lines of code in five files: about 305 in `Pilots`, 125 in `Table`, 65 in `Launcher`, and a few in `viewer.html` and `app/build.gradle.kts`. If it grows past 600, stop and follow rule 8.
 
 ## 5. Acceptance criteria
 

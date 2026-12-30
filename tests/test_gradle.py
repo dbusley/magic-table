@@ -116,10 +116,16 @@ class Build(unittest.TestCase):
 
     def test_stubs(self):
         stubs = os.path.join(ROOT, 'stubs')
-        for f in ('io/sentry/Sentry.java', 'io/sentry/Breadcrumb.java', 'forge/util/RSSReader.java'):
+        for f in (
+            'io/sentry/Sentry.java',
+            'io/sentry/Breadcrumb.java',
+            'forge/util/RSSReader.java',
+        ):
             self.assertTrue(os.path.isfile(os.path.join(stubs, f)), f)
         self.assertNotIn('io.sentry:', read('build.gradle.kts'))
-        self.assertFalse(os.path.exists(os.path.join(stubs, 'org/apache/commons/lang3/Strings.java')))
+        self.assertFalse(
+            os.path.exists(os.path.join(stubs, 'org/apache/commons/lang3/Strings.java'))
+        )
 
     def test_missing_jar_is_explained(self):
         with tempfile.TemporaryDirectory() as lib:
@@ -150,16 +156,21 @@ class App(unittest.TestCase):
         # No other way in: not a second block, not one inside a task, not the main project.
         self.assertEqual(len(re.findall(r'(?<![-\w])dependencies\b', gradle)), 1)
         self.assertEqual([b for b in found if b.startswith('plugins')], ['plugins { application }'])
-        self.assertNotRegex(gradle, r'project\(|[Ss]ourceSets|\bfiles\(|runtime\.zip|build/engine')
+        self.assertNotRegex(gradle, r'project\(|[Ss]ourceSets|\bfiles\(|build/engine')
+        # runtime.zip goes into the Windows download as a file (spec 069), and nowhere else.
+        named = [b.split('=')[0].strip() for b in blocks(gradle) if 'runtime.zip' in b]
+        self.assertEqual(named, ['val sourceNote', 'val windowsFiles'])
         tests = [b for b in found if b.startswith('tasks.test ')]
         self.assertEqual(len(tests), 1)
         self.assertRegex(
             tests[0],
             r'listOf\(\s*"app\.py",\s*"viewer\.py",\s*"viewer\.html",\s*"ada\.svg",\s*"ben\.svg",'
-            r'\s*"play\.py",\s*"bench\.py",\s*"runtime\.py",?\s*\)\s*\.forEach \{\s+'
+            r'\s*"play\.py",\s*"bench\.py",\s*"runtime\.py",\s*"pilot\.py",\s*"coach\.py",?\s*\)\s*\.forEach \{\s+'
             r'inputs\.file\(rootProject\.file\(it\)\)',
         )
-        self.assertEqual(re.findall(r'(?m)^include\((.*)\)$', read('settings.gradle.kts')), ['"app"'])
+        self.assertEqual(
+            re.findall(r'(?m)^include\((.*)\)$', read('settings.gradle.kts')), ['"app"']
+        )
 
 
 class JavaTests(unittest.TestCase):

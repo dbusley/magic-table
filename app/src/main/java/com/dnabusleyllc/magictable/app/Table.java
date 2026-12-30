@@ -37,17 +37,24 @@ import tools.jackson.databind.node.ObjectNode;
 /** One game, from its process to the files it leaves. It does not import Spring. */
 final class Table {
   /**
-   * `pilot` is "ai", or "me" for a person. Anything else is an IllegalArgumentException, for now.
+   * `pilot` is "ai", "me" for a person, "friend" for the person with the link, or "local:" and a
+   * name. Anything else is an IllegalArgumentException, for now.
    */
   record Player(String name, String pilot, String deck) {
     Player {
-      if (!"ai".equals(pilot) && !"me".equals(pilot)) {
+      if (!"ai".equals(pilot) && !"me".equals(pilot) && !"friend".equals(pilot) && !local(pilot)) {
         throw new IllegalArgumentException("There is no pilot \"" + pilot + "\" yet.");
       }
+    }
+
+    static boolean local(String pilot) {
+      return pilot != null && pilot.startsWith("local:") && pilot.length() > "local:".length();
     }
   }
 
   static final String NO_SEAT = "You have no seat in a game that is on.";
+  static final String NO_COACH = "A coach is only for a game against Forge's AI or a model.";
+  static final String NO_FORMAT = "There is no coach in this format yet.";
 
   /** A seat that a person plays, and what the page is told of it. */
   private static final class Sitter {
@@ -61,6 +68,8 @@ final class Table {
     int pictures;
     final ArrayNode revealed = Games.JSON.createArrayNode();
     int revealedUpTo;
+    // What is kept for the seat besides. Its own page is told all of it.
+    final ObjectNode told = Games.JSON.createObjectNode();
   }
 
   /** What one viewer may see while a person plays. */
@@ -101,6 +110,8 @@ final class Table {
   private final String format;
   private final Player ada;
   private final Player ben;
+  // The seat of the friend, or "".
+  private final String friend;
   private final Duration limit;
   private final CountDownLatch stopped = new CountDownLatch(1);
   private volatile Socket asking;
@@ -113,7 +124,7 @@ final class Table {
   private final ArrayNode frames = Games.JSON.createArrayNode();
   private final ObjectNode cards = Games.JSON.createObjectNode();
   private final ObjectNode meta = Games.JSON.createObjectNode();
-  private String id;
+  private volatile String id;
   private boolean done;
   private String record = "";
   private String over = "";
@@ -123,6 +134,22 @@ final class Table {
   private String conceded;
   // Set when nothing more can change the result.
   private boolean ending;
+  // What the models of this game need, from with().
+  private Pilots pilots;
+  private Map<String, Pilots.Model> models = Map.of();
+  private int votes;
+  private boolean help;
+  // The reasons of the models. Under the lock of the table, and closed once they are saved.
+  private final ArrayNode feed = Games.JSON.createArrayNode();
+  private boolean saved;
+  // Null if this game may have none. The rest is used under the lock of the table.
+  private Coach coach;
+  private String firstCoach = "";
+  private String coaching = ""; // the name of its model
+  private final ArrayNode changes = Games.JSON.createArrayNode();
+  private final ArrayNode coached = Games.JSON.createArrayNode();
+  // The field `coach` of the replay, once the game is over.
+  private ObjectNode coachSaved;
 
   /** The names of the decks in folder/decks, sorted. */
   static List<String> decks(Path folder) {
@@ -131,20 +158,15 @@ final class Table {
 
   /** The names of the decks for this format, sorted. "" is Constructed. */
   static List<String> decks(Path folder, String format) {
-    try (Stream<Path> all = Files.list(folder.resolve("decks").resolve(format))) {
-      return all.filter(Files::isRegularFile)
-          .map(f -> f.getFileName().toString())
-          .filter(f -> f.endsWith(".txt") && !f.startsWith("."))
-          .map(f -> f.substring(0, f.length() - 4))
-          .sorted()
-          .toList();
-    } catch (IOException e) {
-      return List.of();
-    }
+    return Decks.ids(folder, format);
   }
 
   /** A deck's display name, as viewer.title has it. */
   static String title(String deck) {
+    // A player's own deck is called as its file.
+    if (Decks.own(deck)) {
+      return deck.substring(deck.lastIndexOf('/') + 1);
+    }
     return NAMES.getOrDefault(deck, deck.replace('_', ' '));
   }
 
@@ -175,8 +197,10 @@ final class Table {
     this.ada = ada;
     this.ben = ben;
     this.limit = limit;
+    this.friend =
+        ada.pilot().equals("friend") ? ada.name() : ben.pilot().equals("friend") ? ben.name() : "";
     for (Player player : List.of(ada, ben)) {
-      if (player.pilot().equals("me")) {
+      if (player.pilot().equals("me") || player.name().equals(friend)) {
         sitters.put(player.name(), new Sitter());
       }
     }
@@ -186,10 +210,110 @@ final class Table {
     }
   }
 
+  /**
+   * What the models of this game need. Called before play(). `models` has the key "local:NAME" for
+   * each. Returns this.
+   */
+  Table with(Pilots pilots, Map<String, Pilots.Model> models, int votes, boolean help) {
+    this.pilots = pilots;
+    this.models = Map.copyOf(models);
+    this.votes = votes;
+    this.help = help;
+    if (mayCoach()) {
+      coach = new Coach(pilots, Duration.ofSeconds(60));
+    }
+    return this;
+  }
+
+  private boolean mayCoach() {
+    return format.isEmpty() && Coach.allowed(ada, ben);
+  }
+
+  /**
+   * The coach that this person starts with. Called before play(). IllegalStateException with
+   * NO_COACH if there may be none. Returns this.
+   */
+  Table coach(String model) {
+    if (!mayCoach()) {
+      throw new IllegalStateException(NO_COACH);
+    }
+    firstCoach = model;
+    return this;
+  }
+
+  /** Why this model cannot coach, or "". `models` is what models() of `pilots` gave just now. */
+  static String unoffered(Pilots pilots, List<String> models, String model) {
+    if (Player.local(model) && models.contains(model.substring("local:".length()))) {
+      return "";
+    }
+    String missing = pilots.missing();
+    return missing.isEmpty()
+        ? "That coach is not available. Check that its model server is running."
+        : missing;
+  }
+
+  /** The answer to POST /coach. */
+  String coach(String as, String game, String model) {
+    String refused = uncoached(as, game);
+    if (!refused.isEmpty()) {
+      return refused;
+    }
+    // Asked without the lock: Python may take long.
+    if (model == null || !model.isEmpty()) {
+      refused = unoffered(pilots, pilots.models(), model);
+    }
+    synchronized (this) {
+      // Asked again: the game may have ended meanwhile.
+      if (refused.isEmpty()) {
+        refused = uncoached(as, game);
+      }
+      if (refused.isEmpty()) {
+        use(model);
+      }
+      return refused;
+    }
+  }
+
+  private synchronized String uncoached(String as, String game) {
+    if (!on(game)) {
+      return NO_SEAT;
+    }
+    if (!Coach.allowed(ada, ben)) {
+      return NO_COACH;
+    }
+    if (as == null || !sitters.containsKey(as)) {
+      return NO_SEAT;
+    }
+    // Null without with(), and then there is no Python to ask.
+    return !format.isEmpty() ? NO_FORMAT : coach == null ? NO_COACH : "";
+  }
+
+  private void use(String model) {
+    String name = model.isEmpty() ? "" : model.substring("local:".length());
+    if (!name.equals(coaching)) {
+      changes.addObject().put("at", now()).put("pictures", frames.size()).put("model", name);
+      coaching = name;
+    }
+    coach.use(model);
+  }
+
+  /** The part of the feed that the page may see, from `from` on. */
+  static ArrayNode feed(ArrayNode all, int from, boolean person, boolean over) {
+    ArrayNode seen = Games.JSON.createArrayNode();
+    // A reason names cards of its hand, and their number would tell when the model was thinking.
+    for (int i = person && !over ? all.size() : from; i < all.size(); i++) {
+      seen.add(all.get(i));
+    }
+    return seen;
+  }
+
   /** Asks play() to end the game. It does not wait. */
   void stop() {
     stopped.countDown();
     wake.release();
+    if (coach != null) {
+      coach.close();
+    }
     Socket socket = asking;
     if (socket != null) {
       try {
@@ -217,6 +341,11 @@ final class Table {
    * the table was ready. IOException, with the text for the person, if the table does not start.
    */
   ObjectNode play() throws IOException, InterruptedException {
+    // Ada's first, as their problems are told.
+    List<Player> playing = Stream.of(ada, ben).filter(p -> Player.local(p.pilot())).toList();
+    if (playing.stream().anyMatch(p -> pilots == null || !models.containsKey(p.pilot()))) {
+      throw new IllegalStateException("A model plays, and with() was not told about it.");
+    }
     if (stopping()) {
       return null;
     }
@@ -246,11 +375,16 @@ final class Table {
       sitter.key = key();
       sitter.person = new Person(each.getKey(), port, sitter.key);
     }
-    process = Engine.start(runtime, out, port, line(ada) + line(ben) + third + "\n");
+    Map<String, String> keys = new LinkedHashMap<>();
+    playing.forEach(p -> keys.put(p.name(), key()));
+    process = Engine.start(runtime, out, port, line(ada, keys) + line(ben, keys) + third + "\n");
     String reason = "";
     String result;
     String gaveUp = null;
     List<Thread> talking = new ArrayList<>();
+    // null for one that could not be started.
+    Map<String, Pilots.Pilot> started = new LinkedHashMap<>();
+    Map<String, JsonNode> ends = new LinkedHashMap<>();
     try {
       if (!ready(process, out)) {
         return null;
@@ -258,6 +392,17 @@ final class Table {
       begin(out.getFileName().toString());
       sitters.forEach(
           (name, sitter) -> talking.add(talk(name, out.getFileName().toString(), sitter)));
+      for (Player player : playing) {
+        String name = player.name();
+        try {
+          Pilots.Model model = models.get(player.pilot());
+          started.put(
+              name,
+              pilots.start(model, port, keys.get(name), name, votes, help, say -> say(name, say)));
+        } catch (IOException e) {
+          started.put(name, null);
+        }
+      }
       Path written = out.resolve("result.txt");
       long from = System.nanoTime();
       while (!Files.exists(written) && process.isAlive() && !stopping()) {
@@ -266,7 +411,7 @@ final class Table {
           break;
         }
         reason = lost();
-        if (!reason.isEmpty()) {
+        if (!reason.isEmpty() || !troubles(started, written).isEmpty()) {
           break;
         }
         // Taken before the picture, so that the picture is of the board of the question.
@@ -288,18 +433,43 @@ final class Table {
         ending = true;
         loser = conceded;
       }
-      if (!stopping()) {
-        Thread.sleep(1000); // So that Java can finish its files.
-      }
+      // So that Java can finish its files. A stop does not wait for that.
+      stopped.await(1, TimeUnit.SECONDS);
       // Asked again: Ctrl+C reaches the game's process too, and may end it before we are told.
-      if (reason.isEmpty() && unfinished && stopping()) {
+      boolean cut = reason.isEmpty() && unfinished && stopping();
+      if (cut) {
         reason = loser == null ? "stopped" : loser + " conceded";
         // A concession is a loss, unless the game had its result or had ended another way.
         gaveUp = loser;
       }
+      started.values().stream().filter(p -> p != null).forEach(Pilots.Pilot::close);
+      long last = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
       snap(port, key, true);
+      for (var each : started.entrySet()) {
+        if (each.getValue() != null) {
+          JsonNode end = each.getValue().end(last);
+          if (end != null) {
+            ends.put(each.getKey(), end);
+          }
+        }
+      }
       result = read(written);
+      if (!cut) {
+        String troubles = troubles(started, written);
+        reason =
+            reason.isEmpty() || troubles.isEmpty() ? reason + troubles : reason + "; " + troubles;
+      }
     } finally {
+      // Before the files are written.
+      if (coach != null) {
+        coach.close();
+      }
+      // Nothing to do after a game that ended. Otherwise this kills what is left.
+      for (Pilots.Pilot pilot : started.values()) {
+        if (pilot != null) {
+          pilot.end(System.nanoTime());
+        }
+      }
       sitters.values().forEach(s -> s.person.close());
       process.destroyForcibly();
       process.waitFor();
@@ -307,7 +477,41 @@ final class Table {
         thread.join();
       }
     }
-    return save(out, result, reason, gaveUp);
+    return save(out, result, reason, gaveUp, ends);
+  }
+
+  /** Why the pilots cannot go on, or "". */
+  private static String troubles(Map<String, Pilots.Pilot> started, Path result) {
+    List<String> troubles = new ArrayList<>();
+    for (var each : started.entrySet()) {
+      String problem = each.getValue() == null ? "the pilot stopped" : each.getValue().problem();
+      // When a game is over, the table may close while a pilot is still asking.
+      if (problem != null
+          && !problem.isEmpty()
+          && !(problem.startsWith("lost the table") && Files.exists(result))) {
+        troubles.add(each.getKey() + ": " + problem);
+      }
+    }
+    return String.join("; ", troubles);
+  }
+
+  /** A reason from a model, under the name of its seat and not what the pilot says. */
+  private synchronized void say(String name, JsonNode say) {
+    if (saved) {
+      return;
+    }
+    ObjectNode entry = feed.addObject().put("who", name);
+    for (String field : List.of("q", "pick", "why")) {
+      if (say.path(field).isString()) {
+        entry.set(field, say.get(field));
+      }
+    }
+    entry.put("at", now());
+  }
+
+  /** The seconds since the game began, to a tenth. */
+  private double now() {
+    return Math.round((System.nanoTime() - began) / 1e8) / 10.0;
   }
 
   private static String key() {
@@ -361,16 +565,27 @@ final class Table {
         }
       }
     }
-    sights.values().forEach(sight -> describe(sight, question.view().path("cards")));
+    // A view has its seat's hand, and when it comes may say something of that hand. So it describes
+    // the cards of that seat's sight, and of nobody's only if the seat is not the friend's.
+    sights.forEach(
+        (viewer, sight) -> {
+          if (sitters.get(viewer) == sitter || viewer.isEmpty() && sitter != sitters.get(friend)) {
+            describe(sight, question.view().path("cards"));
+          }
+        });
     sitter.view = view;
     sitter.pictures = frames.size();
     sitter.decision = question.decision();
+    if (coach != null) {
+      coach.ask(sitter.decision, view);
+    }
   }
 
-  private String line(Player player) {
-    Path deck = folder.resolve("decks").resolve(format).resolve(player.deck() + ".txt");
+  private String line(Player player, Map<String, String> keys) {
+    Path deck = Decks.file(folder, format, player.deck());
     Sitter sitter = sitters.get(player.name());
-    return player.name() + " " + (sitter == null ? "AI" : sitter.key) + " " + deck + "\n";
+    String key = sitter == null ? keys.getOrDefault(player.name(), "AI") : sitter.key;
+    return player.name() + " " + key + " " + deck + "\n";
   }
 
   private static String read(Path file) {
@@ -420,12 +635,33 @@ final class Table {
     decks.forEach(meta.putArray("decks")::add);
     ArrayNode pilots = meta.putArray("pilots");
     for (Player player : List.of(ada, ben)) {
-      pilots.add(player.pilot().equals("me") ? "you" : "Forge's AI");
+      pilots.add(
+          player.pilot().equals("me")
+              ? "you"
+              : player.pilot().equals("friend")
+                  ? "a friend"
+                  : player.pilot().equals("ai") ? "Forge's AI" : models.get(player.pilot()).name());
+    }
+    // Whether a model has help, for the chance to win on the page (spec 072).
+    ArrayNode helped = meta.putArray("help");
+    for (Player player : List.of(ada, ben)) {
+      if (Player.local(player.pilot())) {
+        helped.add(help);
+      } else {
+        helped.addNull();
+      }
     }
     if (!sitters.isEmpty()) {
-      sitters.keySet().forEach(meta.putArray("people")::add);
+      // The owner's page knows of the owner's seat only.
+      sitters.keySet().stream()
+          .filter(n -> !n.equals(friend))
+          .forEach(meta.putArray("people")::add);
     }
     meta.put("result", "");
+    // Loaded beside the game, which does not wait for it.
+    if (!firstCoach.isEmpty()) {
+      use(firstCoach);
+    }
   }
 
   /** Recorder.snap in viewer.py. A picture that fails is skipped: the next one will do. */
@@ -488,16 +724,16 @@ final class Table {
         && WATCHED.stream().allMatch(k -> old.path(k).equals(picture.path(k)))) {
       return;
     }
-    picture.put("at", Math.round((System.nanoTime() - began) / 1e8) / 10.0);
+    picture.put("at", now());
     cards.setAll(texts);
     frames.add(picture);
     sights.forEach((viewer, sight) -> sight.frames.add(seen(picture, viewer)));
   }
 
   /**
-   * Takes texts from the person's view, which has the printed cards, and only those of the cards
-   * that this viewer sees now: the view has the person's hand too. The referee's texts would not
-   * do: one of theirs may be of a card in a hidden hand.
+   * Takes texts from a person's view, which has the printed cards, and only those of the cards that
+   * this viewer sees now: the view has the person's hand too. The referee's texts would not do: one
+   * of theirs may be of a card in a hidden hand.
    */
   private static void describe(Sight sight, JsonNode texts) {
     for (String name : sight.frames.path(sight.frames.size() - 1).findValuesAsString("n")) {
@@ -568,15 +804,27 @@ final class Table {
     return OpenLog.open(line);
   }
 
-  /** Writes the replay and the summary, and only then says that the game has ended. */
-  private ObjectNode save(Path out, String text, String reason, String loser) throws IOException {
+  /**
+   * Writes the replay, the summary and the decisions of the models, and only then says that the
+   * game has ended. `ends` has the last line of each pilot that gave one.
+   */
+  private ObjectNode save(
+      Path out, String text, String reason, String loser, Map<String, JsonNode> ends)
+      throws IOException {
     Matcher won = WON.matcher(text);
     String result =
         won.find() ? won.group(1) + " wins on turn " + won.group(2) : "Game not finished";
     ObjectNode replay = meta.deepCopy().put("result", result).put("id", id);
     replay.set("frames", frames);
-    replay.putArray("feed");
+    synchronized (this) {
+      saved = true;
+    }
+    replay.set("feed", feed);
     replay.set("cards", cards);
+    ObjectNode seatsCoached = changes.isEmpty() ? null : coachReplay();
+    if (seatsCoached != null) {
+      replay.set("coach", seatsCoached);
+    }
 
     Matcher end = GAME_OVER.matcher(text);
     boolean finished = end.find();
@@ -607,14 +855,26 @@ final class Table {
             .put("turns", turns)
             .put("detail", detail)
             .put("folder", id);
-    summary.putObject("seats");
+    ObjectNode seats = summary.putObject("seats");
     if (!format.isEmpty()) {
       summary.put("format", format);
+    }
+    if (seatsCoached != null) {
+      summary.set("coach", coachSummary());
     }
     try {
       try (OutputStream file =
           new GZIPOutputStream(Files.newOutputStream(out.resolve("replay.json.gz")))) {
         file.write(Games.JSON.writeValueAsBytes(replay));
+      }
+      for (var last : ends.entrySet()) {
+        if (last.getValue().get("seat") instanceof ObjectNode seat) {
+          seats.set(last.getKey(), seat);
+        }
+        if (last.getValue().get("log") instanceof ArrayNode log) {
+          String lines = String.join("\n", log.valueStream().map(l -> l.asString("")).toList());
+          Files.writeString(out.resolve("decisions-" + last.getKey() + ".txt"), lines + "\n");
+        }
       }
       Files.write(out.resolve("summary.json"), Games.JSON.writeValueAsBytes(summary));
     } catch (IOException | RuntimeException e) {
@@ -622,6 +882,7 @@ final class Table {
     }
     synchronized (this) {
       meta.put("result", result);
+      coachSaved = seatsCoached;
       done = true;
       int a = winner.equals("Ada") ? 1 : 0;
       int b = winner.equals("Ben") ? 1 : 0;
@@ -631,31 +892,125 @@ final class Table {
     return summary;
   }
 
+  /** The person in the one seat that may have a coach. */
+  private String coachedSeat() {
+    return sitters.keySet().iterator().next();
+  }
+
+  private synchronized ObjectNode coachReplay() {
+    ObjectNode seats = Games.JSON.createObjectNode();
+    ObjectNode seat = seats.putObject(coachedSeat());
+    seat.set("changes", changes);
+    seat.set("decisions", coached);
+    return seats;
+  }
+
+  private synchronized ObjectNode coachSummary() {
+    ObjectNode seats = Games.JSON.createObjectNode();
+    ObjectNode seat = seats.putObject(coachedSeat());
+    ArrayNode models = seat.putArray("models");
+    changes.findValuesAsString("model").stream()
+        .filter(m -> !m.isEmpty())
+        .distinct()
+        .forEach(models::add);
+    seat.put("decisions", coached.size());
+    seat.put(
+        "advised",
+        coached
+            .valueStream()
+            .filter(d -> d.get("state").asString().equals("ready") && d.get("seen").asBoolean())
+            .count());
+    seat.put("followed", coached.valueStream().filter(d -> d.get("followed").asBoolean()).count());
+    return seats;
+  }
+
+  /** The entry of `decisions` for a question that is about to be answered, or null. */
+  private ObjectNode coaching(Sitter sitter, String answer) {
+    ObjectNode known = coach == null ? null : coach.known();
+    Person.Question open = sitter.person.open();
+    if (known == null || open == null) {
+      return null;
+    }
+    JsonNode view = sitter.view;
+    JsonNode question = view.path("question");
+    Map<String, JsonNode> choices = new HashMap<>();
+    question.path("choices").forEach(c -> choices.put(c.path("id").asString(""), c));
+    List<String> picks = known.get("picks").valueStream().map(JsonNode::asString).toList();
+    List<String> did =
+        answer == null || answer.equals("none") ? List.of() : List.of(answer.split(";"));
+    ObjectNode entry =
+        Games.JSON
+            .createObjectNode()
+            .put("decision", sitter.decision)
+            .put("turn", view.path("turn").asInt(0))
+            .put("phase", view.path("phase").asString(""))
+            .put("pictures", sitter.pictures)
+            .put("question", question.path("title").asString(""));
+    for (String field : List.of("model", "state", "seen", "seconds", "picks")) {
+      entry.set(field, known.get(field));
+    }
+    picks.forEach(p -> entry.withArray("suggested").add(label(choices, p)));
+    entry.withArray("suggested");
+    entry.set("why", known.get("why"));
+    entry.set("problem", known.get("problem"));
+    entry.put("answer", answer);
+    did.forEach(p -> entry.withArray("did").add(label(choices, p)));
+    entry.withArray("did");
+    boolean told = known.get("state").asString().equals("ready") && known.get("seen").asBoolean();
+    String kind = question.path("kind").asString("");
+    boolean same =
+        kind.equals("order")
+            ? picks.equals(did)
+            : picks.stream().sorted().toList().equals(did.stream().sorted().toList());
+    if (!same && kind.equals("priority") && picks.size() == 1 && did.size() == 1) {
+      // Two Mountains are the same move, and so are these two in the person's own turn.
+      String one = Coach.withoutId(label(choices, picks.get(0)));
+      String other = Coach.withoutId(label(choices, did.get(0)));
+      same =
+          one.equals(other)
+              || view.path("yourTurn").asBoolean(false)
+                  && Set.of(picks.get(0), did.get(0)).equals(Set.of("pass", "next"));
+    }
+    return entry.put("followed", told && same);
+  }
+
+  private static String label(Map<String, JsonNode> choices, String id) {
+    JsonNode choice = choices.get(id);
+    return choice == null ? id : choice.path("label").asString("");
+  }
+
   /** What the page may see of this game, or null if `id` does not mean this game. */
   ObjectNode shown(String id, int from, int feed) {
     return shown(id, from, feed, "", 0);
   }
 
   /** The same, for the seat `as`. `decision` is the question that the page has already. */
-  synchronized ObjectNode shown(String id, int from, int feed, String as, int decision) {
+  synchronized ObjectNode shown(String id, int from, int feedFrom, String as, int decision) {
     if (this.id == null || !(id.equals("live") || id.equals(this.id) && !done)) {
       return null;
     }
     // Once the game is over and its files are written, there is nothing left to hide.
     boolean hide = !sitters.isEmpty() && !done;
-    String viewer = hide && sitters.containsKey(as) ? as : "";
+    // The friend's seat is nobody here: it is reached by its link, on the other port.
+    String viewer = hide && sitters.containsKey(as) && !as.equals(friend) ? as : "";
     Sight sight = hide ? sights.get(viewer) : null;
     ObjectNode answer = meta.deepCopy().put("id", this.id).put("live", !done);
+    if (!friend.isEmpty() && !done) {
+      answer.remove(List.of("label", "decks"));
+    }
     ArrayNode all = hide ? sight.frames : frames;
     ArrayNode rest = answer.putArray("frames");
     for (int i = from; i < all.size(); i++) {
       rest.add(all.get(i));
     }
-    answer.putArray("feed"); // Forge's AI gives no reasons.
+    answer.set("feed", feed(feed, feedFrom, !sitters.isEmpty(), done));
     answer.set("cards", (hide ? sight.cards : cards).deepCopy());
     answer.put("record", record).put("over", over);
     if (!viewer.isEmpty()) {
       answer.set("seat", seat(viewer, decision));
+    }
+    if (done && coachSaved != null) {
+      answer.set("coach", coachSaved);
     }
     return answer;
   }
@@ -666,8 +1021,9 @@ final class Table {
     // A question that has no picture yet is not told.
     int now = open != null && open.decision() == sitter.decision ? sitter.decision : 0;
     ObjectNode seat =
-        Games.JSON
-            .createObjectNode()
+        sitter
+            .told
+            .deepCopy()
             .put("name", name)
             .put("decision", now)
             .put("pictures", sitter.pictures)
@@ -676,32 +1032,109 @@ final class Table {
     if (now != 0 && now != have) {
       seat.set("view", sitter.view);
     }
+    if (coach != null) {
+      seat.set("coach", coach.shown(now));
+    }
+    return seat;
+  }
+
+  /**
+   * What the friend may see before the table is ready. `seat` is theirs. All that is there later is
+   * added here, field by field, so that nothing new in /game reaches a friend by itself.
+   */
+  static ObjectNode friendsAnswer(String seat) {
+    ObjectNode answer =
+        Games.JSON.createObjectNode().put("id", "").put("live", true).put("result", "");
+    ArrayNode pilots = answer.putArray("pilots");
+    for (String name : List.of("Ada", "Ben")) {
+      pilots.add(name.equals(seat) ? "you" : "a friend");
+    }
+    answer.putArray("frames");
+    answer.putArray("feed");
+    answer.putObject("cards");
+    return answer;
+  }
+
+  /** What the friend may see of this game. */
+  synchronized ObjectNode shownToFriend(int from, int decision) {
+    ObjectNode answer = friendsAnswer(friend);
+    if (id == null) {
+      return answer;
+    }
+    answer.put("id", "friend").put("live", !done).put("result", meta.path("result").asString());
+    // Their own view of the game, also when it is over and nothing is hidden from the owner.
+    Sight sight = sights.get(friend);
+    ArrayNode frames = answer.withArray("frames");
+    for (int i = from; i < sight.frames.size(); i++) {
+      frames.add(sight.frames.get(i));
+    }
+    answer.set("cards", sight.cards.deepCopy());
+    if (!format.isEmpty()) {
+      answer.put("format", format);
+    }
+    answer.set("seat", friendsSeat(seat(friend, decision)));
+    return answer;
+  }
+
+  private static ObjectNode friendsSeat(ObjectNode all) {
+    ObjectNode seat = Games.JSON.createObjectNode();
+    for (String field : List.of("name", "decision", "pictures", "problem", "revealed", "view")) {
+      if (all.has(field)) {
+        seat.set(field, all.get(field));
+      }
+    }
     return seat;
   }
 
   /** The seat of this person, if `game` is this one and it is on. Otherwise null. */
   private Sitter sitting(String as, String game) {
-    boolean on = id != null && id.equals(game) && !ending && !stopping() && process.isAlive();
-    return on && as != null ? sitters.get(as) : null;
+    return on(game) && as != null ? sitters.get(as) : null;
+  }
+
+  private boolean on(String game) {
+    return id != null && id.equals(game) && !ending && !stopping() && process.isAlive();
   }
 
   /** The answer to POST /answer. */
   String answer(String as, String game, int decision, String answer) {
-    Person person;
+    return friend.equals(as) ? NO_SEAT : take(as, game, decision, answer);
+  }
+
+  /** The answer to the friend's POST /answer. */
+  String answerFriend(int decision, String answer) {
+    return take(friend, id, decision, answer);
+  }
+
+  private String take(String as, String game, int decision, String answer) {
     synchronized (this) {
       Sitter sitter = sitting(as, game);
       if (sitter == null) {
         return NO_SEAT;
       }
-      // Not one that the page has not been told. Person says why.
-      person = sitter.person;
-      decision = decision == sitter.decision ? decision : 0;
+      ObjectNode entry = coaching(sitter, answer);
+      // Not one that the page has not been told. Person says why, and it does not wait.
+      String error = sitter.person.answer(decision == sitter.decision ? decision : 0, answer);
+      if (error.isEmpty() && coach != null) {
+        if (entry != null) {
+          coached.add(entry);
+        }
+        coach.answered();
+      }
+      return error;
     }
-    return person.answer(decision, answer);
   }
 
   /** Ends the game as lost for this person. It does not wait. The answer to POST /concede. */
   String concede(String as, String game) {
+    return friend.equals(as) ? NO_SEAT : giveUp(as, game);
+  }
+
+  /** The answer to the friend's POST /concede. */
+  String concedeFriend() {
+    return giveUp(friend, id);
+  }
+
+  private String giveUp(String as, String game) {
     synchronized (this) {
       if (sitting(as, game) == null) {
         return NO_SEAT;
