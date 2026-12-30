@@ -1,7 +1,7 @@
 ---
 id: "069-a-download-for-windows"
 title: "A download for Windows with Java included"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "055-small-fixes-and-a-double-click"
@@ -139,7 +139,7 @@ The installer clears its whole folder when it installs a newer version. In the t
 | An older version still runs while a new one starts for the first time | `Magic Table is still running. Close its window and start it again.` |
 | The disk is full while unpacking | The window stays open with the reason. The next start begins again. |
 | The browser does not open | The address is in the window. |
-| The window is closed during a game | The game's process ends too, within 10 seconds, and its folder says that the game was stopped, as with Ctrl+C on a Mac. |
+| The window is closed during a game | The game's process ends too, within 10 seconds. Windows ends the whole app at once, so nothing more is written: the game is not in the list of games. Finished games stay. |
 | The app cannot start | The window stays open with the reason until a key is pressed. Without that it would close before anybody can read it. |
 | The computer has less memory than a game needs | As today: the game is void and the page says why. |
 
@@ -165,7 +165,7 @@ On `windows-2022` at GitHub on 2026-12-29, with throwaway code that is not in th
 - Installed silently for one person it took 5 seconds, needed no administrator, and played a whole game. It makes the entries in the Start menu and on the desktop. The one in the Start menu was in a folder `Unknown`, so `--win-menu-group "Magic Table"` is given.
 - Unpacking `runtime.zip` took 29 to 43 seconds, with Python.
 - `$APPDIR` works in `--arguments`, also with the space in the name. `java` is started by its path without `.exe`. Forge finds its cards, and whole games in Constructed and Brawl had a winner.
-- When the window was closed during a game, no process was left after 0.6 seconds. After the app was killed, none after 2 seconds. The folder of the game had no `summary.json` then, so the app does not write that the game was stopped. This spec asks for that.
+- When the window was closed during a game, no process was left after 0.6 seconds. After the app was killed, none after 2 seconds. The folder of the game had no `summary.json` then, so the app does not write that the game was stopped. The first run of the built app showed the same, also with `win.norestart` in the launcher's settings. The owner accepted that on 2026-12-29 (version 2 of this spec).
 - `ATOMIC_MOVE` replaces a file that is there. An own deck was checked and saved.
 - An update deleted the files in the program folder, which is why this spec has a second folder. It took 148 seconds, because it cleared the 37,802 unpacked files. With them elsewhere it should take seconds.
 

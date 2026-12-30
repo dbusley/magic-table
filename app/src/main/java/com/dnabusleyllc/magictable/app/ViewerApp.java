@@ -5,9 +5,12 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.UnknownHostException;
+import java.nio.channels.FileLock;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
@@ -32,9 +35,12 @@ public final class ViewerApp {
   private static final Pattern FRIENDS =
       Pattern.compile(
           "(?i)https://(?:[a-z0-9]+(?:-+[a-z0-9]+)*\\.)+ts\\.net(?::([1-9][0-9]{0,4}))?/?");
+  // Kept, so that the lock of the download's folder lasts as long as the app.
+  private static FileLock held;
 
   public static void main(String[] args) {
-    Path folder = Path.of("");
+    Path folder = null;
+    String from = null;
     boolean browser = true;
     String deckA = null;
     String deckB = null;
@@ -44,6 +50,8 @@ public final class ViewerApp {
     for (String arg : args) {
       if (arg.startsWith("--folder=")) {
         folder = Path.of(arg.substring("--folder=".length()));
+      } else if (arg.startsWith("--from=")) {
+        from = arg.substring("--from=".length());
       } else if (arg.equals("--no-browser")) {
         browser = false;
       } else if (arg.startsWith("--deck-a=")) {
@@ -59,11 +67,19 @@ public final class ViewerApp {
         setting = arg.substring(arg.indexOf('=') + 1);
       }
     }
-    folder = folder.toAbsolutePath().normalize();
     Table table = null;
     Launcher launcher = null;
     ConfigurableApplicationContext app = null;
     try {
+      if (folder == null) {
+        folder = from == null ? Path.of("") : ownFolder(System.getenv("LOCALAPPDATA"));
+      }
+      folder = folder.toAbsolutePath().normalize();
+      // Before everything else, which reads what this brings.
+      if (from != null) {
+        Shipped.into(Path.of(from), folder, System.out::println);
+        held = Shipped.hold(folder);
+      }
       // Before the pictures, so that a start that is refused writes nothing.
       String friends = setting == null ? null : friends(setting);
       if (friends != null && (deckA != null || deckB != null || format != null)) {
@@ -90,9 +106,14 @@ public final class ViewerApp {
           app = start(folder, null, launcher, pictures, friends, FRIENDS_PORT, 8777, 8796, args);
         }
       }
-    } catch (IllegalStateException e) {
-      System.err.println(e.getMessage());
-      System.exit(1);
+    } catch (IllegalStateException | IOException e) {
+      // The message of a FileSystemException may be only a path.
+      failed(
+          e instanceof FileSystemException ? "Something went wrong: " + e : e.getMessage(),
+          browser);
+    } catch (RuntimeException e) {
+      e.printStackTrace();
+      failed("Magic Table could not start.", browser);
     }
     int port = ((WebServerApplicationContext) app).getWebServer().getPort();
     String url = "http://" + HERE + ":" + port + "/";
@@ -110,6 +131,27 @@ public final class ViewerApp {
     if (table != null) {
       play(folder, table, over);
     }
+  }
+
+  /** Where the download works, as its own folder is cleared by every update. */
+  private static Path ownFolder(String local) {
+    if (local == null) {
+      throw new IllegalStateException("--from needs --folder, as LOCALAPPDATA is not set.");
+    }
+    return Path.of(local, "Magic Table Files");
+  }
+
+  /** Ends a start that failed. On Windows the window would close before anybody can read why. */
+  private static void failed(String why, boolean browser) {
+    System.err.println(why);
+    if (browser && System.getProperty("os.name").startsWith("Windows")) {
+      try {
+        new ProcessBuilder("cmd", "/c", "pause").inheritIO().start().waitFor();
+      } catch (IOException | InterruptedException e) {
+        // Then the window closes at once.
+      }
+    }
+    System.exit(1);
   }
 
   /**
@@ -378,10 +420,17 @@ public final class ViewerApp {
     return new Web(folder, table, launcher, pictures, friends);
   }
 
+  /** The command that opens the browser, on the system that `os` names. */
+  static List<String> opener(String os, String url) {
+    if (os.startsWith("Windows")) {
+      return List.of("rundll32", "url.dll,FileProtocolHandler", url);
+    }
+    return List.of(os.startsWith("Mac") ? "open" : "xdg-open", url);
+  }
+
   private static void open(String url) {
-    boolean mac = System.getProperty("os.name").startsWith("Mac");
     try {
-      new ProcessBuilder(mac ? "open" : "xdg-open", url)
+      new ProcessBuilder(opener(System.getProperty("os.name"), url))
           .redirectOutput(ProcessBuilder.Redirect.DISCARD)
           .redirectError(ProcessBuilder.Redirect.DISCARD)
           .start();

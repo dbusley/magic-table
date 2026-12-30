@@ -337,6 +337,32 @@ class PilotsTest {
     return file;
   }
 
+  @Test
+  @EnabledOnOs({OS.MAC, OS.LINUX})
+  void noModelsOnWindows() throws Exception {
+    Path bin = Files.createDirectories(temp.resolve("bin"));
+    Path looked = temp.resolve("looked");
+    for (String name : List.of("python3", "python")) {
+      Path python = Files.writeString(bin.resolve(name), "#!/bin/sh\n: >'" + looked + "'\n");
+      assertTrue(python.toFile().setExecutable(true));
+    }
+    Files.writeString(temp.resolve("pilot.py"), "");
+    Map<String, String> environment = Map.of("PATH", bin.toString());
+    for (String os : List.of("Windows 11", "Windows Server 2022")) {
+      Pilots windows = new Pilots(temp, null, environment, os);
+      assertEquals(
+          "Local models do not work on Windows yet. Forge's AI plays without them.",
+          windows.missing());
+      assertEquals(List.of(), windows.models());
+      assertTrue(Files.notExists(looked), "a program was started on " + os);
+    }
+    for (String os : List.of("Mac OS X", "Linux")) {
+      Files.deleteIfExists(looked);
+      assertEquals("", new Pilots(temp, null, environment, os).missing(), os);
+      assertTrue(Files.exists(looked), os);
+    }
+  }
+
   /** Only Linux refuses to start such a file, so elsewhere this could not fail. */
   @Test
   @EnabledOnOs(OS.LINUX)
