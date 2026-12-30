@@ -837,6 +837,10 @@ class Page(unittest.TestCase):
         self.assertEqual(got, [shock, {'name': 'A face-down card', 'as': '', 'cost': '', 'type': '', 'text': ''}, shock])
         self.assertEqual(played()['pileWindow'], 'ok', played()['pileWindow'])
         self.assertIn('max-height:84vh;overflow:auto', rule('#heap>div'))
+        # the title and Close stay in sight over the rows of a long pile
+        self.assertIn('scroll-padding-top:72px', rule('#heap>div'))
+        for want in ('position:sticky', 'top:0', 'background:var(--bg)'):
+            self.assertIn(want, rule('#heap h1'))
 
     @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 075 by hand')
     def test_an_older_replay_looks_as_before(self):
@@ -4830,6 +4834,10 @@ async auraOnCreature(){
     const again=card.querySelectorAll('.worn')[1];again.focus();
     S.frames.push(picture({nlog:1,log:['x']}));await P.pass(1000);
     eq([P.document.activeElement.textContent,P.document.activeElement!==again],['Spirit Link',true],'a line with no choice');
+    // three are all shown, also where none can be chosen
+    const three=JSON.parse(JSON.stringify(view));three.question.choices=[];
+    const E=await page(server({decision:5,view:three,cards:KNOWN}));
+    eq(lines(onBoard(E,'Bear')[0]),['Ethereal Armor','Spirit Link',"Ben's Pacifism"]);
     // four are two and a count
     const four=JSON.parse(JSON.stringify(view));four.question.choices=[];four.you.battlefield.push(on(16,'Holy Strength',10));
     const F=await page(server({decision:5,view:four,cards:KNOWN}));
@@ -4848,7 +4856,11 @@ async auraOnCreature(){
     const before=boardOf([{i:1,n:'Bear',pt:'2/2'}]),after=boardOf([{i:1,n:'Bear',pt:'3/3'},{i:2,n:'Ethereal Armor',on:1}]);after.nlog=1;after.log=['x'];
     const W=await page(watched(before,{cards:KNOWN}));await push(W,after);
     const worn=onBoard(W,'Bear')[0].querySelector('.worn');
-    eq([worn.classList.contains('fx-in'),worn.children.map(e=>[e.tagName,e.textContent])],[true,[['BDI','Ethereal Armor']]])},
+    eq(worn.getAttribute('tabindex'),'0','with no question open');
+    eq([worn.classList.contains('fx-in'),worn.children.map(e=>[e.tagName,e.textContent])],[true,[['BDI','Ethereal Armor']]]);
+    // the line that counts the folded ones too, which no question ever marks
+    const worns=JSON.parse(JSON.stringify(after));worns.nlog=2;worns.log=['x','y'];for(const i of[3,4,5])worns.players[0].bf.push({i,n:'Ethereal Armor',on:1});
+    await push(W,worns);eq(onBoard(W,'Bear')[0].querySelectorAll('.worn').map(e=>[e.textContent,e.getAttribute('tabindex')]),[['Ethereal Armor','0'],['Ethereal Armor','0'],['and 2 more','0']]);},
 async copyBox(){
     const f=boardOf([{i:6,n:SPIDER,pt:'4/4',now:COPY},{i:8,n:SPIDER,pt:'4/4',now:Object.assign({},COPY,{as:''})}]);
     f.players[0].ex=[{i:7,n:SPIDER,now:Object.assign({as:''},SPELL)}];
@@ -4901,6 +4913,10 @@ async pileWindow(){
     await P.click(P.$('#prev'));eq(P.$('#rows').textContent,'There is nothing here.','the picture before');
     // another game shuts it
     Object.assign(S,{id:'g2',frames:[picture()]});await P.pass(2000);eq(P.$('#heap').open,false,'another game');
+    // a window shut before its pictures came asks for none of them
+    const Z=watched(f,{cards,keys}),shut=await page(Z);await shut.pass(2000);
+    await shut.click(shut.$('.me .bar').querySelectorAll('.pile')[0]);await shut.click(shut.$('#shut'));await shut.pass(3000);
+    eq(Z.got||[],[]);
     // a card that has no text yet has its name alone
     const bare=await page(watched(f,{cards:{}}));await bare.click(bare.$('.me .bar').querySelectorAll('.pile')[0]);
     eq(bare.$('#rows').children[0].textContent,'Ethereal Armor')},
@@ -4943,8 +4959,10 @@ async wardNote(){
     eq(note(P),[KEEP]);
     await comes(P,asked([ward('Ben','Ward {1}{U} (x)'),ward('Ben'),shock]),6);eq(note(P),['Ward: keep {1}{U} ready. You are asked to pay when this resolves.'],'once, for the top one');
     await comes(P,asked([ward('Ben','Ward\u2014Pay 3 life. (Whenever this permanent becomes the target.)')]),7);eq(note(P),['Ward: you are asked to pay when this resolves.']);
-    await comes(P,asked([ward('Ada'),shock]),8);eq(note(P),[],'your own ward');
-    await comes(P,asked([shock]),9);eq(note(P),[]);
+    await comes(P,asked([ward('Ben','Ward Waterbend {4} (Whenever this permanent becomes the target of a spell or ability an opponent controls, counter it unless that player pays Waterbend {4}.)')]),8);
+    eq(note(P),['Ward: you are asked to pay when this resolves.'],'waterbend');
+    await comes(P,asked([ward('Ada'),shock]),9);eq(note(P),[],'your own ward');
+    await comes(P,asked([shock]),10);eq(note(P),[]);
     // a friend's page has it too
     const F=await page(friend('Ben',{ready:true,cards:CARDS,decision:5,view:asked([ward('Ada'),shock]),frames:[picture()]}));eq(note(F),[KEEP],'a friend');
     // nor your own game once it is over, though its last picture has the ward

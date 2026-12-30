@@ -2127,6 +2127,14 @@ class SeatViewTest {
     assertEquals("Bottomless Pool // Locker Room", room.getName());
     assertNull(SeatView.now(room, b.you));
 
+    // no text either way, and only the type tells that it is now an artifact too
+    b = new Board();
+    b.theirs("Grizzly Bears");
+    Card metamorph = cast(b, "Phyrexian Metamorph");
+    var is = map(pictured(b, b.you, "bf", metamorph).get("now"));
+    assertEquals("Artifact Creature - Bear", str(is, "type"));
+    assertEquals("", str(is, "text"));
+
     // the type as printed, and another text
     b = new Board();
     b.theirs("Thieves' Guild Enforcer");
@@ -2135,7 +2143,8 @@ class SeatViewTest {
     assertEquals("Thieves' Guild Enforcer", SeatView.now(rogue, b.you).as());
 
     // one that copied a card of its own name says nothing of it: here the Impostor that is a Rogue
-    b.game.getAction().moveToGraveyard(onTable(b, "Thieves' Guild Enforcer", ZoneType.Battlefield), null);
+    Card enforcer = onTable(b, "Thieves' Guild Enforcer", ZoneType.Battlefield);
+    b.game.getAction().moveToGraveyard(enforcer, null);
     Card twin = cast(b, "Sakashima the Impostor");
     assertTrue(twin.isCloned());
     assertEquals(rogue.getOracleText(), SeatView.now(twin, b.you).text());

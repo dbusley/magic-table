@@ -24,7 +24,7 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 /* no overflow here: the edge of one that enters lies outside the line. The name is cut inside it */
 .c .worn{display:block;position:relative;min-width:0;margin-top:2px;padding:0 3px;border-left:3px solid var(--k,#a9a392);border-radius:3px;background:#e2dbc8;font-size:11px;line-height:14px}.c .worn>bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c.p>.worn{grid-column:1/-1}#table .c .worn.can{box-shadow:0 0 0 2px var(--gold)}.c .worn:focus-visible{outline:2px solid var(--cink)}
 .bar .pile{padding:0;border:0;background:none;color:var(--dim);text-decoration:underline dotted}
-#heap{padding:0;width:min(560px,94vw);overflow:hidden}#heap>div{max-height:84vh;overflow:auto;padding:16px 18px}#heap h1{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:17px;margin:0 0 8px}.pr{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.pr>img{flex:none;width:122px;height:170px;object-fit:contain}.pr b{display:block}.pr i{display:block;font-style:normal;color:var(--dim)}.pr p{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}
+#heap{padding:0;width:min(560px,94vw);overflow:hidden}#heap>div{max-height:84vh;overflow:auto;scroll-padding-top:72px;padding:0 18px 16px}#heap h1{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:17px;margin:0;padding:16px 0 8px}.pr{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.pr>img{flex:none;width:122px;height:170px;object-fit:contain}.pr b{display:block}.pr i{display:block;font-style:normal;color:var(--dim)}.pr p{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 #mid .ward{margin:0;font-size:11px;line-height:13px;color:var(--gold)}
 .h .c{width:104px;min-height:44px}.h .c.x{width:34px;background:#3a4f48;border-left-color:#4b635b;box-shadow:0 0 0 1px var(--edge)}.ld{background:var(--felt);border-left:5px solid var(--k,#a9a392);box-shadow:0 0 0 1px var(--edge);border-radius:6px;padding:4px 10px 4px 9px;font-size:12.5px;cursor:default}.ld em{font-style:normal;color:var(--dim)}
 .field.small{gap:6px}.small .row,.row.small{gap:6px 5px}.small .c{width:100px;min-height:54px;border-left-width:5px;font-size:11px}.small .c .f{flex-wrap:wrap}.small .c .f i{flex:1 1 0;min-width:min-content}.small .c .pt{font-size:12px;white-space:nowrap}.me .small .c.a{transform:translateY(-3px)}.them .small .c.a{transform:translateY(3px)}.small .ld{font-size:11.5px}
@@ -423,7 +423,8 @@ return{name:n,as:now&&now.as||'',cost,type:now?now.type:c.type||'',text:((now?no
 // the rows of a pile's window, newest first
 function pile(cards,texts){return[...cards].reverse().map(c=>c.n?textOf(c,texts):{name:'A face-down card',as:'',cost:'',type:'',text:''})}
 // The note for a ward of the other player on the stack, or ''. own is your name. Forge writes 'Ward {2} (...)' and 'Ward—...'
-function wardNote(stack,own){const ward=own&&stack.find(s=>s.by!=own&&/^Ward(?: \{|\u2014)/.test(s.d||''));if(!ward)return'';
+// and, with a word before the cost, 'Ward Waterbend {4} (...)'
+function wardNote(stack,own){const ward=own&&stack.find(s=>s.by!=own&&/^Ward(?: [^({]*\{|\u2014)/.test(s.d||''));if(!ward)return'';
 const cost=/^Ward ((?:\{[^{}]*\})+)(?= \(|$)/.exec(ward.d);
 return cost?`Ward: keep ${cost[1]} ready. You are asked to pay when this resolves.`:'Ward: you are asked to pay when this resolves.'}
 // The phases that one answer leads to (spec 076), as {'Attack':{id:'pass',hint:'...'}}. Only what the question offers,
@@ -554,7 +555,7 @@ function lands(L){const m={};for(const c of L){const k=c.n+'|'+(c.ct||'')+(c.now
 // and a count, unless a choice is to be made with one of those that would go
 function wornLines(c,p,on,players,asked){const all=[],under=id=>{for(const a of on.get(id)||[]){all.push(a);under(a.i)}};under(c.i);
 const fold=all.length>3&&!all.slice(2).some(a=>asked[a.i]),name=a=>{const by=players.find(x=>x.bf.includes(a)).name;return(by!=p.name?by+"'s ":'')+(a.n||'a face-down card')};
-const out=(fold?all.slice(0,2):all).map(a=>{const e=el('span','worn');e.append(el('bdi','',name(a)));e.dataset.i=a.i;e.setAttribute('tabindex','0');
+const out=(fold?all.slice(0,2):all).map(a=>{const e=el('span','worn');e.append(el('bdi','',name(a)));e.dataset.i=a.i;
 if(a.n){paint(e,a.n);e.now=a.now;const more=[a.c?counters(a.c):'',a.h].filter(x=>x).join('\n');if(more)e.dataset.more=more}return e});
 if(fold){const e=el('span','worn');e.append(el('bdi','',`and ${all.length-2} more`));e.setAttribute('tabindex','0');e.dataset.h='Also on it';e.dataset.list=all.slice(2).map(name).join('\n');out.push(e)}
 return out}
