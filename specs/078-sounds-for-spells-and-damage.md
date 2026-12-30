@@ -2,7 +2,7 @@
 id: "078-sounds-for-spells-and-damage"
 title: "Sounds when a spell is cast and when damage is dealt"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "077-see-that-something-happened"
 produces: []
