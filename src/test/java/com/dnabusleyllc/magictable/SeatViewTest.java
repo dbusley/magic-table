@@ -4,6 +4,7 @@ package com.dnabusleyllc.magictable;
 import static com.dnabusleyllc.magictable.SeatText.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import forge.card.CardStateName;
 import forge.game.GameLogEntryType;
 import forge.game.ability.AbilityFactory;
 import forge.game.ability.AbilityUtils;
@@ -20,6 +21,7 @@ import forge.game.player.Player;
 import forge.game.spellability.AbilitySub;
 import forge.game.spellability.SpellAbility;
 import forge.game.trigger.WrappedAbility;
+import forge.game.zone.Zone;
 import forge.game.zone.ZoneType;
 import forge.util.MyRandom;
 import java.io.BufferedReader;
@@ -2066,6 +2068,13 @@ class SeatViewTest {
     assertEquals(
         SeatView.shown(armor, b.you, false).attachedTo(),
         SeatView.shown(armor, b.them, false).attachedTo());
+
+    // neither on what is not on the battlefield, nor from there
+    Card gone = b.yourGraveyard("Hill Giant"), away = b.yourExile("Gray Ogre");
+    sword.setEntityAttachedTo(gone);
+    away.setEntityAttachedTo(bears);
+    assertFalse(pictured(b, b.you, "bf", sword).containsKey("on"));
+    assertFalse(pictured(b, b.you, "ex", away).containsKey("on"));
   }
 
   @Test
@@ -2108,6 +2117,39 @@ class SeatViewTest {
     assertTrue(clone.getType().hasCreatureType("Angel"));
     assertNull(SeatView.now(clone, b.you));
     assertFalse(pictured(b, b.you, "bf", clone).containsKey("now"));
+
+    // a Room reads otherwise than what is printed, and has copied nothing
+    b = new Board();
+    Card room = b.yours("Bottomless Pool");
+    room.unlockRoom(b.you, CardStateName.LeftSplit);
+    assertNull(SeatView.now(room, b.you), room.getName());
+    room.unlockRoom(b.you, CardStateName.RightSplit);
+    assertEquals("Bottomless Pool // Locker Room", room.getName());
+    assertNull(SeatView.now(room, b.you));
+
+    // the type as printed, and another text
+    b = new Board();
+    b.theirs("Thieves' Guild Enforcer");
+    Card rogue = cast(b, "Sakashima the Impostor");
+    assertEquals("Legendary Creature - Human Rogue", String.valueOf(rogue.getType()));
+    assertEquals("Thieves' Guild Enforcer", SeatView.now(rogue, b.you).as());
+
+    // one that copied a card of its own name says nothing of it: here the Impostor that is a Rogue
+    b.game.getAction().moveToGraveyard(onTable(b, "Thieves' Guild Enforcer", ZoneType.Battlefield), null);
+    Card twin = cast(b, "Sakashima the Impostor");
+    assertTrue(twin.isCloned());
+    assertEquals(rogue.getOracleText(), SeatView.now(twin, b.you).text());
+    assertEquals("", SeatView.now(twin, b.you).as());
+
+    // Forge throws while it is asked
+    Card broken =
+        new Card(9999, b.game) {
+          @Override
+          public Zone getZone() {
+            throw new IllegalStateException("as Forge might");
+          }
+        };
+    assertNull(SeatView.now(broken, b.you));
   }
 
   @Test
@@ -2153,6 +2195,22 @@ class SeatViewTest {
     priority(b, "pass");
     assertFalse(card(b, "you", "battlefield", spider).containsKey("now"));
 
+    // face down, but with a name and a creature type that Psychic Paper gives it
+    b = new Board();
+    b.yourGraveyard("Emeritus of Ideation");
+    spider = cast(b, "Superior Spider-Man");
+    b.faceDown(spider);
+    Card paper = b.theirs("Psychic Paper");
+    paper.attachToEntity(spider, null);
+    paper.addNamedCard("Grizzly Bears");
+    paper.setChosenType("Bear");
+    b.game.getAction().checkStaticAbilities();
+    assertEquals("Grizzly Bears", spider.getName());
+    assertTrue(spider.isFaceDown() && spider.isCloned());
+    assertNull(SeatView.now(spider, b.you));
+    assertNull(SeatView.now(spider, b.them));
+    assertFalse(pictured(b, b.you, "bf", spider).containsKey("now"));
+
     // theirs, face down in exile
     b = new Board();
     Card hidden = b.faceDown(b.theirExile("Serra Angel"));
@@ -2181,6 +2239,13 @@ class SeatViewTest {
     assertEquals("Serra Angel", angel.getName());
     assertEquals("", SeatView.now(copy, b.you).as());
     assertFalse(map(pictured(b, b.you, "bf", copy).get("now")).containsValue("Serra Angel"));
+    // nor for a creature that has no text, where only its cost tells the two apart
+    b = new Board();
+    Card bear = b.faceDown(b.theirs("Grizzly Bears"));
+    copy = cast(b, "Sakashima the Impostor");
+    bear.forceTurnFaceUp();
+    assertEquals("Grizzly Bears", bear.getName());
+    assertEquals("", SeatView.now(copy, b.you).as());
     // and one that lay face up gives it
     b = new Board();
     b.theirs("Serra Angel");

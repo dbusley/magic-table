@@ -817,6 +817,13 @@ class Page(unittest.TestCase):
         self.assertEqual(got[1], {'name': 'Spider', 'as': '', 'cost': '', 'type': 'Instant', 'text': 'Draw.'})
         self.assertEqual(got[2], {'name': 'Spider', 'as': '', 'cost': '{2}{U}{B}', 'type': 'Creature', 'text': 'Printed.'})
         self.assertEqual(got[3], {'name': 'constructor', 'as': '', 'cost': '', 'type': '', 'text': ''})
+        # two copies of one name are two choices where they are not alike
+        other = dict(now, text='Trample')
+        for second, count in ((now, 1), (other, 2)):
+            v = view('attack', [offer(i, 'attack', 'Spider', 'Battlefield', creature=True) for i in ('#0', '#1')])
+            for c, what in zip(v['question']['choices'], (now, second)):
+                c['card']['now'] = what
+            self.assertEqual(len(pure(['choices', v])[0]), count, second)
         side = got[4]['players'][0]
         self.assertEqual((side['bf'][0]['now'], side['bf'][0]['on'], side['ex'][0]['now']), (now, 2, spell))
         self.assertEqual(played()['copyBox'], 'ok', played()['copyBox'])
@@ -4820,9 +4827,13 @@ async auraOnCreature(){
     S.posts=[];await comes(P,view,7);await P.pass(600);
     const card=onBoard(P,'Bear')[0];card.onkeydown({key:'Enter',target:card.querySelectorAll('.worn')[1],preventDefault(){},stopPropagation(){}});await settle();eq(S.posts,[]);
     // the line keeps the focus over a new drawing
-    const again=card.querySelectorAll('.worn')[0];again.focus();
+    const again=card.querySelectorAll('.worn')[1];again.focus();
     S.frames.push(picture({nlog:1,log:['x']}));await P.pass(1000);
-    eq(P.document.activeElement.textContent,'Ethereal Armor');
+    eq([P.document.activeElement.textContent,P.document.activeElement!==again],['Spirit Link',true],'a line with no choice');
+    // four are two and a count
+    const four=JSON.parse(JSON.stringify(view));four.question.choices=[];four.you.battlefield.push(on(16,'Holy Strength',10));
+    const F=await page(server({decision:5,view:four,cards:KNOWN}));
+    eq(lines(onBoard(F,'Bear')[0]),['Ethereal Armor','Spirit Link','and 2 more']);
     // more than three become two and a count, which names the others
     const many=JSON.parse(JSON.stringify(view));many.question.choices=[];many.you.battlefield.push(on(16,'Holy Strength',10),on(17,'Rancor',10));
     const M=await page(server({decision:5,view:many,cards:KNOWN}));
@@ -4832,7 +4843,12 @@ async auraOnCreature(){
     await M.key('Escape');await focused(M,more);assert(boxed(M).includes('Rancor'),'and under the focus');
     // one of those that would go can be chosen: then all are shown
     many.question.choices=view.question.choices;const N=await page(server({decision:5,view:many,cards:KNOWN}));
-    eq(lines(onBoard(N,'Bear')[0]).length,5)},
+    eq(lines(onBoard(N,'Bear')[0]).length,5);
+    // an Aura that enters drops in with its gold edge around its line, and the name is cut short inside it
+    const before=boardOf([{i:1,n:'Bear',pt:'2/2'}]),after=boardOf([{i:1,n:'Bear',pt:'3/3'},{i:2,n:'Ethereal Armor',on:1}]);after.nlog=1;after.log=['x'];
+    const W=await page(watched(before,{cards:KNOWN}));await push(W,after);
+    const worn=onBoard(W,'Bear')[0].querySelector('.worn');
+    eq([worn.classList.contains('fx-in'),worn.children.map(e=>[e.tagName,e.textContent])],[true,[['BDI','Ethereal Armor']]])},
 async copyBox(){
     const f=boardOf([{i:6,n:SPIDER,pt:'4/4',now:COPY},{i:8,n:SPIDER,pt:'4/4',now:Object.assign({},COPY,{as:''})}]);
     f.players[0].ex=[{i:7,n:SPIDER,now:Object.assign({as:''},SPELL)}];
@@ -4851,7 +4867,11 @@ async copyBox(){
     const spell=Q.$('.me .h').children.find(e=>e.dataset.n==SPIDER);
     assert(spell.textContent.includes('prepared spell'),spell.textContent);assert(!spell.textContent.includes('{2}'),spell.textContent);
     await pointAt(Q,spell);eq(Q.$('#tip').children.map(x=>x.textContent).slice(0,3),[SPIDER,'Instant',SPELL.text]);
-    assert(!boxed(Q).includes('Printed'),boxed(Q))},
+    assert(!boxed(Q).includes('Printed'),boxed(Q));
+    // copied lands of one name lie apart where they are not alike
+    const land=(i,text)=>({i,n:'Mountain',l:1,now:{as:'',type:'Land',text}});
+    const L=await page(watched(boardOf([land(1,'One.'),land(2,'One.'),land(3,'Two.')]),{cards:KNOWN}));
+    eq(L.$('#table').querySelectorAll('.field .ld').map(e=>e.textContent),['2 Mountain','Mountain'])},
 async pileWindow(){
     const f=boardOf([]);f.players[0].gy=[{i:1,n:'Shock'},{i:2,n:'Ethereal Armor'}];
     f.players[0].ex=[{i:3,n:'Elk'},{i:0,n:''},{i:7,n:SPIDER,now:Object.assign({as:''},SPELL)}];
@@ -4910,7 +4930,10 @@ async pileBesideQuestion(){
     await P.click(button());S.frames.push(picture({nlog:1,log:['x']}));const old=button();await P.pass(1000);assert(button()!==old);
     await P.click(P.$('#shut'));assert(P.document.activeElement===button(),'the new button');
     eq([marked(),S.posts],[before,[]]);
-    await P.press('Done');eq(S.posts.map(x=>x[1].answer),['#0'])},
+    // the arrow keys pressed in the window move neither the picture nor the marks
+    S.posts=[];await comes(P,view,6);await P.pass(600);await P.click(onBoard(P,'Ox')[0]);const now=[marked(),P.$('#pos').value];eq(now[0][0],['Ox']);
+    await P.click(button());await P.key('ArrowLeft',false,P.$('#shut'));await P.key('ArrowRight',false,P.$('#shut'));await P.click(P.$('#shut'));
+    eq([marked(),P.$('#pos').value],now)},
 async wardNote(){
     const note=P=>P.$('#mid').querySelectorAll('.ward').map(e=>e.textContent);
     const ward=(by,d)=>({card:4,name:'Emeritus of Ideation',by,text:d||WARD}),shock={card:3,name:'Shock',by:'Ada',text:'Shock (3) - Shock (3) deals 2 damage to Emeritus of Ideation (4).'};
@@ -4924,6 +4947,11 @@ async wardNote(){
     await comes(P,asked([shock]),9);eq(note(P),[]);
     // a friend's page has it too
     const F=await page(friend('Ben',{ready:true,cards:CARDS,decision:5,view:asked([ward('Ada'),shock]),frames:[picture()]}));eq(note(F),[KEEP],'a friend');
+    // nor your own game once it is over, though its last picture has the ward
+    const last=picture({nlog:1,log:['x']});last.stack=[{n:'Emeritus of Ideation',by:'Ben',d:WARD}];
+    const O=server({decision:5,view:asked([ward('Ben')]),cards:CARDS});const Q=await page(O);eq(note(Q),[KEEP]);
+    O.frames.push(last);Object.assign(O,{live:false,result:'Ben wins on turn 1',decision:0});await Q.pass(10000);
+    eq([Q.$('#mid').querySelectorAll('.st').length,note(Q)],[1,[]],'over');
     // and a replay does not
     const f=picture();f.stack=[{n:'Emeritus of Ideation',by:'Ben',d:WARD}];
     const R=await page(watched(f,{cards:CARDS,live:false,hash:'#g1'}));eq([R.$('#mid').querySelectorAll('.st').length,note(R)],[1,[]])}});
@@ -4975,6 +5003,12 @@ def played(only=None):
 class Seat(unittest.TestCase):
     def test_an_aura_is_on_its_creature(self):
         self.played('auraOnCreature')
+        # the edge of an Aura that enters lies 4px outside its line, so the line cuts nothing off: the name does
+        line = rule('.c .worn')
+        self.assertNotIn('overflow', line)
+        self.assertIn('position:relative', line)
+        for want in ('display:block', 'white-space:nowrap', 'overflow:hidden', 'text-overflow:ellipsis'):
+            self.assertIn(want, rule('.c .worn>bdi'))
 
     def test_a_pile_opens_beside_a_question(self):
         self.played('pileBesideQuestion')

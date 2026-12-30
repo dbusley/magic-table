@@ -929,7 +929,15 @@ class TableTest {
             + "\"gy\":[],\"ex\":[],\"bf\":[]}]}";
     ObjectNode one = (ObjectNode) Games.JSON.readTree(picture.formatted(now, spell));
     // What is not on the list does not reach the page from inside `now` either.
-    String more = now.substring(0, now.length() - 1) + ",\"under\":\"SECRET\"}";
+    // Every name that a card has anywhere: none of them may come with it.
+    StringBuilder more = new StringBuilder(now.substring(0, now.length() - 1));
+    for (String field :
+        List.of(
+            "i", "id", "n", "name", "h", "ct", "under", "faceDown", "printed", "from", "of", "cost",
+            "col", "pt", "on", "now", "owner", "hand", "attachedTo")) {
+      more.append(",\"").append(field).append("\":\"SECRET\"");
+    }
+    more.append('}');
     ObjectNode other = (ObjectNode) Games.JSON.readTree(picture.formatted(more, spell));
     // The owner's page, the friend's, and nobody's.
     for (String viewer : List.of("Ada", "Ben", "")) {
@@ -949,6 +957,11 @@ class TableTest {
           viewer.equals("Ben") ? 1 : 0,
           seen.get("players").get(1).get("hand").findValues("now").size(),
           viewer);
+    }
+    // A `now` that is no object does not get through at all.
+    for (String odd : List.of("\"SECRET\"", "[\"SECRET\"]")) {
+      ObjectNode strange = (ObjectNode) Games.JSON.readTree(picture.formatted(odd, odd));
+      assertFalse(Table.seen(strange, "Ada").toString().contains("SECRET"), odd);
     }
   }
 
