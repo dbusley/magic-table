@@ -404,4 +404,4 @@ To rebuild `runtime.zip` from Forge's source, run `make runtime`. See `THIRD-PAR
 
 The engine and card data are the work of the [Forge](https://github.com/Card-Forge/forge) team and its contributors. This project adds the pilots, the viewer and a small patch.
 
-The code is licensed under GPL-3.0, the same as Forge. See `LICENSE`. The licences of everything else in `runtime.zip` are listed in `THIRD-PARTY.md`.
+The code is licensed under GPL-3.0, the same as Forge. See `LICENSE`. The licences of everything else in `runtime.zip` and in the download for Windows are listed in `THIRD-PARTY.md`.
