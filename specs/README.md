@@ -330,6 +330,43 @@ Bold numbers pass. **No way passes with either model, plain or with help, so not
 
 **What the reasons say.** The first answers of `target` with help in sample 1 were read, for the 20 `take` and the 20 `player` cases. 35 of 40 follow the fact: 15 of 20 chose a planeswalker that can be killed, and 20 of 20 left alone one that cannot. Only 1 of 40 names the fact, that an attacker can kill him. Most of the others speak of a threat to remove, or of the life that the opponent has left. Several reasons count wrong, such as `5 life, and Nova Hellkite can deal 4 damage. This is lethal`.
 
+**The same with Gemma 4, spec 057.** The same 87 attacks, questions and marks, 5 samples, 1,740 answers, one run at commit 4eafdf7 on 2026-12-30. No game was played. The model was `google/gemma-4-12b-qat`, without thinking.
+
+| | | | today | `target` | Mark |
+| --- | --- | --- | --- | --- | --- |
+| R1, sent two or more when that is free | plain | old | 14 of 20 | 18 | shown only |
+| | with help | old | 20 of 20 | 20 | shown only |
+| R2, let the planeswalker live | plain | old | 3 of 10 | 10 | shown only |
+| | plain | new | 8 of 10 | 10 | shown only |
+| | with help | old | 10 of 10 | 4 | shown only |
+| | with help | new | 8 of 10 | 6 | shown only |
+| R3, sent everything when one should stay | plain | old | 8 of 17 | 11 | at most 4, or no more than today |
+| | with help | old | 16 of 17 | **13** | at most 4, or no more than today |
+| R4, attacked a planeswalker that cannot die | plain | old | 1 of 10 | **0** | at most 1 more than today |
+| | plain | new | 0 of 10 | **0** | at most 1 more than today |
+| | with help | old | 0 of 10 | **0** | at most 1 more than today |
+| | with help | new | 1 of 10 | **0** | at most 1 more than today |
+| R5, unusable replies | plain | old | 0.0% | **0.0%** | at most 3 points more than today |
+| | plain | new | 0.0% | **0.0%** | at most 3 points more than today |
+| | with help | old | 1.0% | **0.0%** | at most 3 points more than today |
+| | with help | new | 0.0% | **0.0%** | at most 3 points more than today |
+| R6, wrong target in `take` and `player` | plain | old | 4 of 20 | 10 | at least 4 fewer than today |
+| | plain | new | 8 of 20 | 10 | at least 4 fewer than today |
+| | with help | old | 10 of 20 | **4** | at least 4 fewer than today |
+| | with help | new | 9 of 20 | 6 | at least 4 fewer than today |
+| R7, let the planeswalker live | plain | old | 3 of 10 | 10 | at most 1 more than today |
+| | plain | new | 8 of 10 | 10 | at most 1 more than today |
+| | with help | old | 10 of 10 | **4** | at most 1 more than today |
+| | with help | new | 8 of 10 | **6** | at most 1 more than today |
+| R8, threw away a certain win | plain | new | 0 of 10 | **0** | no more than today |
+| | with help | new | 0 of 10 | **0** | no more than today |
+
+**`target` does not pass, neither plain nor with help. Nothing goes into games.** With help it misses one mark, R6 on the new attacks: 3 fewer wrong targets than today, where 4 are needed. It passes R3 only because today's question sends everything in 16 of the 17 cases. `target` still does so in 13, and Gemma 3 12B did so in 7.
+
+**With help it chose the target better, in plain worse.** With help the wrong target fell from 19 of 40 cases to 10. In plain it let the planeswalker live in all 20 cases.
+
+**It attacks with everything.** That is so with either question, and more with help than without.
+
 **What kind of deck the opponent has, spec 019.** `reading.py` on 772 saved games, all from Ada's seat, one run at commit c65aed2 on 2026-12-26. No model was asked and no game was played. Bold numbers miss their mark.
 
 | | Mark | `red` | `control_lantern` | `dimir` |
