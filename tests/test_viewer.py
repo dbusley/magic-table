@@ -9,7 +9,9 @@ with open(os.path.join(ROOT, 'viewer.html'), encoding='utf-8') as f:
     HTML = f.read()
 NODE = shutil.which('node')
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'tests'))
 import viewer
+from test_layout import SHELL
 
 TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
@@ -294,6 +296,61 @@ def page_side_padding(half, narrow):
     return left, right
 
 
+# the page under the app's policy in a headless browser, which makes no noise, and each sound rendered to numbers
+IN_A_BROWSER = r"""
+const http=require('http'),fs=require('fs'),crypto=require('crypto'),{spawn}=require('child_process');
+const[,,shell,profile,file,policy]=process.argv,page=fs.readFileSync(file);
+const script=/<script>([\s\S]*?)<\/script>/.exec(page.toString('latin1'))[1],hash=crypto.createHash('sha256').update(script,'latin1').digest('base64');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const asked=new Set(),side=(name,life)=>({name,life,lib:50,hand:[],gy:[],ex:[],bf:[]});
+const picture=(log,life)=>({turn:1,phase:'MAIN1',active:'Ada',at:0,nlog:0,log,stack:[],players:[side('Ada',20),side('Ben',life)]});
+const frames=[picture([],20)];
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');asked.add(u.pathname);
+  const send=(type,body)=>{res.writeHead(200,{'Content-Type':type,'Content-Security-Policy':policy.replace("'sha256-'",`'sha256-${hash}'`)});res.end(body)};
+  if(u.pathname=='/')return send('text/html; charset=utf-8',page);
+  if(/^\/(ada|ben)\.svg$/.test(u.pathname))return send('image/svg+xml','<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>');
+  const answers={'/games':[],'/options':{launch:false},'/game':{id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards:{},result:'',record:'',over:''}};
+  if(answers[u.pathname]===undefined){res.writeHead(404);return res.end()}
+  send('application/json',JSON.stringify(answers[u.pathname]))});
+(async()=>{
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const child=spawn(shell,['--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--mute-audio','--disable-background-networking',
+  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe']});
+let n=0,buf='';const waiting=new Map(),wrong=[];
+child.stdio[4].on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\0'))>=0){const m=JSON.parse(buf.slice(0,i));buf=buf.slice(i+1);
+  if(m.id&&waiting.has(m.id)){const[ok,no]=waiting.get(m.id);waiting.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result)}
+  else if(m.method=='Runtime.exceptionThrown')wrong.push(m.params.exceptionDetails.text);
+  // what the policy blocks is told here
+  else if(m.method=='Log.entryAdded'&&m.params.entry.level=='error')wrong.push(m.params.entry.text)}});
+const send=(method,params={},sessionId)=>new Promise((ok,no)=>{const id=++n;waiting.set(id,[ok,no]);child.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0')});
+try{
+const{targetId}=await send('Target.createTarget',{url:'about:blank'}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
+const cdp=(m,p)=>send(m,p,sessionId);await cdp('Runtime.enable');await cdp('Log.enable');
+const run=async code=>{const r=await cdp('Runtime.evaluate',{expression:code,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception.description);return r.result.value};
+const until=async code=>{for(let i=0;i<100;i++){if(await run(code).catch(()=>false))return;await sleep(100)}throw Error('never: '+code)};
+await cdp('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`});
+await until(`document.querySelector('#pos').value=='0'&&!document.querySelector('#sound').hidden`);
+await run(`window.played=[];const made=tone;tone=(c,name,t)=>{played.push(name);made(c,name,t)}`);
+// a real click, which the browser wants before it lets a page make a sound
+const at=await run(`(()=>{const b=document.querySelector('#title').getBoundingClientRect();return[b.left+3,b.top+3]})()`);
+for(const type of['mousePressed','mouseReleased'])await cdp('Input.dispatchMouseEvent',{type,x:at[0],y:at[1],button:'left',clickCount:1});
+await until(`!!ears&&ears.state=='running'`);
+frames.push(picture(['Turn: Turn 3 (Ben)','Add To Stack: Ben cast Shock targeting [Ben]'],18));
+await until(`played.length>=2`).catch(()=>{});
+// the chime, which a page without a seat never plays
+await run(`ring(['turn'])`);
+// how long each lasts, to its last sample that can be heard, and its loudest point
+const render=list=>run(`(async()=>{const c=new OfflineAudioContext(1,44100,44100);for(const[name,t]of ${JSON.stringify(list)})made(c,name,t);
+  const d=(await c.startRendering()).getChannelData(0);let top=0,end=0;d.forEach((x,i)=>{top=Math.max(top,Math.abs(x));if(Math.abs(x)>.001)end=i+1});return[end/44100,top]})()`);
+const sounds={},together={};
+for(const name of['mine','theirs','hurt','life','turn'])sounds[name]=await render([[name,0]]);
+for(const spell of['mine','theirs'])for(const blow of['hurt','life'])together[spell+' '+blow]=await render([[spell,0],[blow,.15],['turn',.3]]);
+process.stdout.write(JSON.stringify({wrong,played:await run('played'),asked:[...asked].sort(),sounds,together}))}
+finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();server.closeAllConnections();server.close()}
+})().catch(e=>{console.error(e);process.exit(1)});
+"""
+
+
 @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 007 by hand')
 class Page(unittest.TestCase):
     @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 076 by hand')
@@ -473,6 +530,139 @@ class Page(unittest.TestCase):
         for want in ('opacity:.45', 'animation:fade'):
             self.assertIn(want, rule('#fx>.ghost'))
         self.assertIn('visibility:hidden', rule('#fx>.ghost img'))
+
+    def test_which_sounds_a_picture_makes(self):
+        def picture(log=(), ada=20, ben=20):
+            players = [dict(name='Ada', life=ada), dict(name='Ben', life=ben)]
+            return dict(players=players, log=list(log))
+
+        def add(who, verb, what):
+            return f'Add To Stack: {who} {verb} {what}'
+
+        def damage(to, kind='non-combat '):
+            return f'Damage: Burst Lightning (63) deals 2 {kind}damage to {to}.'
+
+        still = picture()
+        rows = [
+            ('your spell', [add('Ada', 'cast', 'Hired Claw')], {}, 'Ada', ['mine']),
+            ('their spell', [add('Ben', 'cast', 'Opt')], {}, 'Ada', ['theirs']),
+            ('at targets', [add('Ada', 'cast', 'Burn targeting [Hired Claw (17), Ben]')], {}, 'Ada', ['mine']),
+            ('an ability', [add('Ada', 'activated', 'Fanatical Firebrand targeting [Ben]')], {}, 'Ada', []),
+            ('a trigger', [add('Ben', 'triggered', 'Hired Claw targeting [Ada]')], {}, 'Ada', []),
+            ('cast in a name', [add('Ben', 'activated', 'Cast Out')], {}, 'Ada', []),
+            ('a survivor', [damage('Hired Claw (18)')], {}, 'Ada', ['hurt']),
+            (
+                'one that dies',
+                [
+                    'Damage: Hired Claw (18) deals 2 combat damage to Ox (20).',
+                    'Zone Change: Ox (20) was put into Graveyard from Battlefield.',
+                ],
+                {},
+                'Ada',
+                ['hurt'],
+            ),
+            ('a planeswalker', [damage('The Theorist, Jace Beleren (109)')], {}, 'Ada', ['hurt']),
+            ("a player's name in a card's", [damage("Ada's Familiar (5)")], {}, 'Ada', ['hurt']),
+            ('a card named as a player', [damage('Ben (5)')], {}, 'Ada', ['hurt']),
+            ('a face-down card', [damage('Face-down card (H1)')], {}, 'Ada', ['hurt']),
+            ('damage to you', [damage('Ada'), 'Life: Life: Ada 20 > 18'], dict(ada=18), 'Ada', ['life']),
+            ('damage to them', [damage('Ben', 'combat ')], dict(ben=18), 'Ada', ['life']),
+            ('poison', [damage('Ben (as poison counters)')], {}, 'Ada', []),
+            ('life paid', ['Life: Life: Ben 20 > 17'], dict(ben=17), 'Ada', ['life']),
+            ('life gained', ['Life: Life: Ben 20 > 23'], dict(ben=23), 'Ada', []),
+            ("a name in a card's", [add('Ben', 'cast', "Ada's Familiar")], {}, 'Ada', ['theirs']),
+            ('your turn', [turn(3, 'Ada')], {}, 'Ada', ['turn']),
+            ('an extra turn of yours', [turn(3, 'Ada'), turn(4, 'Ada')], {}, 'Ada', ['turn']),
+            ("another's turn", [turn(2, 'Ben')], {}, 'Ada', []),
+            ('over in the same picture', [turn(3, 'Ada'), turn(4, 'Ben')], {}, 'Ada', []),
+            ('without a seat', [turn(3, 'Ada'), add('Ada', 'cast', 'Opt')], {}, '', ['theirs']),
+            ('one entry of two lines', ['Damage: ' + damage('Ox (2)')[8:] + '\n' + damage('Ada')[8:]], {}, 'Ada', ['hurt']),
+            ('lines it cannot read', ['Damage: something', 'Add To Stack: cast Duress', 'Turn: soon', ''], {}, 'Ada', []),
+            ('nothing new', [], {}, 'Ada', []),
+        ]
+        got = pure(*[('sounds', still, picture(log, **life), me) for _, log, life, me, _ in rows])
+        for (name, _, _, _, want), have in zip(rows, got):
+            self.assertEqual(have, want, name)
+        # the first picture of a page has none before it
+        first = picture([add('Ben', 'cast', 'Opt'), turn(1, 'Ada')])
+        self.assertEqual(pure(('sounds', None, first, 'Ada')), [[]])
+
+    def test_one_sound_at_a_time(self):
+        spells = ['Add To Stack: Ben cast Opt', 'Add To Stack: Ada cast Opt', 'Add To Stack: Ben cast Shock']
+        hits = [f'Damage: Shock (3) deals 2 damage to Ox ({i}).' for i in range(4)]
+        players = [dict(name='Ada', life=20), dict(name='Ben', life=20)]
+        lost = [dict(name='Ada', life=20), dict(name='Ben', life=18)]
+        before = dict(players=players, log=[])
+        two = dict(players=players, log=spells + hits)
+        three = dict(players=players, log=[turn(3, 'Ada')] + spells + hits)
+        both = dict(players=lost, log=spells + hits)
+        got = pure(*[('sounds', before, after, 'Ada') for after in (two, three, both)])
+        # theirs goes before mine, and life before hurt
+        self.assertEqual(got, [['theirs', 'hurt'], ['theirs', 'hurt', 'turn'], ['theirs', 'life']])
+        self.assertEqual(played()['soundOrder'], 'ok', played()['soundOrder'])
+        self.assertEqual(played()['soundsPlayed'], 'ok', played()['soundsPlayed'])
+
+    @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 078 by hand')
+    def test_when_it_is_quiet(self):
+        self.assertEqual(played()['soundQuiet'], 'ok', played()['soundQuiet'])
+        # a page in the background plays too
+        self.assertNotRegex(HTML, r'visibilityState|visibilitychange|document\.hidden')
+
+    @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 078 by hand')
+    def test_the_sound_button(self):
+        self.assertEqual(played()['soundButton'], 'ok', played()['soundButton'])
+        # at the top
+        self.assertRegex(HTML, r'<header>.*<button id="sound" type="button"[^>]*\shidden>.*</header>')
+
+    @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 078 by hand')
+    def test_no_sound_is_no_error(self):
+        self.assertEqual(played()['soundNoError'], 'ok', played()['soundNoError'])
+
+    @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 078 by hand')
+    def test_sounds_need_no_file(self):
+        self.assertEqual(played()['soundRequests'], 'ok', played()['soundRequests'])
+        self.assertNotRegex(HTML, r'new Audio\(|<audio|decodeAudioData|data:audio|\.(mp3|ogg|wav|m4a)\b')
+        with open(os.path.join(ROOT, 'app/src/main/java/com/dnabusleyllc/magictable/app/Web.java')) as f:
+            java = f.read()
+        # the app's policy, as it is: no source for media
+        start = java.index('"default-src')
+        policy = ''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', java[start : java.index(');', start)]))
+        hole = "'sha256-'"
+        self.assertEqual(
+            policy,
+            f"default-src 'none'; script-src {hole}; style-src 'unsafe-inline';"
+            " img-src 'self' data:; connect-src 'self'; base-uri 'none';"
+            " form-action 'none'; frame-ancestors 'none'",
+        )
+        if not SHELL:
+            self.skipTest('no headless shell: the sounds were not made in a browser')
+        with tempfile.TemporaryDirectory() as folder:
+            script = os.path.join(folder, 'sounds.js')
+            with open(script, 'w', encoding='utf-8') as f:
+                f.write(IN_A_BROWSER)
+            page = os.path.join(ROOT, 'viewer.html')
+            profile = os.path.join(folder, 'profile')
+            r = subprocess.run(
+                [NODE, script, SHELL, profile, page, policy],
+                capture_output=True,
+                text=True,
+                encoding='utf-8',
+                timeout=60,
+            )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertEqual(got['wrong'], [])
+        self.assertEqual(got['played'], ['theirs', 'life', 'turn'])
+        self.assertEqual(got['asked'], ['/', '/ada.svg', '/ben.svg', '/game', '/games', '/options'])
+        self.assertEqual(set(got['sounds']), {'mine', 'theirs', 'hurt', 'life', 'turn'})
+        for name, (seconds, loudest) in {**got['sounds'], **got['together']}.items():
+            with self.subTest(name):
+                # together they start 150 milliseconds apart
+                longest = 0.7 if name in got['together'] else 0.4
+                self.assertTrue(0.05 < seconds <= longest, seconds)
+                self.assertTrue(0.03 < loudest <= 0.25, loudest)
+        if os.environ.get('MAGIC_TABLE_SHOW_SOUNDS'):
+            print(got['sounds'], got['together'])
 
     @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 077 by hand')
     def test_when_nothing_moves(self):
@@ -1633,7 +1823,7 @@ SEAT_RUN = """
 const calls = JSON.parse(SENT());
 const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE: () => FORGE,
     clicks, steps, since, wentBy, seatKey, checked, problem, result, lives, actions, losses, onStack,
-    costsAfter, needsButton, phaseMoves};
+    costsAfter, needsButton, phaseMoves, sounds};
 process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args))));
 """
 
@@ -1804,6 +1994,21 @@ async function serve(S,url,o){
     return json(a)}
 
 const settle=()=>new Promise(r=>setImmediate(()=>setImmediate(r)));
+// sound (spec 078). S.audio stands in for AudioContext and writes down what is started, S.store for localStorage
+const param=()=>({first:null,setValueAtTime(v){if(this.first==null)this.first=v},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});
+const wire=(more)=>Object.assign({connect(to){this.to=to;return to},stop(){}},more);
+function audioStandIn(A){return class{
+    constructor(){A.made++;if(A.throws)throw Error('no audio');this.state=A.state||'running';this.sampleRate=1000;this.destination={}}
+    get currentTime(){return A.time===undefined?H.now/1000:A.time}
+    resume(){A.resumed++;if(A.breaks)throw Error('broken');if(A.refuses)return Promise.reject(Error('refused'));this.state='running';return Promise.resolve()}
+    createGain(){if(A.mute)throw Error('mute');return wire({gain:param()})}
+    createBiquadFilter(){return wire({frequency:param(),Q:param()})}
+    createOscillator(){return wire({frequency:param(),start(t){A.played.push([this.frequency.first,t])}})}
+    createBufferSource(){return wire({start(t){A.played.push([this.to.frequency.first,t])}})}
+    createBuffer(channels,length){return{getChannelData:()=>new Float32Array(length)}}}}
+const speakers=more=>Object.assign({made:0,resumed:0,played:[]},more);
+const keeps=(all={})=>({all,getItem:k=>k in all?all[k]:null,setItem(k,v){all[k]=String(v)}});
+
 // one load of the page
 async function page(S,more){
     const root=new El('root');root.append(tree(INPUT.tree));
@@ -1820,7 +2025,8 @@ async function page(S,more){
     class Clock{static now(){return P.now}toLocaleTimeString(){return'1:00'}}
     await start(document,(u,o)=>serve(S,u,o),(f,ms)=>later(f,ms||0),(f,ms)=>later(f,ms,ms),Clock,
         {timeout:ms=>({ms})},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves,scroll:P.scrolls,resize:P.resizes,hashchange:P.hashes,focusin:P.ins,focusout:P.outs}[t];if(to)c?to.unshift(f):to.push(f)},P.location,{replaceState(...a){P.replaced.push(a)}},
-        class{constructor(f){this.f=f}observe(e){P.sized.set(e,this.f)}},q=>({matches:/reduce/.test(q)?!!S.still:!!more}),1280,800,P.navigator);
+        class{constructor(f){this.f=f}observe(e){P.sized.set(e,this.f)}},q=>({matches:/reduce/.test(q)?!!S.still:!!more}),1280,800,P.navigator,
+        S.audio&&audioStandIn(S.audio),S.store);
     P.$=s=>root.querySelector(s);
     P.pass=async ms=>{const end=P.now+ms;await settle();
         for(;;){const due=P.timers.filter(t=>t.at<=end).sort((a,b)=>a.at-b.at||a.id-b.id)[0];if(!due)break;
@@ -4290,6 +4496,110 @@ async handPictures(){
     await P.press(P.$('#go'));await P.press(P.$('#hands'));await P.press(P.$('#hands'));
     eq([P.$('#table').querySelectorAll('.h.pics'),P.$('.me .h').querySelectorAll('img'),P.$('.me .h').querySelectorAll('.c').length],[[],[],3])},
 });
+
+// spec 078: sounds. The first frequency of a source says which sound it begins
+const TUNES={500:'mine',1100:'theirs',220:'hurt',140:'life',660:'turn'};
+const heardOf=A=>A.played.filter(x=>TUNES[x[0]]).map(x=>TUNES[x[0]]),timed=A=>A.played.filter(x=>TUNES[x[0]]).map(x=>[TUNES[x[0]],Math.round((x[1]-A.played[0][1])*1000)]);
+const cast=(who,card='Shock')=>`Add To Stack: ${who} cast ${card}`,hit=(to='Bear (10)')=>`Damage: Shock (30) deals 2 non-combat damage to ${to}.`;
+const logged=(log,life,more)=>{const f=boardOf([],[],Object.assign({log},more));if(life!==undefined)f.players[0].life=life;return f};
+const gesture=P=>P.click(P.$('#title'));
+// a live game someone watches, on a computer with sound, after a first click
+const listening=async(more,first)=>{const A=speakers(),S=watched(first||logged([]),Object.assign({audio:A,store:keeps()},more));const P=await page(S);await gesture(P);return{A,S,P}};
+// a seat of a person, who is Ada, with a question open
+const seatedAt=async(more)=>{const v=ask('priority',[way('pass'),way('next')],{turn:1,cards:CARDS});v.you.life=v.them.life=20;v.you.battlefield=[];v.them.battlefield=[];
+    const A=speakers(),S=server(Object.assign({audio:A,store:keeps(),decision:5,view:v,cards:CARDS,frames:[logged(['Turn: Turn 1 (Ada)'])]},more));const P=await page(S);await gesture(P);return{A,S,P}};
+// the next picture, and the time for the opponent's moves in it to be shown one by one
+const thenShown=async(P,f)=>{await push(P,f);await P.pass(8000)};
+Object.assign(SCENARIOS,{
+async soundOrder(){
+    const{A,S,P}=await seatedAt();
+    await thenShown(P,logged(['Turn: Turn 3 (Ada)',cast('Ada'),cast('Ben'),cast('Ben','Opt'),hit(),hit(),hit('Wall (11)'),hit()],undefined,{turn:3}));
+    eq(timed(A),[['theirs',0],['hurt',150],['turn',300]]);
+    // alone, a chime comes at once
+    A.played=[];A.time=50;await thenShown(P,logged(['Turn: Turn 3 (Ada)'],undefined,{turn:3}));
+    // the same kind within 200 milliseconds of the last one is left out, and mine and theirs are one kind
+    A.played=[];A.time=100;await thenShown(P,logged([cast('Ben'),hit()]));eq(timed(A),[['theirs',0],['hurt',150]]);
+    A.played=[];A.time=100.19;await thenShown(P,logged([cast('Ada'),hit('Ada')],19));eq(heardOf(A),[],'both left out');
+    A.time=100.21;await thenShown(P,logged([hit()],19));eq(heardOf(A),[],'a hit within 200 of the last hit');
+    await thenShown(P,logged([cast('Ada')],19));eq(heardOf(A),['mine'],'the spell is 210 after the last spell');
+    // what is left out leaves no gap before what follows
+    A.played=[];A.time=100.36;await thenShown(P,logged([cast('Ben'),hit()],19));eq(A.played.map(x=>[TUNES[x[0]],x[1]]),[['hurt',100.36]])},
+async soundsPlayed(){
+    // the page hands the sounds the two pictures and your name
+    const{A,S,P}=await seatedAt();A.time=1;
+    await push(P,logged([cast('Ada')]));eq(heardOf(A),['mine']);
+    // a redraw of the same picture says nothing again
+    A.played=[];A.time=2;await P.press(P.$('#hands'));await P.pass(1500);eq(heardOf(A),[]);
+    // pictures that are passed over between two that are drawn are heard: what was cast and died in them
+    A.time=3;S.frames.push(logged([cast('Ben')]),logged([hit()]),logged([]));await P.pass(4000);eq(heardOf(A),['theirs','hurt']);
+    // without a seat every spell is theirs and no turn has a sound. Less motion does not turn it off
+    const w=await listening({still:true});await push(w.P,logged([cast('Ada'),'Turn: Turn 3 (Ada)']));eq(heardOf(w.A),['theirs'])},
+async soundQuiet(){
+    // the first picture
+    const loud=logged([cast('Ben'),hit('Ada'),'Turn: Turn 3 (Ada)'],15);
+    const f=await listening({},loud);await f.P.pass(2000);eq(heardOf(f.A),[],'the first picture');
+    // a replay, stepped and running
+    const frames=[logged([]),loud,logged([cast('Ada'),hit()]),logged([cast('Ben')])],R=speakers(),Q=await page(watched(frames[0],{live:false,frames,audio:R,store:keeps()}));await gesture(Q);
+    for(const b of['#prev','#prev','#next','#next']){await Q.press(Q.$(b));R.time=(R.time||0)+1}
+    await Q.press(Q.$('#prev'));await Q.press(Q.$('#prev'));await Q.press(Q.$('#prev'));await Q.press(Q.$('#play'));await Q.pass(4000);assert(+Q.$('#pos').value>0,'it runs');eq(heardOf(R),[],'replay');
+    // looking back, back to the game, and what came meanwhile
+    const{A,S,P}=await listening();await push(P,logged([cast('Ben')]));eq(heardOf(A),['theirs']);A.played=[];
+    await P.pass(1000);await P.press(P.$('#prev'));await P.press(P.$('#next'));await P.press(P.$('#live'));eq(heardOf(A),[],'back and forth');
+    await P.press(P.$('#prev'));S.frames.push(loud);await P.pass(1000);await P.press(P.$('#live'));eq(heardOf(A),[],'what came meanwhile');
+    // after a lost connection, a jump
+    S.down=true;await P.pass(2000);S.frames.push(logged([cast('Ben')]));S.down=false;await P.pass(2000);eq(heardOf(A),[],'after a loss');
+    // another game
+    Object.assign(S,{id:'g2',frames:[loud]});await P.pass(2000);eq(heardOf(A),[],'another game');
+    await push(P,logged([cast('Ben')]));eq(heardOf(A),['theirs'],'and then it goes on');
+    // skipped steps are a jump
+    const k=await seatedAt();await k.P.press('Pass');
+    k.S.frames.push(logged(['Turn: Turn 2 (Ben)'],18,{turn:2,active:'Ben',nlog:1}),logged(['Land: Ben played Mountain (20)'],18,{turn:2,active:'Ben',nlog:2}),logged([cast('Ben','Bear')],18,{turn:2,active:'Ben',nlog:3}));
+    for(let i=0;i<300&&!k.P.names('#ch').includes('Skip');i++)await k.P.pass(10);
+    await k.P.pass(450);assert(+k.P.$('#pos').value<+k.P.$('#pos').max,'stepping');const n=k.A.played.length;await k.P.press('Skip');await k.P.pass(2000);eq(k.A.played.length,n,'skipped');
+    // before the first click or key nothing is made, and nothing is saved up
+    for(const first of['click','key']){const B=speakers(),T=watched(logged([]),{audio:B,store:keeps()}),N=await page(T);
+        await push(N,logged([cast('Ben')]));eq([B.made,heardOf(B)],[0,[]],'before');
+        if(first=='key')await N.key('a');else await gesture(N);await N.pass(2000);eq([B.made,heardOf(B)],[1,[]],'nothing saved up');
+        await gesture(N);await N.key('a');eq(B.made,1,'one for the page');
+        await push(N,logged([cast('Ben')]));eq(heardOf(B),['theirs'],first)}
+    // with Sound off
+    const o=await listening({store:keeps({sound:'off'})});await push(o.P,logged([cast('Ben'),hit()]));eq(heardOf(o.A),[])},
+async soundButton(){
+    const look=P=>{const b=P.$('#sound');return[b.hidden,b.textContent,b.getAttribute('aria-pressed')]};
+    const store=keeps(),A=speakers(),S=watched(logged([]),{audio:A,store});const P=await page(S);
+    eq(look(P),[false,'Sound on','true'],'on for who never chose');
+    await P.press(P.$('#sound'));eq([look(P),store.all,heardOf(A)],[[false,'Sound off','false'],{sound:'off'},[]]);
+    await push(P,logged([cast('Ben')]));eq(heardOf(A),[],'off at once');
+    // loaded again, it is still off
+    const B=speakers(),Q=await page(watched(logged([]),{audio:B,store}));eq(look(Q),[false,'Sound off','false']);
+    // turned on, it plays the whoosh, also as the first click of the page
+    await Q.press(Q.$('#sound'));eq([look(Q),store.all,B.made,heardOf(B)],[[false,'Sound on','true'],{sound:'on'},1,['mine']]);
+    // also where the browser must first wake it
+    const C=speakers({state:'suspended'}),R=await page(watched(logged([]),{audio:C,store:keeps({sound:'off'})}));await R.press(R.$('#sound'));eq(heardOf(C),['mine'],'woken');
+    // without a place to keep it, the button works until the page is loaded again
+    const deny=()=>{throw Error('denied')};
+    for(const broken of[{getItem:deny,setItem:deny},undefined]){const D=speakers(),T=watched(logged([]),{audio:D,store:broken}),N=await page(T);
+        eq(look(N),[false,'Sound on','true']);await N.press(N.$('#sound'));eq(look(N),[false,'Sound off','false']);await push(N,logged([cast('Ben')]));eq(heardOf(D),[]);
+        await N.press(N.$('#sound'));eq(look(N),[false,'Sound on','true']);await push(N,logged([cast('Ben'),hit()]));assert(heardOf(D).includes('hurt'))}
+    // only for who sees the game live: not in a saved game, also one picked from the list
+    eq(look(await page(watched(logged([]),{audio:speakers(),live:false,hash:'#g1'})))[0],true,'a saved game');
+    P.$('#pick').value='g1';P.$('#pick').onchange({target:P.$('#pick')});await P.pass(1000);eq(look(P)[0],true,'picked from the list');
+    // a person and a friend have it too
+    const k=await seatedAt();eq(look(k.P)[0],false);
+    const F=await page(friend('Ben',{audio:speakers(),ready:true,frames:[logged([])]}));eq(look(F)[0],false,'a friend')},
+async soundNoError(){
+    const view=()=>{const v=V('land');v.hand=[{id:1,name:'Mountain'}];return v};
+    // no AudioContext: no button. One that throws, refuses, breaks or cannot make a sound: the page works
+    for(const audio of[undefined,speakers({throws:true}),speakers({state:'suspended',refuses:true}),speakers({state:'suspended',breaks:true}),speakers({mute:true})]){
+        const S=server({decision:5,view:view(),audio,store:keeps(),frames:[logged([])]}),P=await page(S),what=JSON.stringify(audio);
+        eq(P.$('#sound').hidden,!audio,what);await gesture(P);await P.key('a');
+        if(audio){await P.press(P.$('#sound'));await P.press(P.$('#sound'))}
+        S.frames.push(logged([cast('Ben'),hit('Ada'),'Turn: Turn 3 (Ada)'],12,{turn:3}));await P.pass(5000);eq(+P.$('#pos').max,1,what);
+        await P.press('Pass');eq(P.posts(),[{as:'Ada',game:'g1',decision:5,answer:'pass'}],what);
+        if(audio)eq(audio.played,[],what)}},
+async soundRequests(){
+    const{A,S,P}=await listening();await push(P,logged([cast('Ada'),hit()]));A.time=9;await push(P,logged([hit('Ada')],10));await P.press(P.$('#sound'));await P.press(P.$('#sound'));
+    eq([...new Set(S.all.map(x=>x[0].split('?')[0]))].sort(),['/game','/games','/options']);eq(heardOf(A).slice(0,3),['theirs','hurt','life'])}});
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
     if(INPUT.only?name!=INPUT.only:name=='everyChoice')continue;
     try{await f();out[name]='ok'}catch(e){out[name]=String(e&&e.stack||e).split('\n').slice(0,30).join('\n')}}
@@ -4328,7 +4638,7 @@ def played(only=None):
     script = re.search(r'(?s)<script>(.*)</script>', HTML)[1]
     start = (
         'async function start(document,fetch,setTimeout,setInterval,Date,AbortSignal,addEventListener,'
-        'location,history,ResizeObserver,matchMedia,innerWidth,innerHeight,navigator){\n' + script + '\n}\n'
+        'location,history,ResizeObserver,matchMedia,innerWidth,innerHeight,navigator,AudioContext,localStorage){\n' + script + '\n}\n'
     )
     sent = dict(tree=Tree().root, views=views(), only=only)
     return page_run(PAGE_HARNESS + start + PAGE_SCENARIOS, sent)
@@ -5292,9 +5602,10 @@ class Seat(unittest.TestCase):
 
     def test_a_friends_pictures_come_with_the_link(self):
         self.played('friendsPictures')
-        # kept in memory only
-        for store in ('localStorage', 'sessionStorage', 'indexedDB', 'caches.open'):
+        # kept in memory only. The one thing the page keeps is the choice about sound (spec 078)
+        for store in ('sessionStorage', 'indexedDB', 'caches.open'):
             self.assertNotIn(store, HTML)
+        self.assertKeepsOnlySound()
 
     def test_asks_for_pictures_in_turn(self):
         self.played('picturesInTurn')
@@ -5357,8 +5668,15 @@ class Seat(unittest.TestCase):
         self.assertEqual(len(re.findall(r'<script\b', HTML)), 1)
         made = r'innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment|\beval\(|new Function|setAttribute\([\'"](on|href|src|style)'
         self.assertNotRegex(HTML, made)
-        kept = r'localStorage|sessionStorage|indexedDB|document\.cookie|\bcaches\b|window\.name'
+        kept = r'sessionStorage|indexedDB|document\.cookie|\bcaches\b|window\.name'
         self.assertNotRegex(HTML, kept)
+        self.assertKeepsOnlySound()
+
+    def assertKeepsOnlySound(self):
+        self.assertEqual(
+            re.findall(r"localStorage(?:\.\w+\('\w+')?", HTML),
+            ["localStorage.getItem('sound'", "localStorage.setItem('sound'"],
+        )
 
 
 def game_folder(root, name, log=None, summary=None):
