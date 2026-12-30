@@ -2,7 +2,7 @@
 id: "077-see-that-something-happened"
 title: "See that something happened: damage, new creatures, movement, and pictures in the hand"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "056-card-pictures"
   - "073-no-lost-attack-and-no-lost-creature"
