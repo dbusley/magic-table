@@ -1,4 +1,4 @@
-"""What only a browser can measure of the strip of spec 076: that its words are not cut."""
+"""What only a browser can measure of the strip of spec 076: words not cut, buttons within reach."""
 
 import glob
 import json
@@ -68,7 +68,8 @@ child.stdio[4].on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\0'))>=0){const 
   else if(m.method=='Runtime.exceptionThrown')wrong.push(m.params.exceptionDetails.text)}});
 const send=(method,params={},sessionId)=>new Promise((ok,no)=>{const id=++n;waiting.set(id,[ok,no]);child.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0')});
 const servers=[];
-const measure=async([w,h])=>{const T=table(),server=T.server,at=`${w}x${h}`;servers.push(server);
+// a server and a window of this size, with the page on its way
+const open=async([w,h])=>{const T=table(),server=T.server,at=`${w}x${h}`;servers.push(server);
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const{targetId}=await send('Target.createTarget',{url:'about:blank',newWindow:true}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
 const cdp=(m,p)=>send(m,p,sessionId);await cdp('Runtime.enable');
@@ -87,6 +88,8 @@ const SAID=id=>`(()=>{const x=document.querySelector('${id}'),line=document.quer
   await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:false});
   await cdp('Page.navigate',{url:'about:blank'});await cdp('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`});
   await until(`!!document.querySelector('#q')`);
+  return{T,at,cdp,run,comes,check,SENTENCES,SAID}};
+const measure=async([w,h])=>{const{T,at,cdp,run,comes,check,SENTENCES,SAID}=await open([w,h]);
   const heights=new Set();
   for(const[name,v]of Object.entries(asks)){await comes(v);
     for(const p of await run(SENTENCES))check(p.whole,`${at} ${name}: cut: ${p.text}`);
@@ -125,7 +128,27 @@ const SAID=id=>`(()=>{const x=document.querySelector('${id}'),line=document.quer
   check(await run(`(()=>{const l=[...document.querySelectorAll('#forge li')],u=document.querySelector('#forge ul'),b=u.getBoundingClientRect();
     return l.length>3&&b.left>=0&&b.right<=innerWidth&&u.scrollWidth<=u.clientWidth&&l.every(x=>x.getBoundingClientRect().right<=b.right+.5)})()`),`${at}: what Forge decides cannot be read`);
 };
-try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(measure))}
+// with a window open over the board, and with it folded, the buttons of the strip stay in the strip
+const lands=[land(30,'Mountain',true),Object.assign(land(31,'Mountain',true),{tapped:true})];
+const windowed={
+  'hands off':[{id:'#0',kind:'play',card:{id:100,name:hand[0],zone:'Hand',mine:true}},{id:'#1',kind:'cast',card:{id:101,name:hand[1],zone:'Hand',mine:true},cost:'{R}'},
+    {id:'#2',kind:'tap',card:lands[0],color:'R'}],
+  'two lands, one ability':[...lands.map((c,i)=>({id:'#'+i,kind:'activate',card:c,cost:'{1}',text:'Becomes a creature'})),{id:'#2',kind:'tap',card:lands[0],color:'R'}]};
+const BUTTONS=`(()=>{const strip=document.querySelector('#ask'),a=strip.getBoundingClientRect();return[...strip.querySelectorAll('button,summary')]
+  .filter(b=>b.offsetParent&&getComputedStyle(b).visibility!='hidden'&&!b.closest('#ch.win,#taps,#since ul')).filter(b=>{const r=b.getBoundingClientRect(),
+    hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return!(r.top>=a.top-.5&&r.bottom<=a.bottom+.5&&r.left>=a.left-.5&&r.right<=a.right+.5&&b.contains(hit))}).map(b=>b.textContent)})()`;
+const windows=async size=>{const{at,run,comes,check,SENTENCES}=await open(size);
+  for(const[name,choices]of Object.entries(windowed)){
+    const board=Object.assign({},you,{battlefield:[...you.battlefield.filter(c=>!c.land),...lands]});
+    await comes(ask(['pass','next','turn'],{you:board,question:{kind:'priority',title:'',min:1,max:1,choices:[...choices,...['pass','next','turn'].map(id=>({id,kind:id,label:id}))]}}));
+    await run(`(b=>{if(b.getAttribute('aria-pressed')!='${name!='hands off'}')b.click()})(document.querySelector('#hands'))`);await sleep(100);
+    check(await run(`!!document.querySelector('#ch.win')&&document.querySelectorAll('#pass button').length==3`),`${at} ${name}: no window, or not the three pass buttons`);
+    for(const state of['open','folded']){
+      const out=await run(BUTTONS);check(!out.length,`${at} ${name}, ${state}: out of reach: ${out}`);
+      for(const p of await run(SENTENCES))check(p.whole,`${at} ${name}, ${state}: cut: ${p.text}`);
+      await run(`document.querySelector('#fold').click()`);await sleep(100)}}
+};
+try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844]].map(measure),...[[861,700],[1240,720],[1280,720],[1436,813],[1461,813]].map(windows)])}
 finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
 process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
 """
