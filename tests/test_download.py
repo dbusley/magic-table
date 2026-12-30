@@ -98,6 +98,11 @@ class Build(unittest.TestCase):
         )
         self.assertNotIn('--strip-native-commands', gradle)
 
+    def test_the_libraries_are_in_the_list_of_licences(self):
+        boot = re.search(r'spring-boot-dependencies:([\d.]+)"', read('app', 'build.gradle.kts'))
+        # An upgrade changes most of the other versions in the list too.
+        self.assertIn(f'| `spring-boot*.jar` | {boot[1]} |', read('THIRD-PARTY.md'))
+
     def test_what_is_in_it(self):
         files = block('val windowsFiles')
         self.assertIn('from(tasks.jar)', files)
