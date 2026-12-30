@@ -2793,6 +2793,13 @@ async inviteFolds(){
     await P.pass(3000);eq(see(),['row',''],'a new game');eq(P.$('#link').value,S.link);
     S.frames.push(later);await P.pass(2000);eq(see(),['','button'],'and it folds again');
     delete S.link;await P.pass(2000);eq(see(),['',''],'without a link there is neither');
+    // New game and Start after a finished game: the row is there before the new game's first picture
+    const F=server({friends:true,link,frames:[opening(0),later]});const Q=await page(F);eq(see(Q),['','button']);
+    Object.assign(F,{live:false,running:false,result:'Ada wins on turn 1'});await Q.pass(3000);
+    await Q.press(Q.$('#new'));Q.$('#ada').value='me';Q.$('#ben').value='friend';
+    Object.assign(F,{running:true,link:link.replace(KEY,'c'.repeat(43))});await Q.press(Q.$('#go'));await Q.pass(3000);
+    eq([Q.posts().length,Q.$('#link').value],[1,F.link]);eq(see(Q),['row',''],'after Start, with the old board still there');
+    Object.assign(F,{id:'g2',live:true,result:'',frames:[opening(0)]});await Q.pass(2000);eq(see(Q),['row',''],'its first picture');
     // a narrow window keeps the row
     const N=await page(server({friends:true,link,frames:[opening(0),later]}),true);eq(see(N),['row','']);
     // and so does a game without a friend
