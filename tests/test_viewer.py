@@ -550,6 +550,11 @@ class Page(unittest.TestCase):
             (seen(six[:5]), seen(gone=six[:5]), ['You lost A, B, C, D and E.']),
             (seen(six), seen(gone=six), ['You lost A, B, C, D and 2 more.']),
             (None, seen(gone=[claw]), []),
+            # back under the same number, as after a blink or persist, under either player
+            (before, seen([claw], gone=[claw]), []),
+            (before, seen(them=[nova], gone=[nova]), []),
+            (before, seen(them=[claw], gone=[claw]), []),
+            (before, seen([claw], gone=[claw, spider]), ['You lost Spider Token.']),
         ]
         got = pure(*[('losses', a, b) for a, b, _ in rows])
         for i, (row, lines) in enumerate(zip(rows, got)):
@@ -590,6 +595,27 @@ class Page(unittest.TestCase):
             (seen('Ben', 'Burst Lightning', f'Ben triggered {mage}'), theirs),
             (seen('Ben', 'Burst Lightning'), theirs),
             (view(), ''),
+            # a spell with separate targets has a pair of brackets for each, as Forge writes it
+            (
+                seen('Ben', 'Arc Trail', 'Ben cast Arc Trail targeting [Ben] [Ada]'),
+                'Ben has Arc Trail on the stack. It targets you.',
+            ),
+            (
+                seen('Ben', 'Arc Trail', 'Ben cast Arc Trail targeting [Hired Claw (71)] [Ada]'),
+                'Ben has Arc Trail on the stack. It targets you.',
+            ),
+            # your name inside the name of a card is not you
+            (seen('Ben', 'Burst Lightning', cast + '[Adanto Vanguard (5)]'), theirs),
+            # a newer line about the other player's card of that name says nothing of this one
+            (
+                seen(
+                    'Ben',
+                    'Burst Lightning',
+                    'Ben cast Burst Lightning',
+                    'Ada cast Burst Lightning targeting [Ada]',
+                ),
+                theirs,
+            ),
         ]
         got = pure(*[('onStack', v) for v, _ in rows])
         self.assertEqual(got, [want for _, want in rows])

@@ -38,7 +38,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #opts{position:fixed;z-index:8;display:flex;flex-direction:column;gap:5px;max-width:min(340px,94vw);max-height:60vh;overflow:auto;padding:8px;background:var(--felt);border:1px solid var(--gold);border-radius:8px;box-shadow:0 8px 28px #0009}#opts button{text-align:left;overflow-wrap:anywhere}#opts em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#opts [aria-pressed=true]{color:#241a06}#opts [aria-pressed=true] em{color:#241a06}
 #went{margin:0;color:var(--gold);font-size:12.5px;line-height:1.25;overflow-wrap:anywhere}#went:empty{display:none}#since{font-size:12.5px;line-height:1.25;color:var(--dim);max-height:max(110px,14vh);overflow:auto;overscroll-behavior:contain}#since summary{position:sticky;top:0;padding:0 0 1px;background:var(--felt)}#since ul{margin:0;padding-left:18px;overflow-wrap:anywhere}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}#ch>p{margin:5px 6px 0 0;color:var(--dim)}
 /* the panel takes the room under the list of moves too, and what happened stands there, no taller than the rest, so the board keeps its room */
-@media(min-width:861px){#table.tight{grid-template-rows:minmax(60px,auto) auto auto minmax(60px,auto)}#table.tight .side{min-height:0;overflow:hidden auto;padding-block:0}#table.tight .bar{position:sticky;top:0;z-index:2;background:inherit;padding-top:9px}#table.tight .me>.bar{top:auto;bottom:0;padding:0 0 9px}.seated aside{grid-row:2}.seated #ask{grid-column:1/-1}
+@media(min-width:861px){#table.tight .field{contain:none;flex:1 0 auto;overflow:visible;padding-block:4px}#table.tight .side{min-height:0;overflow:hidden auto;padding-block:0}#table.tight .bar{position:sticky;top:0;z-index:2;background:inherit;padding-top:9px}#table.tight .me>.bar{top:auto;bottom:0;padding:0 0 9px}.seated aside{grid-row:2}.seated #ask{grid-column:1/-1}
 #ask:has(>#since:not([hidden])){display:grid;grid-template:"told since" auto "went since" auto "q since" auto "moves since" auto "forge concede" auto/minmax(0,1fr) 320px;column-gap:12px}#told{grid-area:told}#went{grid-area:went}#q{grid-area:q}#moves{grid-area:moves}#forge{grid-area:forge}#ask:has(>#since:not([hidden]))>#concede{grid-area:concede;align-self:end;justify-self:end}#since{grid-area:since;contain:size;min-height:0;max-height:none}
 /* what went by is paid for by the line of what Forge decides: it leaves the question side, for beside the question where the window is wide, and else for the foot of the column */
 #ask:has(>#since:not([hidden])):has(>#went:not(:empty)){grid-template-areas:"told since" "went since" "q since" "moves since" "moves forge" "moves concede";grid-template-rows:auto auto auto 1fr auto auto;padding-block:2px}#ask:has(>#went:not(:empty)) #q{margin-bottom:2px}}
@@ -138,7 +138,7 @@ const sides=v=>[v.you,...[v.them].flat()],field=v=>sides(v).flatMap(s=>s.battlef
 for(const line of entryLines((after.said||[]).filter(x=>x.kind=='log').map(x=>x.text))){const m=WENT.exec(line),id=m&&/\((\d+)\)$/.exec(m[1]);if(id)named.set(+id[1],unnumbered(m[1]));else if(m)unnamed++}
 // the log gives a face-down card no number: it is told only when each one that left the battlefield can have died
 const down=field(before).filter(c=>(c.faceDown||!c.name)&&!here.has(c.id)&&!named.has(c.id)),hidden=down.length<=unnamed?down:[];
-return sides(before).flatMap((p,i)=>{const count=new Map();for(const c of p.battlefield||[]){const n=named.get(c.id)||(hidden.includes(c)?'face-down card':'');if(n)count.set(n,(count.get(n)||0)+1)}
+return sides(before).flatMap((p,i)=>{const count=new Map();for(const c of p.battlefield||[]){const n=here.has(c.id)?'':named.get(c.id)||(hidden.includes(c)?'face-down card':'');if(n)count.set(n,(count.get(n)||0)+1)}
 let list=[...count].map(([n,k])=>k>1?`${k} ${n}s`:n=='face-down card'?'a '+n:n);if(!list.length)return[];
 if(list.length>5)list=[...list.slice(0,4),`${list.length-4} more`];
 return`${i?p.name:'You'} lost ${list.length>1?list.slice(0,-1).join(', ')+' and '+list[list.length-1]:list[0]}.`})}
@@ -251,7 +251,7 @@ const top=(view.stack||[])[0];if(!top)return'';const mine=top.by==view.you.name;
 for(const line of entryLines((view.said||[]).filter(x=>x.kind=='log').map(x=>x.text))){const x=/^Add To Stack: (\S+) (cast|activated|triggered) (.*?)(?: targeting \[(.*?)\]?)?$/.exec(line);if(x&&x[1]==top.by&&unnumbered(x[3])==top.name)m=x}
 if(m&&m[2]!='cast')return mine?`Your ability of ${top.name} is on the stack.`:`${top.by} has an ability of ${top.name} on the stack.`;
 if(mine)return`Your ${top.name} is on the stack.`;
-return`${top.by} has ${top.name} on the stack.`+(m&&(m[4]||'').split(', ').includes(view.you.name)?' It targets you.':'')}
+return`${top.by} has ${top.name} on the stack.`+(m&&(m[4]||'').split(/\] \[|, /).includes(view.you.name)?' It targets you.':'')}
 // The question in words. from and to are how many choices it takes.
 function question(view){
 const q=view.question||{},top=(view.stack||[])[0],foe=[view.them].flat()[0].name,pool=Object.entries(view.pool||{}).flatMap(([k,n])=>Array(n).fill(k));
@@ -396,26 +396,47 @@ function tint(n,ct){const c=ct?{type:'Land '+ct}:G.cards[n]||{};let s=((c.cost||
 function paint(e,n,ct){const k=tint(n,ct);if(k.startsWith('linear')){const[a,b]=k.slice(6);e.style.borderImage=`linear-gradient(${COL[a]} 50%,${COL[b]} 50%) 1`}else e.style.setProperty('--k',k);e.dataset.n=n}
 function card(c,fresh){const e=el('div',c.n?'c'+(c.t?' t':'')+(c.a?' a':'')+(c.b?' b':'')+(fresh?' new':''):'c x');if(c.i)e.dataset.i=c.i;if(!c.n)return e;paint(e,c.n,G.me&&c.l&&c.ct);if(c.h)e.dataset.more=c.h;e.append(el('span','n',c.n+(c.k&&!/Token/.test(c.n)?' (token)':'')));const f=el('span','f'),i=[];if(c.a)i.push('attacking');if(c.b)i.push('blocking');if(c.t&&!c.a)i.push('tapped');if(c.s&&!c.a)i.push('new');if(c.c)i.push(counters(c.c).replace(/\//g,'/\u2060'));if(c.d)i.push(c.d+' damage');if(!c.pt&&c.lo==null&&!i.length)i.push((G.cards[c.n]||{}).cost||'');f.append(el('i','',i.join(', ')));if(c.pt)f.append(el('span','pt',c.pt));if(c.lo!=null)f.append(el('span','pt',c.lo+' loyalty'));e.append(f);return e}
 function lands(L){const m={};for(const c of L){const k=c.n+'|'+(c.ct||'');(m[k]=m[k]||{c,n:0,t:0,ids:[]}).n++;m[k].ids.push(c.i);if(c.t)m[k].t++}const r=el('div','row');for(const k in m){const x=m[k],e=el('span','ld',(x.n>1?x.n+' ':'')+x.c.n+(x.c.ct?' ('+x.c.ct+')':''));if(x.t)e.append(el('em','',x.t==x.n?' tapped':` ${x.t} tapped`));paint(e,x.c.n,G.me&&x.c.ct);e.dataset.i=x.ids.join();if(x.c.h)e.dataset.more=x.c.h;r.append(e)}return r}
-// a field's distance from its inner edge, the one nearest the phase bar
-const upper=x=>x.parentNode.classList.contains('them'),away=x=>upper(x)?x.scrollHeight-x.clientHeight-x.scrollTop:x.scrollTop;
+// a field's distance from its inner edge, the one nearest the phase bar. A half that scrolls has the same one. Yours is laid
+// out from its bar upward, so its scrollTop is negative
+const upper=x=>(x.classList.contains('side')?x:x.parentNode).classList.contains('them'),most=x=>x.scrollHeight-x.clientHeight,below=x=>x.classList.contains('side')&&!upper(x);
+const away=x=>upper(x)?most(x)-x.scrollTop:below(x)?most(x)+x.scrollTop:x.scrollTop;
 const size=x=>x.clientHeight+'/'+x.scrollHeight;
-function place(x){x.scrollTop=upper(x)?x.scrollHeight-x.clientHeight-x.away:x.away;x.placed=x.scrollTop;x.size=size(x)}
+function place(x){x.scrollTop=upper(x)?most(x)-x.away:below(x)?x.away-most(x):x.away;x.placed=x.scrollTop;x.size=size(x)}
 // only the user's own scrolling changes the distance. The scroll events of place() and of the browser's clamping come a frame late, when the field may have another height
 function scrolled(x){if(size(x)!=x.size||x.scrollTop==x.placed)return;x.placed=x.scrollTop;x.away=away(x)}
+// whether a player's name and life would leave the window: the table is scrolled to its end, or by the person
+function hides(t){const all=t.querySelectorAll('.life'),over=most(t);if(over<=0||!all.length)return false;
+const box=t.getBoundingClientRect(),top=e=>e.getBoundingClientRect().top-box.top+t.scrollTop,last=all[all.length-1];
+return over>top(all[0])||over>t.scrollHeight-top(last)-last.offsetHeight}
+// then the halves share the room in proportion to what they need, each with at least its bar and the row at the middle
+function share(t){const rows=(a,b)=>t.style.gridTemplateRows=`${a}px auto auto ${b}px`;
+// read first: with the halves at 0 the rows between them would stretch
+const room=t.clientHeight-$('#mid').offsetHeight-$('#phases').offsetHeight;rows(0,0);
+const[a,b]=[[...$('#foes').children],[$('.me')]].map((sides,mine)=>{let need=0,bar=0,row=0;for(const s of sides){const cards=[...s.querySelectorAll('.field .c,.field .ld')],near=cards[mine?0:cards.length-1];
+// the cards of one line begin together in your half, and end together in the other
+const edge=c=>c.offsetTop+(mine?0:c.offsetHeight),line=cards.filter(c=>edge(c)==edge(near));
+need=Math.max(need,s.scrollHeight);bar=Math.max(bar,s.firstChild.offsetHeight);row=Math.max(row,line.length?Math.max(...line.map(c=>c.offsetHeight))+8:0)}return{need,bar,least:bar+row}});
+// never less than its bar: where both bars have no room, the table scrolls to yours
+const first=a.least+b.least>room?a.bar+Math.max(0,room-a.bar-b.bar)/2:Math.max(a.least,Math.min(room-b.least,room*a.need/(a.need+b.need)));
+rows(first,Math.max(b.bar,room-first))}
 // hands first: they decide how much is left for the fields
 // pictures come first: they make a card larger
 function fit(){fold();pictures();const narrow=matchMedia('(max-width:860px)').matches;
 // from 861 pixels of width on, a hand of which nothing is shown has no row (spec 071)
 for(const h of document.querySelectorAll('.them>.h')){const all=[...h.children],unseen=!narrow&&all.every(e=>e.matches('.x,.from'));for(const e of all)e.hidden=unseen&&e.matches('.x');h.hidden=unseen&&all.every(e=>e.hidden)}
 for(const h of document.querySelectorAll('.side>.h')){h.classList.toggle('small',narrow);if(!narrow&&h.firstChild&&h.lastChild.offsetTop>h.firstChild.offsetTop)h.classList.add('small')}
-// from 861 pixels of width on, a half that does not fit scrolls below its bar, and not the whole table
-const t=$('#table');t.classList.remove('tight');if(!narrow&&t.scrollHeight>t.clientHeight)t.classList.add('tight');
-for(const x of document.querySelectorAll('.field')){x.classList.remove('small','joined');if(x.scrollHeight>x.clientHeight)x.classList.add('small');
+// from 861 pixels of width on, where a name would leave the window, each half scrolls below its bar, and not the whole table
+const t=$('#table');t.classList.remove('tight');t.style.gridTemplateRows='';const tight=!narrow&&hides(t);t.classList.toggle('tight',tight);
+for(const x of document.querySelectorAll('.field')){x.classList.remove('small','joined');
+// a half that scrolls takes its cards at their smallest
+if(tight){x.classList.add('small','joined');continue}
+if(x.scrollHeight>x.clientHeight)x.classList.add('small');
 // a half that still does not fit: its rows become one that wraps
-if(!narrow&&x.scrollHeight>x.clientHeight)x.classList.add('joined');place(x)}}
+if(!narrow&&x.scrollHeight>x.clientHeight)x.classList.add('joined');place(x)}
+if(tight){share(t);for(const s of t.querySelectorAll('.side'))place(s)}}
 // a redraw calls fit itself. The table is what changes size between redraws, for example with the window
 new ResizeObserver(()=>{fit();if(G.part)$('#table').scrollTop=$('#table').scrollHeight}).observe($('#table'));
-function side(box,p,f,first,piles){if(!box.firstChild){const bar=el('div','bar'),say=el('button','say'),field=el('div','field');say.type='button';say.append(el('span'));bar.append(el('img','av'),say,el('div','info'));box.append(bar,el('div','row h'),field);field.tabIndex=0;field.setAttribute('role','group');field.away=0;field.onscroll=()=>scrolled(field);const zone=el('div','cz');zone.hidden=true;box.append(zone)}
+function side(box,p,f,first,piles){if(!box.firstChild){const bar=el('div','bar'),say=el('button','say'),field=el('div','field');say.type='button';say.append(el('span'));bar.append(el('img','av'),say,el('div','info'));box.append(bar,el('div','row h'),field);field.tabIndex=0;field.setAttribute('role','group');field.away=box.away=0;field.onscroll=()=>scrolled(field);box.onscroll=()=>scrolled(box);const zone=el('div','cz');zone.hidden=true;box.append(zone)}
 const[bar,h,field]=box.children,[img,say,b]=bar.children;b.textContent='';h.textContent='';field.textContent='';field.setAttribute('aria-label',p.name+"'s battlefield");bar.className='bar'+(f.active==p.name?' on':'');
 // the bubble stays in the page between redraws, so focus and an open reason survive them
 const why=bubble(p.name);say.hidden=!G.feed.some(x=>x.who==p.name&&reason(x));say.style.visibility=why?'':'hidden';say.firstChild.textContent=why;say.dataset.why=why;const l=el('span','life',p.life),was=lastLife[p.name];if(was!=null&&was!=p.life){l.classList.add(p.life<was?'hit':'up');setTimeout(()=>l.classList.remove('hit','up'),900)}lastLife[p.name]=p.life;
@@ -456,7 +477,7 @@ keep(box,nodes)}
 function phases(f){const now=f.turn?phaseOf(f):'';$('#whose').textContent=f.turn?`${f.active}'s turn`:'Opening hands';
 for(const b of document.querySelectorAll('#phases button')){if(b.dataset.p==now)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');b.setAttribute('aria-disabled',nextPhase(G.frames,at,b.dataset.p)<0)}}
 const nice=s=>(s||'').toLowerCase().replace(/^main1$/,'first main phase').replace(/^main2$/,'second main phase').replace(/_/g,' ').replace(/combat declare (\w+)/,'declare $1');
-function draw(){if(G.id!=drawn){drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field'))x.away=0}if(!(live&&playing))held={};drop();
+function draw(){if(G.id!=drawn){drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
 // while a question is open the board is that of its view, which says more than a picture
 const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();if(!f)return;
 const own=ownTurns(G.frames);$('#turn').textContent=f.turn?`${own[f.turn]||f.active+"'s turn"}: ${nice(f.phase)}`:'Opening hands';
