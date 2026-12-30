@@ -570,7 +570,8 @@ class WebTest {
       requests.put(request("POST /games"), 403);
       requests.put(get("/nothing"), 404);
       requests.put(get("/picture/" + "0".repeat(32)), 404);
-      requests.put(get("/" + "a".repeat(70_000)), 414);
+      // Longer than Tomcat's buffer (73,728). A shorter one gets 400 if it arrives in parts.
+      requests.put(get("/" + "a".repeat(80_000)), 414);
       requests.put(get("/ben.svg"), 500);
       requests.put(request("PUT /"), 501);
       requests.put(request("TRACE /"), 501);
@@ -1448,7 +1449,8 @@ class WebTest {
       requests.put(get("/|", host), 400);
       requests.put(get("/", "Host:none"), 400);
       requests.put(get("/", "Host: evil.example"), 403);
-      requests.put(get("/" + "a".repeat(70_000), host), 414);
+      // Longer than Tomcat's buffer (73,728). A shorter one gets 400 if it arrives in parts.
+      requests.put(get("/" + "a".repeat(80_000), host), 414);
       // A long header line, such as the cookies of other local pages, is taken.
       requests.put(get("/", host, "Cookie: a=" + "b".repeat(60_000)), 200);
       requests.put(request("PUT /", host), 501);

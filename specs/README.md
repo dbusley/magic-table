@@ -491,7 +491,7 @@ Not specs yet. In the order that seems most useful.
 59. **See what a card is on, what it copied, and what lies in the piles.** From the first game with a person as the friend. Drafted as spec 075.
 60. **Play from the middle.** From the third game with a friend: no panel at the bottom, and phases that can be clicked. Drafted as spec 076.
 61. **See that something happened.** From the same game: damage off the toughness, a sign for new creatures, movement, and pictures in the hand. Drafted as spec 077.
-62. **Sounds.** A sound when a spell is cast and when damage is dealt, made by the page itself, with a button to turn it off. Drafted as spec 078.
+62. **Sounds.** A sound when a spell is cast and when damage is dealt, made by the page itself, with a button to turn it off. Built in spec 078, which also adds a chime when your turn starts.
 63. **Ask for the target first, in games.** With help, Gemma 4 rarely attacks a planeswalker, and saved decisions cannot say whether that costs games. A switch for a trial of 200 games with it and 200 without, on the same deals. Spec 079. The switch is `play.py --target-first`. The trial has not been played.
 64. **Play again with a friend on the same link.** A friend tried the old link for the second game and could not join. One link for all games until the app is closed, and the friend's page goes on by itself. Drafted as spec 080.
 65. **A graph of the chance to win.** One line over all turns, from the numbers of spec 072, and a click goes to the turn. Drafted as spec 081.
