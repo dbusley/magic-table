@@ -532,8 +532,11 @@ class Page(unittest.TestCase):
         self.assertIn('visibility:hidden', rule('#fx>.ghost img'))
 
     def test_which_sounds_a_picture_makes(self):
-        def picture(log=(), ada=20, ben=20, bf=(), gy=()):
-            players = [dict(name='Ada', life=ada, bf=[], gy=[]), dict(name='Ben', life=ben, bf=list(bf), gy=list(gy))]
+        def picture(log=(), ada=20, ben=20, bf=(), gy=(), mine=(), buried_mine=()):
+            players = [
+                dict(name='Ada', life=ada, bf=list(mine), gy=list(buried_mine)),
+                dict(name='Ben', life=ben, bf=list(bf), gy=list(gy)),
+            ]
             return dict(players=players, log=list(log))
 
         def add(who, verb, what):
@@ -680,6 +683,16 @@ class Page(unittest.TestCase):
         ]
         got = pure(*[('sounds', picture(bf=bf), picture(log, **after), 'Ada') for _, bf, after, log, _ in walkers])
         for (name, _, _, _, want), have in zip(walkers, got):
+            self.assertEqual(have, want, name)
+        # on either side of the table, among other cards, and also when it has changed sides
+        sides = [
+            ("one of Ada's that is hit", dict(mine=[jace(4)]), dict(mine=[jace(2)]), ['hurt']),
+            ("one of Ada's that dies", dict(mine=[jace(2)]), dict(buried_mine=buried), ['hurt']),
+            ('back to a hand, past another card in a graveyard', dict(bf=[jace(4)]), dict(gy=[dict(i=7, n='Ox')]), []),
+            ('one that changes sides and is hit', dict(mine=[jace(4)]), dict(bf=[jace(2)]), ['hurt']),
+        ]
+        got = pure(*[('sounds', picture(**was), picture(**now), 'Ada') for _, was, now, _ in sides])
+        for (name, _, _, want), have in zip(sides, got):
             self.assertEqual(have, want, name)
         # life goes before the hit
         got = pure(('sounds', picture(bf=[jace(4)]), picture(ben=18, bf=[jace(2)]), 'Ada'))
@@ -4639,6 +4652,9 @@ async soundsPlayed(){
     const walker=(lo,log)=>{const f=logged(log||[]);f.players[1].bf=[{i:9,n:'Jace Beleren',lo}];return f};
     const p=await listening({},walker(4));p.S.frames.push(walker(4,['Add To Stack: Ben activated Jace Beleren']),walker(3));await p.P.pass(3000);eq(heardOf(p.A),[],'its own ability, in a picture that was passed over');
     p.A.time=40;await push(p.P,walker(1));eq(heardOf(p.A),['hurt'],'a planeswalker is hit');
+    // the last drawn picture, not the one before the newest: what changed lies before two pictures that are equal
+    const l=await listening();l.S.frames.push(logged([],18),logged([],18));await l.P.pass(3000);eq(heardOf(l.A),['life'],'life in a picture that was passed over');
+    const h=await listening({},walker(4));h.S.frames.push(walker(2),walker(2));await h.P.pass(3000);eq(heardOf(h.A),['hurt'],'loyalty in a picture that was passed over');
     // without a seat every spell is theirs and no turn has a sound. Less motion does not turn it off
     const w=await listening({still:true});await push(w.P,logged([cast('Ada'),'Turn: Turn 3 (Ada)']));eq(heardOf(w.A),['theirs'])},
 async soundQuiet(){
