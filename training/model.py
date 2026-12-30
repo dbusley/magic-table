@@ -15,13 +15,17 @@ BLUE_BLACK_LANDS = {
     'Shipwreck Marsh',
     'Restless Reef',
 }
+REANIMATOR_LANDS = {'Blooming Marsh', 'Cavern of Souls', 'Breeding Pool', 'Botanical Sanctum'}
 
 
 def features(view):
     """What might matter, as numbers. True counts as 1 and False as 0."""
     i_am_red = view.my_deck == 'Mono-Red'
     vs_red = 'Mountain' in view.their_board
-    vs_blue_black = bool(BLUE_BLACK_LANDS & set(view.their_board))
+    i_am_reanimator = view.my_deck == '4-Color Reanimator'
+    vs_reanimator = bool(REANIMATOR_LANDS & set(view.their_board))
+    # Reanimator plays some blue-black lands too
+    vs_blue_black = not vs_reanimator and bool(BLUE_BLACK_LANDS & set(view.their_board))
     return [
         # who is ahead
         view.my_life - view.their_life,
@@ -49,6 +53,8 @@ def features(view):
         view.my_deck == 'Dimir Deceit',
         i_am_red and vs_blue_black,
         not i_am_red and vs_red,
+        i_am_reanimator,
+        vs_reanimator,
     ]
 
 
