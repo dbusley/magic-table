@@ -84,7 +84,8 @@ final class Table {
   private static final Set<String> PLAYER = Set.of("name", "life", "lib", "cmd", "cd");
   private static final Set<String> ZONES = Set.of("hand", "gy", "ex", "bf", "cz");
   private static final Set<String> CARD =
-      Set.of("i", "n", "pt", "l", "k", "t", "s", "lo", "d", "c", "a", "b");
+      Set.of("i", "n", "pt", "l", "k", "t", "s", "lo", "d", "c", "a", "b", "on", "now");
+  private static final Set<String> NOW = Set.of("as", "type", "text");
 
   // viewer.NAMES.
   private static final Map<String, String> NAMES =
@@ -788,15 +789,26 @@ final class Table {
               || name.equals("ex") && card.path("n").asString("").isEmpty()) {
             zone.addObject().put("i", 0).put("n", "");
           } else if (card instanceof ObjectNode one) {
-            ObjectNode copy = zone.addObject();
-            one.properties().stream()
-                .filter(f -> CARD.contains(f.getKey()))
-                .forEach(f -> copy.set(f.getKey(), f.getValue()));
+            ObjectNode copy = only(one, CARD);
+            if (copy.get("now") instanceof ObjectNode now) {
+              copy.set("now", only(now, NOW));
+            } else {
+              copy.remove("now");
+            }
+            zone.add(copy);
           }
         }
       }
     }
     return seen;
+  }
+
+  private static ObjectNode only(ObjectNode all, Set<String> fields) {
+    ObjectNode some = Games.JSON.createObjectNode();
+    all.properties().stream()
+        .filter(f -> fields.contains(f.getKey()))
+        .forEach(f -> some.set(f.getKey(), f.getValue()));
+    return some;
   }
 
   /** Whether this line of Forge's log may be shown while a person plays. */

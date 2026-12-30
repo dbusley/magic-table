@@ -197,6 +197,8 @@ The games are saved in `games/` like any other. With `./gradlew`, the card data 
 
 **Following the opponent.** Each move of the opponent, and each new turn of theirs, is shown by itself, and the question waits for them. A move stays for twice the time set at "Replay speed": 1.6 seconds at Normal, 3.2 at Slow and 0.6 at Fast. "Skip" or the space bar ends them at once. With each question, "Since your last choice" lists what happened, and the page says so when a turn went by without one.
 
+**Cards on cards, and the piles.** An Aura or Equipment is a line on the card it is attached to: point at the line, or reach it with Tab, for its text, and click it where it can be chosen. A card that has copied another says so, and its text is what it is now. Click `graveyard` or `exile` beside a name to read every card there, newest first. While a ward of the other player waits, the page says that you will be asked to pay.
+
 **Card pictures.** The Java app shows the pictures of cards, from [Scryfall](https://scryfall.com): small beside each card on the battlefield and in your own hand, and large when you point at a card, also a land or a card in another hand. It is on at first. Turn it off with `--pictures=no`, and on again with `--pictures=yes`. The app remembers the choice. `python3 app.py` and `python3 viewer.py` show no pictures.
 
     ./gradlew -q :app:run --args="--pictures=no"

@@ -369,22 +369,29 @@ public class Duel {
 
   static String js(forge.game.card.Card c, forge.game.combat.Combat cb, Map<String, String> info) {
     String n = c.getName();
+    SeatView.Now now = SeatView.now(c, null);
     if (!info.containsKey(n)) {
+      // A copy and a prepared spell say in `now` what they are, and leave the name its printed card.
       forge.card.ICardFace f =
-          c.isToken() ? null : forge.StaticData.instance().getCommonCards().getFaceByName(n);
+          c.isToken() && now == null
+              ? null
+              : forge.StaticData.instance().getCommonCards().getFaceByName(n);
       info.put(
           n,
           "{\"cost\":"
               + q(f == null ? "" : String.valueOf(f.getManaCost()).replace("no cost", ""))
               + ",\"type\":"
-              + q(String.valueOf(c.getType()))
+              + q(String.valueOf(now == null || f == null ? c.getType() : f.getType()))
               + ",\"text\":"
               + q(f == null ? c.getOracleText() : f.getOracleText())
               + ",\"col\":"
-              + q(c.getColor().toString())
+              + q(String.valueOf(now == null || f == null ? c.getColor() : f.getColor()))
               + "}");
     }
     StringBuilder b = new StringBuilder("{\"i\":" + c.getId() + ",\"n\":" + q(n));
+    if (now != null)
+      b.append(",\"now\":{\"as\":" + q(now.as()) + ",\"type\":" + q(now.type()))
+          .append(",\"text\":" + q(now.text()) + "}");
     if (c.isInPlay()) {
       if (c.isCreature())
         b.append(",\"pt\":\"")
@@ -394,6 +401,8 @@ public class Duel {
             .append('"');
       if (c.isLand()) b.append(",\"l\":1");
       if (c.isToken()) b.append(",\"k\":1");
+      forge.game.card.Card on = c.getAttachedTo();
+      if (on != null && on.isInPlay()) b.append(",\"on\":").append(on.getId());
       if (c.isTapped()) b.append(",\"t\":1");
       if (c.isCreature() && c.isSick()) b.append(",\"s\":1");
       if (c.isPlaneswalker()) b.append(",\"lo\":").append(c.getCurrentLoyalty());

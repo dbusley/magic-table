@@ -910,6 +910,48 @@ class TableTest {
             .toString());
   }
 
+  /** `on` and `now` as Duel writes them, on the cards of the picture of a game. */
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void whatACardIsReachesThePage() {
+    String now =
+        "{\"as\":\"Emeritus of Ideation\",\"type\":\"Creature - Human Wizard Spider Hero\","
+            + "\"text\":\"Flying, ward {2}\\nThis creature enters prepared.\"}";
+    String spell =
+        "{\"as\":\"\",\"type\":\"Instant\",\"text\":\"Target player draws three cards.\"}";
+    String picture =
+        "{\"players\":[{\"name\":\"Ada\",\"hand\":[{\"i\":2,\"n\":\"Alpha\",\"now\":%1$s}],"
+            + "\"gy\":[],\"ex\":[{\"i\":7,\"n\":\"Superior Spider-Man\",\"now\":%2$s},"
+            + "{\"i\":8,\"n\":\"\",\"now\":%2$s}],"
+            + "\"bf\":[{\"i\":6,\"n\":\"Superior Spider-Man\",\"pt\":\"4/4\",\"now\":%1$s},"
+            + "{\"i\":9,\"n\":\"Ethereal Armor\",\"on\":6,\"onPlayer\":\"Ben\"}]},"
+            + "{\"name\":\"Ben\",\"hand\":[{\"i\":3,\"n\":\"Beta\",\"on\":6,\"now\":%1$s}],"
+            + "\"gy\":[],\"ex\":[],\"bf\":[]}]}";
+    ObjectNode one = (ObjectNode) Games.JSON.readTree(picture.formatted(now, spell));
+    // What is not on the list does not reach the page from inside `now` either.
+    String more = now.substring(0, now.length() - 1) + ",\"under\":\"SECRET\"}";
+    ObjectNode other = (ObjectNode) Games.JSON.readTree(picture.formatted(more, spell));
+    // The owner's page, the friend's, and nobody's.
+    for (String viewer : List.of("Ada", "Ben", "")) {
+      ObjectNode seen = Table.seen(one, viewer);
+      assertEquals(seen, Table.seen(other, viewer), viewer);
+      JsonNode ada = seen.get("players").get(0);
+      assertEquals(Games.JSON.readTree(now), ada.at("/bf/0/now"), viewer);
+      assertEquals("{\"i\":9,\"n\":\"Ethereal Armor\",\"on\":6}", ada.at("/bf/1").toString(), viewer);
+      assertEquals(Games.JSON.readTree(spell), ada.at("/ex/0/now"), viewer);
+      // A card that lies face down, and a hand that is not the viewer's, say nothing.
+      assertEquals("{\"i\":0,\"n\":\"\"}", ada.at("/ex/1").toString(), viewer);
+      String hand = viewer.equals("Ada") ? "Beta" : "Alpha";
+      assertFalse(seen.toString().contains("\"" + hand + "\""), viewer);
+      assertEquals(
+          viewer.equals("Ada") ? 1 : 0, ada.get("hand").findValues("now").size(), viewer);
+      assertEquals(
+          viewer.equals("Ben") ? 1 : 0,
+          seen.get("players").get(1).get("hand").findValues("now").size(),
+          viewer);
+    }
+  }
+
   /** One line of each open kind and each form of Zone Change. */
   private static final List<String> OPEN =
       List.of(

@@ -12,8 +12,10 @@ import forge.game.Game;
 import forge.game.GameEntity;
 import forge.game.GameType;
 import forge.game.card.Card;
+import forge.game.card.CardCloneStates;
 import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
+import forge.game.card.CardState;
 import forge.game.card.CounterType;
 import forge.game.combat.Combat;
 import forge.game.cost.CostAdjustment;
@@ -92,7 +94,11 @@ public record SeatView(
       String chosenType,
       int attachedTo,
       Map<String, Integer> counters,
-      List<String> keywords) {}
+      List<String> keywords,
+      Now now) {}
+
+  /** What a copy is now, or a prepared spell. as: what it copied, or "". */
+  record Now(String as, String type, String text) {}
 
   /**
    * attacked is the id of a planeswalker or battle, 0 for the player, or -1 if it has left combat.
@@ -330,7 +336,7 @@ public record SeatView(
     if (unknown && !offered)
       return new Shown(
           0, "", "", false, "", false, false, false, false, 0, 0, 0, 0, false, false, true, "", "",
-          0, Map.of(), List.of());
+          0, Map.of(), List.of(), null);
     boolean creature = c.isCreature(), field = zone == ZoneType.Battlefield;
     Card on = c.getAttachedTo();
     return new Shown(
@@ -357,7 +363,47 @@ public record SeatView(
         look ? Objects.toString(c.getView().getChosenType(), "") : "",
         on == null ? 0 : on.getId(),
         unknown ? Map.of() : counts(c.getCounters()),
-        field ? keywords(c) : List.of());
+        field ? keywords(c) : List.of(),
+        unknown ? null : now(c, viewer));
+  }
+
+  /** What a copy or a prepared spell is now, else null. Null too if this viewer may not look. */
+  static Now now(Card c, Player viewer) {
+    try {
+      // Face down, its text could tell what it is, so nobody is told. What lies face up on the
+      // battlefield or in exile is public, so the viewer changes nothing more.
+      if (c.isFaceDown() || c.getZone() == null) return null;
+      ZoneType zone = c.getZone().getZoneType();
+      boolean prepared =
+          zone == ZoneType.Exile && c.getCurrentStateName() == CardStateName.PreparedSpell;
+      if (!prepared) {
+        if (zone != ZoneType.Battlefield || !c.isCloned()) return null;
+        Info printed = printed(c.getName());
+        CardState is = c.getCurrentState();
+        // Not the card's type: other cards add to that one.
+        if (printed == null
+            || printed.type().equals(String.valueOf(is.getType()))
+                && printed.text().equals(is.getOracleText())) return null;
+      }
+      return new Now(copied(c), String.valueOf(c.getType()), c.getOracleText());
+    } catch (RuntimeException e) {
+      return null;
+    }
+  }
+
+  /** The name of what this card copied, or "". Never that of a card that was face down then. */
+  private static String copied(Card c) {
+    if (!c.isCloned()) return "";
+    CardCloneStates last = null;
+    for (CardCloneStates states : c.getCloneStates().values()) last = states;
+    Card from = last.getOrigin();
+    if (from == null) return "";
+    CardState is = c.getCurrentState(), was = from.getCurrentState();
+    // A face-down card is copied without a text and a cost, and it may have been turned up since.
+    boolean same =
+        is.getOracleText().equals(was.getOracleText())
+            && String.valueOf(is.getManaCost()).equals(String.valueOf(was.getManaCost()));
+    return same && !from.getName().equals(c.getName()) ? from.getName() : "";
   }
 
   /** A revealed card: its id and name, and no more. */
@@ -384,7 +430,8 @@ public record SeatView(
         "",
         0,
         Map.of(),
-        List.of());
+        List.of(),
+        null);
   }
 
   private static Map<String, Integer> counts(Multiset<CounterType> counters) {
