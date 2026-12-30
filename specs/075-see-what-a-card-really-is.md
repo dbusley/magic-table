@@ -184,8 +184,4 @@ About 250 lines of code are expected: 45 in Java and 205 in `viewer.html`.
 
 ## 7. Open questions
 
-1. **Where should an Aura be shown?** On its creature, as a line with its name, or as a card of its own that says `on Spider Token`. The line takes less room and leaves no doubt, but the Aura's picture then shows only when you point at it. Suggestion: on its creature.
-2. **How should a pile open?** In a window over the board, or always open at the side. The panel on the right stays as it is, as both players of the second game said. Suggestion: a window that opens with a click.
-3. **What should a copy show: what it is now, or also what is printed?** The printed text explains why he is still called Superior Spider-Man, but makes the box longer. Suggestion: both, with what it is now first.
-4. **Should Auras, copies and piles be one spec?** All three need the same functions of the page, and the first two the same rebuild of `runtime.zip`. Suggestion: one.
-5. **Should the page warn about ward before it asks?** The note is a hint that no other ability gets. But whoever spends the mana first loses the spell without a question. Suggestion: yes, for ward only.
+None
