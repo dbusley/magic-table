@@ -2,7 +2,7 @@
 id: "076-play-from-the-middle"
 title: "Play from the middle: no panel at the bottom, and phases that can be clicked"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "038-a-persons-seat"
   - "046-click-cards-and-follow-the-game"
