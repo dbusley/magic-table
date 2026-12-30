@@ -114,7 +114,4 @@ About 90 lines of code are expected, all in `viewer.html`.
 
 ## 7. Open questions
 
-1. **Is sound on from the start?** If it is off, most players will never find it. If it is on, the first game makes noise that nobody asked for. Suggestion: on, with the button in sight at the top.
-2. **Does life that you pay or lose without damage make the deep hit too?** An example is paying 2 life for Watery Grave. Spec 077 shakes the half for every loss of life, so the two would fit together. Suggestion: yes, every loss of life.
-3. **Do abilities make a sound?** Some decks trigger several times each turn, and that gets loud. Suggestion: no, only spells that are cast.
-4. **Do games between two computer players have sounds, when you watch them live?** Suggestion: yes, with the same button.
+None
