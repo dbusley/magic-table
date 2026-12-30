@@ -1268,6 +1268,8 @@ class LauncherTest {
       }
     } finally {
       pool.shutdownNow();
+      // After a failure the others end their sets before the folders are deleted.
+      pool.awaitTermination(30, TimeUnit.SECONDS);
     }
   }
 

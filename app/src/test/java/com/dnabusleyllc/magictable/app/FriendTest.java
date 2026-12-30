@@ -84,8 +84,7 @@ class FriendTest {
 
     @Override
     public void close() throws InterruptedException {
-      launcher.close();
-      app.close();
+      WebTest.end(launcher, app);
     }
   }
 
@@ -488,6 +487,11 @@ class FriendTest {
             (ObjectNode) Games.JSON.readTree(ask(port + 1, fget("/game", secret)).text());
         assertFalse(theirs.has("pictures"), theirs.toString());
         assertEquals(List.of(), net.asked);
+        // The two are asked apart, and the owner has pictures only from their own question on.
+        until(
+            "the owner's question",
+            () ->
+                launcher.shown("live", 0, 0, "Ada", 0).path("seat").path("decision").asInt() == 1);
         // A key that the owner has been told is no more there for a friend.
         JsonNode keys = Games.JSON.readTree(ask(port, get("/game?as=Ada")).text()).get("pictures");
         assertTrue(keys.size() > 0, "the owner has pictures");
@@ -1209,7 +1213,15 @@ class FriendTest {
       }
     } finally {
       if (app != null) {
-        app.destroyForcibly();
+        // Its stdin first, also after a failure: it ends its game before the folder goes.
+        try {
+          app.getOutputStream().close();
+        } catch (IOException e) {
+          // It is gone.
+        }
+        if (!app.waitFor(10, TimeUnit.SECONDS)) {
+          app.destroyForcibly().waitFor();
+        }
       }
     }
     Invitation invitation = new Invitation(ADDRESS, System::nanoTime);
