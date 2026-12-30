@@ -9,6 +9,8 @@ import forge.card.mana.ManaCost;
 import forge.card.mana.ManaCostShard;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
+import forge.game.ability.AbilityFactory;
+import forge.game.ability.AbilityKey;
 import forge.game.GameEntityCounterTable;
 import forge.game.GameType;
 import forge.game.card.Card;
@@ -18,6 +20,8 @@ import forge.game.event.GameEventPlayerPriority;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
 import forge.game.player.PlayerView;
+import forge.game.replacement.ReplacementEffect;
+import forge.game.replacement.ReplacementHandler;
 import forge.game.spellability.SpellAbility;
 import forge.game.staticability.StaticAbility;
 import forge.game.zone.Zone;
@@ -197,6 +201,249 @@ class CommanderTest {
           b.you.incCommanderCast(mine);
           assertEquals(want.get(1), SeatView.commanders(b.you).get(0).cost(), who);
         });
+  }
+
+  /** A person's board with these commanders of yours in the command zone, as a game has them. */
+  private static Board mine(GameType format, String... names) {
+    Board b = new Board(format, true);
+    for (String name : names) b.commander(b.you, name);
+    b.you.createCommanderEffect();
+    return b;
+  }
+
+  /** The names of the cards that the view offers to cast, one for each choice. */
+  private static List<String> offered(Board b) {
+    return list(map(view(b).get("question")), "choices").stream()
+        .map(c -> map(c))
+        .filter(c -> str(c, "kind").equals("cast"))
+        .map(c -> str(map(c.get("card")), "name"))
+        .toList();
+  }
+
+  private static int count(String text, String part) {
+    return (text.length() - text.replace(part, "").length()) / part.length();
+  }
+
+  @Test
+  void theCommanderIsOfferedOnce() {
+    for (GameType format : List.of(GameType.Commander, GameType.Brawl)) {
+      Board b = mine(format, DANITHA);
+      Card danitha = b.you.getCommanders().get(0);
+      b.yours("Plains");
+      b.yours("Plains");
+      b.yours("Plains");
+      assertEquals(List.of(DANITHA), offered(b), format.toString());
+      assertEquals(1, count(b.text(), "cast " + DANITHA), b.text());
+      // Cast once: two more mana, and with one too few it is not offered.
+      b.you.incCommanderCast(danitha);
+      b.yours("Plains");
+      assertEquals(List.of(), offered(b), format.toString());
+      b.yours("Plains");
+      assertEquals(List.of(DANITHA), offered(b), format.toString());
+
+      // Partners have one each.
+      Board two =
+          mine(format, "Ardenn, Intrepid Archaeologist", "Prava of the Steel Legion");
+      for (int i = 0; i < 6; i++) two.yours("Plains");
+      assertEquals(
+          List.of("Ardenn, Intrepid Archaeologist", "Prava of the Steel Legion"),
+          offered(two).stream().sorted().toList());
+
+      // One choice for each set of optional costs.
+      Board kicked = mine(format, "Josu Vess, Lich Knight");
+      for (int i = 0; i < 10; i++) kicked.yours("Swamp");
+      assertEquals(2, offered(kicked).size(), kicked.text());
+      String plain = "cast Josu Vess, Lich Knight {{2}{B}{B}}";
+      assertEquals(1, count(kicked.text(), plain), kicked.text());
+
+      // And one for each face.
+      Board faces = mine(format, "Esika, God of the Tree");
+      for (String land : List.of("Plains", "Island", "Swamp", "Mountain", "Forest"))
+        for (int i = 0; i < 2; i++) faces.yours(land);
+      assertEquals(2, offered(faces).size(), faces.text());
+    }
+    // Another alternative cost, or another cost, is another choice.
+    String kolaghan = "Kolaghan, the Storm's Fury";
+    Board dash = mine(GameType.Commander, kolaghan);
+    for (int i = 0; i < 3; i++) dash.yours("Swamp");
+    for (int i = 0; i < 2; i++) dash.yours("Mountain");
+    // Dash costs what the card does.
+    assertEquals(List.of(kolaghan, kolaghan), offered(dash), dash.text());
+    Board suns = mine(GameType.Commander, DANITHA);
+    suns.yours("Fist of Suns");
+    for (String land : List.of("Plains", "Island", "Swamp", "Mountain", "Forest")) suns.yours(land);
+    assertEquals(2, offered(suns).size(), suns.text());
+    assertEquals(1, count(suns.text(), "{{W}{U}{B}{R}{G}}"), suns.text());
+    // A seat that is not a person's gets it once too.
+    Board b = new Board(GameType.Commander, false);
+    b.commander(b.you, DANITHA);
+    b.you.createCommanderEffect();
+    for (int i = 0; i < 3; i++) b.yours("Plains");
+    assertEquals(List.of(DANITHA), offered(b), b.text());
+    // Cards in other zones are offered as before: two of a name are two choices, and so are two
+    // ways to the same spell from the graveyard.
+    Board hand = mine(GameType.Commander, DANITHA);
+    hand.inHand("Savannah Lions");
+    hand.inHand("Savannah Lions");
+    hand.yours("Plains");
+    assertEquals(List.of("Savannah Lions", "Savannah Lions"), offered(hand));
+    Board twice = mine(GameType.Commander, DANITHA);
+    twice.yours("Karador, Ghost Chieftain");
+    twice.yours("Karador, Ghost Chieftain");
+    twice.yourGraveyard("Savannah Lions");
+    twice.yours("Plains");
+    assertTrue(offered(twice).size() > 1, twice.text());
+  }
+
+  private static Card battlefield(Board b, Card c) {
+    move(b, c, c.getOwner(), ZoneType.Battlefield);
+    return c;
+  }
+
+  private static List<String> zone(Board b, ZoneType zone) {
+    return b.you.getCardsIn(zone).stream().map(Card::getName).sorted().toList();
+  }
+
+  private static String lastTitle(Board b) {
+    Map<String, Object> view = map(Json.read(b.views().get(b.views().size() - 1)));
+    return str(map(view.get("question")), "title");
+  }
+
+  /** The cards that the last view tells about. */
+  private static Set<String> told(Board b) {
+    return map(map(Json.read(b.views().get(b.views().size() - 1))).get("cards")).keySet();
+  }
+
+  private static String wouldGo(String name, String place) {
+    return name + " would go to your " + place + ". Put it into the command zone instead?";
+  }
+
+  @Test
+  void backFromTheHandOrTheLibrary() {
+    for (GameType format : List.of(GameType.Commander, GameType.Brawl)) {
+      for (ZoneType to : List.of(ZoneType.Hand, ZoneType.Library)) {
+        for (String answer : List.of("yes", "no")) {
+          Board b = mine(format, DANITHA);
+          Card c = battlefield(b, b.you.getCommanders().get(0));
+          b.ask(
+              p ->
+                  to == ZoneType.Hand
+                      ? b.game.getAction().moveToHand(c, null)
+                      : b.game.getAction().moveToLibrary(c, null),
+              answer);
+          String where = format + " " + to + " " + answer;
+          assertEquals(wouldGo(DANITHA, to.name().toLowerCase()), lastTitle(b), where);
+          assertEquals(1, b.views().size(), where);
+          ZoneType now = answer.equals("yes") ? ZoneType.Command : to;
+          assertTrue(zone(b, now).contains(DANITHA), where);
+          assertEquals(List.of(), zone(b, ZoneType.Battlefield), where);
+        }
+      }
+    }
+    // Partners that leave together: each question names its own card.
+    String ardenn = "Ardenn, Intrepid Archaeologist", prava = "Prava of the Steel Legion";
+    Board b = mine(GameType.Commander, ardenn, prava);
+    List<Card> both = new ArrayList<>(b.you.getCommanders());
+    both.forEach(c -> battlefield(b, c));
+    b.ask(p -> b.game.getAction().moveToHand(both.get(0), null), "yes");
+    assertEquals(wouldGo(ardenn, "hand"), lastTitle(b));
+    b.ask(p -> b.game.getAction().moveToHand(both.get(1), null), "no");
+    assertEquals(wouldGo(prava, "hand"), lastTitle(b));
+    assertEquals(List.of(prava), zone(b, ZoneType.Hand));
+    // The view tells about the card that asks, also from the library, where no other part has it.
+    Board deep = mine(GameType.Commander, DANITHA);
+    Card top = battlefield(deep, deep.you.getCommanders().get(0));
+    deep.ask(p -> deep.game.getAction().moveToLibrary(top, null), "no");
+    Card buried = deep.you.getCardsIn(ZoneType.Library).get(0);
+    deep.ask(p -> deep.game.getAction().moveToHand(buried, null), "no");
+    assertEquals(wouldGo(DANITHA, "hand"), lastTitle(deep));
+    assertTrue(told(deep).contains(DANITHA), told(deep).toString());
+  }
+
+  private static boolean apply(Board b, ReplacementEffect re, SpellAbility sa) {
+    return b.ask(p -> p.confirmReplacementEffect(re, sa, b.you, "Do it?"), "yes");
+  }
+
+  /** What the commander's move to the hand replaces, as Forge tells it to the controller. */
+  private static SpellAbility replaced(ReplacementEffect re, Card c, Object destination) {
+    SpellAbility sa = re.ensureAbility();
+    Map<AbilityKey, Object> params = AbilityKey.newMap();
+    if (destination != null) params.put(AbilityKey.Destination, destination);
+    sa.setReplacingObject(AbilityKey.Card, c);
+    sa.setReplacingObject(AbilityKey.OriginalParams, params);
+    return sa;
+  }
+
+  @Test
+  void otherReplacementsAskAsBefore() {
+    Board b = mine(GameType.Commander, DANITHA);
+    Card c = b.you.getCommanders().get(0);
+    ReplacementEffect commander =
+        b.you.getCardsIn(ZoneType.Command).stream()
+            .flatMap(x -> x.getReplacementEffects().stream())
+            .filter(x -> x.hasParam("CommanderMoveReplacement"))
+            .findFirst()
+            .get();
+    // Without the place, or without the card, it asks as for any effect.
+    apply(b, commander, null);
+    assertEquals("Apply? Do it?", lastTitle(b));
+    apply(b, commander, replaced(commander, c, null));
+    assertEquals("Apply? Do it?", lastTitle(b));
+    apply(b, commander, replaced(commander, c, ZoneType.Graveyard));
+    assertEquals("Apply? Do it?", lastTitle(b));
+    apply(b, commander, replaced(commander, null, ZoneType.Hand));
+    assertEquals("Apply? Do it?", lastTitle(b));
+    apply(b, commander, replaced(commander, c, ZoneType.Hand));
+    assertEquals(wouldGo(DANITHA, "hand"), lastTitle(b));
+    // Under the name of something else it is named as the card that it is.
+    c.setName("Grizzly Bears");
+    apply(b, commander, replaced(commander, c, ZoneType.Library));
+    assertEquals(wouldGo(DANITHA, "library"), lastTitle(b));
+    // Their commander, when you decide for them: it is not going to your hand.
+    Card theirs = b.commander(b.them, TORBRAN);
+    apply(b, commander, replaced(commander, theirs, ZoneType.Hand));
+    assertEquals("Apply? Do it?", lastTitle(b));
+    // Another effect on your commander.
+    ReplacementEffect other =
+        ReplacementHandler.parseReplacement(
+            "Event$ Moved | ValidCard$ Card.Self | Destination$ Hand | Optional$ True", c, true);
+    other.setOverridingAbility(AbilityFactory.getAbility("DB$ GainLife | LifeAmount$ 1", c));
+    apply(b, other, replaced(other, c, ZoneType.Hand));
+    assertEquals("Apply? Do it?", lastTitle(b));
+  }
+
+  @Test
+  void backFromTheGraveyardOrExile() {
+    for (GameType format : List.of(GameType.Commander, GameType.Brawl)) {
+      for (ZoneType to : List.of(ZoneType.Graveyard, ZoneType.Exile)) {
+        for (String answer : List.of("yes", "no")) {
+          Board b = mine(format, DANITHA);
+          Card c = battlefield(b, b.you.getCommanders().get(0));
+          if (to == ZoneType.Graveyard) b.game.getAction().moveToGraveyard(c, null);
+          else b.game.getAction().exile(c, null, null);
+          assertEquals(List.of(DANITHA), zone(b, to));
+          assertEquals(0, b.views().size(), "asked before it got there");
+          b.ask(p -> b.game.getAction().checkStateEffects(true), answer);
+          String where = format + " " + to + " " + answer;
+          assertEquals(
+              DANITHA
+                  + ": "
+                  + DANITHA
+                  + ": If a commander is in a graveyard or in exile and that card was put into that"
+                  + " zone since the last time state-based actions were checked, its owner may"
+                  + " put it into the command zone.",
+              lastTitle(b),
+              where);
+          ZoneType now = answer.equals("yes") ? ZoneType.Command : to;
+          assertTrue(zone(b, now).contains(DANITHA), where);
+          // It is not asked again: the answer that is ready is not taken.
+          b.ask(p -> b.game.getAction().checkStateEffects(true), "yes");
+          assertEquals(1, b.views().size(), where);
+          assertTrue(zone(b, now).contains(DANITHA), where);
+          b.seat.in.clear();
+        }
+      }
+    }
   }
 
   @Test
@@ -473,6 +720,8 @@ class CommanderTest {
     Path bad =
         Files.writeString(temp.resolve("Jötun.txt"), with("1 " + TORBRAN + "\n", "99 Jötun\n"));
     Path worse = Files.writeString(temp.resolve("first.txt"), "Sideboard\n");
+    Path red = Path.of("decks/red.txt").toAbsolutePath();
+    Path misspelled = Files.writeString(temp.resolve("my.txt"), "4 Lightnig Strike\n20 Mountain\n");
     String only = "Refused: Only Forge's AI and people can play ";
     List<Start> all =
         List.of(
@@ -508,6 +757,13 @@ class CommanderTest {
                 "Ben AI " + bad,
                 "admin brawl",
                 "Refused: first.txt does not fit Brawl: line 1 is not understood: Sideboard"),
+            // A Constructed deck, in the second seat.
+            new Start(
+                "card",
+                "Ada AI " + red,
+                "Ben AI " + misspelled,
+                "admin",
+                "Refused: my.txt: there is no card \"Lightnig Strike\""),
             // Forge's AI may play both seats.
             new Start("ai", "Ada AI " + other, "Ben AI " + other, "admin commander", null));
     // Each one loads the card data, so a small computer starts few at a time.

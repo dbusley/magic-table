@@ -1,8 +1,8 @@
 ---
 id: "061-a-deck-builder-on-the-page"
 title: "The deck builder on the page"
-version: 1
-status: approved
+version: 2
+status: implemented
 depends_on:
   - "045-play-in-the-browser"
   - "055-small-fixes-and-a-double-click"
@@ -100,7 +100,7 @@ Between `// pure:start` and `// pure:end`:
 
 - It saves first, as Save does. If the deck was saved and has no problems, the builder closes, and the New game window opens with this deck for Ada and `Me` as her pilot. The player picks the opponent and presses Start.
 - Otherwise the builder stays open and says why.
-- In Brawl and Commander it is switched off, and beside it stands `The menu plays Constructed games only for now.`
+- Brawl and Commander work as the other formats do, with the format chosen in the New game window (spec 062).
 
 ### Closing
 
@@ -144,7 +144,7 @@ About 130 lines in one code file.
   Check: tests/test_viewer.py::Seat.test_builder_saves
 - **AC-6** Copy puts the text of the box on the clipboard and sends no request. When the browser refuses, the text is selected and the other sentence is shown.
   Check: tests/test_viewer.py::Seat.test_builder_copies
-- **AC-7** Play it saves, and opens the New game window with the deck and `Me` for Ada. With problems, an error, or an unusable deck, the builder stays. It is switched off in Brawl and Commander.
+- **AC-7** Play it saves, and opens the New game window with the deck and `Me` for Ada. With problems, an error, or an unusable deck, the builder stays. For Brawl and Commander the format is chosen too (spec 062).
   Check: tests/test_viewer.py::Seat.test_builder_plays
 - **AC-8** Closing with changes asks first, and without changes does not. Loading another deck does the same. The error of a set waits until the builder is closed.
   Check: tests/test_viewer.py::Seat.test_builder_keeps_changes

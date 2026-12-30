@@ -24,10 +24,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
@@ -315,12 +318,55 @@ class PilotsTest {
     }
   }
 
-  /** A program that stands where Python does, and runs `script`. */
+  /**
+   * A program that stands where Python does, and runs `script`. A shell writes it. If this JVM had
+   * the file open, a program that another thread starts at that moment would hold it open too, and
+   * Linux does not start a file that is open for writing ("Text file busy").
+   */
   static Path program(Path file, String script) throws IOException {
     Files.createDirectories(file.getParent());
-    Files.writeString(file, "#!/bin/sh\n" + script + "\n");
-    assertTrue(file.toFile().setExecutable(true));
+    Process shell =
+        new ProcessBuilder(
+                "/bin/sh", "-c", "cat > \"$1\" && chmod +x \"$1\"", "sh", file.toString())
+            .redirectError(ProcessBuilder.Redirect.INHERIT)
+            .start();
+    try (var in = shell.getOutputStream()) {
+      in.write(("#!/bin/sh\n" + script + "\n").getBytes(StandardCharsets.UTF_8));
+    }
+    assertEquals(0, shell.onExit().join().exitValue());
     return file;
+  }
+
+  /** Only Linux refuses to start such a file, so elsewhere this could not fail. */
+  @Test
+  @EnabledOnOs(OS.LINUX)
+  void aNewProgramStartsWhileOthersDo() throws Exception {
+    AtomicBoolean over = new AtomicBoolean();
+    ExecutorService pool = Executors.newFixedThreadPool(4);
+    try {
+      List<Future<?>> others = new ArrayList<>();
+      for (int i = 0; i < 4; i++) {
+        others.add(
+            pool.submit(
+                () -> {
+                  while (!over.get()) {
+                    new ProcessBuilder("true").start().waitFor();
+                  }
+                  return null;
+                }));
+      }
+      for (int i = 0; i < 200; i++) {
+        Path file = program(temp.resolve("new/" + i), "exit 0");
+        assertEquals(0, new ProcessBuilder(file.toString()).start().waitFor());
+      }
+      over.set(true);
+      for (Future<?> other : others) {
+        other.get(30, TimeUnit.SECONDS);
+      }
+    } finally {
+      over.set(true);
+      pool.shutdownNow();
+    }
   }
 
   private static final String VERSION = "import sys; sys.exit(sys.version_info < (3, 9))";
@@ -488,7 +534,9 @@ class PilotsTest {
         assertEquals(List.of(), pilots.models());
         ObjectNode after = launcher.options();
         assertEquals(gone, after.get("nomodel").asString());
-        assertEquals("nomodel", List.copyOf(after.propertyNames()).get(after.size() - 1));
+        assertEquals(
+            List.of("nomodel", "builder", "formats"),
+            List.copyOf(after.propertyNames()).subList(after.size() - 3, after.size()));
         assertEquals(gone, launcher.start(LauncherTest.asked(1).put("ada", "local:" + MODEL)));
         assertEquals(2, pids(folder, "models").size());
       } finally {

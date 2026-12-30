@@ -1,7 +1,7 @@
 # ADR 0005: Move the Python side to Java 21 and Spring Boot
 
 Date: 2026-12-25
-Status: accepted, replaced in part by 0007
+Status: accepted, replaced in part by 0007 and 0008
 
 ## Context
 

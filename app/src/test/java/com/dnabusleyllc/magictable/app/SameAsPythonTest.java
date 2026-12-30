@@ -41,6 +41,7 @@ import tools.jackson.core.json.JsonReadFeature;
 import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -195,6 +196,8 @@ class SameAsPythonTest {
       if (request.startsWith("GET /options")) {
         // Only this app says that a person can have a seat.
         assertTrue(((ObjectNode) mine).remove("person").asBoolean(), about);
+        assertTrue(((ObjectNode) mine).remove("builder").asBoolean(), about);
+        assertEquals(2, ((ObjectNode) mine).remove("formats").size(), about);
       }
       assertEquals(
           PLAIN.writeValueAsString(PLAIN.readTree(theirs.text())),
@@ -1210,6 +1213,8 @@ class SameAsPythonTest {
   private String options(int port) throws IOException {
     ObjectNode options = (ObjectNode) PLAIN.readTree(body(port, get("/options")));
     options.remove("person");
+    options.remove("builder");
+    options.remove("formats");
     return text(options);
   }
 
@@ -1272,6 +1277,17 @@ class SameAsPythonTest {
     replay.put("id", "");
     replay.get("frames").forEach(frame -> ((ObjectNode) frame).put("at", 0));
     replay.get("feed").forEach(entry -> ((ObjectNode) entry).put("at", 0));
+    // Two models may answer at the same moment, so only the order of each one's answers counts.
+    ArrayNode feed = PLAIN.createArrayNode();
+    for (String seat : List.of("Ada", "Ben")) {
+      for (JsonNode entry : replay.get("feed")) {
+        if (entry.get("who").asString().equals(seat)) {
+          feed.add(entry);
+        }
+      }
+    }
+    assertEquals(replay.get("feed").size(), feed.size(), "an answer of nobody");
+    replay.set("feed", feed);
     ObjectNode summary = (ObjectNode) TableTest.summary(game);
     summary.put("folder", "");
     summary.get("seats").forEach(seat -> ((ObjectNode) seat).put("seconds", 0));
@@ -1389,6 +1405,12 @@ class SameAsPythonTest {
             JsonNode theirs = PLAIN.readTree(body(python, get("/options")));
             ObjectNode ours = (ObjectNode) PLAIN.readTree(body(app, get("/options")));
             assertTrue(ours.remove("person").asBoolean());
+            assertTrue(ours.remove("builder").asBoolean());
+            assertEquals("formats", List.copyOf(ours.propertyNames()).get(ours.size() - 1));
+            assertEquals(
+                "[{\"id\":\"brawl\",\"name\":\"Brawl\",\"decks\":[]},"
+                    + "{\"id\":\"commander\",\"name\":\"Commander\",\"decks\":[]}]",
+                text(ours.remove("formats")));
             assertEquals("[\"" + PilotsTest.MODEL + "\",\"other\"]", text(theirs.get("models")));
             assertEquals(text(theirs), text(ours));
             for (String seat : List.of("ada", "ben")) {
@@ -1400,7 +1422,48 @@ class SameAsPythonTest {
               assertEquals("{\"error\": \"\"}", body(python, request), request);
               stopBoth();
             }
+            ownDecksComeLast();
           });
     }
+  }
+
+  /** app.py knows no decks in mine/. The app puts the Constructed ones after those of both. */
+  private void ownDecksComeLast() throws IOException {
+    List<String> both = shownDecks(app);
+    for (String path :
+        List.of("mine/modern/Zoo", "mine/any/apes", "mine/brawl/Mice", "mine/commander/Big")) {
+      Path file = temp.resolve("folder/decks/" + path + ".txt");
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, "60 Mountain\n");
+    }
+    assertEquals(both, shownDecks(python));
+    List<String> more = new ArrayList<>(both);
+    more.add("mine/any/apes=apes (Any cards)");
+    more.add("mine/modern/Zoo=Zoo (Modern)");
+    assertEquals(more, shownDecks(app));
+    // The decks of the repository come first, and a player's own are named with the format.
+    for (String path : List.of("brawl/torbran", "brawl/red", "commander/danitha")) {
+      Path file = temp.resolve("folder/decks/" + path + ".txt");
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, "Commander\n1 Mountain\n");
+    }
+    assertEquals(more, shownDecks(app));
+    JsonNode options = PLAIN.readTree(body(app, get("/options")));
+    assertEquals(
+        "[{\"id\":\"brawl\",\"name\":\"Brawl\",\"decks\":[{\"id\":\"red\",\"name\":\"Mono-Red\"},"
+            + "{\"id\":\"torbran\",\"name\":\"torbran\"},"
+            + "{\"id\":\"mine/brawl/Mice\",\"name\":\"Mice (Brawl)\"}]},"
+            + "{\"id\":\"commander\",\"name\":\"Commander\",\"decks\":["
+            + "{\"id\":\"danitha\",\"name\":\"danitha\"},"
+            + "{\"id\":\"mine/commander/Big\",\"name\":\"Big (Commander)\"}]}]",
+        text(options.get("formats")));
+  }
+
+  private List<String> shownDecks(int port) throws IOException {
+    List<String> shown = new ArrayList<>();
+    for (JsonNode deck : PLAIN.readTree(body(port, get("/options"))).get("decks")) {
+      shown.add(deck.get("id").asString() + "=" + deck.get("name").asString());
+    }
+    return shown;
   }
 }

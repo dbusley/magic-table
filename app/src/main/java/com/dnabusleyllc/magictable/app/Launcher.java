@@ -15,9 +15,15 @@ import tools.jackson.databind.node.ObjectNode;
 /** Runs one set of games at a time, as asked by the page's menu. */
 final class Launcher {
   private static final Duration LIMIT = Duration.ofMinutes(30);
+  // The formats with a commander, in the order of the menu.
+  private static final List<String> FORMATS = List.of("brawl", "commander");
 
   private final Path folder;
   private final Pilots pilots;
+  // Null without --friends.
+  private final String friends;
+  // For the menu and its routes, so that one check runs at a time.
+  final Decks decks;
   // All that follows is read and written under the lock of this.
   private Thread set;
   private boolean running;
@@ -29,14 +35,24 @@ final class Launcher {
   // The game of the set that is prepared or played, and the newest one before it that had begun.
   private Table playing;
   private Table before;
+  // The link of the newest set with a friend, the friend's seat in it, and its game.
+  private Invitation invitation;
+  private String friendsSeat = "";
+  private Table friendsGame;
 
   Launcher(Path folder) {
     this(folder, new Pilots(folder, null));
   }
 
   Launcher(Path folder, Pilots pilots) {
+    this(folder, pilots, null);
+  }
+
+  Launcher(Path folder, Pilots pilots, String friends) {
     this.folder = folder.toAbsolutePath();
+    this.decks = new Decks(this.folder);
     this.pilots = pilots;
+    this.friends = friends;
   }
 
   /** What /options answers. */
@@ -48,31 +64,62 @@ final class Launcher {
     synchronized (this) {
       answer.put("running", running).put("note", note).put("error", error);
     }
-    ArrayNode decks = answer.putArray("decks");
-    Table.decks(folder).forEach(d -> decks.addObject().put("id", d).put("name", Table.title(d)));
+    ArrayNode list = answer.putArray("decks");
+    Table.decks(folder).forEach(d -> list.addObject().put("id", d).put("name", Decks.label(d)));
     models.forEach(answer.putArray("models")::add);
     answer.put("person", true);
     if (!missing.isEmpty()) {
       answer.put("nomodel", missing);
     }
+    if (friends != null) {
+      synchronized (this) {
+        String link = invitation == null ? "" : invitation.link();
+        if (invited(link.substring(link.indexOf('=') + 1))) {
+          answer.put("link", link);
+        }
+      }
+      answer.put("friends", true);
+    }
+    answer.put("builder", true);
+    ArrayNode formats = answer.putArray("formats");
+    for (String id : FORMATS) {
+      ObjectNode format = formats.addObject().put("id", id).put("name", named(id));
+      ArrayNode decks = format.putArray("decks");
+      Table.decks(folder, id)
+          .forEach(d -> decks.addObject().put("id", d).put("name", Decks.label(d)));
+    }
     return answer;
+  }
+
+  /** "Brawl" for "brawl". */
+  private static String named(String format) {
+    return Character.toUpperCase(format.charAt(0)) + format.substring(1);
   }
 
   /** Checks every value and starts a set. Returns the reason why not, for the person, or "". */
   String start(JsonNode asked) {
-    List<String> decks = Table.decks(folder);
+    JsonNode given = asked.path("format");
+    String format = given.isMissingNode() ? "" : given.stringValue(null);
+    if (format == null || !format.isEmpty() && !FORMATS.contains(format)) {
+      return "Pick a format.";
+    }
+    List<String> known = Table.decks(folder, format);
     String deckA = asked.path("deck_a").stringValue("");
     String deckB = asked.path("deck_b").stringValue("");
-    if (!decks.contains(deckA) || !decks.contains(deckB)) {
+    if (!known.contains(deckA) || !known.contains(deckB)) {
       return "Pick a deck for both players.";
     }
     String ada = asked.path("ada").stringValue("");
     String ben = asked.path("ben").stringValue("");
+    if (!format.isEmpty() && !(mayPlay(ada) && mayPlay(ben))) {
+      return "Only you and Forge's AI can play " + named(format) + " for now.";
+    }
     boolean local = ada.startsWith("local:") || ben.startsWith("local:");
     List<String> models = local ? pilots.models() : List.of();
     for (String pilot : List.of(ada, ben)) {
       if (!pilot.equals("ai")
           && !pilot.equals("me")
+          && !(pilot.equals("friend") && friends != null)
           && !(Table.Player.local(pilot) && models.contains(pilot.substring("local:".length())))) {
         String missing = local ? pilots.missing() : "";
         return missing.isEmpty()
@@ -95,10 +142,18 @@ final class Launcher {
     if (votes != 1 && votes != 3 && votes != 5) {
       return "Choose 1, 3 or 5 votes.";
     }
+    if (ada.equals("friend") && !ben.equals("me") || ben.equals("friend") && !ada.equals("me")) {
+      return "A friend can only play against you for now.";
+    }
     try {
       Engine.ready(folder);
     } catch (IllegalStateException e) {
       return e.getMessage();
+    }
+    // Takes seconds for a player's own deck, so without the lock.
+    String unfit = decks.problem(List.of(deckA, deckB));
+    if (!unfit.isEmpty()) {
+      return unfit;
     }
     synchronized (this) {
       if (running) {
@@ -108,15 +163,24 @@ final class Launcher {
       stopping = false;
       record = over = error = "";
       note = "Getting ready";
+      // The link before this one goes with its Invitation.
+      friendsSeat = ada.equals("friend") ? "Ada" : ben.equals("friend") ? "Ben" : "";
+      invitation = friendsSeat.isEmpty() ? null : new Invitation(friends, System::nanoTime);
+      friendsGame = null;
       Table.Player first = new Table.Player("Ada", ada, deckA);
       Table.Player second = new Table.Player("Ben", ben, deckB);
       // Off only if it is false, as in app.py.
       boolean help = !asked.path("help").equals(BooleanNode.FALSE);
-      set = new Thread(() -> play(first, second, games, votes, help), "games");
+      set = new Thread(() -> play(format, first, second, games, votes, help), "games");
       set.setDaemon(true);
       set.start();
     }
     return "";
+  }
+
+  /** Whether this pilot may have a seat in a format with a commander. */
+  private static boolean mayPlay(String pilot) {
+    return pilot.equals("me") || pilot.equals("ai");
   }
 
   /** -1 for anything but a whole number that fits an int. */
@@ -129,11 +193,19 @@ final class Launcher {
     if (running) {
       stopping = true;
       note = "Stopping";
+      // Before the table is ready, there is no game to look back at.
+      if (invitation != null && !begun(playing)) {
+        invitation.close();
+      }
       if (playing != null) {
         playing.stop();
       }
     }
     return "";
+  }
+
+  private static boolean begun(Table table) {
+    return table != null && table.shown("live", Integer.MAX_VALUE, 0) != null;
   }
 
   /**
@@ -184,6 +256,36 @@ final class Launcher {
     return playing == null ? Table.NO_SEAT : playing.concede(as, game);
   }
 
+  synchronized boolean invited(String secret) {
+    return invitation != null && invitation.opens(secret);
+  }
+
+  /** For the friend with this link, or null if it does not work. */
+  synchronized ObjectNode shownToFriend(String secret, int from, int decision) {
+    if (!invited(secret)) {
+      return null;
+    }
+    return friendsGame == null
+        ? Table.friendsAnswer(friendsSeat)
+        : friendsGame.shownToFriend(from, decision);
+  }
+
+  /** The answer to the friend's POST /answer, or null if the link does not work. */
+  synchronized String answerFriend(String secret, int decision, String answer) {
+    if (!invited(secret)) {
+      return null;
+    }
+    return friendsGame == null ? Table.NO_SEAT : friendsGame.answerFriend(decision, answer);
+  }
+
+  /** The answer to the friend's POST /concede, or null if the link does not work. */
+  synchronized String concedeFriend(String secret) {
+    if (!invited(secret)) {
+      return null;
+    }
+    return friendsGame == null ? Table.NO_SEAT : friendsGame.concedeFriend();
+  }
+
   private synchronized boolean stopping() {
     return stopping;
   }
@@ -216,9 +318,11 @@ final class Launcher {
   }
 
   /** The thread of a set. */
-  private void play(Table.Player ada, Table.Player ben, int games, int votes, boolean help) {
+  private void play(
+      String format, Table.Player ada, Table.Player ben, int games, int votes, boolean help) {
     Map<String, Integer> wins = new HashMap<>();
     String problem = "";
+    boolean ended = false;
     try {
       Map<String, Pilots.Model> models = load(ada, ben);
       for (int number = 1; models != null && number <= games; number++) {
@@ -233,7 +337,7 @@ final class Launcher {
           // A person can think as long as they like, also against a model.
           boolean person = ada.pilot().equals("me") || ben.pilot().equals("me");
           Duration limit = models.isEmpty() ? LIMIT : LIMIT.multipliedBy(votes);
-          table = new Table(folder, number, ada, ben, person ? null : limit);
+          table = new Table(folder, number, format, ada, ben, person ? null : limit);
           table.with(pilots, models, votes, help);
         } catch (IllegalStateException e) {
           problem = e.getMessage();
@@ -245,11 +349,13 @@ final class Launcher {
             break;
           }
           playing = table;
+          friendsGame = invitation == null ? null : table;
         }
         ObjectNode game = table.play();
         if (game == null) {
           break;
         }
+        ended = true;
         count(game, number, wins);
         // As app.py: the next game would only find the server gone again.
         if (game.get("winner").asString().equals("void")
@@ -263,6 +369,14 @@ final class Launcher {
       problem = "Something went wrong: " + e;
     } finally {
       synchronized (this) {
+        if (invitation != null) {
+          // Not ended: the table did not start, or did not end as a game does.
+          if (ended) {
+            invitation.over();
+          } else {
+            invitation.close();
+          }
+        }
         keep();
         if (!problem.isEmpty()) {
           error = problem;
@@ -302,7 +416,7 @@ final class Launcher {
 
   /** Puts the game that was played where the page finds it until the next one has begun. */
   private synchronized void keep() {
-    if (playing != null && playing.shown("live", Integer.MAX_VALUE, 0) != null) {
+    if (begun(playing)) {
       before = playing;
     }
     playing = null;

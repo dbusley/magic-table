@@ -16,8 +16,6 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
 
 public class Duel {
@@ -49,7 +47,7 @@ public class Duel {
     return words.length > 1 ? named(words[1]) : GameType.Constructed;
   }
 
-  private static GameType named(String word) {
+  static GameType named(String word) {
     return word.equals("brawl")
         ? GameType.Brawl
         : word.equals("commander") ? GameType.Commander : GameType.Constructed;
@@ -75,56 +73,30 @@ public class Duel {
     }
   }
 
-  // A count, a name, and then maybe a set in brackets with a number, which are left out.
-  private static final Pattern CARD =
-      Pattern.compile("(\\d{1,4}) (.+?)(?: \\([A-Za-z0-9]+\\)(?: \\S+)?)?");
-
   /**
    * A deck of this format, checked. Refused, with the reason for the person, if it does not fit.
    */
   static Deck load(String f, GameType type) throws Exception {
     String file = new File(f).getName(), no = file + " does not fit " + type.name() + ": ";
-    Deck d = new Deck(file.replace(".txt", ""));
-    DeckSection into = DeckSection.Main;
-    boolean about = false;
-    int at = 0;
-    for (String l : text(f, file)) {
-      l = l.trim();
-      at++;
-      if (l.equals("Commander") || l.equals("Deck")) {
-        into = l.equals("Deck") ? DeckSection.Main : DeckSection.Commander;
-        about = false;
-        continue;
-      }
-      boolean heading = l.equals("Sideboard") || l.equals("Companion");
-      about = l.equals("About") || about && !heading;
-      if (about || l.isEmpty()) continue;
-      Matcher card = CARD.matcher(l);
-      if (!card.matches()) throw new Refused(no + "line " + at + " is not understood: " + l);
-      String name = card.group(2);
-      // Forge would make an empty card of a name it does not know.
-      if (!StaticData.instance().getCommonCards().contains(name))
-        throw new Refused(no + "there is no card \"" + name + "\"");
-      d.getOrCreate(into).add(name, Integer.parseInt(card.group(1)));
-    }
-    String problem = type.getDeckFormat().getDeckConformanceProblem(d);
-    if (problem == null) return d;
-    // In one line, with the cards that Forge lists one below the other.
-    String[] lines = problem.strip().split("\n+");
-    String why = lines[0];
-    if (lines.length > 1)
-      why += " " + String.join(", ", Arrays.copyOfRange(lines, 1, lines.length));
-    if (why.startsWith("should have")) why += " besides the commander";
-    throw new Refused(no + why);
+    DeckCheck.Read read = DeckCheck.read(text(f, file), type);
+    if (!read.problems().isEmpty()) throw new Refused(no + said(read.problems().get(0)));
+    Deck d = read.deck(file.replace(".txt", ""));
+    String why = DeckCheck.rules(d, type);
+    if (why != null) throw new Refused(no + why);
+    return d;
   }
 
-  /** The lines of a deck of a format, without the byte order mark that some editors write. */
-  private static List<String> text(String f, String file) throws Refused {
+  private static String said(DeckCheck.Problem p) {
+    return (p.text().startsWith("is not understood") ? "line " + p.line() + " " : "") + p.text();
+  }
+
+  /** The text of a deck's file. */
+  private static String text(String f, String file) throws Refused {
     try {
       String all = Files.readString(Paths.get(f));
       // Binary files and UTF-16 can pass for UTF-8, but not without these.
       if (all.indexOf(0) >= 0) throw new Refused(file + " is not a text file in UTF-8.");
-      return all.replaceFirst("^\\uFEFF", "").lines().toList();
+      return all;
     } catch (CharacterCodingException e) {
       throw new Refused(file + " is not a text file in UTF-8.");
     } catch (IOException e) {
@@ -133,23 +105,19 @@ public class Duel {
     }
   }
 
+  /** A Constructed deck, of which only the cards are checked. */
   static Deck load(String f) throws Exception {
-    Deck d = new Deck(new File(f).getName().replace(".txt", ""));
-    int n = 0;
-    for (String l : Files.readAllLines(Paths.get(f))) {
-      l = l.trim();
-      if (l.replace("\uFEFF", "").equals("Commander"))
-        throw new Refused(
-            new File(f).getName() + " has a commander. It needs the format brawl or commander.");
-      if (l.isEmpty()) continue;
-      int k = l.indexOf(' ');
-      int c = Integer.parseInt(l.substring(0, k));
-      d.getMain().add(l.substring(k + 1), c);
-      n += c;
+    String file = new File(f).getName();
+    DeckCheck.Read read = DeckCheck.read(text(f, file), GameType.Constructed);
+    if (!read.problems().isEmpty()) {
+      DeckCheck.Problem first = read.problems().get(0);
+      if (first.text().replace("\uFEFF", "").equals("is not understood: Commander"))
+        throw new Refused(file + " has a commander. It needs the format brawl or commander.");
+      throw new Refused(file + ": " + said(first));
     }
-    if (d.getMain().countAll() != n)
-      throw new RuntimeException(f + ": loaded " + d.getMain().countAll() + " of " + n);
-    return d;
+    // The sideboard and the companion are left out of the game.
+    var main = read.entries().stream().filter(e -> e.section().equals("Deck")).toList();
+    return new DeckCheck.Read(read.name(), main, List.of()).deck(file.replace(".txt", ""));
   }
 
   /** The seed from -Dseed, or a random one without it. */
@@ -181,7 +149,8 @@ public class Duel {
         });
   }
 
-  public static void main(String[] a) throws Exception {
+  /** Loads Forge's card data. For main and for DeckCheck. */
+  static void cards() {
     Lang.createInstance("en-US");
     Localizer.getInstance().initialize("en-US", R + "languages/");
     for (Map.Entry<String, List<String>> e :
@@ -203,6 +172,10 @@ public class Duel {
         true,
         true,
         false);
+  }
+
+  public static void main(String[] a) throws Exception {
+    cards();
     AiProfileUtil.loadAllProfiles(R + "ai/");
     long seed = seed();
     MyRandom.setRandom(new Random(seed));

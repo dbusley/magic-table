@@ -35,3 +35,5 @@ This fetches Forge's source at the commit above into `build/forge`, about 260 MB
 ## Card names and text
 
 Magic: The Gathering card names and rules text belong to Wizards of the Coast. Forge's licence does not cover them. The set lists also credit card artists by name. There are no card images, set symbols, fonts or flavour text here.
+
+The Java app can show the pictures of cards (spec 056). Each computer fetches them from Scryfall (https://scryfall.com) for itself, into `pictures/`. No picture file of a card is part of this repository. The screenshot in the README, `docs/viewer.png`, shows a few of them, small, as the app does. The cards and their art belong to Wizards of the Coast and their artists.

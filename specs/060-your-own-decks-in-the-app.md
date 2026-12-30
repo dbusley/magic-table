@@ -2,7 +2,7 @@
 id: "060-your-own-decks-in-the-app"
 title: "The app checks, saves and plays a player's own decks"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "041-games-with-a-commander"
   - "043-models-in-the-java-app"

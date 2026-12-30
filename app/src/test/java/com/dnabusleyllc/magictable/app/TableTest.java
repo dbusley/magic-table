@@ -45,6 +45,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -1271,6 +1273,136 @@ class TableTest {
     }
   }
 
+  /** What one seat's question has, its hand included, is no one else's. */
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void cardTextsStayWithTheSeatThatKnows() throws Exception {
+    for (int friend = 0; friend < 2; friend++) {
+      for (int asked = 0; asked < 2; asked++) {
+        String name = friend + "-" + asked;
+        // Bolt is in both hands. Duress is revealed to the asked seat only. Dragon is drawn later.
+        Map<String, List<String>> with =
+            twoPeople("with" + name, friend, asked, "Bolt", "Dragon", "Duress", true);
+        Map<String, List<String>> without =
+            twoPeople("without" + name, friend, asked, "Opt", "Shock", "Ponder", true);
+        int viewer = 1 - asked;
+        // Nor on whether the other seat was shown anything, or asked at all.
+        Map<String, List<String>> nothing =
+            twoPeople("nothing" + name, friend, asked, "Bolt", "Dragon", "", true);
+        Map<String, List<String>> never =
+            twoPeople("never" + name, friend, asked, "Bolt", "Dragon", "", false);
+        // The owner's answers never depend on a friend's hand, nor a friend's on the owner's.
+        for (String as : viewer == friend ? List.of("friend") : List.of("own", "nobody")) {
+          assertEquals(with.get(as), without.get(as), name + " " + as);
+          assertEquals(with.get(as), nothing.get(as), name + " shown nothing, " + as);
+          assertEquals(with.get(as), never.get(as), name + " not asked, " + as);
+          // Not even the public card: when it would come is the other seat's to know.
+          for (String answer : with.get(as)) {
+            assertEquals("{}", cards(answer).toString(), name + " " + as);
+          }
+        }
+        // The owner's question also describes what nobody's sight has, which is public.
+        if (asked != friend) {
+          assertEquals(
+              List.of("Plains"),
+              List.copyOf(cards(with.get("nobody").get(0)).propertyNames()),
+              name);
+        }
+        // The seat that was asked has the texts of its own cards.
+        String mine = asked == friend ? "friend" : "own";
+        assertEquals(
+            "Text of Bolt",
+            cards(with.get(mine).get(0)).path("Bolt").path("text").asString(),
+            name);
+      }
+    }
+  }
+
+  /**
+   * A game of two people in which only `asked` is asked, twice: what each is told, picture for
+   * picture. A Plains is on the battlefield. Both hold a Bolt, but for the asked seat's, which
+   * holds `held`. The viewer also holds a Duress and draws a Dragon; the asked seat holds `drawn`
+   * and is shown `revealed`.
+   */
+  private Map<String, List<String>> twoPeople(
+      String into, int friend, int asked, String held, String drawn, String revealed, boolean asks)
+      throws Exception {
+    List<String> names = List.of("Ada", "Ben");
+    String[] hands = new String[2];
+    hands[asked] = held + "," + drawn;
+    hands[1 - asked] = "Bolt,Duress";
+    List<String> pictures = new ArrayList<>();
+    pictures.add(referees(1, "", "", hands[0], "", "", "Plains", hands[1], "", "", ""));
+    hands[1 - asked] = "Bolt,Duress,Dragon";
+    pictures.add(referees(2, "", "", hands[0], "", "", "Plains", hands[1], "", "", ""));
+    ObjectNode view = PersonTest.object(knows(held, drawn, "Plains"));
+    if (!revealed.isEmpty()) {
+      view = PersonTest.object(knows(held, drawn, revealed, "Plains"));
+      view.putArray("said")
+          .addObject()
+          .put("kind", "revealed")
+          .put("zone", "Library")
+          .put("of", 1)
+          .putArray("cards")
+          .addObject()
+          .put("name", revealed);
+    }
+    Path folder = PersonTest.asks(temp.resolve(into), view.toString());
+    tell(folder, "views-" + names.get(asked), asks ? view + "\n" + view + "\n" : "HANG\n");
+    // One request that is held, not twenty a second that are told to wait.
+    tell(folder, "views-" + names.get(1 - asked), "HANG\n");
+    tell(folder, "pictures", pictures.get(0) + "\n");
+    Table table =
+        new Table(
+            folder,
+            1,
+            new Table.Player("Ada", friend == 0 ? "friend" : "me", "red"),
+            new Table.Player("Ben", friend == 1 ? "friend" : "me", "auras"),
+            null);
+    Map<String, List<String>> all = new LinkedHashMap<>();
+    ExecutorService pool = Executors.newCachedThreadPool();
+    try (var game =
+        new PersonTest.Game(folder, table, pool, pool.submit(() -> play(table, folder)))) {
+      for (int question = 1; question <= 2; question++) {
+        if (question == 2 && asks) {
+          String told =
+              asked == friend
+                  ? table.answerFriend(1, "#0")
+                  : table.answer(names.get(asked), game.id(), 1, "#0");
+          assertEquals("", told);
+        }
+        if (question == 2) {
+          tell(folder, "now", pictures.get(1));
+        }
+        int number = question;
+        until(
+            "question " + question,
+            () -> {
+              ObjectNode seen =
+                  asked == friend
+                      ? table.shownToFriend(0, 0)
+                      : table.shown("live", 0, 0, names.get(asked), 0);
+              return seen != null
+                  && (!asks || seen.path("seat").path("decision").asInt() == number)
+                  && seen.path("frames").size() == number;
+            });
+        Map<String, ObjectNode> answers = new LinkedHashMap<>();
+        answers.put("friend", table.shownToFriend(0, 0));
+        answers.put("own", table.shown("live", 0, 0, names.get(1 - friend), 0));
+        answers.put("nobody", table.shown("live", 0, 0, "", 0));
+        for (var each : answers.entrySet()) {
+          all.computeIfAbsent(each.getKey(), k -> new ArrayList<>())
+              .add(
+                  Games.JSON
+                      .writeValueAsString(each.getValue())
+                      .replace(game.id(), "ID")
+                      .replaceAll("\"at\":[0-9.]+", "\"at\":0"));
+        }
+      }
+    }
+    return all;
+  }
+
   /** What the person sees, and the exit code. */
   private Void fromTheApp() throws Exception {
     Path folder = standIn(temp.resolve("nojava"));
@@ -1784,6 +1916,66 @@ class TableTest {
     }
   }
 
+  @Test
+  void friendsFieldsAreAList() throws Exception {
+    Path folder = standIn(temp.resolve("friend"));
+    Files.createDirectories(folder.resolve("decks/brawl"));
+    Files.writeString(folder.resolve("decks/brawl/red.txt"), "60 Mountain\n");
+    // The stand-in looks beside the decks.
+    Files.writeString(folder.resolve("decks/brawl/views"), PersonTest.KEEP + "\n");
+    Table table =
+        new Table(
+            folder,
+            1,
+            "brawl",
+            new Table.Player("Ada", "me", "red"),
+            new Table.Player("Ben", "friend", "red"),
+            null);
+    assertEquals(
+        List.of("cards", "feed", "frames", "id", "live", "pilots", "result"),
+        sorted(table.shownToFriend(0, 0)));
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
+    try {
+      until(
+          "the friend's question",
+          () -> table.shownToFriend(0, 0).path("seat").path("decision").asInt() == 1);
+      // What a later spec adds to /game or to the seat does not reach a friend by itself.
+      ((ObjectNode) PersonTest.field(table, "meta")).put("coach", "ai").put("odds", 1);
+      ObjectNode shown = table.shownToFriend(0, 0);
+      assertEquals(
+          List.of("cards", "feed", "format", "frames", "id", "live", "pilots", "result", "seat"),
+          sorted(shown));
+      assertEquals("friend", shown.get("id").asString());
+      assertEquals("[\"a friend\",\"you\"]", shown.get("pilots").toString());
+      assertEquals(
+          List.of("decision", "name", "pictures", "problem", "revealed", "view"),
+          sorted(shown.get("seat")));
+      assertEquals("Ben", shown.at("/seat/name").asString());
+      // Without a new question there is no view.
+      assertFalse(table.shownToFriend(0, 1).get("seat").has("view"));
+      // What is kept for a seat is all told to its own page, and to a friend only what is named.
+      var sitters = (Map<?, ?>) PersonTest.field(table, "sitters");
+      for (Object sitter : sitters.values()) {
+        ((ObjectNode) PersonTest.field(sitter, "told")).put("coach", "ai").put("odds", 1);
+      }
+      assertTrue(table.shown("live", 0, 0, "Ada", 0).get("seat").has("coach"));
+      ((ArrayNode) PersonTest.field(table, "feed")).addObject().put("who", "Ada");
+      assertEquals("[]", table.shownToFriend(0, 0).get("feed").toString());
+      assertEquals(
+          List.of("decision", "name", "pictures", "problem", "revealed", "view"),
+          sorted(table.shownToFriend(0, 0).get("seat")));
+    } finally {
+      table.stop();
+      pool.shutdown();
+      assertTrue(pool.awaitTermination(30, TimeUnit.SECONDS));
+    }
+  }
+
+  private static List<String> sorted(JsonNode object) {
+    return object.properties().stream().map(Map.Entry::getKey).sorted().toList();
+  }
+
   /** Waits until the seat of this name has asked the stand-in's table. */
   static void untilSent(Path folder, String name) throws InterruptedException {
     until(
@@ -1904,6 +2096,63 @@ class TableTest {
       } finally {
         app.destroyForcibly();
       }
+    }
+  }
+
+  private static void own(Path folder, String path, String text) throws IOException {
+    Path file = folder.resolve("decks/mine/" + path + ".txt");
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, text);
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void playsAnOwnDeck() throws Exception {
+    Path folder = standIn(temp.resolve("folder"));
+    own(folder, "standard/Burn", "Deck\n60 Mountain\n");
+    Path mine = folder.resolve("decks/mine/standard");
+    int first = WebTest.freePorts(3);
+    Launcher launcher = new Launcher(folder);
+    try (ConfigurableApplicationContext app = ViewerApp.start(folder, launcher, first, first + 2)) {
+      int port = ((WebServerApplicationContext) app).getWebServer().getPort();
+      String set =
+          LauncherTest.asked(1).put("deck_a", "mine/standard/Burn").put("deck_b", "red").toString();
+      assertEquals("{\"error\":\"\"}", WebTest.ask(port, WebTest.post("/start", set)).text());
+      until("the game", () -> !launcher.options().get("running").asBoolean());
+      JsonNode listed = Games.JSON.readTree(WebTest.ask(port, get("/games")).text());
+      assertEquals("Burn vs Mono-Red", summary(game(folder)).get("label").asString());
+      assertTrue(listed.toString().contains("\"Burn vs Mono-Red\""), listed.toString());
+    } finally {
+      launcher.close();
+    }
+    // The stand-in looks for its files beside Ada's deck.
+    assertEquals(
+        "Ada AI " + mine.resolve("Burn.txt"), Files.readAllLines(mine.resolve("stdin")).get(0));
+
+    for (String[] each :
+        new String[][] {
+          {"", "standard/My Deck", "red", "My Deck vs Mono-Red"},
+          {"brawl", "brawl/Mice", "torbran", "Mice vs torbran"},
+          {"commander", "commander/Ben's", "danitha", "Ben's vs danitha"}
+        }) {
+      Path other = standIn(temp.resolve("cli" + each[0]));
+      own(other, each[1], "Commander\n1 A card\n");
+      if (!each[0].isEmpty()) {
+        Files.createDirectories(other.resolve("decks/" + each[0]));
+        Files.writeString(other.resolve("decks/" + each[0] + "/" + each[2] + ".txt"), "1 A\n");
+      }
+      List<String> args =
+          new ArrayList<>(List.of("--deck-a=mine/" + each[1], "--deck-b=" + each[2]));
+      if (!each[0].isEmpty()) {
+        args.add("--format=" + each[0]);
+      }
+      playInTheApp(other, args.toArray(String[]::new));
+      assertEquals(each[3], summary(game(other)).get("label").asString());
+      List<String> lines =
+          Files.readAllLines(other.resolve("decks/mine/" + each[1]).resolveSibling("stdin"));
+      assertEquals("Ada AI " + other.resolve("decks/mine/" + each[1] + ".txt"), lines.get(0));
+      assertEquals(
+          "Ben AI " + other.resolve("decks/" + each[0]).resolve(each[2] + ".txt"), lines.get(1));
     }
   }
 }

@@ -38,6 +38,9 @@ import java.util.regex.Pattern;
  * been asked, and are dropped while the file blind does. The file now is the picture, if it is
  * there.
  *
+ * <p>Two people may play. Each is then asked from views-NAME if it is there, and views otherwise,
+ * and their files are answers-NAME and asked-NAME-N.
+ *
  * <p>A model's seat is one that has a file printouts-NAME, with a line of four = between two. The
  * seats are asked one at a time, Ada first: a seat gets its next printout when the other has
  * answered its own. After the last one it is told that the game is over, and the table waits for
@@ -53,14 +56,25 @@ public class Duel {
   private static List<String> pictures;
   private static String number;
   private static final List<Socket> HELD = new ArrayList<>();
-  // Of the person's seat. All that follows is used by the serving thread only.
-  private static final List<String> PEOPLE = new ArrayList<>();
-  private static final StringBuilder ANSWERS = new StringBuilder();
-  private static List<String> views = List.of();
-  private static int line;
-  private static int decision;
-  private static boolean over;
-  private static String view = "";
+  // Of the people's seats, by their keys. All that follows is used by the serving thread only.
+  private static final Map<String, Seat> PEOPLE = new LinkedHashMap<>();
+
+  private static final class Seat {
+    final String name;
+    // "-NAME" when two people play, so that each has its own files.
+    String suffix = "";
+    final StringBuilder answers = new StringBuilder();
+    List<String> views = List.of();
+    int line;
+    int decision;
+    boolean over;
+    String view = "";
+
+    Seat(String name) {
+      this.name = name;
+    }
+  }
+
   // Of the models' seats, by their keys and in the order of the seats. Used by the serving thread.
   private static final Map<String, List<String>> PRINTOUTS = new LinkedHashMap<>();
   private static final Map<String, Integer> NEXT = new HashMap<>();
@@ -97,7 +111,7 @@ public class Duel {
         PRINTOUTS.put(told[1], List.of(read("printouts-" + told[0]).split("====\n")));
         turn = turn.isEmpty() ? told[1] : turn;
       } else {
-        PEOPLE.add(told[1]);
+        PEOPLE.put(told[1], new Seat(told[0]));
       }
     }
     put("stdin", ada + "\n" + ben + "\n" + admin + "\n");
@@ -130,8 +144,12 @@ public class Duel {
         has("pictures")
             ? Files.readAllLines(decks.resolve("pictures"))
             : List.of(SMALL.formatted(1, 1, 1), SMALL.formatted(2, 2, 2));
-    if (has("views")) {
-      views = Files.readAllLines(decks.resolve(own("views")));
+    for (Seat seat : PEOPLE.values()) {
+      seat.suffix = PEOPLE.size() > 1 ? "-" + seat.name : "";
+      String file = has("views" + seat.suffix) ? "views" + seat.suffix : "views";
+      if (has(file)) {
+        seat.views = Files.readAllLines(decks.resolve(own(file)));
+      }
     }
     CountDownLatch shown = new CountDownLatch(1);
     // The key is the first word, as in the real class.
@@ -225,8 +243,8 @@ public class Duel {
           continue;
         }
         String answer = "bad key\n";
-        if (PEOPLE.contains(key) && !commands.isEmpty() && commands.get(0).equals("json")) {
-          answer = json(commands.subList(1, commands.size()));
+        if (PEOPLE.containsKey(key) && !commands.isEmpty() && commands.get(0).equals("json")) {
+          answer = json(PEOPLE.get(key), commands.subList(1, commands.size()));
         } else if (admin.equals(key) && commands.equals(List.of("spectate")) && blind()) {
           answer = "DROP";
         } else if (admin.equals(key) && has("after") && Files.exists(out.resolve("result.txt"))) {
@@ -348,12 +366,13 @@ public class Duel {
   }
 
   /** What the table answers a json request. A line that is no JSON ends with a line break too. */
-  private static String json(List<String> commands) throws IOException {
-    if (over) {
+  private static String json(Seat seat, List<String> commands) throws IOException {
+    List<String> views = seat.views;
+    if (seat.over) {
       put("again", "");
     }
-    if (line < views.size()) {
-      String next = views.get(line);
+    if (seat.line < views.size()) {
+      String next = views.get(seat.line);
       if (next.equals("EXIT")) {
         System.exit(1);
       }
@@ -366,61 +385,66 @@ public class Duel {
         return "DROP";
       }
       if (next.equals("DROP")) {
-        line++;
+        seat.line++;
         return "DROP";
       }
     }
     String refused = "";
     if (!commands.isEmpty()) {
-      if (!commands.get(0).equals("D" + decision) || view.isEmpty() || commands.size() != 2) {
+      if (!commands.get(0).equals("D" + seat.decision)
+          || seat.view.isEmpty()
+          || commands.size() != 2) {
         refused = "not the current decision";
-      } else if (line < views.size() && views.get(line).startsWith("REJECT ")) {
-        refused = views.get(line++).substring(7);
+      } else if (seat.line < views.size() && views.get(seat.line).startsWith("REJECT ")) {
+        refused = views.get(seat.line++).substring(7);
       } else {
-        ANSWERS.append(decision).append(' ').append(commands.get(1)).append('\n');
-        put("answers", ANSWERS.toString());
-        view = "";
+        seat.answers.append(seat.decision).append(' ').append(commands.get(1)).append('\n');
+        put("answers" + seat.suffix, seat.answers.toString());
+        seat.view = "";
       }
     }
-    if (view.isEmpty() && !has("think")) {
-      if (line < views.size() && views.get(line).equals("WAIT")) {
-        line++;
+    if (seat.view.isEmpty() && !has("think")) {
+      if (seat.line < views.size() && views.get(seat.line).equals("WAIT")) {
+        seat.line++;
         put("waited", "");
         return "{\"waiting\":true}\n";
       }
-      if (line < views.size() && views.get(line).startsWith("CUT ")) {
+      if (seat.line < views.size() && views.get(seat.line).startsWith("CUT ")) {
         // Without the line break, as of a connection that ends too soon.
-        return views.get(line++).substring(4);
+        return views.get(seat.line++).substring(4);
       }
-      if (line < views.size() && views.get(line).startsWith("RAW ")) {
-        return views.get(line++).substring(4) + "\n";
+      if (seat.line < views.size() && views.get(seat.line).startsWith("RAW ")) {
+        return views.get(seat.line++).substring(4) + "\n";
       }
-      if (line < views.size()) {
-        view = views.get(line++);
-        put("asked-" + ++decision, "");
+      if (seat.line < views.size()) {
+        seat.view = views.get(seat.line++);
+        put("asked" + seat.suffix + "-" + ++seat.decision, "");
       }
     }
-    String open = view.isEmpty() ? "" : "\"decision\":" + decision + ",\"view\":" + view;
+    String open =
+        seat.view.isEmpty() ? "" : "\"decision\":" + seat.decision + ",\"view\":" + seat.view;
     if (!refused.isEmpty()) {
       return "{\"rejected\":\"" + refused + "\"" + (open.isEmpty() ? "" : "," + open) + "}\n";
     }
     if (!open.isEmpty()) {
       return "{" + open + "}\n";
     }
-    if (has("think") || line < views.size() || views.isEmpty()) {
+    if (has("think") || seat.line < views.size() || views.isEmpty()) {
       return "{\"waiting\":true}\n";
     }
-    over = true;
+    seat.over = true;
     return "{\"over\":\"GAME OVER. Winner: Ada on turn 9\"}\n";
   }
 
   /** Whether the person's last question has had its answer. */
   private static boolean answered() {
-    return views.isEmpty() || PEOPLE.isEmpty() || line >= views.size() && view.isEmpty();
+    return PEOPLE.values().stream()
+        .allMatch(s -> s.views.isEmpty() || s.line >= s.views.size() && s.view.isEmpty());
   }
 
   private static boolean asked(String name) {
-    return has(name) && decision >= Integer.parseInt(read(name).strip());
+    int most = PEOPLE.values().stream().mapToInt(s -> s.decision).max().orElse(0);
+    return has(name) && most >= Integer.parseInt(read(name).strip());
   }
 
   private static boolean blind() {

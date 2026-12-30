@@ -1,16 +1,18 @@
 # Magic Table
 
-Watch two pilots play Magic: The Gathering against each other on your own computer. A pilot can be a small AI model running locally, the computer player built into [Forge](https://github.com/Card-Forge/forge), a Claude agent, or you.
+Watch two pilots play Magic: The Gathering against each other on your own computer. A pilot can be a small AI model running locally, the computer player built into [Forge](https://github.com/Card-Forge/forge), a Claude agent, or you. You can also play against a friend on another computer.
 
 Forge is an open-source rules engine. It deals the cards and enforces the rules. Each pilot sees only its own hand and public information, and picks from a list of legal moves.
 
-![The viewer, showing a game in progress](docs/viewer.png)
+![The page of the app, showing a finished game between a local model and Forge's AI](docs/viewer.png)
 
 **This is unofficial fan work.** It is not affiliated with, endorsed by or sponsored by Wizards of the Coast. Magic: The Gathering, its card names and its card text belong to Wizards of the Coast. This project does not connect to MTG Arena or any other online game, and it cannot play there for you.
 
 ## Installation
 
-You need Java 21 or newer, Python 3.9 or newer and Git. There are no Python packages to install.
+You need a JDK 21 and Git. That is enough to play in your browser against Forge's AI, or to watch it play itself.
+
+For everything with a model, such as a local model in a seat, Claude agents and benchmarks, you also need Python 3.9 or newer. There are no Python packages to install. The programs in Python also work with a newer Java. The app needs 21.
 
 ### On a Mac
 
@@ -23,7 +25,7 @@ You need Java 21 or newer, Python 3.9 or newer and Git. There are no Python pack
 
        echo 'export PATH="$(brew --prefix openjdk@21)/bin:$PATH"' >> ~/.zshrc
 
-4. Check for Python with `python3 --version`. If it is missing, run `xcode-select --install`.
+4. For models, check for Python with `python3 --version`. If it is missing, run `xcode-select --install`.
 5. Get the code:
 
        git clone https://github.com/dbusley/magic-table.git
@@ -43,6 +45,8 @@ Linux is tested. Windows is not.
 
 ### Check that it works
 
+Start the app, as in the next section. Or, with Python, play one game without a browser:
+
     python3 play.py decks/red.txt decks/auras.txt --ada ai --ben ai --no-view
 
 The first run unpacks the card data into `runtime/`, which takes up to a minute. It should end by naming a winner. If it says the class file version is wrong, an older Java is being used. Set `JAVA` to the full path of the Java 21 `java`.
@@ -58,15 +62,19 @@ Only needed to change the code.
 
 ## Running it
 
-On a Mac, double-click `magic-table.command`. Anywhere else:
+On a Mac, double-click `magic-table-java.command`. On Linux, run it in this folder:
 
-    python3 app.py
+    ./magic-table-java.command
 
-It opens a page in your browser with a menu. Pick a deck and a pilot for Ada and Ben, and press Start. Leave the Terminal window open while you play. The Mac file also starts LM Studio's server if it can.
+It finds the JDK, unpacks the card data if needed and starts the app, which opens a menu in your browser. Pick a deck and a pilot for Ada and Ben, and press Start. To play yourself, pick `Me` for one seat. Leave the Terminal window open while you play. Ctrl+C stops the app.
+
+The first start needs a network and can take a few minutes. Without a JDK 21 it asks before it installs one with Homebrew. For a local model, start LM Studio's server first, because this file does not.
 
 If you downloaded a ZIP instead of cloning, macOS may block the file the first time. Right-click it and choose Open.
 
-To skip the menu:
+**The older menu, in Python,** still works: double-click `magic-table.command` on a Mac, or run `python3 app.py`. It has nearly the same page, and the Mac file also starts LM Studio's server if it can. But you cannot play a seat in it, and it has no card pictures and no friends. It will be removed once the app does all that it does.
+
+To play a game from Terminal, without a menu:
 
     python3 play.py decks/red.txt decks/red.txt --ada ai --ben ai
 
@@ -74,7 +82,7 @@ To skip the menu:
 
 ## Choosing the pilots
 
-The menu covers most of this. The command line does more, such as letting you play a seat yourself. Ada plays the first deck and Ben plays the second.
+The app's menu has local models, Forge's AI and you. The command line also has cloud models, and runs that are compared and saved. Ada plays the first deck and Ben plays the second.
 
     python3 play.py DECK_A DECK_B --ada PILOT --ben PILOT
 
@@ -84,7 +92,7 @@ The menu covers most of this. The command line does more, such as letting you pl
 | `local:NAME` | a particular local model |
 | `cloud:NAME` | a model of a service on the internet, with your own API key. See [Cloud models](#cloud-models) |
 | `ai` | Forge's own AI |
-| `me` | you, typing move numbers |
+| `me` | you, typing move numbers. To play in the browser, use [the app](#the-app) |
 
 Useful options: `--games 5` plays several games, `--show` prints each decision, `--no-view` keeps the browser closed, and `--minutes 60` sets the time limit of a game. Run `python3 play.py -h` for the rest.
 
@@ -127,51 +135,104 @@ Behind the scenes, `table.py` starts a game and prints one private key per seat.
 
 ## The viewer
 
-It shows the board, both hands and the stack. Beside each model's picture is what it was thinking. A row between the players shows the phase, and you can click one to jump to the next time the game was in it.
+It shows the board, the stack and both hands. In a game that you play, the opponent's hand and thoughts stay hidden until it is over. Beside each model's picture is what it was thinking. A row between the players shows the phase, and you can click one to jump to the next time the game was in it.
 
 Each battlefield scrolls by itself, so both players' life and hands stay in view. The background of each half shows that deck's colors, as far as the game has shown them.
 
 "What happened" has one short line for each move by either player, grouped by turn. Hover over or click a line marked "why" to read the model's reason. "hit own side" means a spell or ability damaged its own player or their card. Forge's full log is folded away below. Forge's own AI does not explain itself, so it has no reasons.
 
-You can pause, step back and replay. Finished games stay in `games/`, and `python3 viewer.py` opens them again.
+You can pause, step back and replay. Finished games stay in `games/`. The app lists them after you press Cancel in its menu, and `python3 viewer.py` opens them too.
 
 Turns are counted for each player, as players do: "Ada's turn 3" is the third turn Ada takes. The files in `games/` keep Forge's number, which counts the turns of both players in one row.
 
-A Java version of that is being built. It has the same page, and you do not need it: `python3 app.py` and `python3 viewer.py` still work. It needs a JDK 21 with `JAVA_HOME` set to it, and a network the first time:
+## The app
+
+[Running it](#running-it) says how to start it. `magic-table-java.command` takes the app's options, such as `--no-browser`, which keeps it from opening the browser. The options must have no spaces in them.
+
+You can also start it with Gradle, with `JAVA_HOME` set to the JDK:
 
     ./gradlew -q :app:run
 
-Add `--args="--no-browser"` to keep it from opening the browser. Ctrl+C stops it.
+Options then go into `--args`, such as `--args="--no-browser"`.
 
-The page opens with the New game menu. New game and Stop work, and one Start can play up to 100 games in a row. Finished games are in the list after Cancel. You can play a seat against Forge's AI, or watch it play both, so no model is needed.
+The page opens with the New game menu. New game and Stop work, and one Start can play up to 100 games in a row. Finished games are in the list after Cancel. You can play a seat against Forge's AI, a local model or a [friend](#play-with-a-friend), one game at a time. Or watch Forge's AI and local models play each other. No model is needed.
 
-**Local models.** The menu also lists the models that LM Studio or Ollama offer on this computer, for either seat or both, with the votes and help settings. You can watch a model play, with its reasons, or play against one, and then its reasons show when the game is over. The app does not talk to a model itself. It starts `pilot.py` for that, so local models need Python 3.9 or newer and the `pilot.py` in this folder. The app takes `python3` or `python`. To use another one, set `PYTHON` to its path. Without Python the app does everything else, and the menu says why there are no models. For a model server on another computer, start Magic Table with `python3 app.py`.
+**Local models.** The menu also lists the models that LM Studio or Ollama offer on this computer, for either seat or both, with the votes and help settings. You can watch a model play, with its reasons, or play against one, and then its reasons show when the game is over. The app does not talk to a model itself. It starts `pilot.py` for that, so local models need Python 3.9 or newer and the `pilot.py` in this folder. The app takes `python3` or `python`. To use another one, set `PYTHON` to its path. Without Python the app does everything else, and the menu says why there are no models. For a model server on another computer, use the older menu, with `python3 app.py --url ADDRESS`.
 
 You can also name a deck from `decks/` for each seat, to play one game without the menu:
 
     ./gradlew -q :app:run --args="--deck-a=red --deck-b=auras"
 
-The games are saved in `games/` like any other. The card data has to be unpacked first, which playing any game with Python does. If it is not, the app says how.
+The games are saved in `games/` like any other. With `./gradlew`, the card data has to be unpacked first, which `magic-table-java.command` or playing any game with Python does. If it is not, the app says how.
 
-**Playing in the browser.** Pick `Me` as the pilot of one seat and Forge's AI for the other, and press Start. You are at the bottom of the board. Every legal choice is a button in words, under the board. Pass and End turn stand at the right, each with what it will skip. If you would end your turn with a land left to play, the page asks first. Everything also works with Tab and Enter.
+**Playing in the browser.** Pick `Me` as the pilot of one seat, and Forge's AI or a local model for the other, and press Start. You are at the bottom of the board. Every legal choice is a button in words, under the board. Pass and End turn stand at the right, each with what it will skip. After a mulligan you see all seven cards and say whether to keep them. You pick the cards for the bottom only after you keep. If you would end your turn with a land left to play, the page asks first. Everything also works with Tab and Enter.
 
 **Clicking the cards.** A card with a gold edge can be clicked, and does what its button does, with one difference: for a lone attacker or block the button sends at once, and a click on the card only picks it. A card in your hand with one choice is played at once. Every other card opens a small list first, so a wrong click sacrifices nothing. A target takes one click. So does an attacker or a block: to block, click your creature and then the attacker. The same again takes it back, and "Done" sends it, also when there is only one. To pick a player, click the name beside their life. Lands can be tapped by clicking after "Tap lands yourself".
 
 **Following the opponent.** Each move of the opponent, and each new turn of theirs, is shown by itself, and the question waits for them. A move stays for twice the time set at "Replay speed": 1.6 seconds at Normal, 3.2 at Slow and 0.6 at Fast. "Skip" or the space bar ends them at once. With each question, "Since your last choice" lists what happened, and the page says so when a turn went by without one.
 
+**Card pictures.** The Java app shows the pictures of cards, from [Scryfall](https://scryfall.com): small beside each card on the battlefield, and large when you point at a card, also a land or a card in a hand. It is on at first. Turn it off with `--pictures=no`, and on again with `--pictures=yes`. The app remembers the choice. `python3 app.py` and `python3 viewer.py` show no pictures.
+
+    ./gradlew -q :app:run --args="--pictures=no"
+
+- **What Scryfall learns.** The names of the cards that show up, and your computer's internet address. The app asks only for a card that the page shows you, so never for one in a hidden hand.
+- **Where they are.** A picture is fetched when the card first shows up, and kept in `pictures/`, which is never committed. You can delete it, but that also forgets `--pictures=no`, so pictures are on again at the next start. Saved pictures show without a network. A card without a picture looks as it always did.
+- **Which picture.** The newest printing of the card. A token gets one only if it is certain which token it is.
+
+> Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+
 Forge still decides some things for you, and "What Forge decides for you" lists them on the page. Above all, it picks the lands that pay, unless you tap them first with "Tap lands yourself". It also picks what you sacrifice, exile, tap, return or reveal to pay a cost. A spell cannot be taken back halfway.
 
-While you play, Concede gives up the game, which counts as a loss, and Stop throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your computer can ask for your seat.
+While you play, Concede, in a corner of the panel under the board, gives up the game, which counts as a loss. Stop, at the top, throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your own computer can ask for your seat. A friend you [invite](#play-with-a-friend) cannot.
 
-The same command plays Brawl and two-player Commander, with `--format=brawl` or `--format=commander`. The decks then come from `decks/brawl/` or `decks/commander/`:
+**Brawl and two-player Commander.** Choose the format at the top of the New game window. The lists then have the decks of that format, and the pilots are you and Forge's AI. A local model cannot play these yet. The command line plays them between two of Forge's AIs:
 
     ./gradlew -q :app:run --args="--format=brawl --deck-a=torbran --deck-b=torbran"
 
-Only Forge's AI plays these formats in the app, and only from the command line. The menu, `play.py`, `table.py` and `app.py` play 60-card games only. The page shows each commander, what it costs to cast now, and commander damage. The cost is in mana: convoke, delve and the like are not taken off.
+`play.py`, `table.py` and `app.py` play 60-card games only. The page shows each commander, what it costs to cast now, and commander damage. The cost is in mana: convoke, delve and the like are not taken off.
+
+- **Casting your commander.** When you can, its card lies beside your hand, marked "command zone", and there is a button for it. From the command zone it costs {2} more for each time you cast it from there before, and the choice says so, such as `Cast Danitha Capashen, Paragon, {2}{W} plus {2}`.
+- **Putting it back.** When your commander dies or is exiled, the page asks whether to put it into the command zone. When it would go to your hand or your library, it asks before, and says which of the two. From your hand you could cast it without the extra {2}. In your library it is as good as gone.
 
 If the server stops answering, the page says that it is not live, dims the board and keeps trying to reconnect. When a set of games ends, the page shows the final score.
 
-If you play a seat yourself, your opponent's hand and thoughts stay hidden until the game is over.
+## Play with a friend
+
+A friend can play the other seat from their own computer, in a game of the Java app. They connect through [Tailscale](https://tailscale.com), to the one computer you share with them. Nothing is opened to the internet or to your Wi-Fi.
+
+**Your friend needs the Tailscale app, installed and connected.** The invitation alone is not enough. They need no Java, no Python and no copy of this project.
+
+Below, `my-computer.tail1234.ts.net` is made up. Use the address that Tailscale shows you.
+
+1. **You:** install Tailscale and sign in. Look at the name of your computer there. The next step writes it to a public list of certificates, so change it first if it says too much.
+2. **You:** turn on MagicDNS and HTTPS certificates for your network, on the DNS page of Tailscale's admin console. Then run:
+
+       tailscale serve --bg --https=443 http://127.0.0.1:8797
+
+   It shows your address, such as `https://my-computer.tail1234.ts.net`. On a Mac, if there is no command `tailscale`: with the app from Tailscale's website, install the command line from the app's settings. With the app from the App Store, use `/Applications/Tailscale.app/Contents/MacOS/Tailscale` instead of `tailscale`.
+3. **You:** limit shared friends to that port, with this rule under `grants` in the access controls:
+
+       {"src": ["autogroup:shared"], "dst": ["*"], "ip": ["443"]}
+
+   Look for another rule that allows them more. A rule with `"src": ["*"]` covers your friend too. Change it to `"src": ["autogroup:member"]`, which is only the people of your own network.
+4. **You:** share this one computer with your friend, by email, from the Machines page of the admin console. The invitation works once, and an unused one ends after 30 days.
+5. **Your friend:** makes a Tailscale account, installs the app, accepts the invitation and stays connected.
+6. **You:** start the app with `--friends=` and your address, on a Mac or Linux, in this folder:
+
+       ./magic-table-java.command --friends=https://my-computer.tail1234.ts.net
+
+   It finds a JDK 21, unpacks the card data if needed and starts the app. It needs a network the first time.
+
+   Pick `Me` for one seat and `A friend` for the other, press Start, and send your friend the link that the page shows.
+7. **To end it for good:** run `tailscale serve --https=443 off`, and stop sharing the computer. Until then Serve stays on, also when the app is closed and after a restart.
+
+**Never use `tailscale funnel` for this**, which opens the port to the whole internet, **or Tailscale's userspace mode** (`--tun=userspace-networking`), in which a friend could reach more than their own seat.
+
+**The link.** It is good for one seat in one game. Whoever has the link and your share can play that seat. While the game is on, a friend who closed the page can open the same link again. It works for 30 seconds after the game, so that your friend sees who won. After that, or if it is wrong or old, a page that is opened or reloaded says `This link does not work.` A page that already shows the result keeps it. Your friend opens it in a browser and gets the board and their own seat, with no menu, no saved games and no card pictures. They never see your hand or the names of the decks, also after the game.
+
+**What a friend can guess, and you about them.** The table asks a person only when there is something to decide, so a wait tells that the other one can do something. The page and the log can also tell that something hidden changed, and the number behind a card that was shown says a little about the rest of the deck.
+
+The owner of the computer runs the game, so your friend has to trust you. So far you pick both decks, and a friend who closes the page leaves the game waiting until they open the link again, or you press Stop or Concede.
 
 ## Help for small models
 
@@ -236,7 +297,26 @@ The prompt has changed since some results were saved. It now calls the two playe
 
 ## Decks
 
-Decks are text files in `decks/`, with one `count card name` per line and 60 cards in total. Names must match Forge's. The card data is a copy from December 2026, so newer cards are missing.
+Decks are text files in `decks/`, with 60 cards. The simplest one has a line `count card name` for each card:
+
+    4 Lightning Strike
+    20 Mountain
+
+A deck as Arena exports it works too, so you can paste it into a file:
+
+    About
+    Name Burn
+
+    Deck
+    4 Lightning Strike (DMU) 137
+    20 Mountain
+
+    Sideboard
+    2 Shock
+
+A set in brackets and a number after it are ignored, and so is an `About` part. A sideboard and a companion are read and not played: the games are single games, and a card that looks for one outside the game finds nothing. Names must match Forge's, and a deck with an unknown card or a line that is not understood is refused. The card data is a copy from December 2026, so newer cards are missing.
+
+**For a 60-card deck a game checks no more than that.** It does not check the size, the number of copies, banned cards or legal sets.
 
 Brawl and Commander decks are in `decks/brawl/` and `decks/commander/`. A line `Commander` comes before the commander, or before two partners, and a line `Deck` before the other cards:
 
@@ -247,16 +327,36 @@ Brawl and Commander decks are in `decks/brawl/` and `decks/commander/`. A line `
     1 Sol Ring (C21) 263
     98 Plains
 
-A set in brackets and a number after it are ignored, and so is an `About` part, as Arena exports it. `Sideboard` and `Companion` are not read. There are 100 cards with the commander, in both formats. The 60-card Brawl of Arena is not supported.
+Sets and an `About` part are ignored here too, but a deck with a `Sideboard` or a `Companion` is refused. There are 100 cards with the commander, in both formats. The 60-card Brawl of Arena is not supported.
 
-A game does not start with a deck that breaks these rules: a commander that can be one, partners, 100 cards, one of each card except basic lands and cards that allow more, the commander's colors, and cards that Forge knows. **Banned cards are not checked, and neither are the sets that are legal in Brawl.**
+A game does not start with a deck that breaks these rules: a commander that can be one, partners, 100 cards, one of each card except basic lands and cards that allow more, the commander's colors, and cards that Forge knows. **For the decks of the repository, banned cards are not checked, and neither are the sets that are legal in Brawl.** Your own decks are checked for both before a game from the menu (see "Your own decks").
+
+### Your own decks
+
+In the app's menu, open **New game** and press **Your decks**.
+
+1. In Arena, export a deck. It is then on your clipboard.
+2. Paste it into the box, pick its format and press **Check**. A problem with a line number is a button that selects that line. Correct the text and check again.
+3. Give the deck a name and press **Save**. A deck with problems can be saved too, if every line is understood and every card exists, so an unfinished deck is kept.
+4. **Play it** saves, then opens the New game window with the format, the deck and `Me` for Ada. Pick the opponent and press Start.
+5. To take a deck back, open it, press **Copy**, and press Import in Arena's decks.
+
+The formats are Standard, Pioneer, Modern, Historic, Any cards, Brawl and Commander. A deck of the repository can be opened and changed, and saving it makes a deck of your own.
+
+**What is checked:** that every card exists, the size, the number of copies, banned cards and legal sets. A deck for Any cards is checked for its size and copies only. The card data and the lists are a copy from December 2026. Cards that Arena has changed, with `A-` before the name, may be reported as not legal.
+
+**What is not checked:** a companion, against the banned list and the legal sets, and whether Arena takes the text back exactly as it gave it. A game from the command line does not check your decks against their format.
+
+**Where they are:** `decks/mine/FORMAT/NAME.txt`, where `FORMAT` is `standard`, `pioneer`, `modern`, `historic`, `any`, `brawl` or `commander`, such as `decks/mine/standard/Burn.txt`. Git ignores this folder, so your decks are not published, and git does not back them up either. A name has up to 40 letters from A to Z, digits, spaces, `-` and `'`, and begins and ends with a letter or a digit. A link below `decks/mine/` is left out. The app does not delete a deck: do that in the folder. Saving under another name or format makes a new file, but a change of only upper and lower case renames the file.
+
+The New game menu lists your decks under their format, such as `Burn (Standard)`: the 60-card decks under Constructed, and your Brawl and Commander decks under Brawl and Commander. Before it starts a game from the menu, it checks your own decks again and says why one does not fit. The command line plays your decks without that check, such as `--deck-a=mine/standard/Burn` or `--format=brawl --deck-a=mine/brawl/Mice`. In a set of several games, each game reads the file anew and only the first check is made, so do not change a deck while its set runs.
 
 ## Limitations
 
 - Small local models play badly. The help stops the worst mistakes, but it does not make them good. Expect them to lose to Forge's AI much of the time.
 - Forge's AI is a decent opponent, not an expert.
 - Secrecy between two agents on one computer rests on their keys. The key is typed on the command line of `seat.py`, so an agent that went looking could find the other one in the process list. `PILOT.md` tells them not to. Nothing stops them.
-- Anyone logged in to the same computer could open the viewer while a game is running. It is not reachable from other computers.
+- Anyone logged in to the same computer could open the viewer while a game is running. It is not reachable from other computers, except for the one seat of a friend you [invite](#play-with-a-friend).
 - Some rare choices are still made by Forge's AI on the pilot's behalf.
 - Games are single games. There is no sideboarding.
 
@@ -268,7 +368,7 @@ Changes start from a spec. `INTENT.md` says what the project is for, `docs/ARCHI
     make smoke     # one real game between two AI pilots
     make java      # after editing the Java source
 
-`make verify` also tests the Java. It needs a JDK 21, and a network the first time, for Gradle, the jars and JUnit. It never touches `runtime/`, because the tests unpack their own copy of the engine into `build/engine`. Playing needs no JDK 21, Gradle or JUnit.
+`make verify` also tests the Java. It needs a JDK 21, and a network the first time, for Gradle, the jars and JUnit. It never touches `runtime/`, because the tests unpack their own copy of the engine into `build/engine`. The app needs a JDK 21 too, and gets Gradle and its libraries by itself. `play.py` and `app.py` need only Java 21 or newer.
 
 `make java` uses Gradle, which comes with the repository. Set `JAVA_HOME` to a JDK 21 first, because Gradle may not find it by itself. With Homebrew:
 

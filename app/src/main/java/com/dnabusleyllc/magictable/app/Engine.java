@@ -58,17 +58,8 @@ final class Engine {
    * in `out`.
    */
   static Process start(Path runtime, Path out, int port, String lines) throws IOException {
-    String java = System.getenv("JAVA");
-    if (java == null || java.isEmpty()) {
-      java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-    }
-    List<String> path = new ArrayList<>();
-    path.add(runtime.resolve("app").toString());
-    try (Stream<Path> jars = Files.list(runtime.resolve("lib"))) {
-      jars.map(Path::toString).filter(j -> j.endsWith(".jar")).sorted().forEach(path::add);
-    } catch (IOException e) {
-      throw new IOException("Something went wrong: " + e);
-    }
+    String java = java();
+    List<String> path = classpath(runtime);
     try {
       path.add(
           Path.of(Engine.class.getProtectionDomain().getCodeSource().getLocation().toURI())
@@ -105,6 +96,45 @@ final class Engine {
       // It has ended already. err.txt says why.
     }
     return process;
+  }
+
+  /** Starts a program of the engine that reads stdin to its end. It has no Guard. */
+  static Process run(Path runtime, String main) throws IOException {
+    String java = java();
+    ProcessBuilder builder =
+        new ProcessBuilder(
+            java,
+            "-Xmx512m",
+            "-Dstdout.encoding=UTF-8",
+            "-Dres=" + runtime.resolve("res"),
+            "-Dempty=" + runtime.resolve("empty"),
+            "-cp",
+            String.join(File.pathSeparator, classpath(runtime)),
+            main);
+    try {
+      return builder.start();
+    } catch (IOException e) {
+      throw new IOException("Could not start Java: " + java);
+    }
+  }
+
+  private static String java() {
+    String java = System.getenv("JAVA");
+    return java == null || java.isEmpty()
+        ? Path.of(System.getProperty("java.home"), "bin", "java").toString()
+        : java;
+  }
+
+  /** The classes and the jars of the engine. */
+  private static List<String> classpath(Path runtime) throws IOException {
+    List<String> path = new ArrayList<>();
+    path.add(runtime.resolve("app").toString());
+    try (Stream<Path> jars = Files.list(runtime.resolve("lib"))) {
+      jars.map(Path::toString).filter(j -> j.endsWith(".jar")).sorted().forEach(path::add);
+    } catch (IOException e) {
+      throw new IOException("Something went wrong: " + e);
+    }
+    return path;
   }
 
   /**

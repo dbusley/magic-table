@@ -146,7 +146,7 @@ class RandomGamesTest {
         fail("no result: " + where + "\n" + Files.readString(dir.resolve("err.log")));
       String told = Files.readString(result);
       if (!told.contains("GAME OVER")) fail("the game failed: " + where + "\n" + told);
-      for (int seat = 1; seat <= 2; seat++) compare(dir, seat, where + "\n" + told);
+      for (int seat = 1; seat <= 2; seat++) compare(dir, seat, true, where + "\n" + told);
       // The first question of the game is whether to keep the hand.
       Map<String, Object> you =
           SeatText.map(SeatText.map(Json.read(views(dir, 1).get(0))).get("you"));
@@ -217,7 +217,7 @@ class RandomGamesTest {
       fail("no result: " + where + "\n" + Files.readString(dir.resolve("err.log")));
     String told = Files.readString(result);
     if (!told.contains("GAME OVER")) fail("the game failed: " + where + "\n" + told);
-    for (int seat = 1; seat <= 2; seat++) compare(dir, seat, where + "\n" + told);
+    for (int seat = 1; seat <= 2; seat++) compare(dir, seat, people, where + "\n" + told);
     delete(dir);
   }
 
@@ -265,8 +265,9 @@ class RandomGamesTest {
       try (var in = p.getOutputStream()) {
         in.write((seat1 + "\n" + seat2 + "\n" + referee + "\n").getBytes(StandardCharsets.UTF_8));
       }
-      // Before Gradle gives up on the tests, which would not say which game it was.
-      long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(40);
+      // Before Gradle gives up on the tests, which would not say which game it was. Two control
+      // decks take up to 18 seconds on a Mac, and more than 40 on GitHub's computers.
+      long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(80);
       while (!p.waitFor(100, TimeUnit.MILLISECONDS)) {
         // With what every thread was doing, to tell a long game from one that hangs.
         if (System.nanoTime() > end) fail("the game did not end: " + where + "\n" + threads(p));
@@ -332,13 +333,21 @@ class RandomGamesTest {
     }
   }
 
-  private void compare(Path dir, int seat, String where) throws IOException {
+  private void compare(Path dir, int seat, boolean person, String where) throws IOException {
     List<String> views = views(dir, seat);
     assertFalse(views.isEmpty(), "no views: " + where);
     String transcript = Files.readString(dir.resolve("seat" + seat + ".txt"));
     int from = SeatText.check(transcript, views, where + "\nseat " + seat);
     for (String view : views) {
-      Map<String, Object> q = SeatText.map(SeatText.map(Json.read(view)).get("question"));
+      Map<String, Object> read = SeatText.map(Json.read(view));
+      Map<String, Object> q = SeatText.map(read.get("question"));
+      // The table's numbers, for a person who is asked what a pilot would ask facts for.
+      boolean asked = person && List.of("priority", "attack", "block").contains(q.get("kind"));
+      assertEquals(asked, read.containsKey("worked"), where + "\nseat " + seat + ": " + view);
+      if (asked)
+        assertFalse(
+            SeatText.map(read.get("worked")).containsKey("failed"),
+            where + "\nseat " + seat + ": " + view);
       came.merge("q" + q.get("kind"), 1, Integer::sum);
       for (Object c : SeatText.list(q, "choices"))
         came.merge("c" + SeatText.map(c).get("kind"), 1, Integer::sum);

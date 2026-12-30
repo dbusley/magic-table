@@ -1,6 +1,6 @@
 """The checker has to fail when it should. One that always passes is worse than none."""
 
-import os, sys, tempfile, unittest
+import os, shutil, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
@@ -43,7 +43,7 @@ None
 
 
 class Checker(unittest.TestCase):
-    def run_on(self, text=GOOD, name='001-thing', more=()):
+    def run_on(self, text=GOOD, name='001-thing', more=(), building='', command=None):
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(d + '/specs')
             os.makedirs(d + '/tests')
@@ -57,7 +57,17 @@ class Checker(unittest.TestCase):
                 os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True)
                 with open(os.path.join(d, f), 'w', encoding='utf-8') as h:
                     h.write(x)
-            return speccheck.check(d)[0]
+            if command is None:
+                return speccheck.check(d, building)[0]
+            # As make spec runs it, on a branch that the test names.
+            done = subprocess.run(
+                [sys.executable, os.path.join(ROOT, 'tools', 'speccheck.py'), d],
+                env=dict(os.environ, GITHUB_HEAD_REF=command),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                encoding='utf-8',
+            )
+            return done.returncode, done.stdout.splitlines()
 
     def broken(self, a, b, expect, **k):
         self.assertIn(a, GOOD)
@@ -259,6 +269,133 @@ class Checker(unittest.TestCase):
             with self.subTest(java=java):
                 self.assertFalse(found(java))
         self.assertTrue(found('// @Disabled\nclass X { String s = "@Disabled"; }\n' + test))
+
+
+    def test_branch_of_a_spec(self):
+        unbuilt = GOOD.replace('T.test_ok', 'T.test_gone').replace('thing.py', 'gone.py')
+        missing = [
+            '001-thing: AC-1: no such test: tests/test_x.py::T.test_gone',
+            '001-thing: gone.py does not exist',
+        ]
+        for status in ('draft', 'approved', 'implemented'):
+            text = unbuilt.replace('status: implemented', f'status: {status}')
+            with self.subTest(status):
+                self.assertEqual(self.run_on(text, building='001-thing'), missing)
+                self.assertEqual(
+                    self.run_on(text, command='spec/001-thing'),
+                    (1, ['spec: ' + x for x in missing]),
+                )
+            # On main, on another spec's branch, on a docs/ branch and on one that names no spec.
+            for branch in ('main', 'spec/002-other', 'docs/001-thing', 'spec/001', 'spec/001-thin'):
+                with self.subTest(status=status, branch=branch):
+                    code, out = self.run_on(text, command=branch)
+                    if status == 'implemented':
+                        self.assertEqual((code, out), (1, ['spec: ' + x for x in missing]))
+                    else:
+                        self.assertEqual((code, out), (0, [f'specs: 001-thing ({status})']))
+        extra = {'superseded': 'superseded_by: "x"\n', 'dropped': 'dropped_because: "y"\n'}
+        for status, why in extra.items():
+            text = unbuilt.replace('status: implemented', f'status: {status}\n{why}'.strip())
+            with self.subTest(status):
+                self.assertEqual(
+                    self.run_on(text, command='spec/001-thing'), (0, [f'specs: 001-thing ({status})'])
+                )
+
+        def line(n):
+            return f'specs: 001-thing is being built here, and its {n}'
+
+        two = GOOD.replace('manual: open it and look at the title', 'tests/test_x.py::T.test_ok')
+        for text, told in ((GOOD, line('1 test exists')), (two, line('2 tests exist'))):
+            self.assertEqual(
+                self.run_on(text, command='spec/001-thing'),
+                (0, ['specs: 001-thing (implemented)', told]),
+            )
+        # Only the files were there to check.
+        self.assertEqual(
+            self.run_on(
+                GOOD.replace('tests/test_x.py::T.test_ok', 'manual: open it and look at the title'),
+                command='spec/001-thing',
+            ),
+            (0, ['specs: 001-thing (implemented)', line('0 tests exist')]),
+        )
+        # Nothing was checked: no test is named and no file is produced.
+        none = GOOD.replace('tests/test_x.py::T.test_ok', 'manual: open it and look at the title')
+        none = none.replace('produces:\n  - "thing.py"', 'produces: []')
+        self.assertEqual(
+            self.run_on(none, command='spec/001-thing'), (0, ['specs: 001-thing (implemented)'])
+        )
+        # Not a line of success when something else is wrong.
+        code, out = self.run_on(GOOD.replace('None\n', 'Which?\n'), command='spec/001-thing')
+        self.assertEqual((code, len(out)), (1, 1), out)
+
+    def test_building(self):
+        def built(env, root):
+            return speccheck.building(root, env)
+
+        with tempfile.TemporaryDirectory() as d:
+            # Nothing of the user's, and no GIT_DIR that would point git at another repository.
+            env = {k: v for k, v in os.environ.items() if not k.startswith('GIT')}
+            env.update(
+                GIT_CONFIG_GLOBAL=os.devnull,
+                GIT_CONFIG_NOSYSTEM='1',
+                GIT_CEILING_DIRECTORIES=os.path.dirname(os.path.realpath(d)),
+            )
+            self.assertEqual(built(env, d), '', 'not a repository')
+
+            def git(*args):
+                who = ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid']
+                subprocess.run(['git', *who, *args], cwd=d, env=env, check=True)
+
+            git('init', '-q')
+            for branch, want in (
+                ('spec/055-x', '055-x'),
+                ('main', ''),
+                ('docs/spec-055', ''),
+                ('spec', ''),
+                ('a/spec/055-x', ''),
+            ):
+                with self.subTest(branch):
+                    git('symbolic-ref', 'HEAD', 'refs/heads/' + branch)
+                    self.assertEqual(built(env, d), want)
+            git('symbolic-ref', 'HEAD', 'refs/heads/spec/055-x')
+            self.assertEqual(built(dict(env, GITHUB_HEAD_REF=''), d), '055-x', 'empty is not set')
+            self.assertEqual(built(dict(env, GITHUB_HEAD_REF='spec/056-y'), d), '056-y')
+            self.assertEqual(built(dict(env, GITHUB_HEAD_REF='docs/spec-055'), d), '')
+            self.assertEqual(built(dict(env, GITHUB_HEAD_REF='spec/'), d), '')
+            self.assertEqual(built(dict(env, PATH=d), d), '', 'no git')
+            self.assertEqual(built(dict(env, PATH=d, GITHUB_HEAD_REF='spec/056-y'), d), '056-y')
+            git('commit', '-q', '--allow-empty', '-m', 'one')
+            git('checkout', '-q', '--detach')
+            self.assertEqual(built(env, d), '', 'no branch checked out')
+
+    def test_java_parameters(self):
+        path = 'src/test/java/p/CombatTest.java'
+        text = GOOD.replace('tests/test_x.py::T.test_ok', f'{path}::adds')
+
+        def found(head, before=''):
+            java = before + 'class CombatTest {\n  ' + head + ' {}\n}\n'
+            return not self.run_on(text, more={path: java})
+
+        for head in (
+            '@Test\n  void adds(@TempDir Path folder)',
+            '@Test void adds(\n      @TempDir(cleanup = CleanupMode.NEVER) Path a, TestInfo b) throws E',
+            '@ParameterizedTest\n  @ValueSource(strings = {"a)", "("})\n  void adds(String x)',
+            '@ParameterizedTest(name = "{0} (of {1})")\n  @CsvSource("1,2")\n  void adds(int a, int b)',
+            '@org.junit.jupiter.params.ParameterizedTest\n  void adds(List<String> x)',
+            '@ParameterizedTest\n  void adds(@ConvertWith(value = To.class) @Named(of(1)) int x)',
+        ):
+            with self.subTest(head=head):
+                self.assertTrue(found(head))
+                self.assertFalse(found(head, before='@Disabled\n'))
+        for head in (
+            'void adds(int a)',
+            '@ValueSource(ints = 1) void adds(int a)',
+            '@ParameterizedTestish void adds(int a)',
+            '@ParameterizedTest.Other void adds(int a)',
+            '@Test void other(int a) {}\n  void adds(int b)',
+        ):
+            with self.subTest(head=head):
+                self.assertFalse(found(head))
 
 
 class Patch(unittest.TestCase):
