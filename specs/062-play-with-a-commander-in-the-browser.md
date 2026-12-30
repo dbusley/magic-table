@@ -2,7 +2,7 @@
 id: "062-play-with-a-commander-in-the-browser"
 title: "A person plays Brawl and two-player Commander in the browser"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "041-games-with-a-commander"
   - "045-play-in-the-browser"
