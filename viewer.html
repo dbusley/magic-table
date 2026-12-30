@@ -743,7 +743,7 @@ if(box.sig===sig)return;box.sig=sig;box.textContent='';if(!rows.length)box.appen
 const newest=[...cards].reverse();rows.forEach((r,i)=>{const e=el('div','pr'),words=el('div');if(newest[i].n)e.dataset.n=newest[i].n;
 words.append(el('b','',r.name+(r.cost?'  '+r.cost:'')));const about=[r.type,heap.zone=='ex'&&newest[i].now?'prepared spell':'',r.as?'copy of '+r.as:''].filter(x=>x).join(' \u00b7 ');
 if(about)words.append(el('i','',about));if(r.text)words.append(el('p','',r.text));e.append(words);box.append(e)})}
-function openHeap(who,zone){heap={who,zone};$('#rows').sig=null;hide();drawHeap();$('#heap').showModal();$('#shut').focus();pictures()}
+function openHeap(who,zone){heap={who,zone};$('#rows').sig=null;hide();drawHeap();$('#heap').showModal();$('#heap>div').scrollTop=0;$('#shut').focus();pictures()}
 // the focus goes back to the number that was pressed, which may have been drawn anew
 function shutHeap(){const was=heap;if(!was)return;heap=null;$('#heap').close();hide();
 const b=[...$('#table').querySelectorAll('.pile')].find(e=>e.dataset.side==was.who&&e.dataset.pile==was.zone);if(b)b.focus()}

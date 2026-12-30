@@ -4913,6 +4913,11 @@ async pileWindow(){
     await P.click(P.$('#prev'));eq(P.$('#rows').textContent,'There is nothing here.','the picture before');
     // another game shuts it
     Object.assign(S,{id:'g2',frames:[picture()]});await P.pass(2000);eq(P.$('#heap').open,false,'another game');
+    // a pile opens at its top, whatever was scrolled before; drawn again while open, it stays where it is
+    const Y=watched(f,{cards}),Q=await page(Y),box=Q.$('#heap>div'),open=async(who,pile)=>Q.click(Q.$('#table').querySelectorAll('.pile').find(e=>e.dataset.side==who&&e.dataset.pile==pile));
+    for(const[who,pile]of[['Ada','gy'],['Ada','gy'],['Ben','ex']]){await open(who,pile);eq(box.scrollTop||0,0,who+' '+pile);box.scrollTop=300;await Q.click(Q.$('#shut'))}
+    await open('Ada','gy');box.scrollTop=120;const h=JSON.parse(JSON.stringify(f));h.players[0].gy.push({i:9,n:'Bear'});h.nlog=1;h.log=['x'];
+    Y.frames.push(h);await Q.pass(1000);eq([Q.$('#rows').children.length,box.scrollTop],[3,120],'drawn again');
     // a window shut before its pictures came asks for none of them
     const Z=watched(f,{cards,keys}),shut=await page(Z);await shut.pass(2000);
     await shut.click(shut.$('.me .bar').querySelectorAll('.pile')[0]);await shut.click(shut.$('#shut'));await shut.pass(3000);
