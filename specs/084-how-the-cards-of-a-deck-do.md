@@ -122,6 +122,4 @@ About 170 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Python or Java?** ADR 0007 keeps models and benchmarks in Python, and what a player uses in Java. Suggestion: Python, because it is read after a batch of games between models, like `bench.py`. If you want it in the browser later, that is a spec for the app.
-2. **Should it suggest swaps?** The backlog item asks for it. A program can only point at weak cards, since it does not know what else you own or like. Suggestion: not now. You change the deck, play the same deals again, and compare.
-3. **Mix the games of different pilots?** Gemma and Forge's AI play the same card differently. Suggestion: mix them, say so clearly, and offer `--pilot`.
+None

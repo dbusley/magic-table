@@ -29,7 +29,7 @@ Forge numbers the cards of each deck in the order of their names, and a card kee
 
 ## 2. Non-goals
 
-- The order in which Forge numbers the cards. The number of a card that lies face up still says a little about the deck list, see open question 1.
+- The order in which Forge numbers the cards. The number of a card that lies face up still says a little about the deck list. The owner decided to leave that.
 - Numbers in games that are already saved.
 - A person following one face-down card with their eyes. That is allowed at a real table too.
 - Showing a pilot the name of its own face-down card in the text. It is in the view (`under`) already.
@@ -96,5 +96,4 @@ About 50 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Hide what the numbers of face-up cards say about the deck list too?** When you see a Mountain with number 28, you learn that 27 cards of that deck come before it in the alphabet. That is very little. Hiding it means changing how Forge starts a game, or translating every number in its log. Suggestion: leave it, and say so in the backlog.
-2. **Name a commander that hits while it is face down?** I found no text in the official rules that says whether its owner must reveal it. A tip on the Magic judges' site says a player should tell it, so that the damage can be counted. Suggestion: name it once it has dealt damage, as today.
+None

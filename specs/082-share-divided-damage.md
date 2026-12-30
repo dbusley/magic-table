@@ -115,5 +115,4 @@ About 60 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Should models and Claude agents choose their shares too?** The other way is to share evenly for them, which saves a call to the model, and often wastes damage. Suggestion: ask everybody the same. A model sees its menus numbered from 1, so the number of the option is also the share.
-2. **One question for each target, or one screen with all of them?** A screen with plus and minus buttons is nicer for a person, but it needs a new kind of question in the table, the view, the page and the pilots. Suggestion: one question for each target. With two targets it is a single click.
+None

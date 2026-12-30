@@ -25,7 +25,7 @@ These are the points from the games with a friend that no spec has yet. Putting 
 ## 2. Non-goals
 
 - Any change in the table or the server. All of it comes from what the page gets already.
-- Telling whether the friend's page is still open. That needs the server, see open question 2.
+- Telling whether the friend's page is still open. That needs the server. That is backlog item 66.
 - `Play again` and what the friend sees after a game. Spec 080 has them.
 - Sounds or movement at the end of a game.
 - Other `yes` and `no` questions than the one about the hand.
@@ -128,6 +128,4 @@ About 130 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Triggers: pick the one that happens first?** Magic itself puts them on the stack, where the last one happens first. Experienced players may expect that. Suggestion: the first pick happens first, and the question says so.
-2. **Say when the friend's page has gone away?** `Waiting for Ben` looks the same when Ben thinks and when Ben closed the browser. The server could notice that nobody has asked for 15 seconds. It needs Java and a rule on what each side is told. Suggestion: not here, as a backlog item of its own.
-3. **How much ending?** Suggestion: three lines in the place of the question, as above, and no window over the board, because players like to look at the last board.
+None
