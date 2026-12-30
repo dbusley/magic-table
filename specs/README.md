@@ -409,3 +409,5 @@ Not specs yet. In the order that seems most useful.
 57. **Host a friend from the Windows download.** It needs Tailscale Serve on Windows and a way to give `--friends` to the installed app. From spec 069.
 58. **Card pictures for a friend.** A friend sees only names and text. The first one who played asked for the art. Drafted as spec 074.
 59. **See what a card is on, what it copied, and what lies in the piles.** From the first game with a person as the friend. Drafted as spec 075.
+60. **Play from the middle.** From the third game with a friend: no panel at the bottom, and phases that can be clicked. Drafted as spec 076.
+61. **See that something happened.** From the same game: damage off the toughness, a sign for new creatures, movement, and pictures in the hand. Drafted as spec 077.
