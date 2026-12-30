@@ -18,7 +18,7 @@ For Windows 10 and 11. You play against Forge's AI in your browser. You need no 
 2. Open the file. It is not signed, so Windows may say `Windows protected your PC` because it does not know the publisher. Press `More info`, then `Run anyway`. Do this only for a file that you got from the page above. Beside it is its SHA-256, in the file that ends in `.sha256`.
 3. It installs for you alone and asks for no administrator's password. There is an entry `Magic Table` in the Start menu and on the desktop.
 4. Start it. A window with text opens, and then your browser with the New game window. The first start, and the first one after an update, takes about a minute, because it unpacks the cards.
-5. To stop, close the window with the text. A running game stops too.
+5. To stop, close the window with the text. A running game stops too, and is not in the list of games then. Finished games stay.
 
 **Your files** are in `%LOCALAPPDATA%\Magic Table Files`: your decks, your games and the card pictures. Paste that into the address bar of the Explorer to open it. Save your own decks in the deck builder, which puts them into `decks\mine`. A change to a deck that came with the app, such as `decks\red.txt`, is replaced at the next start.
 
