@@ -1123,18 +1123,12 @@ public class ClaudeController extends PlayerControllerAi {
         skipOpt = false;
       }
     }
-    // Forge finds a spell in the command zone twice, so the second of two that are alike goes.
+    // Forge finds a permitted spell twice: as it is, and as permitted. In the command zone it
+    // does so with other abilities too.
     Set<Object> once = new HashSet<>();
     real.removeIf(
         sa ->
-            sa.getHostCard().isInZone(ZoneType.Command)
-                && !once.add(
-                    List.of(
-                        sa.getHostCard().getId(),
-                        sa.getCardStateName(),
-                        sa.getPayCosts().toSimpleString(),
-                        // A person's has the optional costs in it too.
-                        extras.getOrDefault(sa, alternative(sa)))));
+            (sa.isSpell() || sa.getHostCard().isInZone(ZoneType.Command)) && !once.add(alike(sa, extras.getOrDefault(sa, alternative(sa)))));
     for (Card c : player.getCardsIn(ZoneType.Battlefield))
       for (SpellAbility m : c.getManaAbilities()) {
         m.setActivatingPlayer(player);
@@ -1295,6 +1289,27 @@ public class ClaudeController extends PlayerControllerAi {
     }
   }
 
+  /**
+   * What two lines of one choice have in common. Only strings and numbers: the identity hash of an
+   * enum, taken here, would change the games of others.
+   */
+  private static List<Object> alike(SpellAbility sa, String extras) {
+    List<Object> r =
+        new ArrayList<>(
+            List.of(
+                sa.getHostCard().getId(),
+                String.valueOf(sa.getCardStateName()),
+                sa.getPayCosts().toSimpleString(),
+                // A person's has the optional costs in it too: two can be of one type.
+                extras));
+    if (sa.isSpell()) {
+      r.add(String.valueOf(sa.getOptionalCosts()));
+      r.add(sa.getMayPlay() == null ? "" : sa.getMayPlay().getId());
+      r.add(sa.getDescription());
+    }
+    return r;
+  }
+
   /** The question of what to do now: n holds the label of each ability, then of each mana tap. */
   private SeatView.Question priority(
       List<SpellAbility> real,
@@ -1447,10 +1462,29 @@ public class ClaudeController extends PlayerControllerAi {
       // A person must not learn a hidden card from the number. A pilot's guardrails read the line.
       if (!(seat.person && secret(a)) && burn(a, foe) > 0)
         note("  BURN " + burn(a, foe) + " " + sureAttack(foe, root) + " " + foe.getLife());
-      String title = "TARGET for " + src(a) + a.getDescription();
+      String title = "TARGET for " + src(a) + says(a);
       for (GameObject o : about(a, () -> pick(title, c, min, max))) a.getTargets().add(o);
     }
     return true;
+  }
+
+  /**
+   * What a title says after the card's name. A person also reads the text of a trigger whose
+   * ability has none, unless the card is one they may not see.
+   */
+  private String says(SpellAbility a) {
+    String text = a.getDescription();
+    Card host = a.getHostCard();
+    if (!seat.person
+        || !host.getView().canBeShownTo(player.getView())
+        || host.isFaceDown() && !host.getView().canFaceDownBeShownTo(player.getView()))
+      return text;
+    Trigger t = a.getTrigger();
+    // It puts the card's name in place of CARDNAME.
+    if (text.isEmpty() && t != null)
+      text = t.replaceAbilityText(t.toString(), a.getRootAbility());
+    // The name once more says nothing.
+    return text.equals(host.getName()) || text.equals("CARDNAME") ? "" : text;
   }
 
   @Override
@@ -1488,7 +1522,14 @@ public class ClaudeController extends PlayerControllerAi {
 
   @Override
   public boolean confirmTrigger(WrappedAbility w) {
-    return w.isMandatory() || about(w, () -> yesNo("Use trigger? " + src(w) + w.getDescription()));
+    if (w.isMandatory()) return true;
+    SpellAbility a = w.getWrappedAbility();
+    // A person is not asked to pay what they cannot: a yes would do nothing.
+    if (seat.person
+        && a.hasParam("Cost")
+        && a.getActivatingPlayer() == player
+        && !ComputerUtilCost.canPayCost(a, player, true)) return false;
+    return about(w, () -> yesNo("Use trigger? " + src(w) + says(w)));
   }
 
   @Override
