@@ -240,6 +240,7 @@ def page_part(start, end):
 
 # Linux takes at most 131,072 bytes for one argument, so a script goes to Node on standard input.
 # What the script reads goes after it, as a function: that is hoisted, and the line numbers stay
+# The run of all scenarios takes about 10 seconds, and three times that on a busy computer.
 def node(code, sent=''):
     return subprocess.run(
         [NODE, '-'],
@@ -247,7 +248,7 @@ def node(code, sent=''):
         capture_output=True,
         text=True,
         encoding='utf-8',
-        timeout=30,
+        timeout=90,
     )
 
 
