@@ -116,7 +116,7 @@ The friend's pictures work as long as the link does, so for 30 more seconds. Wha
 | No network, or Scryfall fails | The game starts and goes on. After 2 minutes the friend has the pictures that were there by then, maybe none. |
 | Scryfall refuses (401 or 403) | As in spec 056: no more requests until the next start. The pictures are ready at once, with what is saved. |
 | A deck file cannot be read | The game does not start for that reason already. `prepare` gets no names. |
-| Stop, and a new game with a friend | `prepare` ends the one before. Its cards that are still in line are taken out, unless the owner's page asked for them. |
+| Stop, and a new game with a friend | `prepare` ends the one before. Its cards that are still in line are taken out. |
 | `--pictures=no` | No `pictures` for the friend, `/picture/` is 404, and nothing is fetched. |
 | A key of the owner's that the friend may not have | 404, the same as for a wrong key |
 
