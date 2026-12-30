@@ -18,8 +18,8 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,12 +33,14 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The pictures of cards, from Scryfall (spec 056). One thread asks, one request at a time, and only
- * for a card that the page has asked for by its key. It does not import Spring.
+ * The pictures of cards, from Scryfall (spec 056). One thread asks, one request at a time, for a
+ * card that the page has asked for by its key, and in a game with a friend for all cards of both
+ * decks. It does not import Spring.
  */
 final class Pictures implements AutoCloseable {
   /** What one request brings. The tests have one of their own that needs no network. */
@@ -54,6 +56,8 @@ final class Pictures implements AutoCloseable {
   // What the app itself uses. The tests have their own.
   static final long PAUSE = 1000;
   static final Duration LIMIT = Duration.ofSeconds(10);
+  // How long a friend's page waits for the pictures of both decks, at the most.
+  private static final long FOR_A_FRIEND = 120_000;
 
   /** A card that has a key. Its fields are read and written under the lock of the class. */
   private static final class Card {
@@ -65,6 +69,8 @@ final class Pictures implements AutoCloseable {
     final String file;
     URI address;
     boolean none;
+    // Whether a page has asked for it, so it stays in line when a new game takes its own out.
+    boolean asked;
     // Only if the folder cannot be written.
     byte[] picture;
 
@@ -87,6 +93,16 @@ final class Pictures implements AutoCloseable {
   private final Map<String, String> keys = new HashMap<>();
   private final Map<String, Card> cards = new HashMap<>();
   private final LinkedHashSet<Card> queue = new LinkedHashSet<>();
+  // For a game with a friend (spec 074). The cards of both decks, or null without such a game.
+  private List<Card> wanted;
+  // Those of them still to be fetched. Nothing else is asked before they are done, or time is up,
+  // so that what a page asks for, which may be in a hand, changes nothing of what a friend gets.
+  private final LinkedHashSet<Card> first = new LinkedHashSet<>();
+  private long until;
+  // The ones that had a picture then, or null before. It does not change after.
+  private Set<Card> ready;
+  // The keys that the friend has been told.
+  private final Set<String> given = new HashSet<>();
   private final Thread thread = new Thread(this::fetch, "pictures");
   // Nothing is asked before the first, and the API not before the second.
   private long notBefore;
@@ -111,11 +127,80 @@ final class Pictures implements AutoCloseable {
   synchronized void name(ObjectNode game) {
     ObjectNode pictures = game.putObject("pictures");
     for (var each : game.path("cards").properties()) {
-      Card card = card(each.getKey(), each.getValue());
-      String key = keys.computeIfAbsent(card.file, file -> key());
-      cards.putIfAbsent(key, card);
-      pictures.put(each.getKey(), key);
+      pictures.put(each.getKey(), register(card(each.getKey(), each.getValue())));
     }
+  }
+
+  /** The key of this card. The first card of a file is the one that the key stands for. */
+  private String register(Card card) {
+    String key = keys.computeIfAbsent(card.file, file -> key());
+    cards.putIfAbsent(key, card);
+    return key;
+  }
+
+  /** Starts to fetch the pictures of these cards, for a game with a friend. Ends the one before. */
+  synchronized void prepare(Set<String> names) {
+    if (wanted != null) {
+      first.stream().filter(c -> c.asked).forEach(queue::add);
+      first.clear();
+      wanted.stream().filter(c -> !c.asked).forEach(queue::remove);
+    }
+    // By name, so that the order says nothing about a hand or a deck.
+    wanted =
+        new TreeSet<>(names)
+            .stream().map(n -> cards.get(register(new Card(n, null, null, null)))).toList();
+    ready = null;
+    given.clear();
+    until = clock.millis() + FOR_A_FRIEND;
+    for (Card card : wanted) {
+      queue.remove(card);
+      if (!card.none && !stopped && saved(card) == null) {
+        first.add(card);
+      }
+    }
+    settle();
+    notifyAll();
+  }
+
+  /** Once they are all done, or time is up, fixes which of them a friend gets. */
+  private void settle() {
+    // After a refusal the line is empty.
+    if (wanted != null && ready == null && (first.isEmpty() || clock.millis() >= until)) {
+      ready = wanted.stream().filter(c -> saved(c) != null).collect(Collectors.toSet());
+      // What is left goes on, ahead of the rest.
+      first.addAll(queue);
+      queue.clear();
+      queue.addAll(first);
+      first.clear();
+    }
+  }
+
+  /** Adds `pictures` to the answer for a friend, once what prepare() started is over. */
+  synchronized void nameForFriend(ObjectNode answer) {
+    settle();
+    if (ready == null) {
+      return;
+    }
+    ObjectNode pictures = answer.putObject("pictures");
+    for (var each : answer.path("cards").properties()) {
+      String key = register(card(each.getKey(), each.getValue()));
+      Card card = cards.get(key);
+      // A token is on the battlefield, where both see it.
+      if (card.colors != null || ready.contains(card)) {
+        given.add(key);
+        pictures.put(each.getKey(), key);
+      }
+    }
+  }
+
+  /** As get(), but only for a key that nameForFriend() may give in this game. Otherwise null. */
+  synchronized byte[] getForFriend(String key) {
+    if (!given.contains(key)) {
+      return null;
+    }
+    Card card = cards.get(key);
+    // Only a token is fetched at a friend's request.
+    return card.colors != null ? get(key) : saved(card);
   }
 
   private static Card card(String name, JsonNode info) {
@@ -148,23 +233,32 @@ final class Pictures implements AutoCloseable {
     if (card == null || closed || card.name.isEmpty()) {
       return null;
     }
+    byte[] picture = saved(card);
+    if (picture != null) {
+      return picture;
+    }
+    if (card.none || stopped) {
+      return null;
+    }
+    card.asked = true;
+    if (!first.contains(card)) {
+      queue.add(card);
+      notifyAll();
+    }
+    return new byte[0];
+  }
+
+  /** The picture that is here already, or null. */
+  private byte[] saved(Card card) {
     if (card.picture != null) {
       return card.picture;
     }
     try {
       byte[] saved = Files.readAllBytes(folder.resolve(card.file));
-      if (webp(saved)) {
-        return saved;
-      }
+      return webp(saved) ? saved : null;
     } catch (IOException e) {
-      // Not fetched yet.
+      return null; // Not fetched yet.
     }
-    if (card.none || stopped) {
-      return null;
-    }
-    queue.add(card);
-    notifyAll();
-    return new byte[0];
   }
 
   @Override
@@ -212,16 +306,18 @@ final class Pictures implements AutoCloseable {
    */
   private synchronized List<Card> next() throws InterruptedException {
     while (!closed && !stopped) {
-      if (queue.isEmpty()) {
+      settle();
+      LinkedHashSet<Card> line = first.isEmpty() ? queue : first;
+      if (line.isEmpty()) {
         wait();
         continue;
       }
-      Card first = queue.getFirst();
+      Card head = line.getFirst();
       List<Card> next =
-          first.address == null && first.colors == null
-              ? queue.stream().filter(c -> c.address == null && c.colors == null).limit(75).toList()
-              : List.of(first);
-      URI to = first.address;
+          head.address == null && head.colors == null
+              ? line.stream().filter(c -> c.address == null && c.colors == null).limit(75).toList()
+              : List.of(head);
+      URI to = head.address;
       boolean api = to == null || API.equalsIgnoreCase(to.getHost());
       long left = Math.max(notBefore, api ? apiNotBefore : 0) - clock.millis();
       if (left <= 0) {
@@ -235,8 +331,16 @@ final class Pictures implements AutoCloseable {
   /** After a failure nothing is asked for a while, and these go to the end of the line. */
   private synchronized void later(List<Card> failed) {
     notBefore = clock.millis() + AFTER_A_FAILURE;
-    failed.forEach(queue::remove);
-    queue.addAll(failed);
+    // Only what is still in line: a new game may have taken one out meanwhile.
+    for (LinkedHashSet<Card> line : List.of(first, queue)) {
+      List<Card> still = failed.stream().filter(line::remove).toList();
+      line.addAll(still);
+    }
+  }
+
+  private void done(Card card) {
+    first.remove(card);
+    queue.remove(card);
   }
 
   /**
@@ -258,6 +362,7 @@ final class Pictures implements AutoCloseable {
       synchronized (this) {
         stopped = true;
         queue.clear();
+        first.clear();
       }
       System.err.println(
           "Scryfall refused (" + answer.status() + "). No more card pictures until the next start.");
@@ -374,7 +479,7 @@ final class Pictures implements AutoCloseable {
     card.address = match == null ? null : address(match, face);
     if (card.address == null) {
       card.none = true;
-      queue.remove(card);
+      done(card);
     }
   }
 
@@ -384,13 +489,14 @@ final class Pictures implements AutoCloseable {
       throw new IOException("not WebP");
     }
     synchronized (this) {
+      settle(); // Before the picture is there: one that comes too late is not a friend's.
       try {
         save(card.file, picture);
       } catch (IOException e) {
         card.picture = picture;
       }
       card.address = null;
-      queue.remove(card);
+      done(card);
     }
   }
 

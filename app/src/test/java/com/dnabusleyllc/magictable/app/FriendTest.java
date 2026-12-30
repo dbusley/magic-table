@@ -40,6 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.api.parallel.Resources;
+import org.springframework.boot.web.server.WebServer;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import tools.jackson.databind.JsonNode;
@@ -386,8 +387,6 @@ class FriendTest {
               "/deck",
               "/check",
               "/save",
-              "/picture/" + key,
-              "/picture/",
               "/coach",
               "/answer",
               "/concede",
@@ -424,6 +423,17 @@ class FriendTest {
           assertEquals("Not found.", refused.text(), path);
         }
       }
+      // Without pictures there is none, and without the link nobody is told that (spec 074).
+      for (String path : List.of("/picture/" + key, "/picture/", "/picture/x.svg")) {
+        Answer refused = servers.friend(fget(path, secret));
+        assertEquals(404, refused.status(), path);
+        assertEquals("Not found.", refused.text(), path);
+        for (String with : new String[] {null, "x".repeat(43)}) {
+          Answer unlinked = servers.friend(fget(path, with));
+          assertEquals(403, unlinked.status(), path);
+          assertEquals(BAD, unlinked.text(), path);
+        }
+      }
       for (String path : List.of("/", "/ada.svg", "/ben.svg")) {
         Answer file = servers.friend(fget(path, null));
         assertEquals(200, file.status(), path);
@@ -432,79 +442,6 @@ class FriendTest {
       assertTrue(servers.options().get("running").asBoolean());
       assertEquals(games, TableTest.games(folder).size());
       assertEquals(200, servers.friend(fget("/game", secret)).status());
-    }
-    // Pictures: the friends' port neither asks for them nor serves them.
-    Path pictured = friendly(temp.resolve("pictured"));
-    PicturesTest.Scryfall net = new PicturesTest.Scryfall();
-    Launcher launcher = new Launcher(pictured, new Pilots(pictured, null), ADDRESS);
-    try (Pictures pictures = new Pictures(pictured, net, Clock.systemUTC(), 0)) {
-      int port;
-      org.springframework.boot.web.server.WebServer server;
-      for (int again = 3; ; again--) {
-        port = WebTest.freePorts(2);
-        server =
-            new Web(pictured, null, launcher, pictures, ADDRESS)
-                .server(port, port + 1)
-                .getWebServer();
-        try {
-          server.start();
-          break;
-        } catch (RuntimeException e) {
-          // Another program took one of the two between.
-          server.destroy();
-          if (again == 0) {
-            throw e;
-          }
-        }
-      }
-      try {
-        assertEquals(
-            error(""),
-            ask(
-                    port,
-                    post("/start", set("me", "friend", "zzada_deck", "zzben_deck"))
-                        .replace("%PORT%", "" + port))
-                .text());
-        JsonNode link = Games.JSON.readTree(ask(port, get("/options")).text()).get("link");
-        String secret = link.asString().substring(link.asString().indexOf('=') + 1);
-        int theirPort = port + 1;
-        until(
-            "the friend's question",
-            () -> {
-              LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
-              try {
-                return Games.JSON
-                        .readTree(ask(theirPort, fget("/game", secret)).text())
-                        .path("seat")
-                        .path("decision")
-                        .asInt()
-                    == 1;
-              } catch (IOException e) {
-                return false;
-              }
-            });
-        ObjectNode theirs =
-            (ObjectNode) Games.JSON.readTree(ask(port + 1, fget("/game", secret)).text());
-        assertFalse(theirs.has("pictures"), theirs.toString());
-        assertEquals(List.of(), net.asked);
-        // The two are asked apart, and the owner has pictures only from their own question on.
-        until(
-            "the owner's question",
-            () ->
-                launcher.shown("live", 0, 0, "Ada", 0).path("seat").path("decision").asInt() == 1);
-        // A key that the owner has been told is no more there for a friend.
-        JsonNode keys = Games.JSON.readTree(ask(port, get("/game?as=Ada")).text()).get("pictures");
-        assertTrue(keys.size() > 0, "the owner has pictures");
-        for (JsonNode each : keys) {
-          Answer picture = ask(port + 1, fget("/picture/" + each.asString(), secret));
-          assertEquals(404, picture.status());
-          assertEquals("Not found.", picture.text());
-        }
-      } finally {
-        launcher.close();
-        server.stop();
-        server.destroy();
-      }
     }
   }
 
@@ -1381,6 +1318,182 @@ class FriendTest {
       }
       assertEquals("60 Mountain\nzzcard\n", Files.readString(mine));
       assertEquals(Map.of(), DecksTest.runs(folder, "pid"));
+    }
+  }
+
+  /** The app with friends and pictures, on two ports of its own. */
+  private record Pictured(WebServer server, Launcher launcher, Pictures pictures, int port)
+      implements AutoCloseable {
+    Answer ask(String request) throws IOException {
+      return WebTest.ask(port, request.replace("%PORT%", "" + port));
+    }
+
+    Answer friend(String request) throws IOException {
+      return WebTest.ask(port + 1, request.replace("%PORT%", "" + (port + 1)));
+    }
+
+    ObjectNode theirs(String secret) throws IOException {
+      return json(friend(fget("/game", secret)));
+    }
+
+    String start(String ada, String ben) throws IOException, InterruptedException {
+      until(
+          "no game",
+          () -> {
+            return !launcher.options().get("running").asBoolean();
+          });
+      String said = ask(post("/start", set(ada, ben, "zzada_deck", "zzben_deck"))).text();
+      assertEquals(error(""), said);
+      JsonNode link = launcher.options().get("link");
+      return link == null ? null : link.asString().substring(link.asString().indexOf('=') + 1);
+    }
+
+    @Override
+    public void close() throws InterruptedException {
+      launcher.close();
+      pictures.close();
+      server.stop();
+      server.destroy();
+    }
+  }
+
+  private static Pictured pictured(Path folder, PicturesTest.Scryfall net) throws IOException {
+    Pictures pictures = new Pictures(folder, net, Clock.systemUTC(), 0);
+    Launcher launcher = new Launcher(folder, new Pilots(folder, null), ADDRESS, pictures);
+    for (int again = 3; ; again--) {
+      int port = WebTest.freePorts(2);
+      WebServer server =
+          new Web(folder, null, launcher, pictures, ADDRESS).server(port, port + 1).getWebServer();
+      try {
+        server.start();
+        return new Pictured(server, launcher, pictures, port);
+      } catch (RuntimeException e) {
+        // Another program took one of the two between.
+        server.destroy();
+        if (again == 0) {
+          throw e;
+        }
+      }
+    }
+  }
+
+  /** The stand-in with decks that have the cards that are in the hands. */
+  private Path pictureFolder(String name) throws IOException {
+    Path folder = friendly(temp.resolve(name));
+    Files.writeString(folder.resolve("decks/zzada_deck.txt"), "1 Qada Card\n59 Mountain\n");
+    Files.writeString(folder.resolve("decks/zzben_deck.txt"), "1 Qben Card\n59 Mountain\n");
+    return folder;
+  }
+
+  private static PicturesTest.Scryfall scryfall() {
+    PicturesTest.Scryfall net = new PicturesTest.Scryfall();
+    List.of("Qada Card", "Qben Card", "Mountain").forEach(net::knows);
+    return net;
+  }
+
+  /** Everything of an answer but the time. */
+  private static String dated(Answer answer) {
+    Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    headers.putAll(answer.headers());
+    headers.remove("Date");
+    return answer.status() + " " + headers + " " + answer.text();
+  }
+
+  // AC-6 of spec 074
+  @Test
+  void picturesNeedTheLink() throws Exception {
+    PicturesTest.Scryfall net = scryfall();
+    try (Pictured app = pictured(pictureFolder("folder"), net)) {
+      String none = dated(app.friend(fget("/game", null)));
+      assertTrue(none.startsWith("403 ") && none.endsWith(BAD), none);
+      assertEquals(none, dated(app.friend(fget("/picture/" + "0".repeat(32), null))));
+      String old = app.start("me", "friend");
+      until(
+          "the friend's picture",
+          () -> {
+            try {
+              return app.theirs(old).path("pictures").has("Qben Card");
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      // All of both decks, asked for at once.
+      assertEquals(List.of("Mountain", "Qada Card", "Qben Card"), net.asked.get(0).names());
+      ObjectNode theirs = app.theirs(old);
+      // Only names of the cards in this answer: nothing of the owner's deck.
+      for (String name : theirs.get("pictures").propertyNames()) {
+        assertTrue(theirs.get("cards").has(name), name);
+      }
+      assertFalse(theirs.toString().contains("Qada"), theirs.toString());
+      String key = theirs.get("pictures").get("Qben Card").asString();
+      Answer picture = app.friend(fget("/picture/" + key, old));
+      assertEquals(200, picture.status());
+      assertEquals(List.of("no-store"), picture.headers().get("Cache-Control"));
+      assertEquals(List.of("image/webp"), picture.headers().get("Content-Type"));
+      assertTrue(picture.text().startsWith("RIFF....WEBP"), picture.text());
+      for (List<String> with :
+          List.of(
+              List.<String>of(),
+              List.of("X-Magic-Seat: "),
+              List.of("X-Magic-Seat: " + "x".repeat(43)),
+              List.of("X-Magic-Seat: " + old, "X-Magic-Seat: " + old))) {
+        List<String> headers = new ArrayList<>(List.of("Host: " + HOST));
+        headers.addAll(with);
+        for (String path : List.of("/picture/" + key, "/picture/nothing", "/picture/", "/game")) {
+          String request = get(path, headers.toArray(String[]::new));
+          assertEquals(none, dated(app.friend(request)), path + " " + with);
+        }
+      }
+      // A key of the owner's for a card that the friend has not seen is no more than a wrong one.
+      until(
+          "the owner's picture",
+          () -> ("" + app.launcher().shown("live", 0, 0, "Ada", 0)).contains("Qada Card"));
+      JsonNode mine = json(app.ask(get("/game?as=Ada"))).get("pictures").get("Qada Card");
+      Answer owners = app.friend(fget("/picture/" + mine.asString(), old));
+      assertEquals(404, owners.status());
+      assertEquals(dated(app.friend(fget("/picture/" + "0".repeat(32), old))), dated(owners));
+      // For 30 seconds after the end the link still works, and the next game's ends it.
+      assertEquals(error(""), app.ask(post("/stop", "{}")).text());
+      until("over", () -> !app.launcher().options().get("running").asBoolean());
+      assertEquals(200, app.friend(fget("/picture/" + key, old)).status());
+      String next = app.start("me", "friend");
+      assertNotEquals(old, next);
+      assertEquals(none, dated(app.friend(fget("/picture/" + key, old))));
+    }
+  }
+
+  // AC-7 of spec 074
+  @Test
+  void noPicturesWithoutThem() throws Exception {
+    // What --pictures=no gives: no Pictures at all.
+    try (Servers servers = serve(pictureFolder("off"))) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      ObjectNode theirs = json(servers.friend(fget("/game", secret)));
+      assertTrue(theirs.get("cards").has("Qben Card"), theirs.toString());
+      assertFalse(theirs.has("pictures"), theirs.toString());
+      Answer picture = servers.friend(fget("/picture/" + "0".repeat(32), secret));
+      assertEquals(404, picture.status());
+      assertEquals("Not found.", picture.text());
+    }
+    PicturesTest.Scryfall net = scryfall();
+    Path folder = pictureFolder("ai");
+    // One person alone is asked from this file.
+    tell(folder, "views", view(0, 1) + "\n");
+    try (Pictured app = pictured(folder, net)) {
+      assertNull(app.start("me", "ai"));
+      until(
+          "the owner's question",
+          () -> {
+            ObjectNode game = app.launcher().shown("live", 0, 0, "Ada", 0);
+            return game != null && game.path("seat").path("decision").asInt() == 1;
+          });
+      assertEquals(error(""), app.ask(post("/stop", "{}")).text());
+      // Without a friend nothing is fetched until a page asks.
+      assertEquals(List.of(), net.asked);
+      // With one, the decks are, at the start.
+      app.start("me", "friend");
+      until("the decks", () -> !net.asked.isEmpty());
     }
   }
 }

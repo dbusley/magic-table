@@ -1736,8 +1736,14 @@ function picture(more){const side=name=>({name,life:20,lib:50,hand:[{i:name=='Ad
 async function friendsPort(S,url,o,json){
     const path=url.split('?')[0];
     const refuse=(status,text)=>({status,json:async()=>{throw Error(text)}});
-    if(!['/game','/answer','/concede'].includes(path))return refuse(404,'Not found.');
+    const picture=path.startsWith('/picture/');
+    if(!picture&&!['/game','/answer','/concede'].includes(path))return refuse(404,'Not found.');
     if((o&&o.headers||{})['X-Magic-Seat']!==S.key)return refuse(403,'This link does not work.');
+    // the pictures of spec 074
+    if(picture){const key=path.slice(9);(S.got=S.got||[]).push(key);
+        const status=(S.status||{})[key]||200;if(status=='down')throw Error('down');
+        return{status,arrayBuffer:async()=>{if(S.cut==key)throw Error('cut');
+            return new TextEncoder().encode('RIFF....WEBP'+key).buffer}}}
     if(S.fails)return refuse(S.fails,'Something is wrong.');
     if(o.method=='POST'){const body=JSON.parse(o.body);S.posts.push([url,body]);
         if(S.hold){await S.hold;if(S.gone)return refuse(403,'This link does not work.')}
@@ -1749,6 +1755,7 @@ async function friendsPort(S,url,o,json){
         p.name==seat?p:Object.assign({},p,{hand:p.hand.map(()=>({i:0,n:''}))}))}));
     const a={id:'friend',live:S.live,result:S.result,pilots,frames,feed:[],cards:S.cards||{},
         seat:{name:seat,decision:S.decision,pictures:S.pictures,problem:S.problem,revealed:S.revealed}};
+    if(S.keys)a.pictures=S.keys;
     if(S.decision&&S.decision!=+q.get('decision')){const view=a.seat.view=JSON.parse(JSON.stringify(S.view));
         if(view.you){view.you.name=seat;view.them.name=seat=='Ben'?'Ada':'Ben'}}
     return json(a)}
@@ -3100,6 +3107,39 @@ async picturesInTurn(){
     at(R.card('Shock'));await R.pass(100);late.wait=new Promise(r=>late.free=r);late.got=[];go();await R.pass(100);eq(late.got,[late.keys.Shock]);
     at(R.root);late.wait=null;late.free();await R.pass(1000);eq([tip.style.display,tip.className],['none','']);
     assert(late.got.length>1)},
+async friendsPictures(){
+    // spec 074: the friend is Ada, with three cards in hand and two on the battlefield
+    const names=['Shock','Bear','Wall','Gone','Cut'],keys=Object.fromEntries(names.map((n,i)=>[n,String(i).repeat(32)]));
+    const f=picture();f.players[0].hand=['Shock','Gone','Cut'].map((n,i)=>({i:i+1,n}));
+    f.players[0].bf=['Bear','Wall'].map((n,i)=>({i:10+i,n,pt:'1/1'}));
+    const S=friend('Ada',{ready:true,frames:[f],cards:{},status:{[keys.Bear]:202,[keys.Wall]:403,[keys.Gone]:404},cut:keys.Cut});
+    const P=await page(S);await P.pass(3000);
+    const h=()=>P.$('.me .h'),src=key=>'data:image/webp;base64,'+Buffer.from('RIFF....WEBP'+key).toString('base64');
+    const has=name=>P.card(name).querySelectorAll('img').map(i=>i.src),count=name=>(S.got||[]).filter(k=>k==keys[name]).length;
+    eq([S.got,h().classList.contains('pics'),P.$('#note').hidden],[undefined,false,true]);
+    // they are ready later, when nothing else happens: the hand is drawn with them. A copy of a card that just
+    // left goes as a picture makes the cards wider
+    const ghost=P.document.createElement('div');ghost.className='ghost';P.$('#fx').append(ghost);
+    S.keys=keys;await P.pass(3000);eq(P.$('#fx').querySelectorAll('.ghost'),[]);
+    eq([h().classList.contains('pics'),P.$('#note').hidden],[true,false]);
+    eq([has('Shock'),has('Bear'),has('Wall'),has('Gone'),has('Cut')],[[src(keys.Shock)],[],[],[],[]]);
+    // once each, but again after 202 and after a body that was cut off
+    eq([count('Shock'),count('Wall'),count('Gone')],[1,1,1]);
+    assert(count('Bear')>=2&&count('Bear')<=5,'Bear '+count('Bear'));assert(count('Cut')>=2&&count('Cut')<=5,'Cut '+count('Cut'));
+    S.status={[keys.Wall]:403,[keys.Gone]:404};S.cut='';await P.pass(3000);
+    eq([has('Bear'),has('Cut')],[[src(keys.Bear)],[src(keys.Cut)]]);
+    const asked=S.got.length;await P.pass(20000);eq(S.got.length,asked);
+    // pointed at, from memory too
+    for(const g of P.moves)g({target:P.card('Shock'),clientX:5,clientY:5});await P.pass(500);
+    eq([P.$('#tip').children[0].src,S.got.length],[src(keys.Shock),asked]);
+    // the secret is in the header of each request and in no address
+    for(const[url,headers]of S.all){eq(headers['X-Magic-Seat'],KEY,url);assert(!url.includes(KEY),url)}
+    for(const e of P.root.all())assert(!(String(e.src)+JSON.stringify(e.attrs)).includes(KEY)&&!String(e.src).startsWith('/picture/'),e.src);
+    // the owner's page asks as before: an address, and no header
+    const O=boardWithPictures(),Q=await page(O);await Q.pass(2000);
+    eq(Q.card('Bear').children[0].src,'/picture/'+O.keys.Bear);
+    const mine=O.all.filter(x=>x[0].startsWith('/picture/'));assert(mine.length);
+    for(const[url,headers]of mine)eq(headers,{},url)},
 async noPictures(){
     const S=Object.assign(boardWithPictures(),{keys:undefined});const P=await page(S);await P.pass(2000);
     eq(S.got,undefined);eq(P.$('#note').hidden,true);
@@ -5244,6 +5284,12 @@ class Seat(unittest.TestCase):
             # rules for a picture itself, the avatars and the menu's apart
             if re.search(r'img(?![\w)])', head) and '.av' not in head and 'legend' not in head:
                 self.assertNotRegex(body, 'radius|filter|opacity|transform|cover|clip', head)
+
+    def test_a_friends_pictures_come_with_the_link(self):
+        self.played('friendsPictures')
+        # kept in memory only
+        for store in ('localStorage', 'sessionStorage', 'indexedDB', 'caches.open'):
+            self.assertNotIn(store, HTML)
 
     def test_asks_for_pictures_in_turn(self):
         self.played('picturesInTurn')

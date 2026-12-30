@@ -193,7 +193,7 @@ final class Web implements Filter {
               send(answer, "image/svg+xml", Files.readAllBytes(folder.resolve(path.substring(1))));
           case "friend /game" -> {
             String query = asked.getQueryString();
-            // Built by the table for this friend. Nothing about pictures is added.
+            // Built by the table for this friend, and the launcher adds the pictures.
             ObjectNode game =
                 launcher.shownToFriend(
                     secret(asked),
@@ -241,10 +241,14 @@ final class Web implements Filter {
             json(answer, game);
           }
           default -> {
-            if (!friend && path.startsWith("/picture/")) {
-              picture(answer, path.substring("/picture/".length()));
-            } else {
+            if (!path.startsWith("/picture/")) {
               refuse(answer, 404, "Not found.");
+            } else if (friend) {
+              friendsPicture(asked, answer, path.substring("/picture/".length()));
+            } else {
+              byte[] picture =
+                  pictures == null ? null : pictures.get(path.substring("/picture/".length()));
+              picture(answer, picture, "private, max-age=86400");
             }
           }
         }
@@ -260,16 +264,39 @@ final class Web implements Filter {
     return all.size() == 1 ? all.get(0) : "";
   }
 
-  /** 200 with the picture, 202 while it is on its way, else 404. Only a picture may be kept. */
-  private void picture(HttpServletResponse answer, String key) throws IOException {
-    byte[] picture = pictures == null ? null : pictures.get(key);
+  private void friendsPicture(HttpServletRequest asked, HttpServletResponse answer, String key)
+      throws IOException {
+    boolean invited;
+    byte[] picture = null;
+    // Both under the launcher's lock, so that no new game comes between them.
+    synchronized (launcher) {
+      invited = launcher.invited(secret(asked));
+      if (invited && pictures != null) {
+        picture = pictures.getForFriend(key);
+      }
+    }
+    if (!invited) {
+      refuse(answer, 403, NO_LINK);
+    } else {
+      picture(answer, picture, null);
+    }
+  }
+
+  /**
+   * 200 with the picture, 202 while it is on its way, else 404. Only a picture of the owner's may
+   * be kept by the browser, so `cache` is null for a friend's.
+   */
+  private static void picture(HttpServletResponse answer, byte[] picture, String cache)
+      throws IOException {
     if (picture == null) {
       refuse(answer, 404, "Not found.");
     } else if (picture.length == 0) {
       answer.setStatus(202);
       answer.setContentLength(0);
     } else {
-      answer.setHeader("Cache-Control", "private, max-age=86400");
+      if (cache != null) {
+        answer.setHeader("Cache-Control", cache);
+      }
       send(answer, "image/webp", picture);
     }
   }
