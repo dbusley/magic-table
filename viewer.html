@@ -620,8 +620,9 @@ const wide=meta.children[0];say.style.setProperty('--odds',(wide?wide.getBoundin
 const s=el('button','meta pile',`${head.toLowerCase()} ${cards.length}`);s.type='button';s.dataset.pile=zone;s.dataset.side=p.name;s.dataset.list=[...cards].reverse().map(c=>c.n||(zone=='ex'?'a face-down card':'')).join('\n');s.dataset.h=head+', newest first';s.onclick=()=>openHeap(p.name,zone);b.append(s)}
 b.children[1].dataset.who=p.name;
 for(const x of commanders(p)){const s=el('span','meta',x.text);s.dataset.n=x.name;b.append(s)}
-const cr=el('div','row'),ot=el('div','row'),L=[],on=wearing(p,f.players),onBoard=f.players.flatMap(x=>x.bf),gone=new Set(f.players.flatMap(x=>[...wearing(x,f.players).values()].flat()));
-for(const c of p.bf){if(gone.has(c))continue;if(c.l&&!c.pt){L.push(c);continue}const host=c.on&&onBoard.find(x=>x.i==c.on),e=card(c,host&&host.l&&!host.pt?'on '+host.n:'');e.append(...wornLines(c,p,on,f.players,piles));(c.pt?cr:ot).append(e)}
+// without the others, a player is all there is on the board
+const all=f.players||[p],cr=el('div','row'),ot=el('div','row'),L=[],on=wearing(p,all),onBoard=all.flatMap(x=>x.bf),gone=new Set(all.flatMap(x=>[...wearing(x,all).values()].flat()));
+for(const c of p.bf){if(gone.has(c))continue;if(c.l&&!c.pt){L.push(c);continue}const host=c.on&&onBoard.find(x=>x.i==c.on),e=card(c,host&&host.l&&!host.pt?'on '+host.n:'');e.append(...wornLines(c,p,on,all,piles));(c.pt?cr:ot).append(e)}
 for(const c of p.hand)h.append(hands?card(c):el('div','c x'));
 // a card in a pile is on the board only while the question has a choice for it
 for(const[pile,cards]of[['graveyard',p.gy],['exile',p.ex],['command zone',p.cz||[]]])for(const c of cards)if(piles[c.i]){const e=card(c,pile=='exile'&&c.now?'prepared spell':'');e.classList.add('from');e.append(el('i','zone',pile));h.append(e)}const rows=[lands(L),ot,cr].filter(r=>r.firstChild);if(first)rows.reverse();field.append(...rows)}
