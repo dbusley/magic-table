@@ -98,7 +98,7 @@ The rule itself, the titles and the check of the cost were not tried.
 
 ### Other files
 
-- `src/forge-changes.patch` and `runtime.zip` are rebuilt.
+- `src/forge-changes.patch` and `runtime.zip` are rebuilt, for this spec alone.
 - `docs/ARCHITECTURE.md`: the sentence about the command zone now speaks of every zone.
 - `specs/README.md`: a backlog item for two permissions that the page cannot name.
 
@@ -136,5 +136,4 @@ The rule itself, the titles and the check of the cost were not tried.
 
 ## 7. Open questions
 
-1. **Shall `runtime.zip` be rebuilt for this alone?** Each rebuild adds about 30 MB to the repository's history. Suggestion: yes. The Hellkite is in the red deck that everybody starts with, and no other change to the table is planned soon.
-2. **Is it right to say no by itself to a trigger that cannot be paid?** The table's check is the one it uses for spells. If it is ever wrong about unusual mana, the person loses a choice without seeing it. Suggestion: yes, because today's question leads nowhere in nearly every case, and spells have the same limit.
+None
