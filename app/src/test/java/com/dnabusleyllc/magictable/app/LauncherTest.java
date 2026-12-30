@@ -401,8 +401,8 @@ class LauncherTest {
           assertNull(launcher.shown(second, 0, 0));
           assertEquals(
               List.of(
-                  "label", "decks", "pilots", "result", "id", "live", "frames", "feed", "cards",
-                  "record", "over"),
+                  "label", "decks", "pilots", "help", "result", "id", "live", "frames", "feed",
+                  "cards", "record", "over"),
               List.copyOf(live(launcher).propertyNames()));
           // A set that follows another behaves the same.
           Files.delete(folder.resolve("decks/go-1"));

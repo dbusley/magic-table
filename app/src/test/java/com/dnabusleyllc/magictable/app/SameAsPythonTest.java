@@ -666,6 +666,7 @@ class SameAsPythonTest {
   private static ObjectNode withoutTimes(JsonNode replay) {
     ObjectNode copy = (ObjectNode) replay.deepCopy();
     copy.put("id", "");
+    copy.remove("help"); // Only the app tells it (spec 072).
     double last = 0;
     for (JsonNode frame : copy.get("frames")) {
       double at = frame.get("at").asDouble();
@@ -756,6 +757,7 @@ class SameAsPythonTest {
     // Thirteen questions, 0.2 seconds apart.
     assertTrue(replay.get("frames").get(KEPT - 1).get("at").asDouble() >= 1.5, replay.toString());
     // 56 lines are new, and the last 40 are looked at: 21 to 60, less the Phase and Mana ones.
+    assertEquals("[null,null]", replay.get("help").toString());
     JsonNode log = replay.get("frames").get(2).get("log");
     assertTrue(log.get(0).asString().startsWith("Add to stack: 21 "), log.toString());
     assertEquals(
@@ -802,6 +804,7 @@ class SameAsPythonTest {
   private static String live(int port, String query) throws IOException {
     ObjectNode answer = (ObjectNode) PLAIN.readTree(ask(port, get("/game" + query)).text());
     answer.put("id", "");
+    answer.remove("help"); // Only the app tells it (spec 072).
     for (JsonNode frame : answer.get("frames")) {
       ((ObjectNode) frame).put("at", 0);
     }
@@ -1303,6 +1306,7 @@ class SameAsPythonTest {
   private static Map<String, String> files(Path game) throws IOException {
     ObjectNode replay = (ObjectNode) TableTest.replayOf(game);
     replay.put("id", "");
+    replay.remove("help"); // Only the app tells it (spec 072).
     replay.get("frames").forEach(frame -> ((ObjectNode) frame).put("at", 0));
     replay.get("feed").forEach(entry -> ((ObjectNode) entry).put("at", 0));
     // Two models may answer at the same moment, so only the order of each one's answers counts.
@@ -1384,6 +1388,10 @@ class SameAsPythonTest {
       TableTest.play(table, java);
       played.get(60, TimeUnit.SECONDS);
     }
+    assertEquals(
+        "[%s,%s]".formatted(ada.equals("ai") ? null : true, ben.equals("ai") ? null : true),
+        TableTest.replayOf(TableTest.game(java)).get("help").toString(),
+        about);
     Map<String, String> expected = files(TableTest.game(python));
     assertEquals(expected, files(TableTest.game(java)), about);
     assertEquals(sent(python), sent(java), about);
