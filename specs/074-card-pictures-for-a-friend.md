@@ -2,7 +2,7 @@
 id: "074-card-pictures-for-a-friend"
 title: "A friend sees the card pictures too"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "056-card-pictures"
   - "063-invite-a-friend-the-server"
