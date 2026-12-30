@@ -20,6 +20,12 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 .c.t{opacity:.62;transform:rotate(3deg)}.c.t .f i{color:var(--cink)}.c.a{outline:3px solid var(--red);opacity:1}.c.b{outline:3px solid var(--block)}.me .c.a{transform:translateY(-6px)}.them .c.a{transform:translateY(6px)}
 /* what is left of a toughness, and a creature that came this turn (spec 077). The sign adds no height */
 .c .pt b{color:#b3261a;font-weight:900}.c .sk{font-size:15px;line-height:14px}.c.sick .n,.c.sick .pt{color:#6a655c}.small .c .sk{font-size:12px}
+/* what a card wears, and the window of a pile (spec 075) */
+/* no overflow here: the edge of one that enters lies outside the line. The name is cut inside it */
+.c .worn{display:block;position:relative;min-width:0;margin-top:2px;padding:0 3px;border-left:3px solid var(--k,#a9a392);border-radius:3px;background:#e2dbc8;font-size:11px;line-height:14px}.c .worn>bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c.p>.worn{grid-column:1/-1}#table .c .worn.can{box-shadow:0 0 0 2px var(--gold)}.c .worn:focus-visible{outline:2px solid var(--cink)}
+.bar .pile{padding:0;border:0;background:none;color:var(--dim);text-decoration:underline dotted}
+#heap{padding:0;width:min(560px,94vw);overflow:hidden}#heap>div{max-height:84vh;overflow:auto;scroll-padding-top:72px;padding:0 18px 16px}#heap h1{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:17px;margin:0;padding:16px 0 8px}.pr{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.pr>img{flex:none;width:122px;height:170px;object-fit:contain}.pr b{display:block}.pr i{display:block;font-style:normal;color:var(--dim)}.pr p{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}
+#mid .ward{margin:0;font-size:11px;line-height:13px;color:var(--gold)}
 .h .c{width:104px;min-height:44px}.h .c.x{width:34px;background:#3a4f48;border-left-color:#4b635b;box-shadow:0 0 0 1px var(--edge)}.ld{background:var(--felt);border-left:5px solid var(--k,#a9a392);box-shadow:0 0 0 1px var(--edge);border-radius:6px;padding:4px 10px 4px 9px;font-size:12.5px;cursor:default}.ld em{font-style:normal;color:var(--dim)}
 .field.small{gap:6px}.small .row,.row.small{gap:6px 5px}.small .c{width:100px;min-height:54px;border-left-width:5px;font-size:11px}.small .c .f{flex-wrap:wrap}.small .c .f i{flex:1 1 0;min-width:min-content}.small .c .pt{font-size:12px;white-space:nowrap}.me .small .c.a{transform:translateY(-3px)}.them .small .c.a{transform:translateY(3px)}.small .ld{font-size:11.5px}
 .h.small .c{flex:1 0 76px;width:76px;max-width:104px;min-height:0;height:26px;justify-content:center}.h.small .c .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.h.small .c .f{display:none}.h.small .c.x{flex:0 0 22px;width:22px}/* a card from a pile keeps its name over the mark of the pile */.h.small .c.from{height:auto;min-width:90px}
@@ -75,6 +81,10 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 .fx-in{animation:drop .6s}.ld.fx-in{position:relative}.fx-in::after{content:"";position:absolute;inset:-4px;border:3px solid var(--gold);border-radius:9px;pointer-events:none;animation:fade .6s forwards}.fx-hurt,.fx-shake{animation:shake .6s}.fx-big{animation:big .6s}#table .st.fx-cast{background:#4d3f17;animation:grow .6s}
 @keyframes drop{from{translate:0 -12px}}@keyframes shake{20%{translate:-6px 0}45%{translate:6px 0}70%{translate:-4px 0}}@keyframes big{25%,75%{scale:1.3}}@keyframes grow{50%{scale:1.04}}@keyframes fade{to{opacity:0}}@keyframes rise{60%{opacity:1}to{translate:0 -26px;opacity:0}}
 #fx{position:fixed;inset:0;z-index:4;overflow:hidden;pointer-events:none}#fx>*{position:absolute}#fx>.num{transform:translate(-50%,-50%);padding:0 7px;border-radius:10px;background:#140f0e;font-size:19px;font-weight:800;line-height:24px;animation:rise .6s forwards}#fx>.down{color:var(--hit)}#fx>.gain{color:var(--up)}#fx>.ghost{opacity:.45;animation:fade .6s forwards}#fx>.ghost>.c{box-sizing:border-box}#fx>.ghost img{visibility:hidden}
+/* the note of a ward lies under the stack, which may have one line left: the note gets width, and the count of hidden entries the corner */
+#ask>#mid>.ward{position:absolute;bottom:0;left:4px;right:4px}#ask>#mid>.list:has(~.ward){height:calc(100% - 26px)}#ask>#mid[data-more]:has(>.ward)::after{bottom:auto;top:2px;left:auto;right:2px}#ask>#mid[data-more]:has(>.ward) .st{max-width:calc(100% - 48px)}
+@media(min-width:861px){#ask>#mid:has(>.ward){flex-basis:180px}}
+@media(max-width:860px){#ask>#mid>.list:has(~.ward){height:calc(100% - 15px)}#ask>#mid[data-more]:has(>.ward)::after{right:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 <div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><button id="concede" type="button" hidden>Concede</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><button id="sound" type="button" hidden></button><p id="notice" role="status" hidden></p></header>
@@ -108,6 +118,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 <p id="b_said" role="status"></p><ul id="b_problems" aria-label="Problems"></ul>
 <div class="end"><button type="button" id="b_check">Check</button><button type="button" id="b_save">Save</button><button type="button" id="b_copy">Copy</button><button type="button" id="b_play">Play it</button><button type="button" id="b_close">Close</button></div></dialog>
 <dialog id="sure" aria-labelledby="st"><p id="st"></p><div class="end"><button type="button" id="back">Go back</button><button type="button" id="yes"></button></div></dialog>
+<dialog id="heap" aria-labelledby="ht"><div><h1><span id="ht"></span><button type="button" id="shut">Close</button></h1><div id="rows"></div></div></dialog>
 <div id="opts" role="group" aria-label="Choices for this card" hidden></div>
 <div id="tip" role="tooltip"></div>
 <div id="fx" aria-hidden="true"></div>
@@ -242,9 +253,9 @@ return''}
 function pictured(view){
 const you=view.you,sides=[you,...[view.them].flat()],field={},on=sides.flatMap(s=>s.battlefield||[]),fights=view.combat||[];
 for(const c of on)field[c.id]=c;
-const named=ids=>ids.map(i=>(field[i]||{}).name||'a face-down card').join(', '),plain=c=>({i:c.id||0,n:c.name||''});
+const named=ids=>ids.map(i=>(field[i]||{}).name||'a face-down card').join(', '),plain=c=>Object.assign({i:c.id||0,n:c.name||''},c.now&&{now:c.now});
 const inPlay=(c,side)=>{const o=plain(c),has=on.filter(a=>a.attachedTo==c.id).map(a=>a.id),h=[(c.keywords||[]).join(', ')];
-if(c.creature)o.pt=`${c.power||0}/${c.toughness||0}`;
+if(c.creature)o.pt=`${c.power||0}/${c.toughness||0}`;if(c.attachedTo)o.on=c.attachedTo;
 for(const[k,x]of[['l',c.land],['k',c.token],['t',c.tapped],['s',c.sick]])if(x)o[k]=1;
 if(c.planeswalker)o.lo=c.loyalty||0;if(c.damage)o.d=c.damage;if(c.chosenType)o.ct=c.chosenType;
 const marks=Object.entries(c.counters||{}).flatMap(([k,n])=>k=='LOYALTY'?[]:Array(n).fill(k));if(marks.length)o.c=marks.join(', ');
@@ -298,7 +309,7 @@ const hit=c=>fights.find(f=>f.attacker==c.id),blocks=c=>fights.filter(f=>(f.bloc
 // the things on the stack that are this card or name it
 const stacked=c=>stack.flatMap((s,i)=>s.card==c.id||(s.text||'').includes(`(${c.id})`)?[i]:[]),sorted=l=>l.map(x=>JSON.stringify(x)).sort();
 // all that a view says about a card but its id. What it is linked to counts too
-const own=c=>[c.name,c.under,c.faceDown,c.zone,c.mine,c.type,c.creature,c.land,c.planeswalker,c.token,c.power,c.toughness,c.damage,c.loyalty,c.tapped,c.sick,c.chosenType,sorted(Object.entries(c.counters||{})),c.keywords,stacked(c)];
+const own=c=>[c.name,c.under,c.faceDown,c.zone,c.mine,c.type,c.creature,c.land,c.planeswalker,c.token,c.power,c.toughness,c.damage,c.loyalty,c.tapped,c.sick,c.chosenType,sorted(Object.entries(c.counters||{})),c.keywords,c.now&&[c.now.as,c.now.type,c.now.text],stacked(c)];
 const facts=c=>{const f=hit(c);return[own(c),c.attachedTo,sorted(attached(c).map(own)),f&&[f.attacked,sorted((f.blockers||[]).map(i=>own(field[i]||{})))],blocks(c).sort()]};
 // what may set apart two cards of one name. An attacker to block is tapped and attacking as they all are
 // told: the damage stands beside the name already
@@ -395,6 +406,27 @@ const walker=c=>{const is=now.get(c.i);return c.lo!==undefined&&(is?is.lo<c.lo:!
 if(after.players.some(p=>before.players.some(b=>b.name==p.name&&b.life>p.life)))out.push('life');else if(lines.some(struck)||cards(before,'bf').some(walker))out.push('hurt');
 const turns=lines.map(l=>TURN.exec(l)).filter(m=>m);if(turns.length&&turns[turns.length-1][2]==me)out.push('turn');
 return out}
+// What the permanents of this player wear (spec 075): Map of an id -> the cards attached to it, of both players. A card
+// that lies on a bare land has a card of its own, and so has one whose permanent is not there
+function wearing(player,players){
+const all=players.flatMap(p=>p.bf.map(c=>[c,p.name])),by=new Map(all.filter(([c])=>c.i).map(x=>[x[0].i,x])),out=new Map();
+const under=c=>{const host=c.on&&by.get(c.on);return host&&!(host[0].l&&!host[0].pt)?host:null};
+for(const[c]of all){const seen=new Set();let top=under(c);if(!top)continue;const id=top[0].i;
+while(top&&under(top[0])){if(seen.has(top[0]))top=null;else{seen.add(top[0]);top=under(top[0])}}
+if(top&&top[1]==player.name)out.set(id,[...out.get(id)||[],c])}
+return out}
+// A card as a box or a pile's window tells of it: what it is now where the picture says, else what is printed
+function textOf(card,texts){const n=card.n||'',c=Object.prototype.hasOwnProperty.call(texts,n)?texts[n]:{},now=card.now;
+// a prepared spell's cost is not that of the card under whose name it lies
+const cost=now&&now.type!=c.type&&/Instant|Sorcery/.test(now.type)?'':c.cost||'';
+return{name:n,as:now&&now.as||'',cost,type:now?now.type:c.type||'',text:((now?now.text:c.text)||'').replace(/\\n/g,'\n').replace(/CARDNAME/g,n)}}
+// the rows of a pile's window, newest first
+function pile(cards,texts){return[...cards].reverse().map(c=>c.n?textOf(c,texts):{name:'A face-down card',as:'',cost:'',type:'',text:''})}
+// The note for a ward of the other player on the stack, or ''. own is your name. Forge writes 'Ward {2} (...)' and 'Ward—...'
+// and, with a word before the cost, 'Ward Waterbend {4} (...)'
+function wardNote(stack,own){const ward=own&&stack.find(s=>s.by!=own&&/^Ward(?: [^({]*\{|\u2014)/.test(s.d||''));if(!ward)return'';
+const cost=/^Ward ((?:\{[^{}]*\})+)(?= \(|$)/.exec(ward.d);
+return cost?`Ward: keep ${cost[1]} ready. You are asked to pay when this resolves.`:'Ward: you are asked to pay when this resolves.'}
 // The phases that one answer leads to (spec 076), as {'Attack':{id:'pass',hint:'...'}}. Only what the question offers,
 // and never past a question that has not been asked
 function phaseMoves(view){
@@ -511,14 +543,22 @@ const friend=seatKey(location.hash),proof=friend&&{'X-Magic-Seat':friend};
 const COL={W:'#d9c98c',U:'#4f8fc4',B:'#5a4f63',R:'#cf5a3f',G:'#4f8f5b'};
 function tint(n,ct){const c=ct?{type:'Land '+ct}:G.cards[n]||{};let s=((c.cost||'').match(/[WUBRG]/g)||[]);if(!s.length&&/Land/.test(c.type||'')){s=((c.text||'').match(/\{[WUBRG]\}/g)||[]).map(x=>x[1]);const b={Plains:'W',Island:'U',Swamp:'B',Mountain:'R',Forest:'G'};for(const k in b)if((c.type||'').includes(k))s.push(b[k])}s=[...new Set(s)];if(!s.length)return'#a9a392';if(s.length==1)return COL[s[0]];return s.length>2?'#c9a24b':null||`linear`+s.slice(0,2).join('')}
 function paint(e,n,ct){const k=tint(n,ct);if(k.startsWith('linear')){const[a,b]=k.slice(6);e.style.borderImage=`linear-gradient(${COL[a]} 50%,${COL[b]} 50%) 1`}else e.style.setProperty('--k',k);e.dataset.n=n}
-function card(c){const e=el('div',c.n?'c'+(c.t?' t':'')+(c.a?' a':'')+(c.b?' b':'')+(c.s?' sick':''):'c x');if(c.i)e.dataset.i=c.i;if(!c.n)return e;paint(e,c.n,G.me&&c.l&&c.ct);if(c.h)e.dataset.more=c.h;e.append(el('span','n',c.n+(c.k&&!/Token/.test(c.n)?' (token)':'')));
+function card(c,note){const e=el('div',c.n?'c'+(c.t?' t':'')+(c.a?' a':'')+(c.b?' b':'')+(c.s?' sick':''):'c x');if(c.i)e.dataset.i=c.i;if(!c.n)return e;paint(e,c.n,G.me&&c.l&&c.ct);if(c.h)e.dataset.more=c.h;e.now=c.now;e.append(el('span','n',c.n+(c.k&&!/Token/.test(c.n)?' (token)':'')));
 const f=el('span','f'),i=[],s=strength(c),state=[],spoken=(x,words)=>{x.setAttribute('role','img');x.setAttribute('aria-label',words);return x};
-if(c.a)i.push('attacking');if(c.b)i.push('blocking');if(c.t&&!c.a)i.push('tapped');if(c.c)i.push(counters(c.c).replace(/\//g,'/\u2060'));if(!c.pt&&c.lo==null&&!i.length&&!c.s)i.push((G.cards[c.n]||{}).cost||'');
+if(c.a)i.push('attacking');if(c.b)i.push('blocking');if(c.t&&!c.a)i.push('tapped');if(c.c)i.push(counters(c.c).replace(/\//g,'/\u2060'));if(c.now&&c.now.as)i.push('copy of '+c.now.as);if(note)i.push(note);if(!c.pt&&c.lo==null&&!i.length&&!c.s)i.push((G.cards[c.n]||{}).cost||'');
 if(c.s){f.append(spoken(el('span','sk','\u{1F4AB}'),'summoning sick'));state.push('Came this turn: it cannot attack or use abilities with the tap symbol yet.')}
 f.append(el('i','',i.join(', ')));
 if(s&&s.hurt){const x=el('span','pt',s.power+'/'),had=`${c.pt} with ${s.hurt} damage`;x.append(el('b','',s.toughness));f.append(spoken(x,`${had}, ${s.toughness} left`));state.unshift(had)}else if(c.pt)f.append(el('span','pt',c.pt));
 if(c.lo!=null)f.append(el('span','pt',c.lo+' loyalty'));if(state.length)e.dataset.state=state.join('\n');e.append(f);return e}
-function lands(L){const m={};for(const c of L){const k=c.n+'|'+(c.ct||'');(m[k]=m[k]||{c,n:0,t:0,ids:[]}).n++;m[k].ids.push(c.i);if(c.t)m[k].t++}const r=el('div','row');for(const k in m){const x=m[k],e=el('span','ld',(x.n>1?x.n+' ':'')+x.c.n+(x.c.ct?' ('+x.c.ct+')':''));if(x.t)e.append(el('em','',x.t==x.n?' tapped':` ${x.t} tapped`));paint(e,x.c.n,G.me&&x.c.ct);e.dataset.i=x.ids.join();if(x.c.h)e.dataset.more=x.c.h;r.append(e)}return r}
+function lands(L){const m={};for(const c of L){const k=c.n+'|'+(c.ct||'')+(c.now?'|'+c.now.text:'');(m[k]=m[k]||{c,n:0,t:0,ids:[]}).n++;m[k].ids.push(c.i);if(c.t)m[k].t++}const r=el('div','row');for(const k in m){const x=m[k],e=el('span','ld',(x.n>1?x.n+' ':'')+x.c.n+(x.c.ct?' ('+x.c.ct+')':''));if(x.t)e.append(el('em','',x.t==x.n?' tapped':` ${x.t} tapped`));paint(e,x.c.n,G.me&&x.c.ct);e.dataset.i=x.ids.join();if(x.c.h)e.dataset.more=x.c.h;e.now=x.c.now;r.append(e)}return r}
+// the lines on a card for what is attached to it, a card on a card below the one it is on. More than three become two
+// and a count, unless a choice is to be made with one of those that would go
+function wornLines(c,p,on,players,asked){const all=[],under=id=>{for(const a of on.get(id)||[]){all.push(a);under(a.i)}};under(c.i);
+const fold=all.length>3&&!all.slice(2).some(a=>asked[a.i]),name=a=>{const by=players.find(x=>x.bf.includes(a)).name;return(by!=p.name?by+"'s ":'')+(a.n||'a face-down card')};
+const out=(fold?all.slice(0,2):all).map(a=>{const e=el('span','worn');e.append(el('bdi','',name(a)));e.dataset.i=a.i;
+if(a.n){paint(e,a.n);e.now=a.now;const more=[a.c?counters(a.c):'',a.h].filter(x=>x).join('\n');if(more)e.dataset.more=more}return e});
+if(fold){const e=el('span','worn');e.append(el('bdi','',`and ${all.length-2} more`));e.setAttribute('tabindex','0');e.dataset.h='Also on it';e.dataset.list=all.slice(2).map(name).join('\n');out.push(e)}
+return out}
 // a field's distance from its inner edge, the one nearest the phase bar. A half that scrolls has the same one. Yours is laid
 // out from its bar upward, so its scrollTop is negative
 const upper=x=>(x.classList.contains('side')?x:x.parentNode).classList.contains('them'),most=x=>x.scrollHeight-x.clientHeight,below=x=>x.classList.contains('side')&&!upper(x);
@@ -578,14 +618,16 @@ if(odds&&odds[p.name]!=null){const c=el('span','',' · '+chanceText(odds[p.name]
 // while a person plays, the note goes by their own deck alone: it would else say something about the other (spec 072)
 const own=(G.pilots||[]).includes('you')&&(G.live!==false||!G.result),unseen=!(own?[G.decks[p.name=='Ben'?1:0]]:G.decks).every(d=>CHANCE.known.includes(d));
 c.dataset.why=`An estimate from what ${p.name} can see at the start of this turn: life, lands, creatures and cards in hand. It learned from games between Forge's AI and small local models, so it takes a person to play like Forge's AI.`+(unseen?` It has never seen ${own?'your deck':'one of these decks'}, so take it as a rough guess.`:'');meta.append(c)}
-const wide=meta.children[0];say.style.setProperty('--odds',(wide?wide.getBoundingClientRect().width:0)+'px');for(const[pile,cards,head]of[['graveyard',p.gy,'Graveyard'],['exile',p.ex,'Exile']]){if(pile=='exile'&&!cards.length)continue;
-const s=el('span','meta',`${pile} ${cards.length}`);s.dataset.list=[...cards].reverse().map(c=>c.n||(pile=='exile'?'a face-down card':'')).join('\n');s.dataset.h=head+', newest first';b.append(s)}
+const wide=meta.children[0];say.style.setProperty('--odds',(wide?wide.getBoundingClientRect().width:0)+'px');for(const[zone,cards,head]of[['gy',p.gy,'Graveyard'],['ex',p.ex,'Exile']]){if(zone=='ex'&&!cards.length)continue;
+const s=el('button','meta pile',`${head.toLowerCase()} ${cards.length}`);s.type='button';s.dataset.pile=zone;s.dataset.side=p.name;s.dataset.list=[...cards].reverse().map(c=>c.n||(zone=='ex'?'a face-down card':'')).join('\n');s.dataset.h=head+', newest first';s.onclick=()=>openHeap(p.name,zone);b.append(s)}
 b.children[1].dataset.who=p.name;
 for(const x of commanders(p)){const s=el('span','meta',x.text);s.dataset.n=x.name;b.append(s)}
-const cr=el('div','row'),ot=el('div','row');const L=[];for(const c of p.bf){if(c.l&&!c.pt)L.push(c);else (c.pt?cr:ot).append(card(c))}
+// without the others, a player is all there is on the board
+const all=f.players||[p],cr=el('div','row'),ot=el('div','row'),L=[],on=wearing(p,all),onBoard=all.flatMap(x=>x.bf),gone=new Set(all.flatMap(x=>[...wearing(x,all).values()].flat()));
+for(const c of p.bf){if(gone.has(c))continue;if(c.l&&!c.pt){L.push(c);continue}const host=c.on&&onBoard.find(x=>x.i==c.on),e=card(c,host&&host.l&&!host.pt?'on '+host.n:'');e.append(...wornLines(c,p,on,all,piles));(c.pt?cr:ot).append(e)}
 for(const c of p.hand)h.append(hands?card(c):el('div','c x'));
 // a card in a pile is on the board only while the question has a choice for it
-for(const[pile,cards]of[['graveyard',p.gy],['exile',p.ex],['command zone',p.cz||[]]])for(const c of cards)if(piles[c.i]){const e=card(c);e.classList.add('from');e.append(el('i','zone',pile));h.append(e)}const rows=[lands(L),ot,cr].filter(r=>r.firstChild);if(first)rows.reverse();field.append(...rows)}
+for(const[pile,cards]of[['graveyard',p.gy],['exile',p.ex],['command zone',p.cz||[]]])for(const c of cards)if(piles[c.i]){const e=card(c,pile=='exile'&&c.now?'prepared spell':'');e.classList.add('from');e.append(el('i','zone',pile));h.append(e)}const rows=[lands(L),ot,cr].filter(r=>r.firstChild);if(first)rows.reverse();field.append(...rows)}
 // Card pictures (spec 056). By key: true when it is there, false when there is none, else when to ask again
 const pics={},data={};let asking=false,hover=null;
 const keyOf=n=>G.pictures&&Object.prototype.hasOwnProperty.call(G.pictures,n)?G.pictures[n]:'';
@@ -593,7 +635,7 @@ const picture=k=>{const e=el('img');e.alt='';e.src=friend?data[k]:'/picture/'+k;
 // a friend's page sends its link for a picture, which an img cannot, and keeps it in memory only (spec 074)
 async function inline(r){let s='';for(const b of new Uint8Array(await r.arrayBuffer()))s+=String.fromCharCode(b);return'data:image/webp;base64,'+btoa(s)}
 // at the left of a card, on the battlefield and in your hand. The hand's cards are of another size
-const withPictures=()=>[...$('#table').querySelectorAll('.field .c'),...(matchMedia('(max-width:860px)').matches?[]:$('#table').querySelectorAll('.h.pics>.c[data-n]'))].filter(e=>!e.classList.contains('from'));
+const withPictures=()=>[...$('#table').querySelectorAll('.field .c'),...(matchMedia('(max-width:860px)').matches?[]:$('#table').querySelectorAll('.h.pics>.c[data-n]')),...(heap?$('#rows').querySelectorAll('.pr[data-n]'):[])].filter(e=>!e.classList.contains('from'));
 function pictures(){for(const e of withPictures()){const k=keyOf(e.dataset.n),cls=e.parentNode.classList.contains('pics')?'hp':'p';if(pics[k]===true&&!e.classList.contains(cls)){e.classList.add(cls);e.insertBefore(picture(k),e.firstChild)}}}
 // one at a time: for the card that is pointed at, then for those on the battlefield and in your hand, the one asked longest ago first
 async function fetchPicture(){if(asking||!G.pictures)return;const now=Date.now(),keys=withPictures().map(e=>keyOf(e.dataset.n));if(hover)keys.unshift(keyOf(hover.n));
@@ -643,7 +685,7 @@ if(first)for(const g of m.copies){if(!g.line.every(([id,top])=>{const o=onField(
 const left=g.r.left+(g.r.width-g.w)/2,top=g.r.top+(g.r.height-g.h)/2;
 // nothing lies on a card that now stands there
 if(stands.some(o=>o.left<left+g.w-1&&o.right>left+1&&o.top<top+g.h-1&&o.bottom>top+1))continue;
-const box=el('div','ghost'+(g.small?' small':'')),c=g.copy;for(const x of['data-i','data-n','role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])c.removeAttribute(x);c.classList.remove('can');
+const box=el('div','ghost'+(g.small?' small':'')),c=g.copy;for(const o of[c,...c.querySelectorAll('.worn')]){for(const x of['data-i','data-n','role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])o.removeAttribute(x);o.classList.remove('can')}
 c.style.width=g.w+'px';c.style.height=g.h+'px';box.append(c);lay(box,left,top)}
 for(const x of m.news){
 if(x.kind=='cast'){if(stack[x.n])on(stack[x.n],'fx-cast')}
@@ -692,13 +734,30 @@ if(joins&&at>before.at)hear(before.at);
 before=follows?{id:G.id,f,at:joins?Math.max(at,before.at):at,live:!lost}:{id:'',f:null,live:false};soundButton();
 if(!follows||!same)unmove();if(!news.length)return;const copies=leaving(news);unmove();const m=moving={news,at:Date.now(),copies};setTimeout(()=>{if(moving===m)unmove()},600)}
 const nice=s=>(s||'').toLowerCase().replace(/^main1$/,'first main phase').replace(/^main2$/,'second main phase').replace(/_/g,' ').replace(/combat declare (\w+)/,'declare $1');
-function draw(){if(G.id!=drawn){drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
+// The window of a pile (spec 075): whose and which, and the picture that is on screen. It is drawn anew only when
+// its rows change, so that it stays scrolled
+let heap=null,onScreen=null;
+function drawHeap(){if(!heap)return;const p=onScreen&&onScreen.players.find(x=>x.name==heap.who),cards=p?p[heap.zone]:[],rows=pile(cards,G.cards),sig=JSON.stringify([heap.who,heap.zone,rows]),box=$('#rows');
+$('#ht').textContent=`${heap.who}'s ${heap.zone=='gy'?'graveyard':'exile'}, newest first`;
+if(box.sig===sig)return;box.sig=sig;box.textContent='';if(!rows.length)box.append(el('p','','There is nothing here.'));
+const newest=[...cards].reverse();rows.forEach((r,i)=>{const e=el('div','pr'),words=el('div');if(newest[i].n)e.dataset.n=newest[i].n;
+words.append(el('b','',r.name+(r.cost?'  '+r.cost:'')));const about=[r.type,heap.zone=='ex'&&newest[i].now?'prepared spell':'',r.as?'copy of '+r.as:''].filter(x=>x).join(' \u00b7 ');
+if(about)words.append(el('i','',about));if(r.text)words.append(el('p','',r.text));e.append(words);box.append(e)})}
+function openHeap(who,zone){heap={who,zone};$('#rows').sig=null;hide();drawHeap();$('#heap').showModal();$('#heap>div').scrollTop=0;$('#shut').focus();pictures()}
+// the focus goes back to the number that was pressed, which may have been drawn anew
+function shutHeap(){const was=heap;if(!was)return;heap=null;$('#heap').close();hide();
+const b=[...$('#table').querySelectorAll('.pile')].find(e=>e.dataset.side==was.who&&e.dataset.pile==was.zone);if(b)b.focus()}
+$('#shut').onclick=shutHeap;$('#heap').oncancel=e=>{e.preventDefault();shutHeap()};
+// a click beside it lands on the dialog itself, which its content covers
+$('#heap').onclick=e=>{if(e.target==$('#heap'))shutHeap()};
+addEventListener('keydown',e=>{if(e.key=='Escape'&&heap){e.preventDefault();shutHeap()}});
+function draw(){if(G.id!=drawn){shutHeap();drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
 // while a question is open the board is that of its view, which says more than a picture
 const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();if(!f)return;
 follow(f);
 const own=ownTurns(G.frames);$('#turn').textContent=f.turn?`${own[f.turn]||f.active+"'s turn"}: ${nice(f.phase)}`:'Opening hands';
 // a card with the focus is drawn again under it
-const a=document.activeElement,focused=a&&a.classList&&a.classList.contains('can')?a.dataset.i||a.dataset.who:'',piles=openQuestion()?clicks(q.view):{};
+const a=document.activeElement,focused=a&&a.classList&&(a.classList.contains('can')||a.classList.contains('worn'))?a.dataset.i||a.dataset.who:'',piles=openQuestion()?clicks(q.view):{};
 // you are at the bottom
 const[near,...far]=G.me?[...f.players].sort((a,b)=>(b.name==G.me)-(a.name==G.me)):f.players,odds=chances(G,G.frames,at);far.forEach((p,i)=>side(i?$('#foes').children[i]||$('#foes').appendChild(el('div','side them')):$('.them'),p,f,false,piles,odds));side($('.me'),near,f,true,piles,odds);
 // kept on G, which is replaced whenever frames arrive or another game is picked: a finished game has the id and length of the live one
@@ -706,10 +765,12 @@ if(!G.tints)G.tints=[near,...far].map(p=>backdrop(deckColors(G.frames,G.cards,p.
 const m=$('#mid');m.textContent='';const end=!asked&&at==G.frames.length-1&&G.result;if(end)m.append(el('span','',null)),m.lastChild.id='big',m.lastChild.textContent=ending(G.result,own);else if(!f.stack.length)m.append(el('span','meta','Nothing on the stack'));const into=f.stack.length?el('div','list'):m;if(into!==m)m.append(into);f.stack.forEach((s,i)=>{const e=el('div','st'),x=asked&&(q.view.stack||[])[i];
 // an ability has the id of its source, which is elsewhere: only a card on the stack is clicked there
 if(x&&(q.view.question.choices||[]).some(c=>c.card&&c.card.id==x.card&&c.card.zone=='Stack'))e.dataset.i=x.card;e.append(el('span','',s.n),el('em','',` by ${s.by}`));e.dataset.n=s.n;into.append(e)});
+const note=G.part&&live&&playing?wardNote(f.stack,G.me):'';if(note)m.append(el('p','ward',note));
+onScreen=f;drawHeap();
 phases(f);happened(own);
 const O=$('#log'),was=O.scrollTop,tall=O.scrollHeight;O.textContent='';for(let i=at;i>=0;i--)for(const l of [...G.frames[i].log].reverse()){const t=l.startsWith('Turn:');if(/^(Player Control|Match Result|Replacement Effect)|Match Duration/.test(l))continue;O.append(el('div','l'+(t?' T':''),logLine(l,own).replace(/^(Add To Stack|Turn|Land|Combat|Zone Change|Resolve Stack|Life|Mulligan): (Life: )?/,(_,k)=>k=='Resolve Stack'?'Resolves: ':'')))}if(was)O.scrollTop=was+O.scrollHeight-tall;
 fit();sync();if(G.part)$('#table').scrollTop=$('#table').scrollHeight;mark();move();
-if(focused&&!a.isConnected){const e=[...$('#table').querySelectorAll('.can')].find(e=>(e.dataset.i||e.dataset.who)==focused);(e||$('#ask')).focus()}}
+if(focused&&!a.isConnected){const e=[...$('#table').querySelectorAll('.can,.worn')].find(e=>(e.dataset.i||e.dataset.who)==focused);(e||$('#ask')).focus()}}
 function go(i){at=Math.max(0,Math.min(G.frames.length-1,i));draw()}
 // a person's seat: one question, and what has been picked for it
 function seated(s){const q=G.q,n=s.decision||0;let news=(G.problem||'')!=(s.problem||'')||(G.shown||[]).length!=(s.revealed||[]).length;G.problem=s.problem;G.shown=s.revealed||[];
@@ -755,7 +816,8 @@ function reach(){stacks();const s=$('#said');if(s.scrollWidth>s.clientWidth+1||s
 function stacks(){const m=$('#mid'),l=m.querySelector('.list');delete m.dataset.more;if(!l)return;const all=l.querySelectorAll('.st');l.classList.remove('cut');for(const e of all)e.classList.remove('out');
 // names are written out on two lines where all the entries have the height for it
 l.classList.add('roomy');if(l.scrollHeight>l.clientHeight)l.classList.remove('roomy');
-const room=l.clientHeight-(l.scrollHeight>l.clientHeight+1?13:0),out=[...all].filter(e=>e.offsetTop+e.offsetHeight>room);for(const e of out)e.classList.add('out');if(out.length)m.dataset.more=`${out.length} more`;
+// under a ward's note a low list has no line to give: the count stands in the corner
+const room=l.clientHeight-(l.scrollHeight>l.clientHeight+1&&!(l.clientHeight<40&&m.querySelector('.ward'))?13:0),out=[...all].filter(e=>e.offsetTop+e.offsetHeight>room);for(const e of out)e.classList.add('out');if(out.length)m.dataset.more=`${out.length} more`;
 if(out.length||[...all].some(e=>e.firstChild.scrollWidth>e.firstChild.clientWidth)){l.classList.add('cut');l.tabIndex=0}
 // closed again, it shows its top
 l.onmouseleave=l.onfocusout=e=>{if(!l.contains(e.relatedTarget))l.scrollTop=0}}
@@ -895,7 +957,7 @@ if(card){ids=map[card].ids;list=map[card].list;pressed=block?q.from==card||ids.s
 if(block)act=()=>{q.from=q.from==card?0:card;mark()}}
 else if(block&&q.from){const c=offered.find(c=>c.card&&c.card.id==q.from&&mine.includes(c.other));if(c){ids=[c.id];pressed=q.picked.includes(c.id);act=()=>{q.from=0;picks(c.id);mark()}}}}
 const on=ids.length>0;e.classList.toggle('can',on);for(const i of ids)reached.add(i);
-if(!on){for(const x of['role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])e.removeAttribute(x);e.onclick=e.onkeydown=e.onkeyup=null;continue}
+if(!on){for(const x of['role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])e.removeAttribute(x);if(e.classList.contains('worn'))e.setAttribute('tabindex','0');e.onclick=e.onkeydown=e.onkeyup=null;continue}
 const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.classList.contains('ld')?`. ${e.textContent}`:[...e.querySelectorAll('.sk,.pt')].map(x=>x.getAttribute('aria-label')).filter(x=>x).map(x=>'. '+x).join(''));
 e.setAttribute('role','button');e.setAttribute('tabindex','0');e.setAttribute('aria-label',name);e.setAttribute('aria-disabled',!!(lost||idle||q.sent));
 if(list)e.setAttribute('aria-haspopup','true');else e.removeAttribute('aria-haspopup');
@@ -903,9 +965,9 @@ if(list)e.setAttribute('aria-haspopup','true');else e.removeAttribute('aria-hasp
 if(question(view).to>1||/^(attack|block|order)$/.test(view.question.kind))e.setAttribute('aria-pressed',pressed);else e.removeAttribute('aria-pressed');
 const does=act||(list?()=>openList(e,q,ids):()=>picks(ids[0]));
 const press=detail=>{drop();if(read()&&!q.sent&&!(detail>1)&&openQuestion()===q)does()};
-e.onclick=ev=>press(ev.detail);
+e.onclick=ev=>{const inner=ev.target&&ev.target.closest&&ev.target.closest('.can');if(!inner||inner===e)press(ev.detail)};
 // as a button: Enter when it goes down, space when it comes up
-e.onkeydown=k=>{if(k.key!='Enter'&&k.key!=' ')return;k.preventDefault();k.stopPropagation();if(k.key==' ')down=e;else if(!k.repeat)press()};
+e.onkeydown=k=>{if(k.key!='Enter'&&k.key!=' '||k.target&&k.target!==e)return;k.preventDefault();k.stopPropagation();if(k.key==' ')down=e;else if(!k.repeat)press()};
 e.onkeyup=k=>{if(k.key==' '&&down===e){down=null;k.preventDefault();press()}};
 if(listing&&listing.q===q&&listing.card==e.dataset.i)listed=e}
 if(listing)if(listed&&!lost){listing.at=listed;placeList()}else closeList();
@@ -952,7 +1014,7 @@ for(const b of document.querySelectorAll('#phases button'))b.onclick=e=>{if(G.pa
 const q=openQuestion(),move=q&&phaseMoves(q.view)[b.dataset.p];
 if(move&&!(q.view.question.kind=='attack'&&q.picked.length)){if(read()&&!q.sent)passOn(q,move.id);return}
 const i=nextPhase(G.frames,at,b.dataset.p);if(i>=0){live=playing=false;go(i)}};
-addEventListener('keydown',e=>{if(B.open)return;if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)&&e.key==' '||e.target.closest&&e.target.closest('#ask,#opts,#forge')||e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;if(e.key=='ArrowLeft')$('#prev').click();if(e.key=='ArrowRight')$('#next').click();if(e.key==' '){e.preventDefault();$('#play').click()}});
+addEventListener('keydown',e=>{if(B.open)return;if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)&&e.key==' '||e.target.closest&&e.target.closest('#ask,#opts,#forge,#heap')||e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;if(e.key=='ArrowLeft')$('#prev').click();if(e.key=='ArrowRight')$('#next').click();if(e.key==' '){e.preventDefault();$('#play').click()}});
 // a reason opens on hover or focus, and a click pins it
 let pin=null,foc=null,shown=null;
 // the card text goes with a click, an answer and a new drawing, and the mouse resting where it was does not bring it back. A reason stays (spec 071)
@@ -965,15 +1027,18 @@ function tell(n){const t=$('#tip'),why=n.dataset.why;if(shown!=n)hide();shown=n;
 function rest(){const n=pin||foc;if(n)tell(n);else hide()}
 const there=n=>n&&n.isConnected&&(n.dataset.why||long(n));
 function sync(){if(!there(pin))pin=null;if(!there(foc))foc=null;if(shown){if(there(shown))tell(shown);else rest()}}
-addEventListener('focusin',e=>{const n=e.target;if(n.dataset.why||long(n)&&n.matches(':focus-visible'))tell(foc=n)});
-addEventListener('focusout',e=>{if(e.target==foc){foc=null;rest()}});
+// a line on a card shows its box under the keyboard's focus too
+addEventListener('focusin',e=>{const n=e.target;if(n.classList&&n.classList.contains('worn')){if((n.dataset.n||n.dataset.list)&&n.matches(':focus-visible')){const r=n.getBoundingClientRect();point({x:n,n:n.dataset.n,left:r.left,top:r.bottom})}return}if(n.dataset.why||long(n)&&n.matches(':focus-visible'))tell(foc=n)});
+addEventListener('focusout',e=>{if(e.target==foc){foc=null;rest()}else if(e.target.classList&&e.target.classList.contains('worn'))rest()});
 addEventListener('click',e=>{const n=e.target.closest('[data-why]');if(n&&n!=pin)tell(pin=n);else if(n||pin){pin=foc=null;hide()}drop()});
 addEventListener('keydown',e=>{if(e.key=='Escape'){pin=foc=null;hide()}});
 addEventListener('scroll',()=>{if(shown)tell(shown)},true);
 function point(at){const t=$('#tip'),x=at.x,n=at.n;hide();t.textContent='';const k=n?keyOf(n):'',shows=pics[k]===true,box=shows?el('div'):t;
-if(n){const c=G.cards[n]||{};box.append(el('b','',n+(c.cost?'  '+c.cost:'')),el('i','',c.type||''),el('span','',(c.text||'').replace(/\\n/g,'\n').replace(/CARDNAME/g,n)));for(const more of[x.dataset.state,x.dataset.more])if(more)box.append(el('i','',more))}else box.append(el('b','',x.dataset.h),el('span','',x.dataset.list));
+if(n){const now=x.now,c=textOf({n,now},G.cards);box.append(el('b','',n+(c.cost?'  '+c.cost:'')),el('i','',c.type),el('span','',c.text));
+// a prepared spell is its own card, and not the one under whose name it lies
+if(now&&!/Instant|Sorcery/.test(now.type))box.append(el('i','',`Now a copy${c.as?' of '+c.as:''}. Printed: `),el('span','',textOf({n},G.cards).text));for(const more of[x.dataset.state,x.dataset.more])if(more)box.append(el('i','',more))}else box.append(el('b','',x.dataset.h),el('span','',x.dataset.list));
 if(shows){t.className='p';t.append(picture(k),box)}hover=k?at:null;t.style.display=shows?'grid':'block';const w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(8,Math.min(innerWidth-w-8,at.left+14))+'px';t.style.top=(at.top+16+h>innerHeight?Math.max(8,at.top-h-12):at.top+16)+'px'}
-addEventListener('mousemove',e=>{const x=e.target.closest&&e.target.closest('[data-why],[data-n],[data-list]');mouse=e.clientX+','+e.clientY;if(x&&x.dataset.why){tell(x);return}const o=e.target.closest&&e.target.closest('#ch button');if(long(o)){tell(o);return}if(!x||(!x.dataset.n&&!x.dataset.list)||listing&&listing.at.contains(x)){rest();return}if(mouse==still)return;still='';point({x,n:x.dataset.n,left:e.clientX,top:e.clientY})});
+addEventListener('mousemove',e=>{if(e.target.closest&&e.target.closest('#heap'))return;const x=e.target.closest&&e.target.closest('[data-why],[data-n],[data-list]');mouse=e.clientX+','+e.clientY;if(x&&x.dataset.why){tell(x);return}const o=e.target.closest&&e.target.closest('#ch button');if(long(o)){tell(o);return}if(!x||(!x.dataset.n&&!x.dataset.list)||listing&&listing.at.contains(x)){rest();return}if(mouse==still)return;still='';point({x,n:x.dataset.n,left:e.clientX,top:e.clientY})});
 let last=0;setInterval(()=>{if(G.live||!G.id||want=='live'||idle||lost)poll()},500);setInterval(()=>{tick();fetchPicture();if(playing&&!live&&Date.now()-last>=+$('#speed').value){last=Date.now();if(at<G.frames.length-1)go(at+1);else if(!G.live&&G.frames.length){playing=false;draw()}}},50);
 const M=$('#menu'),B=$('#builder'),T=$('#b_text'),GONE='Magic Table is not running any more. Start it again.';let O={launch:false},asked=false,touched=false,closed='',starts=0;
 function fill(s,items,def){const was=s.value;s.textContent='';for(const[v,n]of items){const o=el('option','',n);o.value=v;s.append(o)}const has=v=>items.some(x=>x[0]==v);s.value=touched&&has(was)?was:has(def)?def:items[0]?items[0][0]:''}
@@ -1017,7 +1082,7 @@ for(const text of FORGE)$('#forge ul').append(el('li','',text));
 function hold(){const e=document.documentElement;e.style.minHeight=Math.ceil(Math.min(e.scrollTop+e.clientHeight,e.scrollHeight))+'px'}
 addEventListener('scroll',hold);addEventListener('resize',()=>{document.documentElement.style.minHeight='';hold()});
 // a key that is held down presses once
-addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#concede,#phases .go,#builder button'))e.preventDefault()},true);
+addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#concede,#phases .go,#builder button,.pile,#heap'))e.preventDefault()},true);
 $('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked};$('#go').disabled=true;let r;try{r=await send('/start',b)}catch(e){r={error:GONE}}$('#go').disabled=false;if(r.error){$('#bad').textContent=r.error;return}starts++;O.error=closed='';M.close();G.old=true;G.queue=[];panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options()};
 let wasOn=false;setInterval(async()=>{if(!O.launch||quit)return;await optionsQuiet()},1500);async function optionsQuiet(){const e=O.error;await options(false);if(O.running!=wasOn){wasOn=O.running;list()}}
 // the next answer of /options replaces O, so this is kept beside it

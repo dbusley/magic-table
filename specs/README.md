@@ -488,7 +488,7 @@ Not specs yet. In the order that seems most useful.
 56. **Models on Windows.** The download plays Forge's AI only. Local models, cloud models and the coach need Python, and Windows needs work of its own for it. From spec 069.
 57. **Host a friend from the Windows download.** It needs Tailscale Serve on Windows and a way to give `--friends` to the installed app. From spec 069.
 58. **Card pictures for a friend.** A friend sees only names and text. The first one who played asked for the art. Built in spec 074: the app fetches the pictures of all cards of both decks when such a game starts, and the friend gets them all at the same moment, so that how fast one comes says nothing about a hand.
-59. **See what a card is on, what it copied, and what lies in the piles.** From the first game with a person as the friend. Drafted as spec 075.
+59. **See what a card is on, what it copied, and what lies in the piles.** From the first game with a person as the friend. Built in spec 075.
 60. **Play from the middle.** From the third game with a friend: no panel at the bottom, and phases that can be clicked. Drafted as spec 076.
 61. **See that something happened.** From the same game: damage off the toughness, a sign for new creatures, movement, and pictures in the hand. Drafted as spec 077.
 62. **Sounds.** A sound when a spell is cast and when damage is dealt, made by the page itself, with a button to turn it off. Built in spec 078, which also adds a chime when your turn starts.
