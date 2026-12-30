@@ -3302,7 +3302,10 @@ async stripSays(){
     S.refuse='That question is no longer open.';await P.press('Pass');assert(P.$('#told').textContent.startsWith('That question is no longer open.'));
     S.refuse='';S.down=true;await P.press('Pass');assert(P.$('#told').textContent.startsWith('The server gave no answer.'));
     await P.pass(2000);assert(P.$('#ask').classList.contains('off')&&P.off(P.button('Pass')));
-    assert(P.$('#notice').textContent.includes('lost the connection'));assert(P.$('#ask').contains(P.$('#told')))},
+    assert(P.$('#notice').textContent.includes('lost the connection'));assert(P.$('#ask').contains(P.$('#told')));
+    // where no button shows what to do, the question does
+    const t=shown('land');t.question={kind:'choose',title:'Choose a target.',min:1,max:1,choices:[t.question.choices.find(c=>c.card)]};
+    const Q=await page(server({decision:5,view:t}));eq(Q.$('#q').textContent,'Choose a target. Click it.')},
 async noStrip(){
     const S=server({people:null,person:false,frames:[picture(),picture({at:1,nlog:1})]});const P=await page(S);
     eq(P.$('#table').children.map(e=>e.id||e.className),['foes','phases','mid','ask','side me']);
@@ -4274,6 +4277,8 @@ class Seat(unittest.TestCase):
             # a tap, and an order, also of cards that are there
             (card('Battlefield', 'battlefield', 'tap'), True),
             (of('order', offer('#0', 'trigger', 'Ox', zone='Battlefield'), you=dict(name='Ada', battlefield=[dict(id=1)])), True),
+            (of('order', offer('#0', 'card', 'Ox', zone='Battlefield'), you=dict(name='Ada', battlefield=[dict(id=1)])), True),
+            (of('name', offer('#0', 'card', 'Ox', zone='Battlefield'), you=dict(name='Ada', battlefield=[dict(id=1)])), True),
             (of('choose', dict(id='#0', kind='player', label='Ben')), False),
             (of('choose', dict(id='#0', kind='player', label='Cy')), True),
             (of('choose', dict(id='#0', kind='text', label='yes')), True),
@@ -4357,7 +4362,7 @@ class Seat(unittest.TestCase):
 
     def test_the_strip_says_what_the_panel_said(self):
         self.played('stripSays')
-        self.assertIn('bottom:100%', rule('#since ul'))
+        self.assertIn('position:absolute', rule('#since ul'))
         self.assertIn('text-overflow:ellipsis', HTML.split('#told,#went{')[1].split('}')[0])
 
     def test_clicks(self):
