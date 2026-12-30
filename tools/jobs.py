@@ -30,7 +30,10 @@ _MAIN = 'refs/magic-table/main'
 # nothing between the start and the program's name may look like an argument.
 _PROGRAM = r'^(?:/(?:(?! [-/]).)*/)?'
 # every tool that asks the model. A new one has to be added. `pilot.py models` only lists them.
-_TOOLS = r'(?:(?:play|formats|several|advice|attacks|steps|walkers)\.py|pilot\.py (?:seat|load))'
+_TOOLS = (
+    r'(?:(?:play|formats|several|advice|attacks|steps|walkers|target_first)\.py'
+    r'|pilot\.py (?:seat|load))'
+)
 _GAME = (
     _PROGRAM
     + r'[Pp]ython[\d.]*(?: -\S+)* (?:[^\s-](?:(?!\.py | -).)*/)?'

@@ -26,7 +26,7 @@ Nor is `advice.json`. It holds 50 single decisions, taken from saved games with 
 
 `tools/attacks.py` reads both `several.json` and `advice.json`, and takes the attacks with a clear label from each (spec 033). A change to either file changes what it measures. `tools/steps.py` reads both through `tools/attacks.py` (spec 034).
 
-`walkers.json` has the format of `advice.json`. It holds 30 attacks with a planeswalker on the menu, from games that gave no case to the two other files: 10 where a planeswalker can be killed, 10 where none can, and 10 certain wins. `tools/walkers.py` reads it, and the other two through `tools/attacks.py`. Spec 050 has the rules for the labels and what it is for.
+`walkers.json` has the format of `advice.json`. It holds 30 attacks with a planeswalker on the menu, from games that gave no case to the two other files: 10 where a planeswalker can be killed, 10 where none can, and 10 certain wins. `tools/walkers.py` reads it, and the other two through `tools/attacks.py`. `tools/target_first.py` reads all three through `tools/walkers.py` (spec 057). Spec 050 has the rules for the labels and what it is for.
 
 A transcript holds only what one seat was shown. It may not hold paths, web addresses or keys.
 
