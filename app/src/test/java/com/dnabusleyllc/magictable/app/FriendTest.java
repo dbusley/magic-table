@@ -1472,42 +1472,65 @@ class FriendTest {
     }
   }
 
-  // AC-4 of spec 074: what the app gives Pictures to decide with.
+  // AC-4 of spec 074: through the app and both its ports.
   @Test
-  void theFriendsViewDecidesWhatIsFetchedForTheOwner() throws Exception {
-    PicturesTest.Scryfall net = scryfall();
-    Path folder = pictureFolder("held");
-    // Qada Card is in the owner's hand, and of no deck: as a card that was made during the game.
-    Files.writeString(folder.resolve("decks/zzada_deck.txt"), "60 Mountain\n");
-    try (Pictured app = pictured(folder, net)) {
-      assertNull(app.launcher().friendsCards());
-      app.start("me", "friend");
-      until(
-          "both see their cards",
-          () -> {
-            Set<String> theirs = app.launcher().friendsCards();
-            return theirs.contains("Qben Card")
-                && ("" + app.launcher().shown("live", 0, 0, "Ada", 0)).contains("Qada Card");
-          });
-      assertFalse(app.launcher().friendsCards().contains("Qada Card"));
-      String mine = json(app.ask(get("/game?as=Ada"))).get("pictures").get("Qada Card").asString();
-      assertEquals(202, app.ask(get("/picture/" + mine)).status());
-      Thread.sleep(200);
-      assertEquals(202, app.ask(get("/picture/" + mine)).status());
-      assertFalse(net.asked.toString().contains("Qada"), net.asked.toString());
-      assertEquals(error(""), app.ask(post("/stop", "{}")).text());
-      until("over", () -> !app.launcher().options().get("running").asBoolean());
-      assertNull(app.launcher().friendsCards());
-      until(
-          "the picture after the game",
-          () -> {
-            try {
-              return app.ask(get("/picture/" + mine)).status() == 200;
-            } catch (IOException e) {
-              return false;
-            }
-          });
+  void aCardOfNeitherDeckWaitsAlsoWhenTheFriendHasIt() throws Exception {
+    List<List<Integer>> answers = new ArrayList<>();
+    for (boolean both : new boolean[] {false, true}) {
+      PicturesTest.Scryfall net = scryfall();
+      Path folder = pictureFolder("held" + both);
+      // Qada Card is in the owner's hand, and of no deck: as a card that was made during the game.
+      Files.writeString(folder.resolve("decks/zzada_deck.txt"), "60 Mountain\n");
+      if (both) {
+        // The friend has the same card.
+        tell(folder, "views-Ben", view(1, 1).replace("Qben Card", "Qada Card") + "\n");
+        String pictures = picture(PersonTest.EARLY) + "\n" + picture(PersonTest.LATE) + "\n";
+        tell(folder, "pictures", pictures.replace("Qben Card", "Qada Card"));
+      }
+      try (Pictured app = pictured(folder, net)) {
+        assertFalse(app.launcher().friendGame());
+        String secret = app.start("me", "friend");
+        assertTrue(app.launcher().friendGame());
+        String shared = both ? "Qada Card" : "Qben Card";
+        until(
+            "both see their cards",
+            () -> {
+              try {
+                return app.theirs(secret).path("cards").has(shared)
+                    && ("" + app.launcher().shown("live", 0, 0, "Ada", 0)).contains("Qada Card");
+              } catch (IOException e) {
+                return false;
+              }
+            });
+        assertEquals(both, app.theirs(secret).path("cards").has("Qada Card"));
+        String mine =
+            json(app.ask(get("/game?as=Ada"))).get("pictures").get("Qada Card").asString();
+        List<Integer> got = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+          got.add(app.ask(get("/picture/" + mine)).status());
+          Thread.sleep(200);
+        }
+        answers.add(got);
+        assertFalse(net.asked.toString().contains("Qada"), net.asked.toString());
+        assertEquals(error(""), app.ask(post("/stop", "{}")).text());
+        until("over", () -> !app.launcher().options().get("running").asBoolean());
+        assertFalse(app.launcher().friendGame());
+        until(
+            "the picture after the game",
+            () -> {
+              try {
+                return app.ask(get("/picture/" + mine)).status() == 200;
+              } catch (IOException e) {
+                return false;
+              }
+            });
+        // A game without a friend holds nothing back.
+        assertNull(app.start("me", "ai"));
+        assertFalse(app.launcher().friendGame());
+      }
     }
+    assertEquals(List.of(202, 202), answers.get(0));
+    assertEquals(answers.get(0), answers.get(1));
   }
 
   // AC-7 of spec 074

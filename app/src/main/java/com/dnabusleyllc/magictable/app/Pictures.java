@@ -272,14 +272,11 @@ final class Pictures implements AutoCloseable {
 
   /** The picture, an empty array while it is on its way, or null if there is none. */
   synchronized byte[] get(String key) {
-    return get(key, null);
+    return get(key, false);
   }
 
-  /**
-   * The same for the owner's page. `friends` are the cards in the friend's answer while a game with
-   * a friend is on, and otherwise null.
-   */
-  synchronized byte[] get(String key, Set<String> friends) {
+  /** The same for the owner's page, which has less fetched while a game with a friend is on. */
+  synchronized byte[] get(String key, boolean friendGame) {
     Card card = cards.get(key);
     if (card == null || closed || card.name.isEmpty()) {
       return null;
@@ -291,12 +288,9 @@ final class Pictures implements AutoCloseable {
     if (card.none || stopped) {
       return null;
     }
-    // A card of no deck may be in the owner's hand, and a friend's token must not wait behind it.
-    // It is not put in line, and the page asks again.
-    if (friends != null
-        && card.colors == null
-        && !wanted.contains(card)
-        && !friends.contains(card.name)) {
+    // A card of neither deck may be in the owner's hand, and a friend's token must not wait behind
+    // it, whoever else has seen it. It is not put in line, and the page asks again.
+    if (friendGame && card.colors == null && !wanted.contains(card)) {
       return new byte[0];
     }
     if (!first.contains(card)) {

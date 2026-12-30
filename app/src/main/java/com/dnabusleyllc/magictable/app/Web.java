@@ -272,7 +272,7 @@ final class Web implements Filter {
     }
     // Under the launcher's lock, so that no game with a friend starts in between.
     synchronized (launcher) {
-      return pictures.get(key, launcher.friendsCards());
+      return pictures.get(key, launcher.friendGame());
     }
   }
 

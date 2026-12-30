@@ -1212,7 +1212,7 @@ class PicturesTest {
       assertEquals(Set.of("Ant"), friend(pictures, "Ant", "Cat").keySet());
     }
     // And the 2 minutes end also while a request is on its way.
-    aCardInTheOwnersHandWaits();
+    aCardOfNeitherDeckWaits();
     Scryfall hung = new Scryfall();
     hung.knows("Ant");
     hung.stuck = "/cards/collection";
@@ -1228,8 +1228,8 @@ class PicturesTest {
     }
   }
 
-  // AC-4: a card in the owner's hand, of no deck, waits until the friend sees it too.
-  private void aCardInTheOwnersHandWaits() throws Exception {
+  // AC-4: a card of neither deck waits until the game is over, whoever has it.
+  private void aCardOfNeitherDeckWaits() throws Exception {
     List<List<String>> asked = new ArrayList<>();
     for (boolean owner : new boolean[] {false, true}) {
       Path folder = temp.resolve("made" + owner);
@@ -1249,11 +1249,15 @@ class PicturesTest {
         passing(net.time, "ready", () -> friend(pictures) != null);
         net.time.millis.addAndGet(1000);
         Map<String, String> mine = keys(pictures, game("Kept", "Made"));
-        if (owner) {
-          // Name and text, for now: on its way, and never said to be missing.
-          assertEquals(0, pictures.get(mine.get("Made"), Set.of()).length);
-          assertTrue(pictures.get(mine.get("Kept"), Set.of()).length > 0);
-          rest();
+        // In the owner's hand only, then in the friend's answer too, then on the battlefield.
+        for (String[] theirs : new String[][] {{}, {"Made"}, {"Made", "Goblin Token"}}) {
+          friend(pictures, theirs);
+          if (owner) {
+            // Name and text: on its way, and never said to be missing.
+            assertEquals(0, pictures.get(mine.get("Made"), true).length);
+            assertTrue(pictures.get(mine.get("Kept"), true).length > 0);
+            rest();
+          }
         }
         String token = friend(pictures, "Goblin Token").get("Goblin Token");
         assertEquals(0, pictures.getForFriend(token).length);
@@ -1262,32 +1266,30 @@ class PicturesTest {
         asked.add(log(net));
         if (owner) {
           net.broken = null;
-          // Played: the friend's answer has it now.
-          passing(
-              net.time, "Made", () -> pictures.get(mine.get("Made"), Set.of("Made")).length > 0);
+          passing(net.time, "after", () -> pictures.get(mine.get("Made"), false).length > 0);
         }
       }
     }
     assertEquals(List.of("look up Ant", "Ant.webp", "search"), asked.get(0));
     assertEquals(asked.get(0), asked.get(1));
-    // After the game, and in one without a friend, nothing is held back.
-    Scryfall after = new Scryfall();
-    List.of("Ant", "Made").forEach(after::knows);
-    try (Pictures pictures = after.pictures(temp.resolve("after"))) {
+    // A token and a card of a deck are fetched as ever.
+    Scryfall as = new Scryfall();
+    as.knows("Ant");
+    try (Pictures pictures = as.pictures(temp.resolve("as"))) {
       pictures.prepare(names("Ant"));
-      passing(after.time, "ready", () -> friend(pictures) != null);
+      passing(as.time, "ready", () -> friend(pictures) != null);
+      Files.delete(temp.resolve("as").resolve("pictures").resolve(sha256("Ant") + ".webp"));
+      pictures.get(key(pictures, "Ant"), true);
+      passing(as.time, "Ant again", () -> log(as).size() == 4);
+      pictures.get(keys(pictures, game("Goblin Token")).get("Goblin Token"), true);
+      passing(as.time, "the token", () -> log(as).contains("search"));
+    }
+    // Without a friend nothing is held back.
+    Scryfall alone = new Scryfall();
+    alone.knows("Made");
+    try (Pictures pictures = alone.pictures(temp.resolve("alone"))) {
       String made = key(pictures, "Made");
-      assertEquals(0, pictures.get(made, Set.of("Other")).length);
-      after.time.millis.addAndGet(1000);
-      rest();
-      assertEquals(List.of("look up Ant", "Ant.webp"), log(after));
-      // A token and a card of a deck are fetched as ever, whether the friend has seen them or not.
-      Files.delete(temp.resolve("after").resolve("pictures").resolve(sha256("Ant") + ".webp"));
-      pictures.get(key(pictures, "Ant"), Set.of());
-      passing(after.time, "Ant again", () -> log(after).size() == 4);
-      pictures.get(keys(pictures, game("Goblin Token")).get("Goblin Token"), Set.of());
-      passing(after.time, "the token", () -> log(after).contains("search"));
-      passing(after.time, "after", () -> pictures.get(made, null).length > 0);
+      passing(alone.time, "alone", () -> pictures.get(made).length > 0);
     }
   }
 
