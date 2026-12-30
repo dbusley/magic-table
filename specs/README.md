@@ -411,3 +411,4 @@ Not specs yet. In the order that seems most useful.
 59. **See what a card is on, what it copied, and what lies in the piles.** From the first game with a person as the friend. Drafted as spec 075.
 60. **Play from the middle.** From the third game with a friend: no panel at the bottom, and phases that can be clicked. Drafted as spec 076.
 61. **See that something happened.** From the same game: damage off the toughness, a sign for new creatures, movement, and pictures in the hand. Drafted as spec 077.
+62. **Sounds.** A sound when a spell is cast and when damage is dealt, made by the page itself, with a button to turn it off. Drafted as spec 078.
