@@ -1,7 +1,7 @@
 ---
 id: "070-one-card-one-choice"
 title: "One card is one choice, and a question says what the card does"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "030-seat-view"
@@ -56,7 +56,8 @@ No new file, option or field. Two titles of a person's questions get more text a
 - the cost
 - the alternative cost and the set of optional costs
 - the permission, that is the id of what `getMayPlay()` gives, or none
-- the description
+
+The description is not compared. When another card gives the permission, Forge writes `by Karador, Ghost Chieftain (7)` at the end of one description and twice at the end of the other, so equal spells would stay apart. Nothing is lost by it: of Forge's 34,491 card files, twelve have a face with two spells of its own, and there the second always has a cost of its own (cleave).
 
 It holds in every zone and for every seat. It looks at spells only. The rule of spec 062 for abilities in the command zone stays as it is. Two cards of one name in your hand have two ids, so both stay.
 
