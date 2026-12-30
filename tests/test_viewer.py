@@ -2000,7 +2000,7 @@ const wire=(more)=>Object.assign({connect(to){this.to=to;return to},stop(){}},mo
 function audioStandIn(A){return class{
     constructor(){A.made++;if(A.throws)throw Error('no audio');this.state=A.state||'running';this.sampleRate=1000;this.destination={}}
     get currentTime(){return A.time===undefined?H.now/1000:A.time}
-    resume(){A.resumed++;if(A.breaks)throw Error('broken');if(A.refuses)return Promise.reject(Error('refused'));this.state='running';return Promise.resolve()}
+    resume(){A.resumed++;if(A.breaks)throw Error('broken');if(A.refuses)return Promise.reject(Error('refused'));return Promise.resolve().then(()=>{this.state='running'})}
     createGain(){if(A.mute)throw Error('mute');return wire({gain:param()})}
     createBiquadFilter(){return wire({frequency:param(),Q:param()})}
     createOscillator(){return wire({frequency:param(),start(t){A.played.push([this.frequency.first,t])}})}
@@ -4562,6 +4562,8 @@ async soundQuiet(){
         if(first=='key')await N.key('a');else await gesture(N);await N.pass(2000);eq([B.made,heardOf(B)],[1,[]],'nothing saved up');
         await gesture(N);await N.key('a');eq(B.made,1,'one for the page');
         await push(N,logged([cast('Ben')]));eq(heardOf(B),['theirs'],first)}
+    // less motion does not turn sounds off
+    const m=await listening({still:true});await push(m.P,logged([cast('Ben'),hit()]));eq(heardOf(m.A),['theirs','hurt'],'less motion');
     // with Sound off
     const o=await listening({store:keeps({sound:'off'})});await push(o.P,logged([cast('Ben'),hit()]));eq(heardOf(o.A),[])},
 async soundButton(){
