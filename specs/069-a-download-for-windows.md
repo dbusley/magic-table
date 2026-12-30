@@ -2,7 +2,7 @@
 id: "069-a-download-for-windows"
 title: "A download for Windows with Java included"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "055-small-fixes-and-a-double-click"
   - "056-card-pictures"
