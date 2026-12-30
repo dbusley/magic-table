@@ -1128,7 +1128,8 @@ public class ClaudeController extends PlayerControllerAi {
     Set<Object> once = new HashSet<>();
     real.removeIf(
         sa ->
-            (sa.isSpell() || sa.getHostCard().isInZone(ZoneType.Command)) && !once.add(alike(sa, extras.getOrDefault(sa, alternative(sa)))));
+            (sa.isSpell() || sa.getHostCard().isInZone(ZoneType.Command))
+                && !once.add(alike(sa, extras.getOrDefault(sa, alternative(sa)))));
     for (Card c : player.getCardsIn(ZoneType.Battlefield))
       for (SpellAbility m : c.getManaAbilities()) {
         m.setActivatingPlayer(player);
@@ -1305,7 +1306,6 @@ public class ClaudeController extends PlayerControllerAi {
     if (sa.isSpell()) {
       r.add(String.valueOf(sa.getOptionalCosts()));
       r.add(sa.getMayPlay() == null ? "" : sa.getMayPlay().getId());
-      r.add(sa.getDescription());
     }
     return r;
   }
@@ -1470,21 +1470,31 @@ public class ClaudeController extends PlayerControllerAi {
 
   /**
    * What a title says after the card's name. A person also reads the text of a trigger whose
-   * ability has none, unless the card is one they may not see.
+   * ability has none, unless that would tell of a card they may not see.
    */
   private String says(SpellAbility a) {
-    String text = a.getDescription();
+    String own = a.getDescription();
     Card host = a.getHostCard();
-    if (!seat.person
-        || !host.getView().canBeShownTo(player.getView())
-        || host.isFaceDown() && !host.getView().canFaceDownBeShownTo(player.getView()))
-      return text;
+    if (!seat.person || !seen(host)) return own;
+    String text = own;
     Trigger t = a.getTrigger();
-    // It puts the card's name in place of CARDNAME.
-    if (text.isEmpty() && t != null)
+    if (text.isEmpty() && t != null) {
+      // It puts the card's name in place of CARDNAME.
       text = t.replaceAbilityText(t.toString(), a.getRootAbility());
+      // It can name a second card too: what made an effect, or what lent the trigger.
+      for (Card other : new Card[] {host.getEffectSource(), t.getOriginalHost()})
+        if (other != null
+            && !seen(getGame().getCardState(other))
+            && text.contains(other.getDisplayName())) return own;
+    }
     // The name once more says nothing.
     return text.equals(host.getName()) || text.equals("CARDNAME") ? "" : text;
+  }
+
+  /** Whether this seat may see which card this is. */
+  private boolean seen(Card c) {
+    return c.getView().canBeShownTo(player.getView())
+        && (!c.isFaceDown() || c.getView().canFaceDownBeShownTo(player.getView()));
   }
 
   @Override

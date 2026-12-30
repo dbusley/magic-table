@@ -9,6 +9,7 @@ import forge.card.GamePieceType;
 import forge.game.GameType;
 import forge.game.ability.AbilityFactory;
 import forge.game.ability.AbilityKey;
+import forge.game.ability.SpellAbilityEffect;
 import forge.game.card.Card;
 import forge.game.cost.Cost;
 import forge.game.mulligan.MulliganService;
@@ -18,6 +19,7 @@ import forge.game.spellability.OptionalCost;
 import forge.game.spellability.SpellAbility;
 import forge.game.staticability.StaticAbility;
 import forge.game.trigger.Trigger;
+import forge.game.trigger.TriggerHandler;
 import forge.game.trigger.TriggerType;
 import forge.game.trigger.WrappedAbility;
 import forge.game.zone.ZoneType;
@@ -513,7 +515,11 @@ class PersonTest {
     assertEquals(2, waysWith(sa -> sa.setPayCosts(new Cost("3 U", false))));
     assertEquals(2, waysWith(sa -> sa.setAlternativeCost(AlternativeCost.Dash)));
     assertEquals(2, waysWith(sa -> sa.addOptionalCost(OptionalCost.Buyback)));
-    assertEquals(2, waysWith(sa -> sa.setDescription("Something else.")));
+    // Cleave: two spells on one face. Only their costs tell them apart.
+    Board cleave = with(true, 2, "Swamp");
+    lands(cleave, 2, "Forest");
+    cleave.inHand("Dig Up");
+    assertEquals(2, ways(cleave, "Dig Up"), cleave.text());
     // Two permissions that read the same.
     Board twice = with(true, 3, "Plains");
     Card lions = twice.yourExile("Savannah Lions");
@@ -542,6 +548,20 @@ class PersonTest {
     sets.yours("Plains");
     sets.inHand("Thornscape Battlemage");
     assertEquals(battlemage("", RED, WHITE, RED + ", " + WHITE), casts(sets));
+    // {1} with {4} and {2} with {3} are of one kind and cost the same. Both stay.
+    Board sums = with(true, 11, "Mountain");
+    Card shock = sums.inHand("Shock");
+    String optional = "Mode$ OptionalCost | EffectZone$ All | ValidCard$ Card.Self";
+    for (int i = 1; i <= 4; i++)
+      shock
+          .getCurrentState()
+          .addStaticAbility(
+              StaticAbility.create(
+                  optional + " | ValidSA$ Spell | Cost$ " + i,
+                  shock,
+                  shock.getCurrentState(),
+                  true));
+    assertEquals(16, ways(sums, "Shock"), sums.text());
     Board pilot = with(false, 9, "Mountain");
     pilot.inHand("Burst Lightning");
     assertEquals(2, ways(pilot, "Burst Lightning"), pilot.text());
@@ -714,6 +734,43 @@ class PersonTest {
     return asked(b);
   }
 
+  /** The titles of both questions about a trigger of an effect that another card made. */
+  private static List<String> fromEffect(Function<Board, Card> source) {
+    Board b = new Board(true);
+    b.theirs("Grizzly Bears");
+    b.theirs("Hill Giant");
+    Card effect =
+        SpellAbilityEffect.createEffect(
+            null, source.apply(b), b.you, "Kite Effect", null, b.game.getNextTimestamp());
+    b.you.getZone(ZoneType.Command).add(effect);
+    return bothTitles(b, effect, "EFFECTSOURCE deals 1 damage.");
+  }
+
+  /** The same for a trigger that another card lent to a creature of yours. */
+  private static List<String> fromLender(Function<Board, Card> lender) {
+    Board b = new Board(true);
+    b.theirs("Grizzly Bears");
+    b.theirs("Hill Giant");
+    Card lent = lender.apply(b);
+    return bothTitles(b, b.yours("Llanowar Elves"), "ORIGINALHOST deals 1 damage.", lent);
+  }
+
+  private static List<String> bothTitles(Board b, Card host, String text, Card... lender) {
+    String script =
+        "Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self"
+            + " | TriggerDescription$ ";
+    Trigger t = TriggerHandler.parseTrigger(script + text, host, false);
+    for (Card c : lender) t.setCardState(c.getCurrentState());
+    SpellAbility sa =
+        AbilityFactory.getAbility("DB$ DealDamage | ValidTgts$ Creature | NumDmg$ 1", host);
+    sa.setActivatingPlayer(b.you);
+    sa.setTrigger(t);
+    sa.setOptionalTrigger(true);
+    b.ask(p -> p.askTargets(sa), "#0");
+    b.ask(p -> p.confirmTrigger(new WrappedAbility(t, sa, b.you)), "#1");
+    return asked(b);
+  }
+
   @Test
   void titlesKeepHiddenCards() {
     String name = "Nova Hellkite";
@@ -734,6 +791,20 @@ class PersonTest {
       List<String> got = about(place);
       assertEquals(2, got.size(), got.toString());
       for (String title : got) assertTrue(title.endsWith(": "), title);
+    }
+    // The text of a trigger can name a second card.
+    String named = "Nova Hellkite deals 1 damage.";
+    for (var from :
+        List.<Function<Function<Board, Card>, List<String>>>of(
+            PersonTest::fromEffect, PersonTest::fromLender)) {
+      List<String> seen = from.apply(b -> b.theirGraveyard(name));
+      assertEquals(2, seen.size(), seen.toString());
+      for (String title : seen) assertTrue(title.endsWith(": " + named), title);
+      for (Function<Board, Card> place : hidden) {
+        List<String> got = from.apply(place);
+        assertEquals(2, got.size(), got.toString());
+        for (String title : got) assertTrue(title.endsWith(": "), title);
+      }
     }
   }
 
