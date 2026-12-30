@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.dnabusleyllc.magictable.app;
 
+import static java.nio.file.StandardOpenOption.CREATE;
+import static java.nio.file.StandardOpenOption.READ;
+import static java.nio.file.StandardOpenOption.WRITE;
+
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -10,12 +15,10 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.locks.LockSupport;
@@ -36,7 +39,7 @@ final class Shipped {
     String mark = mark(zip);
     Path stamp = folder.resolve("runtime/.stamp");
     while (!has(stamp, mark)) {
-      try (FileChannel lock = lockFile(folder)) {
+      try (FileChannel lock = lockFile(folder, ".running")) {
         if (lock.tryLock() != null) {
           if (!has(stamp, mark)) {
             unpack(zip, mark, folder, say);
@@ -48,14 +51,18 @@ final class Shipped {
         }
       }
     }
-    // Only these are ever written, so games, pictures and decks/mine are never touched.
-    for (String file : List.of("viewer.html", "ada.svg", "ben.svg")) {
-      copy(from.resolve(file), folder.resolve(file));
-    }
-    for (String decks : List.of("decks", "decks/brawl", "decks/commander")) {
-      try (Stream<Path> all = Files.list(from.resolve(decks))) {
-        for (Path deck : all.filter(f -> f.toString().endsWith(".txt")).toList()) {
-          copy(deck, folder.resolve(decks).resolve(deck.getFileName()));
+    // Starts copy one at a time. Not under .running, which a running app holds.
+    try (FileChannel copying = lockFile(folder, ".copying")) {
+      copying.lock();
+      // Only these are ever written, so games, pictures and decks/mine are never touched.
+      for (String file : List.of("viewer.html", "ada.svg", "ben.svg")) {
+        copy(from.resolve(file), folder.resolve(file));
+      }
+      for (String decks : List.of("decks", "decks/brawl", "decks/commander")) {
+        try (Stream<Path> all = Files.list(from.resolve(decks))) {
+          for (Path deck : all.filter(f -> f.toString().endsWith(".txt")).toList()) {
+            copy(deck, folder.resolve(decks).resolve(deck.getFileName()));
+          }
         }
       }
     }
@@ -63,17 +70,13 @@ final class Shipped {
 
   /** Says that this app uses the folder, until it ends or the lock is closed. */
   static FileLock hold(Path folder) throws IOException {
-    return lockFile(folder).lock(0, Long.MAX_VALUE, true);
+    return lockFile(folder, ".running").lock(0, Long.MAX_VALUE, true);
   }
 
-  /** Every app that runs holds it shared. Unpacking needs it alone. */
-  private static FileChannel lockFile(Path folder) throws IOException {
+  /** Every app that runs holds .running shared, and unpacking needs it alone. */
+  private static FileChannel lockFile(Path folder, String name) throws IOException {
     // Without WRITE, Java does not make a file that is missing.
-    return FileChannel.open(
-        folder.resolve(".running"),
-        StandardOpenOption.CREATE,
-        StandardOpenOption.READ,
-        StandardOpenOption.WRITE);
+    return FileChannel.open(folder.resolve(name), CREATE, READ, WRITE);
   }
 
   private static boolean has(Path stamp, String mark) {
@@ -99,7 +102,7 @@ final class Shipped {
     say.accept("Unpacking the cards. This takes about a minute, and only after installing.");
     Path runtime = folder.resolve("runtime");
     Path next = folder.resolve("runtime.new");
-    delete(next);
+    delete(next.toFile());
     deleteOld(folder);
     extract(zip, next);
     Files.writeString(next.resolve(".stamp"), mark);
@@ -118,7 +121,7 @@ final class Shipped {
   private static void deleteOld(Path folder) throws IOException {
     try (var all = Files.newDirectoryStream(folder, "runtime.old*")) {
       for (Path old : all) {
-        delete(old);
+        delete(old.toFile());
       }
     }
   }
@@ -160,14 +163,15 @@ final class Shipped {
     }
   }
 
-  private static void delete(Path folder) throws IOException {
-    if (Files.notExists(folder)) {
-      return;
+  /** What cannot be read or deleted stays for the next update, and does not stop this start. */
+  private static void delete(File file) {
+    File[] inside = Files.isSymbolicLink(file.toPath()) ? null : file.listFiles();
+    if (inside != null) {
+      for (File each : inside) {
+        delete(each);
+      }
     }
-    try (Stream<Path> all = Files.walk(folder)) {
-      // What cannot be deleted stays for the next update, and does not stop this start.
-      all.sorted(Comparator.reverseOrder()).forEach(file -> file.toFile().delete());
-    }
+    file.delete();
   }
 
   private static void copy(Path from, Path to) throws IOException {

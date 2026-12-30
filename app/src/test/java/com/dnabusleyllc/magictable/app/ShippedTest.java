@@ -179,18 +179,61 @@ class ShippedTest {
   }
 
   private static Process holder(Path folder, boolean shared) throws IOException {
-    Process process =
-        new ProcessBuilder(
+    Process process = java(Holder.class, folder.toString(), "" + shared);
+    assertEquals("held", process.inputReader().readLine());
+    return process;
+  }
+
+  /** One start, in a Java of its own. It begins when a line comes in. */
+  static final class Start {
+    public static void main(String[] args) throws Exception {
+      System.out.println("ready");
+      System.in.read();
+      Shipped.into(Path.of(args[0]), Path.of(args[1]), line -> {});
+    }
+  }
+
+  @Test
+  void startsAtOnceAllSucceed() throws Exception {
+    Path from = shipped(temp.resolve("from"));
+    // Many files, so that starts that copy at the same time do meet.
+    for (int i = 0; i < 300; i++) {
+      write(from.resolve("decks/deck" + i + ".txt"), "deck " + i);
+    }
+    Path folder = temp.resolve("folder");
+    List<Process> starts = new ArrayList<>();
+    try {
+      for (int i = 0; i < 4; i++) {
+        starts.add(java(Start.class, from.toString(), folder.toString()));
+      }
+      for (Process start : starts) {
+        assertEquals("ready", start.inputReader().readLine());
+      }
+      for (Process start : starts) {
+        start.getOutputStream().write('\n');
+        start.getOutputStream().flush();
+      }
+      for (Process start : starts) {
+        assertTrue(start.waitFor(60, TimeUnit.SECONDS), "still running");
+        assertEquals(0, start.exitValue());
+      }
+    } finally {
+      starts.forEach(Process::destroyForcibly);
+    }
+    assertEquals("deck 299", Files.readString(folder.resolve("decks/deck299.txt")));
+  }
+
+  /** `main` in a Java of its own, with the classes of the tests. */
+  private static Process java(Class<?> main, String... args) throws IOException {
+    List<String> command =
+        new ArrayList<>(
+            List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-cp",
                 System.getProperty("java.class.path"),
-                Holder.class.getName(),
-                folder.toString(),
-                "" + shared)
-            .redirectError(ProcessBuilder.Redirect.INHERIT)
-            .start();
-    assertEquals("held", process.inputReader().readLine());
-    return process;
+                main.getName()));
+    command.addAll(List.of(args));
+    return new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
   }
 
   @Test
@@ -245,6 +288,10 @@ class ShippedTest {
     Path from = shipped(temp.resolve("from"));
     Path folder = temp.resolve("folder");
     Shipped.into(from, folder, line -> {});
+    // An older one that cannot even be read.
+    Path closed = Files.createDirectories(folder.resolve("runtime.old-1/x"));
+    write(closed.resolve("file"), "old");
+    assertTrue(closed.toFile().setReadable(false) && closed.toFile().setExecutable(false));
     // Nothing in this folder can be deleted, as with a file that Windows holds open.
     Path stuck = folder.resolve("runtime/app");
     assertTrue(stuck.toFile().setWritable(false));
@@ -255,6 +302,8 @@ class ShippedTest {
         assertTrue(Files.exists(folder.resolve("runtime/res/cardsfolder/a/" + card + ".txt")));
       }
     } finally {
+      closed.toFile().setReadable(true);
+      closed.toFile().setExecutable(true);
       try (Stream<Path> all = Files.walk(folder)) {
         all.filter(Files::isDirectory).forEach(d -> d.toFile().setWritable(true));
       }

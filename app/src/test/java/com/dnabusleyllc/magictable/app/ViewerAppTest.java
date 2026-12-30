@@ -1113,6 +1113,33 @@ class ViewerAppTest {
     } finally {
       missing.destroyForcibly();
     }
+    // And an error that nobody expected: Spring throws for a file of settings that is not there.
+    // The folder has no page, so no port is taken if that ever changes.
+    Process unexpected =
+        refused(
+            "Windows 11",
+            bin,
+            "--pictures=no",
+            "--folder=" + temp,
+            "--spring.config.location=file:none.properties");
+    try {
+      var out = new BufferedReader(new InputStreamReader(unexpected.getInputStream()));
+      String line = out.readLine();
+      while (line != null && !line.equals("asked /c pause")) {
+        line = out.readLine();
+      }
+      assertEquals("asked /c pause", line, "it did not wait");
+      assertTrue(!unexpected.waitFor(1, TimeUnit.SECONDS), "it did not wait");
+      unexpected.getOutputStream().write('\n');
+      unexpected.getOutputStream().flush();
+      assertTrue(unexpected.waitFor(20, TimeUnit.SECONDS), "a key does not end it");
+      assertEquals(1, unexpected.exitValue());
+      String told = new String(unexpected.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
+      assertTrue(told.contains("ConfigDataResourceNotFoundException"), told);
+      assertTrue(told.endsWith("Magic Table could not start.\n"), told);
+    } finally {
+      unexpected.destroyForcibly();
+    }
     assertStops(refused("Linux", bin), "--pictures must be yes or no.");
     assertStops(refused("Mac OS X", bin), "--pictures must be yes or no.");
     assertStops(refused("Windows 11", bin, "--no-browser"), "--pictures must be yes or no.");
