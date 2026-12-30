@@ -407,4 +407,5 @@ Not specs yet. In the order that seems most useful.
 55. **A download for the Mac.** Spec 069 is the download for Windows. The Mac follows in a spec of its own: what is in it, how it is built without a warning that stops people, and how it is updated. From spec 069.
 56. **Models on Windows.** The download plays Forge's AI only. Local models, cloud models and the coach need Python, and Windows needs work of its own for it. From spec 069.
 57. **Host a friend from the Windows download.** It needs Tailscale Serve on Windows and a way to give `--friends` to the installed app. From spec 069.
+58. **Card pictures for a friend.** A friend sees only names and text. The first one who played asked for the art. Drafted as spec 074.
 59. **See what a card is on, what it copied, and what lies in the piles.** From the first game with a person as the friend. Drafted as spec 075.
