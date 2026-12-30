@@ -53,7 +53,7 @@ A picture's `log` has the lines that are new in it. The page reads these lines, 
 | A player's life total goes down, for any reason | `life` | A deeper and longer hit |
 | Your own turn starts: the last `Turn:` line of the picture names you | `turn` | A soft chime, two notes that rise |
 
-- **A planeswalker.** Forge writes no line for damage to one. So it counts as hit when its loyalty is lower than in the picture before, or when it was on the battlefield then and lies in a graveyard now, and no new line says that an ability of a planeswalker with its name was activated (`Add To Stack: Ada activated Chandra, Torch of Defiance`). It is told from others by its id. A planeswalker that is destroyed without damage sounds as a hit too, and one that is hit in the same picture in which its ability was used makes no sound.
+- **A planeswalker.** Forge writes no line for damage to one. So it counts as hit when its loyalty is lower than in the picture before, or when it was on the battlefield then and lies in a graveyard now, and no new line says that an ability of a planeswalker with its name was activated (`Add To Stack: Ada activated Chandra, Torch of Defiance`). It is told from others by its id. A token that is a planeswalker never lies in a graveyard, so it counts as hit when it is gone. A planeswalker that is destroyed without damage sounds as a hit too, and one that is hit in the same picture in which its ability was used makes no sound.
 - An ability that is activated or triggers makes no sound. Only `cast` counts.
 - A spell that is cast and resolves between two pictures still has its sound, because its line is there. So does damage that kills a creature.
 - Without a seat, every spell is `theirs`, and no turn has a sound.
