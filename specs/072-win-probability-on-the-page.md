@@ -30,8 +30,8 @@ The model is a logistic regression: 22 numbers about the table, a weight for eac
 ## 2. Non-goals
 
 - **Changing the model.** `training/model.py`, `data.py` and `evaluate.py` stay as they are.
-- A model that also knows both hands and the order of the libraries, for replays. See question 1.
-- A graph over the turns, and marking moves that lowered the chance. See question 5.
+- A model that also knows both hands and the order of the libraries, for replays. It comes in a spec of its own, once the owner has written it. Until then a replay uses this model too.
+- A graph over the turns, which is the next spec, and marking moves that lowered the chance.
 - Showing the chance to a pilot, in a prompt, in a transcript or in `seat.py`. A model never gets it.
 - Saving the chance in a game's files. The page works it out each time.
 - Brawl, commander, and games between two people. The model has never seen one.
@@ -44,6 +44,8 @@ The model is a logistic regression: 22 numbers about the table, a weight for eac
 
     def line(model, source: bytes, decks: list[str]) -> str         # the line for viewer.html, without a line break
     def examples(model) -> list[dict]                               # what tests/chances.json holds
+
+The owner agreed on 2026-12-29 that an agent may install those packages in `build/training` on the owner's computer and run the export there.
 
 It learns on `split(load(db)).train`, so the page has the model that `evaluate.py --test` judges. It never reads the test set or the held out games for anything. Then it writes two things:
 
@@ -72,7 +74,7 @@ It learns on `split(load(db)).train`, so the page has the model that `evaluate.p
 
 For a deck that is not in `decks` it adds: `It has never seen one of these decks, so take it as a rough guess.`
 
-**ADR 0009**, "The page works out the chance to win", status `proposed`. It says: training, testing and exporting stay in Python, as ADR 0007 decides. The page holds the weights and does the sum, because playing without a model must never need Python, and because the page already has only what its viewer may see. What gets harder: a change to `features()` has to be made twice, and a test compares the two.
+**ADR 0009**, "The page works out the chance to win", status `accepted, with spec 072`. It says: training, testing and exporting stay in Python, as ADR 0007 decides. The page holds the weights and does the sum, because playing without a model must never need Python, and because the page already has only what its viewer may see. What gets harder: a change to `features()` has to be made twice, and a test compares the two.
 
 ## 4. Behavior
 
@@ -87,6 +89,8 @@ For a deck that is not in `decks` it adds: `It has never seen one of these decks
 | A person's own game, while it runs | Only their own, from their own view. The other bar has none. |
 | A live game between two computer players, and every finished game | Both, and they add up to 100%. |
 | The friend's page, and the owner's page in a game with a friend, live and afterwards | None |
+
+A person's own game shows the number without a setting and gets no mark for it: the number never names a move.
 
 For both, the page works out the chance from each side's view. Ada's number is the middle between her own chance and 100% minus Ben's.
 
@@ -135,8 +139,4 @@ About 150 lines of code in three files: 60 in `export.py`, 85 in `viewer.html`, 
 
 ## 7. Open questions
 
-1. **Does a replay use the same model at first?** You wanted a replay to use everything, with both hands. That needs a second model from you, trained on other columns. Suggestion: yes, start with this model everywhere, and add the second one in a spec of its own once you have written it.
-2. **Should you see the number during your own game too?** It uses only what you can see, and it says nothing about which move to make. But it does judge your position, a little like a coach. Suggestion: yes, always on, and without a mark on the game, because it never names a move.
-3. **May the page do the sum, although ADR 0007 keeps win probability in Python?** The other ways are Python for everyone who plays, or a second program. Suggestion: yes, with the short ADR 0009 from section 3. Approving this spec accepts it.
-4. **May Claude install the two packages of spec 048 on your Mac to run the export?** They go into `build/training` only, with what they bring along, and the model then learns from the games in your `games/` folder. Suggestion: yes.
-5. **Is a number enough for now, without a graph?** A graph over the turns shows better where a game turned, but it needs room on the page, and height is short there. Suggestion: yes, the number first, and the graph for replays as the next spec.
+None
