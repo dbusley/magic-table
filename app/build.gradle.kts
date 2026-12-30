@@ -138,6 +138,11 @@ val windowsFiles = tasks.register<Sync>("windowsFiles") {
     from(sourceNote)
 }
 
+// What both calls of jpackage have in common. Asked when a task runs, when the version is known.
+fun jpackageLine(vararg more: String) =
+    listOf(jpackage.get(), "--name", "Magic Table", "--vendor", "Magic Table") +
+        listOf("--app-version", appVersion.get(), "--dest", windows.get().asFile.path) + more
+
 // The folder of the program. jlink leaves the licence files of Java in runtime/legal.
 val windowsApp = tasks.register<Exec>("windowsApp") {
     dependsOn(windowsFiles)
@@ -145,12 +150,8 @@ val windowsApp = tasks.register<Exec>("windowsApp") {
     doFirst {
         // jpackage refuses a folder that is there.
         delete(windows.get().dir("Magic Table"))
-        commandLine(
-            jpackage.get(),
+        commandLine(jpackageLine(
             "--type", "app-image",
-            "--name", "Magic Table",
-            "--app-version", appVersion.get(),
-            "--vendor", "Magic Table",
             "--input", input.get().asFile.path,
             "--main-jar", main.get(),
             "--main-class", application.mainClass.get(),
@@ -159,28 +160,22 @@ val windowsApp = tasks.register<Exec>("windowsApp") {
             // jpackage's own list, without the option that would take java.exe out.
             "--jlink-options",
             "--strip-debug --no-man-pages --no-header-files",
-            "--dest", windows.get().asFile.path,
-        )
+        ))
     }
 }
 
 tasks.register<Exec>("windowsInstaller") {
     dependsOn(windowsApp)
     doFirst {
-        commandLine(
-            jpackage.get(),
+        commandLine(jpackageLine(
             "--type", "exe",
             "--app-image", windows.get().dir("Magic Table").asFile.path,
-            "--name", "Magic Table",
-            "--app-version", appVersion.get(),
-            "--vendor", "Magic Table",
             "--win-per-user-install",
             "--win-menu",
             "--win-menu-group", "Magic Table",
             "--win-shortcut",
             "--win-upgrade-uuid", upgradeUuid,
-            "--dest", windows.get().asFile.path,
-        )
+        ))
     }
     doLast {
         val made = windows.get().file("Magic Table-${appVersion.get()}.exe").asFile

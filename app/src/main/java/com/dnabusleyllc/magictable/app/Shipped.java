@@ -6,7 +6,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
-import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,6 +18,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -29,17 +29,24 @@ final class Shipped {
   private static final String RUNNING =
       "Magic Table is still running. Close its window and start it again.";
 
-  /** Every app that runs holds it shared. Unpacking needs it alone. */
-  private static final String LOCK = ".running";
-
   /** Brings the shipped files of `from` into `folder`. What a player made there stays. */
   static void into(Path from, Path folder, Consumer<String> say) throws IOException {
     Files.createDirectories(folder);
     Path zip = from.resolve("runtime.zip");
     String mark = mark(zip);
     Path stamp = folder.resolve("runtime/.stamp");
-    if (!Files.isRegularFile(stamp) || !Files.readString(stamp).equals(mark)) {
-      unpack(zip, mark, folder, say);
+    while (!has(stamp, mark)) {
+      try (FileChannel lock = lockFile(folder)) {
+        if (lock.tryLock() != null) {
+          if (!has(stamp, mark)) {
+            unpack(zip, mark, folder, say);
+          }
+        } else if (lock.tryLock(0, Long.MAX_VALUE, true) == null) {
+          lock.lock(0, Long.MAX_VALUE, true); // Another start unpacks. It is waited for.
+        } else if (!has(stamp, mark)) {
+          throw new IOException(RUNNING); // An app that runs holds it, with other cards.
+        }
+      }
     }
     // Only these are ever written, so games, pictures and decks/mine are never touched.
     for (String file : List.of("viewer.html", "ada.svg", "ben.svg")) {
@@ -56,9 +63,25 @@ final class Shipped {
 
   /** Says that this app uses the folder, until it ends or the lock is closed. */
   static FileLock hold(Path folder) throws IOException {
-    FileChannel channel =
-        FileChannel.open(folder.resolve(LOCK), StandardOpenOption.CREATE, StandardOpenOption.READ);
-    return channel.lock(0, Long.MAX_VALUE, true);
+    return lockFile(folder).lock(0, Long.MAX_VALUE, true);
+  }
+
+  /** Every app that runs holds it shared. Unpacking needs it alone. */
+  private static FileChannel lockFile(Path folder) throws IOException {
+    // Without WRITE, Java does not make a file that is missing.
+    return FileChannel.open(
+        folder.resolve(".running"),
+        StandardOpenOption.CREATE,
+        StandardOpenOption.READ,
+        StandardOpenOption.WRITE);
+  }
+
+  private static boolean has(Path stamp, String mark) {
+    try {
+      return Files.readString(stamp).equals(mark);
+    } catch (IOException e) {
+      return false; // Not there, or just being moved away.
+    }
   }
 
   private static String mark(Path zip) throws IOException {
@@ -73,37 +96,30 @@ final class Shipped {
 
   private static void unpack(Path zip, String mark, Path folder, Consumer<String> say)
       throws IOException {
-    try (FileChannel channel =
-        FileChannel.open(
-            folder.resolve(LOCK), StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
-      if (!alone(channel)) {
-        throw new IOException(RUNNING);
+    say.accept("Unpacking the cards. This takes about a minute, and only after installing.");
+    Path runtime = folder.resolve("runtime");
+    Path next = folder.resolve("runtime.new");
+    delete(next);
+    deleteOld(folder);
+    extract(zip, next);
+    Files.writeString(next.resolve(".stamp"), mark);
+    if (Files.exists(runtime)) {
+      try {
+        // A name of its own, so that one that could not be deleted is not in the way.
+        move(runtime, folder.resolve("runtime.old-" + System.nanoTime()));
+      } catch (AccessDeniedException e) {
+        throw new IOException(RUNNING); // Windows: a game still has its files open.
       }
-      say.accept("Unpacking the cards. This takes about a minute, and only after installing.");
-      Path runtime = folder.resolve("runtime");
-      Path next = folder.resolve("runtime.new");
-      Path old = folder.resolve("runtime.old");
-      delete(next);
-      delete(old);
-      extract(zip, next);
-      Files.writeString(next.resolve(".stamp"), mark);
-      if (Files.exists(runtime)) {
-        try {
-          move(runtime, old);
-        } catch (AccessDeniedException e) {
-          throw new IOException(RUNNING); // Windows: a game still has its files open.
-        }
-      }
-      move(next, runtime);
-      delete(old);
     }
+    move(next, runtime);
+    deleteOld(folder);
   }
 
-  private static boolean alone(FileChannel channel) throws IOException {
-    try {
-      return channel.tryLock() != null;
-    } catch (OverlappingFileLockException e) {
-      return false; // This Java holds it.
+  private static void deleteOld(Path folder) throws IOException {
+    try (var all = Files.newDirectoryStream(folder, "runtime.old*")) {
+      for (Path old : all) {
+        delete(old);
+      }
     }
   }
 
@@ -139,13 +155,8 @@ final class Shipped {
         if (again == 0) {
           throw e;
         }
-        try {
-          Thread.sleep(500);
-        } catch (InterruptedException stop) {
-          Thread.currentThread().interrupt();
-          throw e;
-        }
       }
+      LockSupport.parkNanos(500_000_000);
     }
   }
 
@@ -154,9 +165,8 @@ final class Shipped {
       return;
     }
     try (Stream<Path> all = Files.walk(folder)) {
-      for (Path file : all.sorted(Comparator.reverseOrder()).toList()) {
-        Files.delete(file);
-      }
+      // What cannot be deleted stays for the next update, and does not stop this start.
+      all.sorted(Comparator.reverseOrder()).forEach(file -> file.toFile().delete());
     }
   }
 

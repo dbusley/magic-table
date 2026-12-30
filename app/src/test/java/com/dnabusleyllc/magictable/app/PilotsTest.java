@@ -337,7 +337,6 @@ class PilotsTest {
     return file;
   }
 
-  /** Only Linux refuses to start such a file, so elsewhere this could not fail. */
   @Test
   @EnabledOnOs({OS.MAC, OS.LINUX})
   void noModelsOnWindows() throws Exception {
@@ -364,6 +363,7 @@ class PilotsTest {
     }
   }
 
+  /** Only Linux refuses to start such a file, so elsewhere this could not fail. */
   @Test
   @EnabledOnOs(OS.LINUX)
   void aNewProgramStartsWhileOthersDo() throws Exception {

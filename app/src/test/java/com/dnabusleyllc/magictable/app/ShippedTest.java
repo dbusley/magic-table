@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
-import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -17,10 +16,18 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class ShippedTest {
@@ -84,6 +91,12 @@ class ShippedTest {
     return files;
   }
 
+  private static List<Path> old(Path folder) throws IOException {
+    try (Stream<Path> all = Files.list(folder)) {
+      return all.filter(p -> p.getFileName().toString().startsWith("runtime.old")).toList();
+    }
+  }
+
   @Test
   void keepsWhatThePlayerMade() throws Exception {
     Path from = shipped(temp.resolve("from"));
@@ -132,23 +145,124 @@ class ShippedTest {
         Files.readString(folder.resolve("decks/brawl/torbran.txt")));
     assertTrue(Files.exists(folder.resolve("runtime/res/cardsfolder/a/bolt.txt")));
     assertFalse(Files.exists(folder.resolve("runtime/res/cardsfolder/a/shock.txt")));
-    assertTrue(Files.notExists(folder.resolve("runtime.old")));
+    assertEquals(List.of(), old(folder));
     for (String file : own) {
       assertEquals("own " + file + " @" + FileTime.fromMillis(1000), files(folder).get(file));
     }
 
     // Another Magic Table that runs holds the folder, so its cards are not taken away.
     zip(from.resolve("runtime.zip"), entries("newest"));
-    try (FileChannel channel =
-            FileChannel.open(folder.resolve(".running"), StandardOpenOption.READ);
-        FileLock lock = channel.lock(0, Long.MAX_VALUE, true)) {
-      said.clear();
+    said.clear();
+    Process running = holder(folder, true);
+    try {
       String problem =
           assertThrows(IOException.class, () -> Shipped.into(from, folder, said::add)).getMessage();
       assertEquals("Magic Table is still running. Close its window and start it again.", problem);
       assertEquals(List.of(), said);
       assertTrue(Files.exists(folder.resolve("runtime/res/cardsfolder/a/bolt.txt")));
+    } finally {
+      running.destroyForcibly().waitFor();
     }
+  }
+
+  /** Holds the lock of `folder`, shared or alone, in a Java of its own until its stdin closes. */
+  static final class Holder {
+    public static void main(String[] args) throws Exception {
+      try (FileChannel channel =
+          FileChannel.open(
+              Path.of(args[0], ".running"), StandardOpenOption.READ, StandardOpenOption.WRITE)) {
+        channel.lock(0, Long.MAX_VALUE, Boolean.parseBoolean(args[1]));
+        System.out.println("held");
+        System.in.readAllBytes();
+      }
+    }
+  }
+
+  private static Process holder(Path folder, boolean shared) throws IOException {
+    Process process =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp",
+                System.getProperty("java.class.path"),
+                Holder.class.getName(),
+                folder.toString(),
+                "" + shared)
+            .redirectError(ProcessBuilder.Redirect.INHERIT)
+            .start();
+    assertEquals("held", process.inputReader().readLine());
+    return process;
+  }
+
+  @Test
+  void waitsForAStartThatUnpacks() throws Exception {
+    Path from = shipped(temp.resolve("from"));
+    Path folder = temp.resolve("folder");
+    Shipped.into(from, folder, line -> {});
+    zip(from.resolve("runtime.zip"), entries("bolt"));
+    Shipped.into(from, temp.resolve("other"), line -> {});
+    String newStamp = Files.readString(temp.resolve("other/runtime/.stamp"));
+    List<String> said = new CopyOnWriteArrayList<>();
+    ExecutorService second = Executors.newSingleThreadExecutor();
+    try {
+      // The first one finishes: the second unpacks nothing and goes on.
+      Process first = holder(folder, false);
+      try {
+        Future<?> start = second.submit(() -> into(from, folder, said));
+        assertThrows(TimeoutException.class, () -> start.get(1, TimeUnit.SECONDS));
+        write(folder.resolve("runtime/.stamp"), newStamp);
+        first.getOutputStream().close();
+        start.get(20, TimeUnit.SECONDS);
+        assertEquals(List.of(), said);
+      } finally {
+        first.destroyForcibly().waitFor();
+      }
+      // The first one is broken off: the second unpacks itself.
+      write(folder.resolve("runtime/.stamp"), "old");
+      first = holder(folder, false);
+      try {
+        Future<?> start = second.submit(() -> into(from, folder, said));
+        assertThrows(TimeoutException.class, () -> start.get(1, TimeUnit.SECONDS));
+        first.destroyForcibly().waitFor();
+        start.get(20, TimeUnit.SECONDS);
+        assertEquals(List.of(UNPACKING), said);
+        assertTrue(Files.exists(folder.resolve("runtime/res/cardsfolder/a/bolt.txt")));
+      } finally {
+        first.destroyForcibly();
+      }
+    } finally {
+      second.shutdownNow();
+    }
+  }
+
+  private static Void into(Path from, Path folder, List<String> said) throws IOException {
+    Shipped.into(from, folder, said::add);
+    return null;
+  }
+
+  @Test
+  @EnabledOnOs({OS.MAC, OS.LINUX})
+  void anOldRuntimeThatStaysStopsNothing() throws Exception {
+    Path from = shipped(temp.resolve("from"));
+    Path folder = temp.resolve("folder");
+    Shipped.into(from, folder, line -> {});
+    // Nothing in this folder can be deleted, as with a file that Windows holds open.
+    Path stuck = folder.resolve("runtime/app");
+    assertTrue(stuck.toFile().setWritable(false));
+    try {
+      for (String card : List.of("bolt", "newest")) {
+        zip(from.resolve("runtime.zip"), entries(card));
+        Shipped.into(from, folder, line -> {});
+        assertTrue(Files.exists(folder.resolve("runtime/res/cardsfolder/a/" + card + ".txt")));
+      }
+    } finally {
+      try (Stream<Path> all = Files.walk(folder)) {
+        all.filter(Files::isDirectory).forEach(d -> d.toFile().setWritable(true));
+      }
+    }
+    // Once it can be deleted, the next update takes it away.
+    zip(from.resolve("runtime.zip"), entries("shock"));
+    Shipped.into(from, folder, line -> {});
+    assertEquals(List.of(), old(folder));
   }
 
   @Test
@@ -175,7 +289,7 @@ class ShippedTest {
         List.of(".stamp", "app/Duel.class", "res/cardsfolder/a/bolt.txt"),
         List.copyOf(files(folder.resolve("runtime")).keySet()));
     assertTrue(Files.notExists(folder.resolve("runtime.new")));
-    assertTrue(Files.notExists(folder.resolve("runtime.old")));
+    assertEquals(List.of(), old(folder));
 
     Path absolute = temp.resolve("absolute.txt").toAbsolutePath();
     int i = 0;

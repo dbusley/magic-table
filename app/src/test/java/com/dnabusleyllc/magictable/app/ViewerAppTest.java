@@ -1097,9 +1097,63 @@ class ViewerAppTest {
     } finally {
       windows.destroyForcibly();
     }
+    // Also a start that fails on a file: the folder of --from is missing.
+    Process missing =
+        refused("Windows 11", bin, "--from=" + temp.resolve("none"), "--folder=" + temp);
+    try {
+      var out = new BufferedReader(new InputStreamReader(missing.getInputStream()));
+      assertEquals("asked /c pause", out.readLine());
+      assertTrue(!missing.waitFor(1, TimeUnit.SECONDS), "it did not wait");
+      missing.getOutputStream().write('\n');
+      missing.getOutputStream().flush();
+      assertTrue(missing.waitFor(20, TimeUnit.SECONDS), "a key does not end it");
+      assertEquals(1, missing.exitValue());
+      String told = new String(missing.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
+      assertTrue(told.startsWith("Something went wrong: java.nio.file.NoSuchFileException"), told);
+    } finally {
+      missing.destroyForcibly();
+    }
     assertStops(refused("Linux", bin), "--pictures must be yes or no.");
     assertStops(refused("Mac OS X", bin), "--pictures must be yes or no.");
     assertStops(refused("Windows 11", bin, "--no-browser"), "--pictures must be yes or no.");
+  }
+
+  /**
+   * A real app that has its folder and takes no port: its start is refused, and it waits for a key.
+   */
+  @Test
+  @EnabledOnOs({OS.MAC, OS.LINUX})
+  void aRunningAppHoldsItsFolder() throws Exception {
+    Path bin = Files.createDirectories(temp.resolve("bin"));
+    Path cmd = bin.resolve("cmd");
+    Files.writeString(cmd, "#!/bin/sh\necho \"asked $*\"\nread -r key\n");
+    assertTrue(cmd.toFile().setExecutable(true));
+    Path from = ShippedTest.shipped(temp.resolve("from"));
+    Path folder = temp.resolve("folder");
+    Shipped.into(from, folder, line -> {});
+    // The cards are there, the lock's file is not: the app makes it again.
+    Files.delete(folder.resolve(".running"));
+    Process app = refused("Windows 11", bin, "--from=" + from, "--folder=" + folder);
+    try {
+      var out = new BufferedReader(new InputStreamReader(app.getInputStream()));
+      assertEquals("asked /c pause", out.readLine());
+      assertTrue(Files.exists(folder.resolve(".running")));
+      // A newer download, started while this one runs.
+      Path newer = ShippedTest.shipped(temp.resolve("newer"));
+      Files.write(newer.resolve("runtime.zip"), new byte[] {0}, StandardOpenOption.APPEND);
+      assertEquals(
+          "Magic Table is still running. Close its window and start it again.",
+          assertThrows(IOException.class, () -> Shipped.into(newer, folder, line -> {}))
+              .getMessage());
+      app.getOutputStream().write('\n');
+      app.getOutputStream().flush();
+      assertTrue(app.waitFor(20, TimeUnit.SECONDS), "a key does not end it");
+      assertEquals(
+          "--pictures must be yes or no.\n",
+          new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+    } finally {
+      app.destroyForcibly();
+    }
   }
 
   /** A start that copies and is then refused, so that no port is taken. */

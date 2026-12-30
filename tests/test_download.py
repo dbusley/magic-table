@@ -74,8 +74,11 @@ class Build(unittest.TestCase):
         self.assertIn('tasks.register<Exec>("windowsApp")', block('val windowsApp'))
 
         gradle = read('app', 'build.gradle.kts')
-        self.assertRegex(
-            gradle, r'(?m)^val upgradeUuid = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"$'
+        self.assertIn(
+            '\nval upgradeUuid = "4b0f7e2a-9d35-4c1b-8a6e-2f71c5d0b9a4"\n',
+            gradle,
+            'The upgrade id must never change: Windows would no longer see a newer installer as an '
+            'update, and would install it beside the old one.',
         )
         for option in (
             '"--win-upgrade-uuid", upgradeUuid',

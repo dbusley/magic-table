@@ -106,12 +106,11 @@ public final class ViewerApp {
           app = start(folder, null, launcher, pictures, friends, FRIENDS_PORT, 8777, 8796, args);
         }
       }
-    } catch (IllegalStateException e) {
-      failed(e.getMessage(), browser);
-    } catch (FileSystemException e) {
-      failed("Something went wrong: " + e, browser); // Its message may be only a path.
-    } catch (IOException e) {
-      failed(e.getMessage(), browser);
+    } catch (IllegalStateException | IOException e) {
+      // The message of a FileSystemException may be only a path.
+      failed(
+          e instanceof FileSystemException ? "Something went wrong: " + e : e.getMessage(),
+          browser);
     } catch (RuntimeException e) {
       e.printStackTrace();
       failed("Magic Table could not start.", browser);
