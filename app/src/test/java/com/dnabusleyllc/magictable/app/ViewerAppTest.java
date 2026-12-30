@@ -186,7 +186,7 @@ class ViewerAppTest {
       assertEquals(
           List.of(
               "launch", "running", "note", "error", "decks", "models", "person", "builder",
-              "formats"),
+              "formats", "coach"),
           Games.JSON.readTree(options).properties().stream()
               .map(Map.Entry::getKey)
               .filter(k -> !k.equals("nomodel"))

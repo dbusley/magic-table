@@ -358,6 +358,11 @@ final class Web implements Filter {
                         body.path("game").stringValue(""),
                         Launcher.whole(body.path("decision")),
                         body.path("answer").stringValue(null));
+                case "/coach" ->
+                    launcher.coach(
+                        body.path("as").stringValue(""),
+                        body.path("game").stringValue(""),
+                        body.path("model").stringValue(null));
                 case "/concede" ->
                     launcher.concede(
                         body.path("as").stringValue(""), body.path("game").stringValue(""));

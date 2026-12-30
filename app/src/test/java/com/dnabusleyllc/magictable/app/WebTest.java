@@ -867,6 +867,10 @@ class WebTest {
     return keys;
   }
 
+  private static final String OFF_COACH =
+      "\"coach\":{\"state\":\"off\",\"model\":\"\",\"measured\":\"\",\"decision\":0,"
+          + "\"picks\":[],\"why\":\"\",\"problem\":\"\"}";
+
   /** Every request goes through here: nothing of the answer may hold one of these. */
   private static Answer checked(Running server, List<String> hidden, String request)
       throws IOException {
@@ -877,6 +881,8 @@ class WebTest {
       throw new IOException(request, e);
     }
     String all = answer.status() + " " + answer.headers() + " " + answer.text();
+    // A seat with no coach has a field "why" of its own (spec 066). Only that exact one, empty.
+    all = all.replace(OFF_COACH, "");
     String about = request.lines().findFirst().orElseThrow();
     for (String each : hidden) {
       assertFalse(all.contains(each), each + " in the answer to " + about + ": " + all);
@@ -1689,5 +1695,103 @@ class WebTest {
       headers.add("Expect: 100-continue");
     }
     return request("POST " + path, headers.toArray(String[]::new));
+  }
+
+  private static String coach(Running server, String as, String game, String model)
+      throws IOException {
+    ObjectNode body = Games.JSON.createObjectNode().put("as", as).put("game", game);
+    if (model != null) {
+      body.put("model", model);
+    }
+    Answer answer = server.ask(post("/coach", body.toString()));
+    assertNoPermission(answer, 200, "coach " + body);
+    return answer.text();
+  }
+
+  @Test
+  void refusesWrongCoachRequests() throws Exception {
+    String refused = "A coach is only for a game against Forge's AI or a model.";
+    String format = "There is no coach in this format yet.";
+    String model = "That coach is not available. Check that its model server is running.";
+    Path folder = PersonTest.asks(temp.resolve("folder"), PersonTest.KEEP);
+    CoachTest.standIn(folder);
+    for (String deck : List.of("brawl/torbran", "brawl/red")) {
+      Path file = folder.resolve("decks/" + deck + ".txt");
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, "Commander\n1 Mountain\n");
+    }
+    TableTest.tell(folder, "brawl/views", PersonTest.KEEP + "\n");
+    try (var models = new PilotsTest.ModelServer(folder, PilotsTest.MODEL);
+        Running server = start(folder)) {
+      assertEquals(error(PersonTest.NO_SEAT), coach(server, "Ada", "none", CoachTest.LOCAL));
+
+      // Nobody in a seat.
+      TableTest.tell(folder, "wait", "2");
+      String ai = set("ai", "ai");
+      String withCoach = ai.replace("}", ", \"coach\": \"" + CoachTest.LOCAL + "\"}");
+      assertEquals(error(refused), server.ask(post("/start", withCoach)).text());
+      assertEquals(error(""), server.ask(post("/start", ai)).text());
+      TableTest.untilFile(folder, "waiting");
+      String watched = live(server, "").get("id").asString();
+      assertEquals(error(refused), coach(server, "Ada", watched, CoachTest.LOCAL));
+      TableTest.tell(folder, "go", "");
+      TableTest.until("the end", () -> !server.launcher().options().get("running").asBoolean());
+      Files.delete(folder.resolve("decks/wait"));
+
+      // A format with a commander.
+      String brawl =
+          set("me", "ai")
+              .replace("\"red\"", "\"torbran\"")
+              .replace("\"auras\"", "\"red\"")
+              .replace("{", "{\"format\": \"brawl\", ");
+      String brawlCoach = brawl.replace("}", ", \"coach\": \"" + CoachTest.LOCAL + "\"}");
+      assertEquals(error(format), server.ask(post("/start", brawlCoach)).text());
+      assertEquals(error(""), server.ask(post("/start", brawl)).text());
+      String id = untilAskedOnce(server);
+      assertEquals(error(format), coach(server, "Ada", id, CoachTest.LOCAL));
+      assertFalse(live(server, "&as=Ada").get("seat").has("coach"));
+      assertEquals(error(""), server.ask(post("/stop", "{}")).text());
+      TableTest.until("the end", () -> !server.launcher().options().get("running").asBoolean());
+
+      // A game that may have a coach, and everything else that is wrong.
+      assertEquals(error(""), server.ask(post("/start", set("me", "ai"))).text());
+      String on = untilAskedOnce(server);
+      for (List<String> headers : otherSites()) {
+        String body =
+            "{\"as\": \"Ada\", \"game\": \"" + on + "\", \"model\": \"" + CoachTest.LOCAL + "\"}";
+        Answer answer = server.ask(post("/coach", body, headers));
+        assertNoPermission(answer, 403, "/coach " + headers);
+        assertEquals("Forbidden.", answer.text());
+      }
+      assertEquals(error(PersonTest.NO_SEAT), coach(server, "Ada", watched, CoachTest.LOCAL));
+      assertEquals(error(PersonTest.NO_SEAT), coach(server, "Ben", on, CoachTest.LOCAL));
+      assertEquals(error(PersonTest.NO_SEAT), coach(server, "", on, CoachTest.LOCAL));
+      for (String wrong : new String[] {"local:nothing", "local:", PilotsTest.MODEL, null}) {
+        assertEquals(error(model), coach(server, "Ada", on, wrong), wrong);
+      }
+      Path pilot = folder.resolve("pilot.py");
+      Files.move(pilot, folder.resolve("away"));
+      String missing =
+          "Local models need pilot.py, and it is not in "
+              + folder.toAbsolutePath()
+              + ". Forge's AI plays without it.";
+      assertEquals(error(missing), coach(server, "Ada", on, CoachTest.LOCAL));
+      assertEquals("off", live(server, "&as=Ada").at("/seat/coach/state").asString());
+      assertEquals(List.of(), CoachTest.runs(folder));
+    }
+  }
+
+  private static String untilAskedOnce(Running server) throws Exception {
+    TableTest.until(
+        "the question",
+        () -> {
+          try {
+            JsonNode live = live(server, "&as=Ada");
+            return live.path("seat").path("decision").asInt() == 1 && live.path("live").asBoolean();
+          } catch (IOException e) {
+            return false;
+          }
+        });
+    return live(server, "").get("id").asString();
   }
 }
