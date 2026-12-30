@@ -13,6 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -96,8 +99,7 @@ class CoachTest {
               return
           if text == 'die':
               os._exit(3)
-          os.write(1, (text + '\\n').encode())
-          note('wrote-%d' % os.getpid(), '')
+          os.write(1, (text + '\\n').encode())  # nothing after this: it is killed at once
 
       threading.Thread(target=work, daemon=True).start()
       while os.read(0, 4096):
@@ -221,16 +223,31 @@ class CoachTest {
     return game.seat().get("coach");
   }
 
-  private static void wrote(Path folder, int lines) throws Exception {
-    until(
-        lines + " lines of coach.py",
-        () -> {
-          try {
-            return PilotsTest.notes(folder, "wrote-").size() >= lines;
-          } catch (IOException e) {
-            return false;
-          }
-        });
+  /** The thread of an `ask` that has its line and waits for the lock that this thread holds. */
+  private static Thread held() {
+    ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+    for (Thread thread : Thread.getAllStackTraces().keySet()) {
+      ThreadInfo info = threads.getThreadInfo(thread.threadId());
+      if (thread.getName().equals("coach.py ask")
+          && info != null
+          && info.getLockOwnerId() == Thread.currentThread().threadId()) {
+        return thread;
+      }
+    }
+    return null;
+  }
+
+  /** Whether the coach of this game has taken in advice on question `decision`. No page asks. */
+  private static boolean advised(Table table, int decision) {
+    try {
+      Object coach = PersonTest.field(table, "coach");
+      synchronized (coach) {
+        return PersonTest.field(coach, "decision").equals(decision)
+            && PersonTest.field(coach, "advice") != null;
+      }
+    } catch (ReflectiveOperationException e) {
+      throw new AssertionError(e);
+    }
   }
 
   @Test
@@ -439,16 +456,18 @@ class CoachTest {
               return false;
             }
           });
+      Thread old;
       synchronized (coach) {
         // The line is written and read while the question is still open, and not yet taken in.
         Files.delete(folder.resolve("decks/hold-coach-ask"));
-        wrote(folder, 2);
-        Thread.sleep(500);
+        until("the line is read", () -> held() != null);
+        old = held();
         tell(folder, "coach-ask", "hang");
         coach.answered();
         coach.ask(2, PersonTest.object(type()));
       }
-      Thread.sleep(500);
+      old.join(Duration.ofSeconds(30));
+      assertFalse(old.isAlive());
       JsonNode shown = coach.shown(2);
       assertEquals("thinking", shown.get("state").asString(), shown.toString());
       assertEquals(2, shown.get("decision").asInt());
@@ -717,18 +736,48 @@ class CoachTest {
       launcher.close();
     }
 
-    // Stop.
-    Path stopped = folder(temp.resolve("stop"), type());
-    tell(stopped, "coach-ask", "hang");
-    try (var game = play(stopped, LOCAL)) {
-      said(game, 1, "thinking");
-      long from = System.nanoTime();
-      game.table().stop();
-      assertEquals("void", game.end().get("winner").asString());
-      assertTrue(System.nanoTime() - from < TimeUnit.SECONDS.toNanos(5), "it waited");
-      assertNoCoach(stopped);
-    }
+    // Every end of a game while its question is open and something of the coach runs.
+    cutOff(temp.resolve("stop"), "ask", (game, where) -> game.table().stop(), "void");
+    cutOff(
+        temp.resolve("concede"),
+        "ask",
+        (game, where) -> assertEquals("", game.table().concede("Ada", game.id())),
+        "Ben");
+    Cut over =
+        (game, where) ->
+            Files.writeString(
+                game(where).resolve("result.txt"), "GAME OVER. Winner: Ben on turn 3\n");
+    cutOff(temp.resolve("over"), "ask", over, "Ben");
+    cutOff(temp.resolve("loading"), "load", over, "Ben");
     killed(temp.resolve("killed"));
+  }
+
+  private interface Cut {
+    void cut(PersonTest.Game game, Path folder) throws Exception;
+  }
+
+  /** Ends a game while its first question is open and `coach.py what` runs. */
+  private static void cutOff(Path folder, String what, Cut how, String winner) throws Exception {
+    folder(folder, type());
+    tell(folder, what.equals("load") ? "hold-coach-load" : "coach-ask", "hang");
+    try (var game = play(folder, LOCAL)) {
+      said(game, 1, what.equals("load") ? "loading" : "thinking");
+      until(
+          "coach.py " + what + " runs",
+          () -> {
+            try {
+              return runs(folder, what).size() == 1;
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      assertTrue(alive(runs(folder, what).get(0).get("pid").asLong()));
+      long from = System.nanoTime();
+      how.cut(game, folder);
+      assertEquals(winner, game.end().get("winner").asString());
+      assertTrue(System.nanoTime() - from < TimeUnit.SECONDS.toNanos(5), "it waited");
+      assertNoCoach(folder);
+    }
   }
 
   /** The app is gone, as after kill -9. */
@@ -794,6 +843,13 @@ class CoachTest {
             priority(false),
             two("order", 2),
             two("choose", 0),
+            view(
+                "choose",
+                true,
+                0,
+                1,
+                choice("#0", "card", "Shock (Hand) id61"),
+                choice("#1", "card", "Shock (Hand) id63")),
             type());
     // The advice, the answer, what state is saved, and whether it was followed.
     String[][] each = {
@@ -807,6 +863,8 @@ class CoachTest {
       {picks("next"), "pass", "ready", "false"},
       {picks("#0", "#1"), "#1;#0", "ready", "false"},
       {picks("#0", "#1"), "#1;#0", "ready", "true"},
+      // Two that read the same are one move at a priority question only.
+      {picks("#0"), "#1", "ready", "false"},
     };
     tell(folder, "coach-ask", each[0][0]);
     String id;
@@ -820,20 +878,22 @@ class CoachTest {
           int decision = i + 1;
           if (i == 4) {
             // Ready, and no page has asked.
-            until("question 5", () -> Files.exists(folder.resolve("decks/asked-5")));
-            wrote(folder, 5);
-            Thread.sleep(500);
+            until("advice on question 5", () -> advised(table, 5));
           } else {
             said(game, decision, each[i][2]);
           }
           JsonNode live = table.shown("live", 0, 0);
           assertFalse(live.has("coach"), live.toString());
           tell(folder, "coach-ask", decision < each.length ? each[decision][0] : "ok");
+          if (i == 0) {
+            // Refused, so nothing of it is saved.
+            assertEquals(PersonTest.UNFIT, game.answer(decision, "#9"));
+          }
           assertEquals("", game.answer(decision, each[i][1]), "question " + decision);
         }
-        said(game, 11, "ready");
+        said(game, 12, "ready");
         assertEquals("", table.coach("Ada", id, ""));
-        assertEquals("", game.answer(11, "#0"));
+        assertEquals("", game.answer(12, "#0"));
         summary = game.end();
       }
     }
@@ -845,7 +905,7 @@ class CoachTest {
       assertEquals(each[i][1], entry.get("answer").asString());
       assertEquals(i != 4 && each[i][2].equals("ready"), entry.get("seen").asBoolean());
     }
-    assertEquals(10, replay.at("/coach/Ada/decisions").size());
+    assertEquals(11, replay.at("/coach/Ada/decisions").size());
     ObjectNode first = (ObjectNode) entry(replay, 1);
     assertTrue(first.get("seconds").asDouble() >= 0 && first.get("seconds").asDouble() < 30);
     first.remove("seconds");
@@ -874,7 +934,7 @@ class CoachTest {
     assertEquals(saved.toString(), summary.toString());
     assertEquals("coach", List.copyOf(saved.propertyNames()).get(saved.size() - 1));
     assertEquals(
-        "{\"Ada\":{\"models\":[\"stand-in/tiny\"],\"decisions\":10,\"advised\":7,"
+        "{\"Ada\":{\"models\":[\"stand-in/tiny\"],\"decisions\":11,\"advised\":8,"
             + "\"followed\":4}}",
         saved.get("coach").toString());
 
