@@ -209,10 +209,51 @@ class CoachTest {
   /** Waits until the coach says this of question `decision`, and returns what it says. */
   private static JsonNode said(PersonTest.Game game, int decision, String state) throws Exception {
     game.waitFor(decision);
-    until(
-        state + " at question " + decision,
-        () -> game.seat().path("coach").path("state").asString("").equals(state));
+    try {
+      until(
+          state + " at question " + decision,
+          () -> game.seat().path("coach").path("state").asString("").equals(state));
+    } catch (AssertionError e) {
+      throw new AssertionError(e.getMessage() + doing(game), e);
+    }
     return game.seat().get("coach");
+  }
+
+  /**
+   * What the coach of this game is doing, for a wait that ran out. It takes no lock, because one
+   * that is held may be the reason, and it leaves out the environment and what the seat was told.
+   */
+  private static String doing(PersonTest.Game game) {
+    StringBuilder all = new StringBuilder();
+    try {
+      Object coach = PersonTest.field(game.table(), "coach");
+      Process process = (Process) PersonTest.field(coach, "running");
+      all.append("\nfound: ").append(PersonTest.field(coach, "found"));
+      all.append(", trouble: ").append(PersonTest.field(coach, "trouble"));
+      all.append(", advice: ").append(PersonTest.field(coach, "advice"));
+      all.append("\nrunning: ").append(process == null ? "nothing" : process);
+      for (JsonNode run : runs(game.folder())) {
+        long pid = run.get("pid").asLong();
+        all.append("\nhas read its line: coach.py ").append(run.get("what").asString());
+        all.append(", pid ").append(pid).append(alive(pid) ? ", alive" : ", gone");
+      }
+      // Threads that read a process or wait for its line. Those of other games may be here too.
+      Thread.getAllStackTraces()
+          .forEach(
+              (thread, stack) -> {
+                String name = thread.getName();
+                if (name.startsWith("coach.py")
+                    || process != null && name.equals("pilot.py " + process.pid())) {
+                  all.append("\nthread ").append(name).append(": ").append(thread.getState());
+                  for (StackTraceElement at : stack) {
+                    all.append("\n    ").append(at);
+                  }
+                }
+              });
+    } catch (ReflectiveOperationException | IOException | RuntimeException e) {
+      all.append("\nno more is known: ").append(e);
+    }
+    return all.toString();
   }
 
   /** The thread of an `ask` that has its line and waits for the lock that this thread holds. */
