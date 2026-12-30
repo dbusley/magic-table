@@ -1,7 +1,7 @@
 ---
 id: "074-card-pictures-for-a-friend"
 title: "A friend sees the card pictures too"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "056-card-pictures"
@@ -95,13 +95,15 @@ Two decks have about 40 different cards. The builder measures how long it takes 
 | A token | Fetched when it is asked for, as in spec 056. A token is on the battlefield, where both see it. |
 | Any other card, such as the back of a card or one made during the game | Name and text |
 
-A friend's request never starts the fetching of a card from a deck. So what the friend sees, and when, depends on the decks, on what was saved before the game and on the network, and never on a hand.
+A friend's request never starts the fetching of a card from a deck. The owner's page starts none that the friend's pictures could wait for, see "For the owner". So what the friend sees, and when, depends on the decks, on what was saved before the game and on the network, and never on a hand.
 
 `nameForFriend` gives a key only for a name in the `cards` of that answer, so the friend does not learn what else is in the decks. The time at which the pictures become ready can tell a little about how many cards were saved from earlier games. That is not hidden information of this game.
 
 ### For the owner
 
-The owner's page works as before. It only shows its pictures sooner, because they are there. Scryfall now learns the names of all cards in both decks when a game with a friend starts, also of those that never show up.
+The owner's page works as before, but for one thing. It shows its pictures sooner, because they are there. Scryfall now learns the names of all cards in both decks when a game with a friend starts, also of those that never show up.
+
+The one thing: during a game with a friend, a card that is in neither deck and is no token, such as one made during the game, is not fetched while only the owner sees it. It has its name and text on the owner's page. Once it is in the `cards` of the friend's answer too, for example because it was played, it is fetched as in spec 056. A picture that is saved already is shown at once. Otherwise a token of the friend's would wait in line behind a card in the owner's hand, and for a minute or two if its download fails, and so would tell of it. After the game nothing is held back.
 
 ### After the game
 
@@ -133,7 +135,7 @@ The friend's pictures work as long as the link does, so for 30 more seconds. Wha
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/PicturesTest.java::fetchesBothDecksForAFriend
 - **AC-3** Until every card is done, `nameForFriend` adds nothing. Then it adds a key for each name in `cards` that has a picture, and none for a name that is not in `cards`.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/PicturesTest.java::aFriendGetsThemAllAtOnce
-- **AC-4** A card whose picture failed stays without one for the friend after the 2 minutes, also when the owner's page fetches it afterwards. The answers are the same whether the owner's page asked for a card or not.
+- **AC-4** A card whose picture failed stays without one for the friend after the 2 minutes, also when the owner's page fetches it afterwards. The answers are the same whether the owner's page asked for a card or not. A card in the owner's hand that is in neither deck is not fetched before the friend sees it too, so a token of the friend's takes as long with it as without it.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/PicturesTest.java::whatTheOwnerFetchesTellsAFriendNothing
 - **AC-5** A friend's request for a card that is in neither deck and is no token is 404 and starts no request. One for a token does start one.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/PicturesTest.java::onlyDecksAndTokensForAFriend
