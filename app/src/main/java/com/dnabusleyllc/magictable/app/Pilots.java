@@ -272,6 +272,19 @@ final class Pilots {
     return new Pilot(process, said);
   }
 
+  /** Starts `coach.py WHAT` with this line on its stdin, which stays open. */
+  Process coach(String what, ObjectNode line) throws IOException {
+    if (what.equals("load")) {
+      line.put("url", url);
+    }
+    Process process = start("coach.py", what);
+    // A view is large, and one that does not read it must not hold anything up.
+    Thread writing = new Thread(() -> write(process, line), "coach.py stdin");
+    writing.setDaemon(true);
+    writing.start();
+    return process;
+  }
+
   /** Ends the `models` process. For the end of the app. */
   void close() {
     closed = true;
@@ -282,9 +295,13 @@ final class Pilots {
   }
 
   private Process start(String what) throws IOException {
+    return start("pilot.py", what);
+  }
+
+  private Process start(String script, String what) throws IOException {
     // Without a Python there is nothing to start, and that fails like any other that cannot be.
     String program = Objects.requireNonNullElse(found(), "");
-    return new ProcessBuilder(program, folder.resolve("pilot.py").toString(), what)
+    return new ProcessBuilder(program, folder.resolve(script).toString(), what)
         .redirectError(ProcessBuilder.Redirect.INHERIT)
         .start();
   }
@@ -299,7 +316,7 @@ final class Pilots {
   }
 
   /** The lines of the process, and then an empty value. */
-  private static BlockingQueue<Optional<String>> lines(Process process) {
+  static BlockingQueue<Optional<String>> lines(Process process) {
     BlockingQueue<Optional<String>> lines = new LinkedBlockingQueue<>();
     follow(process, line -> lines.add(Optional.of(line)), () -> lines.add(Optional.empty()));
     return lines;
@@ -325,7 +342,7 @@ final class Pilots {
   }
 
   /** An empty object for a line that is no JSON. */
-  private static JsonNode read(String line) {
+  static JsonNode read(String line) {
     try {
       return Games.JSON.readTree(line);
     } catch (RuntimeException e) {
