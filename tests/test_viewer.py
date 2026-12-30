@@ -3180,6 +3180,8 @@ async everyChoice(){
     lands.you.battlefield=[manland(1,false),manland(2,true)];views.push(['lands that are shown as one',lands]);
     const alike=ask('choose',[{id:'#0',kind:'card',card:hand(1,'Ox')},{id:'#1',kind:'card',card:hand(2,'Ox')}],{hand:[{id:1,name:'Ox'},{id:2,name:'Ox'}]});
     Object.assign(alike.question,{min:2,max:2});views.push(['two alike',alike]);
+    const three=ask('choose',[1,2,3].map(id=>({id:'#'+(id-1),kind:'card',card:manland(id,false)})),{});
+    three.you.battlefield=[1,2,3].map(id=>manland(id,false));Object.assign(three.question,{min:2,max:2});views.push(['two of three lands in one chip',three]);
     const used={};
     for(const[name,view]of views){
         if(view.question.kind=='name')continue;
@@ -3233,6 +3235,8 @@ async phaseClicks(){
     await P.press(phase(P,'End'));eq([S.posts.length,P.$('#sure').open],[2,true]);await P.press(P.$('#back'));
     // looking back, a phase goes to the next picture with that phase, and answers nothing
     await comes(P,view,8);await P.press(P.$('#prev'));eq(gold(P),[]);
+    // the second click of a double click looks nowhere: the first may have answered, and pictures come since
+    await P.press(phase(P,'Main 2'),2);eq([P.$('#pos').value,S.posts.length],[0,2]);
     await P.press(phase(P,'Main 2'));eq([P.$('#pos').value,S.posts.length],[1,2]);
     await P.press(P.$('#live'));await P.pass(500);eq(gold(P),['Attack','End']);
     // without the server it does nothing
@@ -3251,15 +3255,15 @@ async strip(){
     const S=server({decision:5,view:shown('words')});const P=await page(S);
     const table=P.$('#table'),ids=()=>table.children.map(e=>e.id||e.className);
     // in the page's order, which Tab follows: the strip, your half, the other. The rows put them where they are seen
-    eq(ids(),['phases','ask','side me','foes']);
-    eq(P.$('#ask').children.map(e=>e.id),['mid','words','fold','moves']);
+    eq(ids(),['ask','phases','side me','foes']);
+    eq(P.$('#ask').children.map(e=>e.id),['msg','mid','words','fold','moves']);
     assert(P.$('#mid').parentNode===P.$('#ask')&&P.$('#ask').contains(P.$('#q'))&&P.$('#ask').contains(P.$('#pass')));
     const me=P.$('.me');eq(me.children.slice(0,3).map(e=>e.classList.contains('h')?'hand':e.classList.contains('field')?'field':'bar'),['bar','hand','field']);
     // concede and what Forge decides are at the top
     eq(['#concede','#forge'].map(x=>[P.$(x).parentNode===P.$('header'),P.$(x).hidden]),[[true,false],[true,false]]);
     assert(P.document.body.classList.contains('seated'));
     // the pieces of the strip are there while you wait too
-    await P.press('Pass');await P.pass(1000);eq([P.q(),ids()],['Waiting for Ben',['phases','ask','side me','foes']]);
+    await P.press('Pass');await P.pass(1000);eq([P.q(),ids()],['Waiting for Ben',['ask','phases','side me','foes']]);
     eq(P.$('#mid').textContent,'Nothing on the stack');
     // a target says what to do, as no button shows it
     await comes(P,V('targets'),6);eq([P.q(),P.names('#ch')],['Choose a target for Deceit. Click it.',['None']]);
@@ -3303,9 +3307,13 @@ async stripSays(){
     S.refuse='';S.down=true;await P.press('Pass');assert(P.$('#told').textContent.startsWith('The server gave no answer.'));
     await P.pass(2000);assert(P.$('#ask').classList.contains('off')&&P.off(P.button('Pass')));
     assert(P.$('#notice').textContent.includes('lost the connection'));assert(P.$('#ask').contains(P.$('#told')));
+    // a lost connection is said first, in the strip
+    assert(P.$('#told').textContent.startsWith('Lost the connection to the server.'));
     // where no button shows what to do, the question does
     const t=shown('land');t.question={kind:'choose',title:'Choose a target.',min:1,max:1,choices:[t.question.choices.find(c=>c.card)]};
-    const Q=await page(server({decision:5,view:t}));eq(Q.$('#q').textContent,'Choose a target. Click it.')},
+    const Q=await page(server({decision:5,view:t}));eq(Q.$('#q').textContent,'Choose a target. Click it.');
+    const u=JSON.parse(JSON.stringify(t));u.question.title='Choose target creature or player';
+    const R=await page(server({decision:5,view:u}));eq(R.$('#q').textContent,'Choose target creature or player. Click it.')},
 async noStrip(){
     const S=server({people:null,person:false,frames:[picture(),picture({at:1,nlog:1})]});const P=await page(S);
     eq(P.$('#table').children.map(e=>e.id||e.className),['foes','phases','mid','ask','side me']);
@@ -3777,6 +3785,7 @@ function boardWithPictures(){const names=['Bear','Wall','Ox','Mountain','Shock',
     f.players[0].bf=[{i:10,n:'Bear',pt:'2/2',d:1,c:'P1P1'},{i:11,n:'Wall',pt:'0/4',t:1},{i:12,n:'Mountain',l:1}];
     return server({people:undefined,frames:[f],cards,keys:Object.fromEntries(names.filter(n=>n!='Unkeyed').map((n,i)=>[n,String(i).repeat(32)]))})}
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
+    if(INPUT.only?name!=INPUT.only:name=='everyChoice')continue;
     try{await f();out[name]='ok'}catch(e){out[name]=String(e&&e.stack||e).split('\n').slice(0,30).join('\n')}}
     process.stdout.write(JSON.stringify(out))})();
 """
@@ -3807,14 +3816,16 @@ class Tree(HTMLParser):
 
 
 @functools.lru_cache(maxsize=None)
-def played():
-    """How each scenario went. One Node process runs them all."""
+def played(only=None):
+    """How each scenario went. One Node process runs them all, but for `everyChoice`: it takes as
+    long as the rest, so only its own test runs it."""
     script = re.search(r'(?s)<script>(.*)</script>', HTML)[1]
     start = (
         'async function start(document,fetch,setTimeout,setInterval,Date,AbortSignal,addEventListener,'
         'location,history,ResizeObserver,matchMedia,innerWidth,innerHeight,navigator){\n' + script + '\n}\n'
     )
-    return page_run(PAGE_HARNESS + start + PAGE_SCENARIOS, dict(tree=Tree().root, views=views()))
+    sent = dict(tree=Tree().root, views=views(), only=only)
+    return page_run(PAGE_HARNESS + start + PAGE_SCENARIOS, sent)
 
 
 @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 045 by hand')
@@ -4302,7 +4313,7 @@ class Seat(unittest.TestCase):
         self.assertEqual(pure(('needsButton', dict(ids=['#0', '#1']), v)), [True])
 
     def test_every_choice_can_still_be_answered(self):
-        self.played('everyChoice')
+        self.assertEqual(played('everyChoice'), {'everyChoice': 'ok'})
 
     def test_a_phase_is_an_answer(self):
         def asked(phase, mine=True, kind='priority', ids=('pass', 'next', 'turn'), **more):
@@ -4363,7 +4374,10 @@ class Seat(unittest.TestCase):
     def test_the_strip_says_what_the_panel_said(self):
         self.played('stripSays')
         self.assertIn('position:absolute', rule('#since ul'))
-        self.assertIn('text-overflow:ellipsis', HTML.split('#told,#went{')[1].split('}')[0])
+        for part in ('white-space:nowrap', 'text-overflow:ellipsis'):
+            self.assertIn(part, rule('#said'))
+        # its own line, over the whole width. tests/test_layout.py measures it in a browser
+        self.assertIn('flex:0 0 100%', rule('#msg'))
 
     def test_clicks(self):
         saved = views()
