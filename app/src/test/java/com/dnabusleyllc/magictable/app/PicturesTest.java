@@ -108,6 +108,8 @@ class PicturesTest {
     volatile String stuck;
     final CountDownLatch release = new CountDownLatch(1);
     volatile String broken;
+    // A name is found only as it is spelled.
+    volatile boolean exact;
 
     @Override
     public Pictures.Answer send(URI to, String json) throws IOException, InterruptedException {
@@ -137,7 +139,7 @@ class PicturesTest {
         List<ObjectNode> found = new ArrayList<>();
         for (String name : new Asked(to, json, 0).names()) {
           ObjectNode card = cards.get(name);
-          for (ObjectNode each : cards.values()) {
+          for (ObjectNode each : exact ? List.<ObjectNode>of() : cards.values()) {
             boolean other = plain(each.path("name").asString()).equals(plain(name));
             for (JsonNode face : each.path("card_faces")) {
               other |= plain(face.path("name").asString()).equals(plain(name));
@@ -1066,6 +1068,16 @@ class PicturesTest {
           Set.of("Séance", "Fire // Ice"), friend(pictures, "Séance", "Fire // Ice").keySet());
       rest();
       assertEquals(List.of("look up Fire,Seance"), log(net));
+    }
+    // Should Scryfall not know a name as written, the owner still has the card by Forge's name.
+    Scryfall strict = spelled();
+    strict.exact = true;
+    try (Pictures pictures = strict.pictures(temp.resolve("strict"))) {
+      pictures.prepare(names("Seance"));
+      passing(strict.time, "ready", () -> friend(pictures, "Séance") != null);
+      String mine = keys(pictures, withFriend("Séance")).get("Séance");
+      passing(strict.time, "the owner's", () -> there(pictures, mine));
+      assertEquals(Set.of(), friend(pictures, "Séance").keySet());
     }
     // Both decks, each its own way: still one card. And without a friend a name is only itself.
     Scryfall two = spelled();

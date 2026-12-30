@@ -159,7 +159,8 @@ final class Pictures implements AutoCloseable {
     for (String side : card.name.split(" // ")) {
       key = key != null ? key : spellings.get(plain(side));
     }
-    return key;
+    // Where Scryfall did not know the name as written, the owner's page asks by Forge's.
+    return key == null || cards.get(key).none ? null : key;
   }
 
   /** The name without case and accents. */
