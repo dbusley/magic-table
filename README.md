@@ -191,6 +191,8 @@ The games are saved in `games/` like any other. With `./gradlew`, the card data 
 
 **What happens.** The toughness on a card is what is left after damage, with the number in red. `💫` marks a creature that came this turn. While you follow a live game, what changed moves for a moment: a new permanent drops in, a damaged creature shakes, and a life total that changed shows by how much. With your system's setting for less motion, only the colors and the numbers show. In your own game the cards in your hand have their pictures, as long as the hand fits in one line and leaves your creatures their room.
 
+**Sounds.** While you follow a live game, a spell that is cast has a whoosh: rising if it is yours, lower and falling if not. Damage to a creature or a planeswalker has a short hit, a player who loses life a deeper one, and the start of your own turn a soft chime. They play after your first click or key on the page, also while the page is in the background. `Sound on` at the top turns them off, and your browser keeps the choice.
+
 **Clicking the cards.** A card with a gold edge can be clicked, and does what its button does, with one difference: for a lone attacker or block the button sends at once, and a click on the card only picks it. A card in your hand with one choice is played at once. Every other card opens a small list first, so a wrong click sacrifices nothing. A target takes one click. So does an attacker or a block: to block, click your creature and then the attacker. The same again takes it back, and "Done" sends it, also when there is only one. To pick a player, click the name beside their life. Lands can be tapped by clicking after "Tap lands yourself".
 
 **Following the opponent.** Each move of the opponent, and each new turn of theirs, is shown by itself, and the question waits for them. A move stays for twice the time set at "Replay speed": 1.6 seconds at Normal, 3.2 at Slow and 0.6 at Fast. "Skip" or the space bar ends them at once. With each question, "Since your last choice" lists what happened, and the page says so when a turn went by without one.
@@ -269,6 +271,12 @@ Small models are bad at arithmetic and easy to distract. So by default the table
 - With `--votes 5` it asks five times and takes the most common answer.
 
 `--plain` turns off the first three. A few things stay on: duplicate actions, endless repeats and unpayable X values are left off the menu, forced choices are answered, and Cavern of Souls is tapped. An endless repeat is an action tried three times in a turn, or the same answer given three times to the same question while nothing in the game changes. The model gets extra tries if its answer cannot be used. After that, a safe legal move is made for it. The summary counts those moves. More than a few percent means the model is too small, or its context is.
+
+### A trial: the target first
+
+With help, some models rarely attack a planeswalker. `--target-first` asks such an attack as two questions: first who to attack, then which creatures. It applies only when there is a planeswalker to attack. It is a trial, to find out whether it wins more games, and is off unless you give it. It needs a model and help, so it cannot be used with `--plain` or `--compare`. To measure it, play two runs on the same deals, one with it, and compare them with `bench.py`.
+
+    python3 play.py decks/red.txt decks/control_lantern.txt --ada local --ben ai --games 200 --deals 3 --save --target-first
 
 ## Does the help work?
 
