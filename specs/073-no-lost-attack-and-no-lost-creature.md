@@ -1,7 +1,7 @@
 ---
 id: "073-no-lost-attack-and-no-lost-creature"
 title: "A second click keeps your attack, and the page names what you lost"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "071-results-and-room-on-the-page"
@@ -65,7 +65,7 @@ No new request, field or option. Three functions between `pure:start` and `pure:
 ### What you lost
 
 - `#went` begins with `lives`, then `losses`, then what went by without a question.
-- A permanent counts as lost if it was on the battlefield in the view before, and the log since then says that it went to the graveyard or to exile from there. It is the same rule as `result` in spec 071. A token that came and went between two questions is in the lists, not here.
+- A permanent counts as lost if it was on the battlefield in the view before, and the log since then says that it went to the graveyard or to exile from there. A permanent that is on the battlefield again is not lost. It is the same rule as `result` in spec 071. A token that came and went between two questions is in the lists, not here.
 - Equal names are counted: `2 Spider Tokens`. The plural is the name with an `s`.
 - With more than five names for one player, the line gives four and `and 3 more`.
 - Without a view before this one, as after a reload, it says nothing about losses.
