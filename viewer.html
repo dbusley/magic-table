@@ -6,23 +6,27 @@ main{grid-column:1;grid-row:2}aside{grid-column:2;grid-row:2/4}footer{grid-row:4
 button,select{font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}button:hover,select:hover{border-color:var(--dim)}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button[aria-pressed=true]{background:var(--gold);color:#241a06;border-color:var(--gold)}
 #top{grid-column:1/-1}header{display:flex;gap:14px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line)}header b{font-size:15px}#turn{color:var(--dim)}#rec{margin-left:auto;color:var(--dim)}
 header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;padding:5px 10px;border:1px solid var(--gold);border-radius:6px;background:var(--felt);overflow-wrap:anywhere}#table.lost{opacity:.5}
-#table{display:grid;grid-template:1fr auto auto 1fr/minmax(0,1fr);min-height:0;overflow:auto}
+#table{display:grid;grid-template:1fr auto auto 1fr/minmax(0,1fr);min-height:0;overflow:hidden auto}
 /* a person's seat has these out of the order in which they are seen, so that Tab goes through the strip, your half and then theirs */
 #foes{grid-row:1}#phases{grid-row:2}#mid,#ask{grid-row:3}.me{grid-row:4}
 .side{display:flex;flex-direction:column;padding:9px 16px 0}.side.me{flex-direction:column-reverse;padding:0 16px 9px}.side>*{flex-shrink:0}.h{margin-top:7px}.me .h{margin:0 0 7px}
 .field{flex:1 1 0;min-height:76px;contain:size;display:flex;flex-direction:column;gap:7px;margin:0 -16px;padding:10px 16px;overflow:hidden auto;overscroll-behavior:contain;overflow-anchor:none}.field>*{flex-shrink:0}.them .field>:first-child{margin-top:auto}.field:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .field::-webkit-scrollbar,.side::-webkit-scrollbar{width:6px}.field::-webkit-scrollbar-thumb,.side::-webkit-scrollbar-thumb{background:var(--edge);border-radius:3px}@supports not selector(::-webkit-scrollbar){.field,.side{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}}
-.bar{display:flex;align-items:center;gap:13px;flex-wrap:wrap}.av{width:52px;height:52px;border-radius:50%;margin:-4px 0}.who{font-weight:650;font-size:15px}.life{font-size:25px;font-weight:700;font-variant-numeric:tabular-nums;min-width:36px;transition:color .5s}.life.hit{color:var(--hit)}.life.up{color:var(--up)}.meta{color:var(--dim)}.on .who::after{content:"active";margin-left:8px;font-size:11px;font-weight:600;color:#241a06;background:var(--gold);padding:1px 7px;border-radius:9px;vertical-align:2px}
+.bar{display:flex;align-items:center;gap:13px;flex-wrap:wrap}.av{width:52px;height:52px;border-radius:50%;margin:-4px 0}.who{font-weight:650;font-size:15px}.life{font-size:25px;font-weight:700;font-variant-numeric:tabular-nums;min-width:36px;transition:color .15s;transform-origin:left center}.life.hit{color:var(--hit)}.life.up{color:var(--up)}.meta{color:var(--dim)}.on .who::after{content:"active";margin-left:8px;font-size:11px;font-weight:600;color:#241a06;background:var(--gold);padding:1px 7px;border-radius:9px;vertical-align:2px}
 .row{display:flex;flex-wrap:wrap;gap:7px;min-height:26px}.row:empty{display:none}
 .c{position:relative;width:118px;min-height:68px;border-radius:7px;background:var(--card);color:var(--cink);padding:5px 7px 6px;border-left:7px solid var(--k,#a9a392);font-size:12px;line-height:1.22;display:flex;flex-direction:column;justify-content:space-between;cursor:default;transition:transform .2s,opacity .2s}
 .c .n{font-weight:620}.c .f{display:flex;justify-content:space-between;align-items:end;gap:4px;margin-top:4px}.c .f i{font-style:normal;font-size:11px;color:#6b6557}.c .pt{font-weight:750;font-size:15px;font-variant-numeric:tabular-nums;margin-left:auto}
 .field.joined{flex-direction:row;flex-wrap:wrap;align-content:flex-start;align-items:flex-start}.field.joined>.row{display:contents}.them .field.joined{align-content:safe flex-end;align-items:flex-end}.field.small.joined{gap:6px 5px}
-.c.t{opacity:.62;transform:rotate(3deg)}.c.t .f i{color:var(--cink)}.c.a{outline:3px solid var(--red);opacity:1}.c.b{outline:3px solid var(--block)}.me .c.a{transform:translateY(-6px)}.them .c.a{transform:translateY(6px)}.c.new{animation:in .45s}@keyframes in{from{transform:translateY(-12px);opacity:0}}
+.c.t{opacity:.62;transform:rotate(3deg)}.c.t .f i{color:var(--cink)}.c.a{outline:3px solid var(--red);opacity:1}.c.b{outline:3px solid var(--block)}.me .c.a{transform:translateY(-6px)}.them .c.a{transform:translateY(6px)}
+/* what is left of a toughness, and a creature that came this turn (spec 077). The sign adds no height */
+.c .pt b{color:#b3261a;font-weight:900}.c .sk{font-size:15px;line-height:14px}.c.sick .n,.c.sick .pt{color:#6a655c}.small .c .sk{font-size:12px}
 .h .c{width:104px;min-height:44px}.h .c.x{width:34px;background:#3a4f48;border-left-color:#4b635b;box-shadow:0 0 0 1px var(--edge)}.ld{background:var(--felt);border-left:5px solid var(--k,#a9a392);box-shadow:0 0 0 1px var(--edge);border-radius:6px;padding:4px 10px 4px 9px;font-size:12.5px;cursor:default}.ld em{font-style:normal;color:var(--dim)}
 .field.small{gap:6px}.small .row,.row.small{gap:6px 5px}.small .c{width:100px;min-height:54px;border-left-width:5px;font-size:11px}.small .c .f{flex-wrap:wrap}.small .c .f i{flex:1 1 0;min-width:min-content}.small .c .pt{font-size:12px;white-space:nowrap}.me .small .c.a{transform:translateY(-3px)}.them .small .c.a{transform:translateY(3px)}.small .ld{font-size:11.5px}
 .h.small .c{flex:1 0 76px;width:76px;max-width:104px;min-height:0;height:26px;justify-content:center}.h.small .c .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.h.small .c .f{display:none}.h.small .c.x{flex:0 0 22px;width:22px}/* a card from a pile keeps its name over the mark of the pile */.h.small .c.from{height:auto;min-width:90px}
 /* a card's picture is whole, and nothing lies on it or changes it: a tapped one is turned, and only the text beside it is faded */
-.c.p{width:174px;min-height:81px;display:grid;grid-template:auto minmax(0,1fr)/50px minmax(0,1fr);column-gap:6px}.c.p>img{grid-area:1/1/3/2;width:50px;height:70px;object-fit:contain}.c.p>span{grid-column:2}.c.p>.f{align-self:end}.c.p.t{opacity:1}.c.p.t:not(.a)>span{opacity:.62}.c.p.new{animation-name:slide}@keyframes slide{from{transform:translateY(-12px)}}.small .c.p{width:100px;min-height:54px;display:flex}.small .c.p>img{display:none}
+.c.p{width:174px;min-height:81px;display:grid;grid-template:auto minmax(0,1fr)/50px minmax(0,1fr);column-gap:6px}.c.p>img{grid-area:1/1/3/2;width:50px;height:70px;object-fit:contain}.c.p>span{grid-column:2}.c.p>.f{align-self:end}.c.p.t{opacity:1}.c.p.t:not(.a)>span{opacity:.62}.small .c.p{width:100px;min-height:54px;display:flex}.small .c.p>img{display:none}
+/* your hand (spec 077): the picture whole and small, the card as wide as without one. One height with and without a picture */
+.h.pics:not(.small):not(.bare)>.c:not(.x){min-height:58px;padding:3px 1px;border-left-width:5px;font-size:9.5px;letter-spacing:-.3px;line-height:1.15;overflow-wrap:anywhere;hyphens:auto}.h.pics:not(.small):not(.bare)>.c.hp{display:grid;grid-template:auto minmax(0,1fr)/36px minmax(0,1fr);column-gap:2px}.h.pics:not(.small):not(.bare)>.c.hp>img{grid-area:1/1/3/2;width:36px;height:50px;object-fit:contain}.h.pics:not(.small):not(.bare)>.c.hp>span{grid-column:2}.h.pics:not(.small):not(.bare)>.c.hp>.f{align-self:end;flex-wrap:wrap;margin-top:1px}.h.small>.c>img,.h.bare>.c>img{display:none}
 #table.lost:has(.c>img){opacity:1}#table.lost:has(.c>img) :is(.bar,.h,.ld,.c>span,#mid,#phases){opacity:.5}
 #mid{border-block:1px solid var(--line);background:var(--felt);padding:7px 16px;min-height:52px;display:flex;gap:10px;align-items:center;overflow:auto}.st{background:#26332f;border:1px solid var(--gold);border-radius:6px;padding:4px 10px;font-size:13px;max-width:480px}.st em{font-style:normal;color:var(--dim)}#big{font-size:19px;font-weight:700;color:var(--gold)}
 /* the bubble gives up the width of the chance to win, so that the number adds no line to the bar (spec 072) */
@@ -66,7 +70,12 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 #invite{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}#invite label{flex:1 1 20em;display:flex;gap:8px;align-items:center;min-width:0;color:var(--dim)}#link{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}#nolink{grid-column:1/-1;margin:0;padding:16px}
 [hidden]{display:none!important}@media(max-width:560px){.two,.opts{grid-template-columns:1fr}#whose{flex-basis:100%;margin:0;text-align:center}#phases button{flex:1 1 0;max-width:58px}}
 @media(max-width:860px){/* here the page scrolls, and what is at its top must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}html,body{height:auto}body{grid-template:auto auto auto auto/minmax(0,1fr)}main,aside,footer{grid-column:1}aside{grid-row:3}footer{grid-row:4}.seated footer{position:static}.seated header{white-space:normal}#ask{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;height:350px;padding-inline:10px}#msg{flex:none}#ask>#mid{flex:none;height:auto;max-height:36px;flex-direction:row;overflow:auto}#ask>#mid:has(>.list){height:50px;max-height:none;overflow:visible}#words{flex:none;height:auto;max-height:58px}#moves{flex:1 1 0;max-width:none;height:auto;min-height:0;flex-wrap:wrap;align-content:center;justify-content:flex-end}#pass{flex:0 0 100%;flex-direction:column;align-self:auto;align-items:stretch}#pass>div{width:auto;display:flex;gap:8px;align-items:flex-start}#pass button{width:136px;flex:none}#pass p{flex:1;margin:0}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* movement (spec 077): only translate, scale, opacity and color, so that no box changes */
+/* a card drops in without fading: a picture is never see-through, and one that arrives late does not drop again */
+.fx-in{animation:drop .6s}.ld.fx-in{position:relative}.fx-in::after{content:"";position:absolute;inset:-4px;border:3px solid var(--gold);border-radius:9px;pointer-events:none;animation:fade .6s forwards}.fx-hurt,.fx-shake{animation:shake .6s}.fx-big{animation:big .6s}#table .st.fx-cast{background:#4d3f17;animation:grow .6s}
+@keyframes drop{from{translate:0 -12px}}@keyframes shake{20%{translate:-6px 0}45%{translate:6px 0}70%{translate:-4px 0}}@keyframes big{25%,75%{scale:1.3}}@keyframes grow{50%{scale:1.04}}@keyframes fade{to{opacity:0}}@keyframes rise{60%{opacity:1}to{translate:0 -26px;opacity:0}}
+#fx{position:fixed;inset:0;z-index:4;overflow:hidden;pointer-events:none}#fx>*{position:absolute}#fx>.num{transform:translate(-50%,-50%);padding:0 7px;border-radius:10px;background:#140f0e;font-size:19px;font-weight:800;line-height:24px;animation:rise .6s forwards}#fx>.down{color:var(--hit)}#fx>.gain{color:var(--up)}#fx>.ghost{opacity:.45;animation:fade .6s forwards}#fx>.ghost>.c{box-sizing:border-box}#fx>.ghost img{visibility:hidden}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 <div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><button id="concede" type="button" hidden>Concede</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><p id="notice" role="status" hidden></p></header>
 <div id="invite" hidden><span>Send this link to your friend. It is good for one seat in this game.</span><label>Link for your friend <input id="link" readonly autocomplete="off" spellcheck="false"></label><button id="copylink" type="button">Copy link</button></div></div>
@@ -101,13 +110,14 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 <dialog id="sure" aria-labelledby="st"><p id="st"></p><div class="end"><button type="button" id="back">Go back</button><button type="button" id="yes"></button></div></dialog>
 <div id="opts" role="group" aria-label="Choices for this card" hidden></div>
 <div id="tip" role="tooltip"></div>
+<div id="fx" aria-hidden="true"></div>
 <script>
 const $=q=>document.querySelector(q)||shelf.querySelector(q),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 // what is taken out of a page whose link does not work: the script goes on writing there, and nobody can see or reach it
 const shelf=el('div');
 // a secret is not a game's name, also in an address that was cut off
 const fragment=location.hash.slice(1);
-let G={id:'',frames:[],feed:[],cards:{}},at=0,playing=true,live=true,hands=true,want=/seat(=|%3d)/i.test(fragment)?'live':fragment||'live',busy=false,ids=new Set(),lastLife={};
+let G={id:'',frames:[],feed:[],cards:{}},at=0,playing=true,live=true,hands=true,want=/seat(=|%3d)/i.test(fragment)?'live':fragment||'live',busy=false,lastLife={};
 if(want!='live')live=false;
 let fails=0,lost=false,idle=false,heard='',over='',quit=false;
 // pure:start
@@ -282,7 +292,8 @@ return{text,from:q.min||0,to:q.max||0}}
 function choices(view){
 const q=view.question||{},sides=[view.you,...[view.them].flat()],foe=sides[1].name,field={},found=new Map(),seen={},on=sides.flatMap(s=>s.battlefield||[]),fights=view.combat||[],stack=view.stack||[];
 for(const c of on)field[c.id]=c;
-const name=c=>c.name||(c.under?`a face-down card (${c.under})`:'a face-down card'),pt=c=>c.creature?` ${c.power||0}/${c.toughness||0}`:'',named=ids=>ids.map(i=>name(field[i]||{})).join(' and ');
+const name=c=>c.name||(c.under?`a face-down card (${c.under})`:'a face-down card'),named=ids=>ids.map(i=>name(field[i]||{})).join(' and ');
+const pt=c=>{if(!c.creature)return'';const s=strength({pt:`${c.power||0}/${c.toughness||0}`,d:c.damage});return` ${s.power}/${s.toughness}`+(s.hurt?`, ${s.hurt} damage`:'')};
 const hit=c=>fights.find(f=>f.attacker==c.id),blocks=c=>fights.filter(f=>(f.blockers||[]).includes(c.id)).map(f=>f.attacker),attached=c=>on.filter(a=>a.attachedTo==c.id);
 // the things on the stack that are this card or name it
 const stacked=c=>stack.flatMap((s,i)=>s.card==c.id||(s.text||'').includes(`(${c.id})`)?[i]:[]),sorted=l=>l.map(x=>JSON.stringify(x)).sort();
@@ -290,24 +301,26 @@ const stacked=c=>stack.flatMap((s,i)=>s.card==c.id||(s.text||'').includes(`(${c.
 const own=c=>[c.name,c.under,c.faceDown,c.zone,c.mine,c.type,c.creature,c.land,c.planeswalker,c.token,c.power,c.toughness,c.damage,c.loyalty,c.tapped,c.sick,c.chosenType,sorted(Object.entries(c.counters||{})),c.keywords,stacked(c)];
 const facts=c=>{const f=hit(c);return[own(c),c.attachedTo,sorted(attached(c).map(own)),f&&[f.attacked,sorted((f.blockers||[]).map(i=>own(field[i]||{})))],blocks(c).sort()]};
 // what may set apart two cards of one name. An attacker to block is tapped and attacking as they all are
-const state=(c,attacker,tapped)=>{const f=hit(c);return[tapped&&c.tapped?'tapped':'',!attacker&&f?'attacking'+(f.attacked>0?' '+named([f.attacked]):''):'',!attacker&&f&&(f.blockers||[]).length?'blocked by '+named(f.blockers):'',blocks(c).length?'blocking '+named(blocks(c)):'',
-c.sick?'new':'',c.token&&!/Token/.test(c.name)?'token':'',c.damage?c.damage+' damage':'',counters(Object.entries(c.counters||{}).flatMap(([k,n])=>k=='LOYALTY'?[]:Array(n).fill(k)).join(', ')),c.planeswalker&&c.zone=='Battlefield'?'loyalty '+(c.loyalty||0):'',(c.keywords||[]).join(', '),c.chosenType,
+// told: the damage stands beside the name already
+const state=(c,attacker,tapped,told)=>{const f=hit(c);return[tapped&&c.tapped?'tapped':'',!attacker&&f?'attacking'+(f.attacked>0?' '+named([f.attacked]):''):'',!attacker&&f&&(f.blockers||[]).length?'blocked by '+named(f.blockers):'',blocks(c).length?'blocking '+named(blocks(c)):'',
+c.sick?'new':'',c.token&&!/Token/.test(c.name)?'token':'',c.damage&&!(told&&c.creature)?c.damage+' damage':'',counters(Object.entries(c.counters||{}).flatMap(([k,n])=>k=='LOYALTY'?[]:Array(n).fill(k)).join(', ')),c.planeswalker&&c.zone=='Battlefield'?'loyalty '+(c.loyalty||0):'',(c.keywords||[]).join(', '),c.chosenType,
 ...attached(c).map(a=>'with '+name(a)),c.attachedTo&&field[c.attachedTo]?'on '+name(field[c.attachedTo]):'',...stacked(c).map(i=>c.zone=='Stack'?stack[i].text:stack[i].card==c.id?`${stack[i].name} on the stack`:`named by ${stack[i].name} on the stack`)].filter(x=>x).join(', ')};
 // attackers and planeswalkers that are called the same are numbered: blocking one is not blocking another
 const targets=[...new Set((q.choices||[]).map(c=>c.other).filter(x=>x))],called=c=>name(c)+pt(c);
 const target=c=>{const same=targets.filter(i=>field[i]&&called(field[i])==called(c));return called(c)+(same.length>1?` (${same.indexOf(c.id)+1} of ${same.length})`:'')};
 const places={Hand:'in hand',Graveyard:'in the graveyard',Exile:'in exile',Library:'in the library',Stack:'on the stack'};
-for(const c of q.choices||[]){const card=c.card||{},n=c.card?name(card):about(q.title||''),other=field[c.other]||{};let text=c.label,hint=c.card?state(card,false,c.kind!='card'):'';
+for(const c of q.choices||[]){const card=c.card||{},n=c.card?name(card):about(q.title||''),other=field[c.other]||{};let text=c.label,hint=c.card?state(card,false,c.kind!='card',/^(attack|block|card|activate|tap|trigger)$/.test(c.kind)):'';
+const hurt=card.creature&&card.damage?n+pt(card):n;
 if(c.kind=='play'||c.kind=='cast'){text=c.kind=='play'?`Play ${n}`:`Cast ${n}`+(c.text?' with '+c.text:'')+(c.cost?', '+c.cost:'');hint=card.zone=='Hand'?'':`From ${card.mine?'your':foe+"'s"} ${(card.zone||'').toLowerCase()}`.replace(/From .* exile/,'From exile')
 // a commander costs {2} more for each time it was cast from the command zone
 if(card.zone=='Command'){hint+=' zone';const cast=c.kind=='cast'&&card.mine&&((view.you.commanders||[]).find(x=>x.name==card.name)||{}).cast;
 if(cast){text+=` plus {${2*cast}}`;hint+=`. You cast it from there ${cast==1?'once':cast+' times'}`}}}
-else if(c.kind=='activate')text=`Use ${n}: ${c.text||c.cost}`;
-else if(c.kind=='tap')text=`Tap ${n} for ${c.color}`;
-else if(c.kind=='attack')text=`${n}${pt(card)} attacks `+(c.other?target(other)+(other.planeswalker?` (loyalty ${other.loyalty||0})`:''):foe);
-else if(c.kind=='block'){text=`${n}${pt(card)} blocks ${target(other)}`+(c.needs>1?`, needs ${c.needs} blockers`:'');const its=state(other,true);hint=[hint,its&&`${name(other)}: ${its}`].filter(x=>x).join('; ')}
+else if(c.kind=='activate')text=`Use ${hurt}: ${c.text||c.cost}`;
+else if(c.kind=='tap')text=`Tap ${hurt} for ${c.color}`;
+else if(c.kind=='attack')text=`${n}${pt(card)}${card.creature&&card.damage?',':''} attacks `+(c.other?target(other)+(other.planeswalker?` (loyalty ${other.loyalty||0})`:''):foe);
+else if(c.kind=='block'){text=`${n}${pt(card)}${card.creature&&card.damage?',':''} blocks ${target(other)}`+(c.needs>1?`, needs ${c.needs} blockers`:'');const its=state(other,true,false,true);hint=[hint,its&&`${name(other)}: ${its}`].filter(x=>x).join('; ')}
 else if(c.kind=='card')text=`${n}${pt(card)}, ${card.mine?'yours':foe+"'s"}`+(card.zone=='Battlefield'?card.tapped?', tapped':'':places[card.zone]?', '+places[card.zone]:'');
-else if(c.kind=='trigger'){text=`${n}: ${c.text}`;hint=''}
+else if(c.kind=='trigger'){text=`${hurt}: ${c.text}`;hint=''}
 else if(c.id=='pass'||c.id=='next'||c.id=='turn'||c.id=='ok'){text={pass:'Pass',next:view.yourTurn?'Pass this phase':'Pass until my turn',turn:'End turn',ok:'Let it resolve'}[c.id];hint=skips(c.id,view)}
 if(forgePays(c.cost))hint=[hint,'Forge picks what pays'].filter(x=>x).join('. ');
 text=unnumbered(text.replace(/CARDNAME|NICKNAME/g,n));hint=unnumbered(hint.replace(/CARDNAME|NICKNAME/g,n));
@@ -351,6 +364,20 @@ const there=c=>{if(c.kind=='player')return sides.some(s=>s.name==c.label);
 if(!c.card||!/^(play|cast|activate|attack|block|card)$/.test(c.kind)||c.kind=='block'&&!field.includes(c.other))return false;
 return c.card.zone=='Stack'?(view.stack||[]).some(s=>s.card==c.card.id):here.has(c.card.id)};
 return!choice.ids.every(i=>(q.choices||[]).some(c=>c.id==i&&there(c)))}
+// The power and toughness of a picture's card as they are now: damage comes off the toughness (spec 077). null without one
+function strength(card){const m=/^([^/]+)\/(-?\d+)$/.exec(card.pt||''),hurt=card.d||0;return m?{power:m[1],toughness:String(m[2]-hurt),hurt}:null}
+// What happened between two pictures (spec 077), from these two and nothing else
+function happenings(before,after){
+if(!before||!after)return[];const out=[],add=(kind,id,name,n=0)=>out.push({kind,id,name,n});
+// by id, over both halves: a creature that changes sides has not left
+const field=f=>new Map(f.players.flatMap(p=>p.bf.filter(c=>c.i).map(c=>[c.i,c]))),was=field(before),is=field(after);
+for(const[i,c]of is){const b=was.get(i);if(!b)add('enter',i,c.n);else if(c.pt&&(c.d||0)>(b.d||0))add('hurt',i,c.n,(c.d||0)-(b.d||0))}
+for(const[i,c]of was)if(c.pt&&!is.has(i))add('gone',i,c.n);
+for(const p of after.players){const b=before.players.find(x=>x.name==p.name);if(b&&b.life!=p.life)add('life',0,p.name,p.life-b.life)}
+// new entries of the stack are at its top, so the old ones are matched from the bottom. n is the entry's place
+const left=new Map(),key=s=>s.by+'\n'+s.n;for(const s of before.stack)left.set(key(s),(left.get(key(s))||0)+1);
+for(let i=after.stack.length-1;i>=0;i--){const s=after.stack[i],k=left.get(key(s));if(k)left.set(key(s),k-1);else add('cast',0,s.n,i)}
+return out}
 // The phases that one answer leads to (spec 076), as {'Attack':{id:'pass',hint:'...'}}. Only what the question offers,
 // and never past a question that has not been asked
 function phaseMoves(view){
@@ -467,7 +494,13 @@ const friend=seatKey(location.hash),proof=friend&&{'X-Magic-Seat':friend};
 const COL={W:'#d9c98c',U:'#4f8fc4',B:'#5a4f63',R:'#cf5a3f',G:'#4f8f5b'};
 function tint(n,ct){const c=ct?{type:'Land '+ct}:G.cards[n]||{};let s=((c.cost||'').match(/[WUBRG]/g)||[]);if(!s.length&&/Land/.test(c.type||'')){s=((c.text||'').match(/\{[WUBRG]\}/g)||[]).map(x=>x[1]);const b={Plains:'W',Island:'U',Swamp:'B',Mountain:'R',Forest:'G'};for(const k in b)if((c.type||'').includes(k))s.push(b[k])}s=[...new Set(s)];if(!s.length)return'#a9a392';if(s.length==1)return COL[s[0]];return s.length>2?'#c9a24b':null||`linear`+s.slice(0,2).join('')}
 function paint(e,n,ct){const k=tint(n,ct);if(k.startsWith('linear')){const[a,b]=k.slice(6);e.style.borderImage=`linear-gradient(${COL[a]} 50%,${COL[b]} 50%) 1`}else e.style.setProperty('--k',k);e.dataset.n=n}
-function card(c,fresh){const e=el('div',c.n?'c'+(c.t?' t':'')+(c.a?' a':'')+(c.b?' b':'')+(fresh?' new':''):'c x');if(c.i)e.dataset.i=c.i;if(!c.n)return e;paint(e,c.n,G.me&&c.l&&c.ct);if(c.h)e.dataset.more=c.h;e.append(el('span','n',c.n+(c.k&&!/Token/.test(c.n)?' (token)':'')));const f=el('span','f'),i=[];if(c.a)i.push('attacking');if(c.b)i.push('blocking');if(c.t&&!c.a)i.push('tapped');if(c.s&&!c.a)i.push('new');if(c.c)i.push(counters(c.c).replace(/\//g,'/\u2060'));if(c.d)i.push(c.d+' damage');if(!c.pt&&c.lo==null&&!i.length)i.push((G.cards[c.n]||{}).cost||'');f.append(el('i','',i.join(', ')));if(c.pt)f.append(el('span','pt',c.pt));if(c.lo!=null)f.append(el('span','pt',c.lo+' loyalty'));e.append(f);return e}
+function card(c){const e=el('div',c.n?'c'+(c.t?' t':'')+(c.a?' a':'')+(c.b?' b':'')+(c.s?' sick':''):'c x');if(c.i)e.dataset.i=c.i;if(!c.n)return e;paint(e,c.n,G.me&&c.l&&c.ct);if(c.h)e.dataset.more=c.h;e.append(el('span','n',c.n+(c.k&&!/Token/.test(c.n)?' (token)':'')));
+const f=el('span','f'),i=[],s=strength(c),state=[],spoken=(x,words)=>{x.setAttribute('role','img');x.setAttribute('aria-label',words);return x};
+if(c.a)i.push('attacking');if(c.b)i.push('blocking');if(c.t&&!c.a)i.push('tapped');if(c.c)i.push(counters(c.c).replace(/\//g,'/\u2060'));if(!c.pt&&c.lo==null&&!i.length&&!c.s)i.push((G.cards[c.n]||{}).cost||'');
+if(c.s){f.append(spoken(el('span','sk','\u{1F4AB}'),'summoning sick'));state.push('Came this turn: it cannot attack or use abilities with the tap symbol yet.')}
+f.append(el('i','',i.join(', ')));
+if(s&&s.hurt){const x=el('span','pt',s.power+'/'),had=`${c.pt} with ${s.hurt} damage`;x.append(el('b','',s.toughness));f.append(spoken(x,`${had}, ${s.toughness} left`));state.unshift(had)}else if(c.pt)f.append(el('span','pt',c.pt));
+if(c.lo!=null)f.append(el('span','pt',c.lo+' loyalty'));if(state.length)e.dataset.state=state.join('\n');e.append(f);return e}
 function lands(L){const m={};for(const c of L){const k=c.n+'|'+(c.ct||'');(m[k]=m[k]||{c,n:0,t:0,ids:[]}).n++;m[k].ids.push(c.i);if(c.t)m[k].t++}const r=el('div','row');for(const k in m){const x=m[k],e=el('span','ld',(x.n>1?x.n+' ':'')+x.c.n+(x.c.ct?' ('+x.c.ct+')':''));if(x.t)e.append(el('em','',x.t==x.n?' tapped':` ${x.t} tapped`));paint(e,x.c.n,G.me&&x.c.ct);e.dataset.i=x.ids.join();if(x.c.h)e.dataset.more=x.c.h;r.append(e)}return r}
 // a field's distance from its inner edge, the one nearest the phase bar. A half that scrolls has the same one. Yours is laid
 // out from its bar upward, so its scrollTop is negative
@@ -499,7 +532,13 @@ rows(first,Math.max(b.bar,room-first))}
 function fit(){fold();pictures();const narrow=matchMedia('(max-width:860px)').matches;
 // from 861 pixels of width on, a hand of which nothing is shown has no row (spec 071)
 for(const h of document.querySelectorAll('.them>.h')){const all=[...h.children],unseen=!narrow&&all.every(e=>e.matches('.x,.from'));for(const e of all)e.hidden=unseen&&e.matches('.x');h.hidden=unseen&&all.every(e=>e.hidden)}
-for(const h of document.querySelectorAll('.side>.h')){h.classList.toggle('small',narrow);if(!narrow&&h.firstChild&&h.lastChild.offsetTop>h.firstChild.offsetTop)h.classList.add('small')}
+for(const h of document.querySelectorAll('.side>.h')){h.classList.remove('bare');h.classList.toggle('small',narrow);if(!narrow&&h.firstChild&&h.lastChild.offsetTop>h.firstChild.offsetTop)h.classList.add('small')}
+fields(narrow);
+// the pictures in your hand never cost your creatures room (spec 077)
+const hand=document.querySelector('.me>.h.pics'),field=document.querySelector('.me>.field');
+const lacks=()=>$('#table').classList.contains('tight')||field.scrollHeight>field.clientHeight?2:field.classList.contains('small')?1:0,had=hand&&!hand.classList.contains('small')?lacks():0;
+if(had){hand.classList.add('bare');fields(narrow);if(lacks()>=had){hand.classList.remove('bare');fields(narrow)}}}
+function fields(narrow){
 // from 861 pixels of width on, where a name would leave the window, each half scrolls below its bar, and not the whole table
 const t=$('#table');t.classList.remove('tight');t.style.gridTemplateRows='';const tight=!narrow&&hides(t);t.classList.toggle('tight',tight);
 for(const x of document.querySelectorAll('.field')){x.classList.remove('small','joined');
@@ -512,9 +551,11 @@ if(tight){share(t);for(const s of t.querySelectorAll('.side'))place(s)}}
 // a redraw calls fit itself. The table is what changes size between redraws, for example with the window
 new ResizeObserver(()=>{fit();if(G.part)$('#table').scrollTop=$('#table').scrollHeight}).observe($('#table'));
 function side(box,p,f,first,piles,odds){if(!box.firstChild){const bar=el('div','bar'),say=el('button','say'),field=el('div','field');say.type='button';say.append(el('span'));bar.append(el('img','av'),say,el('div','info'));box.append(bar,el('div','row h'),field);field.tabIndex=0;field.setAttribute('role','group');field.away=box.away=0;field.onscroll=()=>scrolled(field);box.onscroll=()=>scrolled(box);const zone=el('div','cz');zone.hidden=true;box.append(zone)}
-const[bar,h,field]=box.children,[img,say,b]=bar.children;b.textContent='';h.textContent='';field.textContent='';field.setAttribute('aria-label',p.name+"'s battlefield");bar.className='bar'+(f.active==p.name?' on':'');
+const[bar,h,field]=box.children,[img,say,b]=bar.children;b.textContent='';h.textContent='';field.textContent='';field.setAttribute('aria-label',p.name+"'s battlefield");bar.className='bar'+(f.active==p.name?' on':'');box.dataset.side=p.name;
+// your own hand in your own game has pictures (spec 077)
+h.className='row h'+(G.pictures&&p.name==G.me&&want=='live'&&!G.old?' pics':'');
 // the bubble stays in the page between redraws, so focus and an open reason survive them
-const why=bubble(p.name);say.hidden=!G.feed.some(x=>x.who==p.name&&reason(x));say.style.visibility=why?'':'hidden';say.firstChild.textContent=why;say.dataset.why=why;const l=el('span','life',p.life),was=lastLife[p.name];if(was!=null&&was!=p.life){l.classList.add(p.life<was?'hit':'up');setTimeout(()=>l.classList.remove('hit','up'),900)}lastLife[p.name]=p.life;
+const why=bubble(p.name);say.hidden=!G.feed.some(x=>x.who==p.name&&reason(x));say.style.visibility=why?'':'hidden';say.firstChild.textContent=why;say.dataset.why=why;const l=el('span','life',p.life),was=lastLife[p.name];if(was!=null&&was!=p.life){l.classList.add(p.life<was?'hit':'up');setTimeout(()=>l.classList.remove('hit','up'),600)}lastLife[p.name]=p.life;
 img.hidden=!/^(Ada|Ben)$/.test(p.name);img.alt='';if(!img.hidden&&img.getAttribute('src')!='/'+p.name.toLowerCase()+'.svg')img.src='/'+p.name.toLowerCase()+'.svg';const meta=el('span','meta',(G.pilots?G.pilots[p.name=='Ben'?1:0]+' · ':'')+`${p.hand.length} in hand · ${p.lib} in library`);b.append(l,el('span','who',p.name),meta);
 if(odds&&odds[p.name]!=null){const c=el('span','',' · '+chanceText(odds[p.name]));
 // while a person plays, the note goes by their own deck alone: it would else say something about the other (spec 072)
@@ -524,7 +565,7 @@ const wide=meta.children[0];say.style.setProperty('--odds',(wide?wide.getBoundin
 const s=el('span','meta',`${pile} ${cards.length}`);s.dataset.list=[...cards].reverse().map(c=>c.n||(pile=='exile'?'a face-down card':'')).join('\n');s.dataset.h=head+', newest first';b.append(s)}
 b.children[1].dataset.who=p.name;
 for(const x of commanders(p)){const s=el('span','meta',x.text);s.dataset.n=x.name;b.append(s)}
-const cr=el('div','row'),ot=el('div','row');const L=[];for(const c of p.bf){if(c.l&&!c.pt)L.push(c);else (c.pt?cr:ot).append(card(c,!ids.has(c.i)&&ids.size))}
+const cr=el('div','row'),ot=el('div','row');const L=[];for(const c of p.bf){if(c.l&&!c.pt)L.push(c);else (c.pt?cr:ot).append(card(c))}
 for(const c of p.hand)h.append(hands?card(c):el('div','c x'));
 // a card in a pile is on the board only while the question has a choice for it
 for(const[pile,cards]of[['graveyard',p.gy],['exile',p.ex],['command zone',p.cz||[]]])for(const c of cards)if(piles[c.i]){const e=card(c);e.classList.add('from');e.append(el('i','zone',pile));h.append(e)}const rows=[lands(L),ot,cr].filter(r=>r.firstChild);if(first)rows.reverse();field.append(...rows)}
@@ -532,10 +573,11 @@ for(const[pile,cards]of[['graveyard',p.gy],['exile',p.ex],['command zone',p.cz||
 const pics={};let asking=false,hover=null;
 const keyOf=n=>G.pictures&&Object.prototype.hasOwnProperty.call(G.pictures,n)?G.pictures[n]:'';
 const picture=k=>{const e=el('img');e.alt='';e.src='/picture/'+k;return e};
-// on the battlefield, at the left of a card
-function pictures(){for(const e of $('#table').querySelectorAll('.field .c')){const k=keyOf(e.dataset.n);if(pics[k]===true&&!e.classList.contains('p')){e.classList.add('p');e.insertBefore(picture(k),e.firstChild)}}}
-// one at a time: for the card that is pointed at, then for those on the battlefield, the one asked longest ago first
-async function fetchPicture(){if(asking||!G.pictures)return;const now=Date.now(),keys=[...$('#table').querySelectorAll('.field .c')].map(e=>keyOf(e.dataset.n));if(hover)keys.unshift(keyOf(hover.n));
+// at the left of a card, on the battlefield and in your hand. The hand's cards are of another size
+const withPictures=()=>[...$('#table').querySelectorAll('.field .c'),...(matchMedia('(max-width:860px)').matches?[]:$('#table').querySelectorAll('.h.pics>.c[data-n]'))].filter(e=>!e.classList.contains('from'));
+function pictures(){for(const e of withPictures()){const k=keyOf(e.dataset.n),cls=e.parentNode.classList.contains('pics')?'hp':'p';if(pics[k]===true&&!e.classList.contains(cls)){e.classList.add(cls);e.insertBefore(picture(k),e.firstChild)}}}
+// one at a time: for the card that is pointed at, then for those on the battlefield and in your hand, the one asked longest ago first
+async function fetchPicture(){if(asking||!G.pictures)return;const now=Date.now(),keys=withPictures().map(e=>keyOf(e.dataset.n));if(hover)keys.unshift(keyOf(hover.n));
 let k='';for(const x of keys)if(x&&(pics[x]===undefined||typeof pics[x]=='number'&&pics[x]<=now)&&(!k||(pics[x]||0)<(pics[k]||0)))k=x;if(!k)return;
 asking=true;let s=0;try{const r=await fetch('/picture/'+k,{signal:AbortSignal.timeout(10000)});s=r.status;if(s==200)await r.blob()}catch(e){}asking=false;
 pics[k]=s==200?true:s==404?false:Date.now()+1000;if(s!=200)return;fit();if(hover&&keyOf(hover.n)==k)point(hover)}
@@ -556,23 +598,60 @@ for(const a of lines)nodes.push(node(a.key,a.why?'BUTTON':'DIV','act',[a.text,a.
 keep(box,nodes)}
 function phases(f){const now=f.turn?phaseOf(f):'';$('#whose').textContent=f.turn?`${f.active}'s turn`:'Opening hands';
 for(const b of document.querySelectorAll('#phases button')){if(b.dataset.p==now)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');b.setAttribute('aria-disabled',nextPhase(G.frames,at,b.dataset.p)<0)}}
+// What happened since the picture before moves for a moment (spec 077). Only between two pictures of a live game that
+// follow each other: looking back, a replay and a jump leave none to follow
+let before={id:'',f:null,live:false},moving=null;
+const inView=(e,r)=>[e.closest('.field'),e.closest('.side'),$('#table')].every(x=>{const b=x.getBoundingClientRect();return r.top>=b.top-1&&r.bottom<=b.bottom+1});
+const onField=id=>[...$('#table').querySelectorAll('.field [data-i]')].find(e=>e.dataset.i.split(',').includes(String(id)));
+// a copy of each creature that leaves, taken before the board is drawn again, with the line of cards below it
+function leaving(news){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return[];return news.filter(x=>x.kind=='gone').map(x=>{const e=onField(x.id);if(!e)return null;
+const field=e.closest('.field'),r=e.getBoundingClientRect();if(!inView(e,r))return null;
+const under=[...field.querySelectorAll('[data-i]')].filter(o=>o!==e).map(o=>[o,o.getBoundingClientRect().top]).filter(([,top])=>top>=r.bottom-1),next=Math.min(...under.map(([,top])=>top));
+return{copy:e.cloneNode(true),r,w:e.offsetWidth,h:e.offsetHeight,small:field.classList.contains('small'),line:under.filter(([,top])=>top<next+4).map(([o,top])=>[o.dataset.i.split(',')[0],top])}}).filter(x=>x)}
+function unmove(){moving=null;$('#fx').textContent='';for(const e of $('#table').querySelectorAll('.fx-in,.fx-hurt,.fx-shake,.fx-big,.fx-cast')){e.classList.remove('fx-in','fx-hurt','fx-shake','fx-big','fx-cast');e.style.animationDelay=''}}
+// a number or a copy, in a layer of its own: it takes no click, moves no box, and stays when the board is drawn again
+function lay(e,left,top){e.style.left=left+'px';e.style.top=top+'px';$('#fx').append(e)}
+// it starts at the top edge of a card and above a life total: with less motion it stays there, and must not hide the total
+function rising(at,n,above){const r=at.getBoundingClientRect();lay(el('span','num '+(n<0?'down':'gain'),(n<0?'\u2212':'+')+Math.abs(n)),r.left+r.width/2,r.top-above)}
+// puts the movement on the board as it is drawn now, as far along as it is
+function move(){const m=moving;if(!m)return;const age=Date.now()-m.at,first=!m.shown;m.shown=true;if(age>=600)return;
+const on=(e,cls)=>{e.style.animationDelay=-age+'ms';e.classList.add(cls)},stack=$('#mid').querySelectorAll('.st');
+const stands=first?[...$('#table').querySelectorAll('.field .c,.field .ld,.h>.c')].map(e=>e.getBoundingClientRect()):[];
+if(first)for(const g of m.copies){if(!g.line.every(([id,top])=>{const o=onField(id);return o&&Math.abs(o.getBoundingClientRect().top-top)<1}))continue;
+const left=g.r.left+(g.r.width-g.w)/2,top=g.r.top+(g.r.height-g.h)/2;
+// nothing lies on a card that now stands there
+if(stands.some(o=>o.left<left+g.w-1&&o.right>left+1&&o.top<top+g.h-1&&o.bottom>top+1))continue;
+const box=el('div','ghost'+(g.small?' small':'')),c=g.copy;for(const x of['data-i','data-n','role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])c.removeAttribute(x);c.classList.remove('can');
+c.style.width=g.w+'px';c.style.height=g.h+'px';box.append(c);lay(box,left,top)}
+for(const x of m.news){
+if(x.kind=='cast'){if(stack[x.n])on(stack[x.n],'fx-cast')}
+else if(x.kind=='life'){const side=[...$('#table').querySelectorAll('.side')].find(s=>s.dataset.side==x.name),life=side&&side.querySelector('.life');if(!life)continue;
+life.classList.add(x.n<0?'hit':'up');on(life,'fx-big');setTimeout(()=>life.classList.remove('hit','up'),600-age);
+// the half is the same element from one drawing to the next, so it is set once
+if(first){if(x.n<0)on(side,'fx-shake');rising(life,x.n,10)}}
+else{const e=x.kind!='gone'&&onField(x.id);if(!e)continue;on(e,x.kind=='enter'?'fx-in':'fx-hurt');if(first&&x.kind=='hurt'&&inView(e,e.getBoundingClientRect()))rising(e,-x.n,6)}}}
+// the newer picture replaces what still moves
+function follow(f){const follows=live&&playing,same=before.id==G.id,news=follows&&same&&before.live?happenings(before.f,f):[];// also once the game has ended: its last steps are still to be shown. A replay is not followed
+before=follows?{id:G.id,f,live:!lost}:{id:'',f:null,live:false};
+if(!follows||!same)unmove();if(!news.length)return;const copies=leaving(news);unmove();const m=moving={news,at:Date.now(),copies};setTimeout(()=>{if(moving===m)unmove()},600)}
 const nice=s=>(s||'').toLowerCase().replace(/^main1$/,'first main phase').replace(/^main2$/,'second main phase').replace(/_/g,' ').replace(/combat declare (\w+)/,'declare $1');
 function draw(){if(G.id!=drawn){drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
 // while a question is open the board is that of its view, which says more than a picture
 const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();if(!f)return;
+follow(f);
 const own=ownTurns(G.frames);$('#turn').textContent=f.turn?`${own[f.turn]||f.active+"'s turn"}: ${nice(f.phase)}`:'Opening hands';
 // a card with the focus is drawn again under it
 const a=document.activeElement,focused=a&&a.classList&&a.classList.contains('can')?a.dataset.i||a.dataset.who:'',piles=openQuestion()?clicks(q.view):{};
 // you are at the bottom
 const[near,...far]=G.me?[...f.players].sort((a,b)=>(b.name==G.me)-(a.name==G.me)):f.players,odds=chances(G,G.frames,at);far.forEach((p,i)=>side(i?$('#foes').children[i]||$('#foes').appendChild(el('div','side them')):$('.them'),p,f,false,piles,odds));side($('.me'),near,f,true,piles,odds);
 // kept on G, which is replaced whenever frames arrive or another game is picked: a finished game has the id and length of the live one
-if(!G.tints)G.tints=[near,...far].map(p=>backdrop(deckColors(G.frames,G.cards,p.name)));[$('.me').style.background,$('.them').style.background]=G.tints;ids=new Set(f.players.flatMap(p=>p.bf.map(c=>c.i)));
+if(!G.tints)G.tints=[near,...far].map(p=>backdrop(deckColors(G.frames,G.cards,p.name)));[$('.me').style.background,$('.them').style.background]=G.tints;
 const m=$('#mid');m.textContent='';const end=!asked&&at==G.frames.length-1&&G.result;if(end)m.append(el('span','',null)),m.lastChild.id='big',m.lastChild.textContent=ending(G.result,own);else if(!f.stack.length)m.append(el('span','meta','Nothing on the stack'));const into=f.stack.length?el('div','list'):m;if(into!==m)m.append(into);f.stack.forEach((s,i)=>{const e=el('div','st'),x=asked&&(q.view.stack||[])[i];
 // an ability has the id of its source, which is elsewhere: only a card on the stack is clicked there
 if(x&&(q.view.question.choices||[]).some(c=>c.card&&c.card.id==x.card&&c.card.zone=='Stack'))e.dataset.i=x.card;e.append(el('span','',s.n),el('em','',` by ${s.by}`));e.dataset.n=s.n;into.append(e)});
 phases(f);happened(own);
 const O=$('#log'),was=O.scrollTop,tall=O.scrollHeight;O.textContent='';for(let i=at;i>=0;i--)for(const l of [...G.frames[i].log].reverse()){const t=l.startsWith('Turn:');if(/^(Player Control|Match Result|Replacement Effect)|Match Duration/.test(l))continue;O.append(el('div','l'+(t?' T':''),logLine(l,own).replace(/^(Add To Stack|Turn|Land|Combat|Zone Change|Resolve Stack|Life|Mulligan): (Life: )?/,(_,k)=>k=='Resolve Stack'?'Resolves: ':'')))}if(was)O.scrollTop=was+O.scrollHeight-tall;
-fit();sync();if(G.part)$('#table').scrollTop=$('#table').scrollHeight;mark();
+fit();sync();if(G.part)$('#table').scrollTop=$('#table').scrollHeight;mark();move();
 if(focused&&!a.isConnected){const e=[...$('#table').querySelectorAll('.can')].find(e=>(e.dataset.i||e.dataset.who)==focused);(e||$('#ask')).focus()}}
 function go(i){at=Math.max(0,Math.min(G.frames.length-1,i));draw()}
 // a person's seat: one question, and what has been picked for it
@@ -712,11 +791,12 @@ async function ask(){const wanted=want,me=G.me,asked=G.q;let r;
 // only this may count as a failed try: an error while drawing says nothing about the server
 const has=asked&&!asked.done?asked.n:0,url=friend?`/game?from=${G.frames.length}&decision=${has}`:`/game?id=${encodeURIComponent(wanted)}&from=${G.frames.length}&feed=${G.feed.length}`+(me?`&as=${me}&decision=${has}`:'');
 try{const q=await fetch(url,{headers:proof||{},signal:AbortSignal.timeout(10000)});if(q.status==403)r=null;else{if(q.status!=200)throw 0;r=await q.json()}}
-catch(e){if(++fails>1){lost=true;status()}return}
+// what comes after a loss is a jump: nothing moves
+catch(e){if(++fails>1){lost=true;before.live=false;status()}return}
 if(!r)return unlinked();
 if(wanted!=want)return;fails=0;$('#note').hidden=!r.pictures;
 // another game is named at once: the last one's label may be of the same decks
-if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};ids=new Set();over='';$('#title').textContent=heading(r);return true}
+if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};over='';$('#title').textContent=heading(r);return true}
 // idle: a server with no game, after a loss or after a live position. A server never forgets its game, so that is a new one
 const none=!r.id&&!!(idle||lost||heard),changed=lost||idle!=none;lost=false;idle=none;
 // a replay's frames are no position of a live game, so they leave no time behind
@@ -758,7 +838,7 @@ if(block)act=()=>{q.from=q.from==card?0:card;mark()}}
 else if(block&&q.from){const c=offered.find(c=>c.card&&c.card.id==q.from&&mine.includes(c.other));if(c){ids=[c.id];pressed=q.picked.includes(c.id);act=()=>{q.from=0;picks(c.id);mark()}}}}
 const on=ids.length>0;e.classList.toggle('can',on);for(const i of ids)reached.add(i);
 if(!on){for(const x of['role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])e.removeAttribute(x);e.onclick=e.onkeydown=e.onkeyup=null;continue}
-const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.classList.contains('ld')?`. ${e.textContent}`:'');
+const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.classList.contains('ld')?`. ${e.textContent}`:[...e.querySelectorAll('.sk,.pt')].map(x=>x.getAttribute('aria-label')).filter(x=>x).map(x=>'. '+x).join(''));
 e.setAttribute('role','button');e.setAttribute('tabindex','0');e.setAttribute('aria-label',name);e.setAttribute('aria-disabled',!!(lost||idle||q.sent));
 if(list)e.setAttribute('aria-haspopup','true');else e.removeAttribute('aria-haspopup');
 // where a click is the answer there is nothing to show as pressed
@@ -794,7 +874,7 @@ addEventListener('keydown',e=>{if(e.key=='Escape'&&listing){const at=listing.at;
 addEventListener('scroll',()=>{if(listing)placeList()},true);
 // the steps of the opponent's moves (spec 046). Each stays twice the time of the replay speed
 const stepping=()=>!!(G.queue&&G.queue.length);
-function skip(){G.queue=[];ran=Date.now();go(G.frames.length-1)}
+function skip(){G.queue=[];ran=Date.now();before.live=false;unmove();go(G.frames.length-1)}
 function tick(){if(!stepping()||!live||!playing||Date.now()-G.t<2*+$('#speed').value)return;
 G.queue.shift();G.t=Date.now();if(!stepping())ran=Date.now();go(stepping()?G.queue[0].at:G.frames.length-1)}
 // space ends the steps, and then does nothing else: not press the button that has the focus
@@ -833,7 +913,7 @@ addEventListener('click',e=>{const n=e.target.closest('[data-why]');if(n&&n!=pin
 addEventListener('keydown',e=>{if(e.key=='Escape'){pin=foc=null;hide()}});
 addEventListener('scroll',()=>{if(shown)tell(shown)},true);
 function point(at){const t=$('#tip'),x=at.x,n=at.n;hide();t.textContent='';const k=n?keyOf(n):'',shows=pics[k]===true,box=shows?el('div'):t;
-if(n){const c=G.cards[n]||{};box.append(el('b','',n+(c.cost?'  '+c.cost:'')),el('i','',c.type||''),el('span','',(c.text||'').replace(/\\n/g,'\n').replace(/CARDNAME/g,n)));if(x.dataset.more)box.append(el('i','',x.dataset.more))}else box.append(el('b','',x.dataset.h),el('span','',x.dataset.list));
+if(n){const c=G.cards[n]||{};box.append(el('b','',n+(c.cost?'  '+c.cost:'')),el('i','',c.type||''),el('span','',(c.text||'').replace(/\\n/g,'\n').replace(/CARDNAME/g,n)));for(const more of[x.dataset.state,x.dataset.more])if(more)box.append(el('i','',more))}else box.append(el('b','',x.dataset.h),el('span','',x.dataset.list));
 if(shows){t.className='p';t.append(picture(k),box)}hover=k?at:null;t.style.display=shows?'grid':'block';const w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(8,Math.min(innerWidth-w-8,at.left+14))+'px';t.style.top=(at.top+16+h>innerHeight?Math.max(8,at.top-h-12):at.top+16)+'px'}
 addEventListener('mousemove',e=>{const x=e.target.closest&&e.target.closest('[data-why],[data-n],[data-list]');mouse=e.clientX+','+e.clientY;if(x&&x.dataset.why){tell(x);return}const o=e.target.closest&&e.target.closest('#ch button');if(long(o)){tell(o);return}if(!x||(!x.dataset.n&&!x.dataset.list)||listing&&listing.at.contains(x)){rest();return}if(mouse==still)return;still='';point({x,n:x.dataset.n,left:e.clientX,top:e.clientY})});
 let last=0;setInterval(()=>{if(G.live||!G.id||want=='live'||idle||lost)poll()},500);setInterval(()=>{tick();fetchPicture();if(playing&&!live&&Date.now()-last>=+$('#speed').value){last=Date.now();if(at<G.frames.length-1)go(at+1);else if(!G.live&&G.frames.length){playing=false;draw()}}},50);
