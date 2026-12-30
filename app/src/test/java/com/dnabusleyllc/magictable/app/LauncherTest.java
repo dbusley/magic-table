@@ -1914,6 +1914,11 @@ class LauncherTest {
     return new Table.Player("Ada", pilot, "red");
   }
 
+  /** One reference, to find where the fields of an object begin. */
+  private static final class One {
+    String only;
+  }
+
   /**
    * A player of a kind of pilot that does not exist yet, which the constructor refuses to make. It
    * finds where a record keeps the pilot's text, and puts another there.
@@ -1926,7 +1931,11 @@ class LauncherTest {
     String there = new String("ai");
     Table.Player real = new Table.Player("Ada", there, "red");
     Table.Player made = (Table.Player) memory.allocateInstance(Table.Player.class);
-    for (long at = 8; at <= 32; at += 4) {
+    // Unsafe does not say where the fields of a record are. They begin where those of any object
+    // do, one reference apart. What is before them is not a reference, and must not be read as one.
+    long first = memory.objectFieldOffset(One.class.getDeclaredField("only"));
+    long apart = memory.arrayIndexScale(Object[].class);
+    for (long at = first; at < first + 3 * apart; at += apart) {
       if (memory.getObject(real, at) == there) {
         memory.putObject(made, at, pilot);
         assertEquals(pilot, made.pilot());

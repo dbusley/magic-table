@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -51,10 +52,6 @@ class CoachTest {
   private static final String COACH =
       """
       import json, os, subprocess, sys, threading, time
-      try:
-          import fcntl
-      except ImportError:
-          fcntl = None
       decks = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'decks')
       path = lambda name: os.path.join(decks, name)
       has = lambda name: os.path.exists(path(name))
@@ -83,13 +80,6 @@ class CoachTest {
               text = read('coach-load') if has('coach-load') else json.dumps(
                   dict(model=q['model'], url='http://127.0.0.1:9', measured='Measured.'))
           else:
-              if fcntl:  # held for as long as this process lives
-                  global lock
-                  lock = open(path('coach-lock'), 'a')
-                  try:
-                      fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                  except OSError:
-                      note('overlap', '')
               text = read('coach-ask') if has('coach-ask') else 'ok'
               while has('hold-coach-ask'):
                   time.sleep(0.02)
@@ -418,6 +408,7 @@ class CoachTest {
     try (var game = play(folder, LOCAL)) {
       String[] answers = {"#0", "pass", "#1", "#0;#1", "#0"};
       List<Long> took = new ArrayList<>();
+      Set<Long> earlier = new HashSet<>();
       for (int decision = 1; decision <= 5; decision++) {
         said(game, decision, "thinking");
         int asked = decision;
@@ -430,6 +421,14 @@ class CoachTest {
                 return false;
               }
             });
+        // One at a time: those of the earlier questions have ended, or are ending, as killed ones
+        // do. One that was left running never would, as this coach never answers.
+        for (long pid : earlier) {
+          until("the end of an earlier coach.py ask", () -> !alive(pid));
+        }
+        for (JsonNode run : runs(folder, "ask")) {
+          earlier.add(run.get("pid").asLong());
+        }
         long from = System.nanoTime();
         assertEquals("", game.answer(decision, answers[decision - 1]));
         took.add(System.nanoTime() - from);
@@ -440,7 +439,6 @@ class CoachTest {
       assertTrue(took.get(4) < TimeUnit.SECONDS.toNanos(5), "it waited: " + took);
       assertEquals("Ada", game.end().get("winner").asString());
     }
-    assertFalse(Files.exists(folder.resolve("decks/overlap")), "two were running");
     assertNoCoach(folder);
     listHoldsUpNothing(temp.resolve("list"));
   }
@@ -681,13 +679,26 @@ class CoachTest {
         until("the end of what the load started", () -> !alive(child));
         assertNoCoach(folder);
 
+        // Turned off with a model that is loaded, it stays off at the next question: nothing is
+        // asked, and nothing is saved.
+        Files.delete(folder.resolve("decks/hold-coach-load"));
+        Files.delete(folder.resolve("decks/coach-child"));
+        assertEquals("", game.table().coach("Ada", game.id(), LOCAL));
+        said(game, 1, "ready");
+        assertEquals("", game.table().coach("Ada", game.id(), ""));
+        assertNoCoach(folder);
+        int asked = runs(folder, "ask").size();
         assertEquals("", game.answer(1, "#0"));
         game.waitFor(2);
+        Thread.sleep(1500);
+        assertEquals(asked, runs(folder, "ask").size());
         assertEquals("off", game.seat().at("/coach/state").asString());
         assertEquals("", game.answer(2, "#0"));
         game.end();
       }
     }
+    JsonNode replay = TableTest.replayOf(game(folder));
+    assertEquals(0, replay.at("/coach/Ada/decisions").size(), replay.path("coach").toString());
   }
 
   /** Waits for the failure of question `decision`, answers it, and returns the problem. */
@@ -1007,12 +1018,16 @@ class CoachTest {
   }
 
   /**
-   * The saved times and numbers of pictures. The advice on question 2 is held for a second, and
-   * answered 2 seconds after it came. Each bound holds however slow the machine is.
+   * The saved times and numbers of pictures. Question 1 stays open for a second. The advice on
+   * question 2 is held for a second, and answered 2 seconds after it came. Question 3 is answered
+   * after a second, before its advice. Each bound holds however slow the machine is.
    */
   private static void timed(Path folder) throws Exception {
-    folder(folder, type(), type(), type());
+    folder(folder, type(), type(), type(), type());
     Table table = table(folder, pilots(folder), LOCAL);
+    long early;
+    long waited;
+    long answered;
     int pictures;
     long before;
     long known;
@@ -1020,6 +1035,7 @@ class CoachTest {
     long came;
     try (var game = play(folder, table)) {
       said(game, 1, "ready");
+      Thread.sleep(1000);
       tell(folder, "hold-coach-ask", "");
       before = System.nanoTime();
       assertEquals("", game.answer(1, "#0"));
@@ -1032,10 +1048,19 @@ class CoachTest {
       until("advice on question 2", () -> advised(table, 2));
       came = System.nanoTime();
       Thread.sleep(2000);
+      tell(folder, "hold-coach-ask", "");
+      early = System.nanoTime();
       assertEquals("", game.answer(2, "#0"));
-      said(game, 3, "ready");
-      assertEquals("", table.coach("Ada", game.id(), ""));
+      said(game, 3, "thinking");
+      waited = System.nanoTime();
+      Thread.sleep(1000);
+      waited = System.nanoTime() - waited;
       assertEquals("", game.answer(3, "#0"));
+      answered = System.nanoTime();
+      Files.delete(folder.resolve("decks/hold-coach-ask"));
+      said(game, 4, "ready");
+      assertEquals("", table.coach("Ada", game.id(), ""));
+      assertEquals("", game.answer(4, "#0"));
       game.end();
     }
     JsonNode replay = TableTest.replayOf(game(folder));
@@ -1043,6 +1068,13 @@ class CoachTest {
     // To a tenth. From the question to the advice, and not to the answer 2 seconds later.
     assertTrue(saved >= seconds(released - known) - 0.06, "" + saved);
     assertTrue(saved <= seconds(came - before) + 0.06, saved + " of " + seconds(came - before));
+    // With no advice yet, to the answer.
+    assertEquals("thinking", entry(replay, 3).get("state").asString());
+    double unadvised = entry(replay, 3).get("seconds").asDouble();
+    assertTrue(unadvised >= seconds(waited) - 0.06, "" + unadvised);
+    assertTrue(
+        unadvised <= seconds(answered - early) + 0.06,
+        unadvised + " of " + seconds(answered - early));
     assertTrue(pictures > 0);
     assertEquals(pictures, entry(replay, 2).get("pictures").asInt());
     JsonNode off = replay.at("/coach/Ada/changes").get(1);
