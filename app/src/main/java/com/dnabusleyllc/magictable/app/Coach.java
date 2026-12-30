@@ -147,7 +147,10 @@ final class Coach {
     return shown;
   }
 
-  /** What is saved of the open question, or null if the coach is off or it is a forced one. */
+  /**
+   * What is saved of the open question, or null if the coach is off or it is a forced one. The spec
+   * does not list it: the table saves this, and `shown` has no seconds.
+   */
   synchronized ObjectNode known() {
     if (model.isEmpty() || view == null) {
       return null;
@@ -179,6 +182,8 @@ final class Coach {
 
   private void kill() {
     if (running != null) {
+      // Also what it started, such as the `lms` of a load. That has to come first.
+      running.descendants().forEach(ProcessHandle::destroyForcibly);
       running.destroyForcibly();
       running = null;
     }

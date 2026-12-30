@@ -316,7 +316,7 @@ class LauncherTest {
                   + " Control\"},{\"id\":\"my_deck\",\"name\":\"my deck\"},"
                   + "{\"id\":\"red\",\"name\":\"Mono-Red\"}],\"models\":[],\"person\":true,\"builder\":true,"
                   + "\"formats\":[{\"id\":\"brawl\",\"name\":\"Brawl\",\"decks\":[]},"
-                  + "{\"id\":\"commander\",\"name\":\"Commander\",\"decks\":[]}]}",
+                  + "{\"id\":\"commander\",\"name\":\"Commander\",\"decks\":[]}],\"coach\":true}",
               launcher.options().toString());
           assertNull(live(launcher));
           tell(folder, "wait", "2");
@@ -925,7 +925,8 @@ class LauncherTest {
                   "models",
                   "person",
                   "builder",
-                  "formats"),
+                  "formats",
+                  "coach"),
               List.copyOf(launcher.options().propertyNames()));
           // The order of the checks.
           ObjectNode both = person("me", "me").put("games", 2);
@@ -1549,8 +1550,8 @@ class LauncherTest {
         String link = options.get("link").asString();
         assertTrue(link.matches(FriendTest.ADDRESS + "/#seat=[A-Za-z0-9_-]{43}"), link);
         assertEquals(
-            List.of("link", "friends", "builder", "formats"),
-            List.copyOf(options.propertyNames()).subList(options.size() - 4, options.size()));
+            List.of("link", "friends", "builder", "formats", "coach"),
+            List.copyOf(options.propertyNames()).subList(options.size() - 5, options.size()));
         links.add(link);
         launcher.stop();
         untilOver(launcher);
@@ -1649,7 +1650,7 @@ class LauncherTest {
         assertEquals(
             List.of(
                 "launch", "running", "note", "error", "decks", "models", "person", "nomodel",
-                "builder", "formats"),
+                "builder", "formats", "coach"),
             List.copyOf(options.propertyNames()));
         assertEquals(text, launcher.start(asked(1).put("ada", LOCAL)), without);
         assertEquals(text, launcher.start(asked(1).put("ben", "local:x")), without);
@@ -1902,5 +1903,82 @@ class LauncherTest {
           assertEquals("", text(launcher, "error"));
           assertEquals("Finished: 1 of 1 games. Final score: Ada 1, Ben 0.", over(launcher));
         });
+  }
+
+  private static final String NO_COACH =
+      "A coach is only for a game against Forge's AI or a model.";
+  private static final String NO_COACH_MODEL =
+      "That coach is not available. Check that its model server is running.";
+
+  private static Table.Player player(String pilot) {
+    return new Table.Player("Ada", pilot, "red");
+  }
+
+  @Test
+  void coachOnlyAgainstAnAi() throws Exception {
+    for (String ai : List.of("ai", CoachTest.LOCAL)) {
+      assertTrue(Coach.allowed(player("me"), player(ai)), ai);
+      assertTrue(Coach.allowed(player(ai), player("me")), ai);
+    }
+    for (String[] each :
+        new String[][] {
+          {"me", "me"},
+          {"me", "friend"},
+          {"friend", "me"},
+          {"ai", "ai"},
+          {"ai", CoachTest.LOCAL},
+          {"friend", "ai"}
+        }) {
+      assertFalse(Coach.allowed(player(each[0]), player(each[1])), each[0] + " " + each[1]);
+    }
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          ObjectNode both = person("me", "me").put("coach", CoachTest.LOCAL);
+          assertEquals(NO_COACH, launcher.start(both));
+          assertEquals(NO_COACH, launcher.start(both.deepCopy().put("coach", "x")));
+          assertEquals(ONE_SEAT, launcher.start(both.deepCopy().put("coach", "")));
+          assertEquals(NO_COACH, launcher.start(person("ai", "ai").put("coach", CoachTest.LOCAL)));
+          for (String model : List.of("local:nothing", "local:", "tiny", PilotsTest.MODEL)) {
+            assertEquals(
+                NO_COACH_MODEL, launcher.start(person("me", "ai").put("coach", model)), model);
+          }
+          assertEquals(NO_COACH_MODEL, launcher.start(person("me", "ai").put("coach", 1)));
+          assertFalse(Files.exists(folder.resolve("games")));
+        },
+        PilotsTest.MODEL);
+  }
+
+  @Test
+  void coachIsOffByDefault() throws Exception {
+    modelled(
+        (folder, server, pilots, launcher) -> {
+          CoachTest.standIn(folder);
+          for (ObjectNode asked :
+              List.of(person("me", "ai"), person("me", "ai").put("coach", ""))) {
+            tell(folder, "views", PersonTest.KEEP + "\n");
+            assertEquals("", launcher.start(asked));
+            until(
+                "the question",
+                () -> {
+                  ObjectNode shown = launcher.shown("live", 0, 0, "Ada", 0);
+                  return shown != null && shown.path("seat").path("decision").asInt() == 1;
+                });
+            JsonNode coach = launcher.shown("live", 0, 0, "Ada", 0).at("/seat/coach");
+            assertEquals(
+                "{\"state\":\"off\",\"model\":\"\",\"measured\":\"\",\"decision\":0,"
+                    + "\"picks\":[],\"why\":\"\",\"problem\":\"\"}",
+                coach.toString());
+            assertEquals("", launcher.answer("Ada", live(launcher).get("id").asString(), 1, "#0"));
+            untilOver(launcher);
+            assertEquals(List.of(), CoachTest.runs(folder));
+            Path game = numbered(folder).get(games(folder).size() - 1);
+            assertFalse(TableTest.summary(game).has("coach"));
+            assertFalse(TableTest.replayOf(game).has("coach"));
+            assertFalse(live(launcher).has("coach"));
+            Files.deleteIfExists(folder.resolve("decks/answers"));
+            Files.deleteIfExists(folder.resolve("decks/asked-1"));
+          }
+        },
+        PilotsTest.MODEL);
   }
 }
