@@ -30,7 +30,7 @@ aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-h
 footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px;border-top:1px solid var(--line)}#pos{flex:1;accent-color:var(--gold);min-width:80px}#at{color:var(--dim);font-variant-numeric:tabular-nums;min-width:92px;text-align:right}
 #foes{display:flex}#foes>.side{flex:1;min-width:0}
 #ask{border-top:1px solid var(--gold);background:var(--felt);padding:6px 16px}#ask.off{opacity:.6}#told{max-height:3.6em;overflow:auto;color:#ffab98;white-space:pre-line;overflow-wrap:anywhere}#q{max-height:4.4em;overflow:auto;margin:0 0 6px;font-weight:650;font-size:15px;overflow-wrap:anywhere}
-#moves{display:flex;flex-direction:column;gap:8px}#ch{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start;min-width:0;max-height:max(156px,calc(45vh - 190px));overflow:auto;padding:4px 16px 4px 4px;margin:-4px}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch [aria-pressed=true]::before{content:"\2713  "}#taps{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}
+#moves{display:flex;flex-direction:column;gap:8px}#ch{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start;min-width:0;max-height:max(156px,calc(45vh - 190px));overflow:auto;padding:4px 16px 4px 4px;margin:-4px}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch button>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#ch [aria-pressed=true]>span::before{content:"\2713  "}#taps{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}
 #pass{display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--edge);padding-top:6px}#pass:empty{display:none}#pass>div{flex:0 1 220px;min-width:0}#pass button{width:100%;font-weight:650}#pass p{margin:3px 0 0;font-size:11.5px;line-height:1.25;color:var(--dim)}#forge{font-size:12.5px;color:var(--dim)}#forge summary{padding:5px 0 0}#forge ul{margin:3px 0;padding-left:18px;max-height:12vh;overflow:auto}
 /* quiet, and last in the bottom right corner: the panel's foot stays put while its choices change, so no choice has stood there */
 #ask #concede{display:block;margin:0 0 0 auto;padding:2px 10px;font-size:12.5px;color:var(--dim);background:none}
@@ -38,7 +38,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #opts{position:fixed;z-index:8;display:flex;flex-direction:column;gap:5px;max-width:min(340px,94vw);max-height:60vh;overflow:auto;padding:8px;background:var(--felt);border:1px solid var(--gold);border-radius:8px;box-shadow:0 8px 28px #0009}#opts button{text-align:left;overflow-wrap:anywhere}#opts em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#opts [aria-pressed=true]{color:#241a06}#opts [aria-pressed=true] em{color:#241a06}
 #went{margin:0;color:var(--gold);font-size:12.5px;line-height:1.25;overflow-wrap:anywhere}#went:empty{display:none}#since{font-size:12.5px;line-height:1.25;color:var(--dim);max-height:max(110px,14vh);overflow:auto;overscroll-behavior:contain}#since summary{position:sticky;top:0;padding:0 0 1px;background:var(--felt)}#since ul{margin:0;padding-left:18px;overflow-wrap:anywhere}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}#ch>p{margin:5px 6px 0 0;color:var(--dim)}
 /* the panel takes the room under the list of moves too, and what happened stands there, no taller than the rest, so the board keeps its room */
-@media(min-width:861px){.seated aside{grid-row:2}.seated #ask{grid-column:1/-1}
+@media(min-width:861px){#table.tight{grid-template-rows:minmax(60px,auto) auto auto minmax(60px,auto)}#table.tight .side{min-height:0;overflow:hidden auto;padding-block:0}#table.tight .bar{position:sticky;top:0;z-index:2;background:inherit;padding-top:9px}#table.tight .me>.bar{top:auto;bottom:0;padding:0 0 9px}.seated aside{grid-row:2}.seated #ask{grid-column:1/-1}
 #ask:has(>#since:not([hidden])){display:grid;grid-template:"told since" auto "went since" auto "q since" auto "moves since" auto "forge concede" auto/minmax(0,1fr) 320px;column-gap:12px}#told{grid-area:told}#went{grid-area:went}#q{grid-area:q}#moves{grid-area:moves}#forge{grid-area:forge}#ask:has(>#since:not([hidden]))>#concede{grid-area:concede;align-self:end;justify-self:end}#since{grid-area:since;contain:size;min-height:0;max-height:none}
 /* what went by is paid for by the line of what Forge decides: it leaves the question side, for beside the question where the window is wide, and else for the foot of the column */
 #ask:has(>#since:not([hidden])):has(>#went:not(:empty)){grid-template-areas:"told since" "went since" "q since" "moves since" "moves forge" "moves concede";grid-template-rows:auto auto auto 1fr auto auto;padding-block:2px}#ask:has(>#went:not(:empty)) #q{margin-bottom:2px}}
@@ -129,6 +129,26 @@ const name=m[1].replace(/ ?\(\d+\)$/,'').trim();return`${/^(Face-down card \(H\d
 // A sentence for each player whose life is not what it was at the last answer, yours first
 function lives(before,after){const sides=v=>v&&v.you?[v.you,...[v.them].flat()]:[],was=new Map(sides(before).map(p=>[p.name,p.life||0])),out=[];
 sides(after).forEach((p,i)=>{const from=was.get(p.name),to=p.life||0;if(from!==undefined&&from!=to)out.push(`${i?p.name+"'s":'Your'} life went from ${from} to ${to}.`)});return out}
+// the log's entries as lines, each with its kind
+const entryLines=log=>log.flatMap(e=>{const k=(/^[A-Za-z ]+: /.exec(e)||[''])[0];return e.slice(k.length).split('\n').map(l=>k+l)});
+const WENT=/^Zone Change: (.*) was put into (?:Graveyard|Exile) from Battlefield\.$/;
+// A sentence for each player who lost permanents since the last answer, yours first
+function losses(before,after){if(!before||!after)return[];
+const sides=v=>[v.you,...[v.them].flat()],field=v=>sides(v).flatMap(s=>s.battlefield||[]),here=new Set(field(after).map(c=>c.id)),named=new Map();let unnamed=0;
+for(const line of entryLines((after.said||[]).filter(x=>x.kind=='log').map(x=>x.text))){const m=WENT.exec(line),id=m&&/\((\d+)\)$/.exec(m[1]);if(id)named.set(+id[1],unnumbered(m[1]));else if(m)unnamed++}
+// the log gives a face-down card no number: it is told only when each one that left the battlefield can have died
+const down=field(before).filter(c=>(c.faceDown||!c.name)&&!here.has(c.id)&&!named.has(c.id)),hidden=down.length<=unnamed?down:[];
+return sides(before).flatMap((p,i)=>{const count=new Map();for(const c of p.battlefield||[]){const n=named.get(c.id)||(hidden.includes(c)?'face-down card':'');if(n)count.set(n,(count.get(n)||0)+1)}
+let list=[...count].map(([n,k])=>k>1?`${k} ${n}s`:n=='face-down card'?'a '+n:n);if(!list.length)return[];
+if(list.length>5)list=[...list.slice(0,4),`${list.length-4} more`];
+return`${i?p.name:'You'} lost ${list.length>1?list.slice(0,-1).join(', ')+' and '+list[list.length-1]:list[0]}.`})}
+// the log's lines, with a cost that was paid below the line it was paid for
+function costsAfter(lines){const out=[...lines],shown=l=>result(l)||/^(Turn|Add To Stack|Land|Discard|Mulligan): |^Combat: .* assigned /.test(l)&&!/ triggered (?!.* targeting \[[^\]])/.test(l);
+for(let i=0;i<out.length;i++){const went=WENT.exec(out[i]);if(!went)continue;
+let j=i+1;while(j<out.length&&!shown(out[j]))j++;
+const used=/^Add To Stack: \S+ activated (.*?)(?: targeting \[.*)?$/.exec(out[j]||'');
+if(used&&unnumbered(used[1])==unnumbered(went[1])){[out[i],out[j]]=[out[j],out[i]];i=j}}
+return out}
 function nextPhase(frames,at,phase){for(let i=at+1;i<frames.length;i++){const f=frames[i],was=frames[i-1];if(phaseOf(f)==phase&&(was.turn!=f.turn||phaseOf(was)!=phase))return i}return-1}
 function actions(frames,feed,cards,at){
 const out=[],used=new Set(),owner={},names=Object.keys(cards).sort((a,b)=>b.length-a.length),bare=s=>s.replace(/ \(\d+\)/g,'');
@@ -144,8 +164,7 @@ const chose=pick=>x=>!x.q&&(x.pick==pick||x.pick.startsWith(pick+' {')||x.pick.s
 const asked=(q,list)=>x=>x.q.startsWith(q)&&(list==null||x.pick.split('; ').some(s=>{const n=s.replace(/( -?\d+\/-?\d+| -> | blocks | loyalty | \().*$/,'');return n&&list.includes(n)}));
 if(i&&f.nlog-frames[i-1].nlog>40)add('','Some moves here may be missing','',-1);
 if(!f.log.some(l=>l.startsWith('Turn: '))){turn=f.turn;active=f.turn?f.active:''}
-for(const entry of f.log){const kind=(/^([A-Za-z ]+): /.exec(entry)||['',''])[1];
-for(const line of entry.slice(kind?kind.length+2:0).split('\n')){const n=j++;let m;const said=result(kind+': '+line);
+for(const full of costsAfter(entryLines(f.log))){const kind=(/^([A-Za-z ]+): /.exec(full)||['',''])[1],line=full.slice(kind?kind.length+2:0),n=j++;let m;const said=result(full);
 if(said)add('','= '+said,'',n).res=1;
 else if(kind=='Turn'&&(m=/^Turn (\d+) \((.*)\)/.exec(line))){turn=+m[1];active=m[2]}
 else if(kind=='Damage'&&(m=/^(.*?)(?: \(\d+\))? deals \d+ (non-combat |combat )?damage to (.*?)\.?$/.exec(line))){
@@ -164,7 +183,7 @@ else if(kind=='Land'&&(m=/^(\S+) played (.*)$/.exec(line))){const card=bare(m[2]
 else if(kind=='Combat'&&(m=/^(\S+) assigned (.*) to (attack|block) (.*?)\.?$/.exec(line))){const list=bare(m[2]),other=bare(m[4]),hit=m[3]=='attack';
 add(m[1],hit?`${m[1]} attacked ${other} with ${list}`:`${m[1]} blocked ${other} with ${list}`,take(m[1],asked(hit?'ATTACK':'BLOCKS',hit?list:list+' '+other)),n)}
 else if(kind=='Discard'&&(m=/^(\S+) discards (.*?)\.?$/.exec(line))){const list=bare(m[2]);add(m[1],`${m[1]} discarded ${list}`,take(m[1],asked('DISCARD',list)),n)}
-else if(kind=='Mulligan'&&(m=/^(\S+) has (kept a hand of|mulliganed down to) (\d+) cards/.exec(line)))add(m[1],`${m[1]} ${m[2][0]=='k'?'kept':'mulliganed to'} ${m[3]} cards`,take(m[1],asked('KEEP?')),n)}}}
+else if(kind=='Mulligan'&&(m=/^(\S+) has (kept a hand of|mulliganed down to) (\d+) cards/.exec(line)))add(m[1],`${m[1]} ${m[2][0]=='k'?'kept':'mulliganed to'} ${m[3]} cards`,take(m[1],asked('KEEP?')),n)}}
 return out}
 // The colors of this player's deck, as far as these frames show them: letters from 'WUBRG', in that order, or ''.
 function deckColors(frames,cards,name){const held=new Set(),lands=new Set(),one=new Set(),two=[];
@@ -226,16 +245,23 @@ const TITLES=[[/^KEEP\? \(on the (\w+)\) bottom 0 .*$/,'Keep this hand? You are 
 // the card that a title names, or words for it
 const about=title=>(/^(?:TARGET for |MODE for |Use trigger\? )?([^:?]+): /.exec(title)||['','this card'])[1];
 const unnumbered=x=>x.replace(/ \(\d+\)| id\d+/g,'');
+// The sentence about the top of the stack, or ''
+function onStack(view){
+const top=(view.stack||[])[0];if(!top)return'';const mine=top.by==view.you.name;let m=null;
+for(const line of entryLines((view.said||[]).filter(x=>x.kind=='log').map(x=>x.text))){const x=/^Add To Stack: (\S+) (cast|activated|triggered) (.*?)(?: targeting \[(.*?)\]?)?$/.exec(line);if(x&&x[1]==top.by&&unnumbered(x[3])==top.name)m=x}
+if(m&&m[2]!='cast')return mine?`Your ability of ${top.name} is on the stack.`:`${top.by} has an ability of ${top.name} on the stack.`;
+if(mine)return`Your ${top.name} is on the stack.`;
+return`${top.by} has ${top.name} on the stack.`+(m&&(m[4]||'').split(', ').includes(view.you.name)?' It targets you.':'')}
 // The question in words. from and to are how many choices it takes.
 function question(view){
 const q=view.question||{},top=(view.stack||[])[0],foe=[view.them].flat()[0].name,pool=Object.entries(view.pool||{}).flatMap(([k,n])=>Array(n).fill(k));
 let text=q.title||'';
 if(q.kind=='priority'){const part=PARTS[view.phase]||'turn';
-text=top?top.by==view.you.name?`Your ${top.name} is on the stack.`:`${top.by} has ${top.name} on the stack.`:!view.yourTurn?`${foe}'s turn: ${part}.`:view.phase=='COMBAT_DECLARE_ATTACKERS'?'Your attack, after attackers.':`Your ${part}.`;
+text=top?onStack(view):!view.yourTurn?`${foe}'s turn: ${part}.`:view.phase=='COMBAT_DECLARE_ATTACKERS'?'Your attack, after attackers.':`Your ${part}.`;
 if(pool.length)text+=` You have ${pool.join(' ')} floating.`}
 else if(q.kind=='attack')text='Which creatures attack?';
 else if(q.kind=='block')text='Which creatures block?';
-else{const name=about(text),rule=TITLES.find(([re])=>re.test(text));if(rule)text=text.replace(...rule);text=unnumbered(text.replace(/CARDNAME|NICKNAME/g,name))}
+else{const name=about(text);text=text.replace(`DISCARD from ${view.you.name} - `,'DISCARD ');const rule=TITLES.find(([re])=>re.test(text));if(rule)text=text.replace(...rule);text=unnumbered(text.replace(/CARDNAME|NICKNAME/g,name))}
 return{text,from:q.min||0,to:q.max||0}}
 // The choices in words, in the table's order. Only those that the view says the same about are one entry.
 function choices(view){
@@ -382,6 +408,8 @@ function fit(){fold();pictures();const narrow=matchMedia('(max-width:860px)').ma
 // from 861 pixels of width on, a hand of which nothing is shown has no row (spec 071)
 for(const h of document.querySelectorAll('.them>.h')){const all=[...h.children],unseen=!narrow&&all.every(e=>e.matches('.x,.from'));for(const e of all)e.hidden=unseen&&e.matches('.x');h.hidden=unseen&&all.every(e=>e.hidden)}
 for(const h of document.querySelectorAll('.side>.h')){h.classList.toggle('small',narrow);if(!narrow&&h.firstChild&&h.lastChild.offsetTop>h.firstChild.offsetTop)h.classList.add('small')}
+// from 861 pixels of width on, a half that does not fit scrolls below its bar, and not the whole table
+const t=$('#table');t.classList.remove('tight');if(!narrow&&t.scrollHeight>t.clientHeight)t.classList.add('tight');
 for(const x of document.querySelectorAll('.field')){x.classList.remove('small','joined');if(x.scrollHeight>x.clientHeight)x.classList.add('small');
 // a half that still does not fit: its rows become one that wraps
 if(!narrow&&x.scrollHeight>x.clientHeight)x.classList.add('joined');place(x)}}
@@ -456,7 +484,8 @@ else if(q&&!n&&!q.done&&!q.sent&&!q.gone){q.gone=true;news=true}
 return news}
 const other=()=>G.me=='Ben'?'Ada':'Ben';
 // built is when the question on the page changed: a press that soon after was meant for what was there before
-let built=0,key=null,sure=null,refused='',refresh=()=>{};
+let built=0,key=null,sure=null,refused='',refresh=()=>{},room=()=>{};
+addEventListener('resize',()=>room());
 const read=()=>Date.now()-built>=400&&!lost&&!idle;
 async function respond(q,answer){if(q!==G.q||q.sent||q.done||q.gone||stepping()||!answer)return;const body=friend?{decision:q.n,answer}:{as:G.me,game:G.id,decision:q.n,answer};q.answer=answer;q.sent=true;q.why='';drop();panel();let r;
 try{r=await send('/answer',body)}catch(e){r={error:'The server gave no answer.'}}
@@ -479,7 +508,7 @@ if(onIt&&give.hidden)box.focus({preventScroll:true});
 refresh();if(fresh)newest()}
 function wording(view){const w=question(view),kind=view.question.kind;
 return w.text+(w.to>1&&!/attack|block|order/.test(kind)?w.from==w.to?` Pick ${w.to}.`:w.from?` Pick ${w.from} to ${w.to}.`:` Pick up to ${w.to}.`:'')}
-function build(q){const ch=$('#ch'),pass=$('#pass');ch.textContent='';pass.textContent='';refresh=()=>{};picks=null;
+function build(q){const ch=$('#ch'),pass=$('#pass');ch.textContent='';pass.textContent='';ch.style.minHeight='';refresh=room=()=>{};picks=null;
 tellSince(typeof q=='string'||q.view.error?null:q);
 // the opponent's moves one by one, and no choice until they had their time
 if(q=='steps'){const left=el('p');ch.append(left);const b=el('button','','Skip');b.type='button';b.onclick=e=>{if(!(e&&e.detail>1))skip()};ch.append(b);
@@ -497,12 +526,20 @@ const mine=new Set(q.picked.filter(i=>e.ids.includes(i)).map(i=>cardOf.get(i))),
 const next=e.ids.find(i=>free(i)&&!taken.has(cardOf.get(i)))||e.ids.find(free);
 change(next?q.picked.filter(i=>cardOf.get(i)!==cardOf.get(next)).concat(next):q.picked.filter(i=>!e.ids.includes(i)))}
 const taps=el('div');taps.id='taps';taps.hidden=!q.taps;
+// with more than one to pick, and for attackers and blockers, the buttons that act stand first: a pick never moves them
+const first=many||fight,acts=()=>{
+if(kind=='attack'&&many)add(ch,'Attack with all','',()=>{const seen=new Set();change(offered.filter(c=>!c.other&&!seen.has(c.card.id)&&seen.add(c.card.id)).map(c=>c.id))});
+if(first||kind=='name'){const done=add(ch,'Done','',e=>answer(e,reply(view,q.picked)));done.no=()=>!reply(view,q.picked);
+// with one to pick the buttons send at once, and only a card that was clicked waits for Done. It keeps its place
+if(fight&&!many)marks.push(()=>{done.style.visibility=q.picked.length?'':'hidden'})}
+if(!from&&offered.length)add(ch,kind=='attack'?'No attack':kind=='block'?'No block':'None','',e=>answer(e,'none'))};
 // picked by a click on the board: then its button takes it back, as with several, and does not send it
 const marked=e=>e.ids.some(i=>q.picked.includes(i));
 // a click on a card: an attacker, a blocker and one of several are picked or taken back, and Done sends
 // them. Otherwise the click is the answer
-picks=id=>{if(!many&&!fight)return respond(q,id);const card=cardOf.get(id);
+picks=id=>{if(!first)return respond(q,id);const card=cardOf.get(id);
 change(q.picked.includes(id)?q.picked.filter(i=>i!==id):q.picked.filter(i=>kind=='order'||many&&cardOf.get(i)!==card).concat(id))};
+if(first)acts();
 for(const e of choices(view)){for(const i of e.ids)texts[i]=e.text;
 if(/^(pass|next|turn|ok)$/.test(e.id)){const w=el('div'),p=el('p','',e.hint);p.id='skip-'+e.id;
 add(w,e.text,'',ev=>{if(!read()||ev.detail>1)return;if(!landLeft(e.id,view))return respond(q,e.id);
@@ -514,24 +551,25 @@ else if(fight)marks.push(()=>{if(marked(e))b.setAttribute('aria-pressed',true);e
 if(taps.firstChild){const open=add(ch,'Tap lands yourself','',()=>{q.taps=!q.taps;taps.hidden=!q.taps;open.setAttribute('aria-expanded',q.taps);mark()});open.setAttribute('aria-expanded',q.taps);ch.append(taps)}
 if(kind=='order'){const ol=el('ol');ol.id='picked';ch.append(ol);marks.push(()=>{ol.textContent='';ol.append(...q.picked.map(i=>el('li','',texts[i])))})}
 if(kind=='name'){const i=el('input');i.id='card';i.setAttribute('aria-label','Card name');i.value=q.picked[0]||'';i.oninput=()=>{q.picked=[i.value];panel()};i.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();if(!e.repeat)answer(null,reply(view,q.picked))}};ch.append(i)}
-if(many||fight||kind=='name'){const done=add(ch,'Done','',e=>answer(e,reply(view,q.picked)));done.no=()=>!reply(view,q.picked);
-// with one to pick the buttons send at once, and only a card that was clicked waits for Done
-if(fight&&!many)marks.push(()=>{done.hidden=!q.picked.length})}
-if(!from&&offered.length)add(ch,kind=='attack'?'No attack':kind=='block'?'No block':'None','',e=>answer(e,'none'));
+if(!first)acts();
 if(kind=='order')add(ch,'Start over','',()=>change([]));
-if(kind=='attack'&&many)add(ch,'Attack with all','',()=>{const seen=new Set();change(offered.filter(c=>!c.other&&!seen.has(c.card.id)&&seen.add(c.card.id)).map(c=>c.id))});
-refresh=()=>{for(const show of marks)show();for(const b of $('#moves').querySelectorAll('button'))b.setAttribute('aria-disabled',!!(lost||idle||q.sent||b.no&&b.no()));mark()}}
+refresh=()=>{for(const show of marks)show();for(const b of $('#moves').querySelectorAll('button'))b.setAttribute('aria-disabled',!!(lost||idle||q.sent||b.no&&b.no()));mark()};
+// a marked button is larger and can take a line more, and the panel grows upward, under the buttons that act. So the
+// choices have from the start the height that they have with all of them marked
+if(first&&kind!='order'){room=()=>{const was=q.picked,show=()=>{for(const m of marks)m()};ch.style.minHeight='';q.picked=offered.map(c=>c.id);show();ch.style.minHeight=Math.ceil(ch.getBoundingClientRect().height)+'px';q.picked=was;show()};room()}}
 // Since your last choice, and what went by without a question
 function tellSince(q){const went=$('#went'),box=$('#since'),list=box.querySelector('ul'),own=q?ownTurns(G.frames):[];
 const before=q&&q.before;let told=before?wentBy(before[0],q.view,before[1]):[];
 // the pictures count each turn. A sentence with another number is not told
 if(told.length){const real=own.slice(before[0].turn||0,q.view.turn||0);told=told.filter(x=>!x.includes(' went by')||real.some(t=>t&&x.startsWith(t+' ')))}
-went.textContent=[...lives(before&&before[0],q&&q.view),...told].join('\n');
-const lines=q?since(q.view):[];list.textContent='';list.append(...lines.map(l=>el('li','',logLine(l,own))));box.hidden=!lines.length;box.open=lines.length<=4}
+went.textContent=[...lives(before&&before[0],q&&q.view),...losses(before&&before[0],q&&q.view),...told].join('\n');
+const lines=q?since(q.view):[];list.textContent='';list.append(...lines.map(l=>el('li','',logLine(l,own))));box.hidden=!lines.length;box.open=shut!==G.id}
+// the game in which the player closed the list
+let shut=null;
 // the newest line says what the question is about, so it is the one in sight. The title tells of the others
 function newest(){const b=$('#since');b.scrollTop=b.scrollHeight;cut()}
 function cut(){const b=$('#since'),up=b.open&&b.scrollTop>1,down=b.open&&b.scrollTop+b.clientHeight<b.scrollHeight-1;b.dataset.cut=up?down?'both':'up':down?'down':''}
-$('#since').onscroll=cut;$('#since').ontoggle=newest;new ResizeObserver(newest).observe($('#since'));
+$('#since').onscroll=cut;$('#since').ontoggle=()=>{shut=$('#since').open?null:G.id;newest()};new ResizeObserver(newest).observe($('#since'));
 // what the page knows about its server: the notice, the dimmed board and the Live button
 function status(){const n=$('#notice'),t=notice(lost,idle,heard,over),off=lost||idle;
 // written only when it changes, so a screen reader does not repeat it
@@ -639,13 +677,15 @@ addEventListener('keydown',e=>{if(B.open)return;if(/INPUT|SELECT|BUTTON|SUMMARY/
 let pin=null,foc=null,shown=null;
 // the card text goes with a click, an answer and a new drawing, and the mouse resting where it was does not bring it back. A reason stays (spec 071)
 let mouse='',still='';
-function drop(){if(shown)return;still=mouse;hide();rest()}
+function drop(){if(shown&&shown.dataset.why)return;still=mouse;hide();rest()}
+// an option whose text is cut at two lines: its whole text shows in the box of a card's text. It has it all for a screen reader
+const long=n=>!!(n&&n.matches&&n.matches('#ch button')&&n.firstChild.scrollHeight>n.firstChild.clientHeight);
 function hide(){hover=null;$('#tip').className='';$('#tip').style.display='none';if(shown)shown.removeAttribute('aria-describedby');shown=null}
-function tell(n){const t=$('#tip');if(shown!=n)hide();shown=n;n.setAttribute('aria-describedby','tip');t.textContent='';t.append(el('span','',n.dataset.why));t.style.display='block';const r=n.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';t.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+'px'}
+function tell(n){const t=$('#tip'),why=n.dataset.why;if(shown!=n)hide();shown=n;if(why)n.setAttribute('aria-describedby','tip');t.textContent='';t.append(el('span','',why||n.firstChild.textContent));t.style.display='block';const r=n.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';t.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+'px'}
 function rest(){const n=pin||foc;if(n)tell(n);else hide()}
-const there=n=>n&&n.isConnected&&n.dataset.why;
+const there=n=>n&&n.isConnected&&(n.dataset.why||long(n));
 function sync(){if(!there(pin))pin=null;if(!there(foc))foc=null;if(shown){if(there(shown))tell(shown);else rest()}}
-addEventListener('focusin',e=>{if(e.target.dataset.why)tell(foc=e.target)});
+addEventListener('focusin',e=>{const n=e.target;if(n.dataset.why||long(n)&&n.matches(':focus-visible'))tell(foc=n)});
 addEventListener('focusout',e=>{if(e.target==foc){foc=null;rest()}});
 addEventListener('click',e=>{const n=e.target.closest('[data-why]');if(n&&n!=pin)tell(pin=n);else if(n||pin){pin=foc=null;hide()}drop()});
 addEventListener('keydown',e=>{if(e.key=='Escape'){pin=foc=null;hide()}});
@@ -653,7 +693,7 @@ addEventListener('scroll',()=>{if(shown)tell(shown)},true);
 function point(at){const t=$('#tip'),x=at.x,n=at.n;hide();t.textContent='';const k=n?keyOf(n):'',shows=pics[k]===true,box=shows?el('div'):t;
 if(n){const c=G.cards[n]||{};box.append(el('b','',n+(c.cost?'  '+c.cost:'')),el('i','',c.type||''),el('span','',(c.text||'').replace(/\\n/g,'\n').replace(/CARDNAME/g,n)));if(x.dataset.more)box.append(el('i','',x.dataset.more))}else box.append(el('b','',x.dataset.h),el('span','',x.dataset.list));
 if(shows){t.className='p';t.append(picture(k),box)}hover=k?at:null;t.style.display=shows?'grid':'block';const w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(8,Math.min(innerWidth-w-8,at.left+14))+'px';t.style.top=(at.top+16+h>innerHeight?Math.max(8,at.top-h-12):at.top+16)+'px'}
-addEventListener('mousemove',e=>{const x=e.target.closest&&e.target.closest('[data-why],[data-n],[data-list]');mouse=e.clientX+','+e.clientY;if(x&&x.dataset.why){tell(x);return}if(!x||(!x.dataset.n&&!x.dataset.list)||listing&&listing.at.contains(x)){rest();return}if(mouse==still)return;still='';point({x,n:x.dataset.n,left:e.clientX,top:e.clientY})});
+addEventListener('mousemove',e=>{const x=e.target.closest&&e.target.closest('[data-why],[data-n],[data-list]');mouse=e.clientX+','+e.clientY;if(x&&x.dataset.why){tell(x);return}const o=e.target.closest&&e.target.closest('#ch button');if(long(o)){tell(o);return}if(!x||(!x.dataset.n&&!x.dataset.list)||listing&&listing.at.contains(x)){rest();return}if(mouse==still)return;still='';point({x,n:x.dataset.n,left:e.clientX,top:e.clientY})});
 let last=0;setInterval(()=>{if(G.live||!G.id||want=='live'||idle||lost)poll()},500);setInterval(()=>{tick();fetchPicture();if(playing&&!live&&Date.now()-last>=+$('#speed').value){last=Date.now();if(at<G.frames.length-1)go(at+1);else if(!G.live&&G.frames.length){playing=false;draw()}}},50);
 const M=$('#menu'),B=$('#builder'),T=$('#b_text'),GONE='Magic Table is not running any more. Start it again.';let O={launch:false},asked=false,touched=false,closed='',starts=0;
 function fill(s,items,def){const was=s.value;s.textContent='';for(const[v,n]of items){const o=el('option','',n);o.value=v;s.append(o)}const has=v=>items.some(x=>x[0]==v);s.value=touched&&has(was)?was:has(def)?def:items[0]?items[0][0]:''}
