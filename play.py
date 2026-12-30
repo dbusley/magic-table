@@ -24,6 +24,8 @@
 --votes N       ask N times per decision and take the most common answer (default 1; try 5 for small models)
 --minutes N     time limit for each game, a whole number, 0 for none (default 30 for each vote; none if you play)
 --plain         turn off the help given to the model (combat arithmetic and basic guardrails)
+--target-first  with a planeswalker to attack, ask the model for the target first, then for the
+                creatures. A trial, spec 079. Needs a model, and help.
 --compare       play each game twice, once plain and once with help, with the same --votes, and compare
 --save          write the results to a new file in benchmarks/ (needs a local or cloud model; list them with bench.py)
 --show          print each decision as it happens (never the opponent's, if you are playing)
@@ -33,7 +35,7 @@ points somewhere else."""
 
 from __future__ import annotations
 
-import argparse, ipaddress, json, os, re, secrets, shutil, signal, socket, ssl, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import argparse, ipaddress, json, os, re, secrets, shutil, signal, socket, ssl, subprocess, sys, threading, time, types, urllib.error, urllib.parse, urllib.request
 import bench, runtime, viewer
 
 H = os.path.dirname(os.path.abspath(__file__))
@@ -638,7 +640,7 @@ def read_choice(text):
 
 # ---------- one seat ----------
 class Seat:
-    def __init__(self, port, key, name, model, show, coach=True, votes=1):
+    def __init__(self, port, key, name, model, show, coach=True, votes=1, target_first=False):
         self.port, self.key, self.name, self.model, self.show, self.coach, self.votes = (
             port,
             key,
@@ -648,11 +650,14 @@ class Seat:
             coach and model is not None,
             votes,
         )
+        self.target_first = target_first
         self.plan, self.events, self.state, self.cards, self.seen = '', [], '', {}, {}
         self.shown = set()  # names the opponent has shown in this game
         self.facts, self.lethal, self.win = [], set(), None
         self.turns = {}  # as viewer.turn_owners gives
         self.n = dict(decisions=0, asked=0, bad=0, fallback=0, helped=0)
+        if target_first:  # only then, so that no other summary.json changes
+            self.n['target_first'] = dict(attacks=0, walker=0, failed=0)
         self.t = 0.0
         self.log = []
         self.d = 'D0'
@@ -1292,6 +1297,24 @@ class Seat:
                     print(e)
                     continue
                 return c, 'you'
+        answered = None
+        if (
+            self.target_first
+            and self.coach
+            and p['q'].startswith('ATTACK')
+            and any(' -> ' in l and not l.endswith('-> player') for l, _ in m)
+        ):
+            answered = self._ask_target_first(p, m, text)
+        answered = answered or self._vote(p, m, text)
+        if answered[0] is None:
+            self.n['fallback'] += 1
+            return self.fallback(p, m), 'FALLBACK: no usable answer'
+        picks, why, self.plan = answered
+        return picks, why
+
+    def _vote(self, p, m, text):
+        """One question, with its votes and retries: the picks, the reason and the plan. The
+        picks are None if no reply could be used."""
         base = [{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': text}]
         msgs = base
         tally = {}
@@ -1323,10 +1346,48 @@ class Seat:
                 break  # nobody can catch up
         if tally:
             key, (n, r) = max(tally.items(), key=lambda x: x[1][0])
-            self.plan = r[1][:300]
-            return list(key), (f'{n} of {good} votes: ' if votes > 1 else '') + r[2][:300]
-        self.n['fallback'] += 1
-        return self.fallback(p, m), 'FALLBACK: no usable answer'
+            why = (f'{n} of {good} votes: ' if votes > 1 else '') + r[2][:300]
+            return list(key), why, r[1][:300]
+        return None, '', ''
+
+    def _ask_target_first(self, p, m, text):
+        """An attack as two questions (spec 079), answered as `_vote` would answer it on today's
+        menu. None if it is to be asked as today."""
+        menu = [(self.you(self.spell(p, l)), cmd) for l, cmd in m]
+        old = types.SimpleNamespace(
+            name='',
+            label='',
+            mode='help',
+            question=p,
+            menus={'today': menu},
+            prompts={'today': text},
+        )
+        steps = _steps()
+        try:
+            case = steps._case(old)
+        except ValueError as e:
+            self.log.append(f'   target first: not asked ({e})')
+            return None
+
+        def ask(prompt, labels, lo, hi):
+            question = dict(kind='pick', q='', lo=lo, hi=hi)
+            return self._vote(question, [(x, x) for x in labels], prompt)
+
+        counts = self.n['target_first']
+        picks, why, _ = ask(steps.target_prompt(case), case.targets, 1, 1)
+        sent = None
+        if picks is not None:
+            target = case.targets[picks[0]]
+            creatures = steps._creatures(case, target)
+            prompt = steps.creatures_prompt(case, target)
+            sent, why_sent, plan = ask(prompt, creatures, 0, len(creatures))
+            counts['walker'] += picks != [0]
+        counts['attacks'] += 1
+        if sent is None:
+            counts['failed'] += 1
+            return None, '', ''
+        chosen = sorted(case.options[target, creatures[i]] - 1 for i in sent)
+        return chosen, f'target: {why} | creatures: {why_sent}', plan
 
     def cavern(self, label):
         """If this creature can be paid for with Cavern of Souls, return the tap that makes it uncounterable."""
@@ -1483,6 +1544,16 @@ def _counter():
         return e
 
 
+def _steps():
+    """tools/steps.py, which words the questions of --target-first. Loaded before the first game."""
+    tools = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import steps
+
+    return steps
+
+
 def minutes(a) -> int:
     """The time limit of a game in minutes, 0 for none. `a` has minutes (None for the default), votes, ada and ben."""
     if a.minutes is not None:
@@ -1573,6 +1644,7 @@ def one_game(a, k, models, show, label='', seed=None):
                         a.show and (w == 'me' or 'me' not in (a.ada, a.ben)),
                         not a.plain,
                         a.votes,
+                        getattr(a, 'target_first', False),  # app.py does not have the switch
                     )
                 )
         th = [threading.Thread(target=run, args=(x,), daemon=True) for x in seats]
@@ -1650,6 +1722,7 @@ def main():
     p.add_argument('--minutes')
     p.add_argument('--plain', action='store_true')
     p.add_argument('--compare', action='store_true')
+    p.add_argument('--target-first', action='store_true')
     p.add_argument('--save', action='store_true')
     p.add_argument('--no-view', action='store_true')
     p.add_argument('--show', action='store_true')
@@ -1678,6 +1751,20 @@ def main():
         if not os.path.isfile(d):
             sys.exit(f'No such deck file: {d}')
     kind = lambda w: w.split(':')[0]
+    if a.target_first:
+        if a.plain:
+            sys.exit('--target-first needs help, so it cannot be used with --plain.')
+        if a.compare:
+            sys.exit(
+                '--target-first cannot be used with --compare. '
+                'Play two runs and compare them with bench.py.'
+            )
+        if not {kind(a.ada), kind(a.ben)} & {'local', 'cloud'}:
+            sys.exit('--target-first needs a model in one of the seats.')
+        try:
+            _steps()
+        except (Exception, SystemExit) as e:
+            sys.exit(f'tools/steps.py cannot be loaded ({type(e).__name__}: {e}).')
     cloud = [(n, w) for n, w in (('Ada', a.ada), ('Ben', a.ben)) if kind(w) == 'cloud']
     keyed = [x for x in (a.key_env, a.key_file) if x is not None]
     key = bill = None
@@ -1737,6 +1824,7 @@ def main():
     counted = ('decisions', 'asked', 'bad', 'fallback', 'helped', 'seconds')
     totals = {n: dict.fromkeys(counted, 0) for n, _, _ in sets}
     played = {n: [] for n, _, _ in sets}
+    asked_first = dict(attacks=0, walker=0, failed=0)  # --target-first allows only one arm
     commit, dirty = _git() if a.save else ('', False)
     counter = _counter() if a.save else None
     ended = {n: [] for n, _, _ in sets}  # the folders of the games with a winner or a draw
@@ -1789,6 +1877,8 @@ def main():
                     games=played[n],
                 )
             )
+            if a.target_first:
+                arms[-1]['target_first'] = asked_first
         pilots = [f'{kind(x)}:{models[x].name}' if x in models else x for x in (a.ada, a.ben)]
         ctrl_c = signal.getsignal(signal.SIGINT)
 
@@ -1848,6 +1938,8 @@ def main():
                     ended[n].append(r.get('folder', ''))
                 for x in counted:
                     totals[n][x] += r['seats'].get(seat, {}).get(x, 0)
+                for x, count in r['seats'].get(seat, {}).get('target_first', {}).items():
+                    asked_first[x] += count
                 print(
                     f"Game {k}"
                     + (f' ({n})' if n else '')
