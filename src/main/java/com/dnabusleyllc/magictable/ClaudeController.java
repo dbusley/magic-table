@@ -1306,6 +1306,9 @@ public class ClaudeController extends PlayerControllerAi {
     if (sa.isSpell()) {
       r.add(String.valueOf(sa.getOptionalCosts()));
       r.add(sa.getMayPlay() == null ? "" : sa.getMayPlay().getId());
+      // The same cost can be for the card face down, and nothing is paid for either size.
+      r.add(sa.isCastFaceDown());
+      r.add(sa.hasParam("Prototype"));
     }
     return r;
   }

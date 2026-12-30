@@ -504,12 +504,44 @@ class PersonTest {
     return sa.getMayPlay().getHostCard().getName();
   }
 
+  /** Casts the choice with this id and returns the permanent that it becomes. */
+  private static Card castAndResolve(Board b, String id) {
+    SpellAbility sa = b.ask(p -> p.chooseSpellAbilityToPlay(), id).get(0);
+    int card = sa.getHostCard().getId();
+    b.ask(p -> p.playChosenSpellAbility(sa));
+    b.game.getStack().resolveStack();
+    return b.you.getCardsIn(ZoneType.Battlefield).stream()
+        .filter(c -> c.getId() == card)
+        .findFirst()
+        .orElseThrow(() -> new AssertionError(b.text()));
+  }
+
   @Test
   void differentChoicesStay() {
     Board hand = with(true, 3, "Plains");
     hand.inHand("Savannah Lions");
     hand.inHand("Savannah Lions");
     assertEquals(2, ways(hand, "Savannah Lions"), hand.text());
+
+    // Face up and face down cost the same, and each line casts its own.
+    Set<Boolean> down = new HashSet<>();
+    for (String id : List.of("#0", "#1")) {
+      Board b = with(true, 3, "Plains");
+      b.inHand("Proteus Machine");
+      assertEquals(2, ways(b, "Proteus Machine"), b.text());
+      down.add(castAndResolve(b, id).isFaceDown());
+    }
+    assertEquals(Set.of(true, false), down);
+    // When nothing is paid, a prototype card is free in both sizes.
+    Set<Integer> power = new HashSet<>();
+    for (String id : List.of("#0", "#1")) {
+      Board b = new Board(true);
+      b.yours("Omniscience");
+      b.inHand("Skitterbeam Battalion");
+      assertEquals(2, ways(b, "Skitterbeam Battalion"), b.text());
+      power.add(castAndResolve(b, id).getNetPower());
+    }
+    assertEquals(Set.of(2, 4), power);
 
     // Each thing that the rule compares, alone. An exact copy shows that the copy is found.
     assertEquals(1, waysWith(sa -> {}));

@@ -41,7 +41,7 @@ diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,1964 @@
+@@ -0,0 +1,1967 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -1350,6 +1350,9 @@ new file mode 100644
 +    if (sa.isSpell()) {
 +      r.add(String.valueOf(sa.getOptionalCosts()));
 +      r.add(sa.getMayPlay() == null ? "" : sa.getMayPlay().getId());
++      // The same cost can be for the card face down, and nothing is paid for either size.
++      r.add(sa.isCastFaceDown());
++      r.add(sa.hasParam("Prototype"));
 +    }
 +    return r;
 +  }
