@@ -11,6 +11,7 @@ import forge.game.ability.AbilityFactory;
 import forge.game.ability.AbilityKey;
 import forge.game.ability.SpellAbilityEffect;
 import forge.game.card.Card;
+import forge.game.card.CardCopyService;
 import forge.game.cost.Cost;
 import forge.game.mulligan.MulliganService;
 import forge.game.phase.PhaseType;
@@ -800,7 +801,10 @@ class PersonTest {
       List<String> seen = from.apply(b -> b.theirGraveyard(name));
       assertEquals(2, seen.size(), seen.toString());
       for (String title : seen) assertTrue(title.endsWith(": " + named), title);
-      for (Function<Board, Card> place : hidden) {
+      // An old copy of a card has no zone of its own that hides it: the card as it is now does.
+      List<Function<Board, Card>> also = new ArrayList<>(hidden);
+      also.add(b -> CardCopyService.getLKICopy(b.theirHand(name)));
+      for (Function<Board, Card> place : also) {
         List<String> got = from.apply(place);
         assertEquals(2, got.size(), got.toString());
         for (String title : got) assertTrue(title.endsWith(": "), title);
