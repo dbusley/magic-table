@@ -590,6 +590,11 @@ class Compare(unittest.TestCase):
         self.assertNotIn('target first', lines[0])
         self.assertTrue(lines[1].endswith(said), lines[1])
         self.assertTrue(lines[2].startswith('5 deals. Won by both 3'), lines[2])
+        # it stands before the other words, also in a run that never asked the two questions
+        arm = dict(arm, target_first=dict(attacks=0, walker=0, failed=0))
+        cloud = dict(two, arms=[arm], pilots=['cloud:NAME', 'ai'])
+        cloud['cloud'] = dict(no_temperature=['NAME'])
+        self.assertIn(said + ', no temperature: ', bench._listed(cloud)[0])
         # an old file, without the field
         self.assertNotIn('target first', bench._listed(RECORD)[0])
 

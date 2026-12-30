@@ -11,6 +11,8 @@ sys.path.insert(0, os.path.join(ROOT, 'tests'))
 import attacks, play, steps, target_first
 import test_bench
 
+# nothing listens here
+DEAD = 'http://127.0.0.1:1'
 BEAR = 'Grizzly Bear 2/2 [mine] id1'
 OGRE = 'Gray Ogre 3/3 [mine] id2'
 BIRD = 'Storm Crow 1/2 [mine] id3'
@@ -313,17 +315,29 @@ class TargetInGames(unittest.TestCase):
             self.assertEqual(run.exit, said, argv)
             self.assertEqual((run.calls, run.out), ([], ''), argv)
 
-    def run_games(self, *argv):
+        # a model in either seat is enough, on this computer or a cloud one
+        cloud = ['--url', DEAD, '--key-env', 'TEST_KEY_VARIABLE']
+        for argv in (
+            ['--ada', 'ai', '--ben', 'local'],
+            ['--ada', 'cloud:NAME', *cloud],
+            ['--ada', 'ai', '--ben', 'cloud:NAME', *cloud],
+        ):
+            with mock.patch.dict(os.environ, TEST_KEY_VARIABLE='12345678'):
+                run = test_bench.run(self, '--target-first', *argv)
+            self.assertEqual((run.exit, len(run.calls)), (None, 1), argv)
+
+    def run_games(self, *argv, replies, void=()):
         """play.main() with real games and seats, but no Java and no table. Each seat of a model
-        gets one attack."""
+        gets one attack a game. replies has, for each model's name, what it says in turn. The games
+        whose numbers are in void have no winner."""
         home, engine = test_bench.folder(self), test_bench.folder(self)
         os.mkdir(os.path.join(engine, 'lib'))
-        # the second game: nothing can be used
-        replies = iter([answer([2]), answer([1]), 'no', 'no', 'no', answer([1]), answer([])])
+        replies = {name: iter(said) for name, said in replies.items()}
+        tables = []
 
         class Model(test_bench.Model):
             def ask(self, messages, temp=0.3):
-                return next(replies)
+                return next(replies[self.name])
 
         class Seat(Table):
             def __init__(self, *a):
@@ -334,8 +348,10 @@ class TargetInGames(unittest.TestCase):
             stderr.close()
             stdout.write('ready\n')
             stdout.close()
+            tables.append(cmd)
+            end = 'the table stopped' if len(tables) in void else 'GAME OVER. Winner: Ada on turn 5'
             with open(os.path.join(os.path.dirname(stdout.name), 'result.txt'), 'w') as f:
-                f.write('seed 1\nGAME OVER. Winner: Ada on turn 5 | Ben lost\n')
+                f.write(f'seed 1\n{end}\n')
             return types.SimpleNamespace(stdin=io.BytesIO(), poll=lambda: None, kill=lambda: None)
 
         class Recorder:
@@ -391,17 +407,38 @@ class TargetInGames(unittest.TestCase):
         return record, summaries, out.getvalue()
 
     def test_record(self):
-        record, _, out = self.run_games('--save', '--no-view', '--games', '3', '--target-first')
+        saved = ('--save', '--no-view', '--target-first')
+        walker, face, nothing = [answer([2]), answer([1])], [answer([1]), answer([])], ['no'] * 3
+        # the second game is void, and its attack counts too
+        replies = {'stand-in/tiny': walker + nothing + face}
+        record, _, out = self.run_games(*saved, '--games', '3', replies=replies, void=(2,))
         (arm,) = record['arms']
+        self.assertEqual(arm['void'], 1, out)
         self.assertEqual(arm['target_first'], dict(attacks=3, walker=1, failed=1), out)
         self.assertEqual((arm['decisions'], arm['fallback']), (3, 1))
         self.assertIn(', target first: ', out)
 
-        record, summaries, out = self.run_games('--save', '--no-view', '--games', '1')
+        # the model in Ben's seat
+        seats = ('--ada', 'ai', '--ben', 'local')
+        replies = {'stand-in/tiny': walker}
+        record, _, out = self.run_games(*saved, *seats, replies=replies)
+        (arm,) = record['arms']
+        self.assertEqual(arm['seat'], 'Ben')
+        self.assertEqual(arm['target_first'], dict(attacks=1, walker=1, failed=0), out)
+
+        # a model in both seats: only the reported one counts
+        seats = ('--ada', 'local:one', '--ben', 'local:two')
+        replies = {'one': face, 'two': walker}
+        record, summaries, out = self.run_games(*saved, *seats, replies=replies)
+        self.assertEqual(summaries[0]['seats']['Ben']['target_first']['walker'], 1)
+        (arm,) = record['arms']
+        self.assertEqual(arm['target_first'], dict(attacks=1, walker=0, failed=0), out)
+
+        replies = {'stand-in/tiny': [answer([2])]}
+        record, summaries, out = self.run_games('--save', '--no-view', replies=replies)
         self.assertNotIn('target_first', record['arms'][0])
         self.assertNotIn('target_first', summaries[0]['seats']['Ada'])
         self.assertNotIn('target', out)
-
 
 if __name__ == '__main__':
     unittest.main()
