@@ -4,18 +4,31 @@ package com.dnabusleyllc.magictable;
 import static com.dnabusleyllc.magictable.SeatText.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import forge.card.CardStateName;
 import forge.card.GamePieceType;
 import forge.game.GameType;
+import forge.game.ability.AbilityFactory;
+import forge.game.ability.AbilityKey;
+import forge.game.ability.SpellAbilityEffect;
 import forge.game.card.Card;
+import forge.game.card.CardCopyService;
+import forge.game.cost.Cost;
 import forge.game.mulligan.MulliganService;
+import forge.game.phase.PhaseType;
+import forge.game.spellability.AlternativeCost;
+import forge.game.spellability.OptionalCost;
 import forge.game.spellability.SpellAbility;
 import forge.game.staticability.StaticAbility;
 import forge.game.trigger.Trigger;
+import forge.game.trigger.TriggerHandler;
+import forge.game.trigger.TriggerType;
 import forge.game.trigger.WrappedAbility;
 import forge.game.zone.ZoneType;
 import forge.util.MyRandom;
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -381,6 +394,465 @@ class PersonTest {
     b.inHand("Mountain");
     b.talk(p -> p.chooseCardsToDiscardToMaximumHandSize(2), "Shock;Shock", "#0;#1");
     assertTrue(b.text().contains("!! no option matches 'Shock'"), b.text());
+  }
+
+  /** A permission of the card's own to cast it from where it is. */
+  private static Card may(Card c, ZoneType from, String more) {
+    String mode = "Mode$ Continuous | Affected$ Card.Self | MayPlay$ True | ";
+    String zones = "EffectZone$ " + from + " | AffectedZone$ " + from;
+    c.getCurrentState()
+        .addStaticAbility(
+            StaticAbility.create(mode + zones + more, c, c.getCurrentState(), true));
+    c.getGame().getAction().checkStaticAbilities();
+    return c;
+  }
+
+  private static Board with(boolean person, int count, String land) {
+    Board b = new Board(person);
+    lands(b, count, land);
+    return b;
+  }
+
+  /** How often this card can be cast, which the text and the view have to agree on. */
+  private static int ways(Board b, String name) {
+    int views = b.views().size();
+    int before = b.text().length();
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+    long lines =
+        b.text().substring(before).lines().filter(l -> l.contains(" cast " + name + " {")).count();
+    long listed =
+        choices(b, views).stream()
+            .filter(c -> str(c, "kind").equals("cast"))
+            .filter(c -> str(map(c.get("card")), "name").equals(name))
+            .count();
+    assertEquals(lines, listed, b.text());
+    return (int) lines;
+  }
+
+  /** The boards of spec 070, each with the number of ways that are left. */
+  private static void boardsOfSpecSeventy(boolean person) {
+    String lions = "Savannah Lions", twice = "Think Twice", hellkite = "Nova Hellkite";
+    Board exile = with(person, 3, "Plains");
+    may(exile.yourExile(lions), ZoneType.Exile, "");
+    assertEquals(1, ways(exile, lions), exile.text());
+    Board instant = with(person, 3, "Island");
+    may(instant.yourExile(twice), ZoneType.Exile, "");
+    assertEquals(1, ways(instant, twice), instant.text());
+    Board limit = with(person, 3, "Plains");
+    may(limit.yourExile(lions), ZoneType.Exile, " | MayPlayLimit$ 1");
+    assertEquals(1, ways(limit, lions), limit.text());
+    Board free = with(person, 0, "Plains");
+    may(free.yourExile(lions), ZoneType.Exile, " | MayPlayWithoutManaCost$ True");
+    assertEquals(1, ways(free, lions), free.text());
+    Board top = with(person, 3, "Forest");
+    top.yours("Future Sight");
+    top.yourLibrary("Grizzly Bears");
+    assertEquals(1, ways(top, "Grizzly Bears"), top.text());
+    Board karador = with(person, 3, "Plains");
+    karador.yours("Karador, Ghost Chieftain");
+    karador.yourGraveyard(lions);
+    assertEquals(1, ways(karador, lions), karador.text());
+    Board both = with(person, 3, "Plains");
+    both.yours("Karador, Ghost Chieftain");
+    both.yours("Lurrus of the Dream-Den");
+    both.yourGraveyard(lions);
+    assertEquals(2, ways(both, lions), both.text());
+    Board flashback = with(person, 3, "Island");
+    flashback.yourGraveyard(twice);
+    assertEquals(1, ways(flashback, twice), flashback.text());
+    Board warp = with(person, 5, "Mountain");
+    warp.inHand(hellkite);
+    assertEquals(2, ways(warp, hellkite), warp.text());
+    // As in the first game with a friend's seat: warped, and castable from exile.
+    Board warped = with(person, 5, "Mountain");
+    may(warped.yourExile(hellkite), ZoneType.Exile, "");
+    assertEquals(2, ways(warped, hellkite), warped.text());
+  }
+
+  @Test
+  void aSpellIsOfferedOnce() {
+    boardsOfSpecSeventy(true);
+  }
+
+  @Test
+  void aSpellIsOfferedOnceToEverySeat() {
+    boardsOfSpecSeventy(false);
+  }
+
+  /** A second spell for the card, like its first but for this change. */
+  private static Card another(Card c, Consumer<SpellAbility> change) {
+    SpellAbility copy = c.getFirstSpellAbility().copy(c.getOwner());
+    change.accept(copy);
+    c.addSpellAbility(copy);
+    return c;
+  }
+
+  private static int waysWith(Consumer<SpellAbility> change) {
+    Board b = with(true, 5, "Island");
+    another(b.inHand("Think Twice"), change);
+    return ways(b, "Think Twice");
+  }
+
+  private static long activations(Board b) {
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+    return kinds(b, b.views().size() - 1).stream().filter("activate"::equals).count();
+  }
+
+  /** The name of the card whose permission the choice with this id uses. */
+  private static String permits(Board b, String id) {
+    SpellAbility sa = b.ask(p -> p.chooseSpellAbilityToPlay(), id).get(0);
+    return sa.getMayPlay().getHostCard().getName();
+  }
+
+  /** Casts the choice with this id and returns the permanent that it becomes. */
+  private static Card castAndResolve(Board b, String id) {
+    SpellAbility sa = b.ask(p -> p.chooseSpellAbilityToPlay(), id).get(0);
+    int card = sa.getHostCard().getId();
+    b.ask(p -> p.playChosenSpellAbility(sa));
+    b.game.getStack().resolveStack();
+    return b.you.getCardsIn(ZoneType.Battlefield).stream()
+        .filter(c -> c.getId() == card)
+        .findFirst()
+        .orElseThrow(() -> new AssertionError(b.text()));
+  }
+
+  @Test
+  void differentChoicesStay() {
+    Board hand = with(true, 3, "Plains");
+    hand.inHand("Savannah Lions");
+    hand.inHand("Savannah Lions");
+    assertEquals(2, ways(hand, "Savannah Lions"), hand.text());
+
+    // Face up and face down cost the same, and each line casts its own.
+    Set<Boolean> down = new HashSet<>();
+    for (String id : List.of("#0", "#1")) {
+      Board b = with(true, 3, "Plains");
+      b.inHand("Proteus Machine");
+      assertEquals(2, ways(b, "Proteus Machine"), b.text());
+      down.add(castAndResolve(b, id).isFaceDown());
+    }
+    assertEquals(Set.of(true, false), down);
+    // When nothing is paid, a prototype card is free in both sizes.
+    Set<Integer> power = new HashSet<>();
+    for (String id : List.of("#0", "#1")) {
+      Board b = new Board(true);
+      b.yours("Omniscience");
+      b.inHand("Skitterbeam Battalion");
+      assertEquals(2, ways(b, "Skitterbeam Battalion"), b.text());
+      power.add(castAndResolve(b, id).getNetPower());
+    }
+    assertEquals(Set.of(2, 4), power);
+
+    // Each thing that the rule compares, alone. An exact copy shows that the copy is found.
+    assertEquals(1, waysWith(sa -> {}));
+    assertEquals(2, waysWith(sa -> sa.setPayCosts(new Cost("3 U", false))));
+    assertEquals(2, waysWith(sa -> sa.setAlternativeCost(AlternativeCost.Dash)));
+    assertEquals(2, waysWith(sa -> sa.addOptionalCost(OptionalCost.Buyback)));
+    // Cleave: two spells on one face. Only their costs tell them apart.
+    Board cleave = with(true, 2, "Swamp");
+    lands(cleave, 2, "Forest");
+    cleave.inHand("Dig Up");
+    assertEquals(2, ways(cleave, "Dig Up"), cleave.text());
+    // Two permissions that read the same.
+    Board twice = with(true, 3, "Plains");
+    Card lions = twice.yourExile("Savannah Lions");
+    may(may(lions, ZoneType.Exile, ""), ZoneType.Exile, "");
+    assertEquals(2, ways(twice, "Savannah Lions"), twice.text());
+
+    // Both faces of a card, and then with nothing but the face between them.
+    for (boolean alike : new boolean[] {false, true}) {
+      Board b = new Board(true);
+      for (String land : List.of("Plains", "Island", "Swamp", "Mountain", "Forest"))
+        lands(b, 2, land);
+      Card esika = b.inHand("Esika, God of the Tree");
+      if (alike) {
+        SpellAbility front = esika.getFirstSpellAbility();
+        SpellAbility back = esika.getState(CardStateName.Backside).getFirstSpellAbility();
+        back.setDescription(front.getDescription());
+        back.setPayCosts(front.getPayCosts().copy());
+      }
+      b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+      assertEquals(
+          2, kinds(b, 0).stream().filter("cast"::equals).count(), alike + " " + b.text());
+    }
+
+    Board sets = with(true, 3, "Forest");
+    sets.yours("Mountain");
+    sets.yours("Plains");
+    sets.inHand("Thornscape Battlemage");
+    assertEquals(battlemage("", RED, WHITE, RED + ", " + WHITE), casts(sets));
+    // {1} with {4} and {2} with {3} are of one kind and cost the same. Both stay.
+    Board sums = with(true, 11, "Mountain");
+    Card shock = sums.inHand("Shock");
+    String optional = "Mode$ OptionalCost | EffectZone$ All | ValidCard$ Card.Self";
+    for (int i = 1; i <= 4; i++)
+      shock
+          .getCurrentState()
+          .addStaticAbility(
+              StaticAbility.create(
+                  optional + " | ValidSA$ Spell | Cost$ " + i,
+                  shock,
+                  shock.getCurrentState(),
+                  true));
+    assertEquals(16, ways(sums, "Shock"), sums.text());
+    Board pilot = with(false, 9, "Mountain");
+    pilot.inHand("Burst Lightning");
+    assertEquals(2, ways(pilot, "Burst Lightning"), pilot.text());
+
+    // Abilities are not looked at: three of Morphling's cost {U} and two cost {1}.
+    Board morphling = with(true, 2, "Island");
+    morphling.yours("Morphling");
+    assertEquals(5, activations(morphling), morphling.text());
+    String gain = "AB$ GainLife | Cost$ 0 | LifeAmount$ 1 | SpellDescription$ Gain 1 life.";
+    Board same = new Board(true);
+    Card bears = same.yours("Grizzly Bears");
+    bears.addSpellAbility(AbilityFactory.getAbility(gain, bears));
+    bears.addSpellAbility(AbilityFactory.getAbility(gain, bears));
+    assertEquals(2, activations(same), same.text());
+    // Except in the command zone, where spec 062 has its own rule.
+    Board command = new Board(GameType.Commander, true);
+    Card danitha = command.commander(command.you, "Danitha Capashen, Paragon");
+    command.you.createCommanderEffect();
+    String there = gain + " | ActivationZone$ Command";
+    danitha.addSpellAbility(AbilityFactory.getAbility(there, danitha));
+    danitha.addSpellAbility(AbilityFactory.getAbility(there, danitha));
+    assertEquals(1, activations(command), command.text());
+    lands(command, 3, "Plains");
+    assertEquals(1, ways(command, "Danitha Capashen, Paragon"), command.text());
+
+    // Two permissions of two cards: each line uses its own, and each only once a turn.
+    Board karador = with(true, 6, "Plains");
+    karador.yours("Karador, Ghost Chieftain");
+    karador.yours("Lurrus of the Dream-Den");
+    karador.yourGraveyard("Savannah Lions");
+    karador.yourGraveyard("Elite Vanguard");
+    List<String> uses = new ArrayList<>();
+    for (String id : List.of("#0", "#1")) uses.add(permits(karador, id));
+    assertEquals(
+        List.of("Karador, Ghost Chieftain", "Lurrus of the Dream-Den"),
+        uses.stream().sorted().toList());
+    SpellAbility first = karador.ask(p -> p.chooseSpellAbilityToPlay(), "#0").get(0);
+    String used = first.getMayPlay().getHostCard().getName();
+    karador.ask(p -> p.playChosenSpellAbility(first));
+    karador.game.getStack().resolveStack();
+    String other =
+        first.getHostCard().getName().equals("Savannah Lions")
+            ? "Elite Vanguard"
+            : "Savannah Lions";
+    assertEquals(1, ways(karador, other), karador.text());
+    assertNotEquals(used, permits(karador, "#0"));
+  }
+
+  private static List<String> asked(Board b) {
+    return b.text()
+        .lines()
+        .filter(l -> l.startsWith("? "))
+        .map(l -> l.substring(2, l.lastIndexOf("  [")))
+        .toList();
+  }
+
+  private static final String EERIE =
+      "Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room,"
+          + " put a +1/+1 counter on target creature.";
+  private static final String KITE =
+      "When this creature enters, it deals 1 damage to target creature an opponent controls.";
+
+  /** The title of the target question of each of the three cards. */
+  private static List<String> targetTitles(boolean person) {
+    Board scavenger = new Board(person);
+    scavenger.yours("Optimistic Scavenger");
+    scavenger.yours("Grizzly Bears");
+    scavenger.enters("Glorious Anthem");
+    scavenger.ask(p -> scavenger.stackTriggers(), "#0");
+    Board kite = new Board(person);
+    kite.theirs("Grizzly Bears");
+    kite.theirs("Hill Giant");
+    kite.enters("Nova Hellkite");
+    kite.ask(p -> kite.stackTriggers(), "#0");
+    Board armor = with(person, 1, "Plains");
+    armor.yours("Grizzly Bears");
+    armor.yours("Hill Giant");
+    armor.inHand("Ethereal Armor");
+    SpellAbility sa = armor.ask(p -> p.chooseSpellAbilityToPlay(), "#0").get(0);
+    armor.ask(p -> p.playChosenSpellAbility(sa), "#0");
+    return Stream.of(scavenger, kite, armor)
+        .flatMap(b -> asked(b).stream().filter(t -> t.startsWith("TARGET")))
+        .toList();
+  }
+
+  @Test
+  void targetQuestionsSayWhatFor() {
+    assertEquals(
+        List.of(
+            "TARGET for Optimistic Scavenger: " + EERIE,
+            "TARGET for Nova Hellkite: " + KITE,
+            "TARGET for Ethereal Armor: "),
+        targetTitles(true));
+    assertEquals(
+        List.of(
+            "TARGET for Optimistic Scavenger: ",
+            "TARGET for Nova Hellkite: ",
+            "TARGET for Ethereal Armor: Ethereal Armor"),
+        targetTitles(false));
+  }
+
+  private static final String VENDOR = "Use trigger? Spellbook Vendor: ";
+
+  /** Your combat begins, and the one trigger of that goes on the stack. */
+  private static void combatBegins(Board b) {
+    b.step(PhaseType.COMBAT_BEGIN, true);
+    b.game.getTriggerHandler().resetActiveTriggers();
+    b.game
+        .getTriggerHandler()
+        .runTrigger(TriggerType.Phase, AbilityKey.mapFromPlayer(b.you), false);
+    b.stackTriggers();
+    assertEquals(1, b.game.getStack().size());
+  }
+
+  /** The combat of your turn begins with a Spellbook Vendor and a land, and you say no. */
+  private static Board vendor(boolean person, boolean untapped) {
+    Board b = new Board(person);
+    b.yours("Spellbook Vendor");
+    b.yours("Plains").setTapped(!untapped);
+    combatBegins(b);
+    b.ask(
+        p -> {
+          b.game.getStack().resolveStack();
+          return null;
+        },
+        "#1");
+    assertTrue(b.game.getStack().isEmpty());
+    assertEquals(untapped ? 0 : 1, tapped(b));
+    return b;
+  }
+
+  @Test
+  void aTriggerThatCannotBePaidIsNotAsked() {
+    List<String> asked = asked(vendor(true, true));
+    assertEquals(1, asked.size(), asked.toString());
+    assertTrue(
+        asked.get(0).startsWith(VENDOR + "At the beginning of combat on your turn, you may pay"),
+        asked.get(0));
+    assertEquals(List.of(), asked(vendor(true, false)));
+    // And the answer is no.
+    Board broke = new Board(true);
+    broke.yours("Spellbook Vendor");
+    combatBegins(broke);
+    WrappedAbility unpaid = (WrappedAbility) broke.game.getStack().peekAbility();
+    assertFalse(broke.<Boolean>ask(p -> p.confirmTrigger(unpaid)));
+    assertEquals(List.of(VENDOR), asked(vendor(false, true)));
+    assertEquals(List.of(VENDOR), asked(vendor(false, false)));
+    // Without a cost there is nothing that could not be paid.
+    Board free = new Board(true);
+    free.yours("Soul's Attendant");
+    free.enters("Grizzly Bears");
+    free.stackTriggers();
+    free.ask(
+        p -> {
+          free.game.getStack().resolveStack();
+          return null;
+        },
+        "#1");
+    assertEquals(1, asked(free).size(), free.text());
+    assertTrue(asked(free).get(0).contains(": Whenever another creature enters"), free.text());
+  }
+
+  /**
+   * The titles of both questions about a trigger of a Nova Hellkite that is put where the call
+   * says, on a board where the opponent has two creatures.
+   */
+  private static List<String> about(Function<Board, Card> place) {
+    Board b = new Board(true);
+    b.theirs("Grizzly Bears");
+    b.theirs("Hill Giant");
+    Card kite = b.nowhere(b.you, "Nova Hellkite");
+    Trigger t =
+        kite.getTriggers().stream().filter(x -> x.getMode() == TriggerType.ChangesZone).findFirst()
+            .get();
+    Card there = place.apply(b);
+    SpellAbility sa = t.ensureAbility().copy(there, b.you, false);
+    sa.setTrigger(t);
+    sa.setOptionalTrigger(true);
+    b.ask(p -> p.askTargets(sa), "#0");
+    b.ask(p -> p.confirmTrigger(new WrappedAbility(t, sa, b.you)), "#1");
+    return asked(b);
+  }
+
+  /** The titles of both questions about a trigger of an effect that another card made. */
+  private static List<String> fromEffect(Function<Board, Card> source) {
+    Board b = new Board(true);
+    b.theirs("Grizzly Bears");
+    b.theirs("Hill Giant");
+    Card effect =
+        SpellAbilityEffect.createEffect(
+            null, source.apply(b), b.you, "Kite Effect", null, b.game.getNextTimestamp());
+    b.you.getZone(ZoneType.Command).add(effect);
+    return bothTitles(b, effect, "EFFECTSOURCE deals 1 damage.");
+  }
+
+  /** The same for a trigger that another card lent to a creature of yours. */
+  private static List<String> fromLender(Function<Board, Card> lender) {
+    Board b = new Board(true);
+    b.theirs("Grizzly Bears");
+    b.theirs("Hill Giant");
+    Card lent = lender.apply(b);
+    return bothTitles(b, b.yours("Llanowar Elves"), "ORIGINALHOST deals 1 damage.", lent);
+  }
+
+  private static List<String> bothTitles(Board b, Card host, String text, Card... lender) {
+    String script =
+        "Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self"
+            + " | TriggerDescription$ ";
+    Trigger t = TriggerHandler.parseTrigger(script + text, host, false);
+    for (Card c : lender) t.setCardState(c.getCurrentState());
+    SpellAbility sa =
+        AbilityFactory.getAbility("DB$ DealDamage | ValidTgts$ Creature | NumDmg$ 1", host);
+    sa.setActivatingPlayer(b.you);
+    sa.setTrigger(t);
+    sa.setOptionalTrigger(true);
+    b.ask(p -> p.askTargets(sa), "#0");
+    b.ask(p -> p.confirmTrigger(new WrappedAbility(t, sa, b.you)), "#1");
+    return asked(b);
+  }
+
+  @Test
+  void titlesKeepHiddenCards() {
+    String name = "Nova Hellkite";
+    List<String> told =
+        List.of("TARGET for Nova Hellkite: " + KITE, "Use trigger? Nova Hellkite: " + KITE);
+    assertEquals(told, about(b -> b.yours(name)));
+    assertEquals(told, about(b -> b.theirs(name)));
+    assertEquals(told, about(b -> b.inHand(name)));
+    assertEquals(told, about(b -> b.theirExile(name)));
+    List<Function<Board, Card>> hidden =
+        List.of(
+            b -> b.theirHand(name),
+            b -> b.theirLibrary(name),
+            b -> b.yourLibrary(name),
+            b -> b.faceDown(b.theirs(name)),
+            b -> b.faceDown(b.theirExile(name)));
+    for (Function<Board, Card> place : hidden) {
+      List<String> got = about(place);
+      assertEquals(2, got.size(), got.toString());
+      for (String title : got) assertTrue(title.endsWith(": "), title);
+    }
+    // The text of a trigger can name a second card.
+    String named = "Nova Hellkite deals 1 damage.";
+    for (var from :
+        List.<Function<Function<Board, Card>, List<String>>>of(
+            PersonTest::fromEffect, PersonTest::fromLender)) {
+      List<String> seen = from.apply(b -> b.theirGraveyard(name));
+      assertEquals(2, seen.size(), seen.toString());
+      for (String title : seen) assertTrue(title.endsWith(": " + named), title);
+      // An old copy of a card has no zone of its own that hides it: the card as it is now does.
+      List<Function<Board, Card>> also = new ArrayList<>(hidden);
+      also.add(b -> CardCopyService.getLKICopy(b.theirHand(name)));
+      for (Function<Board, Card> place : also) {
+        List<String> got = from.apply(place);
+        assertEquals(2, got.size(), got.toString());
+        for (String title : got) assertTrue(title.endsWith(": "), title);
+      }
+    }
   }
 
   /** A spell that an effect casts may be in no zone. The question is still about that card. */

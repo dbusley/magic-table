@@ -1057,6 +1057,31 @@ class Page(unittest.TestCase):
                 title = f'{name} would go to your {place}. Put it into the command zone instead?'
                 self.assertEqual(asks(title), title)
 
+    def test_titles_of_triggers(self):
+        eerie = (
+            'Eerie — Whenever an enchantment you control enters and whenever you fully unlock a'
+            ' Room, put a +1/+1 counter on target creature.'
+        )
+        kite = 'When this creature enters, it deals 1 damage to target creature an opponent controls.'
+        vendor = (
+            'At the beginning of combat on your turn, you may pay {1}. When you do, create a'
+            ' Sorcerer Role token attached to target creature you control. (If you control another'
+            ' Role on it, put that one into the graveyard. Enchanted creature gets +1/+1 and has'
+            ' "Whenever this creature attacks, scry 1.")'
+        )
+        want = {
+            f'TARGET for Optimistic Scavenger: {eerie}': f'Choose a target for Optimistic Scavenger: {eerie}',
+            f'TARGET for Nova Hellkite: {kite}': f'Choose a target for Nova Hellkite: {kite}',
+            'TARGET for Ethereal Armor: ': 'Choose a target for Ethereal Armor.',
+            f'Use trigger? Spellbook Vendor: {vendor}': f'Use trigger? Spellbook Vendor: {vendor}',
+        }
+        for title, text in want.items():
+            v = view('choose')
+            v['question']['title'] = title
+            (got,) = pure(('question', v))
+            self.assertEqual(got['text'], text)
+            self.assertNotRegex(got['text'], r'CARDNAME|\(\d+\)')
+
     def test_counters(self):
         self.assertEqual(self.call('counters', ''), '')
         self.assertEqual(self.call('counters', 'LORE'), 'LORE')
