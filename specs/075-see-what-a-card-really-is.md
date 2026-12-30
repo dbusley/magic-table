@@ -27,11 +27,13 @@ touches:
 
 ## 1. Purpose
 
-Three things confused the owner in a game with a friend on 2026-12-29:
+Five things confused the players in a game with a friend on 2026-12-29:
 
 - Ethereal Armor lay beside a Spider Token and Spellbook Vendor, and nothing said which one it was on.
 - Superior Spider-Man had copied Emeritus of Ideation. He had flying, ward {2} and an attack ability, but the page showed his own printed text and did not say that he had copied anything. A prepared spell that came with it lay in exile under his name.
 - The graveyard and the exile are only a number and a list of names. A player needs to read those cards.
+- Damage on a creature is a small gray word, easy to miss.
+- The friend cast Lightning Strike at a creature with ward {2} while two of their lands were untapped. Before ward asked for {2}, they cast a second one with those lands. So the table asked nothing and countered both, which is right by the rules. Nobody had told them that the question was still to come.
 
 All of it is public, and at a real table everybody can see it. It serves "start a game from the browser in under a minute" in `INTENT.md`, for a player who wants to finish the game too.
 
@@ -70,6 +72,8 @@ All of it is public, and at a real table everybody can see it. It serves "start 
     function wearing(player,players)   // Map: id of a permanent -> the cards attached to it, of both players, in the order of the battlefield
     function pile(cards,texts)         // [{name,as,cost,type,text}], newest first, for a pile's window
     function textOf(card,texts)        // {name,as,cost,type,text}: `now` where the card has it, else what is printed
+    function hurt(card)                // 'damage 2, 3 left', or '' for no damage or no toughness
+    function wardNote(stack,own)       // the note for a ward of the other player on the stack, or ''
 
 ## 4. Behavior
 
@@ -99,6 +103,14 @@ A creature's own marks, such as `attacking` and its counters, come first and are
 - A token that copies a card has that card's name and text already, and stays as it is.
 
 If Forge does not know what was copied, the type and the text are there without a name. A wrong name would be worse than none.
+
+### Damage
+
+A creature with damage has its own note, `damage 2, 3 left`, in the red that the page uses for a loss of life, before its other notes. It is never among those that are shortened. Power and toughness stay as the game has them. With deathtouch or indestructible the note is the same: it only subtracts. For a planeswalker nothing changes, because its loyalty goes down at once. The damage is gone when the turn ends, as in the game.
+
+### Ward
+
+While a ward ability of the other player is on the stack, the player it asks sees below the stack: `Ward: keep {2} ready. You are asked to pay when this resolves.` The cost is the one in the ability's own text. If the text has no cost that can be read, the note is `Ward: you are asked to pay when this resolves.` With several on the stack it stands once, for the top one. The player who controls the ward sees no note, and neither does a replay. When the table asks and when it does not stay as they are.
 
 ### The piles
 
@@ -156,12 +168,16 @@ If Forge does not know what was copied, the type and the text are there without 
   Check: tests/test_viewer.py::Seat.test_a_pile_opens_beside_a_question
 - **AC-11** A replay without the new fields looks as before.
   Check: tests/test_viewer.py::Page.test_an_older_replay_looks_as_before
-- **AC-12** The saved prompts do not change.
+- **AC-12** `hurt` and the red note: a 4/4 with 1 damage, one with none, a card without toughness, and a creature with an Aura, counters and damage, where the damage stays in sight.
+  Check: tests/test_viewer.py::Page.test_damage_is_easy_to_see
+- **AC-13** The player who has to pay for ward sees the note with the cost while it is on the stack, the other player and a replay do not, and two wards give one note.
+  Check: tests/test_viewer.py::Seat.test_ward_says_that_a_question_comes
+- **AC-14** The saved prompts do not change.
   Check: manual: `git diff` shows nothing under `tests/prompts/`, and `make verify` passes.
-- **AC-13** With five creatures, two of them with Auras, both names and life totals are in sight at 1440 by 813 and 1280 by 720, and the buttons of an attack do not move when a creature with an Aura is marked. The pull request has the numbers and a picture.
+- **AC-15** With five creatures, two of them with Auras, both names and life totals are in sight at 1440 by 813 and 1280 by 720, and the buttons of an attack do not move when a creature with an Aura is marked. The pull request has the numbers and a picture.
   Check: manual: the headless browser.
-- **AC-14** It works in a real game.
-  Check: manual: play the deck with Ethereal Armor and the one with Superior Spider-Man. Put the Armor on a creature, copy a creature from a graveyard, and read both piles of each player.
+- **AC-16** It works in a real game.
+  Check: manual: play the deck with Ethereal Armor and the one with Superior Spider-Man. Put the Armor on a creature, copy a creature from a graveyard, and read both piles of each player. Aim a spell at a creature with ward, once with the mana to pay and once without.
 
 ## 6. Context files
 
@@ -171,7 +187,7 @@ If Forge does not know what was copied, the type and the text are there without 
 - `viewer.html`: `card`, `lands`, `side`, `inPlay`, `point`, `placeList`, and the measuring in `fit` and `share` from spec 073.
 - `specs/063-invite-a-friend-the-server.md`, "What each side may know".
 
-About 230 lines of code are expected: 45 in Java and 185 in `viewer.html`.
+About 265 lines of code are expected: 45 in Java and 220 in `viewer.html`.
 
 ## 7. Open questions
 
@@ -179,3 +195,4 @@ About 230 lines of code are expected: 45 in Java and 185 in `viewer.html`.
 2. **How should a pile open?** In a window over the board, or always open at the side. The panel on the right stays as it is, as both players of the second game said. Suggestion: a window that opens with a click.
 3. **What should a copy show: what it is now, or also what is printed?** The printed text explains why he is still called Superior Spider-Man, but makes the box longer. Suggestion: both, with what it is now first.
 4. **Should Auras, copies and piles be one spec?** All three need the same functions of the page, and the first two the same rebuild of `runtime.zip`. Suggestion: one.
+5. **Should the page warn about ward before it asks?** The note is a hint that no other ability gets. But whoever spends the mana first loses the spell without a question. Suggestion: yes, for ward only.
