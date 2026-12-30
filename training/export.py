@@ -41,7 +41,7 @@ def line(model, source: bytes, decks: list[str]) -> str:
     bias = float(regression.intercept_[0]) - sum(w * float(m) for w, m in zip(weights, scaler.mean_))
     # no name in the page's script may end it
     names = json.dumps(decks, separators=(',', ':')).replace('<', '\\u003c')
-    return '%s{"model":"%s","decks":%s,"bias":%.6f,"weights":[%s]};' % (
+    return '%s{"model":"%s","known":%s,"bias":%.6f,"weights":[%s]};' % (
         _START,
         hashlib.sha256(source).hexdigest()[:12],
         names,

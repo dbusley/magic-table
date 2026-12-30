@@ -390,7 +390,7 @@ return`${answer.id?'Saved. ':''}${first} ${count}`}
 // One problem as text.
 function problem(p){return p.line?`Line ${p.line}: ${p.text}`:p.text}
 // The chance to win (spec 072). The next line is written by training/export.py, from training/model.py
-const CHANCE={"model":"a16a7c6e2c73","decks":["4-Color Reanimator","Dimir Control with Lanterns","Dimir Deceit","Mono-Red","Mono-White Auras"],"bias":-1.274256,"weights":[0.068358,0.088340,0.000867,0.403467,0.824085,0.261702,-0.067605,0.833552,-0.982612,-2.371390,1.614562,0.377879,-0.164018,2.031098,-1.234074,1.545881,0.946285,0.816867,-0.312419,-0.268130,1.102215,-0.761731]};
+const CHANCE={"model":"a16a7c6e2c73","known":["4-Color Reanimator","Dimir Control with Lanterns","Dimir Deceit","Mono-Red","Mono-White Auras"],"bias":-1.274256,"weights":[0.068358,0.088340,0.000867,0.403467,0.824085,0.261702,-0.067605,0.833552,-0.982612,-2.371390,1.614562,0.377879,-0.164018,2.031098,-1.234074,1.545881,0.946285,0.816867,-0.312419,-0.268130,1.102215,-0.761731]};
 // The picture that stands for the turn of frames[at]: the first one after the draw, or the latest so far, as the index has it
 function startOf(frames,at){const turn=(frames[at]||{}).turn;let found=null;
 for(let i=0;turn&&i<=at;i++){const f=frames[i];if(f.turn!==turn)continue;if(typeof f.phase!='string')return null;found=f;if(phaseOf(f)!='Draw')break}
@@ -483,9 +483,12 @@ function side(box,p,f,first,piles,odds){if(!box.firstChild){const bar=el('div','
 const[bar,h,field]=box.children,[img,say,b]=bar.children;b.textContent='';h.textContent='';field.textContent='';field.setAttribute('aria-label',p.name+"'s battlefield");bar.className='bar'+(f.active==p.name?' on':'');
 // the bubble stays in the page between redraws, so focus and an open reason survive them
 const why=bubble(p.name);say.hidden=!G.feed.some(x=>x.who==p.name&&reason(x));say.style.visibility=why?'':'hidden';say.firstChild.textContent=why;say.dataset.why=why;const l=el('span','life',p.life),was=lastLife[p.name];if(was!=null&&was!=p.life){l.classList.add(p.life<was?'hit':'up');setTimeout(()=>l.classList.remove('hit','up'),900)}lastLife[p.name]=p.life;
-img.hidden=!/^(Ada|Ben)$/.test(p.name);img.alt='';if(!img.hidden&&img.getAttribute('src')!='/'+p.name.toLowerCase()+'.svg')img.src='/'+p.name.toLowerCase()+'.svg';const known=el('span','meta',(G.pilots?G.pilots[p.name=='Ben'?1:0]+' · ':'')+`${p.hand.length} in hand · ${p.lib} in library`);b.append(l,el('span','who',p.name),known);
-if(odds&&odds[p.name]!=null){const c=el('span','',' · '+chanceText(odds[p.name]));c.dataset.why=`An estimate from what ${p.name} can see at the start of this turn: life, lands, creatures and cards in hand. It learned from games between Forge's AI and small local models, so it takes a person to play like Forge's AI.`+((G.decks||[]).every(d=>CHANCE.decks.includes(d))?'':' It has never seen one of these decks, so take it as a rough guess.');known.append(c)}
-const wide=known.children[0];say.style.setProperty('--odds',(wide?wide.getBoundingClientRect().width:0)+'px');for(const[pile,cards,head]of[['graveyard',p.gy,'Graveyard'],['exile',p.ex,'Exile']]){if(pile=='exile'&&!cards.length)continue;
+img.hidden=!/^(Ada|Ben)$/.test(p.name);img.alt='';if(!img.hidden&&img.getAttribute('src')!='/'+p.name.toLowerCase()+'.svg')img.src='/'+p.name.toLowerCase()+'.svg';const meta=el('span','meta',(G.pilots?G.pilots[p.name=='Ben'?1:0]+' · ':'')+`${p.hand.length} in hand · ${p.lib} in library`);b.append(l,el('span','who',p.name),meta);
+if(odds&&odds[p.name]!=null){const c=el('span','',' · '+chanceText(odds[p.name]));
+// while a person plays, the note goes by their own deck alone: it would else say something about the other (spec 072)
+const own=(G.pilots||[]).includes('you')&&(G.live!==false||!G.result),unseen=!(own?[G.decks[p.name=='Ben'?1:0]]:G.decks).every(d=>CHANCE.known.includes(d));
+c.dataset.why=`An estimate from what ${p.name} can see at the start of this turn: life, lands, creatures and cards in hand. It learned from games between Forge's AI and small local models, so it takes a person to play like Forge's AI.`+(unseen?` It has never seen ${own?'your deck':'one of these decks'}, so take it as a rough guess.`:'');meta.append(c)}
+const wide=meta.children[0];say.style.setProperty('--odds',(wide?wide.getBoundingClientRect().width:0)+'px');for(const[pile,cards,head]of[['graveyard',p.gy,'Graveyard'],['exile',p.ex,'Exile']]){if(pile=='exile'&&!cards.length)continue;
 const s=el('span','meta',`${pile} ${cards.length}`);s.dataset.list=[...cards].reverse().map(c=>c.n||(pile=='exile'?'a face-down card':'')).join('\n');s.dataset.h=head+', newest first';b.append(s)}
 b.children[1].dataset.who=p.name;
 for(const x of commanders(p)){const s=el('span','meta',x.text);s.dataset.n=x.name;b.append(s)}

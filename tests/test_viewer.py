@@ -4685,15 +4685,78 @@ class Source(unittest.TestCase):
         self.assertIn('flex-wrap:wrap', rule('header.told'))
 
     def test_no_deck_name_at_the_table(self):
-        # /game still sends the decks and, while a game is on, a label that names them
-        self.assertNotRegex(HTML, r'\bG\.(decks|label)\b')
+        # /game still sends the decks and, while a game is on, a label that names them. Only viewOf,
+        # for the chance to win, and side(), for its note, may read the decks (spec 072)
+        may = [
+            page_part('function viewOf(', '// The same numbers'),
+            page_part('function side(', 'let held='),
+        ]
+        rest = HTML
+        for part in may:
+            self.assertEqual(rest.count(part), 1)
+            rest = rest.replace(part, '')
+        self.assertNotRegex(HTML, r'\bG\.label\b')
         self.assertIn("el('span','who',p.name),", HTML)
-        # only the New game menu has decks, its own or a format's (spec 062), and nothing renames the
-        # browser's tab
-        self.assertNotRegex(HTML, r'(?<!\bO)(?<!\boffered)\.decks\b')
+        # elsewhere only the New game menu has decks, its own or a format's (spec 062), and nothing
+        # renames the browser's tab
+        self.assertNotRegex(rest, r'(?<!\bO)(?<!\boffered)\.decks\b')
+        # nor by another way of writing it
+        self.assertNotRegex(HTML, r"""\[\s*['"`]decks['"`]\s*\]|[{,]\s*decks\s*[:,}=]""")
         self.assertIn('const f=(O.formats||[]).find(', HTML)
         self.assertIn('offered=f||O;', HTML)
         self.assertNotIn('document.title', HTML)
+
+    @unittest.skipUnless(NODE, 'Node is not installed: check AC-13 of spec 072 by hand')
+    def test_no_deck_name_reaches_the_page(self):
+        # everything that draw() writes: texts, hover texts, attributes and any other property
+        frames = [frame(n, turn=n, active=who) for n, who in enumerate(('Ada', 'Ben', 'Ada'), 1)]
+        for f in frames:
+            f['players'] = [dict(p, life=20, lib=50, hand=[], gy=[], ex=[]) for p in f['players']]
+        decks = ['Zzq One', 'Zzq Two']
+        top = dict(id='g', frames=frames, feed=[], cards={}, decks=decks, label='Zzq label')
+        games = [
+            dict(top, pilots=pilots, live=live, result='' if live else 'Ada wins on turn 3')
+            for pilots in (['m', "Forge's AI"], ['you', "Forge's AI"], ["Forge's AI", 'you'])
+            for live in (True, False)
+        ]
+        code = (
+            PAGE
+            + page_line('const $=q=>')
+            + page_part('// pure:start', '// pure:end')
+            + page_line('const nice=')
+            + page_line('let held={},drawn=')
+            + page_part('function side(', 'let held=')
+            + page_part('function keep(', 'function phases(')
+            + page_part('function draw(){', 'function go(')
+            + """
+let G, at = 1, playing = false, live = false, hands = true, pin, foc, ids, lastLife = {};
+const bubble = () => '', scrolled = () => {}, card = () => node('div'), lands = card;
+const phases = () => {}, fit = phases, sync = phases, hide = phases, status = phases;
+const mark = phases, drop = phases, stepping = () => false, openQuestion = () => null;
+const plain = document.createElement;
+document.createElement = tag => {
+    const e = Object.assign(plain(tag), {attributes: {}, classList: {add() {}, remove() {}},
+        style: {setProperty() {}}});
+    e.setAttribute = (k, v) => { e.attributes[k] = String(v) };
+    e.getAttribute = k => e.attributes[k];
+    if (tag == 'button') e.append(node('span'));
+    Object.defineProperty(e, 'firstChild', {get() { return this.children[0] }});
+    return e };
+const strings = x => typeof x == 'string' ? [x] : x && typeof x == 'object'
+    ? Object.entries(x).filter(([k]) => k != 'parent' && k != 'textContent')
+        .flatMap(([, v]) => strings(v))
+    : [];
+const [games] = JSON.parse(SENT());
+process.stdout.write(JSON.stringify(games.map(game => {
+    for (const k in nodes) delete nodes[k];
+    G = game; draw(); return strings(nodes).join('\\n') })));
+"""
+        )
+        for g, text in zip(games, page_run(code, [games])):
+            # the number and its note are there, so the walk did reach them
+            self.assertIn('to win', text, g['pilots'])
+            self.assertIn('It has never seen', text)
+            self.assertNotIn('Zzq', text)
 
     def test_contrast_on_every_tint(self):
         least = {

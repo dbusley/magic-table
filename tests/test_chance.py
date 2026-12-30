@@ -268,14 +268,52 @@ class Page(unittest.TestCase):
         none([], 0)
         none(frames, 7)
 
+    def test_the_opponents_deck_changes_nothing(self):
+        frames, known = made_up(5), _known()
+        note = ' It has never seen your deck, so take it as a rough guess.'
+        for seat, pilots in enumerate((('you', "Forge's AI"), ("Forge's AI", 'you'))):
+            name = NAMES[seat]
+            for mine, unseen in ((known[0], False), ('My own deck', True)):
+                seen = []
+                for theirs in (known[1], 'Their secret deck', '', None):
+                    decks = [mine, theirs] if seat == 0 else [theirs, mine]
+                    g = game(frames, pilots, live=True, decks=decks)
+                    numbers = odds(g, frames, *range(3, len(frames)))
+                    bar = dict(feed=[], decks=decks, pilots=pilots, live=True, result='')
+                    text, whys = said(bar, name, numbers[-1])
+                    seen.append([numbers, text, whys])
+                    self.assertEqual(list(numbers[-1]), [name])
+                    self.assertEqual(whys[0].endswith(note), unseen, whys)
+                    self.assertNotIn('one of these', whys[0])
+                self.assertTrue(all(x == seen[0] for x in seen), seen)
+
     def test_the_bar_says_it(self):
-        code = (
-            PAGE
-            + 'const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;'
-            + 'if(x!=null)e.textContent=x;return e};\n'
-            + PURE
-            + page_part('function side(', 'let held=')
-            + """
+        known = _known()
+        note = (
+            'An estimate from what Ada can see at the start of this turn: life, lands, creatures '
+            'and cards in hand. It learned from games between Forge\'s AI and small local models, '
+            'so it takes a person to play like Forge\'s AI.'
+        )
+        rough = ' It has never seen one of these decks, so take it as a rough guess.'
+        # a finished game, also one of a person, goes by both decks
+        for decks, says in ((known[:2], note), ([known[0], 'My own deck'], note + rough)):
+            for pilots in ((), ('you', "Forge's AI")):
+                over = dict(feed=[], decks=decks, pilots=pilots, live=False, result='Ada wins')
+                text, whys = said(over, 'Ada', {'Ada': 0.62})
+                self.assertTrue(text.endswith('3 in hand · 50 in library · 62% to win'), text)
+                self.assertEqual(whys, [says])
+        self.assertTrue(said(over, 'Ada', {})[0].endswith('50 in library'))
+
+
+def said(g, name, numbers):
+    """What side() writes about this player: the line, and its hover texts."""
+    code = (
+        PAGE
+        + 'const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;'
+        + 'if(x!=null)e.textContent=x;return e};\n'
+        + PURE
+        + page_part('function side(', 'let held=')
+        + """
 const [G, p, odds] = JSON.parse(SENT());
 const bubble = () => '', scrolled = () => {}, lastLife = {}, ids = new Set(), hands = true;
 const card = () => node('div'), lands = () => node('div'), box = node('div');
@@ -287,23 +325,16 @@ side(box, p, {active: 'Ada'}, false, {}, odds);
 const meta = box.children[0].children[2].children[2];
 process.stdout.write(JSON.stringify([meta.textContent, meta.children.map(c => c.dataset.why)]));
 """
-        )
-        line = re.search(r'(?m)^const CHANCE=(.*);$', HTML)[1]
-        known = json.loads(line)['decks']
-        note = (
-            'An estimate from what Ada can see at the start of this turn: life, lands, creatures '
-            'and cards in hand. It learned from games between Forge\'s AI and small local models, '
-            'so it takes a person to play like Forge\'s AI.'
-        )
-        rough = ' It has never seen one of these decks, so take it as a rough guess.'
-        for decks, says in ((known[:2], note), ([known[0], 'My own deck'], note + rough)):
-            r = node(code, json.dumps([dict(feed=[], decks=decks), player('Ada'), {'Ada': 0.62}]))
-            self.assertEqual(r.returncode, 0, r.stderr)
-            text, whys = json.loads(r.stdout)
-            self.assertTrue(text.endswith('3 in hand · 50 in library · 62% to win'), text)
-            self.assertEqual(whys, [says])
-        r = node(code, json.dumps([dict(feed=[], decks=known), player('Ada'), {}]))
-        self.assertTrue(json.loads(r.stdout)[0].endswith('50 in library'), r.stderr)
+    )
+    r = node(code, json.dumps([g, player(name), numbers]))
+    if r.returncode:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+def _known():
+    """The decks that the model in the page has seen."""
+    return json.loads(re.search(r'(?m)^const CHANCE=(.*);$', HTML)[1])['known']
 
 
 def _last_of_turns(frames):
@@ -373,9 +404,9 @@ class Export(unittest.TestCase):
         self.assertNotIn('</', line)
         self.assertTrue(line.startswith('const CHANCE=') and line.endswith(';'), line)
         said = json.loads(line[len('const CHANCE=') : -1])
-        self.assertEqual(sorted(said), ['bias', 'decks', 'model', 'weights'])
+        self.assertEqual(sorted(said), ['bias', 'known', 'model', 'weights'])
         self.assertEqual(said['model'], hashlib.sha256(b'the source').hexdigest()[:12])
-        self.assertEqual(said['decks'], ['A </script>', 'B'])
+        self.assertEqual(said['known'], ['A </script>', 'B'])
         self.assertEqual(len(said['weights']), 22)
         for number in re.findall(r'-?\d+\.\d+', line):
             self.assertEqual(len(number.split('.')[1]), 6, number)
@@ -426,7 +457,7 @@ class Export(unittest.TestCase):
             first, line, last = read(folder, 'viewer.html').splitlines()
             self.assertEqual((first, last), ('first', 'last'))
             said = json.loads(line[len('const CHANCE=') : -1])
-            self.assertEqual(said['decks'], ['Dimir Deceit', 'Mono-Red'])
+            self.assertEqual(said['known'], ['Dimir Deceit', 'Mono-Red'])
             examples = json.loads(read(folder, 'tests', 'chances.json'))
             self.assertEqual(len(examples), 200)
             self.assertEqual(sorted(examples[0]['view']), sorted(data.View._fields))
