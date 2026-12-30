@@ -1,7 +1,7 @@
 ---
 id: "072-win-probability-on-the-page"
 title: "The page shows each player's chance to win"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "048-win-probability-data-and-test"
@@ -14,6 +14,9 @@ touches:
   - "viewer.html"
   - "app/src/main/java/com/dnabusleyllc/magictable/app/Table.java"
   - "app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/LauncherTest.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/SameAsPythonTest.java"
+  - "tests/test_viewer.py"
   - "README.md"
   - "docs/ARCHITECTURE.md"
   - "specs/README.md"
@@ -51,9 +54,9 @@ It learns on `split(load(db)).train`, so the page has the model that `evaluate.p
 
 1. In `viewer.html` it replaces the one line that starts with `const CHANCE=`:
 
-       const CHANCE={"model":"0123456789ab","decks":["..."],"bias":0.0,"weights":[0.0]};
+       const CHANCE={"model":"0123456789ab","known":["..."],"bias":0.0,"weights":[0.0]};
 
-   `model` is the first 12 characters of the SHA-256 of `training/model.py`. `decks` has the names of the decks in the training set, sorted. `weights` has one number for each line of `features`, in that order. They are for the plain features: the scaler is worked into `weights` and `bias`. Numbers have 6 decimals.
+   `model` is the first 12 characters of the SHA-256 of `training/model.py`. `known` has the names of the decks in the training set, sorted. It is not called `decks`, because spec 064 lets nothing with that word in double quotes reach a friend. `weights` has one number for each line of `features`, in that order. They are for the plain features: the scaler is worked into `weights` and `bias`. Numbers have 6 decimals.
 
 2. `tests/chances.json` has 200 made-up views with the chance that Python gives for each: `[{"view": {...}, "chance": 0.123456}]`. The views come from `random.Random(72)`, with card names from a fixed list in `export.py`. Nothing in the file comes from a saved game.
 
@@ -72,7 +75,7 @@ It learns on `split(load(db)).train`, so the page has the model that `evaluate.p
 
 > An estimate from what NAME can see at the start of this turn: life, lands, creatures and cards in hand. It learned from games between Forge's AI and small local models, so it takes a person to play like Forge's AI.
 
-For a deck that is not in `decks` it adds: `It has never seen one of these decks, so take it as a rough guess.`
+For a deck that is not in `known` it adds: `It has never seen one of these decks, so take it as a rough guess.` In a person's own game, while it runs, only their own deck counts for this, and the words are `It has never seen your deck, so take it as a rough guess.` Otherwise the note would say something about the opponent's deck.
 
 **ADR 0009**, "The page works out the chance to win", status `accepted, with spec 072`. It says: training, testing and exporting stay in Python, as ADR 0007 decides. The page holds the weights and does the sum, because playing without a model must never need Python, and because the page already has only what its viewer may see. What gets harder: a change to `features()` has to be made twice, and a test compares the two.
 
@@ -93,6 +96,8 @@ For a deck that is not in `decks` it adds: `It has never seen one of these decks
 A person's own game shows the number without a setting and gets no mark for it: the number never names a move.
 
 For both, the page works out the chance from each side's view. Ada's number is the middle between her own chance and 100% minus Ben's.
+
+**Deck names (version 2, agreed by the owner on 2026-12-29).** Spec 053 AC-1 says that the page does not read the names of a game's decks. From this spec on it may read them in `viewOf` and for the note above, only to work these out. In a person's own game, while it runs, it reads only their own. It never shows one, puts one into the page's elements, or says anything about the opponent's. What spec 053 is for stays as it is: no deck name at the table. Its test `test_no_deck_name_at_the_table` changes to check that.
 
 **When there is no number.** Before turn 1, in a picture where a player has 0 life or less, once the result is shown on the last picture, in a game with a `format`, in a game with `a friend`, and when something in the picture is missing. Then the bar is as it is today. An error here never stops the page from drawing.
 
@@ -126,6 +131,9 @@ For both, the page works out the chance from each side's view. Ada's number is t
   Check: manual: measure both bars in the headless browser with and without the number.
 - **AC-12** The chances on the page are worth showing: `training/evaluate.py` without `--test` gives the model a lower Brier score than the baseline, with the whole 95% range of the gain above 0. The pull request has the numbers.
   Check: manual: run it in `build/training`.
+- **AC-13** No deck name is on the page of a game, in its text, its hover text or its attributes, and in a person's running game the number and the note are the same whatever the opponent's deck is called. The name of a deck is read nowhere but in the functions named under "Deck names".
+  Check: tests/test_viewer.py::Source.test_no_deck_name_at_the_table
+  Check: tests/test_chance.py::Page.test_the_opponents_deck_changes_nothing
 
 ## 6. Context files
 

@@ -1972,6 +1972,56 @@ class TableTest {
     }
   }
 
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void helpIsTold() throws Exception {
+    Path folder = standIn(temp.resolve("help"));
+    Pilots.Model model = new Pilots.Model(PilotsTest.MODEL, "http://127.0.0.1:1/v1");
+    // the players, whether the models have help, and what the page is told of Ada and Ben
+    record Case(String ada, String ben, boolean help, String told) {}
+    for (Case each :
+        List.of(
+            new Case(LOCAL, "ai", true, "[true,null]"),
+            new Case("me", LOCAL, false, "[null,false]"),
+            new Case(LOCAL, LOCAL, true, "[true,true]"))) {
+      Table table =
+          new Table(
+              folder,
+              1,
+              new Table.Player("Ada", each.ada(), "red"),
+              new Table.Player("Ben", each.ben(), "auras"),
+              LONG);
+      table.with(new Pilots(folder, null), Map.of(LOCAL, model), 1, each.help());
+      // What play() does when the game's process is ready. No pilot is started.
+      var begin = Table.class.getDeclaredMethod("begin", String.class);
+      begin.setAccessible(true);
+      begin.invoke(table, "a-game");
+      assertEquals(each.told(), ((ObjectNode) PersonTest.field(table, "meta")).get("help") + "");
+    }
+    // The answer to a friend is built field by field, and does not get it.
+    Files.writeString(folder.resolve("decks/views"), PersonTest.KEEP + "\n");
+    Table table =
+        new Table(
+            folder,
+            1,
+            new Table.Player("Ada", "me", "red"),
+            new Table.Player("Ben", "friend", "auras"),
+            null);
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try {
+      Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
+      until(
+          "the friend's question",
+          () -> table.shownToFriend(0, 0).path("seat").path("decision").asInt() == 1);
+      assertFalse(table.shownToFriend(0, 0).has("help"));
+      assertEquals("[null,null]", table.shown("live", 0, 0, "Ada", 0).get("help") + "");
+      table.stop();
+      done(playing);
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
   private static List<String> sorted(JsonNode object) {
     return object.properties().stream().map(Map.Entry::getKey).sorted().toList();
   }

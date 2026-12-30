@@ -547,6 +547,15 @@ final class Table {
                   ? "a friend"
                   : player.pilot().equals("ai") ? "Forge's AI" : models.get(player.pilot()).name());
     }
+    // Whether a model has help, for the chance to win on the page (spec 072).
+    ArrayNode helped = meta.putArray("help");
+    for (Player player : List.of(ada, ben)) {
+      if (Player.local(player.pilot())) {
+        helped.add(help);
+      } else {
+        helped.addNull();
+      }
+    }
     if (!sitters.isEmpty()) {
       // The owner's page knows of the owner's seat only.
       sitters.keySet().stream()
