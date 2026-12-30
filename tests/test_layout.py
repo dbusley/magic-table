@@ -45,7 +45,7 @@ const asks={main:ask(['pass','next','turn']),second:ask(['pass','next','turn'],{
 const frame={turn:7,phase:'MAIN1',active:'Ada',at:0,nlog:1,log:['Turn: Turn 7 (Ada)'],stack:[],players:[you,them].map(p=>({name:p.name,life:p.life,lib:p.library,
   hand:p==you?hand.map((n,i)=>({i:100+i,n})):[1,2,3,4].map(()=>({i:0,n:''})),gy:[],ex:[],bf:p.battlefield.map(c=>Object.assign({i:c.id,n:c.name},c.creature?{pt:'2/2'}:{l:1}))}))};
 // a server for each size, so that the sizes are measured at the same time
-const table=()=>{let decision=0,view=null,refuse='',has=0;
+const table=()=>{let decision=0,view=null,refuse='',has=0;const frames=[frame];
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   const send=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)},json=x=>send('application/json',JSON.stringify(x));
   if(u.pathname=='/')return send('text/html; charset=utf-8',page);
@@ -54,10 +54,10 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   if(u.pathname=='/options')return json({launch:true,running:true,person:true,note:'',error:'',decks:[],models:[]});
   if(req.method=='POST'){req.resume();return req.on('end',()=>{if(!refuse)decision=0;json({error:refuse})})}
   if(u.pathname!='/game'){res.writeHead(404);return res.end()}
-  const a={id:'g1',live:true,frames:[frame].slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
+  const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
   if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[]};if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
   json(a)});
-return{server,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r}}};
+return{server,frames,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r}}};
 
 (async()=>{
 const child=spawn(shell,['--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--disable-background-networking',
@@ -88,7 +88,7 @@ const SAID=id=>`(()=>{const x=document.querySelector('${id}'),line=document.quer
   await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:false});
   await cdp('Page.navigate',{url:'about:blank'});await cdp('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`});
   await until(`!!document.querySelector('#q')`);
-  return{T,at,cdp,run,comes,check,SENTENCES,SAID}};
+  return{T,at,cdp,run,until,comes,check,SENTENCES,SAID}};
 const measure=async([w,h])=>{const{T,at,cdp,run,comes,check,SENTENCES,SAID}=await open([w,h]);
   const heights=new Set();
   for(const[name,v]of Object.entries(asks)){await comes(v);
@@ -138,17 +138,54 @@ const BUTTONS=`(()=>{const strip=document.querySelector('#ask'),a=strip.getBound
   .filter(b=>b.offsetParent&&getComputedStyle(b).visibility!='hidden'&&!b.closest('#ch.win,#taps,#since ul')).filter(b=>{const r=b.getBoundingClientRect(),
     hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return!(r.top>=a.top-.5&&r.bottom<=a.bottom+.5&&r.left>=a.left-.5&&r.right<=a.right+.5&&b.contains(hit))}).map(b=>b.textContent)})()`;
 const windows=async size=>{const{at,run,comes,check,SENTENCES}=await open(size);
+  // up to 2 of 14 cards from a library: what ends it and the first card are under no header
+  await comes(ask([],{question:{kind:'choose',title:'Choose up to 2 cards from your library',min:0,max:2,
+    choices:Array.from({length:14},(_,i)=>({id:'#'+i,kind:'card',card:{id:200+i,name:'Lightning Strike '+i,zone:'Library',mine:true}}))}}));
+  const list=await run(`(()=>{const all=[...document.querySelectorAll('#ask button')].filter(b=>b.offsetParent),named=t=>all.find(b=>b.textContent.startsWith(t));
+    return['Done','None','Lightning Strike 0'].filter(t=>{const b=named(t);if(!b)return true;const r=b.getBoundingClientRect();return!b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})})()`);
+  check(!list.length,`${at} a long list: out of reach: ${list}`);
   for(const[name,choices]of Object.entries(windowed)){
     const board=Object.assign({},you,{battlefield:[...you.battlefield.filter(c=>!c.land),...lands]});
-    await comes(ask(['pass','next','turn'],{you:board,question:{kind:'priority',title:'',min:1,max:1,choices:[...choices,...['pass','next','turn'].map(id=>({id,kind:id,label:id}))]}}));
+    await comes(ask(['pass','next','turn'],{you:board,said:[{kind:'revealed',zone:'Hand',cards:Array.from({length:8},()=>({name:'The Theorist, Jace Beleren'})),of:8}],
+      question:{kind:'priority',title:'',min:1,max:1,choices:[...choices,...['pass','next','turn'].map(id=>({id,kind:id,label:id}))]}}));
     await run(`(b=>{if(b.getAttribute('aria-pressed')!='${name!='hands off'}')b.click()})(document.querySelector('#hands'))`);await sleep(100);
     check(await run(`!!document.querySelector('#ch.win')&&document.querySelectorAll('#pass button').length==3`),`${at} ${name}: no window, or not the three pass buttons`);
+    check(await run(`(()=>{const f=document.querySelector('#fold').getBoundingClientRect(),r=document.createRange();r.selectNodeContents(document.querySelector('#told'));
+      const line=document.querySelector('#said').getBoundingClientRect();return[...r.getClientRects()].every(x=>x.top>=line.bottom-1||x.right<=f.left||x.left>=f.right||x.top>=f.bottom||x.bottom<=f.top)&&
+      (line.right<=f.left+.5||line.top>=f.bottom||line.bottom<=f.top)})()`),`${at} ${name}: a shown hand runs under the button that folds`);
     for(const state of['open','folded']){
       const out=await run(BUTTONS);check(!out.length,`${at} ${name}, ${state}: out of reach: ${out}`);
       for(const p of await run(SENTENCES))check(p.whole,`${at} ${name}, ${state}: cut: ${p.text}`);
       await run(`document.querySelector('#fold').click()`);await sleep(100)}}
 };
-try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844]].map(measure),...[[861,700],[1240,720],[1280,720],[1436,813],[1461,813]].map(windows)])}
+// the stack in the strip: the top entry whole, two to be read, and the rest counted and in reach (spec 076)
+const spells=[['Monastery Swiftspear','Ada'],['Lightning Strike','Ben'],['Emberheart Challenger','Ada'],['Kumano Faces Kakkazan','Ben']];
+// which entries are whole, with their caster, and are what the pointer finds there
+const STACK=`(()=>{const m=document.querySelector('#ask>#mid'),a=m.getBoundingClientRect(),open=!!m.querySelector('.list:is(:hover,:focus-within)'),all=[...m.querySelectorAll('.st')];
+  return{more:m.dataset.more||'',tab:(m.querySelector('.list')||m).tabIndex,top:all[0].getBoundingClientRect().top,all:all.map(e=>{const r=e.getBoundingClientRect(),by=(e.querySelector('em')||e).getBoundingClientRect(),name=e.querySelector('span')||e,
+    hit=(x,y)=>e.contains(document.elementFromPoint(x,y));return{seen:hit(r.left+8,r.top+2)&&hit(r.left+8,r.bottom-2)&&hit(by.right-2,by.top+by.height/2)&&(open||r.bottom<=a.bottom+.5)&&by.right<=r.right+.5,
+      name:name.scrollWidth<=name.clientWidth}})}})()`;
+const stacks=async size=>{const{T,at,cdp,run,until,comes,check,SENTENCES}=await open(size);
+  const put=async n=>{const stack=spells.slice(0,n).map(([name,by],i)=>({card:100+i,name,by,text:name}));T.frames.push(Object.assign({},frame,{at:T.frames.length,stack:stack.map(x=>({n:x.name,by:x.by}))}));
+    await comes(ask(['pass','next','turn'],{stack,question:{kind:'priority',title:'',min:1,max:1,choices:[...stack.map((x,i)=>({id:'#'+i,kind:'card',card:{id:x.card,name:x.name,zone:'Stack'}})),...['pass','next','turn'].map(id=>({id,kind:id,label:id}))]}}));
+    // the page shows a new picture in its own time
+    await until(`document.querySelectorAll('#mid .st.can').length==${n}&&!!document.querySelector('#pass button')`);await sleep(500)};
+  for(const n of[1,2,3,4]){await put(n);const what=`${at}, ${n} on the stack`,x=await run(STACK),seen=x.all.filter(e=>e.seen).length;
+    check(x.all[0].seen&&(n<2||x.all[1].seen),`${what}: the first two cannot be read: ${JSON.stringify(x)}`);
+    check(x.more==(seen<n?`${n-seen} more`:''),`${what}: ${seen} in sight and the sign says ${x.more}`);
+    for(const p of await run(SENTENCES))check(p.whole||size[0]<861,`${what}: cut: ${p.text}`);
+    if(!x.more&&x.all.every(e=>e.name))continue;
+    check(x.tab===0,`${what}: Tab does not get there`);
+    for(const way of['focus','pointer']){
+      if(way=='focus')await run(`(document.querySelector('#mid .list')||document.querySelector('#mid')).focus()`);
+      else{const p=await run(`(()=>{const b=document.querySelector('#mid .st').getBoundingClientRect();return[b.left+8,b.top+8]})()`);await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:p[0],y:p[1]})}
+      await sleep(100);const y=await run(STACK);
+      check(y.all.every(e=>e.seen&&e.name)&&Math.abs(y.top-x.top)<1,`${what}, by ${way}: not all of it: ${JSON.stringify(y)}`);
+      await run(`document.activeElement.blur()`);await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1})}}
+  await run(`(document.querySelector('#mid .list')||document.querySelector('#mid')).scrollTop=40`);await put(4);
+  check((await run(STACK)).all[0].seen,`${at}: a new question does not show the top of the stack`);
+};
+try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844]].map(measure),...[[861,700],[1240,720],[1280,720],[1436,813],[1461,813]].map(windows),...[[861,700],[1100,720],[1240,720],[1280,720],[1440,813],[390,844]].map(stacks)])}
 finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
 process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
 """
