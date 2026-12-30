@@ -1,7 +1,7 @@
 ---
 id: "066-a-coach-in-the-app"
 title: "The app gives a person's seat a coach, only against an AI, and saves what it said"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "043-models-in-the-java-app"
@@ -233,7 +233,7 @@ A `failed` coach never makes a game `void`. The coach's processes are ended befo
 - `docs/ARCHITECTURE.md`: a row for `Coach`, those of `Table`, `Launcher`, `Web` and `Pilots`, the process under "One game", the two fields of a game, and under "Trust boundaries" what a coach is given and who may have one.
 - `specs/README.md`: backlog item 52.
 
-Expect about 290 lines of code in five files: 150 in `Coach`, 80 in `Table`, 35 in `Launcher`, 15 in `Pilots` and 10 in `Web`. If it grows past 300, stop and follow rule 8.
+Expect about 290 lines of code in five files: 150 in `Coach`, 80 in `Table`, 35 in `Launcher`, 15 in `Pilots` and 10 in `Web`. The first build came to 456, so the owner raised the limit on 2026-12-29 (version 2). If it grows past 500, stop and follow rule 8.
 
 ## 5. Acceptance criteria
 

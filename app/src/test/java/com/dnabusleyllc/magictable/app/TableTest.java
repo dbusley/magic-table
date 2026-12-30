@@ -2205,4 +2205,70 @@ class TableTest {
           "Ben AI " + other.resolve("decks/" + each[0]).resolve(each[2] + ".txt"), lines.get(1));
     }
   }
+
+  @Test
+  void noCoachBetweenPeople() throws Exception {
+    String refused = "A coach is only for a game against Forge's AI or a model.";
+    // Two people at this computer.
+    Path two = PersonTest.asks(temp.resolve("two"), PersonTest.KEEP);
+    CoachTest.standIn(two);
+    Table table = PersonTest.table(two, "me", "me");
+    assertEquals(
+        refused,
+        assertThrows(IllegalStateException.class, () -> table.coach(CoachTest.LOCAL)).getMessage());
+    table.with(new Pilots(two, "http://127.0.0.1:9"), Map.of(), 1, true);
+    assertThrows(IllegalStateException.class, () -> table.coach(CoachTest.LOCAL));
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try {
+      Future<ObjectNode> playing = pool.submit(() -> play(table, two));
+      until(
+          "the question",
+          () -> {
+            ObjectNode shown = table.shown("live", 0, 0, "Ada", 0);
+            return shown != null && shown.path("seat").path("decision").asInt() == 1;
+          });
+      String id = table.shown("live", 0, 0).get("id").asString();
+      for (String as : List.of("Ada", "Ben")) {
+        assertEquals(refused, table.coach(as, id, CoachTest.LOCAL), as);
+        assertEquals(refused, table.coach(as, id, ""), as);
+        assertFalse(table.shown("live", 0, 0, as, 0).get("seat").has("coach"));
+      }
+      table.stop();
+      playing.get(30, TimeUnit.SECONDS);
+    } finally {
+      table.stop();
+      pool.shutdownNow();
+    }
+    assertEquals(List.of(), CoachTest.runs(two));
+
+    // A person and a friend, asked as the routes are, without the page.
+    Path friend = temp.resolve("friend");
+    FriendTest.friendly(friend);
+    CoachTest.standIn(friend);
+    try (FriendTest.Servers servers = FriendTest.serve(friend)) {
+      FriendTest.startFriend(servers, 1);
+      String id = servers.launcher().shown("live", 0, 0).get("id").asString();
+      for (String as : List.of("Ada", "Ben")) {
+        String body =
+            Games.JSON
+                .createObjectNode()
+                .put("as", as)
+                .put("game", id)
+                .put("model", CoachTest.LOCAL)
+                .toString();
+        assertEquals(
+            FriendTest.error(refused), servers.ask(WebTest.post("/coach", body)).text(), as);
+        ObjectNode shown = servers.launcher().shown("live", 0, 0, as, 0);
+        assertFalse(shown.path("seat").has("coach"), shown.toString());
+        String theirs = FriendTest.fpost("/coach", body, servers.secret());
+        assertEquals(404, servers.friend(theirs).status());
+      }
+      String set = FriendTest.set("me", "friend", "zzada_deck", "zzben_deck");
+      String asked = set.replace("}", ",\"coach\":\"" + CoachTest.LOCAL + "\"}");
+      assertEquals(FriendTest.error(refused), servers.ask(WebTest.post("/start", asked)).text());
+      JsonNode told = servers.launcher().shownToFriend(servers.secret(), 0, 0);
+      assertFalse(told.toString().contains("coach"), told.toString());
+    }
+    assertEquals(List.of(), CoachTest.runs(friend));
+  }
 }

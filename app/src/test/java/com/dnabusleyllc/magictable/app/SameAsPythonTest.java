@@ -9,6 +9,7 @@ import static com.dnabusleyllc.magictable.app.WebTest.replay;
 import static com.dnabusleyllc.magictable.app.WebTest.request;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -198,6 +199,7 @@ class SameAsPythonTest {
         assertTrue(((ObjectNode) mine).remove("person").asBoolean(), about);
         assertTrue(((ObjectNode) mine).remove("builder").asBoolean(), about);
         assertEquals(2, ((ObjectNode) mine).remove("formats").size(), about);
+        assertTrue(((ObjectNode) mine).remove("coach").asBoolean(), about);
       }
       assertEquals(
           PLAIN.writeValueAsString(PLAIN.readTree(theirs.text())),
@@ -1178,7 +1180,9 @@ class SameAsPythonTest {
     }
   }
 
-  /** Compares one set. Another process can take the port of a game: true then, and no comparison. */
+  /**
+   * Compares one set. Another process can take the port of a game: true then, and no comparison.
+   */
   private boolean portTakenInSet(Path folders) throws Exception {
     Path python = TableTest.standIn(folders.resolve("python"));
     Path java = TableTest.standIn(folders.resolve("java"));
@@ -1246,6 +1250,7 @@ class SameAsPythonTest {
     options.remove("person");
     options.remove("builder");
     options.remove("formats");
+    options.remove("coach");
     return text(options);
   }
 
@@ -1395,6 +1400,9 @@ class SameAsPythonTest {
     Map<String, String> expected = files(TableTest.game(python));
     assertEquals(expected, files(TableTest.game(java)), about);
     assertEquals(sent(python), sent(java), about);
+    // No coach was turned on, so no file says anything of one.
+    assertFalse(TableTest.replayOf(TableTest.game(java)).has("coach"), about);
+    assertFalse(TableTest.summary(TableTest.game(java)).has("coach"), about);
     // It did play: a model was asked, gave reasons and could not always be understood.
     assertTrue(expected.get("replay").contains("reason "), about);
     assertTrue(expected.values().stream().anyMatch(f -> f.contains("bad reply")), about);
@@ -1442,6 +1450,7 @@ class SameAsPythonTest {
             ObjectNode ours = (ObjectNode) PLAIN.readTree(body(app, get("/options")));
             assertTrue(ours.remove("person").asBoolean());
             assertTrue(ours.remove("builder").asBoolean());
+            assertTrue(ours.remove("coach").asBoolean());
             assertEquals("formats", List.copyOf(ours.propertyNames()).get(ours.size() - 1));
             assertEquals(
                 "[{\"id\":\"brawl\",\"name\":\"Brawl\",\"decks\":[]},"

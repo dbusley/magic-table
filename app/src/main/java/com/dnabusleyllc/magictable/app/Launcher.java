@@ -88,6 +88,7 @@ final class Launcher {
       Table.decks(folder, id)
           .forEach(d -> decks.addObject().put("id", d).put("name", Decks.label(d)));
     }
+    answer.put("coach", true);
     return answer;
   }
 
@@ -114,8 +115,13 @@ final class Launcher {
     if (!format.isEmpty() && !(mayPlay(ada) && mayPlay(ben))) {
       return "Only you and Forge's AI can play " + named(format) + " for now.";
     }
+    JsonNode wanted = asked.path("coach");
+    // null for what is no text, and that is no model.
+    String coach = wanted.isMissingNode() ? "" : wanted.stringValue(null);
     boolean local = ada.startsWith("local:") || ben.startsWith("local:");
-    List<String> models = local ? pilots.models() : List.of();
+    boolean coached = coach == null || !coach.isEmpty();
+    List<String> models =
+        local || coached && Table.Player.local(coach) ? pilots.models() : List.of();
     for (String pilot : List.of(ada, ben)) {
       if (!pilot.equals("ai")
           && !pilot.equals("me")
@@ -126,6 +132,17 @@ final class Launcher {
             ? "That pilot is not available. If it is a local model, check that its server is"
                 + " running."
             : missing;
+      }
+    }
+    // Before two people are refused, so that this still does when they may play.
+    if (coached) {
+      if (!Coach.allowed(
+          new Table.Player("Ada", ada, deckA), new Table.Player("Ben", ben, deckB))) {
+        return Table.NO_COACH;
+      }
+      String refused = format.isEmpty() ? Table.unoffered(pilots, models, coach) : Table.NO_FORMAT;
+      if (!refused.isEmpty()) {
+        return refused;
       }
     }
     if (ada.equals("me") && ben.equals("me")) {
@@ -171,7 +188,7 @@ final class Launcher {
       Table.Player second = new Table.Player("Ben", ben, deckB);
       // Off only if it is false, as in app.py.
       boolean help = !asked.path("help").equals(BooleanNode.FALSE);
-      set = new Thread(() -> play(format, first, second, games, votes, help), "games");
+      set = new Thread(() -> play(format, first, second, games, votes, help, coach), "games");
       set.setDaemon(true);
       set.start();
     }
@@ -251,6 +268,16 @@ final class Launcher {
     return playing == null ? Table.NO_SEAT : playing.answer(as, game, decision, answer);
   }
 
+  /** The answer to POST /coach, for the game that is on. */
+  String coach(String as, String game, String model) {
+    Table table;
+    synchronized (this) {
+      table = playing;
+    }
+    // Without the lock, as the list of models may take long.
+    return table == null ? Table.NO_SEAT : table.coach(as, game, model);
+  }
+
   /** The answer to POST /concede, for the game that is on. */
   synchronized String concede(String as, String game) {
     return playing == null ? Table.NO_SEAT : playing.concede(as, game);
@@ -319,7 +346,13 @@ final class Launcher {
 
   /** The thread of a set. */
   private void play(
-      String format, Table.Player ada, Table.Player ben, int games, int votes, boolean help) {
+      String format,
+      Table.Player ada,
+      Table.Player ben,
+      int games,
+      int votes,
+      boolean help,
+      String coach) {
     Map<String, Integer> wins = new HashMap<>();
     String problem = "";
     boolean ended = false;
@@ -339,6 +372,9 @@ final class Launcher {
           Duration limit = models.isEmpty() ? LIMIT : LIMIT.multipliedBy(votes);
           table = new Table(folder, number, format, ada, ben, person ? null : limit);
           table.with(pilots, models, votes, help);
+          if (!coach.isEmpty()) {
+            table.coach(coach);
+          }
         } catch (IllegalStateException e) {
           problem = e.getMessage();
           break;
