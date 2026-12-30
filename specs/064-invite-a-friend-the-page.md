@@ -1,7 +1,7 @@
 ---
 id: "064-invite-a-friend-the-page"
 title: "Invite a friend to one game: the page, the setup, and a game on two computers"
-version: 1
+version: 2
 status: implemented
 depends_on:
   - "045-play-in-the-browser"
@@ -60,7 +60,7 @@ The page is a **friend's page** when `seatKey(location.hash)` is not empty. It t
 
 - With `friends` in `/options`, both pilot lists have `A friend` after `Me`. Without it nothing changes.
 - With a friend, `Games` is 1 and cannot be changed, as with `Me`. If the other seat is not `Me`, the server's message shows. Any deck of the list can be picked for either seat.
-- After Start, `#invite` shows the `link` of `/options`: `Send this link to your friend. It is good for one seat in this game.` It stays while the server gives a link, also after a reload, and then goes away.
+- After Start, `#invite` shows the `link` of `/options`: `Send this link to your friend. It is good for one seat in this game.` It shows while the server gives a link, also after a reload, and then goes away. From 861 pixels of width on, the row also goes once the friend's game has left the opening hands, and the button `Friend's link` in the header shows it again and hides it (spec 071).
 - `Copy link` puts it on the clipboard and says `Copied.` If the browser refuses, the link is selected and the button says `Press Cmd+C or Ctrl+C`.
 - The link is put into the field's value and nowhere else: not into the page's address, not into a title, not into storage.
 - Everything else is as in a game against Forge's AI. The owner can keep or mulligan before the friend is there.
@@ -123,7 +123,7 @@ The page runs in Node with a stand-in server, as in spec 045.
 
 - **AC-1** With `friends` in `/options` both lists have `A friend`, and `Games` is fixed at 1 when it is picked. Without it, the page sends the same requests and has the same lists as before.
   Check: tests/test_viewer.py::Seat.test_a_friend_in_the_menu
-- **AC-2** `#invite` shows the link exactly while `/options` has one, also after a reload. The link is in the value of `#link` and in no other text, attribute or address. Copy works, and when the browser refuses, the link is selected.
+- **AC-2** `#invite` shows the link while `/options` has one, also after a reload, except where spec 071 folds the row away after the opening hands. The link is in the value of `#link` and in no other text, attribute or address. Copy works, and when the browser refuses, the link is selected.
   Check: tests/test_viewer.py::Seat.test_the_link_to_copy
 
 **The friend's page**

@@ -15,7 +15,7 @@ TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
 const [name, args] = JSON.parse(SENT());
 const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice,
-    ownTurns, ending, logLine, commanders, heading};
+    ownTurns, ending, logLine, commanders, heading, steps};
 process.stdout.write(JSON.stringify(f[name](...args)));
 """
 
@@ -197,7 +197,7 @@ DRAW = """
 const node = () => ({style:{}, dataset:{}, scrollTop:0, scrollHeight:0, setAttribute(){}, append(){}});
 const nodes = {}, $ = q => nodes[q] || (nodes[q] = node()), el = node, document = {querySelectorAll: () => []};
 let G, at = 0, playing = false, live = false, pin, foc, ids, lastLife = {};
-const side = () => {}, happened = side, phases = side, fit = side, sync = side, hide = side, nice = side;
+const side = () => {}, happened = side, phases = side, fit = side, sync = side, hide = side, nice = side, drop = side;
 const status = side, mark = side, stepping = () => false, openQuestion = () => null;
 const [games] = JSON.parse(SENT());
 process.stdout.write(JSON.stringify(games.map(game => {
@@ -455,7 +455,6 @@ class Page(unittest.TestCase):
     def test_left_out(self):
         logs = [
             'Damage: X (1) deals 2 damage to Ada.',
-            'Life: Life: Ada 20 > 18',
             'Resolve Stack: X',
             'Zone Change: X (1) was put into graveyard.',
             "Combat: Ada didn't block X (1).",
@@ -472,6 +471,101 @@ class Page(unittest.TestCase):
         self.assertEqual(run([logs], feed), [])
         got = run([['Add To Stack: Ada cast X targeting []']])
         self.assertEqual([a['text'] for a in got], ['Ada cast X'])
+
+    def test_results(self):
+        rows = [
+            ('Life: Life: Ben 20 > 16', 'Ben went from 20 to 16 life'),
+            ('Life: Life: Ada 2 > -1', 'Ada went from 2 to -1 life'),
+            (
+                'Zone Change: Spider Token (122) was put into Graveyard from Battlefield.',
+                'Spider Token went to the graveyard',
+            ),
+            (
+                'Zone Change: Chandra, Torch of Defiance (5) was put into Exile from Battlefield.',
+                'Chandra, Torch of Defiance went to exile',
+            ),
+            (
+                "Zone Change: Kumano's Pupils 2 (7) was put into Graveyard from Battlefield.",
+                "Kumano's Pupils 2 went to the graveyard",
+            ),
+            # a card that went away face down has no name in the line
+            (
+                'Zone Change:  (9) was put into Graveyard from Battlefield.',
+                'A face-down card went to the graveyard',
+            ),
+            ('Zone Change: X (1) was put into Graveyard from Hand.', ''),
+            ('Zone Change: X (1) was put into Exile from Library.', ''),
+            ('Zone Change: Ben milled X (1).', ''),
+            ('Zone Change: X has moved from Command Zone to Ben\'s hand.', ''),
+            ('Damage: X (1) deals 2 damage to Ada.', ''),
+            ('Land: Ada played Mountain (39)', ''),
+            ('', ''),
+        ]
+        got = pure(*[('result', line) for line, _ in rows])
+        self.assertEqual(got, [want for _, want in rows])
+
+    def test_lives(self):
+        def seen(you, them):
+            return dict(you=dict(name='Ada', life=you), them=dict(name='Ben', life=them))
+
+        got = pure(
+            ('lives', seen(20, 16), seen(13, 32)),
+            ('lives', seen(20, 16), seen(20, 14)),
+            ('lives', seen(20, 20), seen(20, 20)),
+            ('lives', None, seen(13, 32)),
+            # a view leaves out a life of 0, and may list the players of them
+            ('lives', seen(3, 20), dict(you=dict(name='Ada'), them=[dict(name='Ben', life=20)])),
+        )
+        self.assertEqual(
+            got,
+            [
+                ['Your life went from 20 to 13.', "Ben's life went from 16 to 32."],
+                ["Ben's life went from 16 to 14."],
+                [],
+                [],
+                ['Your life went from 3 to 0.'],
+            ],
+        )
+
+    def test_results_are_no_steps(self):
+        plain = [
+            [turn(2, 'Ben'), 'Land: Ben played Swamp (3)'],
+            ['Combat: Ben assigned Ape (4) to attack Ada.'],
+            [],
+            [turn(3, 'Ada')],
+        ]
+        results = [
+            [],
+            ['Life: Life: Ada 20 > 13'],
+            ['Zone Change: Ox (3) was put into Graveyard from Battlefield.'],
+            ['Life: Life: Ben 20 > 19'],
+        ]
+
+        def steps(logs):
+            frames = [
+                frame(i, log, turn=2 if i < 3 else 3, active='Ben' if i < 3 else 'Ada')
+                for i, log in enumerate(logs)
+            ]
+            return self.call('steps', frames, {}, -1, 3, 'Ada')
+
+        both = [a + b for a, b in zip(plain, results)]
+        self.assertEqual(steps(both), steps(plain))
+        self.assertEqual(
+            [s['text'] for s in steps(both)],
+            ["Ben's turn 1", 'Ben played Swamp', 'Ben attacked Ada with Ape'],
+        )
+        # the results are in the list, below the move that came before them
+        frames = [frame(i, log) for i, log in enumerate(both)]
+        self.assertEqual(
+            [a['text'] for a in self.call('actions', frames, [], {}, 3)],
+            [
+                'Ben played Swamp',
+                'Ben attacked Ada with Ape',
+                '= Ada went from 20 to 13 life',
+                '= Ox went to the graveyard',
+                '= Ben went from 20 to 19 life',
+            ],
+        )
 
     def test_same_card_twice(self):
         cast = 'Add To Stack: Ada cast Burst Lightning'
@@ -1102,7 +1196,7 @@ class Page(unittest.TestCase):
             + """
 let G, at, playing = false, live = false, hands = true, pin, foc, ids, lastLife = {};
 const side = () => {}, phases = side, fit = side, sync = side, hide = side, status = side;
-const mark = side, stepping = () => false, openQuestion = () => null;
+const mark = side, drop = side, stepping = () => false, openQuestion = () => null;
 const [game, walk] = JSON.parse(SENT());
 const seen = walk.map(step => {
     G = game; at = step; draw();
@@ -1162,7 +1256,7 @@ process.stdout.write(JSON.stringify(seen));
 SEAT_RUN = """
 const calls = JSON.parse(SENT());
 const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE: () => FORGE,
-    clicks, steps, since, wentBy, seatKey, checked, problem};
+    clicks, steps, since, wentBy, seatKey, checked, problem, result, lives, actions};
 process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args))));
 """
 
@@ -2634,6 +2728,114 @@ async noPictures(){
     S.keys={};S.frames.push(S.frames[0]);await P.pass(1000);eq(P.$('#note').hidden,false);
     S.keys=undefined;await P.pass(1000);eq(P.$('#note').hidden,true)},
 });
+// what a turn did, and more room for the board (spec 071)
+const visible=(P,where)=>P.$(where).querySelectorAll('.c').filter(e=>{for(;e;e=e.parent)if(e.hidden)return false;return true});
+const names=(P,where)=>visible(P,where).map(e=>e.dataset.n||'');
+const point=async(P,e,x,y)=>{for(const f of P.moves)f({target:e,clientX:x,clientY:y});await settle()};
+Object.assign(SCENARIOS,{
+async resultsAreTold(){
+    const first=shown('land');Object.assign(first,{turn:1,yourTurn:true,phase:'MAIN2',stack:[]});first.you.life=20;first.them.life=20;
+    const S=server({decision:5,view:first});const P=await page(S);
+    await P.press('Pass');await P.press(P.$('#yes'));await P.pass(500);await P.press(P.$('#yes'));eq(S.posts.length,1);
+    const log=['Turn: Turn 2 (Ben)','Combat: Ben assigned Ape (4) to attack Ada.','Life: Life: Ada 20 > 13',
+        'Zone Change: Ox (3) was put into Graveyard from Battlefield.','Turn: Turn 3 (Ada)'];
+    const next=shown('words');Object.assign(next,{turn:3,yourTurn:true,phase:'MAIN1',said:log.map(text=>({kind:'log',text}))});
+    next.you.life=13;next.them.life=20;
+    S.frames.push(picture({turn:3,at:1,nlog:5,log}));Object.assign(S,{decision:6,view:next,pictures:2});
+    await P.pass(2000);await P.until('Your first main phase.');
+    const went=P.$('#went').textContent;
+    assert(went.startsWith('Your life went from 20 to 13.'),went);
+    assert(went.includes("Your turn ended.")&&went.includes("Ben's turn 1 went by without a question."),went);
+    const want=['Ben attacked Ada with Ape','= Ada went from 20 to 13 life','= Ox went to the graveyard'];
+    const after=list=>list.slice(list.indexOf(want[0]),list.indexOf(want[0])+3);
+    eq(after(P.$('#since').querySelectorAll('li').map(l=>l.textContent)),want);
+    const acts=P.$('#acts').children;eq(after(acts.map(e=>e.textContent)),want);
+    // a result is no button
+    eq(acts.filter(e=>e.textContent.startsWith('= ')).map(e=>e.tagName),['DIV','DIV']);
+    // nothing about life after a reload: there is no view before
+    const R=await page(S);eq(R.$('#went').textContent,'');
+    // hit in your own turn: no turn went by, and the line says it all the same
+    await P.pass(500);await P.press('Pass');eq(S.posts.length,2);const own=shown('words');Object.assign(own,{turn:3,yourTurn:true});own.you.life=11;own.them.life=32;
+    await comes(P,own,7);
+    assert(P.$('#went').textContent.startsWith("Your life went from 13 to 11.\nBen's life went from 20 to 32."),JSON.stringify(P.$('#went').textContent))},
+async inviteFolds(){
+    const link='https://my-computer.tail1234.ts.net/#seat='+KEY;
+    const opening=(at)=>picture({turn:0,phase:'',active:null,at});
+    const later=picture({at:1,nlog:1,log:['Turn: Turn 1 (Ada)']});
+    const S=server({friends:true,link,frames:[opening(0)]});const P=await page(S);
+    const see=(Q=P)=>[Q.$('#invite').hidden?'':'row',Q.$('#mylink').hidden?'':'button'];
+    eq(see(),['row',''],'in the opening hands');
+    S.frames.push(later);await P.pass(2000);
+    eq(see(),['','button'],'after them');eq([P.$('#mylink').textContent,P.$('#link').value],["Friend's link",link]);
+    await P.press(P.$('#mylink'));eq(see(),['row','button']);eq(P.$('#mylink').getAttribute('aria-expanded'),'true');
+    await P.pass(2000);eq(see(),['row','button'],'it stays shown');
+    await P.press(P.$('#mylink'));eq(see(),['','button']);eq(P.$('#mylink').getAttribute('aria-expanded'),'false');
+    eq(elsewhere(P,P.$('#link')),[]);
+    // looking back at the opening hands does not bring it back
+    await P.press(P.$('#prev'));eq(see(),['','button']);await P.press(P.$('#live'));
+    // a reload, and the end of the game
+    const R=await page(S);eq(see(R),['','button'],'reload');
+    Object.assign(S,{live:false,running:false,result:'Ada wins on turn 1'});await P.pass(3000);eq(see(),['','button'],'the game is over');
+    await P.press(P.$('#mylink'));
+    // a new game has a new link, and starts with the row
+    Object.assign(S,{id:'g2',live:true,running:true,result:'',link:link.replace(KEY,'b'.repeat(43)),frames:[opening(0)]});
+    await P.pass(3000);eq(see(),['row',''],'a new game');eq(P.$('#link').value,S.link);
+    S.frames.push(later);await P.pass(2000);eq(see(),['','button'],'and it folds again');
+    delete S.link;await P.pass(2000);eq(see(),['',''],'without a link there is neither');
+    // a narrow window keeps the row
+    const N=await page(server({friends:true,link,frames:[opening(0),later]}),true);eq(see(N),['row','']);
+    // and so does a game without a friend
+    eq(see(await page(server({frames:[later]}))),['',''])},
+async hiddenHand(){
+    const view=shown('land');view.them.handSize=3;
+    const S=server({decision:5,view});const P=await page(S);
+    eq([P.$('.them .h').hidden,names(P,'.them .h')],[true,[]]);
+    assert(P.$('.them .bar').textContent.includes('3 in hand'),P.$('.them .bar').textContent);
+    assert(!P.$('.me .h').hidden&&names(P,'.me .h').length,'your own hand has its row');
+    // a card of theirs from a pile, with a choice for it, has a row, and the backs have none
+    const pile=shown('land');pile.them.handSize=2;pile.them.graveyard=[{id:900,name:'Shock'}];
+    pile.question={kind:'choose',title:'TARGET for X: ',min:1,max:1,choices:[{id:'#0',kind:'card',card:{id:900,name:'Shock',zone:'Graveyard'}}]};
+    await P.press('Pass');await comes(P,pile,6);
+    eq([P.$('.them .h').hidden,names(P,'.them .h')],[false,['Shock']]);
+    // a narrow window has the row, as before
+    const N=await page(server({decision:5,view}),true);eq([N.$('.them .h').hidden,names(N,'.them .h')],[false,['','','']]);
+    // a replay shows the hand, and Hands takes it away. Your own side keeps its row of backs
+    const R=await page(server({people:null,live:false,frames:[picture()]}));
+    eq([R.$('.them .h').hidden,names(R,'.them .h')],[false,['Island']]);
+    await R.press(R.$('#hands'));eq([R.$('.them .h').hidden,names(R,'.them .h')],[true,[]]);
+    eq([R.$('.me .h').hidden,names(R,'.me .h')],[false,['']])},
+async cardTextGoes(){
+    const S=server({decision:5,view:shown('words')});const P=await page(S);
+    const tip=()=>P.$('#tip').style.display,card=()=>P.card('Bitter Triumph','.me');
+    let x=10;const over=async()=>{await point(P,card(),x+=10,5);eq(tip(),'block','a move onto a card shows it')};
+    const gone=async how=>{eq(tip(),'none',how);await point(P,card(),x,5);eq(tip(),'none',how+', and the mouse rests')};
+    await over();await P.click(card());eq([tip(),P.list().length],['none',2],'a click that opens the list');
+    await P.key('Escape');eq(P.list(),null);await gone('a click on a card');
+    await over();await P.click(P.button('Pass this phase'));await gone('a click on a choice');
+    await P.pass(1000);await comes(P,shown('words'),6);
+    await over();await P.type(P.card('Multiversal Passage','.me'),'Enter');eq(S.posts.length,2);await gone('a key that answers');
+    await comes(P,shown('words'),7);
+    await over();await P.press('Pass');await gone('an answer');
+    await comes(P,shown('words'),8);
+    await over();S.frames.push(picture({at:1,nlog:1}));await P.pass(1000);await gone('a new drawing');
+    await over();
+    // a reason that a click pinned stays
+    const why=P.$('#title');why.dataset.why='Because.';
+    await P.click(why);eq([tip(),P.$('#tip').textContent],['block','Because.']);
+    S.frames.push(picture({at:2,nlog:2}));await P.pass(1000);eq([tip(),P.$('#tip').textContent],['block','Because.'],'a new drawing');
+    await P.press('Pass');eq([tip(),P.$('#tip').textContent],['block','Because.'],'an answer')},
+async exileList(){
+    const view=shown('land');view.you.graveyard=[{id:900,name:'Shock'}];view.you.exile=[{id:901,name:'Opt'},{id:902,name:'Duress'}];
+    view.them.exile=[];view.them.graveyard=[];
+    const S=server({decision:5,view});const P=await page(S);
+    const said=(where,start)=>P.$(where).all().find(e=>e.className=='meta'&&e.textContent.startsWith(start));
+    const over=async(e,x)=>{await point(P,e,x,5);return[P.$('#tip').children[0].textContent,P.$('#tip').children[1].textContent]};
+    eq(said('.me .bar','exile').textContent,'exile 2');eq(said('.me .bar','graveyard').textContent,'graveyard 1');
+    eq(await over(said('.me .bar','exile'),5),['Exile, newest first','Duress\nOpt']);
+    eq(await over(said('.me .bar','graveyard'),50),['Graveyard, newest first','Shock']);
+    eq(said('.them .bar','exile'),undefined,'nothing in exile, no text');
+    assert(!P.$('.them .bar').textContent.includes('exile'))},
+});
 // the formats with a commander (spec 062)
 Object.assign(SCENARIOS,{
 async menuFormats(){
@@ -3711,7 +3913,7 @@ class Seat(unittest.TestCase):
         want = [turn(2, 'Ben'), 'Ben played Swamp']
         want += ["You were shown Ben's hand: Shock, Opt (2 of 4 cards)"]
         want += ['Ben played Swamp'] * 44 + ['Ben cast Shock -> Ada', 'Ben cast Opt -> Hired Claw']
-        want += ['Ben attacked Ada with Hired Claw']
+        want += ['= Ada went from 20 to 18 life', 'Ben attacked Ada with Hired Claw']
         self.assertEqual((got, none), (want, []))
         self.played('tells')
 
@@ -3780,6 +3982,9 @@ class Seat(unittest.TestCase):
         self.assertEqual(pure(('wentBy', None, next_, 'pass')), [[]])
         self.played('tells', 'noWrongNumber')
 
+    def test_results_are_told(self):
+        self.played('resultsAreTold')
+
     def test_asks_and_answers(self):
         self.played('loads', 'answers', 'soon', 'refused', 'lostAnswer', 'ends', 'movedOn')
 
@@ -3800,6 +4005,12 @@ class Seat(unittest.TestCase):
 
     def test_the_game_and_the_menu(self):
         self.played('stopAndConcede', 'replayFromTheList', 'asBen', 'menu', 'twoPeople', 'cards', 'stopOverAReplay', 'refusedConcede')
+
+    def test_invite_folds(self):
+        self.played('inviteFolds')
+
+    def test_hidden_hand_has_no_row(self):
+        self.played('hiddenHand')
 
     def test_concede_is_in_the_panel(self):
         self.played('concedeInPanel', 'unseen', 'ends')
@@ -3908,6 +4119,12 @@ class Seat(unittest.TestCase):
 
     def test_no_pictures(self):
         self.played('noPictures')
+
+    def test_card_text_goes(self):
+        self.played('cardTextGoes')
+
+    def test_exile_has_its_list(self):
+        self.played('exileList')
 
     def test_menu_formats(self):
         self.played('menuFormats')
