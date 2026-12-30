@@ -320,15 +320,15 @@ Bold numbers pass. **No way passes with either model, plain or with help, so not
 | R8, threw away a certain win | plain | new | 4 of 10 | **0** | no more than today |
 | | with help | new | 0 of 10 | **0** | no more than today |
 
-**`target` does not pass, neither plain nor with help. Nothing goes into games.** With help it misses one mark, R3: it sent everything in 7 of the 17 cases in which a creature should stay at home, and today's question did so in 5. All other marks with help are passed.
+**`target` does not pass, neither plain nor with help. Nothing goes into games.** Of the marks that count, R3 to R8, it misses one with help, R3: it sent everything in 7 of the 17 cases in which a creature should stay at home, and today's question did so in 5. It passes the others.
 
 **With help it chose the target much better.** The wrong target fell from 24 of 40 cases to 7, and it never attacked a planeswalker that cannot die. Its reasons and plans hardly ever name another target than the choice (2 of 134 and 2 of 137 reasons, against 46 of 118 and 23 of 136 today). As the spec says, the help gives away which target is right, so this shows that the pilot uses the fact, not that it worked it out.
 
-**Then it attacks with nearly everything.** With help it sent two or more in 98 of 100 answers in which that is free, and everything in 36 of 85 in which it is not, against 25 today. It also sent nothing in 8 of those 85.
+**It sends everything more often.** With help it sent two or more in 98 of 100 answers in which that is free, and everything in 36 of 85 in which it is not, against 25 today. It also sent nothing in 8 of those 85. Most of these attacks have no planeswalker, so `target` only asked which creatures attack the opponent. That is so for 6 of the 7 cases and 28 of the 36 answers. So the missed mark says little about choosing the target first.
 
 **In plain it turns to the opponent.** It let the planeswalker live in 9 of 10 cases of each sample, but it threw away no certain win, against 4 of 10 today.
 
-**What the reasons say.** The first answers of `target` with help in sample 1 were read, for the 20 `take` and the 20 `player` cases. 35 of 40 follow the fact: 15 of 20 chose a planeswalker that can be killed, and 20 of 20 left alone one that cannot. Only 1 of 40 names the fact, that an attacker can kill him. The others speak of a threat to remove, or of the life that the opponent has left. Several reasons count wrong, such as `5 life, and Nova Hellkite can deal 4 damage. This is lethal`.
+**What the reasons say.** The first answers of `target` with help in sample 1 were read, for the 20 `take` and the 20 `player` cases. 35 of 40 follow the fact: 15 of 20 chose a planeswalker that can be killed, and 20 of 20 left alone one that cannot. Only 1 of 40 names the fact, that an attacker can kill him. Most of the others speak of a threat to remove, or of the life that the opponent has left. Several reasons count wrong, such as `5 life, and Nova Hellkite can deal 4 damage. This is lethal`.
 
 **What kind of deck the opponent has, spec 019.** `reading.py` on 772 saved games, all from Ada's seat, one run at commit c65aed2 on 2026-12-26. No model was asked and no game was played. Bold numbers miss their mark.
 
