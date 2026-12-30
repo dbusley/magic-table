@@ -130,6 +130,4 @@ Hovering over `exile 1` in a player's bar shows the cards in exile, the newest f
 
 ## 7. Open questions
 
-1. **May the invite row fold away?** You wanted it to stay while the link works. After the opening hands the friend is there, and the row takes 48 pixels from the board for the whole game. If the friend loses the page, the button brings the link back. Suggestion: yes, fold it.
-2. **Is one row for lands and creatures all right when room is short?** Players know lands in a row of their own. The other ways are smaller cards, or halves that scroll as today. Suggestion: yes, and only when the rows do not fit.
-3. **Shall the exile pile open too?** Hovering over `exile 1` shows the graveyard, so a card that can be cast from exile cannot be read there. It is about 5 lines and was not among the points you picked. Suggestion: yes, as written here.
+None
