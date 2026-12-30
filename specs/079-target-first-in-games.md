@@ -121,6 +121,13 @@ At the speed of Gemma 4 so far, 65 minutes for 100 games, that is about four and
 - **How much it can see.** In two earlier runs on the same 100 deals, 21 deals had another winner. If it is 42 of 200 here, T2 needs 28 against 14, which is 7 points more wins. A true gain of 7 points passes only about half the time, and a smaller one mostly does not. So "does not pass" means "not shown", and not "no gain".
 - More attacks at planeswalkers alone are no pass. `walker` only says whether the switch did anything.
 
+**Settled by the owner.** On 2026-12-30 the owner decided:
+
+- `target` may go into games for this trial, although it did not pass its test, and only behind the switch.
+- 200 deals, although a gain of 7 points is found only about half the time.
+- Attacks without a planeswalker stay as they are today, so that the result is about one thing only.
+- If the trial does not pass, a later spec takes the switch out.
+
 **What follows.** If it passes, the next spec makes it part of the help for this model. If it does not, nothing changes in normal games, and a later spec takes the switch out. The result is written down in either case.
 
 ### Other files
@@ -165,7 +172,4 @@ About 130 lines of code are expected, in `play.py` and `bench.py`.
 
 ## 7. Open questions
 
-1. **May `target` go into games for a trial, although it did not pass its test?** Spec 057 says that nothing goes into games then. Suggestion: yes, only behind the switch, because saved decisions cannot answer the question and games can.
-2. **Is a gain that chance cannot explain the right mark, with 200 deals?** It finds a gain of about 7 points half the time. 400 deals would find about 5 points, and take nine hours. Suggestion: 200 deals, one night.
-3. **Should attacks without a planeswalker stay as they are today?** In the test, the new wording also made Gemma 4 send everything a little less often there. Suggestion: yes, leave them, so that the result is about one thing only.
-4. **What happens to the switch if the trial does not pass?** Suggestion: a later spec takes it out, so that no dead option stays in `play.py`.
+None
