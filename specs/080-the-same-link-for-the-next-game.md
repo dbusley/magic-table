@@ -2,7 +2,7 @@
 id: "080-the-same-link-for-the-next-game"
 title: "Play again with a friend on the same link"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "063-invite-a-friend-the-server"
   - "064-invite-a-friend-the-page"
