@@ -1914,6 +1914,28 @@ class LauncherTest {
     return new Table.Player("Ada", pilot, "red");
   }
 
+  /**
+   * A player of a kind of pilot that does not exist yet, which the constructor refuses to make. It
+   * finds where a record keeps the pilot's text, and puts another there.
+   */
+  @SuppressWarnings({"deprecation", "removal"})
+  private static Table.Player unknown(String pilot) throws Exception {
+    var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+    field.setAccessible(true);
+    var memory = (sun.misc.Unsafe) field.get(null);
+    String there = new String("ai");
+    Table.Player real = new Table.Player("Ada", there, "red");
+    Table.Player made = (Table.Player) memory.allocateInstance(Table.Player.class);
+    for (long at = 8; at <= 32; at += 4) {
+      if (memory.getObject(real, at) == there) {
+        memory.putObject(made, at, pilot);
+        assertEquals(pilot, made.pilot());
+        return made;
+      }
+    }
+    throw new AssertionError("the pilot of a player was not found");
+  }
+
   @Test
   void coachOnlyAgainstAnAi() throws Exception {
     for (String ai : List.of("ai", CoachTest.LOCAL)) {
@@ -1930,6 +1952,10 @@ class LauncherTest {
           {"friend", "ai"}
         }) {
       assertFalse(Coach.allowed(player(each[0]), player(each[1])), each[0] + " " + each[1]);
+    }
+    for (String other : List.of("", "x", "cloud:x", "local:", "AI")) {
+      assertFalse(Coach.allowed(player("me"), unknown(other)), "me " + other);
+      assertFalse(Coach.allowed(unknown(other), player("me")), other + " me");
     }
     modelled(
         (folder, server, pilots, launcher) -> {
