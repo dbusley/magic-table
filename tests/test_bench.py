@@ -577,6 +577,23 @@ class Compare(unittest.TestCase):
         )
 
 
+    def test_target_first(self):
+        arm = dict(ARM, help=True, name='', target_first=dict(attacks=4, walker=2, failed=1))
+        first, second = dealt(both=3, second=2)
+        one = rec((True, first))
+        two = rec((True, second))
+        two['arms'] = [dict(arm, games=second)]
+        said = 'with help, votes 1, target first'
+        self.assertIn(said + ': 3-17', bench._listed(two)[0])
+        self.assertNotIn('target first', bench._listed(one)[0])
+        lines = bench.compare(one, two)
+        self.assertNotIn('target first', lines[0])
+        self.assertTrue(lines[1].endswith(said), lines[1])
+        self.assertTrue(lines[2].startswith('5 deals. Won by both 3'), lines[2])
+        # an old file, without the field
+        self.assertNotIn('target first', bench._listed(RECORD)[0])
+
+
 class Report(unittest.TestCase):
     def report(self, *records):
         d = folder(self)

@@ -387,6 +387,8 @@ The other six decks pass the mark for dealt hands. Those are not games. `auras` 
 
 All 35 are a card of the model's own that came back to its hand, in games where it played `control_lantern`. None is in a benchmark run, so the old results still hold.
 
+**Attacks on planeswalkers by Gemma 4 with help, spec 079.** In 308 saved games of `red` against `control_lantern` there were 208 attacks in which one attacker had the power to kill a planeswalker. In 177 of them it sent nothing at any planeswalker. Nobody knows how often that was wrong. By the strict rule of spec 050 only 11 of these attacks were clear, and it missed all 11. The trial of spec 079 has not been played.
+
 ## Backlog
 
 Not specs yet. In the order that seems most useful.
@@ -453,4 +455,4 @@ Not specs yet. In the order that seems most useful.
 60. **Play from the middle.** From the third game with a friend: no panel at the bottom, and phases that can be clicked. Drafted as spec 076.
 61. **See that something happened.** From the same game: damage off the toughness, a sign for new creatures, movement, and pictures in the hand. Drafted as spec 077.
 62. **Sounds.** A sound when a spell is cast and when damage is dealt, made by the page itself, with a button to turn it off. Drafted as spec 078.
-63. **Ask for the target first, in games.** With help, Gemma 4 rarely attacks a planeswalker, and saved decisions cannot say whether that costs games. A switch for a trial of 200 games with it and 200 without, on the same deals. Drafted as spec 079.
+63. **Ask for the target first, in games.** With help, Gemma 4 rarely attacks a planeswalker, and saved decisions cannot say whether that costs games. A switch for a trial of 200 games with it and 200 without, on the same deals. Spec 079. The switch is `play.py --target-first`. The trial has not been played.

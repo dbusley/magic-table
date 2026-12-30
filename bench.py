@@ -107,6 +107,7 @@ def _arm(r, a, decks=''):
         f"{(r['commit'] + ('+' if r['dirty'] else '')) or 'no-git'}  {decks}"
         f"{_model(r, a)} ({a['seat']})  "
         f"{'with help' if a['help'] else 'plain'}, votes {a['votes']}"
+        + (', target first' if 'target_first' in a else '')
         + (', no temperature' if _unheated(r, a) else '')
     )
 
