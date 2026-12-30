@@ -1170,8 +1170,15 @@ class SameAsPythonTest {
 
   @Test
   void sameSet() throws Exception {
-    Path python = TableTest.standIn(temp.resolve("python"));
-    Path java = TableTest.standIn(temp.resolve("java"));
+    for (int again = 3; portTakenInSet(temp.resolve("set-" + again)); again--) {
+      assertTrue(again > 0, "a port was taken in every set");
+    }
+  }
+
+  /** Compares one set. Another process can take the port of a game: true then, and no comparison. */
+  private boolean portTakenInSet(Path folders) throws Exception {
+    Path python = TableTest.standIn(folders.resolve("python"));
+    Path java = TableTest.standIn(folders.resolve("java"));
     for (Path folder : List.of(python, java)) {
       TableTest.tell(folder, "wait-1", "2");
       TableTest.tell(folder, "result-2", "GAME OVER. Winner: draw on turn 30 | Ada life 1\n");
@@ -1185,8 +1192,17 @@ class SameAsPythonTest {
       for (int port : new int[] {theirs, ours}) {
         assertTrue(body(port, start).replace(" ", "").equals("{\"error\":\"\"}"));
       }
-      TableTest.untilFile(python, "waiting-1");
-      TableTest.untilFile(java, "waiting-1");
+      TableTest.until(
+          "the first game on both sides, or a port that was taken",
+          () ->
+              portTaken(theirs, ours)
+                  || Files.exists(python.resolve("decks/waiting-1"))
+                      && Files.exists(java.resolve("decks/waiting-1")));
+      if (portTaken(theirs, ours)) {
+        TableTest.tell(python, "go-1", "");
+        TableTest.tell(java, "go-1", "");
+        return true;
+      }
       String during = options(ours);
       assertEquals(options(theirs), during);
       assertTrue(during.contains("\"running\":true,\"note\":\"Game 1 of 2\""), during);
@@ -1194,6 +1210,9 @@ class SameAsPythonTest {
       TableTest.tell(java, "go-1", "");
       untilIdle(theirs);
       untilIdle(ours);
+      if (portTaken(theirs, ours)) {
+        return true;
+      }
       String after = options(ours);
       assertEquals(options(theirs), after);
       assertTrue(after.contains("Game 2 was not finished: Ada life 1"), after);
@@ -1204,8 +1223,17 @@ class SameAsPythonTest {
               "\"record\":\"Ada 1, Ben 0\",\"over\":\"Finished: 2 of 2 games. Final score: Ada 1,"
                   + " Ben 0, draws 1.\""),
           last);
+      return false;
     } finally {
       process.destroyForcibly();
+    }
+  }
+
+  private boolean portTaken(int theirs, int ours) {
+    try {
+      return TableTest.portTaken(options(theirs)) || TableTest.portTaken(options(ours));
+    } catch (IOException e) {
+      return false;
     }
   }
 
