@@ -2,7 +2,7 @@
 id: "085-small-things-from-the-friend-games"
 title: "Clearer words, a real ending, and card text for everyone"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "075-see-what-a-card-really-is"
   - "080-the-same-link-for-the-next-game"
