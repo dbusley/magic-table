@@ -2,7 +2,7 @@
 id: "083-numbers-of-face-down-cards"
 title: "A face-down card's number does not give it away"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "030-seat-view"
   - "075-see-what-a-card-really-is"
