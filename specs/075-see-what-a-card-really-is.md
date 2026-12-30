@@ -2,7 +2,7 @@
 id: "075-see-what-a-card-really-is"
 title: "See what a card is on, what it copied, and what lies in the piles"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "030-seat-view"
   - "046-click-cards-and-follow-the-game"
