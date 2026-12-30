@@ -159,7 +159,4 @@ About 120 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Where should the friend's pictures come from?** Your computer can send them, or the friend's browser can fetch them from Scryfall. The second would show the friend's internet address to Scryfall and open the page to another website. It would also make Scryfall's answers part of the friend's page. Suggestion: from your computer, only during the game, and never saved on the friend's side.
-2. **May the app ask Scryfall for all cards of both decks when a game with a friend starts?** Today it asks only for cards that show up, and spec 056 ruled out fetching whole decks. It is what keeps your hand secret here. It needs the half sentence for `INTENT.md` above, so the pull request is yours to merge. Suggestion: yes, only in games with a friend.
-3. **What about a card whose picture was not there in time?** Showing it later would tell the friend that you have just seen it. Suggestion: the friend sees its name and text for the whole game.
-4. **Should the game wait until the pictures are ready?** Only the first game with two new decks takes long. Suggestion: no. The friend sees names and text at first, and then all pictures at once.
+None
