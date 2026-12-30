@@ -296,6 +296,10 @@ def page_side_padding(half, narrow):
 
 @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 007 by hand')
 class Page(unittest.TestCase):
+    @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 076 by hand')
+    def test_no_strip_without_a_seat(self):
+        self.assertEqual(played()['noStrip'], 'ok')
+
     @staticmethod
     def call(name, *args):
         block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
@@ -1445,7 +1449,7 @@ SEAT_RUN = """
 const calls = JSON.parse(SENT());
 const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE: () => FORGE,
     clicks, steps, since, wentBy, seatKey, checked, problem, result, lives, actions, losses, onStack,
-    costsAfter};
+    costsAfter, needsButton, phaseMoves};
 process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args))));
 """
 
@@ -1856,7 +1860,7 @@ async several(){
     // one of at most one, or none of it
     await comes(P,V('targets'),6);eq(P.names('#moves').at(-1),'None','after the choice of one');
     await P.press('None');eq(P.posts()[1].answer,'none');
-    await comes(P,V('targets'),7);await P.press(P.buttons('#ch')[1]);eq(P.posts()[2].answer,'#1')},
+    await comes(P,V('targets'),7);await P.click(P.card('Gravedigger','.me'));eq(P.posts()[2].answer,'#1')},
 async order(){
     const S=server({decision:5,view:V('order')});const P=await page(S);
     const all=P.buttons('#ch').filter(b=>!['Done','None'].includes(P.words(b)));eq(P.words(P.buttons('#ch')[0]),'Done');
@@ -1880,7 +1884,7 @@ async taps(){
 async unseen(){
     const S=server({decision:5,view:{line:3,error:'x'}});const P=await page(S);
     eq(P.q(),'Forge could not describe this question. Only Stop and Concede are left.');
-    eq(P.names('#moves'),[]);assert(P.names().includes('Concede'))},
+    eq(P.names('#moves'),[]);assert(P.names('header').includes('Concede'))},
 async lookingBack(){
     const S=server({decision:5,view:V('land'),frames:[picture(),picture({at:1,nlog:1})],pictures:2});const P=await page(S);
     await P.press(P.$('#prev'));
@@ -1907,10 +1911,10 @@ async ends(){
     eq([P.panel(),P.$('#concede').hidden],[false,true])},
 async concedeInPanel(){
     const S=server({decision:5,view:V('land'),frames:[picture(),picture({at:1,nlog:1})],pictures:2});const P=await page(S);
-    const give=P.$('#concede'),there=()=>P.buttons('#ask').includes(give);
-    // last in the panel, so last with Tab, and not among the choices, which are rebuilt and switched off
-    assert(give.parent===P.$('#ask')&&P.$('#ask').children.at(-1)===give);
-    eq([P.$('header').querySelector('#concede'),P.words(give),there()],[null,'Concede',true],'during a question');
+    const give=P.$('#concede'),there=()=>P.buttons('header').includes(give);
+    // at the top of the page since spec 076, and not among the choices, which are rebuilt and switched off
+    assert(give.parent===P.$('header')&&!P.$('#ask').contains(give));
+    eq([P.words(give),there()],['Concede',true],'during a question');
     await P.press(P.$('#prev'));eq([P.q().slice(0,20),there()],['You are looking back',true]);
     await P.press(P.$('#live'));await P.pass(500);await P.press('Pass');
     eq([P.q(),there()],['Waiting for Ben',true]);
@@ -1924,7 +1928,7 @@ async concedeInPanel(){
     eq([P.panel(),give.hidden],[false,true],'a replay');
     // a game whose first question has not come
     const W=await page(server({}));
-    eq([W.q(),W.names().includes('Concede')],['Waiting for Ben',true])},
+    eq([W.q(),W.names('header').includes('Concede')],['Waiting for Ben',true])},
 async concedeKeepsFocus(){
     const S=server({decision:5,view:V('land')});const P=await page(S);const give=P.$('#concede');
     const asks=async()=>{await P.press(give);eq(P.$('#sure').open,true);await P.pass(500);await P.press(P.$('#back'))};
@@ -2070,7 +2074,8 @@ async twoAndTwo(){
     const soldier=id=>({id,name:'Soldier Token',zone:'Battlefield',mine:true,creature:true,token:true,power:1,toughness:1});
     const goblin=id=>({id,name:'Goblin Token',zone:'Battlefield',creature:true,token:true,power:1,toughness:1,tapped:true});
     for(const needs of [0,2]){
-        const view=ask('block',[],{you:{name:'Ada',battlefield:[soldier(1),soldier(2)]},them:{name:'Ben',battlefield:[goblin(8),goblin(9)]},
+        // your creatures are not on this board, so each block keeps its button (spec 076)
+        const view=ask('block',[],{you:{name:'Ada'},them:{name:'Ben',battlefield:[goblin(8),goblin(9)]},
             combat:[{attacker:8},{attacker:9}]});
         for(const s of [1,2])for(const g of [8,9])view.question.choices.push({id:'#'+view.question.choices.length,kind:'block',other:g,needs,card:soldier(s)});
         Object.assign(view.question,{min:0,max:4});
@@ -2235,7 +2240,7 @@ async friendPlays(){
         // nothing of the menu can be seen or reached: each is hidden, or in a dialog that is shut
         const seen=e=>{for(;e;e=e.parent)if(e.hidden||e.tagName=='DIALOG'&&!e.open)return false;return true};
         for(const id of ['#new','#stop','#pick','#go','#ada','#invite','#copylink','#link','#nolink','#decks','#b_text','#b_save'])eq(seen(P.$(id)),false,id);
-        eq(P.buttons('header'),[]);eq([P.$('#menu').open,P.$('#sure').open],[false,false]);
+        eq(P.names('header'),['Concede']);eq([P.$('#menu').open,P.$('#sure').open],[false,false]);
         // by a click on a card, and by a button, once
         await P.click(P.card('Multiversal Passage','.me'));await P.click(P.card('Multiversal Passage','.me'),2);
         eq([S.posts.length,S.posts[0][1].decision],[1,5]);
@@ -2252,7 +2257,7 @@ async friendPlays(){
         eq(R.$('#told').textContent,S.refuse);S.refuse='';
         // only Concede is left
         await comes(R,{line:3,error:'x'},9);
-        eq(R.q(),'Forge could not describe this question. Only Concede is left.');assert(R.names().includes('Concede'))}},
+        eq(R.q(),'Forge could not describe this question. Only Concede is left.');assert(R.names('header').includes('Concede'))}},
 async friendFollows(){
     // the opponent's moves one by one, then back and forth through them
     const S=friend('Ben',{ready:true,decision:5,view:V('land')});const P=await page(S);await P.press('Pass');
@@ -2491,8 +2496,9 @@ async clickBlock(){
     Object.assign(view.question,{min:0,max:3});
     const S=server({decision:5,view});const P=await page(S);
     const walls=()=>P.$('.me').querySelectorAll('.c'),foe=n=>P.card(n,'.them');
-    // every block is also a line in the panel
-    const lines=()=>P.buttons('#ch').filter(b=>b.getAttribute('aria-pressed')=='true').map(P.words);
+    // every block is also marked on its button, which is hidden: the cards answer (spec 076)
+    const lines=()=>P.$('#ch').querySelectorAll('button').filter(b=>b.getAttribute('aria-pressed')=='true').map(P.words);
+    eq(P.names('#ch'),['Done','No block']);
     eq(P.can().map(e=>e.dataset.n),['Wall','Wall']);
     await P.click(foe('Goblin'));eq(lines(),[],'your creature comes first');
     await P.click(walls()[0]);eq([P.pressed(),P.can().map(e=>e.dataset.n).sort()],[['Wall'],['Goblin','Ogre','Wall','Wall']]);
@@ -2518,17 +2524,19 @@ async oneBlock(){
     Object.assign(view.question,{min:0,max:1});
     const S=server({decision:5,view});const P=await page(S);
     const wall=()=>P.card('Wall','.me'),foe=n=>P.card(n,'.them'),goblin='Wall 0/2 blocks Goblin 1/1';
-    const line=name=>P.button(name||goblin).getAttribute('aria-pressed');
-    eq([P.names('#ch'),line()],[['No block',goblin],null],'the panel is as it was');
+    // hidden, as the cards answer it (spec 076): it is still marked, and is pressed here as a button would be
+    const hidden=name=>P.$('#ch').querySelectorAll('button').find(b=>P.words(b)==name);
+    const line=name=>hidden(name||goblin).getAttribute('aria-pressed');
+    eq([P.names('#ch'),line(),hidden(goblin).hidden],[['No block'],null,true]);
     const block=async n=>{await P.click(wall());await P.click(foe(n||'Goblin'))};
-    await block();eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],'true',['Wall'],['Done','No block',goblin]]);
-    await block();eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],null,[],['No block',goblin]],'the same again');
+    await block();eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],'true',['Wall'],['Done','No block']]);
+    await block();eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],null,[],['No block']],'the same again');
     await block();await P.press('Done');eq(P.posts().map(x=>x.answer),['#0']);
-    // the button in the panel still sends with one press
-    await comes(P,view,6);await P.press(goblin);eq(P.posts()[1].answer,'#0');
+    // the button still sends with one press
+    await comes(P,view,6);await P.press(hidden(goblin));eq(P.posts()[1].answer,'#0');
     // but a marked one takes the pick back, and the second press of a double click does nothing
-    await comes(P,view,6.5);await block();await P.press(goblin);eq([S.posts.length,line(),P.names('#ch')],[2,null,['No block',goblin]]);
-    await block();await P.press(goblin,2);eq([S.posts.length,line()],[2,'true']);
+    await comes(P,view,6.5);await block();await P.press(hidden(goblin));eq([S.posts.length,line(),P.names('#ch')],[2,null,['No block']]);
+    await block();await P.press(hidden(goblin),2);eq([S.posts.length,line()],[2,'true']);
     // one blocker of two attackers: the second takes the place of the first
     const two=JSON.parse(JSON.stringify(view));two.question.choices=[hit('#0',8),hit('#1',9)];
     await comes(P,two,7);await block();await block('Ogre');
@@ -2538,15 +2546,16 @@ async oneAttacker(){
     const view=ask('attack',[creature('#0',1,'Ox')],{phase:'COMBAT_DECLARE_ATTACKERS'});view.you.battlefield=[bear(1,'Ox')];
     Object.assign(view.question,{min:0,max:1});
     const S=server({decision:5,view});const P=await page(S);
-    const ox=()=>P.card('Ox','.me'),words='Ox 2/2 attacks Ben',line=()=>P.button(words).getAttribute('aria-pressed');
-    eq([P.names('#ch'),line(),ox().getAttribute('aria-pressed')],[['No attack',words],null,'false']);
-    await P.click(ox());eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],'true',['Ox'],['Done','No attack',words]]);
-    await P.click(ox());eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],null,[],['No attack',words]],'a second click takes it back');
+    // hidden, as the card answers it (spec 076): it is still marked, and is pressed here as a button would be
+    const ox=()=>P.card('Ox','.me'),words='Ox 2/2 attacks Ben',hidden=()=>P.$('#ch').querySelectorAll('button').find(b=>P.words(b)==words),line=()=>hidden().getAttribute('aria-pressed');
+    eq([P.names('#ch'),line(),ox().getAttribute('aria-pressed'),hidden().hidden],[['No attack'],null,'false',true]);
+    await P.click(ox());eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],'true',['Ox'],['Done','No attack']]);
+    await P.click(ox());eq([S.posts,line(),P.pressed(),P.names('#ch')],[[],null,[],['No attack']],'a second click takes it back');
     await P.click(ox());await P.press('Done');eq(P.posts().map(x=>x.answer),['#0']);
-    await comes(P,view,6);await P.press(words);eq(P.posts()[1].answer,'#0','one press, as before');
-    await comes(P,view,6.5);await P.click(ox());await P.press(words,0);
-    eq([S.posts.length,line(),ox().getAttribute('aria-pressed'),P.names('#ch')],[2,null,'false',['No attack',words]],'taken back, also by key');
-    await P.press(words);eq(P.posts()[2].answer,'#0');
+    await comes(P,view,6);await P.press(hidden());eq(P.posts()[1].answer,'#0','one press, as before');
+    await comes(P,view,6.5);await P.click(ox());await P.press(hidden(),0);
+    eq([S.posts.length,line(),ox().getAttribute('aria-pressed'),P.names('#ch')],[2,null,'false',['No attack']],'taken back, also by key');
+    await P.press(hidden());eq(P.posts()[2].answer,'#0');
     // the same through the list, where a planeswalker can be attacked too
     const two=ask('attack',[creature('#0',1,'Ox'),creature('#1',1,'Ox',9)],{phase:'COMBAT_DECLARE_ATTACKERS'});
     two.you.battlefield=[bear(1,'Ox')];two.them.battlefield=[{id:9,name:'Jace',planeswalker:true,loyalty:4,zone:'Battlefield'}];
@@ -2743,21 +2752,21 @@ async farBack(){
     await P.press('Skip');eq([P.q(),P.$('#pos').value],['Your first main phase.',3],'Skip goes to the end')},
 async newestInSight(){
     const view=shown('land');view.said=[{kind:'log',text:'Land: Ben played Swamp (3)'}];
-    const S=server({decision:5,view});const P=await page(S);const box=P.$('#since');
-    // the column shows 60 px of the 200 that the lines take
+    const S=server({decision:5,view});const P=await page(S);const since=P.$('#since'),box=P.$('#since ul');
+    // the list shows 60 px of the 200 that the lines take
     box.scrollHeight=200;box.clientHeight=60;
-    const at=()=>[box.scrollTop,box.dataset.cut];
+    const at=()=>[box.scrollTop,since.dataset.cut];
     await P.press('Pass');await comes(P,view,6);eq(at(),[200,'up'],'a new question shows its newest line');
-    const to=top=>{box.scrollTop=top;box.onscroll();return box.dataset.cut};
+    const to=top=>{box.scrollTop=top;box.onscroll();return since.dataset.cut};
     eq([to(50),to(0),to(140),to(138),to(1)],['both','down','up','both','down']);
-    box.open=false;eq(to(50),'','folded, the title says that there is more');box.open=true;
+    since.open=false;eq(to(50),'','folded, the title says that there is more');since.open=true;
     // the person reads an older line: the polls with the same question leave it there
     to(50);const polls=S.asked.length;await P.pass(2000);assert(S.asked.length-polls>=2,'polled');
     eq(at(),[50,'both'],'it stays where the person has it');
     await P.press('Pass');await comes(P,view,7);eq(at(),[200,'up'],'and the next question starts at its newest line');
     // unfolded by hand, or a column that changes its height
-    for(const change of [()=>box.ontoggle(),()=>P.sized.get(box)()]){to(0);change();eq(at(),[200,'up'])}
-    box.scrollHeight=box.clientHeight=0;box.ontoggle();eq(box.dataset.cut,'','all of it shows')},
+    for(const change of [()=>since.ontoggle(),()=>P.sized.get(box)()]){to(0);change();eq(at(),[200,'up'])}
+    box.scrollHeight=box.clientHeight=0;since.ontoggle();eq(since.dataset.cut,'','all of it shows')},
 async eachPicture(){
     // the board is that of the picture the move is in, at every step
     const S=server({decision:5,view:shown('land')});const P=await page(S);await P.press('Pass');
@@ -3117,6 +3126,196 @@ async exileList(){
     eq(await over(said('.me .bar','graveyard'),50),['Graveyard, newest first','Shock']);
     eq(said('.them .bar','exile'),undefined,'nothing in exile, no text');
     assert(!P.$('.them .bar').textContent.includes('exile'))},
+});
+// the strip between the halves, and phases that answer (spec 076)
+const PASSES={pass:'Pass',next:/^Pass (this phase|until my turn)$/,turn:'End turn',ok:'Let it resolve'};
+const chButtons=P=>P.$('#ch').querySelectorAll('button');
+const passButton=(P,id)=>P.buttons('#pass').find(b=>PASSES[id] instanceof RegExp?PASSES[id].test(P.words(b)):P.words(b)==PASSES[id]);
+// answers with one choice of the question, as a person would, by mouse or by keyboard. Returns how it was answered
+async function choose(P,view,c,keys){
+    const q=view.question,kind=q.kind,many=q.max>1||kind=='order',done=many||/^(attack|block)$/.test(kind),detail=keys?0:1;
+    const press=b=>{assert(b.tagName=='BUTTON'&&!b.disabled&&!P.off(b),'a button that answers');return P.press(b,detail)};
+    const use=async e=>{if(!keys)return P.click(e);assert.strictEqual(e.getAttribute('tabindex'),'0','reached with Tab');await P.type(e,'Enter')};
+    if(c.kind=='tap'&&!chButtons(P).some(b=>b.hidden===false&&b.answers&&b.answers.ids.includes(c.id)&&!P.$('#taps').hidden))await press(P.button('Tap lands yourself'));
+    let how,own=false,ids=[c.id];
+    const b=chButtons(P).find(b=>b.answers&&b.answers.ids.includes(c.id));
+    if(b)ids=b.answers.ids;
+    if(PASSES[c.id]){await press(passButton(P,c.id));if(P.$('#sure').open){await P.pass(500);await press(P.$('#yes'))}how='pass'}
+    else if(!b.hidden){await press(b);how='button'}
+    else{const words=P.words(b),cards=()=>P.$('#table').querySelectorAll('[data-i]').filter(e=>e.classList.contains('can'));
+        const of=id=>cards().find(e=>e.dataset.i==String(id))||cards().find(e=>e.dataset.i.split(',').includes(String(id)));
+        let e;if(c.kind=='player')e=P.$('#table').querySelectorAll('[data-who]').find(e=>e.dataset.who==c.label);
+        else e=of(c.card.id);
+        assert(e&&e.classList.contains('can'),'a card with a gold edge for '+c.id);
+        own=c.kind!='player'&&e.dataset.i==String(c.card.id);
+        await use(e);
+        if(c.kind=='block'){const other=of(c.other);assert(other,'the attacker of '+c.id);own=true;await use(other)}
+        if(P.list()){const o=P.$('#opts').querySelectorAll('button').find(x=>P.words(x)==words);assert(o,'no option '+words+' in '+JSON.stringify(P.list()));
+            await P.click(o,detail)}
+        how='card'}
+    if(done){
+        // as many more as must be picked, by their buttons or cards
+        for(const x of q.choices){const now=chButtons(P).find(b=>P.words(b)=='Done');if(!P.off(now))break;
+            if(x.id!=c.id){const y=chButtons(P).find(b=>b.answers&&b.answers.ids.includes(x.id));
+                if(y&&!y.hidden)await P.press(y,detail);
+                else await P.click(x.kind=='player'?P.$('#table').querySelectorAll('[data-who]').find(e=>e.dataset.who==x.label):
+                    P.$('#table').querySelectorAll('[data-i]').find(e=>e.classList.contains('can')&&e.dataset.i==String(x.card.id)))}}
+        await press(P.button('Done'))}
+    return{how,own,ids,done}}
+Object.assign(SCENARIOS,{
+async everyChoice(){
+    const hand=(id,name)=>({id,name,zone:'Hand',mine:true}),lib=(id,name)=>({id,name,zone:'Library',mine:true});
+    const views=[];
+    // the saved questions, as saved and with their cards on the board
+    for(const name of Object.keys(INPUT.views)){views.push([name,V(name)]);views.push([name+', on the board',shown(name)])}
+    // what none of them has
+    const mixed=ask('choose',[{id:'#0',kind:'card',card:lib(70,'Opt')},{id:'#1',kind:'player',label:'Ben'},{id:'#2',kind:'card',card:{id:71,name:'Elk',zone:'Graveyard',mine:true}},
+        {id:'#3',kind:'text',label:'none of them'},{id:'#4',kind:'card',card:{id:72,name:'Shock',zone:'Stack'}}],{stack:[{card:72,name:'Shock',by:'Ben',text:'Shock'}]});
+    mixed.you.graveyard=[{id:71,name:'Elk'}];views.push(['mixed',mixed]);
+    const two=JSON.parse(JSON.stringify(mixed));Object.assign(two.question,{min:2,max:3});views.push(['two of them',two]);
+    const jace=ask('attack',[creature('#0',1,'Bear'),creature('#1',1,'Bear',9)]);jace.you.battlefield=[bear(1,'Bear')];
+    jace.them.battlefield=[{id:9,name:'Jace',planeswalker:true,loyalty:4,zone:'Battlefield'}];Object.assign(jace.question,{min:0,max:1});views.push(['a planeswalker',jace]);
+    const manland=(id,tapped)=>({id,name:'Den',zone:'Battlefield',mine:true,land:true,tapped});
+    const lands=ask('choose',[{id:'#0',kind:'card',card:manland(1,false)},{id:'#1',kind:'card',card:manland(2,true)}],{});
+    lands.you.battlefield=[manland(1,false),manland(2,true)];views.push(['lands that are shown as one',lands]);
+    const alike=ask('choose',[{id:'#0',kind:'card',card:hand(1,'Ox')},{id:'#1',kind:'card',card:hand(2,'Ox')}],{hand:[{id:1,name:'Ox'},{id:2,name:'Ox'}]});
+    Object.assign(alike.question,{min:2,max:2});views.push(['two alike',alike]);
+    const used={};
+    for(const[name,view]of views){
+        if(view.question.kind=='name')continue;
+        for(const c of view.question.choices||[])for(const keys of [false,true]){
+            const S=server({decision:5,view});const P=await page(S);
+            let got;try{got=await choose(P,view,c,keys)}catch(e){e.message=`${name} ${c.id} ${keys?'keyboard':'mouse'}: ${e.message}`;throw e}
+            used[got.how]=1;
+            assert.strictEqual(S.posts.length,1,`${name} ${c.id}: one answer`);
+            const sent=S.posts[0][1].answer.split(';');
+            // the answer of its button, which is the first of those that read the same, or of its own card
+            const want=got.how=='pass'?[c.id]:got.how=='button'&&!got.done?[got.ids[0]]:got.own?[c.id]:got.ids;
+            assert(sent.some(i=>want.includes(i)),`${name} ${c.id}: sent ${sent}, not ${want}`)}
+    }
+    eq(Object.keys(used).sort(),['button','card','pass']);
+    // no button that answers was taken away without a card: what is left unpicked is sent as before
+    for(const[name,view]of [['attack',shown('attack')],['block',shown('block')],['targets',shown('targets')]]){
+        const S=server({decision:5,view});const P=await page(S);
+        await P.press(/^No/.test(P.names('#ch')[0])?P.names('#ch')[0]:P.names('#ch').find(n=>/^(No|None)/.test(n)));eq(P.posts()[0].answer,'none',name)}
+    // a name is typed, and sent with Enter or with Done
+    for(const by of ['key','button']){const S=server({decision:5,view:V('name')});const P=await page(S);const box=P.$('#card');
+        box.value='Watery Grave';box.oninput();if(by=='key'){box.onkeydown({key:'Enter',preventDefault(){}});await settle()}else await P.press('Done');
+        eq(P.posts().map(x=>x.answer),['Watery Grave'],by)}
+    // with the hands put away there is no card to click, so its button is there
+    const S=server({decision:5,view:shown('words')});const P=await page(S);
+    assert(!P.names('#ch').includes('Cast Duress, {B}'));await P.press(P.$('#hands'));await P.pass(500);
+    await P.press('Cast Duress, {B}');eq(P.posts()[0].answer,'#5')},
+async phaseClicks(){
+    const view=shown('land');view.stack=[];
+    const phase=(P,name)=>P.$('#phases').querySelectorAll('button').find(b=>b.dataset.p==name);
+    const gold=P=>P.$('#phases').querySelectorAll('.go').map(b=>b.dataset.p);
+    const S=server({decision:5,view,frames:[picture(),picture({at:1,nlog:1,phase:'MAIN2'})],pictures:2});const P=await page(S);
+    eq(gold(P),['Attack','End']);
+    eq([phase(P,'Attack').getAttribute('aria-disabled'),phase(P,'Attack').title],['false','Pass. Goes to combat. You can still play cards in your second main phase.']);
+    assert(phase(P,'End').title.startsWith('End turn. '));
+    // one that does not answer does nothing
+    await P.press(phase(P,'Main 2'));eq([S.posts.length,P.$('#pos').value,P.q()],[0,1,'Your first main phase.']);
+    // one click, one answer, and no second from a double click or from the next click
+    await P.press(phase(P,'Attack'),2);eq(S.posts.length,0);
+    let free;S.hold=new Promise(r=>free=r);
+    await P.press(phase(P,'Attack'));await P.press(phase(P,'Attack'));await P.press(phase(P,'End'));
+    eq([P.posts().map(x=>x.answer),gold(P),P.$('#sure').open],[['pass'],[],false]);
+    S.hold=null;free();await settle();await P.press(phase(P,'Attack'));eq([S.posts.length,gold(P),phase(P,'Attack').title],[1,[],'']);
+    // in the first 400 milliseconds of a question it does nothing
+    Object.assign(S,{decision:6,view});while(!gold(P).length)await P.pass(50);
+    await P.press(phase(P,'Attack'));eq([S.posts.length,P.$('#pos').value],[1,1]);
+    // with a land left to play, the end of the turn is asked about first
+    await P.pass(500);await P.press(phase(P,'End'));
+    eq([S.posts.length,P.$('#sure').open,P.$('#st').textContent],[1,true,'You can still play a land this turn. End your turn anyway?']);
+    await P.pass(500);await P.press(P.$('#yes'));eq(P.posts().at(-1).answer,'turn');
+    const second=shown('land2');second.stack=[];await comes(P,second,7);eq(gold(P),['End']);
+    await P.press(phase(P,'End'));eq([S.posts.length,P.$('#sure').open],[2,true]);await P.press(P.$('#back'));
+    // looking back, a phase goes to the next picture with that phase, and answers nothing
+    await comes(P,view,8);await P.press(P.$('#prev'));eq(gold(P),[]);
+    await P.press(phase(P,'Main 2'));eq([P.$('#pos').value,S.posts.length],[1,2]);
+    await P.press(P.$('#live'));await P.pass(500);eq(gold(P),['Attack','End']);
+    // without the server it does nothing
+    S.down=true;await P.pass(2000);eq(gold(P),[]);await P.press(phase(P,'Attack'));eq([S.posts.length,P.$('#pos').value],[2,1]);
+    S.down=false;await P.pass(1000);
+    // a held key answers once: the page stops the repeats of a phase that answers
+    eq([await P.key('Enter',true,phase(P,'Attack')),await P.key('Enter',false,phase(P,'Attack'))],[true,false]);
+    // the attack: Main 2 is no attack, unless an attacker is picked
+    const attack=ask('attack',[creature('#0',1,'Ox')],{phase:'COMBAT_DECLARE_ATTACKERS'});attack.you.battlefield=[bear(1,'Ox')];
+    Object.assign(attack.question,{min:0,max:1});await comes(P,attack,9);
+    eq([gold(P),phase(P,'Main 2').title],[['Main 2'],'No attack']);
+    await P.click(P.card('Ox','.me'));eq(gold(P),[]);await P.press(phase(P,'Main 2'));eq(S.posts.length,2);
+    await P.click(P.card('Ox','.me'));await P.press(phase(P,'Main 2'));eq(P.posts().at(-1).answer,'none');
+    eq(S.posts.length,3)},
+async strip(){
+    const S=server({decision:5,view:shown('words')});const P=await page(S);
+    const table=P.$('#table'),ids=()=>table.children.map(e=>e.id||e.className);
+    // in the page's order, which Tab follows: the strip, your half, the other. The rows put them where they are seen
+    eq(ids(),['phases','ask','side me','foes']);
+    eq(P.$('#ask').children.map(e=>e.id),['mid','words','fold','moves']);
+    assert(P.$('#mid').parentNode===P.$('#ask')&&P.$('#ask').contains(P.$('#q'))&&P.$('#ask').contains(P.$('#pass')));
+    const me=P.$('.me');eq(me.children.slice(0,3).map(e=>e.classList.contains('h')?'hand':e.classList.contains('field')?'field':'bar'),['bar','hand','field']);
+    // concede and what Forge decides are at the top
+    eq(['#concede','#forge'].map(x=>[P.$(x).parentNode===P.$('header'),P.$(x).hidden]),[[true,false],[true,false]]);
+    assert(P.document.body.classList.contains('seated'));
+    // the pieces of the strip are there while you wait too
+    await P.press('Pass');await P.pass(1000);eq([P.q(),ids()],['Waiting for Ben',['phases','ask','side me','foes']]);
+    eq(P.$('#mid').textContent,'Nothing on the stack');
+    // a target says what to do, as no button shows it
+    await comes(P,V('targets'),6);eq([P.q(),P.names('#ch')],['Choose a target for Deceit. Click it.',['None']]);
+    await comes(P,shown('attack'),7);eq([P.q(),P.$('#count').textContent],['Which creatures attack? Click them.','0 attackers']);
+    await P.click(P.can().find(e=>e.dataset.i));eq(P.$('#count').textContent,'1 attacker');
+    await P.press('Attack with all');eq(P.$('#count').textContent,'3 attackers');
+    eq(P.names('#ch'),['Attack with all','Done','No attack']);
+    await comes(P,shown('block'),8);eq(P.$('#count').textContent,'0 blockers');
+    // without a seat the page is as it was
+    Object.assign(S,{people:null,id:'g2'});await P.pass(2000);
+    eq(ids(),['foes','phases','mid','ask','side me'])},
+async longList(){
+    const many=ask('choose',Array.from({length:12},(_,i)=>({id:'#'+i,kind:'text',label:'Name '+i})),{});Object.assign(many.question,{min:0,max:3});
+    const S=server({decision:5,view:many});const P=await page(S);
+    const ch=P.$('#ch'),fold=P.$('#fold'),win=()=>ch.classList.contains('win');
+    eq([win(),fold.hidden,fold.textContent,fold.getAttribute('aria-expanded')],[true,false,'Hide the choices','true']);
+    await P.press('Name 3');await P.press('Name 5');
+    await P.press(fold);eq([ch.hidden,fold.hidden,fold.textContent,P.names('#moves'),S.posts.length],[true,false,'Show the choices',[],0]);
+    await P.pass(2000);eq(ch.hidden,true,'it stays folded');
+    await P.press(fold,2);eq(ch.hidden,true,'the second click of a double click');
+    await P.press(fold);eq([ch.hidden,chButtons(P).filter(b=>b.getAttribute('aria-pressed')=='true').length],[false,2]);
+    await P.press('Done');eq(P.posts().map(x=>x.answer),['#3;#5']);
+    // a name to type, an order, and one to pick from more than the strip holds
+    for(const[n,name]of [[6,'name'],[7,'order']]){await comes(P,V(name),n);eq([win(),fold.hidden,ch.hidden],[true,false,false],name)}
+    const one=ask('choose',[way('yes','text'),way('no','text')],{});await comes(P,one,8);eq([win(),fold.hidden],[false,true],'what fits');
+    ch.scrollWidth=900;ch.clientWidth=300;for(const f of P.resizes)f({});eq([win(),fold.hidden],[true,false],'what does not');
+    ch.scrollWidth=0;
+    // lands that you tap yourself open over the board, and the strip stays as it was
+    await comes(P,V('land'),9);eq([win(),P.$('#taps').hidden],[false,true]);
+    await P.press('Tap lands yourself');eq([P.$('#taps').hidden,win()],[false,false]);
+    // waiting, there is no window
+    await comes(P,V('order'),10);await P.pass(500);S.decision=0;await P.pass(1000);eq([win(),fold.hidden],[false,true])},
+async stripSays(){
+    const view=shown('land');view.said=[{kind:'revealed',zone:'Hand',cards:[{name:'Shock'}],of:1},{kind:'log',text:'Land: Ben played Swamp (3)'}];
+    const S=server({decision:5,view});const P=await page(S);const strip=P.$('#ask');
+    const inside=x=>assert(strip.contains(P.$(x)),x);
+    for(const x of ['#told','#went','#since','#since ul'])inside(x);
+    eq([P.$('#told').textContent,P.$('#told').title],["You were shown Ben's hand: Shock","You were shown Ben's hand: Shock"]);
+    eq([P.$('#since').hidden,P.$('#since').open,P.$('#since ul').textContent.includes('Ben played Swamp')],[false,true,true]);
+    S.refuse='That question is no longer open.';await P.press('Pass');assert(P.$('#told').textContent.startsWith('That question is no longer open.'));
+    S.refuse='';S.down=true;await P.press('Pass');assert(P.$('#told').textContent.startsWith('The server gave no answer.'));
+    await P.pass(2000);assert(P.$('#ask').classList.contains('off')&&P.off(P.button('Pass')));
+    assert(P.$('#notice').textContent.includes('lost the connection'));assert(P.$('#ask').contains(P.$('#told')))},
+async noStrip(){
+    const S=server({people:null,person:false,frames:[picture(),picture({at:1,nlog:1})]});const P=await page(S);
+    eq(P.$('#table').children.map(e=>e.id||e.className),['foes','phases','mid','ask','side me']);
+    eq([P.$('#ask').hidden,P.$('#concede').hidden,P.$('#forge').hidden,P.document.body.classList.contains('seated')],[true,true,true,false]);
+    eq([P.$('#phases').querySelectorAll('.go'),P.$('#mid').textContent],[[],'Nothing on the stack']);
+    // a phase still goes to the next picture that has it
+    await P.press(P.$('#prev'));eq(P.$('#pos').value,0);
+    eq(P.$('#phases').querySelectorAll('button').filter(b=>b.title).length,0);
+    // and a game of a person that is left for a replay gives the page back
+    const T=server({decision:5,view:shown('land')});const Q=await page(T);eq(Q.$('#mid').parentNode.id,'ask');
+    Object.assign(T,{id:'old',live:false,people:null});Q.$('#pick').onchange({target:{value:'old'}});await Q.pass(1000);
+    eq(Q.$('#table').children.map(e=>e.id||e.className),['foes','phases','mid','ask','side me']);
+    eq([Q.$('#concede').hidden,Q.$('#forge').hidden,Q.$('#phases').querySelectorAll('.go')],[true,true,[]])},
 });
 // the formats with a commander (spec 062)
 Object.assign(SCENARIOS,{
@@ -4048,6 +4247,119 @@ class Seat(unittest.TestCase):
         for name in names:
             self.assertEqual(got[name], 'ok', name + ': ' + got[name])
 
+    def test_what_still_needs_a_button(self):
+        def of(kind, offered, **more):
+            v = view(kind, [offered], **more)
+            return ('needsButton', dict(id=offered['id'], ids=[offered['id']], kind=offered['kind']), v)
+
+        def card(zone, on='', kind='card', **more):
+            here = {on: [dict(id=1)]} if on else {}
+            you = dict(name='Ada', **(here if on != 'hand' else {}))
+            return of('choose', offer('#0', kind, 'Ox', zone=zone, **more), you=you, hand=here.get('hand', []))
+
+        rows = [
+            (card('Hand', 'hand', 'play'), False),
+            (card('Hand', 'hand', 'cast'), False),
+            (card('Graveyard', 'graveyard', 'cast'), False),
+            (card('Exile', 'exile', 'cast'), False),
+            (card('Command', 'command', 'cast'), False),
+            (card('Battlefield', 'battlefield', 'activate'), False),
+            (card('Battlefield', 'battlefield', 'attack'), False),
+            (card('Hand', 'hand'), False),
+            # a library, their hand, and a card that the view does not have
+            (card('Library'), True),
+            (card('Hand'), True),
+            (card('Battlefield'), True),
+            (card('Stack'), True),
+            # a tap, and an order, also of cards that are there
+            (card('Battlefield', 'battlefield', 'tap'), True),
+            (of('order', offer('#0', 'trigger', 'Ox', zone='Battlefield'), you=dict(name='Ada', battlefield=[dict(id=1)])), True),
+            (of('choose', dict(id='#0', kind='player', label='Ben')), False),
+            (of('choose', dict(id='#0', kind='player', label='Cy')), True),
+            (of('choose', dict(id='#0', kind='text', label='yes')), True),
+            (of('priority', dict(id='pass', kind='pass', label='pass')), True),
+            (of('choose', offer('#0', 'card', zone='Stack'), stack=[dict(card=1)]), False),
+            # an attacker that is not on the page
+            (of('block', offer('#0', 'block', zone='Battlefield', other=9), you=dict(name='Ada', battlefield=[dict(id=1)])), True),
+            (
+                of(
+                    'block',
+                    offer('#0', 'block', zone='Battlefield', other=9),
+                    you=dict(name='Ada', battlefield=[dict(id=1)]),
+                    them=dict(name='Ben', battlefield=[dict(id=9)]),
+                ),
+                False,
+            ),
+        ]
+        self.assertEqual(pure(*[call for call, _ in rows]), [want for _, want in rows])
+        # an entry of several that read the same has a button if one of its cards is not there
+        v = view('choose', [offer('#0', 'card'), offer('#1', 'card')], hand=[dict(id=1)])
+        self.assertEqual(pure(('needsButton', dict(ids=['#0', '#1']), v)), [True])
+
+    def test_every_choice_can_still_be_answered(self):
+        self.played('everyChoice')
+
+    def test_a_phase_is_an_answer(self):
+        def asked(phase, mine=True, kind='priority', ids=('pass', 'next', 'turn'), **more):
+            v = view(kind, [dict(id=i, kind=i, label=i) for i in ids], phase=phase, yourTurn=mine, **more)
+            return ('phaseMoves', v)
+
+        attack = view('attack', [offer('#0', 'attack', 'Ox', zone='Battlefield')])
+        attack['question']['min'] = 0
+        forced = view('attack', [offer('#0', 'attack', 'Ox', zone='Battlefield')])
+        got = pure(
+            asked('MAIN1'),
+            ('phaseMoves', attack),
+            asked('MAIN2'),
+            asked('MAIN1', stack=[dict(name='Shock', by='Ada')]),
+            asked('MAIN1', mine=None),
+            asked('MAIN2', mine=None),
+            asked('UPKEEP'),
+            asked('COMBAT_DECLARE_ATTACKERS'),
+            asked('END_OF_TURN'),
+            asked('MAIN1', kind='choose'),
+            asked('MAIN1', ids=('ok',)),
+            ('phaseMoves', forced),
+            ('phaseMoves', view('block', [offer('#0', 'block', 'Ox')])),
+            ('phaseMoves', dict(view(), error='x')),
+        )
+        main1, fight, main2, *rest = got
+        self.assertEqual({k: v['id'] for k, v in main1.items()}, {'Attack': 'pass', 'End': 'turn'})
+        self.assertEqual(main1['Attack']['hint'], 'Pass. Goes to combat. You can still play cards in your second main phase.')
+        self.assertTrue(main1['End']['hint'].startswith('End turn. Skips everything'))
+        self.assertEqual(fight, {'Main 2': {'id': 'none', 'hint': 'No attack'}})
+        self.assertEqual(main2, {'End': {'id': 'pass', 'hint': 'Pass. Ends your turn.'}})
+        self.assertEqual(rest, [{}] * len(rest))
+
+    def test_a_click_on_a_phase(self):
+        self.played('phaseClicks')
+        self.assertIn('var(--gold)', rule('#phases button.go'))
+        self.assertIn('visibility:visible', rule('#phases button.go span'))
+
+    def test_the_strip_is_in_the_middle(self):
+        self.played('strip')
+        for name, row in (('#foes', 1), ('#phases', 2), ('.me', 4)):
+            self.assertRegex(HTML, r'(?m)(?:^|\})%s\{grid-row:%d\}' % (re.escape(name), row))
+        self.assertIn('#mid,#ask{grid-row:3}', HTML)
+        # one height for every question, and nothing of the seat below your half but the bar for replays
+        self.assertRegex(rule('#ask'), r'(^|;)height:\d+px')
+        main = re.search(r'(?s)<main id="table">(.*?)</main>', HTML)[1]
+        self.assertIn('<section id="ask"', main)
+        self.assertRegex(HTML, r'</main>\s*<aside>')
+        self.assertRegex(HTML, r'(?s)</aside>\s*<footer>')
+
+    def test_a_long_list_opens_over_the_board(self):
+        self.played('longList')
+        over = next(body for head, body in re.findall(r'([^{}]+)\{([^{}]*)\}', HTML) if '#ch.win' in [h.strip() for h in head.split(',')])
+        self.assertIn('position:absolute', over)
+        self.assertIn('bottom:100%', over)
+        self.assertIn('overflow:auto', over)
+
+    def test_the_strip_says_what_the_panel_said(self):
+        self.played('stripSays')
+        self.assertIn('bottom:100%', rule('#since ul'))
+        self.assertIn('text-overflow:ellipsis', HTML.split('#told,#went{')[1].split('}')[0])
+
     def test_clicks(self):
         saved = views()
         got = dict(zip(saved, pure(*[('clicks', v[0]) for v in saved.values()])))
@@ -4818,7 +5130,7 @@ process.stdout.write(JSON.stringify(games.map(game => {
         self.assertEqual(names, ['Draw', 'Main 1', 'Attack', 'Block', 'Damage', 'Main 2', 'End'])
         for _, inside in buttons:
             self.assertIn('<svg', inside)
-        folded = re.search(r'(?s)<details([^>]*)>(.*?)</details>', HTML)
+        folded = re.search(r'(?s)<details([^>]*)>(\s*<summary>Full game log</summary>.*?)</details>', HTML)
         self.assertNotIn('open', folded[1])
         self.assertIn('<summary>Full game log</summary>', folded[2])
         self.assertIn('id="log"', folded[2])

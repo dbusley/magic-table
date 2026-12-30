@@ -2,11 +2,13 @@
 <style>
 :root{--bg:#15201d;--felt:#1b2a26;--line:#2f433d;--ink:#e9ece4;--dim:#9db0a8;--gold:#e2b45c;--red:#e2674f;--card:#f3eee1;--cink:#22201b;--tint-w:#423c26;--tint-u:#16344f;--tint-b:#30203f;--tint-r:#4a211b;--tint-g:#1b3d25;--tint-n:#2b2f31;--edge:#8ea39a;--hit:#ff8a73;--up:#8fd19a;--block:#6fa8dc}
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) 340px;height:100vh}
-main{grid-column:1;grid-row:2}aside{grid-column:2;grid-row:2/4}#ask{grid-column:1;grid-row:3}footer{grid-row:4}
+main{grid-column:1;grid-row:2}aside{grid-column:2;grid-row:2/4}footer{grid-row:4}
 button,select{font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}button:hover,select:hover{border-color:var(--dim)}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button[aria-pressed=true]{background:var(--gold);color:#241a06;border-color:var(--gold)}
 #top{grid-column:1/-1}header{display:flex;gap:14px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line)}header b{font-size:15px}#turn{color:var(--dim)}#rec{margin-left:auto;color:var(--dim)}
 header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;padding:5px 10px;border:1px solid var(--gold);border-radius:6px;background:var(--felt);overflow-wrap:anywhere}#table.lost{opacity:.5}
 #table{display:grid;grid-template:1fr auto auto 1fr/minmax(0,1fr);min-height:0;overflow:auto}
+/* a person's seat has these out of the order in which they are seen, so that Tab goes through the strip, your half and then theirs */
+#foes{grid-row:1}#phases{grid-row:2}#mid,#ask{grid-row:3}.me{grid-row:4}
 .side{display:flex;flex-direction:column;padding:9px 16px 0}.side.me{flex-direction:column-reverse;padding:0 16px 9px}.side>*{flex-shrink:0}.h{margin-top:7px}.me .h{margin:0 0 7px}
 .field{flex:1 1 0;min-height:76px;contain:size;display:flex;flex-direction:column;gap:7px;margin:0 -16px;padding:10px 16px;overflow:hidden auto;overscroll-behavior:contain;overflow-anchor:none}.field>*{flex-shrink:0}.them .field>:first-child{margin-top:auto}.field:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .field::-webkit-scrollbar,.side::-webkit-scrollbar{width:6px}.field::-webkit-scrollbar-thumb,.side::-webkit-scrollbar-thumb{background:var(--edge);border-radius:3px}@supports not selector(::-webkit-scrollbar){.field,.side{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}}
@@ -25,26 +27,31 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 #mid{border-block:1px solid var(--line);background:var(--felt);padding:7px 16px;min-height:52px;display:flex;gap:10px;align-items:center;overflow:auto}.st{background:#26332f;border:1px solid var(--gold);border-radius:6px;padding:4px 10px;font-size:13px;max-width:480px}.st em{font-style:normal;color:var(--dim)}#big{font-size:19px;font-weight:700;color:var(--gold)}
 /* the bubble gives up the width of the chance to win, so that the number adds no line to the bar (spec 072) */
 .info{display:contents}.say{flex:1 1 calc(300px - var(--odds,0px));max-width:300px;min-width:150px;height:44px;padding:6px 10px;border:0;box-shadow:0 0 0 1px var(--edge);border-radius:12px 12px 12px 2px;text-align:left;font-size:12px;line-height:16px}.say span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-#phases{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;padding:3px 16px;border-top:1px solid var(--line)}#whose{color:var(--dim);margin-right:8px}#phases button{flex:0 1 58px;min-width:0;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px 0 1px;background:none;border:0;color:var(--dim)}#phases svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}#phases span{font-size:11px;line-height:13px;white-space:nowrap;visibility:hidden}#phases button:hover span,#phases button:focus-visible span{visibility:visible}#phases button[aria-disabled=true]{cursor:default}#phases button[aria-disabled=true]:not([aria-current]){opacity:.55}#phases button[aria-current]{color:var(--gold)}#phases button[aria-current] svg{transform:scale(1.3)}#phases button[aria-current] span{visibility:visible;font-weight:700;text-decoration:underline}
+#phases{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;padding:3px 16px;border-top:1px solid var(--line)}#whose{color:var(--dim);margin-right:8px}#phases button{flex:0 1 58px;min-width:0;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px 0 1px;background:none;border:0;color:var(--dim)}#phases svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}#phases span{font-size:11px;line-height:13px;white-space:nowrap;visibility:hidden}#phases button:hover span,#phases button:focus-visible span{visibility:visible}#phases button[aria-disabled=true]{cursor:default}#phases button[aria-disabled=true]:not([aria-current]){opacity:.55}#phases button[aria-current]{color:var(--gold)}#phases button[aria-current] svg{transform:scale(1.3)}#phases button[aria-current] span{visibility:visible;font-weight:700;text-decoration:underline}#phases button.go{box-shadow:0 0 0 2px var(--gold);border-radius:8px;color:var(--ink)}#phases button.go span{visibility:visible}
 aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}aside section{display:flex;flex-direction:column;flex:1;min-height:0;border-bottom:1px solid var(--line)}h2,summary{font-size:13px;margin:0;padding:9px 14px 5px;color:var(--dim);font-weight:600}summary{cursor:pointer}summary:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}.sc{overflow:auto;padding:0 14px 10px;flex:1;overflow-anchor:none}#log{max-height:40vh}
 .act{display:block;width:100%;padding:3px 2px;border:0;background:none;text-align:left;font-size:13px}.act:focus-visible{outline-offset:-2px}.why,.tag{font-style:normal;font-size:11px;margin-left:6px}.why{color:var(--gold);border-bottom:1px dotted}.tag{border:1px solid var(--red);border-radius:4px;padding:0 5px;white-space:nowrap}.l{font-size:12.5px;padding:2px 0;color:var(--dim)}.l.T{color:var(--ink);font-weight:650;padding-top:8px}
 footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px;border-top:1px solid var(--line)}#pos{flex:1;accent-color:var(--gold);min-width:80px}#at{color:var(--dim);font-variant-numeric:tabular-nums;min-width:92px;text-align:right}
 #foes{display:flex}#foes>.side{flex:1;min-width:0}
-#ask{border-top:1px solid var(--gold);background:var(--felt);padding:6px 16px}#ask.off{opacity:.6}#told{max-height:3.6em;overflow:auto;color:#ffab98;white-space:pre-line;overflow-wrap:anywhere}#q{max-height:4.4em;overflow:auto;margin:0 0 6px;font-weight:650;font-size:15px;overflow-wrap:anywhere}
-#moves{display:flex;flex-direction:column;gap:8px}#ch{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start;min-width:0;max-height:max(156px,calc(45vh - 190px));overflow:auto;padding:4px 16px 4px 4px;margin:-4px}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch button>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#ch [aria-pressed=true]>span::before{content:"\2713  "}#taps{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}
-#pass{display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--edge);padding-top:6px}#pass:empty{display:none}#pass>div{flex:0 1 220px;min-width:0}#pass button{width:100%;font-weight:650}#pass p{margin:3px 0 0;font-size:11.5px;line-height:1.25;color:var(--dim)}#forge{font-size:12.5px;color:var(--dim)}#forge summary{padding:5px 0 0}#forge ul{margin:3px 0;padding-left:18px;max-height:12vh;overflow:auto}
-/* quiet, and last in the bottom right corner: the panel's foot stays put while its choices change, so no choice has stood there */
-#ask #concede{display:block;margin:0 0 0 auto;padding:2px 10px;font-size:12.5px;color:var(--dim);background:none}
+/* the strip between the halves (spec 076). Its height is one for every question, so the halves do not jump. What does not
+   fit opens over the board, against the strip */
+#ask{position:relative;display:flex;align-items:center;gap:14px;min-width:0;height:88px;padding:4px 16px;border-block:1px solid var(--gold);background:var(--felt)}#ask.off{opacity:.6}
+#ask>#mid{flex:0 0 clamp(140px,16%,230px);flex-direction:column;align-items:flex-start;gap:4px;min-height:0;max-height:100%;padding:4px;border:0;background:none}#ask>#mid>*{flex:none;max-width:100%}
+#words{flex:1 1 200px;min-width:170px;max-height:100%;display:flex;flex-direction:column}#line{display:flex;gap:10px;align-items:baseline;min-width:0;line-height:17px}#told,#went{flex:0 1 auto;min-width:0;margin:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#told{color:#ffab98}#told:empty,#went:empty,#count:empty{display:none}#went{color:var(--gold)}#count{flex:none;font-size:12.5px;font-weight:650}
+#q{min-height:0;overflow:auto;margin:0;font-weight:650;font-size:15px;line-height:19px;overflow-wrap:anywhere}
+#moves{flex:0 1 auto;min-width:0;display:flex;gap:12px;align-items:center}#ch{display:flex;gap:6px;align-items:center;min-width:0;max-height:80px;overflow:auto;padding:4px;margin:-4px}#ch>*{flex:none}#ch:empty{display:none}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch button>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#ch [aria-pressed=true]>span::before{content:"\2713  "}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}#ch>p{margin:0 6px 0 0;color:var(--dim)}
+#ch.win,#taps{position:absolute;right:8px;bottom:100%;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start;width:min(640px,calc(100% - 16px));margin:0;padding:8px;overflow:auto;background:var(--felt);border:1px solid var(--gold);border-radius:8px 8px 0 0;box-shadow:0 -6px 24px #0009}#taps{max-height:40vh}#ch.win #taps{position:static;width:100%;padding:0;border:0;box-shadow:none}#fold{flex:none}
+#pass{display:flex;gap:8px;justify-content:flex-end;min-width:0}#pass:empty{display:none}#pass>div{flex:0 1 172px;min-width:0}#pass button{width:100%;font-weight:650;padding-block:3px}#pass p{margin:2px 0 0;font-size:11px;line-height:13px;color:var(--dim);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#since{flex:none;font-size:12.5px;color:var(--dim)}#since summary{padding:0;font-size:12.5px;white-space:nowrap}#since ul{position:absolute;right:8px;bottom:100%;z-index:5;width:min(320px,calc(100% - 16px));max-height:min(22vh,130px);margin:0;padding:5px 8px 5px 24px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;background:var(--felt);border:1px solid var(--line);border-radius:8px 8px 0 0}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}
+/* at the top of the page: its list lies over the board and moves nothing */
+#concede{padding:2px 10px;font-size:12.5px;color:var(--dim);background:none}#forge{position:relative;font-size:12.5px;color:var(--dim)}#forge summary{padding:0;font-size:12.5px;white-space:nowrap}#forge ul{position:absolute;right:0;top:calc(100% + 8px);z-index:10;width:min(360px,90vw);max-height:40vh;margin:0;padding:8px 12px 8px 28px;overflow:auto;background:var(--felt);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0009}
+.seated header{white-space:nowrap}.seated #turn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.seated #notice{white-space:normal}
+.seated #table.lost{opacity:1}.seated #table.lost:not(:has(.c>img))>:not(#ask){opacity:.5}
 #table .can{cursor:pointer;box-shadow:0 0 0 3px var(--gold)}#table .can:focus-visible{outline:2px solid var(--ink);outline-offset:5px}#table .can[aria-pressed=true]{outline:3px dashed var(--gold);outline-offset:4px}.who.can,.st.can{border-radius:5px}.who.can{padding:0 4px}.c .zone{font-style:normal;font-size:11px;color:#6b6557}.c.from{border-style:dashed}
 #opts{position:fixed;z-index:8;display:flex;flex-direction:column;gap:5px;max-width:min(340px,94vw);max-height:60vh;overflow:auto;padding:8px;background:var(--felt);border:1px solid var(--gold);border-radius:8px;box-shadow:0 8px 28px #0009}#opts button{text-align:left;overflow-wrap:anywhere}#opts em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#opts [aria-pressed=true]{color:#241a06}#opts [aria-pressed=true] em{color:#241a06}
-#went{margin:0;color:var(--gold);font-size:12.5px;line-height:1.25;overflow-wrap:anywhere}#went:empty{display:none}#since{font-size:12.5px;line-height:1.25;color:var(--dim);max-height:max(110px,14vh);overflow:auto;overscroll-behavior:contain}#since summary{position:sticky;top:0;padding:0 0 1px;background:var(--felt)}#since ul{margin:0;padding-left:18px;overflow-wrap:anywhere}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}#ch>p{margin:5px 6px 0 0;color:var(--dim)}
-/* the panel takes the room under the list of moves too, and what happened stands there, no taller than the rest, so the board keeps its room */
-@media(min-width:861px){#table.tight .field{contain:none;flex:1 0 auto;overflow:visible;padding-block:4px}#table.tight .side{min-height:0;overflow:hidden auto;padding-block:0}#table.tight .bar{position:sticky;top:0;z-index:2;background:inherit;padding-top:9px}#table.tight .me>.bar{top:auto;bottom:0;padding:0 0 9px}.seated aside{grid-row:2}.seated #ask{grid-column:1/-1}
-#ask:has(>#since:not([hidden])){display:grid;grid-template:"told since" auto "went since" auto "q since" auto "moves since" auto "forge concede" auto/minmax(0,1fr) 320px;column-gap:12px}#told{grid-area:told}#went{grid-area:went}#q{grid-area:q}#moves{grid-area:moves}#forge{grid-area:forge}#ask:has(>#since:not([hidden]))>#concede{grid-area:concede;align-self:end;justify-self:end}#since{grid-area:since;contain:size;min-height:0;max-height:none}
-/* what went by is paid for by the line of what Forge decides: it leaves the question side, for beside the question where the window is wide, and else for the foot of the column */
-#ask:has(>#since:not([hidden])):has(>#went:not(:empty)){grid-template-areas:"told since" "went since" "q since" "moves since" "moves forge" "moves concede";grid-template-rows:auto auto auto 1fr auto auto;padding-block:2px}#ask:has(>#went:not(:empty)) #q{margin-bottom:2px}}
-@media(min-width:1000px){.seated #ask:has(>#since:not([hidden])):has(>#went:not(:empty)):has(>#forge:not([open])){grid-template:"told told since" auto "went went since" auto "q forge since" auto "moves moves since" 1fr "moves moves concede" auto/minmax(0,1fr) auto 320px}.seated #ask:has(>#went:not(:empty))>#forge:not([open]) summary{padding:0;white-space:nowrap}}
-@media(min-width:1150px){#moves{flex-direction:row;align-items:flex-start;gap:12px}#ch{flex:1;max-height:max(160px,calc(40vh - 90px))}#pass{border-top:0;padding-top:0;border-left:1px solid var(--edge);padding-left:12px}#pass>div{flex:0 0 132px}}
+/* where the window is too low for both names, each half scrolls below its bar */
+@media(min-width:861px){#table.tight .field{contain:none;flex:1 0 auto;overflow:visible;padding-block:4px}#table.tight .side{min-height:0;overflow:hidden auto;padding-block:0}#table.tight .bar{position:sticky;top:0;z-index:2;background:inherit;padding-top:9px}#table.tight .me>.bar{top:auto;bottom:0;padding:0 0 9px}}
+/* beside the panel on the right there is no room for one line: the buttons stand below the question */
+@media(min-width:861px) and (max-width:1239px){#ask{flex-wrap:wrap;align-content:center;height:126px;row-gap:4px}#ask>#mid{flex-basis:130px;max-height:40px}#words{flex:1 1 0;max-height:40px}#q{font-size:14px}#moves{flex:0 0 100%;justify-content:flex-end}#ch{max-height:72px}}
 #tip{position:fixed;z-index:9;max-width:310px;background:var(--card);color:var(--cink);border-radius:8px;padding:10px 12px;font-size:13px;box-shadow:0 8px 28px #0009;pointer-events:none;display:none;white-space:pre-line}#tip b{display:block}#tip i{font-style:normal;color:#6b6557;display:block;margin-bottom:5px}
 #tip.p{grid-template-columns:244px minmax(0,262px);align-items:start;column-gap:10px;max-width:calc(100vw - 16px)}#tip img{width:244px;height:340px}#note{margin:0;padding:6px 14px;border-bottom:1px solid var(--line);font-size:11px;line-height:1.35;color:var(--dim)}#note span{display:block}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:22px 24px;width:min(620px,94vw)}dialog::backdrop{background:#0009}h1{font-size:19px;margin:0 0 14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}fieldset{border:1px solid var(--line);border-radius:10px;padding:4px 14px 14px;margin:0;min-width:0}legend{display:flex;align-items:center;gap:9px;font-weight:650;font-size:16px;padding:0 6px}legend img{width:46px;height:46px;border-radius:50%}dialog label{display:block;color:var(--dim);font-size:13px;margin-top:9px}dialog select,dialog input[type=number]{display:block;width:100%;margin-top:4px;font-size:14px}input[type=number]{font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}.opts{display:grid;grid-template-columns:90px 130px 1fr;gap:14px;align-items:end;margin-top:6px}/* the pictures beside the names stand out above their boxes */#format_row{margin-bottom:22px}.ck{display:flex!important;gap:8px;align-items:center;color:var(--ink)!important;padding-bottom:7px}.ck input{accent-color:var(--gold)}.hint,#nomodel{color:var(--dim);font-size:13px;margin:12px 0 0}#bad{color:#ffab98;margin:10px 0 0;white-space:pre-line}#bad:empty{display:none}.end{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}#go,#new{background:var(--gold);color:#241a06;border-color:var(--gold);font-weight:650}
@@ -52,10 +59,10 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 #b_said{margin:10px 0 0}#b_said:empty{margin:0}#b_problems{margin:6px 0 0;padding-left:18px;max-height:22vh;overflow:auto;color:#ffab98;overflow-wrap:anywhere}#b_problems:empty{display:none}#b_problems button{text-align:left;margin:2px 0}#builder .end{flex-wrap:wrap;align-items:center}
 #invite{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}#invite label{flex:1 1 20em;display:flex;gap:8px;align-items:center;min-width:0;color:var(--dim)}#link{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}#nolink{grid-column:1/-1;margin:0;padding:16px}
 [hidden]{display:none!important}@media(max-width:560px){.two,.opts{grid-template-columns:1fr}#whose{flex-basis:100%;margin:0;text-align:center}#phases button{flex:1 1 0;max-width:58px}}
-@media(max-width:860px){/* here the page scrolls, and Concede is at the panel's top, which must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#ask:has(>#concede:not([hidden])){display:flex;flex-direction:column;padding-top:4px}#ask #concede{order:-1;flex:none;align-self:flex-end;margin:0 0 2px}html,body{height:auto}body{grid-template:auto auto auto auto auto/minmax(0,1fr)}main,aside,#ask,footer{grid-column:1}#ask{grid-row:3}aside{grid-row:4}footer{grid-row:5}.seated #table{height:max(300px,calc(100vh - 470px))}.seated footer{position:static}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
+@media(max-width:860px){/* here the page scrolls, and what is at its top must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}html,body{height:auto}body{grid-template:auto auto auto auto/minmax(0,1fr)}main,aside,footer{grid-column:1}aside{grid-row:3}footer{grid-row:4}.seated footer{position:static}.seated header{white-space:normal}#ask{flex-direction:column;align-items:stretch;justify-content:center;gap:4px;height:204px;padding-inline:10px}#ask>#mid{flex:none;max-height:36px;flex-direction:row;overflow:auto}#words{flex:none;max-height:58px}#moves{flex-wrap:wrap;justify-content:flex-end}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-<div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><p id="notice" role="status" hidden></p></header>
+<div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><button id="concede" type="button" hidden>Concede</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><p id="notice" role="status" hidden></p></header>
 <div id="invite" hidden><span>Send this link to your friend. It is good for one seat in this game.</span><label>Link for your friend <input id="link" readonly autocomplete="off" spellcheck="false"></label><button id="copylink" type="button">Copy link</button></div></div>
 <p id="nolink" role="alert" hidden>This link does not work.</p>
 <main id="table"><div id="foes"><div class="side them"></div></div>
@@ -67,9 +74,10 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 <button data-p="Main 2" aria-label="Main 2" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 12 12 21 3 12Z"/><path d="M10 9v6M14 9v6"/></svg><span>Main 2</span></button>
 <button data-p="End" aria-label="End" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9"/></svg><span>End</span></button>
 </div>
-<div id="mid"></div><div class="side me"></div></main>
+<div id="mid"></div>
+<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="words"><div id="line"><div id="told" role="alert"></div><p id="went" role="status"></p><span id="count" role="status"></span><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details></div><p id="q" role="status"></p></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
+<div class="side me"></div></main>
 <aside><section><h2>What happened</h2><div class="sc" id="acts" tabindex="0"></div></section><p id="note" hidden><span>Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</span><span>Card pictures from Scryfall</span></p><details><summary>Full game log</summary><div class="sc" id="log" tabindex="0"></div></details></aside>
-<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="told" role="alert"></div><p id="went" role="status"></p><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details><p id="q" role="status"></p><div id="moves"><div id="ch"></div><div id="pass"></div></div><details id="forge"><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><button id="concede" hidden>Concede</button></section>
 <footer><button id="prev" aria-label="Back one step">Back</button><button id="play">Pause</button><button id="next" aria-label="Forward one step">Next</button><input id="pos" type="range" min="0" max="0" value="0" aria-label="Position in the game"><span id="at"></span><select id="speed" aria-label="Replay speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="300">Fast</option></select><button id="hands" aria-pressed="true">Hands</button><button id="live" aria-pressed="true">Live</button></footer>
 <dialog id="menu" aria-labelledby="mt"><form method="dialog"><h1 id="mt">New game</h1>
 <label id="format_row" hidden>Format<select id="format"><option value="">Constructed</option><option value="brawl">Brawl</option><option value="commander">Commander</option></select></label>
@@ -328,6 +336,24 @@ if(picked.length<from||picked.length>to||new Set(picked).size<picked.length||!pi
 return picked.join(';')||(from?'':'none')}
 // Whether Forge's AI picks what pays this cost: not when a card pays with itself.
 function forgePays(cost){return(cost||'').split(', ').some(p=>/^(sacrifice|exile|tap|return|reveal|remove)\b/i.test(p)&&!/^\w+ (CARDNAME|this \w+)\b|from (CARDNAME|this \w+)$/i.test(p))}
+// Whether an entry of choices(view) needs a button of its own, because no card or name on the page answers it (spec 076).
+function needsButton(choice,view){
+const q=view.question||{},sides=[view.you,...[view.them].flat()],ids=list=>(list||[]).map(c=>c.id),field=sides.flatMap(s=>ids(s.battlefield));
+if(q.kind=='order'||q.kind=='name')return true;
+const here=new Set([...field,...ids(view.hand),...sides.flatMap(s=>[...ids(s.graveyard),...ids(s.exile),...ids(s.command)])]);
+const there=c=>{if(c.kind=='player')return sides.some(s=>s.name==c.label);
+if(!c.card||!/^(play|cast|activate|attack|block|card)$/.test(c.kind)||c.kind=='block'&&!field.includes(c.other))return false;
+return c.card.zone=='Stack'?(view.stack||[]).some(s=>s.card==c.card.id):here.has(c.card.id)};
+return!choice.ids.every(i=>(q.choices||[]).some(c=>c.id==i&&there(c)))}
+// The phases that one answer leads to (spec 076), as {'Attack':{id:'pass',hint:'...'}}. Only what the question offers,
+// and never past a question that has not been asked
+function phaseMoves(view){
+const q=view.question||{},out={};if(view.error)return out;
+if(q.kind=='attack'){if(!q.min&&(q.choices||[]).length)out['Main 2']={id:'none',hint:'No attack'}}
+else if(q.kind=='priority'&&view.yourTurn&&!(view.stack||[]).length){const entries=choices(view);
+const move=(phase,id)=>{const e=entries.find(e=>e.id==id);if(e)out[phase]={id,hint:`${e.text}. ${e.hint}`}};
+if(view.phase=='MAIN1'){move('Attack','pass');move('End','turn')}else if(view.phase=='MAIN2')move('End','pass')}
+return out}
 // What Forge's AI still decides for you (spec 038).
 const FORGE=['Which lands and other mana pay, unless you tap them first.',
 'What you sacrifice, exile, tap, return or reveal to pay a cost, and which counters you remove. You choose what to discard.',
@@ -446,13 +472,13 @@ function place(x){x.scrollTop=upper(x)?most(x)-x.away:below(x)?x.away-most(x):x.
 // only the user's own scrolling changes the distance. The scroll events of place() and of the browser's clamping come a frame late, when the field may have another height
 function scrolled(x){if(size(x)!=x.size||x.scrollTop==x.placed)return;x.placed=x.scrollTop;x.away=away(x)}
 // whether a player's name and life would leave the window: the table is scrolled to its end, or by the person
-function hides(t){const all=t.querySelectorAll('.life'),over=most(t);if(over<=0||!all.length)return false;
+function hides(t){const all=[...t.querySelectorAll('#foes .life'),...t.querySelectorAll('.me .life')],over=most(t);if(over<=0||!all.length)return false;
 const box=t.getBoundingClientRect(),top=e=>e.getBoundingClientRect().top-box.top+t.scrollTop,last=all[all.length-1];
 return over>top(all[0])||over>t.scrollHeight-top(last)-last.offsetHeight}
 // then the halves share the room in proportion to what they need, each with at least its bar and the row at the middle
 function share(t){const rows=(a,b)=>t.style.gridTemplateRows=`${a}px auto auto ${b}px`;
 // read first: with the halves at 0 the rows between them would stretch
-const room=t.clientHeight-$('#mid').offsetHeight-$('#phases').offsetHeight;rows(0,0);
+const room=t.clientHeight-($('#mid').parentNode==t?$('#mid'):$('#ask')).offsetHeight-$('#phases').offsetHeight;rows(0,0);
 const[a,b]=[[...$('#foes').children],[$('.me')]].map((sides,mine)=>{let need=0,bar=0,row=0;for(const s of sides){const cards=[...s.querySelectorAll('.field .c,.field .ld')],near=cards[mine?0:cards.length-1];
 // the cards of one line begin together in your half, and end together in the other
 const edge=c=>c.offsetTop+(mine?0:c.offsetHeight),line=cards.filter(c=>edge(c)==edge(near));
@@ -554,7 +580,7 @@ return news}
 const other=()=>G.me=='Ben'?'Ada':'Ben';
 // built is when the question on the page changed: a press that soon after was meant for what was there before
 let built=0,key=null,sure=null,refused='',refresh=()=>{},room=()=>{};
-addEventListener('resize',()=>room());
+addEventListener('resize',()=>pane());
 const read=()=>Date.now()-built>=400&&!lost&&!idle;
 async function respond(q,answer){if(q!==G.q||q.sent||q.done||q.gone||stepping()||!answer)return;const body=friend?{decision:q.n,answer}:{as:G.me,game:G.id,decision:q.n,answer};q.answer=answer;q.sent=true;q.why='';drop();panel();let r;
 try{r=await send('/answer',body)}catch(e){r={error:'The server gave no answer.'}}
@@ -562,9 +588,15 @@ q.sent=false;if(r.error){q.why=r.error;panel();return}
 q.done=Date.now();q.had=G.frames.length;draw();soon(q)}
 // what follows an answer comes quickly
 function soon(q){setTimeout(()=>{if(G.q!==q||Date.now()-q.done>2000)return;poll();soon(q)},150)}
+// a pass, or no attack. The same from its button and from a phase
+function passOn(q,id){if(!landLeft(id,q.view))return respond(q,id);
+sureTo('You can still play a land this turn. End your turn anyway?','End turn',()=>G.q===q&&!q.done&&!q.gone&&live&&playing&&!stepping(),()=>respond(q,id))}
 function sureTo(text,yes,holds,then,offline){sure={holds,then,offline,at:Date.now()};$('#st').textContent=text;$('#yes').textContent=yes;$('#sure').showModal();$('#back').focus()}
+// a person plays: the stack and the question are one strip between the halves
+function middle(on){const t=$('#table'),m=$('#mid'),box=$('#ask');if((m.parentNode===box)==on)return;
+if(on){box.insertBefore(m,box.firstChild);t.append($('#phases'),box,$('.me'),$('#foes'))}else t.append($('#foes'),$('#phases'),m,box,$('.me'))}
 function panel(){const box=$('#ask'),on=!!(G.me&&!G.old&&!idle&&(G.part||G.result)),q=G.q;
-box.hidden=!on;box.classList.toggle('off',!!lost);const give=$('#concede'),onIt=document.activeElement==give||$('#sure').open&&$('#yes').textContent=='Concede';give.hidden=!G.part||!!G.old;document.body.classList.toggle('seated',on);
+box.hidden=!on;box.classList.toggle('off',!!lost);const give=$('#concede'),onIt=document.activeElement==give||$('#sure').open&&$('#yes').textContent=='Concede';give.hidden=!on||!G.part;$('#forge').hidden=!on;document.body.classList.toggle('seated',on);middle(on);
 if(sure&&!sure.holds()){sure=null;$('#sure').close()}
 if(!on){key=null;closeList();return}
 const now=stepping()&&live&&playing?'steps':!G.part?'over':!(live&&playing)?'back':q&&!q.done&&!q.gone?q:'wait';
@@ -572,12 +604,14 @@ const now=stepping()&&live&&playing?'steps':!G.part?'over':!(live&&playing)?'bac
 const fresh=now!==key;
 if(fresh){const a=document.activeElement,had=box.contains(a)||!!(a&&a.classList&&a.classList.contains('can'));key=now;built=Date.now();refused='';build(now);if(had&&!onIt)box.focus({preventScroll:true});for(const x of ['#told','#q','#ch'])$(x).scrollTop=0}
 const told=[now===q&&q.why,refused,G.problem,...(now===q&&q.view.said||[]).map(x=>x.kind=='error'?x.text:x.kind=='revealed'?shownLine(x,[q.view.them].flat()[0].name):'')].filter(x=>x).join('\n');
-if($('#told').textContent!=told)$('#told').textContent=told;
+if($('#told').textContent!=told)$('#told').textContent=$('#told').title=told;
 if(onIt&&give.hidden)box.focus({preventScroll:true});
 refresh();if(fresh)newest()}
-function wording(view){const w=question(view),kind=view.question.kind;
-return w.text+(w.to>1&&!/attack|block|order/.test(kind)?w.from==w.to?` Pick ${w.to}.`:w.from?` Pick ${w.from} to ${w.to}.`:` Pick up to ${w.to}.`:'')}
-function build(q){const ch=$('#ch'),pass=$('#pass');ch.textContent='';pass.textContent='';ch.style.minHeight='';refresh=room=()=>{};picks=null;
+function wording(view){const w=question(view),kind=view.question.kind,all=choices(view);
+// where no button shows what to do, the question does
+const click=kind!='priority'&&all.length&&all.every(e=>!needsButton(e,view))?kind=='block'?' Click a creature, then what it blocks.':` Click ${w.to>1||kind=='attack'?'them':'it'}.`:'';
+return w.text+click+(w.to>1&&!/attack|block|order/.test(kind)?w.from==w.to?` Pick ${w.to}.`:w.from?` Pick ${w.from} to ${w.to}.`:` Pick up to ${w.to}.`:'')}
+function build(q){const ch=$('#ch'),pass=$('#pass');ch.textContent='';pass.textContent='';$('#count').textContent='';ch.style.minHeight='';refresh=room=()=>{};picks=null;
 tellSince(typeof q=='string'||q.view.error?null:q);
 // the opponent's moves one by one, and no choice until they had their time
 if(q=='steps'){const left=el('p');ch.append(left);const b=el('button','','Skip');b.type='button';b.onclick=e=>{if(!(e&&e.detail>1))skip()};ch.append(b);
@@ -611,10 +645,10 @@ change(q.picked.includes(id)?q.picked.filter(i=>i!==id):q.picked.filter(i=>kind=
 if(first)acts();
 for(const e of choices(view)){for(const i of e.ids)texts[i]=e.text;
 if(/^(pass|next|turn|ok)$/.test(e.id)){const w=el('div'),p=el('p','',e.hint);p.id='skip-'+e.id;
-add(w,e.text,'',ev=>{if(!read()||ev.detail>1)return;if(!landLeft(e.id,view))return respond(q,e.id);
-sureTo('You can still play a land this turn. End your turn anyway?','End turn',()=>G.q===q&&!q.done&&!q.gone&&live&&playing&&!stepping(),()=>respond(q,e.id))}).setAttribute('aria-describedby',p.id);
+add(w,e.text,'',ev=>{if(read()&&!(ev.detail>1))passOn(q,e.id)}).setAttribute('aria-describedby',p.id);
 w.append(p);pass.append(w);continue}
 const all=e.text+(e.count>1?' ×'+e.count:''),b=add(e.kind=='tap'?taps:ch,all,e.hint,ev=>many?toggle(e):fight&&marked(e)?!(ev&&ev.detail>1)&&change([]):answer(ev,e.id));
+b.answers={ids:e.ids,need:needsButton(e,view),all:many};
 if(many){const size=new Set(e.ids.map(i=>cardOf.get(i))).size;marks.push(()=>{const n=e.ids.filter(i=>q.picked.includes(i)).length;b.setAttribute('aria-pressed',n>0);b.firstChild.textContent=n?e.text+(size>1?`, ${n} of ${size} picked`:''):all})}
 else if(fight)marks.push(()=>{if(marked(e))b.setAttribute('aria-pressed',true);else b.removeAttribute('aria-pressed')})}
 if(taps.firstChild){const open=add(ch,'Tap lands yourself','',()=>{q.taps=!q.taps;taps.hidden=!q.taps;open.setAttribute('aria-expanded',q.taps);mark()});open.setAttribute('aria-expanded',q.taps);ch.append(taps)}
@@ -622,23 +656,32 @@ if(kind=='order'){const ol=el('ol');ol.id='picked';ch.append(ol);marks.push(()=>
 if(kind=='name'){const i=el('input');i.id='card';i.setAttribute('aria-label','Card name');i.value=q.picked[0]||'';i.oninput=()=>{q.picked=[i.value];panel()};i.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();if(!e.repeat)answer(null,reply(view,q.picked))}};ch.append(i)}
 if(!first)acts();
 if(kind=='order')add(ch,'Start over','',()=>change([]));
+if(fight)marks.push(()=>{const n=new Set(q.picked.map(i=>cardOf.get(i))).size;$('#count').textContent=`${n} ${kind}er${n==1?'':'s'}`});
 refresh=()=>{for(const show of marks)show();for(const b of $('#moves').querySelectorAll('button'))b.setAttribute('aria-disabled',!!(lost||idle||q.sent||b.no&&b.no()));mark()};
-// a marked button is larger and can take a line more, and the panel grows upward, under the buttons that act. So the
+// a marked button is larger and can take a line more, and the window grows upward, under the buttons that act. So its
 // choices have from the start the height that they have with all of them marked
-if(first&&kind!='order'){room=()=>{const was=q.picked,show=()=>{for(const m of marks)m()};ch.style.minHeight='';q.picked=offered.map(c=>c.id);show();ch.style.minHeight=Math.ceil(ch.getBoundingClientRect().height)+'px';q.picked=was;show()};room()}}
+if(first&&kind!='order')room=()=>{const was=q.picked,show=()=>{for(const m of marks)m()};ch.style.minHeight='';q.picked=offered.map(c=>c.id);show();ch.style.minHeight=Math.ceil(ch.getBoundingClientRect().height)+'px';q.picked=was;show()}}
+// Choices that the strip has no room for, a name to type and an order to make open as a window over the board, which
+// folds to one button. So does a list of which several are picked, or its Done would move as they are (spec 073)
+function pane(){const q=openQuestion(),ch=$('#ch'),fold=$('#fold'),top=ch.scrollTop;let win=false;ch.hidden=false;ch.classList.remove('win');ch.style.maxHeight=ch.style.minHeight='';
+if(q){const kind=q.view.question.kind,many=question(q.view).to>1;
+win=kind=='name'||kind=='order'||many&&[...ch.querySelectorAll('button')].some(b=>b.answers&&!b.hidden)||ch.scrollWidth>ch.clientWidth+1||ch.scrollHeight>ch.clientHeight+1;
+if(win){ch.classList.add('win');ch.style.maxHeight=Math.max(120,$('#ask').offsetTop-48)+'px';if(q.folded)ch.hidden=true;else room();ch.scrollTop=top}}
+fold.hidden=!win;fold.textContent=win&&q.folded?'Show the choices':'Hide the choices';fold.setAttribute('aria-expanded',win&&!q.folded)}
+$('#fold').onclick=e=>{const q=openQuestion();if(!q||e&&e.detail>1)return;q.folded=!q.folded;pane()};
 // Since your last choice, and what went by without a question
 function tellSince(q){const went=$('#went'),box=$('#since'),list=box.querySelector('ul'),own=q?ownTurns(G.frames):[];
 const before=q&&q.before;let told=before?wentBy(before[0],q.view,before[1]):[];
 // the pictures count each turn. A sentence with another number is not told
 if(told.length){const real=own.slice(before[0].turn||0,q.view.turn||0);told=told.filter(x=>!x.includes(' went by')||real.some(t=>t&&x.startsWith(t+' ')))}
-went.textContent=[...lives(before&&before[0],q&&q.view),...losses(before&&before[0],q&&q.view),...told].join('\n');
+went.textContent=went.title=[...lives(before&&before[0],q&&q.view),...losses(before&&before[0],q&&q.view),...told].join('\n');
 const lines=q?since(q.view):[];list.textContent='';list.append(...lines.map(l=>el('li','',logLine(l,own))));box.hidden=!lines.length;box.open=shut!==G.id}
 // the game in which the player closed the list
 let shut=null;
 // the newest line says what the question is about, so it is the one in sight. The title tells of the others
-function newest(){const b=$('#since');b.scrollTop=b.scrollHeight;cut()}
-function cut(){const b=$('#since'),up=b.open&&b.scrollTop>1,down=b.open&&b.scrollTop+b.clientHeight<b.scrollHeight-1;b.dataset.cut=up?down?'both':'up':down?'down':''}
-$('#since').onscroll=cut;$('#since').ontoggle=()=>{shut=$('#since').open?null:G.id;newest()};new ResizeObserver(newest).observe($('#since'));
+function newest(){const b=$('#since ul');b.scrollTop=b.scrollHeight;cut()}
+function cut(){const s=$('#since'),b=$('#since ul'),up=s.open&&b.scrollTop>1,down=s.open&&b.scrollTop+b.clientHeight<b.scrollHeight-1;s.dataset.cut=up?down?'both':'up':down?'down':''}
+$('#since ul').onscroll=cut;$('#since').ontoggle=()=>{shut=$('#since').open?null:G.id;newest()};new ResizeObserver(newest).observe($('#since ul'));
 // what the page knows about its server: the notice, the dimmed board and the Live button
 function status(){const n=$('#notice'),t=notice(lost,idle,heard,over),off=lost||idle;
 // written only when it changes, so a screen reader does not repeat it
@@ -685,7 +728,7 @@ function openQuestion(){const q=G.q;return G.part&&!G.old&&live&&playing&&!stepp
 function mark(){const q=openQuestion(),view=q&&q.view,offered=q?view.question.choices||[]:[],map=q?clicks(view):{},words={},block=q&&view.question.kind=='block';
 if(q){if(q.taps)for(const c of offered)if(c.kind=='tap'&&c.card){const x=map[c.card.id]=map[c.card.id]||{ids:[]};x.ids.push(c.id);x.list=true}
 for(const e of choices(view))for(const i of e.ids)words[i]=[e.text,e.hint].filter(x=>x).join('. ')}
-let listed=null;
+let listed=null;const reached=new Set();
 for(const e of $('#table').querySelectorAll('[data-i],[data-who]')){
 let ids=[],act=null,pressed=null,list=false,card=0;
 if(e.dataset.who){const c=offered.find(c=>c.kind=='player'&&c.label==e.dataset.who);if(c){ids=[c.id];pressed=q.picked.includes(c.id)}}
@@ -694,7 +737,7 @@ if(card){ids=map[card].ids;list=map[card].list;pressed=block?q.from==card||ids.s
 // a blocker is taken up first, and then the attacker
 if(block)act=()=>{q.from=q.from==card?0:card;mark()}}
 else if(block&&q.from){const c=offered.find(c=>c.card&&c.card.id==q.from&&mine.includes(c.other));if(c){ids=[c.id];pressed=q.picked.includes(c.id);act=()=>{q.from=0;picks(c.id);mark()}}}}
-const on=ids.length>0;e.classList.toggle('can',on);
+const on=ids.length>0;e.classList.toggle('can',on);for(const i of ids)reached.add(i);
 if(!on){for(const x of['role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])e.removeAttribute(x);e.onclick=e.onkeydown=e.onkeyup=null;continue}
 const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.classList.contains('ld')?`. ${e.textContent}`:'');
 e.setAttribute('role','button');e.setAttribute('tabindex','0');e.setAttribute('aria-label',name);e.setAttribute('aria-disabled',!!(lost||idle||q.sent));
@@ -708,7 +751,14 @@ e.onclick=ev=>press(ev.detail);
 e.onkeydown=k=>{if(k.key!='Enter'&&k.key!=' ')return;k.preventDefault();k.stopPropagation();if(k.key==' ')down=e;else if(!k.repeat)press()};
 e.onkeyup=k=>{if(k.key==' '&&down===e){down=null;k.preventDefault();press()}};
 if(listing&&listing.q===q&&listing.card==e.dataset.i)listed=e}
-if(listing)if(listed&&!lost){listing.at=listed;placeList()}else closeList()}
+if(listing)if(listed&&!lost){listing.at=listed;placeList()}else closeList();
+// a choice that a card on the board answers has no button. One whose card is not to be found keeps it
+for(const b of $('#ch').querySelectorAll('button'))if(b.answers){const{ids,need,all}=b.answers;b.hidden=!need&&ids[all?'every':'some'](i=>reached.has(i))}
+pane();
+const moves=q&&!lost&&!q.sent?phaseMoves(view):{};if(q&&q.picked.length&&view.question.kind=='attack')delete moves['Main 2'];
+for(const b of document.querySelectorAll('#phases button')){const move=moves[b.dataset.p];
+if(move){b.classList.add('go');b.title=move.hint;b.setAttribute('aria-disabled',false)}
+else if(b.classList.contains('go')){b.classList.remove('go');b.title='';b.setAttribute('aria-disabled',nextPhase(G.frames,at,b.dataset.p)<0)}}}
 let picks=null,listing=null,down=null;
 function openList(at,q,ids){const box=$('#opts');box.textContent='';hide();
 for(const e of choices(q.view)){const id=e.ids.find(i=>ids.includes(i));if(id===undefined)continue;
@@ -740,8 +790,11 @@ function unlinked(){quit=true;const n=$('#nolink');shelf.append(...[...document.
 // another link pasted into this tab changes only the part after #, which loads nothing
 addEventListener('hashchange',()=>{if(friend||quit)location.reload()});
 $('#prev').onclick=()=>{live=playing=false;go(at-1)};$('#next').onclick=()=>{live=playing=false;go(at+1)};$('#play').onclick=()=>{playing=!playing;if(!playing)live=false;else if(!live&&at>=G.frames.length-1)at=0;draw()};$('#pos').oninput=e=>{live=playing=false;go(+e.target.value)};$('#hands').onclick=e=>{hands=!hands;e.target.setAttribute('aria-pressed',hands);draw()};$('#live').onclick=()=>{live=playing=true;G.t=Date.now();go(stepping()?G.queue[0].at:G.frames.length-1)};
-for(const b of document.querySelectorAll('#phases button'))b.onclick=()=>{const i=nextPhase(G.frames,at,b.dataset.p);if(i>=0){live=playing=false;go(i)}};
-addEventListener('keydown',e=>{if(B.open)return;if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)&&e.key==' '||e.target.closest&&e.target.closest('#ask,#opts')||e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;if(e.key=='ArrowLeft')$('#prev').click();if(e.key=='ArrowRight')$('#next').click();if(e.key==' '){e.preventDefault();$('#play').click()}});
+// a phase that answers sends one answer, or none: it never looks ahead instead
+for(const b of document.querySelectorAll('#phases button'))b.onclick=e=>{const q=openQuestion(),move=q&&phaseMoves(q.view)[b.dataset.p];
+if(move&&!(q.view.question.kind=='attack'&&q.picked.length)){if(read()&&!q.sent&&!(e&&e.detail>1))passOn(q,move.id);return}
+const i=nextPhase(G.frames,at,b.dataset.p);if(i>=0){live=playing=false;go(i)}};
+addEventListener('keydown',e=>{if(B.open)return;if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)&&e.key==' '||e.target.closest&&e.target.closest('#ask,#opts,#forge')||e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;if(e.key=='ArrowLeft')$('#prev').click();if(e.key=='ArrowRight')$('#next').click();if(e.key==' '){e.preventDefault();$('#play').click()}});
 // a reason opens on hover or focus, and a click pins it
 let pin=null,foc=null,shown=null;
 // the card text goes with a click, an answer and a new drawing, and the mouse resting where it was does not bring it back. A reason stays (spec 071)
@@ -806,7 +859,7 @@ for(const text of FORGE)$('#forge ul').append(el('li','',text));
 function hold(){const e=document.documentElement;e.style.minHeight=Math.ceil(Math.min(e.scrollTop+e.clientHeight,e.scrollHeight))+'px'}
 addEventListener('scroll',hold);addEventListener('resize',()=>{document.documentElement.style.minHeight='';hold()});
 // a key that is held down presses once
-addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#builder button'))e.preventDefault()},true);
+addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#concede,#phases .go,#builder button'))e.preventDefault()},true);
 $('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked};$('#go').disabled=true;let r;try{r=await send('/start',b)}catch(e){r={error:GONE}}$('#go').disabled=false;if(r.error){$('#bad').textContent=r.error;return}starts++;O.error=closed='';M.close();G.old=true;G.queue=[];panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options()};
 let wasOn=false;setInterval(async()=>{if(!O.launch||quit)return;await optionsQuiet()},1500);async function optionsQuiet(){const e=O.error;await options(false);if(O.running!=wasOn){wasOn=O.running;list()}}
 // the next answer of /options replaces O, so this is kept beside it
