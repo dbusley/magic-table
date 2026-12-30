@@ -132,6 +132,11 @@ const copies=async({T,until,run,check},what,wide)=>{for(const[gone,left]of[[[11,
     await until(`!document.querySelector('.field [data-i="${gone[0]}"]')`);await sleep(100);
     const on=await run(ON),n=await run(`document.querySelectorAll('#fx .ghost').length`);
     check(!on.length&&(!wide||n==left),`${what}: ${n} copies after ${gone} left, lying on ${on}`)}};
+// where a land slides into the place of the creature that left: one of your five, and the opponent's only one
+const lone=async()=>{const only=[theirs0[0],theirs0[theirs0.length-1]];
+  for(const[size,from,to,id]of[[[1280,720],before077,board(17,crew().filter(c=>c.id!=14),theirs0,[]),14],[[1440,813],board(17,crew(),only,[]),board(17,crew(),only.slice(1),[]),only[0].id]]){
+    const{T,at,run,until,comes,check}=await open(size);await comes(from);await sleep(700);T.view=to;T.decision++;
+    await until(`!document.querySelector('.field [data-i="${id}"]')`);await sleep(100);const on=await run(ON);check(!on.length,`${at}: a copy lies on ${on}`)}};
 const movement=async([size,less])=>{const page=await open(size),{T,at,cdp,run,until,comes,check}=page;
   if(less)await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   const what=`${at}${less?' with less motion':''} movement`;await comes(before077);
@@ -141,7 +146,7 @@ const movement=async([size,less])=>{const page=await open(size),{T,at,cdp,run,un
     !!document.querySelector('.fx-in')&&!!document.querySelector('.fx-shake')&&!!document.querySelector('.fx-cast')&&!!document.querySelector('.life.hit'),document.activeElement.id]`);
   // a number that stays where it is, with less motion, hides no life total
   if(less)check(await run(`[...document.querySelectorAll('#fx .num')].every(n=>{const a=n.getBoundingClientRect();return[...document.querySelectorAll('.life')].every(l=>{const b=l.getBoundingClientRect();return a.bottom<=b.top+3||b.bottom<=a.top||a.right<=b.left||b.right<=a.left})})`),`${what}: a number lies on a life total`);
-  const look=await run(LOOK),still=less?/^(none,){5}none,none$/:/^(drop|slide),shake,shake,big,grow,rise,fade$/;
+  const look=await run(LOOK),still=less?/^(none,){5}none,none$/:/^drop,shake,shake,big,grow,rise,fade$/;
   check(still.test(look.runs)&&(less||look.moves)&&look.colors=='true,true,true,true,true,true'&&/^(hidden(,hidden)*)?$/.test(look.copy)&&(size[0]!=1440||less||look.copy),`${what}: ${JSON.stringify(look)}`);
   check(seen[0]==3&&seen[3]&&seen[4]=='prev'&&(less?!seen[1]&&!seen[2]:(seen[1]==1||size[0]!=1440&&!seen[1])&&seen[2]>4),`${what}: ${JSON.stringify(seen)}`);
   const out=await run(REACH);check(!out.length,`${what}: out of reach: ${out}`);
@@ -246,7 +251,7 @@ const stacks=async size=>{const{T,at,cdp,run,until,comes,check,SENTENCES}=await 
   check((await run(STACK)).all[0].seen,`${at}: a new question does not show the top of the stack`);
 };
 try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844]].map(measure),...[[861,700],[1240,720],[1280,720],[1436,813],[1461,813]].map(windows),...[[861,700],[1100,720],[1240,720],[1280,720],[1440,813],[390,844]].map(stacks),
-  ...[[1440,813],[1280,720],[860,700]].map(hands),...[[[1440,813]],[[900,700]],[[390,844]],[[1440,813],true]].map(movement)])}
+  ...[[1440,813],[1280,720],[860,700]].map(hands),...[[[1440,813]],[[900,700]],[[390,844]],[[1440,813],true]].map(movement),lone()])}
 finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
 process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
 """

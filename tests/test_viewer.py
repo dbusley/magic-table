@@ -343,6 +343,7 @@ class Page(unittest.TestCase):
                 dict(kind='block', card=ox, other=3),
                 dict(kind='block', card=bear, other=3),
                 dict(kind='card', card=goblin),
+                dict(kind='attack', card=bear),
             ),
             [
                 ('Use Bear 4/3, 1 damage: Grows', ''),
@@ -353,6 +354,7 @@ class Page(unittest.TestCase):
                 ('Ox 2/2 blocks Goblin 3/1, 2 damage', ''),
                 ('Bear 4/3, 1 damage, blocks Goblin 3/1, 2 damage', ''),
                 ("Goblin 3/1, 2 damage, Ben's", ''),
+                ('Bear 4/3, 1 damage, attacks Ben', ''),
             ],
         )
 
@@ -423,12 +425,12 @@ class Page(unittest.TestCase):
     @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 077 by hand')
     def test_a_movement_disturbs_nothing(self):
         got = played()
-        for name in ('moves', 'replaced', 'ghost', 'slidIn', 'outOfSight', 'disturbsNothing'):
+        for name in ('moves', 'replaced', 'ghost', 'slidIn', 'landSlides', 'plainCopy', 'outOfSight', 'disturbsNothing'):
             self.assertEqual(got[name], 'ok', name + ': ' + got[name])
         style = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
         # what moves moves by at most 6 pixels sideways, and only by what changes no box
         frames = dict(re.findall(r'@keyframes ([\w-]+)\{((?:[^{}]*\{[^{}]*\})*)\}', style))
-        self.assertEqual(set(frames), {'drop', 'slide', 'shake', 'big', 'grow', 'fade', 'rise'})
+        self.assertEqual(set(frames), {'drop', 'shake', 'big', 'grow', 'fade', 'rise'})
         for name, body in frames.items():
             for declarations in re.findall(r'\{([^{}]*)\}', body):
                 for prop in re.findall(r'(?:^|;)([\w-]+):', declarations):
@@ -440,14 +442,20 @@ class Page(unittest.TestCase):
         self.assertIn('pointer-events:none', rule('#fx'))
         self.assertIn('pointer-events:none', rule('.fx-in::after'))
         self.assertIn('position:fixed', rule('#fx'))
+        # below the windows of choices
+        depth = lambda selector: int(re.search(r'z-index:(\d+)', rule(selector))[1])
+        for window in ('#ch.win,#taps', '#opts'):
+            self.assertLess(depth('#fx'), depth(window))
         self.assertIn('overflow:hidden auto', rule('#table'))
         # each row of the table: what enters drops in with a gold edge, what is hurt or loses shakes
         self.assertIn('animation:drop', rule('.fx-in'))
-        self.assertIn('animation-name:slide', rule('.c.p.fx-in'))
+        # no fade, or a picture would be see-through, and one animation, or a late picture would drop it again
+        self.assertNotIn('opacity', frames['drop'])
+        self.assertNotIn('.c.p.fx-in', HTML)
         for want in ('content:""', 'solid var(--gold)', 'animation:fade'):
             self.assertIn(want, rule('.fx-in::after'))
         self.assertIn('animation:shake', rule('.fx-hurt,.fx-shake'))
-        for name in ('drop', 'slide', 'shake'):
+        for name in ('drop', 'shake'):
             self.assertRegex(frames[name], r'translate:(0 )?-?[1-9]')
         # a life total grows and is red or green, and so is its number
         self.assertIn('animation:big', rule('.fx-big'))
@@ -469,7 +477,7 @@ class Page(unittest.TestCase):
     @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 077 by hand')
     def test_when_nothing_moves(self):
         got = played()
-        for name in ('still', 'skipped', 'anotherGame'):
+        for name in ('still', 'skipped', 'anotherGame', 'lastBlow'):
             self.assertEqual(got[name], 'ok', name + ': ' + got[name])
         # also not what is drawn before or after an element
         less = re.search(r'@media\(prefers-reduced-motion:reduce\)\{([^{}]*)\{([^{}]*)\}\}', HTML)
@@ -4075,7 +4083,29 @@ async slidIn(){
         await push(P,both([three[0],three[2]]));eq(layer(P),[],side+' the third stands there');
         await P.pass(700);await push(P,both([three[0]]));eq(layer(P),['ghost Ox4/4'],side+' the last keeps its copy');
         P.rects=null}},
+async plainCopy(){
+    // the copy of a small card is small, and nothing about it can be reached or read as a button
+    const S=watched(boardOf([ursa(10,'Bear'),ursa(11,'Wall')]));const P=await page(S);
+    const wall=P.card('Wall','.me .field'),names=['role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'];
+    P.$('.me .field').classList.add('small');wall.classList.add('can');for(const x of names)wall.setAttribute(x,'0');
+    await push(P,boardOf([ursa(10,'Bear')]));
+    const box=P.$('#fx').children[0],copy=box.querySelector('.c');
+    eq([box.className,copy.classList.contains('can'),names.filter(x=>copy.getAttribute(x)!=null)],['ghost small',false,[]])},
+async landSlides(){
+    // the opponent's only creature leaves, and the land below it slides into its place: no copy lies on it
+    const land={i:12,n:'Mountain',l:1},S=watched(boardOf([],[ursa(10,'Bear'),land]));const P=await page(S);
+    const gone=()=>!P.$('.them .field').all().some(e=>e.dataset.i=='10');
+    P.rects=e=>{const box=top=>({top,bottom:top+80,left:40,right:140,width:100,height:80});
+        return e.id=='table'||e.classList.contains('side')||e.classList.contains('field')?{top:0,bottom:900,left:0,right:900,width:900,height:900}:
+            e.dataset.i=='10'?box(100):e.dataset.i=='12'?box(gone()?100:0):null};
+    await push(P,boardOf([],[land]));assert(gone());eq(layer(P),[])},
 async outOfSight(){
+    // no copy of a creature that was out of sight when it left
+    for(const out of[true,false]){
+        const S=watched(boardOf([ursa(10,'Bear')]));const P=await page(S);
+        const box=(top,bottom)=>({top,bottom,left:0,right:900,width:900,height:bottom-top});
+        P.rects=e=>e.dataset.i=='10'?box(200,280):e.id=='table'||e.classList.contains('side')||e.classList.contains('field')?box(0,e.classList.contains('field')&&out?150:900):null;
+        await push(P,boardOf([]));eq(layer(P).length,out?0:1,'out of view: '+out);P.rects=null}
     // a damaged creature that is scrolled out of its field, its half or the table shakes, and no number floats
     for(const where of['field','side','table',null]){
         const S=watched(boardOf([ursa(10,'Bear')]));const P=await page(S);
@@ -4125,6 +4155,21 @@ async still(){
         eq([+Q.$('#pos').max-was,Q.$('#pos').max-Q.$('#pos').value],[1,0],'the game is back')}
     // looking back while something moves ends it
     await push(Q,hit);assert(marks(Q).length);await Q.press(Q.$('#prev'));eq([marks(Q),layer(Q)],[[],[]])},
+async lastBlow(){
+    // your game ends while the opponent's moves are still being shown: the steps move, the blow too, and each once
+    const own=v=>{v.you.life=v.them.life=20;v.you.battlefield=[];v.them.battlefield=[];return v};
+    const frame=(at,turn,active,log,life)=>{const f=boardOf([],[],{at,turn,active,nlog:at,log});f.players[0].life=life;return f};
+    const S=server({decision:5,view:own(ask('priority',[way('pass'),way('next')],{turn:1,cards:CARDS})),cards:CARDS,frames:[frame(0,1,'Ada',['Turn: Turn 1 (Ada)'],20)]});const P=await page(S);
+    await P.press('Pass');
+    S.frames.push(frame(1,2,'Ben',['Turn: Turn 2 (Ben)'],20),frame(2,2,'Ben',['Add To Stack: Ben cast Shock targeting [Ada]'],18),
+        frame(3,2,'Ben',['Add To Stack: Ben cast Bolt targeting [Ada]'],0));
+    Object.assign(S,{live:false,result:'Ben wins',decision:0,view:null});
+    const seen=new Set();let big=0;
+    for(let i=0;i<800;i++){await P.pass(10);for(const e of P.$('#fx').children)seen.add(e);if(P.$('.me').querySelector('.life').classList.contains('hit'))big++}
+    eq([[...seen].map(e=>e.textContent),big>0,P.$('#pos').value,marks(P)],[['\u22122','\u221218'],true,P.$('#pos').max,[]]);
+    // the same game opened from the list moves nothing
+    P.$('#pick').value='g1';P.$('#pick').onchange({target:P.$('#pick')});await P.pass(1000);
+    for(const b of['#prev','#prev','#next','#next','#play']){await P.press(P.$(b));await P.pass(100);eq([marks(P),layer(P)],[[],[]],'from the list, '+b)}},
 async anotherGame(){
     const S=watched(boardOf([ursa(10,'Bear'),ursa(11,'Wall')]));const P=await page(S);
     await push(P,boardOf([ursa(10,'Bear',{d:1})]));assert(marks(P).length&&layer(P).length);
@@ -4141,12 +4186,13 @@ async skipped(){
     const frame=(at,turn,active,log,bf)=>Object.assign(boardOf([],bf,{at,turn,active,nlog:at,log}),{});
     const S=server({decision:5,view:own(1),cards:CARDS,frames:[frame(0,1,'Ada',['Turn: Turn 1 (Ada)'])]});const P=await page(S);
     await P.press('Pass');
-    S.frames.push(frame(1,2,'Ben',['Turn: Turn 2 (Ben)']),frame(2,2,'Ben',['Turn: Turn 2 (Ben)','Land: Ben played Mountain (20)'],[{i:20,n:'Mountain',l:1}]),
+    const first=frame(1,2,'Ben',['Turn: Turn 2 (Ben)']);first.players[0].life=18;
+    S.frames.push(first,frame(2,2,'Ben',['Turn: Turn 2 (Ben)','Land: Ben played Mountain (20)'],[{i:20,n:'Mountain',l:1}]),
         frame(3,2,'Ben',['Add To Stack: Ben cast Bear'],[{i:20,n:'Mountain',l:1},ursa(21,'Bear')]));
     for(let i=0;i<300&&!P.names('#ch').includes('Skip');i++)await P.pass(10);
     // the first step is shown. After 0.4 s the button can be pressed, and the pictures between are passed over
     await P.pass(450);assert(+P.$('#pos').value<+P.$('#pos').max,'stepping');
-    await P.press('Skip');eq([P.$('#pos').value,marks(P),layer(P)],[P.$('#pos').max,[],[]])},
+    assert(marks(P).length,'it moves');await P.press('Skip');eq([P.$('#pos').value,marks(P),layer(P)],[P.$('#pos').max,[],[]])},
 async handPictures(){
     const names=['Shock','Kumano Faces Kakkazan','Unkeyed'],view=ask('priority',[way('pass')],{cards:CARDS,hand:names.map((n,i)=>({id:i+1,name:n}))});
     view.you.battlefield=[own(10,'Bear')];
@@ -4167,7 +4213,22 @@ async handPictures(){
         Object.defineProperty(field,'scrollHeight',{configurable:true,get:need,set(){}})};
     for(const[need,bare]of[[()=>h().classList.contains('bare')?100:120,true],[()=>120,false]]){
         room(need);await comes(P,view,S.decision+1);eq(h().classList.contains('bare'),bare)}
-    room(()=>100);
+    // also where the creatures fit only in their small form, and they come back when there is room again
+    room(()=>h().classList.contains('bare')||field.classList.contains('small')?100:120);await comes(P,view,S.decision+1);eq(h().classList.contains('bare'),true);
+    room(()=>100);await comes(P,view,S.decision+1);eq(h().classList.contains('bare'),false);
+    // they come back also when only the window changes, and no picture is drawn anew
+    room(()=>h().classList.contains('bare')?100:120);await comes(P,view,S.decision+1);eq(h().classList.contains('bare'),true);
+    room(()=>100);P.sized.get(P.$('#table'))();eq(h().classList.contains('bare'),false);
+    // the pictures also go where with them a half would have to scroll, though without them the creatures are small
+    const table=P.$('#table');Object.defineProperty(table,'clientHeight',{configurable:true,get:()=>300});
+    Object.defineProperty(table,'scrollHeight',{configurable:true,get:()=>h().classList.contains('bare')?300:900,set(){}});
+    room(()=>field.classList.contains('small')?100:120);await comes(P,view,S.decision+1);
+    eq([h().classList.contains('bare'),table.classList.contains('tight')],[true,false]);
+    delete table.scrollHeight;delete table.clientHeight;table.scrollHeight=table.clientHeight=0;room(()=>100);await comes(P,view,S.decision+1);
+    // a card from a pile stands beside the hand, and has no picture
+    const piled=Object.assign({},view,{you:Object.assign({},view.you,{graveyard:[{id:9,name:'Shock'}]}),question:{kind:'priority',title:'',min:1,max:1,choices:[way('pass'),{id:'#9',label:'#9',kind:'cast',card:{id:9,name:'Shock',zone:'Graveyard',mine:true}}]}});
+    await comes(P,piled,S.decision+1);const from=h().querySelectorAll('.from');
+    eq([from.length,from.flatMap(e=>e.querySelectorAll('img'))],[1,[]]);await comes(P,view,S.decision+1);
     // a hand that does not fit in one line loses the pictures: the small form, as before
     P.wrap=1;await comes(P,view,S.decision+1);eq(h().classList.contains('small'),true);
     P.wrap=0;await comes(P,view,S.decision+1);eq(h().classList.contains('small'),false);
@@ -5174,7 +5235,7 @@ class Seat(unittest.TestCase):
             '.small .c.p>img{display:none}',
             # A tapped card is turned, and only the text is faded.
             '.c.p.t{opacity:1}.c.p.t:not(.a)>span{opacity:.62}',
-            '.c.p.fx-in{animation-name:slide}@keyframes slide{from{translate:0 -12px}}',
+            '.fx-in{animation:drop .6s}',
             # A lost server dims the text of a board with pictures, not the pictures.
             '#table.lost:has(.c>img){opacity:1}#table.lost:has(.c>img) :is(.bar,.h,.ld,.c>span,#mid,#phases){opacity:.5}',
         ):
