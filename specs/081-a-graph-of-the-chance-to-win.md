@@ -94,6 +94,12 @@ As SVG elements made with `createElementNS`, and text with `textContent`. No lib
 - `docs/ARCHITECTURE.md`: the row of `viewer.html`.
 - `specs/README.md`: the backlog item.
 
+**Settled by the owner.** On 2026-12-30 the owner decided:
+
+- The strip is closed at first, and the button `Chance` in the footer opens it.
+- A finished game shows the whole line at once, with the part after the turn on screen pale, although that gives away who won.
+- It is there in your own game while you play, with only your own line.
+
 ## 5. Acceptance criteria
 
 - **AC-1** `curve` has one entry for each turn, with the place, the words and the numbers that the bars show for that turn, for a finished game, a live game between computer players, and a person's own game that runs.
@@ -124,6 +130,4 @@ About 80 lines of code are expected, all in `viewer.html`.
 
 ## 7. Open questions
 
-1. **Is the strip closed at first?** Open, it takes 72 pixels from the board, which matters in a window 720 high. Suggestion: closed, with the button `Chance` in the footer.
-2. **Does a finished game show the whole line at once?** It gives away who wins before you have watched the game. The list of games already does. Suggestion: yes, with the part after the turn on screen pale.
-3. **Is it there in your own game while you play?** It shows only your own line, from what you can see, as the number in your bar does. Suggestion: yes.
+None

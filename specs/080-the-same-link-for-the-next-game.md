@@ -146,6 +146,12 @@ The numbers of the questions start again in every game. So an answer or a conces
 - `docs/ARCHITECTURE.md`: the rows of `Invitation` and `Launcher`, both tables of routes, and "Two people" under "Trust boundaries".
 - `specs/README.md`: the backlog item.
 
+**Settled by the owner.** On 2026-12-30 the owner decided:
+
+- The link works until the owner presses `New link` or closes the app, although one that lasts longer can also be used longer by somebody who got hold of it.
+- The friend's page goes on to the next game by itself, although the last board goes away then.
+- `Play again` keeps the seats and the decks. `New game` is there to change them.
+
 ## 5. Acceptance criteria
 
 - **AC-1** A link works before, during and after a game, after Stop, after a table that does not start, and in the next game, with the friend in either seat. `close` ends it. The secret is in no file and no output.
@@ -184,6 +190,4 @@ About 130 lines of code are expected: 70 in Java and 60 in `viewer.html`.
 
 ## 7. Open questions
 
-1. **How long does the link work?** The longer it works, the longer somebody who got hold of it can take the seat. They also need your Tailscale share. Suggestion: until you press `New link` or close the app.
-2. **Does the friend's page go on to the next game by itself?** The last board goes away then, maybe while they still look at it. Suggestion: yes. The game waits for their first choice, and nobody has to explain a button.
-3. **Does `Play again` keep the seats and the decks?** Changing them needs `New game`, where the menu still has the last choices. Suggestion: yes, the same seats and decks.
+None
