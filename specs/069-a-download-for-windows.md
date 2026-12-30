@@ -103,7 +103,7 @@ On Windows, `missing()` returns this, and nothing looks for Python:
 3. It installs for this one person, without an administrator's password, into `%LOCALAPPDATA%\Magic Table`. There is an entry `Magic Table` in the Start menu and on the desktop.
 4. They start it. A window with text opens, as on a Mac, with these lines, and the browser shows the New game window. The first line is there only at the first start, and at the first one after an update:
 
-       Unpacking the cards. This takes about a minute, and only this once.
+       Unpacking the cards. This takes about a minute, and only after installing.
        Watch it here: http://127.0.0.1:8777/
        Press Ctrl+C to stop.
 
@@ -219,5 +219,4 @@ On `windows-2022` at GitHub on 2026-12-29, with throwaway code that is not in th
 
 ## 7. Open questions
 
-1. **Where do a player's decks and games go?** They cannot be in the program's folder, because an update clears it. `%LOCALAPPDATA%\Magic Table Files` is on this computer only, but Windows hides the folder above it, so a player needs the README to find it. `Documents\Magic Table` is easier to find, but OneDrive often copies that folder to the internet, and it would then upload 37,802 card files. Suggestion: `%LOCALAPPDATA%\Magic Table Files`.
-2. **Is a wait of about a minute at the first start all right?** The app unpacks the cards once, and again after each update. Unpacking them in the installer does not work, and Forge reading them packed would need a change to how the table is built. Suggestion: yes, with the line that says so.
+None
