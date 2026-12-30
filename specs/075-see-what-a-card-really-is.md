@@ -1,7 +1,7 @@
 ---
 id: "075-see-what-a-card-really-is"
 title: "See what a card is on, what it copied, and what lies in the piles"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "030-seat-view"
@@ -57,10 +57,10 @@ All of it is public, and at a real table everybody can see it. It serves "start 
 
 **`SeatView.Shown`** gets one more part at its end, `Now now`, null when there is nothing to say. `attachedTo` is there already.
 
-    /** A card that is not what is printed under its name. as: what it copied, or "". */
+    /** What a copy is now, or a prepared spell. as: what it copied, or "". */
     record Now(String as, String type, String text) {}
 
-    /** What this card is now, or null if it is as printed, or if this viewer may not look at it. */
+    /** What a copy or a prepared spell is now, else null. Null too if this viewer may not look. */
     static Now now(Card c, Player viewer)
 
 `Duel` uses the same method, with null for the viewer, which means nobody in particular. It gives null for every card that lies face down.
@@ -86,7 +86,7 @@ Pointing at the line, or reaching it with Tab, shows the attached card's own tex
 | --- | --- |
 | A creature, planeswalker or other permanent with a card of its own | On it |
 | A land | As a card of its own, with `on Plains` |
-| A player | As a card of its own, with `on Ben` |
+| A player | As a card of its own, as today. The page does not say on whom: no deck that comes with the table has such a card. |
 | Nothing, such as Equipment that nobody wears | As today |
 | Something with a card attached to it in turn | Each on the one it is attached to. The line of the second stands below the first. |
 
@@ -94,11 +94,11 @@ A creature's own marks, such as `attacking` and its counters, come first and are
 
 ### Copies
 
-`now` is there when the card's current type or rules text differs from what is printed under its current name because it copied something or because it is a prepared spell. Power, counters, and keywords that another card gives do not count: the page shows those already.
+`now` is there when the card's current type or rules text differs from what is printed under its current name because it copied something. A prepared spell in exile always has `now`, also when its type and text are the printed ones. Power, counters, and keywords that another card gives do not count: the page shows those already.
 
 - `as` is the name of what was copied, if Forge remembers it and the name differs from the card's own. The card says `copy of Emeritus of Ideation` among its notes.
 - `text` and `type` are what the card has now. The box shows them in place of what is printed, with `Now a copy of Emeritus of Ideation. Printed: ` and the printed text below.
-- A prepared spell in exile keeps the name that Forge gives it, and its line says `prepared spell`. Its type and text are its own, so it can be told from the creature.
+- A prepared spell in exile keeps the name that Forge gives it, and its line says `prepared spell`. The page says so for every card in exile that has `now`. Its type and text are its own, so it can be told from the creature.
 - A token that copies a card has that card's name and text already, and stays as it is.
 
 If Forge does not know what was copied, the type and the text are there without a name. A wrong name would be worse than none.
@@ -145,7 +145,7 @@ While a ward ability of the other player is on the stack, the player it asks see
   Check: src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java::anAuraSaysWhatItIsOn
 - **AC-2** A creature that keeps its name while it copies another has `now` with the copied card's name, its type and its rules text. A card as printed, a creature with a counter and one with a keyword from an Aura have none.
   Check: src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java::aCopySaysWhatItIsNow
-- **AC-3** A prepared spell in exile has its own type and text in `now`.
+- **AC-3** A prepared spell in exile has its own type and text in `now`, for a creature that copied nothing and for one that copied another.
   Check: src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java::aPreparedSpellHasItsOwnText
 - **AC-4** A face-down permanent that has copied something has no `now` in any picture or view, and a card face down in exile has neither a name nor a text for a player who may not look.
   Check: src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java::faceDownTellsNothing
@@ -155,7 +155,7 @@ While a ward ability of the other player is on the stack, the player it asks see
   Check: tests/test_viewer.py::Page.test_what_a_card_wears
 - **AC-7** The attached card stands on its creature and nowhere else, its text shows on hover and on focus, and it can be chosen as a target by clicking the line.
   Check: tests/test_viewer.py::Seat.test_an_aura_is_on_its_creature
-- **AC-8** The box of a copy has what the card is now and what is printed, and its card says what it copied. Without `as` there is no name.
+- **AC-8** The box of a copy has what the card is now and what is printed, and its card says what it copied. Without `as` there is no name. A card in exile that has `now` says `prepared spell`.
   Check: tests/test_viewer.py::Page.test_a_copy_says_what_it_is_now
 - **AC-9** The window of a pile has every card of it, newest first, with the whole text, for both players. A face-down card has nothing but those words.
   Check: tests/test_viewer.py::Page.test_a_pile_has_the_whole_text
@@ -175,7 +175,7 @@ While a ward ability of the other player is on the stack, the player it asks see
 ## 6. Context files
 
 - `SeatView.java`: `shown`, `cards`, `info`. `Duel.java`: `js` and `spectate`.
-- Forge at the commit in `THIRD-PARTY.md`: `CloneEffect`, `Card.getCloneOrigin`, `AlterAttributeEffect` for prepared spells. `getCloneOrigin` is set only by cards that ask for it, so `as` can be empty.
+- Forge at the commit in `THIRD-PARTY.md`: `CloneEffect`, `Card.getCloneOrigin`, `AlterAttributeEffect` for prepared spells. At that commit `getCloneOrigin` is set only for tokens. What a card copied is in `CardCloneStates.getOrigin`. A card that was face down when it was copied must not get its name shown. `as` can be empty.
 - `Table.java`, `seen` and `player`: a list of fields, so that nothing new gets out by accident.
 - `viewer.html`: `card`, `lands`, `side`, `inPlay`, `point`, `placeList`, and the measuring in `fit` and `share` from spec 073.
 - `specs/063-invite-a-friend-the-server.md`, "What each side may know".
