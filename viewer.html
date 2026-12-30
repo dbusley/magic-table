@@ -52,7 +52,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #pass{display:flex;flex:0 100 auto;align-self:stretch;align-items:flex-start;gap:8px;justify-content:flex-end;min-width:0}#pass:empty{display:none}#pass>div{flex:0 1 auto;width:200px;min-width:0}#pass button{width:100%;font-weight:650;padding:3px 4px;white-space:nowrap}#pass p{margin:2px 0 0;font-size:10.5px;line-height:12px;color:var(--dim)}
 #since{flex:0 1 auto;min-width:0;font-size:12.5px;color:var(--dim)}#since summary{padding:0;font-size:12.5px}#since ul{position:absolute;right:8px;z-index:5;width:min(320px,calc(100% - 16px));max-height:min(22vh,130px);margin:0;padding:5px 8px 5px 24px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;background:var(--felt);border:1px solid var(--line);border-radius:8px}@media(min-width:861px){#since ul{position:fixed}}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}
 /* at the top of the page: its list lies over the board and moves nothing */
-#concede{padding:2px 10px;font-size:12.5px;color:var(--dim);background:none}#forge{position:relative;font-size:12.5px;color:var(--dim)}#forge summary{padding:0;font-size:12.5px;white-space:nowrap}#forge ul{position:fixed;right:8px;z-index:10;box-sizing:border-box;width:min(360px,calc(100vw - 16px));white-space:normal;text-align:left;max-height:40vh;margin:0;padding:8px 12px 8px 28px;overflow:auto;background:var(--felt);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0009}
+#concede{padding:2px 10px;font-size:12.5px;color:var(--dim);background:none}#sound{padding:2px 10px;font-size:12.5px;white-space:nowrap}#forge{position:relative;font-size:12.5px;color:var(--dim)}#forge summary{padding:0;font-size:12.5px;white-space:nowrap}#forge ul{position:fixed;right:8px;z-index:10;box-sizing:border-box;width:min(360px,calc(100vw - 16px));white-space:normal;text-align:left;max-height:40vh;margin:0;padding:8px 12px 8px 28px;overflow:auto;background:var(--felt);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0009}
 .seated header{white-space:nowrap}.seated #turn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.seated #notice{white-space:normal}
 .seated #big{display:none}.seated #table.lost{opacity:1}.seated #table.lost:not(:has(.c>img))>:not(#ask){opacity:.5}
 #table .can{cursor:pointer;box-shadow:0 0 0 3px var(--gold)}#table .can:focus-visible{outline:2px solid var(--ink);outline-offset:5px}#table .can[aria-pressed=true]{outline:3px dashed var(--gold);outline-offset:4px}#table #ask .st.can{box-shadow:inset 0 0 0 2px var(--gold)}#table #ask .st.can:is([aria-pressed=true],:focus-visible){outline-offset:-4px}.who.can,.st.can{border-radius:5px}.who.can{padding:0 4px}.c .zone{font-style:normal;font-size:11px;color:#6b6557}.c.from{border-style:dashed}
@@ -77,7 +77,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 #fx{position:fixed;inset:0;z-index:4;overflow:hidden;pointer-events:none}#fx>*{position:absolute}#fx>.num{transform:translate(-50%,-50%);padding:0 7px;border-radius:10px;background:#140f0e;font-size:19px;font-weight:800;line-height:24px;animation:rise .6s forwards}#fx>.down{color:var(--hit)}#fx>.gain{color:var(--up)}#fx>.ghost{opacity:.45;animation:fade .6s forwards}#fx>.ghost>.c{box-sizing:border-box}#fx>.ghost img{visibility:hidden}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
-<div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><button id="concede" type="button" hidden>Concede</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><p id="notice" role="status" hidden></p></header>
+<div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><button id="concede" type="button" hidden>Concede</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><button id="sound" type="button" hidden></button><p id="notice" role="status" hidden></p></header>
 <div id="invite" hidden><span>Send this link to your friend. It is good for one seat in this game.</span><label>Link for your friend <input id="link" readonly autocomplete="off" spellcheck="false"></label><button id="copylink" type="button">Copy link</button></div></div>
 <p id="nolink" role="alert" hidden>This link does not work.</p>
 <main id="table"><div id="foes"><div class="side them"></div></div>
@@ -378,6 +378,23 @@ for(const p of after.players){const b=before.players.find(x=>x.name==p.name);if(
 const left=new Map(),key=s=>s.by+'\n'+s.n;for(const s of before.stack)left.set(key(s),(left.get(key(s))||0)+1);
 for(let i=after.stack.length-1;i>=0;i--){const s=after.stack[i],k=left.get(key(s));if(k)left.set(key(s),k-1);else add('cast',0,s.n,i)}
 return out}
+// The sounds that a picture makes (spec 078), from the lines that are new in it, the life totals and the planeswalkers:
+// [] or up to three of 'mine','theirs','hurt','life','turn', in the order they play. me is your name, or '' without a seat
+function sounds(before,after,me){
+if(!before||!after)return[];const out=[],lines=after.log,names=after.players.map(p=>p.name);
+const casters=names.filter(n=>lines.some(l=>l.startsWith(`Add To Stack: ${n} cast `)));
+if(casters.length)out.push(casters.some(n=>n!=me)?'theirs':'mine');
+// a player is hit where the line ends in their name. A permanent has a number after it, so a card may be named like one.
+// Forge puts '(Deathtouch)' or the like before 'to', and '(as poison counters)' after a player's name with no space
+const struck=l=>{const m=/^Damage: .*? deals \d+ (?:non-combat |combat )?damage(?: \([^)]*\))? to (.*?)\.?$/.exec(l);return m&&!names.some(n=>m[1]==n||m[1].startsWith(n+'(as '))};
+// Forge writes no line for damage to a planeswalker. It is hit where its loyalty fell, or where it has died, unless an
+// ability of its name was used, which costs loyalty. A token leaves no card in a graveyard
+const cards=(f,zone)=>f.players.flatMap(p=>p[zone]),now=new Map(cards(after,'bf').map(c=>[c.i,c])),dead=new Set(cards(after,'gy').map(c=>c.i));
+const used=n=>lines.some(l=>names.some(p=>{const h=`Add To Stack: ${p} activated ${n}`;return l.startsWith(h)&&/^($| targeting |\n)/.test(l.slice(h.length))}));
+const walker=c=>{const is=now.get(c.i);return c.lo!==undefined&&(is?is.lo<c.lo:!!c.k||dead.has(c.i))&&!used(c.n)};
+if(after.players.some(p=>before.players.some(b=>b.name==p.name&&b.life>p.life)))out.push('life');else if(lines.some(struck)||cards(before,'bf').some(walker))out.push('hurt');
+const turns=lines.map(l=>TURN.exec(l)).filter(m=>m);if(turns.length&&turns[turns.length-1][2]==me)out.push('turn');
+return out}
 // The phases that one answer leads to (spec 076), as {'Attack':{id:'pass',hint:'...'}}. Only what the question offers,
 // and never past a question that has not been asked
 function phaseMoves(view){
@@ -635,9 +652,44 @@ life.classList.add(x.n<0?'hit':'up');on(life,'fx-big');setTimeout(()=>life.class
 // the half is the same element from one drawing to the next, so it is set once
 if(first){if(x.n<0)on(side,'fx-shake');rising(life,x.n,10)}}
 else{const e=x.kind!='gone'&&onField(x.id);if(!e)continue;on(e,x.kind=='enter'?'fx-in':'fx-hurt');if(first&&x.kind=='hurt'&&inView(e,e.getBoundingClientRect()))rising(e,-x.n,6)}}}
+// Sounds (spec 078), made here from oscillators and noise. Nothing about them may stop the page
+let ears=null,muted=false,rang={};
+try{muted=localStorage.getItem('sound')=='off'}catch(e){}
+// a browser allows sound from the first click or key on. The answer is there only while it wakes
+function wake(){try{ears=ears||new AudioContext();if(ears.state!='running')return ears.resume().catch(()=>{})}catch(e){}}
+for(const t of['click','keydown'])addEventListener(t,wake,true);
+// each as [wave or 'noise', first and last pitch, start, length, loudest]
+const TUNES={mine:[['noise',500,2400,0,.32,.25]],theirs:[['noise',1100,220,0,.32,.25]],hurt:[['triangle',220,90,0,.16,.11]],
+life:[['triangle',140,55,0,.38,.13]],turn:[['sine',660,660,0,.24,.09],['sine',880,880,.13,.26,.09]]};
+// puts one sound into an AudioContext, from the time t on
+function tone(c,name,t){for(const[wave,from,to,late,long,loud]of TUNES[name]){
+const noise=wave=='noise',source=noise?c.createBufferSource():c.createOscillator(),gain=c.createGain(),start=t+late,end=start+long;
+let pitched=source,last=source;
+if(noise){const buffer=c.createBuffer(1,Math.ceil(c.sampleRate*long),c.sampleRate),data=buffer.getChannelData(0);
+// the same noise every time, so that it is as loud every time
+for(let i=0,x=1;i<data.length;i++){x=x*48271%2147483647;data[i]=x/1073741823.5-1}
+source.buffer=buffer;pitched=last=c.createBiquadFilter();pitched.type='bandpass';pitched.Q.value=1.4;source.connect(pitched)}
+else source.type=wave;
+pitched.frequency.setValueAtTime(from,start);pitched.frequency.exponentialRampToValueAtTime(to,end);
+// a whoosh swells, a hit and a chime begin at once
+gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(loud,start+(noise?long/2:.01));gain.gain.exponentialRampToValueAtTime(.001,end);
+last.connect(gain).connect(c.destination);source.start(start);source.stop(end)}}
+// plays them one after another, and leaves out one that would follow its own kind too soon. Nothing is saved for later
+function ring(names){if(muted||!ears||ears.state!='running')return;
+try{let k=0;for(const name of names){const kind=name=='mine'||name=='theirs'?'spell':name=='turn'?'turn':'damage',when=ears.currentTime+.15*k;
+if(when-rang[kind]<.2)continue;rang[kind]=when;k++;tone(ears,name,when)}}catch(e){}}
+// the lines of all pictures since the last one that was drawn, also of those that were passed over
+function hear(from){try{const last=G.frames[at];ring(sounds(G.frames[from],{players:last.players,log:G.frames.slice(from+1,at+1).flatMap(f=>f.log)},G.me||''))}catch(e){}}
+// the button is for those who see the game live, where the browser has sound
+function soundButton(){const b=$('#sound');b.hidden=typeof AudioContext!='function'||want!='live';b.textContent=muted?'Sound off':'Sound on';b.setAttribute('aria-pressed',!muted)}
+soundButton();
+$('#sound').onclick=()=>{muted=!muted;try{localStorage.setItem('sound',muted?'off':'on')}catch(e){}soundButton();
+const woken=wake(),whoosh=()=>ring(['mine']);if(woken)woken.then(whoosh);else whoosh()};
 // the newer picture replaces what still moves
-function follow(f){const follows=live&&playing,same=before.id==G.id,news=follows&&same&&before.live?happenings(before.f,f):[];// also once the game has ended: its last steps are still to be shown. A replay is not followed
-before=follows?{id:G.id,f,live:!lost}:{id:'',f:null,live:false};
+function follow(f){const follows=live&&playing,same=before.id==G.id,joins=follows&&same&&before.live,news=joins?happenings(before.f,f):[];// also once the game has ended: its last steps are still to be shown. A replay is not followed
+// a sound plays when something would move, and for the lines of pictures that were not heard yet
+if(joins&&at>before.at)hear(before.at);
+before=follows?{id:G.id,f,at:joins?Math.max(at,before.at):at,live:!lost}:{id:'',f:null,live:false};soundButton();
 if(!follows||!same)unmove();if(!news.length)return;const copies=leaving(news);unmove();const m=moving={news,at:Date.now(),copies};setTimeout(()=>{if(moving===m)unmove()},600)}
 const nice=s=>(s||'').toLowerCase().replace(/^main1$/,'first main phase').replace(/^main2$/,'second main phase').replace(/_/g,' ').replace(/combat declare (\w+)/,'declare $1');
 function draw(){if(G.id!=drawn){drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
