@@ -4,6 +4,7 @@ package com.dnabusleyllc.magictable;
 import forge.LobbyPlayer;
 import forge.ai.*;
 import forge.game.*;
+import forge.game.ability.AbilityKey;
 import forge.game.ability.ApiType;
 import forge.game.card.*;
 import forge.game.combat.*;
@@ -1122,6 +1123,18 @@ public class ClaudeController extends PlayerControllerAi {
         skipOpt = false;
       }
     }
+    // Forge finds a spell in the command zone twice, so the second of two that are alike goes.
+    Set<Object> once = new HashSet<>();
+    real.removeIf(
+        sa ->
+            sa.getHostCard().isInZone(ZoneType.Command)
+                && !once.add(
+                    List.of(
+                        sa.getHostCard().getId(),
+                        sa.getCardStateName(),
+                        sa.getPayCosts().toSimpleString(),
+                        // A person's has the optional costs in it too.
+                        extras.getOrDefault(sa, alternative(sa)))));
     for (Card c : player.getCardsIn(ZoneType.Battlefield))
       for (SpellAbility m : c.getManaAbilities()) {
         m.setActivatingPlayer(player);
@@ -1500,6 +1513,20 @@ public class ClaudeController extends PlayerControllerAi {
                   CardLists.filter(p.getCardsIn(ZoneType.Graveyard), CardPredicates.CREATURES)
                       .isEmpty())) return false;
       q = "copy a creature with Spider-Man";
+    }
+    // Forge's words name neither the card nor the place, which matters to the commander's owner.
+    if (re != null
+        && re.hasParam("CommanderMoveReplacement")
+        && e != null
+        && e.getReplacingObject(AbilityKey.Card) instanceof Card c
+        && c.getOwner() == player
+        && e.getReplacingObject(AbilityKey.OriginalParams) instanceof Map<?, ?> replaced
+        && replaced.get(AbilityKey.Destination) instanceof ZoneType to
+        // The hand or the library: the effect replaces no other move.
+        && to.isHidden()) {
+      String where =
+          SeatView.commanderName(c) + " would go to your " + to.name().toLowerCase(Locale.ROOT);
+      return about(c, () -> yesNo(where + ". Put it into the command zone instead?"));
     }
     String title = "Apply? " + q;
     // The title does not always name the card, so it may be one that this seat must not know.

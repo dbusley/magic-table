@@ -827,6 +827,134 @@ class Page(unittest.TestCase):
         self.assertIn("el('span','meta',x.text)", side)
         self.assertIn('dataset.n=x.name', side)
 
+    def test_casting_a_commander(self):
+        danitha, ardenn = 'Danitha Capashen, Paragon', 'Ardenn, Intrepid Archaeologist'
+
+        def says(you, casts, name=danitha, zone='Command', cost='{2}{W}', kind='cast', **more):
+            choice = offer('#0', kind, name, zone=zone, cost=cost, **more)
+            v = view(
+                choices=[choice],
+                you=dict(name=you, commanders=casts),
+                them=dict(name='Ben' if you == 'Ada' else 'Ada', commanders=[]),
+            )
+            (got,) = pure(('choices', v))
+            return got[0]['text'], got[0]['hint']
+
+        def of(name, cast):
+            return dict(name=name, cast=cast, cost='{4}{W}')
+
+        for you in ('Ada', 'Ben'):
+            self.assertEqual(
+                says(you, [of(danitha, 0)]),
+                (f'Cast {danitha}, {{2}}{{W}}', 'From your command zone'),
+            )
+            self.assertEqual(
+                says(you, [of(danitha, 1)]),
+                (
+                    f'Cast {danitha}, {{2}}{{W}} plus {{2}}',
+                    'From your command zone. You cast it from there once',
+                ),
+            )
+            self.assertEqual(
+                says(you, [of(danitha, 2)]),
+                (
+                    f'Cast {danitha}, {{2}}{{W}} plus {{4}}',
+                    'From your command zone. You cast it from there 2 times',
+                ),
+            )
+        partners = [of(danitha, 1), of(ardenn, 3)]
+        self.assertEqual(says('Ada', partners)[0], f'Cast {danitha}, {{2}}{{W}} plus {{2}}')
+        self.assertEqual(
+            says('Ada', partners, name=ardenn)[0], f'Cast {ardenn}, {{2}}{{W}} plus {{6}}'
+        )
+        # an alternative cost costs the extra too
+        self.assertEqual(
+            says('Ada', [of(danitha, 1)], cost='{1}{W}', text='Evoke')[0],
+            f'Cast {danitha} with Evoke, {{1}}{{W}} plus {{2}}',
+        )
+        # from the hand it is a card like any other, and a card without an entry has nothing added
+        self.assertEqual(
+            says('Ada', [of(danitha, 2)], zone='Hand'), (f'Cast {danitha}, {{2}}{{W}}', '')
+        )
+        self.assertEqual(
+            says('Ada', [of(ardenn, 2)]),
+            (f'Cast {danitha}, {{2}}{{W}}', 'From your command zone'),
+        )
+        # their commander may have the same name: your casts say nothing about theirs
+        self.assertEqual(
+            says('Ada', [of(danitha, 2)], mine=False),
+            (f'Cast {danitha}, {{2}}{{W}}', "From Ben's command zone"),
+        )
+        # nor is a land that is played from there paid for again
+        self.assertEqual(
+            says('Ada', [of(danitha, 2)], kind='play', cost=''),
+            (f'Play {danitha}', 'From your command zone'),
+        )
+        # a card from another zone is told as before
+        self.assertEqual(says('Ada', [], zone='Graveyard')[1], 'From your graveyard')
+
+    def test_pictured_commanders(self):
+        danitha, torbran = 'Danitha Capashen, Paragon', 'Torbran, Thane of Red Fell'
+        there = dict(id=5, name=danitha, zone='Command', mine=True)
+        v = view(
+            you=dict(
+                name='Ada',
+                command=[there, dict(id=6, name='Emblem — Ajani')],
+                commanders=[dict(name=danitha, cast=1, cost='{4}{W}')],
+                commanderDamage=[dict(by='Ben', name=torbran, damage=7)],
+            ),
+            them=dict(name='Ben', handSize=1, commanders=[dict(name=torbran, cast=2)]),
+        )
+        spectated = [
+            dict(
+                name='Ada',
+                cz=[dict(i=5, n=danitha), dict(i=6, n='Emblem — Ajani')],
+                cmd=[dict(n=danitha, cast=1, cost='{4}{W}')],
+                cd=[dict(by='Ben', n=torbran, d=7)],
+            ),
+            dict(name='Ben', cz=[], cmd=[dict(n=torbran, cast=2, cost='')], cd=[]),
+        ]
+        (got,) = pure(('pictured', v))
+        for have, want in zip(got['players'], spectated):
+            self.assertEqual({k: have[k] for k in ('cz', 'cmd', 'cd')}, {k: want[k] for k in ('cz', 'cmd', 'cd')})
+        said = [self.call('commanders', p) for p in got['players'] + spectated]
+        self.assertEqual(said[:2], said[2:])
+        # any one of the three for anyone is enough
+        for side, key, value in (
+            ('you', 'command', [there]),
+            ('them', 'commanders', [dict(name=torbran, cast=0)]),
+            ('them', 'commanderDamage', [dict(by='Ada', name=danitha, damage=1)]),
+        ):
+            one = view(you=dict(name='Ada'), them=dict(name='Ben'))
+            one[side][key] = value
+            (got,) = pure(('pictured', one))
+            for player in got['players']:
+                self.assertLessEqual({'cz', 'cmd', 'cd'}, set(player), key)
+        # a view of a Constructed game
+        saved = [v[0] for v in views().values()]
+        for got in pure(*[('pictured', v) for v in saved]):
+            for player in got['players']:
+                self.assertFalse({'cz', 'cmd', 'cd'} & set(player))
+
+    def test_commander_questions(self):
+        def asks(title):
+            v = view('choose')
+            v['question']['title'] = title
+            return pure(('question', v))[0]['text']
+
+        rule = (
+            'If a commander is in a graveyard or in exile and that card was put into that zone since'
+            ' the last time state-based actions were checked, its owner may put it into the command'
+            ' zone.'
+        )
+        for name in ('Danitha Capashen, Paragon', "Be'lakor, the Dark Master", 'Krenko'):
+            want = f'{name} was put into your graveyard or into exile. Put it into the command zone?'
+            self.assertEqual(asks(f'{name}: {name}: {rule}'), want)
+            self.assertEqual(asks(f'{name}: {rule}'), want)
+            for place in ('hand', 'library'):
+                title = f'{name} would go to your {place}. Put it into the command zone instead?'
+                self.assertEqual(asks(title), title)
+
     def test_counters(self):
         self.assertEqual(self.call('counters', ''), '')
         self.assertEqual(self.call('counters', 'LORE'), 'LORE')
@@ -1174,7 +1302,7 @@ async function serve(S,url,o){
     if(path=='/options'){const a=json(Object.assign({launch:true,running:S.running,note:'',error:S.error||'',
             decks:S.menuDecks||[{id:'red',name:'Mono-Red'}],models:S.models},S.person?{person:true}:{},S.builder?{builder:true}:{},
             S.friends?{friends:true}:{},S.link?{link:S.link}:{},
-            S.nomodel?{nomodel:S.nomodel}:{}));
+            S.nomodel?{nomodel:S.nomodel}:{},S.formats?{formats:S.formats}:{}));
         S.answered=(S.answered||0)+1;if(S.slow)await S.slow;return a}
     S.asked.push(url);if(url.includes('from=1000000')){S.limit=o&&o.signal&&o.signal.ms;if(S.hold)await S.hold}
     const q=new URLSearchParams(query),as=q.get('as'),from=+q.get('from');
@@ -2506,12 +2634,98 @@ async noPictures(){
     S.keys={};S.frames.push(S.frames[0]);await P.pass(1000);eq(P.$('#note').hidden,false);
     S.keys=undefined;await P.pass(1000);eq(P.$('#note').hidden,true)},
 });
+// the formats with a commander (spec 062)
+Object.assign(SCENARIOS,{
+async menuFormats(){
+    const menu=[{id:'control_lantern',name:'Lantern'},{id:'red',name:'Mono-Red'},{id:'auras',name:'Auras'}];
+    const S=server({id:'',people:null,frames:[],running:false,models:['gemma','qwen'],formats:FORMAT_DECKS,menuDecks:menu});
+    const P=await page(S);
+    const seen=e=>{for(;e;e=e.parent)if(e.hidden)return false;return true};
+    const ids=q=>P.$(q).children.map(o=>o.value);
+    const picked=()=>['#format','#deck_a','#deck_b','#ada','#ben'].map(q=>P.$(q).value);
+    const pick=async(q,v)=>{const e=P.$(q);e.value=v;if(e.onchange)await e.onchange();await settle()};
+    eq(P.$('#format').children.map(o=>[o.value,o.textContent]),[['','Constructed'],['brawl','Brawl'],['commander','Commander']]);
+    eq([seen(P.$('#format')),picked()],[true,['','control_lantern','red','local:gemma','ai']]);
+    await pick('#ben','local:qwen');await pick('#deck_a','auras');
+    // only the decks of the format, the first for both, and no model
+    await pick('#format','brawl');
+    for(const seat of ['#deck_a','#deck_b'])eq(ids(seat),['torbran','red','mine/brawl/Mice']);
+    for(const seat of ['#ada','#ben'])eq(P.$(seat).children.map(o=>[o.value,o.textContent]),[['me','Me'],['ai',"Forge's AI"]]);
+    eq(picked(),['brawl','torbran','torbran','ai','ai']);
+    // the words about models are for Constructed
+    eq(P.$('#nomodel').hidden,true);
+    await pick('#ada','me');eq([String(P.$('#games').value),P.$('#games').disabled],['1',true]);
+    await pick('#deck_b','mine/brawl/Mice');
+    // a refresh keeps what is picked, and so do the regular requests
+    await P.press(P.$('#again'));await P.pass(3000);
+    eq(picked(),['brawl','torbran','mine/brawl/Mice','me','ai']);
+    S.refuse='no';await P.press(P.$('#go'));
+    const sent=Object.assign({},S.posts.at(-1)[1]);delete sent.votes;delete sent.help;
+    eq([S.posts.at(-1)[0],sent],['/start',{format:'brawl',deck_a:'torbran',deck_b:'mine/brawl/Mice',ada:'me',ben:'ai',games:1}]);
+    await pick('#format','commander');
+    eq([ids('#deck_a'),picked()],[['danitha','mine/commander/Big'],['commander','danitha','danitha','me','ai']]);
+    await P.press(P.$('#go'));eq(S.posts.at(-1)[1].format,'commander');
+    // back: the decks of Constructed and the models
+    await pick('#format','');
+    eq([ids('#deck_a'),picked()],[['control_lantern','red','auras'],['','control_lantern','red','me','ai']]);
+    eq(ids('#ben'),['me','local:gemma','local:qwen','ai']);
+    await P.press(P.$('#go'));eq('format' in S.posts.at(-1)[1],false);
+    // an answer that was asked for before the format changed fills the decks of the new one
+    let go;S.slow=new Promise(r=>go=r);await P.press(P.$('#again'));await pick('#format','brawl');S.slow=null;go();
+    await settle();await settle();eq([ids('#deck_a').length,picked()[1]],[3,'torbran']);
+    // no model: its words come back with Constructed, and a friend is not offered for a format
+    const F=server({id:'',people:null,frames:[],running:false,formats:FORMAT_DECKS,friends:true});const Q=await page(F);
+    eq(Q.$('#nomodel').hidden,false);
+    Q.$('#ada').value='friend';Q.$('#ada').onchange();Q.$('#format').value='brawl';await Q.$('#format').onchange();await settle();
+    eq([Q.$('#ada').children.map(o=>o.value),Q.$('#ada').value,Q.$('#games').disabled,Q.$('#nomodel').hidden],[['me','ai'],'ai',false,true]);
+    Q.$('#format').value='';await Q.$('#format').onchange();await settle();eq(Q.$('#nomodel').hidden,false);
+    // what was wrong with the last format is not said of the next
+    Q.$('#bad').textContent='Pick a deck for both players.';Q.$('#format').value='brawl';await Q.$('#format').onchange();
+    eq(Q.$('#bad').textContent,'');
+    // a deck of a format that is called as the usual pick of Constructed is not picked for that
+    const lantern=server({id:'',people:null,frames:[],running:false,formats:[{id:'brawl',name:'Brawl',
+        decks:[{id:'torbran',name:'torbran'},{id:'control_lantern',name:'Lantern'}]}]});
+    const L=await page(lantern);L.$('#format').value='brawl';await L.$('#format').onchange();await settle();
+    eq([L.$('#deck_a').value,L.$('#deck_b').value],['torbran','torbran']);
+    // a server that has no formats any more: nothing of the one that was picked is sent
+    delete lantern.formats;await L.press(L.$('#again'));await L.press(L.$('#go'));
+    eq([seen(L.$('#format')),'format' in lantern.posts.at(-1)[1]],[false,false]);
+    // a server without formats, as app.py
+    const A=server({id:'',people:null,frames:[],running:false});const R=await page(A);
+    eq(seen(R.$('#format')),false);await R.press(R.$('#go'));eq('format' in A.posts.at(-1)[1],false)},
+async commanderCard(){
+    const name='Danitha Capashen, Paragon',card={id:9,name,zone:'Command',mine:true,creature:true,power:2,toughness:2};
+    const cast={id:'#0',kind:'cast',label:'cast',cost:'{2}{W}',card};
+    const view=choices=>ask('priority',choices,{you:{name:'Ada',command:[card],commanders:[{name,cast:1,cost:'{4}{W}'}]},
+        them:{name:'Ben',command:[{id:80,name:'Torbran'}],commanders:[{name:'Torbran',cast:0,cost:'{1}{R}{R}{R}'}]},
+        hand:[{id:3,name:'Shock'}]});
+    const S=server({decision:5,view:view([cast,way('pass')])});const P=await page(S);
+    const row=side=>P.$(side).querySelectorAll('.h > .c');
+    eq(row('.me').map(c=>c.dataset.n),['Shock',name]);
+    const there=row('.me')[1];
+    eq([there.className.split(' ').includes('from'),there.querySelector('.zone').textContent],[true,'command zone']);
+    eq(row('.them').map(c=>c.dataset.n),[],'their commander has no choice: its card is not there');
+    assert(P.$('.me').querySelector('.bar').textContent.includes(`Commander: ${name}, {4}{W} to cast`),P.$('.me').textContent);
+    assert(P.$('.them').querySelector('.bar').textContent.includes('Commander: Torbran, {1}{R}{R}{R} to cast'));
+    assert(there.classList.contains('can'));
+    await P.click(there);
+    eq(P.list(),[`Cast ${name}, {2}{W} plus {2}`]);
+    await P.pass(500);await P.option(`Cast ${name}, {2}{W} plus {2}`);
+    eq(P.posts()[0].answer,'#0');
+    // without a choice for it there is no card, and the bar still names it
+    await comes(P,view([way('pass')]),6);
+    eq(row('.me').map(c=>c.dataset.n),['Shock']);
+    assert(P.$('.me').querySelector('.bar').textContent.includes(`Commander: ${name}, {4}{W} to cast`))},
+});
 // the deck builder (spec 061)
 const FORMATS=Object.entries({standard:'Standard',pioneer:'Pioneer',modern:'Modern',historic:'Historic',any:'Any cards',
     brawl:'Brawl',commander:'Commander'}).map(([id,name])=>({id,name}));
 const answered=more=>Object.assign({error:'',usable:true,name:'',text:'Deck\n60 Mountain\n',deck:60,sideboard:15,
     commander:0,problems:[]},more);
 const GONE='Magic Table is not running any more. Start it again.';
+// what /options has for the formats with a commander
+const FORMAT_DECKS=[{id:'brawl',name:'Brawl',decks:[{id:'torbran',name:'torbran'},{id:'red',name:'Mono-Red'},{id:'mine/brawl/Mice',name:'Mice (Brawl)'}]},
+    {id:'commander',name:'Commander',decks:[{id:'danitha',name:'danitha'},{id:'mine/commander/Big',name:'Big (Commander)'}]}];
 function decks(more){const entry=(id,name,format)=>({id,name,format,mine:id.startsWith('mine/')});
     return server(Object.assign({id:'',people:null,frames:[],running:false,builder:true,reply:answered(),
         list:[entry('mine/standard/Burn','Burn','standard'),entry('mine/brawl/Mice','Mice','brawl'),
@@ -2551,7 +2765,7 @@ async builderOpens(){
     eq(P.$('#b_format').children.map(o=>[o.value,o.textContent]),FORMATS.map(f=>[f.id,f.name]));
     eq([P.$('#b_open').value,P.$('#b_name').value,P.$('#b_format').value,P.text(),P.said(),P.problems()],
         ['','','standard','','',[]]);
-    eq([P.off(),P.$('#b_only').hidden,P.document.activeElement===P.$('#b_text')],[FREE,true,true]);
+    eq([P.off(),P.document.activeElement===P.$('#b_text')],[FREE,true]);
     // the second click of a double click on the button that opened it closes nothing
     await P.hit('#b_close',2);eq(P.shown(),[true,false,false]);
     await P.write('#b_name','x');await P.hit('#b_close');eq(P.shown(),[false,true,false]);
@@ -2759,12 +2973,9 @@ async builderCopies(){
     eq([P.copied[1],P.said()],['Deck\n60 Mountain\n','Copied. In Arena, press Import in your decks.'])},
 async builderPlays(){
     const id='mine/standard/Burn';
-    const S=decks({reply:answered({id})});const P=await building(S);
-    for(const format of ['brawl','commander']){await P.choose('#b_format',format);
-        eq([P.off(),P.$('#b_only').hidden,P.$('#b_only').textContent],[[false,false,true,false,false],false,'The menu plays Constructed games only for now.'])}
-    await P.choose('#b_open','mine/brawl/Mice');eq([P.$('#b_play').disabled,P.$('#b_only').hidden],[true,false]);
-    await P.hit('#b_play');eq(P.sent(),[]);
-    await P.choose('#b_open','mine/standard/Burn');eq([P.off(),P.$('#b_only').hidden],[FREE,true]);
+    const S=decks({reply:answered({id}),formats:FORMAT_DECKS});const P=await building(S);
+    for(const format of ['brawl','commander']){await P.choose('#b_format',format);eq(P.off(),FREE,format)}
+    await P.choose('#b_open','mine/standard/Burn');
     // what keeps the builder open
     for(const reply of [answered({id,problems:[{line:0,text:'Too small'}]}),{error:'There is already a deck called Burn.'},
         answered({usable:false,text:'',problems:[{line:1,text:'wrong'}]}),'down']){
@@ -2773,10 +2984,37 @@ async builderPlays(){
     S.reply=answered({id});await P.hit('#b_play');
     eq(P.sent().at(-1),['/save',{format:'standard',name:'Burn',text:'Deck\n60 Mountain\n',was:id}]);
     eq(P.shown(),[false,true,false]);
-    eq([P.$('#deck_a').value,P.$('#ada').value,String(P.$('#games').value),P.$('#games').disabled],[id,'me','1',true]);
+    eq([P.$('#format').value,P.$('#deck_a').value,P.$('#ada').value,String(P.$('#games').value),P.$('#games').disabled],['',id,'me','1',true]);
     eq(P.document.activeElement===P.$('#deck_b'),true,'the opponent is next');
     eq(S.posts.filter(p=>p[0]=='/start'),[],'the player presses Start');
-    await P.press(P.$('#go'));eq([S.posts.at(-1)[1].deck_a,S.posts.at(-1)[1].ada],[id,'me'])},
+    await P.press(P.$('#go'));eq([S.posts.at(-1)[1].deck_a,S.posts.at(-1)[1].ada,S.posts.at(-1)[1].format],[id,'me',undefined]);
+    // Brawl and Commander: the format is chosen, Ben has its first deck and Forge's AI, whatever was picked before
+    const state=()=>[P.$('#format').value,P.$('#deck_a').value,P.$('#deck_b').value,P.$('#ada').value,P.$('#ben').value,
+        String(P.$('#games').value),P.$('#games').disabled];
+    for(const[format,own,first]of [['brawl','mine/brawl/Mice','torbran'],['commander','mine/commander/Big','danitha']]){
+        P.$('#menu').close();await P.press(P.$('#new'));
+        P.$('#deck_b').value=P.$('#deck_b').children.at(-1).value;P.$('#ben').value='me';
+        S.reply=answered({id:own,commander:1,deck:99,sideboard:0});
+        await building(S,P);await P.choose('#b_format',format);await P.write('#b_name','x');await P.write('#b_text','1 x');
+        await P.hit('#b_play');eq(P.shown(),[false,true,false],format);
+        eq(state(),[format,own,first,'me','ai','1',true]);
+        eq(P.$('#deck_a').children.map(o=>o.value),FORMAT_DECKS.find(f=>f.id==format).decks.map(d=>d.id));
+        await P.press(P.$('#go'));
+        eq([S.posts.at(-1)[1].format,S.posts.at(-1)[1].deck_a,S.posts.at(-1)[1].ada],[format,own,'me'])}
+    // and back: a Standard deck is played in Constructed, after a game of another format
+    P.$('#menu').close();await P.press(P.$('#new'));S.reply=answered({id});
+    await building(S,P);await P.choose('#b_open','mine/standard/Burn');await P.hit('#b_play');
+    eq([P.$('#format').value,P.$('#deck_a').value,P.$('#deck_b').value,P.$('#ada').value],['',id,'red','me']);
+    eq(P.$('#deck_a').children.map(o=>o.value),['red',id]);
+    // what Ben had in Constructed stays
+    P.$('#deck_b').value=id;P.$('#ben').value='me';P.$('#menu').close();await P.press(P.$('#new'));
+    await building(S,P);await P.choose('#b_open','mine/standard/Burn');await P.hit('#b_play');
+    eq([P.$('#deck_b').value,P.$('#ben').value],[id,'me']);
+    // a deck of Ben's that the new format has too is not kept: he gets the first of that format
+    P.$('#menu').close();await P.press(P.$('#new'));P.$('#deck_b').value='red';eq(P.$('#deck_b').value,'red');
+    S.reply=answered({id:'mine/brawl/Mice',commander:1,deck:99,sideboard:0});
+    await building(S,P);await P.choose('#b_format','brawl');await P.write('#b_name','x');await P.write('#b_text','1 x');
+    await P.hit('#b_play');eq([P.$('#format').value,P.$('#deck_b').value],['brawl','torbran'])},
 async builderPlaysLate(){
     const id='mine/standard/Burn';
     const S=decks({reply:answered({id})});const P=await building(S);
@@ -3671,6 +3909,13 @@ class Seat(unittest.TestCase):
     def test_no_pictures(self):
         self.played('noPictures')
 
+    def test_menu_formats(self):
+        self.played('menuFormats')
+        self.assertRegex(HTML, r'<label[^>]*\shidden>Format<select id="format">')
+
+    def test_commander_can_be_clicked(self):
+        self.played('commanderCard')
+
     def test_builder_opens(self):
         self.played('builderOpens', 'builderKeys', 'builderSteps')
         self.assertRegex(HTML, r'id=decks hidden>Your decks</button><button type="button" id="cancel">')
@@ -3699,6 +3944,7 @@ class Seat(unittest.TestCase):
 
     def test_builder_plays(self):
         self.played('builderPlays', 'builderPlaysLate')
+        self.assertNotIn('Constructed games only', HTML)
 
     def test_builder_keeps_changes(self):
         self.played('builderKeepsChanges', 'builderWhenASetRuns')
@@ -3900,8 +4146,11 @@ class Source(unittest.TestCase):
         # /game still sends the decks and, while a game is on, a label that names them
         self.assertNotRegex(HTML, r'\bG\.(decks|label)\b')
         self.assertIn("el('span','who',p.name),", HTML)
-        # only the New game menu has decks, and nothing renames the browser's tab
-        self.assertNotRegex(HTML, r'(?<!\bO)\.decks\b')
+        # only the New game menu has decks, its own or a format's (spec 062), and nothing renames the
+        # browser's tab
+        self.assertNotRegex(HTML, r'(?<!\bO)(?<!\boffered)\.decks\b')
+        self.assertIn('const f=(O.formats||[]).find(', HTML)
+        self.assertIn('offered=f||O;', HTML)
         self.assertNotIn('document.title', HTML)
 
     def test_contrast_on_every_tint(self):

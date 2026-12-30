@@ -185,11 +185,14 @@ Forge still decides some things for you, and "What Forge decides for you" lists 
 
 While you play, Concede, in a corner of the panel under the board, gives up the game, which counts as a loss. Stop, at the top, throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your own computer can ask for your seat. A friend you [invite](#play-with-a-friend) cannot.
 
-The same command plays Brawl and two-player Commander, with `--format=brawl` or `--format=commander`. The decks then come from `decks/brawl/` or `decks/commander/`:
+**Brawl and two-player Commander.** Choose the format at the top of the New game window. The lists then have the decks of that format, and the pilots are you and Forge's AI. A local model cannot play these yet. The command line plays them between two of Forge's AIs:
 
     ./gradlew -q :app:run --args="--format=brawl --deck-a=torbran --deck-b=torbran"
 
-Only Forge's AI plays these formats in the app, and only from the command line. The menu, `play.py`, `table.py` and `app.py` play 60-card games only. The page shows each commander, what it costs to cast now, and commander damage. The cost is in mana: convoke, delve and the like are not taken off.
+`play.py`, `table.py` and `app.py` play 60-card games only. The page shows each commander, what it costs to cast now, and commander damage. The cost is in mana: convoke, delve and the like are not taken off.
+
+- **Casting your commander.** When you can, its card lies beside your hand, marked "command zone", and there is a button for it. From the command zone it costs {2} more for each time you cast it from there before, and the choice says so, such as `Cast Danitha Capashen, Paragon, {2}{W} plus {2}`.
+- **Putting it back.** When your commander dies or is exiled, the page asks whether to put it into the command zone. When it would go to your hand or your library, it asks before, and says which of the two. From your hand you could cast it without the extra {2}. In your library it is as good as gone.
 
 If the server stops answering, the page says that it is not live, dims the board and keeps trying to reconnect. When a set of games ends, the page shows the final score.
 
@@ -326,7 +329,7 @@ Brawl and Commander decks are in `decks/brawl/` and `decks/commander/`. A line `
 
 Sets and an `About` part are ignored here too, but a deck with a `Sideboard` or a `Companion` is refused. There are 100 cards with the commander, in both formats. The 60-card Brawl of Arena is not supported.
 
-A game does not start with a deck that breaks these rules: a commander that can be one, partners, 100 cards, one of each card except basic lands and cards that allow more, the commander's colors, and cards that Forge knows. **Banned cards are not checked, and neither are the sets that are legal in Brawl.**
+A game does not start with a deck that breaks these rules: a commander that can be one, partners, 100 cards, one of each card except basic lands and cards that allow more, the commander's colors, and cards that Forge knows. **For the decks of the repository, banned cards are not checked, and neither are the sets that are legal in Brawl.** Your own decks are checked for both before a game from the menu (see "Your own decks").
 
 ### Your own decks
 
@@ -335,7 +338,7 @@ In the app's menu, open **New game** and press **Your decks**.
 1. In Arena, export a deck. It is then on your clipboard.
 2. Paste it into the box, pick its format and press **Check**. A problem with a line number is a button that selects that line. Correct the text and check again.
 3. Give the deck a name and press **Save**. A deck with problems can be saved too, if every line is understood and every card exists, so an unfinished deck is kept.
-4. **Play it** saves, then opens the New game window with the deck and `Me` for Ada. Pick the opponent and press Start.
+4. **Play it** saves, then opens the New game window with the format, the deck and `Me` for Ada. Pick the opponent and press Start.
 5. To take a deck back, open it, press **Copy**, and press Import in Arena's decks.
 
 The formats are Standard, Pioneer, Modern, Historic, Any cards, Brawl and Commander. A deck of the repository can be opened and changed, and saving it makes a deck of your own.
@@ -346,7 +349,7 @@ The formats are Standard, Pioneer, Modern, Historic, Any cards, Brawl and Comman
 
 **Where they are:** `decks/mine/FORMAT/NAME.txt`, where `FORMAT` is `standard`, `pioneer`, `modern`, `historic`, `any`, `brawl` or `commander`, such as `decks/mine/standard/Burn.txt`. Git ignores this folder, so your decks are not published, and git does not back them up either. A name has up to 40 letters from A to Z, digits, spaces, `-` and `'`, and begins and ends with a letter or a digit. A link below `decks/mine/` is left out. The app does not delete a deck: do that in the folder. Saving under another name or format makes a new file, but a change of only upper and lower case renames the file.
 
-The New game menu lists your 60-card decks, such as `Burn (Standard)`. Before it starts a game from the menu, it checks your own decks again and says why one does not fit. The command line plays your decks without that check, such as `--deck-a=mine/standard/Burn` or `--format=brawl --deck-a=mine/brawl/Mice`. The menu does not start Brawl or Commander games yet. In a set of several games, each game reads the file anew and only the first check is made, so do not change a deck while its set runs.
+The New game menu lists your decks under their format, such as `Burn (Standard)`: the 60-card decks under Constructed, and your Brawl and Commander decks under Brawl and Commander. Before it starts a game from the menu, it checks your own decks again and says why one does not fit. The command line plays your decks without that check, such as `--deck-a=mine/standard/Burn` or `--format=brawl --deck-a=mine/brawl/Mice`. In a set of several games, each game reads the file anew and only the first check is made, so do not change a deck while its set runs.
 
 ## Limitations
 

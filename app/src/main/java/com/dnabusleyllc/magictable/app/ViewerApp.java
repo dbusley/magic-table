@@ -71,7 +71,7 @@ public final class ViewerApp {
             "--friends works only with the menu, without decks on the command line.");
       }
       Pictures pictures = pictures(folder, choice);
-      // The menu plays Constructed only, so a format asks for decks too.
+      // A format on the command line is a game of its own, like decks, and not the menu.
       if (deckA != null || deckB != null || format != null) {
         table =
             new Table(
