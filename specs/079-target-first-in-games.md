@@ -2,7 +2,7 @@
 id: "079-target-first-in-games"
 title: "A trial in games: ask for the target of an attack first"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "029-same-deals"
   - "034-attack-in-steps"
