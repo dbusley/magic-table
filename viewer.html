@@ -124,7 +124,8 @@ function thought(frames,feed,at,name){for(let i=feed.length-1;i>=0;i--){const x=
 // What one line of the log says about life or a permanent, in words, or ''
 function result(line){let m=/^Life: Life: (.+?) (-?\d+) > (-?\d+)$/.exec(line);if(m)return`${m[1]} went from ${m[2]} to ${m[3]} life`;
 m=/^Zone Change: (.*) was put into (Graveyard|Exile) from Battlefield\.$/.exec(line);if(!m)return'';
-return`${m[1].replace(/ ?\(\d+\)$/,'').trim()||'A face-down card'} went to ${m[2]=='Exile'?'exile':'the graveyard'}`}
+// Forge writes a face-down card as 'Face-down card (H1)'
+const name=m[1].replace(/ ?\(\d+\)$/,'').trim();return`${/^(Face-down card \(H\d+\))?$/.test(name)?'A face-down card':name} went to ${m[2]=='Exile'?'exile':'the graveyard'}`}
 // A sentence for each player whose life is not what it was at the last answer, yours first
 function lives(before,after){const sides=v=>v&&v.you?[v.you,...[v.them].flat()]:[],was=new Map(sides(before).map(p=>[p.name,p.life||0])),out=[];
 sides(after).forEach((p,i)=>{const from=was.get(p.name),to=p.life||0;if(from!==undefined&&from!=to)out.push(`${i?p.name+"'s":'Your'} life went from ${from} to ${to}.`)});return out}

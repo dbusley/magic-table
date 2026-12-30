@@ -488,7 +488,15 @@ class Page(unittest.TestCase):
                 "Zone Change: Kumano's Pupils 2 (7) was put into Graveyard from Battlefield.",
                 "Kumano's Pupils 2 went to the graveyard",
             ),
-            # a card that went away face down has no name in the line
+            # as Forge writes a card that went away face down
+            (
+                'Zone Change: Face-down card (H1) was put into Graveyard from Battlefield.',
+                'A face-down card went to the graveyard',
+            ),
+            (
+                'Zone Change: Face-down card (H12) was put into Exile from Battlefield.',
+                'A face-down card went to exile',
+            ),
             (
                 'Zone Change:  (9) was put into Graveyard from Battlefield.',
                 'A face-down card went to the graveyard',
@@ -2738,20 +2746,23 @@ async resultsAreTold(){
     const S=server({decision:5,view:first});const P=await page(S);
     await P.press('Pass');await P.press(P.$('#yes'));await P.pass(500);await P.press(P.$('#yes'));eq(S.posts.length,1);
     const log=['Turn: Turn 2 (Ben)','Combat: Ben assigned Ape (4) to attack Ada.','Life: Life: Ada 20 > 13',
-        'Zone Change: Ox (3) was put into Graveyard from Battlefield.','Turn: Turn 3 (Ada)'];
+        'Zone Change: Ox (3) was put into Graveyard from Battlefield.',
+        'Zone Change: Face-down card (H1) was put into Graveyard from Battlefield.',
+        'Zone Change: Face-down card (H2) was put into Exile from Battlefield.','Turn: Turn 3 (Ada)'];
     const next=shown('words');Object.assign(next,{turn:3,yourTurn:true,phase:'MAIN1',said:log.map(text=>({kind:'log',text}))});
     next.you.life=13;next.them.life=20;
-    S.frames.push(picture({turn:3,at:1,nlog:5,log}));Object.assign(S,{decision:6,view:next,pictures:2});
+    S.frames.push(picture({turn:3,at:1,nlog:7,log}));Object.assign(S,{decision:6,view:next,pictures:2});
     await P.pass(2000);await P.until('Your first main phase.');
     const went=P.$('#went').textContent;
     assert(went.startsWith('Your life went from 20 to 13.'),went);
     assert(went.includes("Your turn ended.")&&went.includes("Ben's turn 1 went by without a question."),went);
-    const want=['Ben attacked Ada with Ape','= Ada went from 20 to 13 life','= Ox went to the graveyard'];
-    const after=list=>list.slice(list.indexOf(want[0]),list.indexOf(want[0])+3);
+    const want=['Ben attacked Ada with Ape','= Ada went from 20 to 13 life','= Ox went to the graveyard',
+        '= A face-down card went to the graveyard','= A face-down card went to exile'];
+    const after=list=>list.slice(list.indexOf(want[0]),list.indexOf(want[0])+want.length);
     eq(after(P.$('#since').querySelectorAll('li').map(l=>l.textContent)),want);
     const acts=P.$('#acts').children;eq(after(acts.map(e=>e.textContent)),want);
     // a result is no button
-    eq(acts.filter(e=>e.textContent.startsWith('= ')).map(e=>e.tagName),['DIV','DIV']);
+    eq(acts.filter(e=>e.textContent.startsWith('= ')).map(e=>e.tagName),['DIV','DIV','DIV','DIV']);
     // nothing about life after a reload: there is no view before
     const R=await page(S);eq(R.$('#went').textContent,'');
     // hit in your own turn: no turn went by, and the line says it all the same
@@ -2805,12 +2816,18 @@ async hiddenHand(){
     await R.press(R.$('#hands'));eq([R.$('.them .h').hidden,names(R,'.them .h')],[true,[]]);
     eq([R.$('.me .h').hidden,names(R,'.me .h')],[false,['']])},
 async cardTextGoes(){
-    const S=server({decision:5,view:shown('words')});const P=await page(S);
+    // beside the cards with a choice: a creature of theirs, a card in hand that cannot be played and a land
+    const first=shown('words');first.them.battlefield=[{id:800,name:'Ox',creature:true,power:2,toughness:2}];
+    first.hand.push({id:801,name:'Elk'});first.you.battlefield.push({id:802,name:'Island',land:true});
+    const S=server({decision:5,view:first});const P=await page(S);
     const tip=()=>P.$('#tip').style.display,card=()=>P.card('Bitter Triumph','.me');
     let x=10;const over=async()=>{await point(P,card(),x+=10,5);eq(tip(),'block','a move onto a card shows it')};
     const gone=async how=>{eq(tip(),'none',how);await point(P,card(),x,5);eq(tip(),'none',how+', and the mouse rests')};
     await over();await P.click(card());eq([tip(),P.list().length],['none',2],'a click that opens the list');
     await P.key('Escape');eq(P.list(),null);await gone('a click on a card');
+    for(const[name,side]of[['Ox','.them'],['Elk','.me'],['Island','.me']]){const e=P.card(name,side),how='a click on '+name+', which has no choice';
+        eq(e.classList.contains('can'),false,name);await point(P,e,x+=10,5);eq(tip(),'block',name);
+        await P.click(e);eq(tip(),'none',how);await point(P,e,x,5);eq(tip(),'none',how+', and the mouse rests')}
     await over();await P.click(P.button('Pass this phase'));await gone('a click on a choice');
     await P.pass(1000);await comes(P,shown('words'),6);
     await over();await P.type(P.card('Multiversal Passage','.me'),'Enter');eq(S.posts.length,2);await gone('a key that answers');
@@ -2825,13 +2842,13 @@ async cardTextGoes(){
     S.frames.push(picture({at:2,nlog:2}));await P.pass(1000);eq([tip(),P.$('#tip').textContent],['block','Because.'],'a new drawing');
     await P.press('Pass');eq([tip(),P.$('#tip').textContent],['block','Because.'],'an answer')},
 async exileList(){
-    const view=shown('land');view.you.graveyard=[{id:900,name:'Shock'}];view.you.exile=[{id:901,name:'Opt'},{id:902,name:'Duress'}];
+    const view=shown('land');view.you.graveyard=[{id:900,name:'Shock'}];view.you.exile=[{id:901,name:'Opt'},{id:903},{id:902,name:'Duress'}];
     view.them.exile=[];view.them.graveyard=[];
     const S=server({decision:5,view});const P=await page(S);
     const said=(where,start)=>P.$(where).all().find(e=>e.className=='meta'&&e.textContent.startsWith(start));
     const over=async(e,x)=>{await point(P,e,x,5);return[P.$('#tip').children[0].textContent,P.$('#tip').children[1].textContent]};
-    eq(said('.me .bar','exile').textContent,'exile 2');eq(said('.me .bar','graveyard').textContent,'graveyard 1');
-    eq(await over(said('.me .bar','exile'),5),['Exile, newest first','Duress\nOpt']);
+    eq(said('.me .bar','exile').textContent,'exile 3');eq(said('.me .bar','graveyard').textContent,'graveyard 1');
+    eq(await over(said('.me .bar','exile'),5),['Exile, newest first','Duress\na face-down card\nOpt']);
     eq(await over(said('.me .bar','graveyard'),50),['Graveyard, newest first','Shock']);
     eq(said('.them .bar','exile'),undefined,'nothing in exile, no text');
     assert(!P.$('.them .bar').textContent.includes('exile'))},
