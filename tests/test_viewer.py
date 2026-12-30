@@ -2990,6 +2990,15 @@ async cutOption(){
     eq([b.getAttribute('aria-label'),b.getAttribute('aria-describedby'),span.textContent],[null,null,long]);
     blur();eq(tip.style.display,'none');
     b.clicked=true;focus();eq(tip.style.display,'none','a click gives no keyboard focus')},
+// spec 073: a half that scrolls keeps a focused card clear of the bar that stays, at your bottom and at their top
+async barsKeptClear(){
+    const S=server({decision:5,view:V('land')});const P=await page(S);
+    const table=P.$('#table'),them=P.$('.them'),me=P.$('.me'),pad=()=>[them.style.scrollPaddingTop,me.style.scrollPaddingBottom];
+    // more on the table than it has room for, so that a name would leave the window
+    them.firstChild.offsetHeight=61;me.firstChild.offsetHeight=83;table.scrollHeight=900;table.clientHeight=300;
+    P.sized.get(table)();assert(table.classList.contains('tight'));eq(pad(),['61px','83px']);
+    // a bar that wraps to another line later
+    me.firstChild.offsetHeight=120;P.sized.get(table)();eq(pad(),['61px','120px'])},
 async resultsAreTold(){
     const first=shown('land');Object.assign(first,{turn:1,yourTurn:true,phase:'MAIN2',stack:[]});first.you.life=20;first.them.life=20;
     const S=server({decision:5,view:first});const P=await page(S);
@@ -4271,6 +4280,32 @@ class Seat(unittest.TestCase):
         self.assertIn('-webkit-line-clamp:2', rule('#ch button>span'))
         self.assertIn('overflow:hidden', rule('#ch button>span'))
         self.played('cutOption')
+
+    def test_a_half_that_scrolls_shows_it(self):
+        # every class that scrolls on the table has the thin scrollbar, in each way of styling one
+        style = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
+        rules = re.findall(r'([^{}]+)\{([^{}]*)\}', style)
+        scrolls = {
+            re.search(r'\.\w+$', selector)[0]
+            for selectors, body in rules
+            for selector in selectors.split(',')
+            if 'overflow:hidden auto' in body and re.search(r'\.(field|side)$', selector)
+        }
+        self.assertEqual(scrolls, {'.field', '.side'})
+        for part, has in (
+            ('::-webkit-scrollbar', 'width:'),
+            ('::-webkit-scrollbar-thumb', 'background:'),
+            ('', 'scrollbar-width:'),
+        ):
+            styled = {
+                selector.strip()
+                for selectors, body in rules
+                if has in body
+                for selector in selectors.split(',')
+            }
+            for name in scrolls:
+                self.assertIn(name + part, styled)
+        self.played('barsKeptClear')
 
     def test_results_are_told(self):
         self.played('resultsAreTold')

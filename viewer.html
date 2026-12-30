@@ -9,7 +9,7 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 #table{display:grid;grid-template:1fr auto auto 1fr/minmax(0,1fr);min-height:0;overflow:auto}
 .side{display:flex;flex-direction:column;padding:9px 16px 0}.side.me{flex-direction:column-reverse;padding:0 16px 9px}.side>*{flex-shrink:0}.h{margin-top:7px}.me .h{margin:0 0 7px}
 .field{flex:1 1 0;min-height:76px;contain:size;display:flex;flex-direction:column;gap:7px;margin:0 -16px;padding:10px 16px;overflow:hidden auto;overscroll-behavior:contain;overflow-anchor:none}.field>*{flex-shrink:0}.them .field>:first-child{margin-top:auto}.field:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
-.field::-webkit-scrollbar{width:6px}.field::-webkit-scrollbar-thumb{background:var(--edge);border-radius:3px}@supports not selector(::-webkit-scrollbar){.field{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}}
+.field::-webkit-scrollbar,.side::-webkit-scrollbar{width:6px}.field::-webkit-scrollbar-thumb,.side::-webkit-scrollbar-thumb{background:var(--edge);border-radius:3px}@supports not selector(::-webkit-scrollbar){.field,.side{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}}
 .bar{display:flex;align-items:center;gap:13px;flex-wrap:wrap}.av{width:52px;height:52px;border-radius:50%;margin:-4px 0}.who{font-weight:650;font-size:15px}.life{font-size:25px;font-weight:700;font-variant-numeric:tabular-nums;min-width:36px;transition:color .5s}.life.hit{color:var(--hit)}.life.up{color:var(--up)}.meta{color:var(--dim)}.on .who::after{content:"active";margin-left:8px;font-size:11px;font-weight:600;color:#241a06;background:var(--gold);padding:1px 7px;border-radius:9px;vertical-align:2px}
 .row{display:flex;flex-wrap:wrap;gap:7px;min-height:26px}.row:empty{display:none}
 .c{position:relative;width:118px;min-height:68px;border-radius:7px;background:var(--card);color:var(--cink);padding:5px 7px 6px;border-left:7px solid var(--k,#a9a392);font-size:12px;line-height:1.22;display:flex;flex-direction:column;justify-content:space-between;cursor:default;transition:transform .2s,opacity .2s}
@@ -415,7 +415,9 @@ const room=t.clientHeight-$('#mid').offsetHeight-$('#phases').offsetHeight;rows(
 const[a,b]=[[...$('#foes').children],[$('.me')]].map((sides,mine)=>{let need=0,bar=0,row=0;for(const s of sides){const cards=[...s.querySelectorAll('.field .c,.field .ld')],near=cards[mine?0:cards.length-1];
 // the cards of one line begin together in your half, and end together in the other
 const edge=c=>c.offsetTop+(mine?0:c.offsetHeight),line=cards.filter(c=>edge(c)==edge(near));
-need=Math.max(need,s.scrollHeight);bar=Math.max(bar,s.firstChild.offsetHeight);row=Math.max(row,line.length?Math.max(...line.map(c=>c.offsetHeight))+8:0)}return{need,bar,least:bar+row}});
+need=Math.max(need,s.scrollHeight);bar=Math.max(bar,s.firstChild.offsetHeight);
+// the bar stays over the cards: a card that gets the focus is scrolled clear of it
+s.style[mine?'scrollPaddingBottom':'scrollPaddingTop']=s.firstChild.offsetHeight+'px';row=Math.max(row,line.length?Math.max(...line.map(c=>c.offsetHeight))+8:0)}return{need,bar,least:bar+row}});
 // never less than its bar: where both bars have no room, the table scrolls to yours
 const first=a.least+b.least>room?a.bar+Math.max(0,room-a.bar-b.bar)/2:Math.max(a.least,Math.min(room-b.least,room*a.need/(a.need+b.need)));
 rows(first,Math.max(b.bar,room-first))}
