@@ -73,8 +73,6 @@ final class Pictures implements AutoCloseable {
     boolean written;
     URI address;
     boolean none;
-    // Whether a page has asked for it, so it stays in line when a new game takes its own out.
-    boolean asked;
     // Only if the folder cannot be written.
     byte[] picture;
 
@@ -179,11 +177,6 @@ final class Pictures implements AutoCloseable {
 
   /** Starts to fetch the pictures of these cards, for a game with a friend. Ends the one before. */
   synchronized void prepare(Set<String> names) {
-    if (wanted != null) {
-      first.stream().filter(c -> c.asked).forEach(queue::add);
-      first.clear();
-      wanted.stream().filter(c -> !c.asked).forEach(queue::remove);
-    }
     // By name, so that the order says nothing about a hand or a deck.
     spellings.clear();
     wanted = new ArrayList<>();
@@ -198,8 +191,10 @@ final class Pictures implements AutoCloseable {
     ready = null;
     given.clear();
     until = clock.millis() + FOR_A_FRIEND;
+    // Only tokens stay in line. A card from before may be in a hand now, see get().
+    first.clear();
+    queue.removeIf(c -> c.colors == null);
     for (Card card : wanted) {
-      queue.remove(card);
       if (!card.none && !stopped && saved(card) == null) {
         first.add(card);
       }
@@ -277,6 +272,14 @@ final class Pictures implements AutoCloseable {
 
   /** The picture, an empty array while it is on its way, or null if there is none. */
   synchronized byte[] get(String key) {
+    return get(key, null);
+  }
+
+  /**
+   * The same for the owner's page. `friends` are the cards in the friend's answer while a game with
+   * a friend is on, and otherwise null.
+   */
+  synchronized byte[] get(String key, Set<String> friends) {
     Card card = cards.get(key);
     if (card == null || closed || card.name.isEmpty()) {
       return null;
@@ -288,7 +291,14 @@ final class Pictures implements AutoCloseable {
     if (card.none || stopped) {
       return null;
     }
-    card.asked = true;
+    // A card of no deck may be in the owner's hand, and a friend's token must not wait behind it.
+    // It is not put in line, and the page asks again.
+    if (friends != null
+        && card.colors == null
+        && !wanted.contains(card)
+        && !friends.contains(card.name)) {
+      return new byte[0];
+    }
     if (!first.contains(card)) {
       queue.add(card);
       notifyAll();

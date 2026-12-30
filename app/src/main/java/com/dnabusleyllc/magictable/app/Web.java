@@ -246,8 +246,7 @@ final class Web implements Filter {
             } else if (friend) {
               friendsPicture(asked, answer, path.substring("/picture/".length()));
             } else {
-              byte[] picture =
-                  pictures == null ? null : pictures.get(path.substring("/picture/".length()));
+              byte[] picture = ownersPicture(path.substring("/picture/".length()));
               picture(answer, picture, "private, max-age=86400");
             }
           }
@@ -262,6 +261,19 @@ final class Web implements Filter {
   private static String secret(HttpServletRequest asked) {
     List<String> all = Collections.list(asked.getHeaders("X-Magic-Seat"));
     return all.size() == 1 ? all.get(0) : "";
+  }
+
+  private byte[] ownersPicture(String key) {
+    if (pictures == null) {
+      return null;
+    }
+    if (launcher == null) {
+      return pictures.get(key);
+    }
+    // Under the launcher's lock, so that no game with a friend starts in between.
+    synchronized (launcher) {
+      return pictures.get(key, launcher.friendsCards());
+    }
   }
 
   private void friendsPicture(HttpServletRequest asked, HttpServletResponse answer, String key)

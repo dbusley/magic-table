@@ -329,6 +329,23 @@ final class Launcher {
     return answer;
   }
 
+  /**
+   * The cards in the friend's answer while a game with a friend is on, whether their page asks or
+   * not, and otherwise null. It decides what the owner's page may have fetched (spec 074).
+   */
+  synchronized Set<String> friendsCards() {
+    if (!running || invitation == null) {
+      return null;
+    }
+    ObjectNode theirs =
+        friendsGame == null
+            ? Table.friendsAnswer(friendsSeat)
+            : friendsGame.shownToFriend(Integer.MAX_VALUE, 0); // Without the frames.
+    return theirs.path("live").asBoolean()
+        ? new HashSet<>(theirs.path("cards").propertyNames())
+        : null;
+  }
+
   /** The answer to the friend's POST /answer, or null if the link does not work. */
   synchronized String answerFriend(String secret, int decision, String answer) {
     if (!invited(secret)) {

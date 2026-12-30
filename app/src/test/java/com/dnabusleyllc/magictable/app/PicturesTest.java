@@ -1212,6 +1212,7 @@ class PicturesTest {
       assertEquals(Set.of("Ant"), friend(pictures, "Ant", "Cat").keySet());
     }
     // And the 2 minutes end also while a request is on its way.
+    aCardInTheOwnersHandWaits();
     Scryfall hung = new Scryfall();
     hung.knows("Ant");
     hung.stuck = "/cards/collection";
@@ -1224,6 +1225,69 @@ class PicturesTest {
       hung.time.millis.addAndGet(1);
       assertEquals(Set.of("Bat"), friend(pictures, "Ant", "Bat").keySet());
       hung.release.countDown();
+    }
+  }
+
+  // AC-4: a card in the owner's hand, of no deck, waits until the friend sees it too.
+  private void aCardInTheOwnersHandWaits() throws Exception {
+    List<List<String>> asked = new ArrayList<>();
+    for (boolean owner : new boolean[] {false, true}) {
+      Path folder = temp.resolve("made" + owner);
+      Scryfall net = new Scryfall();
+      List.of("Ant", "Made", "Old").forEach(net::knows);
+      save(folder, "Kept");
+      net.broken = "Made.webp";
+      net.hold = new CountDownLatch(1);
+      try (Pictures pictures = net.pictures(folder)) {
+        // The owner's page asked before the game, and that request is still waiting.
+        pictures.get(key(pictures, "Ant"));
+        until("asked", () -> !net.asked.isEmpty());
+        pictures.get(key(pictures, "Old"));
+        pictures.prepare(names("Ant"));
+        net.hold.countDown();
+        net.hold = null;
+        passing(net.time, "ready", () -> friend(pictures) != null);
+        net.time.millis.addAndGet(1000);
+        Map<String, String> mine = keys(pictures, game("Kept", "Made"));
+        if (owner) {
+          // Name and text, for now: on its way, and never said to be missing.
+          assertEquals(0, pictures.get(mine.get("Made"), Set.of()).length);
+          assertTrue(pictures.get(mine.get("Kept"), Set.of()).length > 0);
+          rest();
+        }
+        String token = friend(pictures, "Goblin Token").get("Goblin Token");
+        assertEquals(0, pictures.getForFriend(token).length);
+        passing(net.time, "the token", () -> log(net).contains("search"));
+        rest();
+        asked.add(log(net));
+        if (owner) {
+          net.broken = null;
+          // Played: the friend's answer has it now.
+          passing(
+              net.time, "Made", () -> pictures.get(mine.get("Made"), Set.of("Made")).length > 0);
+        }
+      }
+    }
+    assertEquals(List.of("look up Ant", "Ant.webp", "search"), asked.get(0));
+    assertEquals(asked.get(0), asked.get(1));
+    // After the game, and in one without a friend, nothing is held back.
+    Scryfall after = new Scryfall();
+    List.of("Ant", "Made").forEach(after::knows);
+    try (Pictures pictures = after.pictures(temp.resolve("after"))) {
+      pictures.prepare(names("Ant"));
+      passing(after.time, "ready", () -> friend(pictures) != null);
+      String made = key(pictures, "Made");
+      assertEquals(0, pictures.get(made, Set.of("Other")).length);
+      after.time.millis.addAndGet(1000);
+      rest();
+      assertEquals(List.of("look up Ant", "Ant.webp"), log(after));
+      // A token and a card of a deck are fetched as ever, whether the friend has seen them or not.
+      Files.delete(temp.resolve("after").resolve("pictures").resolve(sha256("Ant") + ".webp"));
+      pictures.get(key(pictures, "Ant"), Set.of());
+      passing(after.time, "Ant again", () -> log(after).size() == 4);
+      pictures.get(keys(pictures, game("Goblin Token")).get("Goblin Token"), Set.of());
+      passing(after.time, "the token", () -> log(after).contains("search"));
+      passing(after.time, "after", () -> pictures.get(made, null).length > 0);
     }
   }
 
@@ -1282,6 +1346,12 @@ class PicturesTest {
       net.answers.add(0);
       net.hold.countDown();
       net.hold = null;
+      passing(net.time, "Dog", () -> log(net).contains("Dog.webp"));
+      // Bat is of no deck now, and may be in a hand: it has left the line until a page asks again.
+      net.time.millis.addAndGet(1000);
+      rest();
+      assertEquals(List.of("look up Ant,Bat,Cat", "look up Dog", "Dog.webp"), log(net));
+      pictures.get(key(pictures, "Bat"));
       passing(net.time, "Bat", () -> log(net).contains("Bat.webp"));
       rest();
       assertEquals(

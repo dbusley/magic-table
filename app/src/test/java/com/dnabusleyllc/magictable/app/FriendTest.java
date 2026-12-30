@@ -1454,8 +1454,8 @@ class FriendTest {
           "the owner's picture",
           () -> ("" + app.launcher().shown("live", 0, 0, "Ada", 0)).contains("Qada Card"));
       JsonNode mine = json(app.ask(get("/game?as=Ada"))).get("pictures").get("Qada Card");
-      // By the pilots of this answer the owner's page is known to be in a game with a friend, and the
-      // picture that was fetched at the start is theirs at once, however the deck wrote the name.
+      // By the pilots of this answer the owner's page is known to be in a game with a friend, and
+      // the picture that was fetched at the start is theirs at once, however the deck wrote it.
       String pilots = json(app.ask(get("/game?as=Ada"))).get("pilots").toString();
       assertTrue(pilots.contains("a friend"), pilots);
       assertEquals(200, app.ask(get("/picture/" + mine.asString())).status());
@@ -1469,6 +1469,44 @@ class FriendTest {
       String next = app.start("me", "friend");
       assertNotEquals(old, next);
       assertEquals(none, dated(app.friend(fget("/picture/" + key, old))));
+    }
+  }
+
+  // AC-4 of spec 074: what the app gives Pictures to decide with.
+  @Test
+  void theFriendsViewDecidesWhatIsFetchedForTheOwner() throws Exception {
+    PicturesTest.Scryfall net = scryfall();
+    Path folder = pictureFolder("held");
+    // Qada Card is in the owner's hand, and of no deck: as a card that was made during the game.
+    Files.writeString(folder.resolve("decks/zzada_deck.txt"), "60 Mountain\n");
+    try (Pictured app = pictured(folder, net)) {
+      assertNull(app.launcher().friendsCards());
+      app.start("me", "friend");
+      until(
+          "both see their cards",
+          () -> {
+            Set<String> theirs = app.launcher().friendsCards();
+            return theirs.contains("Qben Card")
+                && ("" + app.launcher().shown("live", 0, 0, "Ada", 0)).contains("Qada Card");
+          });
+      assertFalse(app.launcher().friendsCards().contains("Qada Card"));
+      String mine = json(app.ask(get("/game?as=Ada"))).get("pictures").get("Qada Card").asString();
+      assertEquals(202, app.ask(get("/picture/" + mine)).status());
+      Thread.sleep(200);
+      assertEquals(202, app.ask(get("/picture/" + mine)).status());
+      assertFalse(net.asked.toString().contains("Qada"), net.asked.toString());
+      assertEquals(error(""), app.ask(post("/stop", "{}")).text());
+      until("over", () -> !app.launcher().options().get("running").asBoolean());
+      assertNull(app.launcher().friendsCards());
+      until(
+          "the picture after the game",
+          () -> {
+            try {
+              return app.ask(get("/picture/" + mine)).status() == 200;
+            } catch (IOException e) {
+              return false;
+            }
+          });
     }
   }
 
