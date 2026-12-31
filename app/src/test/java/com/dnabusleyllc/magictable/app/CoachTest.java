@@ -281,9 +281,9 @@ class CoachTest {
                   }
                 }
               });
-      all.append("\ngame: ").append(ended(game));
       // With its exit value: 3 is the stand-in for the table, which ends itself after a while.
       all.append("\ntable: ").append(PersonTest.field(game.table(), "process"));
+      all.append("\ngame: ").append(ended(game));
     } catch (ReflectiveOperationException | IOException | RuntimeException e) {
       all.append("\nno more is known: ").append(e);
     }
@@ -824,7 +824,7 @@ class CoachTest {
       game.table().stop();
       game.end();
       assertTrue(doing(game).contains("\ngame: ended: \"void\", \"stopped\""), doing(game));
-      assertTrue(doing(game).contains("exitValue="), doing(game));
+      assertTrue(doing(game).matches("(?s).*\\ntable: .*exitValue=\\d+].*"), doing(game));
     }
   }
 
