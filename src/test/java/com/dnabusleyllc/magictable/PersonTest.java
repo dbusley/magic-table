@@ -1553,6 +1553,55 @@ class PersonTest {
     }
   }
 
+  @Test
+  void theXThatIsChosenIsTheXThatIsPaid() {
+    for (boolean person : new boolean[] {false, true}) {
+      Board b = new Board(person);
+      lands(b, 5, "Island");
+      b.inHand("Mind Spring");
+      for (int i = 0; i < 4; i++) b.yourLibrary("Forest");
+      // X plus two has to be odd, so the second number on the list is three.
+      forbids(b, "Void Winnower", "");
+      SpellAbility sa = b.ask(p -> p.chooseSpellAbilityToPlay(), "#0").get(0);
+      assertNull(sa.getXManaCostPaid(), "asking changes no X");
+      b.ask(p -> p.playChosenSpellAbility(sa), "#1");
+      b.game.getStack().resolveStack();
+      assertEquals(3, b.you.getCardsIn(ZoneType.Hand).size(), person ? "person" : "pilot");
+    }
+  }
+
+  @Test
+  void aPilotIsNotOfferedThePlainSpellEither() {
+    Board b = new Board();
+    lands(b, 9, "Mountain");
+    b.inHand("Burst Lightning");
+    forbids(b, "Meddling Mage", "Burst Lightning");
+    assertEquals(Set.of("tap Mountain"), menu(b));
+  }
+
+  @Test
+  void aCheckThatFailsTakesNothingAwayAndSaysNothing() {
+    for (boolean person : new boolean[] {false, true}) {
+      List<Board> boards = new ArrayList<>();
+      List<List<String>> lines = new ArrayList<>();
+      for (boolean broken : new boolean[] {false, true}) {
+        Board b = new Board(person);
+        lands(b, 9, "Mountain");
+        b.inHand("Burst Lightning");
+        Card mage = forbids(b, "Meddling Mage", broken ? "Burst Lightning" : "Ornithopter");
+        // A limit that is no number: Forge throws when it reads it for the named card.
+        if (broken)
+          for (StaticAbility st : mage.getStaticAbilities())
+            st.putParam("NumLimitEachTurn", "none");
+        lines.add(ways(b));
+        boards.add(b);
+      }
+      assertEquals(lines.get(0), lines.get(1));
+      assertEquals(2, lines.get(1).stream().filter(l -> l.startsWith("cast ")).count());
+      assertEquals(boards.get(0).text(), boards.get(1).text());
+    }
+  }
+
   /** The numbers offered for X. */
   private static List<String> xs(Board b) {
     SpellAbility sa = b.ask(p -> p.chooseSpellAbilityToPlay(), "#0").get(0);
