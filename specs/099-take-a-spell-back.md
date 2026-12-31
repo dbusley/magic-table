@@ -123,5 +123,4 @@ The other player must not learn that a spell was started, or which one. While th
 
 ## 7. Open questions
 
-1. **Should the page always ask when there is only one legal target?** It costs one more click for each such spell. Suggestion: yes. The click that casts is then always the click on the target, and it is the same every time.
-2. **How long may a click be held back?** Too short, and a card that slides under the mouse is cast by accident again. Too long, and the page seems to hang. Suggestion: one second, with the line that says so.
+None
