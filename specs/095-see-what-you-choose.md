@@ -32,6 +32,7 @@ From a second friend's games on 2026-12-30, and from the owner:
 - For surveil one clicks the cards that go to the graveyard. A click on a card feels like taking it, so people get it the wrong way round. Scry has the same words.
 - With Three Steps Ahead on the stack, the other player does not see which modes were chosen.
 - Petrified Hamlet does not tell the other player which land was named. The table passes on a chosen creature type, but no chosen name and no color.
+- Seasoned Cryomancer has an ability in the graveyard: exile it, draw two cards. On the stack it looks like casting another Seasoned Cryomancer.
 - `5 in hand` is a number in small letters. Five backs of cards would be seen at once.
 
 ## 2. Non-goals
@@ -45,6 +46,8 @@ From a second friend's games on 2026-12-30, and from the owner:
 ## 3. Interfaces
 
 **The stack** in the view (`SeatView.OnStack`) and in a picture (`Duel.java`) has one new field, `modes` in the view and `mo` in the picture: the texts of the chosen modes, in the order of the card, `[]` or left out for a spell without modes. They are public as soon as the spell is on the stack. The text of the entry stays as it is.
+
+A second new field is `kind` in the view and `kd` in the picture: `spell`, `ability` for one that a player activated, or `trigger`. The table takes it from the ability itself, so the page no longer has to find it in the log.
 
 **A card** in the view (`SeatView.Shown`) has two new fields, `chosenName` and `chosenColors`, and in a picture `cn` and `cc`: the card name that was chosen for it, such as `Watery Grave`, and the colors, as letters of `WUBRG`. Without a choice they are `""`, or left out of the picture. They come from Forge's public view of the card, as `chosenType` does. **`ct` in the picture is taken from there too:** today it is the card's own field, which also holds a type that was chosen in secret. A card that is face down has none of the three.
 
@@ -82,6 +85,20 @@ From a second friend's games on 2026-12-30, and from the owner:
 - Below a spell on the stack stand the chosen modes, one line each, for both players and for who watches, and in a replay.
 - A question about that spell, such as whether to respond, has them in sight too.
 - Two copies of a mode that was chosen twice are two lines.
+
+### Abilities on the stack are not spells
+
+- Only a spell stands on the stack as a card. An ability or a trigger is a flat box with a mark at the left, a small picture of its card, and what it does as the large text:
+
+  | Kind | Line above | Text |
+  | --- | --- | --- |
+  | `ability` | `Ada uses Seasoned Cryomancer from the graveyard` | `Draw two cards.` |
+  | `trigger` | `Seasoned Cryomancer triggers` | `Draw two cards, then discard two cards. ...` |
+
+- `from the graveyard`, `from the hand` or `from exile` is there if the ability can only be used there. The cost is not in the text, because it is paid.
+- The movement of a card that is cast (spec 077) is only for a spell. An ability has a short light on its card, or on the graveyard if it came from there.
+- The button that uses it says the same: `Use Seasoned Cryomancer from your graveyard: Draw two cards.`, with the cost below.
+- "What happened" and the sentence in the strip say `Ada used Seasoned Cryomancer: Draw two cards.`, also if the line of the log is no longer among the last ones. When it has resolved, the line for the cards that were drawn follows as today. The other player sees a number and no names.
 
 ### What was chosen for a card
 
@@ -127,6 +144,10 @@ If the page cannot tell which kind of question it is, it shows the list, as toda
   Check: src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java::chosenNamesAndColors
 - **AC-12** The choice stands on the card, in its window, in the log and in the gold line, for both players and in a replay. Two Petrified Hamlets with two names are two tiles.
   Check: tests/test_viewer.py::Seat.test_a_chosen_name_on_the_card
+- **AC-13** Seasoned Cryomancer cast, its trigger, and its ability from the graveyard have the kinds `spell`, `trigger` and `ability` in both seats' views and in the picture, also for a copy and for an ability of a token.
+  Check: src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java::spellAbilityOrTrigger
+- **AC-14** The three look and read as section 4 says, for both players, for who watches and in a replay. Only the spell moves as a card. An old replay without `kd` shows them as today.
+  Check: tests/test_viewer.py::Seat.test_an_ability_is_no_spell
 
 ## 6. Context files
 
@@ -136,7 +157,7 @@ If the page cannot tell which kind of question it is, it shows the list, as toda
 
 If spec 089 is built first, the page is in `page/`.
 
-About 310 lines of code are expected, 60 of them in Java.
+About 370 lines of code are expected, 70 of them in Java.
 
 ## 7. Open questions
 
