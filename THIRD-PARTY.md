@@ -47,7 +47,7 @@ The classes under `io.sentry`, `org.tinylog` and `org.jgrapht` are **not** those
 
 ## Changes to Forge
 
-`src/forge-changes.patch` holds every change, made in December 2026. It edits four files in forge-ai so that a player can make its own choices, and adds `ClaudeController.java`. It applies to the commit above with `git apply`.
+`src/forge-changes.patch` holds every change, made in December 2026. It edits four files in forge-ai so that a player can make its own choices, and three in forge-game so that Forge's texts do not give a face-down card away. It also adds `ClaudeController.java`. It applies to the commit above with `git apply`.
 
 ## Building it yourself
 

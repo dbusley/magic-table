@@ -98,8 +98,10 @@ def _told(s):
         name, id = c.get('name', ''), c.get('id', 0)
         if of > 0:
             names.append(name)
+        elif id >= 1_000_000:  # face down, and Forge's text has its hidden number only
+            names.append(f"{name or 'Face-down card'} (H{id - 1_000_000})")
         else:
-            names.append(f'{name} ({id})' if name else f'Face-down card (H{id})')
+            names.append(f'{name} ({id})')
     if of > 0 or not names:
         return f"  REVEALED (their {zone}, {len(names)} of {of}): {', '.join(names)}"
     return f"  REVEALED (their {zone}): [{', '.join(names)}]"

@@ -2950,6 +2950,29 @@ class SeatViewTest {
   }
 
   @Test
+  void theQuestionAboutANamedFaceDownAttackerHidesItsNumber() {
+    Board b = new Board();
+    Card host = b.yours("Grizzly Bears"), down = b.faceDown(b.yours("Serra Angel"));
+    // Theirs, so that attaching it asks your seat nothing.
+    Card paper = b.theirs("Psychic Paper");
+    paper.attachToEntity(down, null);
+    paper.addNamedCard("Hill Giant");
+    paper.setChosenType("Giant");
+    b.game.getAction().checkStaticAbilities();
+    b.youAttack(down);
+    SpellAbility sa =
+        ability(
+            host,
+            "DB$ ChangeCombatants | Defined$ Valid Creature.attacking | Attacking$ True"
+                + " | Optional$ True");
+    b.game.getStack().add(sa);
+    run(b, p -> b.game.getStack().resolveStack(), "no");
+    String title = str(question(b), "title");
+    assertTrue(title.contains("reselect what Hill Giant (H1) is attacking"), title);
+    assertFalse(b.text().contains("Hill Giant (" + down.getId() + ")"), b.text());
+  }
+
+  @Test
   void aNumberIsAnsweredWhole() throws Exception {
     Board b = new Board();
     Card down = b.faceDown(b.theirs("Serra Angel"));
