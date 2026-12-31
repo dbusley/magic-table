@@ -1,0 +1,115 @@
+---
+id: "092-easier-for-a-new-player"
+title: "Triggers by themselves, a clear sign for your turn, and a sound at the end"
+version: 1
+status: draft
+depends_on:
+  - "078-sounds-for-spells-and-damage"
+  - "085-small-things-from-the-friend-games"
+  - "088-say-what-happened"
+produces: []
+touches:
+  - "src/main/java/com/dnabusleyllc/magictable/ClaudeController.java"
+  - "src/forge-changes.patch"
+  - "src/test/java/com/dnabusleyllc/magictable/PersonTest.java"
+  - "src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java"
+  - "runtime.zip"
+  - "viewer.html"
+  - "tests/test_viewer.py"
+  - "tests/test_layout.py"
+  - "docs/ARCHITECTURE.md"
+  - "README.md"
+  - "specs/README.md"
+---
+
+# Spec 092: Triggers by themselves, a clear sign for your turn, and a sound at the end
+
+## 1. Purpose
+
+On 2026-12-30 a newer player tried the page without help. Putting triggers in order confused her, and it was not obvious enough when it was her turn. The owner likes the sounds of spec 078 and wants one for a win and one for a loss.
+
+## 2. Non-goals
+
+- A better order than the one of Forge's AI. A person who cares picks the order by hand.
+- Choosing targets for triggers, or answering "you may". Those questions come as before.
+- What models and Claude agents are asked. Their triggers are ordered by Forge's AI already.
+- Music, or a sound for each step of a turn.
+
+## 3. Interfaces
+
+**The order question** (`kind: "order"`) keeps its form. New is only the order in which its choices stand: the one that Forge's AI would use, the first being the one that goes on the stack first. An answer with all choices as they stand is therefore the answer of Forge's AI.
+
+**The browser** keeps one more choice in `localStorage`, under `triggers`: `auto` or `own`. Nothing there means `auto`. It is the second value after `sound`, and there is no other.
+
+**In `viewer.html`:** the class `turn` stands on the half of the player whose turn it is, and `yours` on `#ask` while the game waits for an answer from this page.
+
+## 4. Behavior
+
+### Triggers by themselves
+
+- With `auto`, the page answers the order question at once, with the choices as they stand. No question is shown, and nothing blinks.
+- Then "Since your last choice" has the line `Forge put your 3 triggers in order.` with a button `Order them myself`. The button changes the setting to `own` for the next time. It does not change what is on the stack.
+- With `own`, the question comes as spec 085 has it. Below it stands a button `Let Forge do it`, which answers as above and sets `auto`.
+- The setting is in `What Forge decides for you` too, as a box `Put my triggers in order for me`.
+- Each player has their own setting, a friend too. It is kept in their browser.
+- If the answer is refused or does not arrive, the question is shown, as with `own`. With two tabs open both may answer, and the refusal of the second is not shown.
+- If Forge's AI cannot order the triggers because of an error, the choices stand as today, and the game goes on.
+
+### Whose turn it is
+
+The text of spec 085 flies by once. This stays:
+
+- **The half of the player whose turn it is** has a light edge all around, 3 pixels wide, in a color of its own that is not gold, because gold means that something can be chosen. The badge `active` becomes `Your turn`, or `Ben's turn`, in the same color.
+- **While the game waits for you**, the strip in the middle has the same light edge, and its title starts with `Your move:`, for example `Your move: your first main phase.`
+- **The tab** of the browser is called `Your move - Magic table` while the game waits for you, and otherwise as today. So one sees it from another tab too.
+- The two are separate: in Ben's turn the game can wait for you, and in your turn it can wait for Ben.
+- Who only watches, and a replay, have the edge and the badge with names, and never `Your`.
+- It does not depend on color alone, because the words say the same. A screen reader hears nothing new.
+- Nothing on the board moves or changes its size.
+
+### A sound at the end
+
+| When | Sound |
+| --- | --- |
+| This page's player wins | A short fanfare: four rising notes, at most 1.5 seconds |
+| This page's player loses, also by conceding | Three falling notes, softer, at most 1.5 seconds |
+| A draw, a stopped game, a void one, or a page that only watches | None |
+
+- They are made by the page, as those of spec 078, and are never louder than 0.25. The button for the sound turns them off too.
+- A sound for the last hit or lost life ends first, or is left out if it would overlap.
+- Each game has one at most: not again after a reload, after looking back or in a replay.
+
+## 5. Acceptance criteria
+
+- **AC-1** The choices of the order question stand as Forge's AI would put them on the stack, and an answer with all of them as they stand gives the same stack as the AI's. An error there leaves the order as today.
+  Check: src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java::triggersStandInForgesOrder
+- **AC-2** With `auto` the page sends that answer once, shows no question, and has the line with the right number.
+  Check: tests/test_viewer.py::Seat.test_triggers_by_themselves
+- **AC-3** Both buttons and the box change the setting, it is there after a reload, and a friend's page has its own. A refused answer shows the question.
+  Check: tests/test_viewer.py::Seat.test_the_setting_for_triggers
+- **AC-4** The page keeps nothing in the browser but `sound` and `triggers`, each with one of its two words, also on a friend's page.
+  Check: tests/test_viewer.py::Seat.test_two_values_in_the_browser
+- **AC-5** The edge, the badge, `Your move:` and the tab's title are right in your turn and in Ben's, each with and without a question for you, for a friend, for who watches and in a replay.
+  Check: tests/test_viewer.py::Seat.test_whose_turn_and_whose_move
+- **AC-6** Nothing on the board has another place or size with and without the edge, at 1440x813, 1280x720 and 390x844.
+  Check: tests/test_layout.py::Layout.test_the_edge_moves_nothing
+- **AC-7** A win and a loss, also by conceding and for a friend, have their sound once, and the other cases have none. Length and loudness are within the limits.
+  Check: tests/test_viewer.py::Seat.test_a_sound_at_the_end
+- **AC-8** The saved prompts are unchanged.
+  Check: tests/test_prompts.py::Prompts.test_saved_prompts
+- **AC-9** It is clearer, and the sounds are not annoying.
+  Check: manual: win a game and lose one. Look away in between, and see whether the page tells you at a glance that it is your move. Best with a new player again
+
+## 6. Context files
+
+- `ClaudeController.java`: `askOrder` and `orderSimultaneousSa`. The super class is Forge's AI.
+- `viewer.html`: `panel`, `happened`, `phases`, `sounds`, `tone`, `TUNES`, and the panel `#forge`.
+- `tests/test_viewer.py`: two tests allow `sound` as the only stored value.
+
+About 170 lines of code are expected, 15 of them in Java.
+
+## 7. Open questions
+
+1. **Does everybody get the automatic order at the start, you and your friend too?** A single click changes it, and the browser remembers it. Suggestion: yes, automatic for all.
+2. **A sad sound also when you concede?** Suggestion: yes, it is a loss like any other.
+3. **When is it built?** It needs 085 and 088. Suggestion: right after 088 and before the reformatting of 089, because it came from a real player.
