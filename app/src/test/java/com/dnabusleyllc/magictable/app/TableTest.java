@@ -1454,14 +1454,17 @@ class TableTest {
     }
   }
 
-  /** Before a question that describes them, a player has no text of the other side's cards. */
+  /**
+   * Before a question that describes them, a player has no text of the other side's cards, and none
+   * of an own card whose name is on the other side's battlefield.
+   */
   @Test
   @Execution(ExecutionMode.CONCURRENT)
   void aPictureBringsNothingFromTheOtherSide() throws Exception {
     for (boolean adaSits : new boolean[] {true, false}) {
       String me = adaSits ? "Ada" : "Ben";
-      String[] mine = {"Mountain", "Duress", "", ""};
-      String[] theirs = {"Bolt", "Opt", "Shock", "Dragon"};
+      String[] mine = {"Mountain,Passage", "Duress", "", ""};
+      String[] theirs = {"Bolt", "Opt", "Shock", "Dragon,Passage"};
       String picture = referees(1, "", "", seats(adaSits, mine, theirs));
       Map<String, List<String>> run =
           answers("side" + me, adaSits, List.of(knows()), List.of(picture));
@@ -1469,7 +1472,6 @@ class TableTest {
       assertEquals("[Mountain, Duress]", List.copyOf(cards.propertyNames()).toString(), me);
     }
   }
-
 
   @Test
   @Execution(ExecutionMode.CONCURRENT)

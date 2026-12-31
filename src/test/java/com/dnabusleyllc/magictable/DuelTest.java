@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeAll;
@@ -52,11 +53,37 @@ class DuelTest {
     assertEquals("UR", two.get("col"));
     assertTrue(str(two, "text").contains("Draw a card"), two.toString());
 
+    // A graveyard and exile are out of play too.
+    for (ZoneType zone : List.of(ZoneType.Graveyard, ZoneType.Exile)) {
+      Board b = new Board();
+      b.yours("Arcane Adaptation").setChosenType("Goblin");
+      b.yours("Celestial Dawn");
+      var giant = zone == ZoneType.Exile ? b.yourExile("Hill Giant") : b.yourGraveyard("Hill Giant");
+      var both = zone == ZoneType.Exile ? b.yourExile(split) : b.yourGraveyard(split);
+      b.game.getAction().checkStaticAbilities();
+      assertTrue(giant.getType().hasSubtype("Goblin"), zone.toString());
+      assertTrue(both.getColor().hasWhite(), zone.toString());
+      assertEquals("Creature - Giant", text(b, "Hill Giant").get("type"), zone.toString());
+      assertEquals("R", text(b, "Hill Giant").get("col"), zone.toString());
+      assertEquals("UR", text(b, split).get("col"), zone.toString());
+    }
+
     // In play they are as they are now, also when a card of that name in a hand comes first.
     with.yours(bears);
     Map<String, Object> played = text(with, bears);
     assertTrue(str(played, "type").contains("Goblin"), played.toString());
     assertEquals("W", played.get("col"));
+
+    // Also when the permanent is the second player's and the card in hand the first one's.
+    Board b = new Board();
+    b.theirs("Arcane Adaptation").setChosenType("Goblin");
+    b.theirs("Celestial Dawn");
+    b.inHand(bears);
+    b.theirs(bears);
+    b.game.getAction().checkStaticAbilities();
+    Map<String, Object> other = text(b, bears);
+    assertTrue(str(other, "type").contains("Goblin"), other.toString());
+    assertEquals("W", other.get("col"));
   }
 
   /**
