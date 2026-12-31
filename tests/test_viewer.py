@@ -5735,6 +5735,14 @@ async curveBroken(){
     const S=computers();const P=await page(S);await open081(P);eq(hidden(P),[false,false]);
     H.breakCurve=true;S.frames=game081([...LIFE,[11,3]]);await P.pass(2000);eq(hidden(P),[true,true]);
     eq(P.$('#at').textContent,'10 of 10')}});
+// a share of what a spell divides (spec 082)
+SCENARIOS.sharesOfDamage=async()=>{
+    const view=ask('choose',[0,1].map(i=>({id:'#'+i,kind:'text',label:String(i+1)})));
+    view.question.title='SHARE for Arc Lightning: damage to Grizzly Bears 2/2 [theirs] id7, 3 left';
+    const S=server({decision:5,view});const P=await page(S);
+    eq([P.q(),P.names('#ch')],['How much damage to Grizzly Bears 2/2? 3 left.',['1','2']]);
+    await P.press('2');
+    eq(P.posts(),[{as:'Ada',game:'g1',decision:5,answer:'#1'}])};
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
     if(INPUT.only?name!=INPUT.only:name=='everyChoice')continue;
     try{await f();out[name]='ok'}catch(e){out[name]=String(e&&e.stack||e).split('\n').slice(0,30).join('\n')}}
@@ -6109,6 +6117,27 @@ class Seat(unittest.TestCase):
         ]
         got = pure(*[('reply', v, picked) for v, picked, _ in rows])
         self.assertEqual(got, [want for _, _, want in rows])
+
+    def test_shares_of_damage(self):
+        def asked(what, target):
+            v = view('choose', [dict(id='#0', kind='text', label='1')])
+            v['question']['title'] = 'SHARE for Arc Lightning: %s to %s, 3 left' % (what, target)
+            return v
+
+        bears = 'Grizzly Bears 2/2 [theirs] id7'
+        rows = [
+            (asked('damage', bears), 'How much damage to Grizzly Bears 2/2? 3 left.'),
+            (asked('damage', 'Ben'), 'How much damage to Ben? 3 left.'),
+            (
+                asked('counters', 'Hill Giant 3/3 [mine,tapped,{P1P1=1}] id12'),
+                'How many counters on Hill Giant 3/3? 3 left.',
+            ),
+            (asked('prevention', bears), 'How much damage to prevent for Grizzly Bears 2/2? 3 left.'),
+            (asked('amount', bears), 'How much for Grizzly Bears 2/2? 3 left.'),
+        ]
+        got = pure(*[('question', v) for v, _ in rows])
+        self.assertEqual([q['text'] for q in got], [want for _, want in rows])
+        self.played('sharesOfDamage')
 
     def test_what_forge_pays(self):
         yes = [
