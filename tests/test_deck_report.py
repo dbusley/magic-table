@@ -108,13 +108,21 @@ class Report(Games):
         cast = 'Add To Stack: Ada cast Twice'
         self.game(
             [
-                # thrown away: Ada saw it, and then took a new hand
+                # thrown away twice: Ada saw both hands, and then took a new one
                 picture(['Gone 9', 'Twice 1']),
                 picture(
-                    ['Twice 1', 'Forest 2', 'Junk 3'],
-                    log=['Mulligan: Ada has mulliganed down to 6 cards.'],
+                    ['Also 8', 'Twice 1'], log=['Mulligan: Ada has mulliganed down to 6 cards.']
+                ),
+                picture(
+                    ['Twice 1', 'Forest 2', 'Junk 3', 'Modal 4'],
+                    log=['Mulligan: Ada has mulliganed down to 5 cards.'],
                 ),
                 picture(['Forest 2', 'Junk 3'], log=[cast]),
+                # targets can run over several lines
+                picture(
+                    ['Forest 2', 'Junk 3'],
+                    log=['Add To Stack: Ada cast Modal targeting [Choose one \n• This.\n• That.]'],
+                ),
                 picture(
                     [], log=[cast, 'Land: Ada played Forest (2)', 'Discard: Ada discards Junk.']
                 ),
@@ -134,7 +142,9 @@ class Report(Games):
         self.assertEqual(cards['Twice'], card(1, 1, 0, 1, 1, 2, 1))
         self.assertEqual(cards['Forest'], card(1, 1, 0, 1, 1, 2, 1))
         self.assertEqual(cards['Junk'], card(1, 0, 0, 1, 1, 2, 1))
+        self.assertEqual(cards['Modal'], card(1, 1, 0, 1, 1, 2, 1))
         self.assertNotIn('Gone', cards)
+        self.assertNotIn('Also', cards)
         self.assertEqual(cards['Early'], card(1, 0, 0, 1, 0, 2, 2))
 
     def test_which_games(self):
@@ -159,6 +169,9 @@ class Report(Games):
         said = deck_report.report(self.folder, 'Red')
         self.assertEqual(said['won'], 2)
         self.assertEqual(said['pilots'], {'gemma-3': 1, 'qwen': 2, 'gemma-4': 1})
+        self.game(decks=('Red', 'Blue Skies'))
+        self.assertEqual(count(against='Blue'), 1)
+        self.assertEqual(count(against='Blue Skies'), 1)
 
     def test_games_that_cannot_be_used(self):
         self.game()
@@ -211,7 +224,7 @@ class Command(Games):
         for n in range(60):
             first = ['Zed 1', 'Unused 3'] if n < 30 else ['Abel 2']
             log = ['Add To Stack: Ada cast Zed'] if n < 30 else []
-            log += ['Add To Stack: Ada cast Other\x1b[2J Half'] if n < 2 else []
+            log += ['Add To Stack: Ada cast Other\x1b[2J Half'] * 2 if n == 0 else []
             self.game(
                 [picture(first + (['Rare 4'] if n == 0 else [])), picture(log=log)],
                 winner='Ada' if n < 18 else 'Ben',
@@ -244,6 +257,18 @@ class Command(Games):
                 '',
             ],
         )
+
+        # listed: at least 20 copies drawn, and less than half of them played
+        drawn = {'Nine': 20, 'Half': 20, 'Short': 19}
+        played = {'Nine': 9, 'Half': 10, 'Short': 0}
+        number = iter(range(100))
+        cards = [f'{name} {next(number)}' for name, times in drawn.items() for _ in range(times)]
+        log = [f'Add To Stack: Ada cast {name}' for name, n in played.items() for _ in range(n)]
+        self.game([picture(cards), picture(log=log)], decks=('Green', 'Blue'))
+        lines = self.run_it('Green', '--games', self.folder)[1].split('\n')
+        start = lines.index('Hardly ever played: look at the pilot first, not at the card') + 1
+        hardly = lines[start : lines.index('', start)]
+        self.assertEqual([line.split() for line in hardly], [['Nine', '20', '45%']])
 
     def test_errors(self):
         self.game(decks=('Red', 'Bl\x1bue'))
