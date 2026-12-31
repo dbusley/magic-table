@@ -119,6 +119,12 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 /* a word, and no gold: gold means that a card can be chosen. It lies on the edge and takes no room */
 .c>.fresh{position:absolute;top:-6px;left:2px;padding:0 4px;border-radius:4px;background:var(--cink);color:var(--card);font-size:9px;line-height:11px;letter-spacing:0;pointer-events:none}
 #whoseturn{position:fixed;z-index:5;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}#whoseturn>span{font-size:clamp(30px,6vw,64px);font-weight:800;white-space:nowrap;text-shadow:0 2px 14px #000,0 0 4px #000;animation:fly 1.2s forwards}
+/* the end of a game: in the place of the question, and above the stack for who only watches, where it is as low as the row */
+#end p{margin:0;font-size:12.5px;line-height:16px;overflow-wrap:anywhere}#end p:first-child{font-size:19px;line-height:23px;font-weight:700;color:var(--gold)}#words>#end{min-height:0;overflow:auto}
+#mid>#end{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 16px;align-items:center;flex:1;min-width:0}#mid>#end>p:first-child{grid-row:span 2}
+/* a watched game has no strip: the result takes no more room than the middle has */
+#mid:has(>#end){padding-block:2px}#mid>#end>p+p{line-height:15px}
+@media(max-width:860px){#words:has(>#end){max-height:none}}
 @keyframes fly{0%{translate:-100vw;opacity:0}25%,75%{translate:0;opacity:1}to{translate:100vw;opacity:0}}
 </style>
 <div id="top"><header><span class="brand"><b id="title">Magic table</b><button id="read" type="button" hidden>Read the cards</button></span><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><label hidden>Coach <select id="coaching"></select></label><button id="concede" type="button" hidden>Concede</button><button id="full" type="button" aria-pressed="false" title="You are asked at every step at which you may act, also in the other player's turn. The game takes longer." hidden>Full control</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><button id="sound" type="button" hidden></button><p id="notice" role="status" hidden></p></header>
@@ -189,6 +195,26 @@ const count={},turns=[''];for(let n=1;n<=last;n++){const who=owner[n]=owner[n]||
 return turns}
 // A saved result as a person reads it: 'Ben wins on turn 9' gives "Ben wins on Ben's turn 5".
 function ending(result,turns){const m=/^(\w+) wins on turn (\d+)$/.exec(result);if(!m)return result;const on=turns[+m[2]];return(m[1]=='draw'?'Draw':m[1]+' wins')+(on?' on '+on:'')}
+// The last damage to the loser, where it is what took their life in the last turn: 'Nova Hellkite, 4', or ''
+function lastBlow(frames,loser){const turn=frames[frames.length-1].turn;let hit='',blow='';
+for(const f of frames)if(f.turn==turn)for(const l of f.log){let m;
+if(m=/^Damage: (.*?)(?: \(\d+\))? deals (\d+) (?:non-combat |combat )?damage(?: \([^)]*\))? to (.*?)\.?$/.exec(l)){if(m[3]==loser)hit=`${m[1]}, ${m[2]}`}
+// life that is lost without damage names nothing, and a loss after the end changes nothing
+else if((m=/^Life: Life: (.+?) (-?\d+) > (-?\d+)$/.exec(l))&&m[1]==loser&&+m[3]<+m[2]){blow=hit||(+m[2]<=0?blow:'');hit=''}}
+return blow}
+// What #end says (spec 085): who won, why and when, and the last blow. me is the reader's seat, or ''. Empty for a
+// game with no result that was not stopped
+function epilogue(frames,result,ended,me){
+if(!frames.length)return[];if(ended=='stopped')return['The game was stopped.'];
+const m=/^(\w+) wins on turn (\d+)$/.exec(result);if(!m)return[];
+const winner=m[1],draw=winner=='draw',players=frames[frames.length-1].players,loser=draw?undefined:players.find(p=>p.name!=winner);
+const on=ownTurns(frames)[+m[2]],when=on?' on '+(me&&on.startsWith(me+"'s ")?'your '+on.slice(me.length+3):on):'';
+// a replay from before spec 085 says nothing: the life in its last picture does
+const why=!loser?'':ended!=null?ended:loser.life<=0?'life':'',name=loser&&loser.name,you=name==me;
+const out=[draw?'Draw':!me?winner+' wins':winner==me?'You win':'You lose'];
+out.push(why=='life'?`${you?'Your':name+"'s"} life went to 0${when}.`:why=='library'?`${you?'You':name} could not draw a card${when}.`:why=='conceded'?`${you?'You':name} conceded${when}.`:`The game ended${when}.`);
+const blow=why=='life'&&lastBlow(frames,name);if(blow)out.push(`The last damage: ${blow}.`);
+return out}
 // The title at the top for an answer of /game. The decks are named only when the game is over.
 function heading(game){return game.live===false&&game.label||'Magic table'}
 // A line of Forge's log as a person reads it: 'Turn: Turn 7 (Ben)' gives "Ben's turn 4". Other lines are unchanged.
@@ -974,6 +1000,17 @@ for(const e of $('#curve svg').children){const c=e.getAttribute('class');
 if(c=='mark'){e.setAttribute('x1',x);e.setAttribute('x2',x);e.setAttribute('visibility',now<0?'hidden':'visible')}
 else if(e.turn!=null)e.setAttribute('class',e.turn>now?'later':'')}
 }catch(e){turns=[];button.hidden=box.hidden=true}}
+// #end is one element: in the place of the question for who has a seat, and in the row of the stack for who only
+// watches. Whether it says something is the answer
+let END=null;
+function showEnd(last){const seated=document.body.classList.contains('seated'),over=seated?key=='over':last,lines=over?epilogue(G.frames,G.result,G.ended,seated?G.me:''):[];
+if(seated&&over){const q=lines.length?'':ending(G.result,ownTurns(G.frames))||'The game is over.';if($('#q').textContent!=q)$('#q').textContent=q}
+if(!lines.length){if(END)END.remove();END=null;return false}
+if(!END){END=el('div');END.id='end';END.setAttribute('role','status')}
+// written only when it changes, so a screen reader is told once
+if(END.said!=lines.join('\n')){END.said=lines.join('\n');END.textContent='';END.append(...lines.map(t=>el('p','',t)))}
+const box=$(seated?'#words':'#mid');if(END.parentNode!==box)box.insertBefore(END,seated?$('#waits'):box.firstChild);
+return true}
 // for a spell with an X or with colors to pay, the table's words are not the player's
 const failed=(text,view)=>{const m=/^engine could not play (.*) \(\d+\)/.exec(text),c=m&&(view.cards||{})[m[1]];
 return c&&(/\{X\}/.test(c.cost)||/(\{[WUBRGC]\}|at least \w+ \w+ mana) w(as|ere|asn't) spent to cast/.test(c.text))?'The game could not cast it.':text};
@@ -988,7 +1025,7 @@ const a=document.activeElement,focused=a&&a.classList&&(a.classList.contains('ca
 const[near,...far]=G.me?[...f.players].sort((a,b)=>(b.name==G.me)-(a.name==G.me)):f.players,odds=chances(G,G.frames,at);far.forEach((p,i)=>side(i?$('#foes').children[i]||$('#foes').appendChild(el('div','side them')):$('.them'),p,f,false,piles,odds));side($('.me'),near,f,true,piles,odds);
 // kept on G, which is replaced whenever frames arrive or another game is picked: a finished game has the id and length of the live one
 if(!G.tints)G.tints=[near,...far].map(p=>backdrop(deckColors(G.frames,G.cards,p.name)));[$('.me').style.background,$('.them').style.background]=G.tints;
-const m=$('#mid');m.textContent='';const end=!asked&&at==G.frames.length-1&&G.result;if(end)m.append(el('span','',null)),m.lastChild.id='big',m.lastChild.textContent=ending(G.result,own);else if(!f.stack.length)m.append(el('span','meta','Nothing on the stack'));const into=f.stack.length?el('div','list'):m;if(into!==m)m.append(into);f.stack.forEach((s,i)=>{const e=el('div','st'),x=asked&&(q.view.stack||[])[i];
+const m=$('#mid');m.textContent='';const end=!asked&&at==G.frames.length-1&&!!G.result,said=showEnd(end);if(end&&!said)m.append(el('span','',null)),m.lastChild.id='big',m.lastChild.textContent=ending(G.result,own);else if(!end&&!f.stack.length)m.append(el('span','meta','Nothing on the stack'));const into=f.stack.length?el('div','list'):m;if(into!==m)m.append(into);f.stack.forEach((s,i)=>{const e=el('div','st'),x=asked&&(q.view.stack||[])[i];
 // an ability has the id of its source, which is elsewhere: only a card on the stack is clicked there
 if(x&&(q.view.question.choices||[]).some(c=>c.card&&c.card.id==x.card&&c.card.zone=='Stack'))e.dataset.i=x.card;e.append(el('span','',s.n),el('em','',` by ${s.by}`));e.dataset.n=s.n;into.append(e)});
 const note=G.part&&live&&playing?wardNote(f.stack,G.me):'';if(note)m.append(el('p','ward',note));
@@ -1051,7 +1088,7 @@ if(fresh){note087();const a=document.activeElement,had=box.contains(a)||!!(a&&a.
 const told=[lost&&'Lost the connection to the server. Trying to reconnect.',now===q&&q.why,refused,G.problem,...(now===q&&q.view.said||[]).map(x=>x.kind=='error'?failed(x.text,q.view):x.kind=='revealed'?shownLine(x,[q.view.them].flat()[0].name):'')].filter(x=>x).join('\n');
 if($('#told').textContent!=told)$('#told').textContent=$('#told').title=told;
 if((onIt||onFull)&&give.hidden)box.focus({preventScroll:true});
-coachShow();refresh();fullShow();waitShow();if(fresh)newest();reach()}
+coachShow();refresh();fullShow();waitShow();showEnd();if(fresh)newest();reach()}
 // The coach (spec 067): its select at the top, its words in the strip and its mark on the buttons. It changes nothing
 // else, and a friend and a watcher have none
 let coachPick=null,coachQueue=Promise.resolve(),coachNo='';
@@ -1107,7 +1144,7 @@ tellSince(typeof q=='string'||q.view.error?null:q);
 if(q=='steps'){const left=el('p');ch.append(left);const b=el('button','','Skip');b.type='button';b.onclick=e=>{if(!(e&&e.detail>1))skip()};ch.append(b);
 refresh=()=>{const n=G.queue.length-1,line=G.queue[0].text,rest=n?`${n} more after this.`:'This is the last one.';
 if($('#q').textContent!=line)$('#q').textContent=line;if(left.textContent!=rest)left.textContent=rest};return refresh()}
-$('#q').textContent=q=='over'?ending(G.result,ownTurns(G.frames))||'The game is over.':q=='back'?'You are looking back. The game waits. Press Live to go on.':q=='wait'?`Waiting for ${other()}`:q.view.error?`Forge could not describe this question. Only ${friend?'Concede is':'Stop and Concede are'} left.`:wording(q.view);
+$('#q').textContent=q=='over'?'':q=='back'?'You are looking back. The game waits. Press Live to go on.':q=='wait'?`Waiting for ${other()}`:q.view.error?`Forge could not describe this question. Only ${friend?'Concede is':'Stop and Concede are'} left.`:wording(q.view);
 if(typeof q=='string'||q.view.error)return;
 const view=q.view,{from,to}=question(view),kind=view.question.kind,many=to>1||kind=='order',offered=view.question.choices||[],cardOf=new Map(offered.map(c=>[c.id,c.card?c.card.id:c.id])),marks=[],texts={},fight=/^(attack|block)$/.test(kind);
 const add=(box,text,hint,act)=>{const b=el('button');b.type='button';b.append(el('span','',text));if(hint)b.append(el('em','',hint));b.onclick=act;box.append(b);return b};

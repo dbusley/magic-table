@@ -670,6 +670,7 @@ class SameAsPythonTest {
     ObjectNode copy = (ObjectNode) replay.deepCopy();
     copy.put("id", "");
     copy.remove("help"); // Only the app tells it (spec 072).
+    copy.remove("ended"); // And this (spec 085).
     double last = 0;
     for (JsonNode frame : copy.get("frames")) {
       double at = frame.get("at").asDouble();
@@ -808,6 +809,7 @@ class SameAsPythonTest {
     ObjectNode answer = (ObjectNode) PLAIN.readTree(ask(port, get("/game" + query)).text());
     answer.put("id", "");
     answer.remove("help"); // Only the app tells it (spec 072).
+    answer.remove("ended"); // And this (spec 085).
     for (JsonNode frame : answer.get("frames")) {
       ((ObjectNode) frame).put("at", 0);
     }
@@ -1313,6 +1315,7 @@ class SameAsPythonTest {
     ObjectNode replay = (ObjectNode) TableTest.replayOf(game);
     replay.put("id", "");
     replay.remove("help"); // Only the app tells it (spec 072).
+    replay.remove("ended"); // And this (spec 085).
     replay.get("frames").forEach(frame -> ((ObjectNode) frame).put("at", 0));
     replay.get("feed").forEach(entry -> ((ObjectNode) entry).put("at", 0));
     // Two models may answer at the same moment, so only the order of each one's answers counts.

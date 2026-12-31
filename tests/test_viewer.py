@@ -201,7 +201,7 @@ const nodes = {}, $ = q => nodes[q] || (nodes[q] = node()), el = node, document 
 let G, at = 0, playing = false, live = false, pin, foc, ids, lastLife = {};
 const side = () => {}, happened = side, phases = side, fit = side, sync = side, hide = side, nice = side, drop = side, graph = side;
 const status = side, mark = side, follow = side, move = side, stepping = () => false, openQuestion = () => null;
-const shutHeap = side, drawHeap = side, waitShow = side;
+const shutHeap = side, drawHeap = side, waitShow = side, showEnd = side;
 const [games] = JSON.parse(SENT());
 process.stdout.write(JSON.stringify(games.map(game => {
   G = game; draw(); return ['.me', '.them'].map(q => $(q).style.background);
@@ -1937,7 +1937,7 @@ class Page(unittest.TestCase):
 let G, at, playing = false, live = false, hands = true, pin, foc, ids, lastLife = {};
 const side = () => {}, phases = side, fit = side, sync = side, hide = side, status = side, graph = side;
 const mark = side, drop = side, follow = side, move = side, stepping = () => false, openQuestion = () => null;
-const shutHeap = side, drawHeap = side, waitShow = side;
+const shutHeap = side, drawHeap = side, waitShow = side, showEnd = side;
 const [game, walk] = JSON.parse(SENT());
 const seen = walk.map(step => {
     G = game; at = step; draw();
@@ -2197,6 +2197,7 @@ async function friendsPort(S,url,o,json){
     if(S.coach)a.seat.coach=S.coach;
     if(S.keys)a.pictures=S.keys;
     if(S.decks)a.decks=S.decks;
+    if(S.ended!=null)a.ended=S.ended;
     if(S.decision&&S.decision!=+q.get('decision')){const view=a.seat.view=JSON.parse(JSON.stringify(S.view));
         if(view.you){view.you.name=seat;view.them.name=seat=='Ben'?'Ada':'Ben'}}
     return json(a)}
@@ -2237,6 +2238,7 @@ async function serve(S,url,o){
     if(!S.id)a.live=false;
     if(S.people)a.people=S.people;
     if(S.saved)a.coach=S.saved;
+    if(S.ended!=null)a.ended=S.ended;
     // a server that told a watcher of the coach: the page is to show none even so
     if(S.tellsAll&&!a.seat)a.seat={coach:S.coach};
     if(S.pilots)a.pilots=S.pilots;
@@ -2331,6 +2333,8 @@ async function page(S,more){
     P.until=async line=>{for(let i=0;i<300&&P.q()!=line;i++)await P.pass(10);assert.strictEqual(P.q(),line)};
     P.q=()=>P.$('#q').textContent;
     P.panel=()=>!P.$('#ask').hidden;
+    // the result, in the place of the question (spec 085), or else the question
+    P.outcome=()=>{const e=P.root.all().find(e=>e.id=='end');return e?e.children.map(c=>c.textContent).join(' '):P.q()};
     P.posts=()=>S.posts.map(p=>p[1]);
     await P.pass(1000);
     return P}
@@ -2600,7 +2604,7 @@ async ends(){
     await P.press('Pass');
     Object.assign(S,{live:false,result:'Ben wins on turn 1',over:'Finished.'});S.asked=[];await P.pass(1000);
     eq(S.asked[1].replace(/&as.*/,''),'/game?id=live&from=0&feed=0','everything from 0');
-    eq([P.panel(),P.q(),P.names('#moves')],[true,"Ben wins on Ada's turn 1",[]]);
+    eq([P.panel(),P.outcome(),P.names('#moves')],[true,'You lose The game ended on your turn 1.',[]]);
     assert(P.$('.them').querySelectorAll('.c').some(c=>c.textContent.includes('Island')),'both hands');
     assert(!P.names().includes('Concede'));
     // Start: nothing of the last game stands there as the next one's
@@ -2624,7 +2628,7 @@ async concedeInPanel(){
     await comes(P,{line:3,error:'x'},6);await P.pass(3000);
     eq([P.q().slice(0,30),there()],['Forge could not describe this ',true]);
     Object.assign(S,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await P.pass(2000);
-    eq([P.panel(),P.q(),give.hidden],[true,"Ben wins on Ada's turn 1",true],'over');
+    eq([P.panel(),P.outcome(),give.hidden],[true,'You lose The game ended on your turn 1.',true],'over');
     Object.assign(S,{id:'old'});P.$('#pick').onchange({target:{value:'old'}});await P.pass(1000);
     eq([P.panel(),give.hidden],[false,true],'a replay');
     // a game whose first question has not come
@@ -3113,14 +3117,14 @@ async friendSeesTheResult(){
     // over while a question, and the question about the land, are open
     await P.press('Pass');eq(P.$('#sure').open,true);
     S.frames.push(picture({at:1,nlog:1}));Object.assign(S,end);await P.pass(3000);
-    eq([P.$('#sure').open,P.panel(),P.q(),P.names('#moves'),P.$('#concede').hidden],[false,true,"Ben wins on Ada's turn 1",[],true]);
-    eq([P.$('#big').textContent,P.$('#pos').value],["Ben wins on Ada's turn 1",1]);
+    eq([P.$('#sure').open,P.panel(),P.q(),P.names('#moves'),P.$('#concede').hidden],[false,true,'',[],true]);
+    eq([endOf(P),P.$('#pos').value],[['words','You lose',"The game ended on your turn 1."],1]);
     eq(hand(P),[''],'the other hand stays hidden');eq(elsewhere(P),[]);
     assert(!S.all.some((x,i)=>i>0&&x[0].includes('from=0')),'not loaded again');
     eq([P.$('#later').hidden,P.$('#later').textContent],[false,'Keep this page open. If your friend starts another game, it begins here.']);
     // it asks on, and the end of the link shows no error over the result (spec 080)
     S.key='gone';await P.pass(5000);const asked=S.all.length;await P.pass(60000);
-    eq([S.all.length,P.$('#nolink').hidden,P.$('#notice').textContent,P.q()],[asked,true,'',"Ben wins on Ada's turn 1"]);
+    eq([S.all.length,P.$('#nolink').hidden,P.$('#notice').textContent,P.outcome()],[asked,true,'','You lose The game ended on your turn 1.']);
     // and Back and Next still work
     await P.press(P.$('#prev'));eq(P.$('#pos').value,0);await P.press(P.$('#next'));eq(P.$('#pos').value,1);
     // over while an answer is on its way, and a game that was not finished
@@ -3140,7 +3144,7 @@ async friendSeesTheResult(){
     // a page that opens after the end, and asks every 2 seconds
     const V2=friend('Ben',{ready:true,live:false,result:'Ada wins on turn 1'});const L=await page(V2);
     const at=V2.all.length;await L.pass(10000);assert(V2.all.length-at>=4&&V2.all.length-at<=5,V2.all.length-at+' in 10 seconds');
-    eq([L.q(),L.panel()],["Ada wins on Ada's turn 1",true]);eq(elsewhere(L),[])},
+    eq([L.outcome(),L.panel()],["You lose The game ended on Ada's turn 1.",true]);eq(elsewhere(L),[])},
 async friendNextGame(){
     const key='k'.repeat(32),slow='s'.repeat(32),none='n'.repeat(32),ox=picture({at:1,nlog:1,log:['Land: Ada played Swamp (3)']});
     ox.players[0].bf=[{i:30,n:'Ox',pt:'2/2'},{i:32,n:'Cat',pt:'1/1'},{i:33,n:'Imp',pt:'1/1'}];
@@ -3157,8 +3161,8 @@ async friendNextGame(){
     // over: the server names no pictures between two games, and the page keeps those it has, and asks for none
     Object.assign(S,{live:false,result:'Ada wins on turn 1',decision:0});delete S.keys;await P.pass(3000);
     const had=S.got.length;
-    eq([P.q(),P.$('#later').textContent,P.$('#later').hidden],
-        ["Ada wins on Ada's turn 1",'Keep this page open. If your friend starts another game, it begins here.',false]);
+    eq([P.outcome(),P.$('#later').textContent,P.$('#later').hidden],
+        ["You lose The game ended on Ada's turn 1.",'Keep this page open. If your friend starts another game, it begins here.',false]);
     await P.press(P.$('#next'));await P.pass(3000);eq([P.card('Ox','.them').querySelectorAll('img').length,S.got.length],[1,had]);
     await P.press(P.$('#prev'));
     // it asks every 2 seconds
@@ -3186,21 +3190,21 @@ async friendNextGame(){
     // a next game that is over before the page heard of it: its own result, not the one on the screen
     Object.assign(S,{live:false,result:'Ada wins on turn 1'});await P.pass(3000);
     Object.assign(S,{game:'friend-4',result:'Ben wins on turn 1'});await P.pass(3000);
-    eq(P.q(),"Ben wins on Ada's turn 1");eq(elsewhere(P),[])},
+    eq(P.outcome(),'You lose The game ended on your turn 1.');eq(elsewhere(P),[])},
 async friendKeepsTheResult(){
     const over={live:false,result:'Ada wins on turn 1',decision:0},keep='Keep this page open. If your friend starts another game, it begins here.';
     const S=friend('Ben',{ready:true,decision:5,view:V('land')});const P=await page(S);
     Object.assign(S,over);await P.pass(3000);
-    const see=()=>[P.q(),P.$('#later').textContent,P.$('#notice').textContent,P.$('#table').classList.contains('lost'),P.$('#nolink').hidden];
-    eq(see(),["Ada wins on Ada's turn 1",keep,'',false,true]);
+    const see=()=>[P.outcome(),P.$('#later').textContent,P.$('#notice').textContent,P.$('#table').classList.contains('lost'),P.$('#nolink').hidden];
+    eq(see(),["You lose The game ended on Ada's turn 1.",keep,'',false,true]);
     // the server is gone
     S.down=true;await P.pass(10000);
-    eq(see(),["Ada wins on Ada's turn 1",'The table does not answer. Trying again.','',false,true]);
+    eq(see(),["You lose The game ended on Ada's turn 1.",'The table does not answer. Trying again.','',false,true]);
     // and back
-    S.down=false;await P.pass(3000);eq(see(),["Ada wins on Ada's turn 1",keep,'',false,true]);
+    S.down=false;await P.pass(3000);eq(see(),["You lose The game ended on Ada's turn 1.",keep,'',false,true]);
     // the link is gone
     S.key='gone';await P.pass(3000);
-    eq(see(),["Ada wins on Ada's turn 1",'This link does not work any more. Ask your friend for a new one.','',false,true]);
+    eq(see(),["You lose The game ended on Ada's turn 1.",'This link does not work any more. Ask your friend for a new one.','',false,true]);
     assert(P.$('.me').textContent.includes('Island'),'the last board');
     const n=S.all.length;await P.pass(60000);eq(S.all.length,n,'it stops asking');eq(elsewhere(P),[]);
     // during a game, and before the first one, a 403 still empties the page
@@ -3276,10 +3280,10 @@ async playAgain(){
     await over();eq([shown(),P.$('#rematch').textContent],[true,'Play again']);
     // under the result
     const words=P.$('#words').children.map(c=>c.id);assert(words.indexOf('q')<words.indexOf('rematch'),words);
-    eq(P.q(),"Ada wins on Ada's turn 1");
+    eq(P.outcome(),'You win The game ended on your turn 1.');
     // refused: the server's message shows with the result, and the button stays
     S.refuse='Pick a deck for both players.';await P.press(P.$('#rematch'));
-    eq([P.$('#told').textContent,shown(),P.q(),starts().length],[S.refuse,true,"Ada wins on Ada's turn 1",2]);
+    eq([P.$('#told').textContent,shown(),P.outcome(),starts().length],[S.refuse,true,'You win The game ended on your turn 1.',2]);
     S.refuse='';await P.press(P.$('#rematch'));
     eq(starts().length,3);eq(starts()[2],starts()[0]);eq(shown(),false,'started');
     // not what the menu shows by now, but what was sent
@@ -3297,13 +3301,13 @@ async playAgain(){
     eq([shown(),P.panel()],[false,false],'no old result before /options answers');S.slow=null;late();await P.pass(100);
     // stopped before the table was ready: the game before is still the newest, and is shown with its button again
     await P.pass(3000);eq([shown(),P.panel()],[false,false],'no old result while the table gets ready');
-    S.running=false;await P.pass(3000);eq([shown(),P.q()],[true,"Ada wins on Ada's turn 1"],'stopped before it was ready');
+    S.running=false;await P.pass(3000);eq([shown(),P.outcome()],[true,'You win The game ended on your turn 1.'],'stopped before it was ready');
     await P.press(P.$('#rematch'));eq(starts().at(-1),starts()[0]);
     // the table did not start, and one closes the menu that says so
     S.running=true;await P.pass(3000);eq(shown(),false);
     Object.assign(S,{running:false,error:'The table did not start.'});await P.pass(3000);
     eq([P.$('#menu').open,P.$('#bad').textContent],[true,'The table did not start.']);await P.press(P.$('#cancel'));await P.pass(2000);
-    eq([shown(),P.q()],[true,"Ada wins on Ada's turn 1"],'a start that failed');
+    eq([shown(),P.outcome()],[true,'You win The game ended on your turn 1.'],'a start that failed');
     S.error='';await P.press(P.$('#rematch'));eq(starts().at(-1),starts()[0]);
     // and once the next game is on, nothing of the old result
     await begins('g2b',['you','a friend']);eq([shown(),P.q().includes('wins')],[false,false]);
@@ -3806,9 +3810,8 @@ async lastMoves(){
     // the game ends while a step is shown: the rest of it is shown, then the result
     S.frames.push(picture({at:2,nlog:2,log:['Land: Ben played Island (4)']}));
     Object.assign(S,{live:false,result:'Ben wins on turn 1',over:'Finished.',decision:0,view:null});await P.pass(1000);
-    eq([P.q(),P.names('#moves')],['Ben played Swamp',['Skip']]);assert(!P.$('#mid').textContent.includes('wins'));
-    await P.until('Ben played Island');await P.pass(1700);eq(P.q(),"Ben wins on Ada's turn 1");
-    assert(P.$('#mid').textContent.includes('wins'))},
+    eq([P.outcome(),P.names('#moves')],['Ben played Swamp',['Skip']]);assert(!P.$('#mid').textContent.includes('wins'));
+    await P.until('Ben played Island');await P.pass(1700);eq(P.outcome(),'You lose The game ended on your turn 1.')},
 async newGame(){
     const S=server({decision:5,view:V('land')});const P=await page(S);await P.press('Pass');
     S.frames.push(picture({at:1,nlog:1,log:['Land: Ben played Swamp (3)']}),picture({at:2,nlog:2,log:['Land: Ben played Island (4)']}));
@@ -6171,6 +6174,73 @@ async turnText(){
     // it plays from the start
     await slide(0);await press('#play');await P.pass(5000);eq(all.slice(3),["Ada's turn","Ben's turn"])},
 });
+// spec 085, the end of a game: the pictures of a game of turns, Ada's and Ben's in turn, with these lines in the last
+const ended=(turns,lines,life)=>{const out=[];for(let n=1;n<=turns;n++){const who=n%2?'Ada':'Ben',f=picture({turn:n,active:who,nlog:n,at:n,log:[`Turn: Turn ${n} (${who})`,...n==turns?lines||[]:[]]});
+    if(n==turns)for(const p of f.players)p.life=(life||{})[p.name]??20;out.push(f)}return out};
+// #end: where it stands, and its lines
+const endOf=P=>{const e=P.root.all().find(e=>e.id=='end');return e?[e.parent.id,...e.children.map(c=>c.textContent)]:null};
+// the page of the winner, of the loser and of who watches, with this finished game
+const sides=async(game,f)=>{for(const[who,S]of[['Ada',server(Object.assign({live:false},game))],['Ben',server(Object.assign({live:false,people:['Ben']},game))],
+    ['',watched(game.frames[0],Object.assign({live:false},game))]])f(await page(S),who,S)};
+Object.assign(SCENARIOS,{
+async theEnd(){
+    const rows=[['life',{Ben:-3},["Ben's life went to 0 on your turn 2.","Your life went to 0 on Ada's turn 2.","Ben's life went to 0 on Ada's turn 2."]],
+        ['library',{},["Ben could not draw a card on your turn 2.","You could not draw a card on Ada's turn 2.","Ben could not draw a card on Ada's turn 2."]],
+        ['conceded',{},["Ben conceded on your turn 2.","You conceded on Ada's turn 2.","Ben conceded on Ada's turn 2."]],
+        ['',{Ben:0},['The game ended on your turn 2.',"The game ended on Ada's turn 2.","The game ended on Ada's turn 2."]]];
+    const first={Ada:'You win',Ben:'You lose','':'Ada wins'};
+    for(const[why,life,lines]of rows)await sides({frames:ended(3,[],life),result:'Ada wins on turn 3',ended:why},(P,who)=>{
+        eq(endOf(P),[who?'words':'mid',first[who],lines[['Ada','Ben',''].indexOf(who)]],why+' '+who);
+        if(who)eq([P.q(),P.panel()],['',true]);else eq(P.root.all().filter(e=>e.id=='big'),[])});
+    // a replay from before has no such field: the life in the last picture says it, and nothing else does
+    for(const[life,line]of[[{Ben:0},"Ben's life went to 0 on Ada's turn 2."],[{Ben:1},"The game ended on Ada's turn 2."]]){
+        const P=await page(watched(ended(1)[0],{live:false,frames:ended(3,[],life),result:'Ada wins on turn 3'}));eq(endOf(P),['mid','Ada wins',line],'old')}
+    const D=await page(server({live:false,frames:ended(3,[],{Ada:0,Ben:0}),result:'draw wins on turn 3',ended:''}));
+    eq(endOf(D),['words','Draw','The game ended on your turn 2.']);
+    // a friend is told as the owner is, and a game shows it at its last picture only
+    const F=await page(friend('Ben',{ready:true,live:false,frames:ended(3),result:'Ada wins on turn 3',ended:'conceded'}));
+    eq(endOf(F),['words','You lose',"You conceded on Ada's turn 2."]);
+    const W=await page(watched(ended(1)[0],{live:false,frames:ended(3),result:'Ada wins on turn 3',ended:'life'}));
+    await W.press(W.$('#prev'));eq(endOf(W),null,'a step back');await W.press(W.$('#next'));eq(endOf(W)[1],'Ada wins');
+    // the game ends while it is followed
+    const S=server({decision:5,view:V('land'),frames:ended(2)});const P=await page(S);eq(endOf(P),null,'while it goes on');
+    S.frames.push(ended(3)[2]);Object.assign(S,{live:false,result:'Ada wins on turn 3',ended:'library',decision:0});await P.pass(10000);
+    eq([endOf(P),P.q()],[['words','You win','Ben could not draw a card on your turn 2.'],'']);
+    eq(P.root.all().filter(e=>e.id=='end').length,1)},
+async lastBlow(){
+    const hit=(n,to,card)=>`Damage: ${card||'Nova Hellkite'} (41) deals ${n} combat damage to ${to||'Ben'}.`,life=(a,b)=>`Life: Life: Ben ${a} > ${b}`;
+    const rows=[[[hit(2),hit(4,'Ben','Emberheart Challenger'),life(6,0)],'Emberheart Challenger, 4','the last of them'],
+        [[hit(4),life(4,0),'Damage: Shock (7) deals 2 damage to Spider Token (124).'],'Nova Hellkite, 4','a creature is no player'],
+        [[hit(4),life(4,0),life(0,-1)],'Nova Hellkite, 4','a loss after the end'],
+        [['Damage: Lightning Strike (3) deals 3 damage to Ben.',life(3,0)],'Lightning Strike, 3','no combat'],
+        [[hit(2),life(6,4),life(4,0)],'','the last life went without damage'],
+        [[life(4,0)],'','lost life alone'],
+        [[hit(4,'Ada'),life(4,0)],'','the other player was hit']];
+    for(const[lines,blow,how]of rows){const P=await page(server({live:false,frames:ended(3,lines,{Ben:0}),result:'Ada wins on turn 3',ended:'life'}));
+        eq(endOf(P).slice(3),blow?[`The last damage: ${blow}.`]:[],how)}
+    // damage of an earlier turn did not end it, and another end has no last blow
+    const early=ended(3,[life(4,0)],{Ben:0});early[1].log.push(hit(9));
+    for(const game of[{frames:early,ended:'life'},{frames:ended(3,[hit(4),life(4,0)]),ended:'library'},{frames:ended(3,[hit(4),life(4,0)]),ended:'conceded'}]){
+        const P=await page(server(Object.assign({live:false,result:'Ada wins on turn 3'},game)));eq(endOf(P).length,3,game.ended)}
+    // lines that came with different pictures of the turn
+    const split=ended(3,[hit(4)],{Ben:0});split.push(picture({turn:3,nlog:4,at:4,log:[life(4,0)],players:split[2].players}));
+    const Q=await page(server({live:false,frames:split,result:'Ada wins on turn 3',ended:'life'}));eq(endOf(Q)[3],'The last damage: Nova Hellkite, 4.')},
+async otherEnds(){
+    // void: as today, without #end
+    for(const why of['',undefined]){const game={live:false,frames:ended(3),result:'Game not finished',ended:why};
+        const P=await page(server(game));eq([endOf(P),P.q()],[null,'Game not finished']);
+        const W=await page(watched(ended(1)[0],game));eq([endOf(W),W.$('#big').textContent],[null,'Game not finished'])}
+    const stopped={live:false,frames:ended(3),result:'Game not finished',ended:'stopped'};
+    await sides(stopped,(P,who)=>{eq(endOf(P),[who?'words':'mid','The game was stopped.'],who);if(who)eq(P.q(),'')});
+    // spec 080: the line for a friend and Play again stand below
+    const F=await page(friend('Ben',{ready:true,live:false,frames:ended(3),result:'Ada wins on turn 3',ended:'life'}));
+    const words=F.$('#words').children.map(c=>c.id);assert(words.indexOf('end')<words.indexOf('later')&&words.indexOf('end')<words.indexOf('rematch'),words);
+    eq([F.$('#later').hidden,F.$('#later').textContent],[false,'Keep this page open. If your friend starts another game, it begins here.']);
+    // the next game takes its place
+    const S=server({decision:5,view:V('land'),frames:ended(2)});const P=await page(S);
+    S.frames.push(ended(3)[2]);Object.assign(S,{live:false,result:'Ada wins on turn 3',ended:'life',decision:0});await P.pass(10000);assert(endOf(P));
+    Object.assign(S,{id:'next',live:true,result:'',ended:'',frames:[picture()]});await P.pass(3000);eq([endOf(P),P.q()],[null,'Waiting for Ben'])},
+});
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
     if(INPUT.only?name!=INPUT.only:name=='everyChoice')continue;
     try{await f();out[name]='ok'}catch(e){out[name]=String(e&&e.stack||e).split('\n').slice(0,30).join('\n')}}
@@ -6763,6 +6833,15 @@ class Seat(unittest.TestCase):
         hand = [dict(i=i, n=n) for i, n in enumerate(['Shock', 'Pit', 'Mountain', '', 'Ox'])]
         cards = {'Mountain': dict(type='Basic Land'), 'Pit': dict(type='Sorcery // Land'), 'Ox': dict(type='Land Creature')}
         self.assertEqual([c['i'] for c in pure(['sorted', hand, cards])[0]], [2, 4, 0, 1, 3])
+
+    def test_the_end_of_a_game(self):
+        self.played('theEnd')
+
+    def test_the_last_blow(self):
+        self.played('lastBlow')
+
+    def test_other_ends(self):
+        self.played('otherEnds')
 
     def test_the_card_you_just_drew(self):
         self.played('newCards')
@@ -7763,6 +7842,7 @@ const mark = phases, drop = phases, follow = phases, move = phases, stepping = (
 const shutHeap = phases, drawHeap = phases, waitShow = phases;
 const plain = document.createElement;
 document.createElementNS = (ns, tag) => document.createElement(tag);
+document.body = {classList: {contains: () => false}};
 document.querySelector('#curve>div').children.push(node('span'), node('span'));
 document.querySelector('#curve svg').setAttribute = () => {};
 document.querySelector('#odds').setAttribute = () => {};

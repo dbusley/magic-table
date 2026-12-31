@@ -401,7 +401,7 @@ class LauncherTest {
           assertNull(launcher.shown(second, 0, 0));
           assertEquals(
               List.of(
-                  "label", "decks", "pilots", "help", "result", "id", "live", "frames", "feed",
+                  "label", "decks", "pilots", "help", "result", "ended", "id", "live", "frames", "feed",
                   "cards", "record", "over"),
               List.copyOf(live(launcher).propertyNames()));
           // A set that follows another behaves the same.
@@ -1604,7 +1604,7 @@ class LauncherTest {
         ObjectNode waiting = launcher.shownToFriend(secret, 0, 0);
         String pilots = seats[0].equals("friend") ? "\"you\",\"a friend\"" : "\"a friend\",\"you\"";
         assertEquals(
-            "{\"id\":\"\",\"live\":true,\"result\":\"\",\"pilots\":["
+            "{\"id\":\"\",\"live\":true,\"result\":\"\",\"ended\":\"\",\"pilots\":["
                 + pilots
                 + "],\"frames\":[],\"feed\":[],\"cards\":{}}",
             waiting.toString());

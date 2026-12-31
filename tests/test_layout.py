@@ -586,11 +586,50 @@ const tags=async size=>{const{at,run,comes,check}=await open(size);await comes(a
     const had=look(),b=document.createElement('b');b.className='fresh';b.textContent='new';c[1].append(b);const r=b.getBoundingClientRect(),now=look();b.remove();
     return{same:had==now,seen:r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth}})()`);
   check(got.same&&got.seen,`${at} the tag: ${JSON.stringify(got)}`)};
+// The end of a game stands whole in the strip, above Play again and the line for a friend, and the halves keep their height
+// longer than any card's name in the strip. The middle of a watched game has less room, and gets a long real name's length
+const LONG_CARD='Asmoranomardicadaistinaculdacar, Bearer of the Extraordinarily Long Name of Sheltered Ghosts';
+const WATCHED_CARD='Sheltered Ghosts Bearer of the Endless Wilds';
+const ENDED=`(()=>{const $=s=>document.querySelector(s),end=$('#end');if(!end)return{none:1};const box=e=>e.getBoundingClientRect(),a=box(end.parentElement),e=box(end);
+  const lines=[...end.children],sides=[...document.querySelectorAll('.side')];
+  return{lines:lines.map(p=>p.textContent),first:parseFloat(getComputedStyle(lines[0]).fontSize),next:parseFloat(getComputedStyle(lines[1]).fontSize),
+    wide:document.documentElement.scrollWidth-innerWidth,
+    cut:[end,...lines].filter(x=>x.scrollHeight>x.clientHeight+1||x.scrollWidth>x.clientWidth+1||box(x).bottom>a.bottom+.5||box(x).right>innerWidth+.5).map(x=>x.tagName),
+    over:sides.filter(x=>{const r=box(x);return e.top<r.bottom-.5&&e.bottom>r.top+.5&&e.left<r.right-.5&&e.right>r.left+.5}).length,
+    below:['#later','#rematch'].map($).filter(x=>x.offsetParent&&$('#words').contains(x)).map(x=>box(x).top>=e.bottom-.5&&box(x).bottom<=a.bottom+.5&&box(x).height>0),
+    sides:sides.map(x=>x.offsetHeight).join(),strip:$('#ask').offsetHeight,mid:$('#mid').offsetHeight,
+    squeezed:['#later','#rematch'].map($).filter(x=>x.offsetParent&&x.scrollHeight>x.clientHeight+1).map(x=>x.id)}})()`;
+const ends=async([w,h,who])=>{const{T,at,cdp,run,until,comes,check}=await open([w,h]);const name=`${at} the end, ${who}:`;
+  // a page learns who sits when it loads
+  const seated=who!='a watcher';if(!seated){T.over={people:null};await cdp('Page.reload')}
+  if(seated)await comes(asks.main);else await until(`!!document.querySelector('.side .c')`);await sleep(300);
+  const sides=()=>run(`[...document.querySelectorAll('.side')].map(x=>x.offsetHeight).join()`);
+  const players=frame.players.map(p=>p.name=='Ada'?Object.assign({},p,{life:0}):p);
+  T.frames.push(Object.assign({},frame,{nlog:3,players,log:[`Damage: ${seated?LONG_CARD:WATCHED_CARD} (41) deals 17 combat damage to Ada.`,'Life: Life: Ada 17 > 0']}));
+  // the same board while the game still waits, and then over
+  T.decision=0;await until(`[...document.querySelectorAll('.side .life,.side .bar')].some(e=>/\\b0\\b/.test(e.textContent))`);await sleep(600);
+  // what may not grow: the strip of a seat, or the middle of a watched game
+  const strip=()=>run(`document.querySelector('${seated?'#ask':'#mid'}').offsetHeight`),before=await strip();
+  T.over={live:false,result:'Ben wins on turn 7',ended:'life',people:seated?['Ada']:null};
+  await until(`!!document.querySelector('#end')`);await sleep(600);
+  // the line for a friend and Play again, which this server has no game for
+  if(seated)await run(`(()=>{const e=document.querySelector('${who=='a friend'?'#later':'#rematch'}');e.hidden=false;
+    if(e.id=='later')e.textContent='Keep this page open. If your friend starts another game, it begins here.'})()`);
+  const got=await run(ENDED),told=`${name} ${JSON.stringify(got)}`;
+  check(got.lines&&got.lines.length==3&&got.lines[0]==(seated?'You lose':'Ben wins')&&got.first>got.next,`${told} the lines`);
+  check(got.wide<=0&&got.cut&&!got.cut.length&&!got.over,`${told} cut or covered`);
+  check(got.below&&got.below.length==(seated?1:0)&&got.below.every(x=>x),`${told} below`);
+  check(got.squeezed&&!got.squeezed.length&&(seated?got.strip:got.mid)==before,`${told} the strip, from ${before}`);
+  // the halves are as high with the result as without it
+  await run(`document.querySelector('#end').remove();dispatchEvent(new Event('resize'))`);await sleep(400);
+  check(got.sides==await sides(),`${told} the halves, without the end ${await sides()}`)};
 """
 WAIT_PAGE = script(
     WAIT
     + 'try{const sizes=[[1440,813],[1280,720],[861,700],[390,844]];'
-    'await Promise.all(sizes.map(waitsFit));await Promise.all(sizes.map(tags));await Promise.all('
+    'await Promise.all(sizes.map(waitsFit));await Promise.all(sizes.map(tags));'
+    'await Promise.all([[1440,813],[1280,720],[861,700],[390,844],[375,844]]'
+    ".flatMap(([w,h])=>['the owner','a friend','a watcher'].map(who=>[w,h,who])).map(ends));await Promise.all("
     + HEAD_SIZES
     + '.map(head))}'
 )

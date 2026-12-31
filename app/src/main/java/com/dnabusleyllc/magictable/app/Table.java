@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -662,7 +663,7 @@ final class Table {
           .filter(n -> !n.equals(friend))
           .forEach(meta.putArray("people")::add);
     }
-    meta.put("result", "");
+    meta.put("result", "").put("ended", "");
     // Loaded beside the game, which does not wait for it.
     if (!firstCoach.isEmpty()) {
       use(firstCoach);
@@ -732,7 +733,50 @@ final class Table {
     picture.put("at", now());
     cards.setAll(texts);
     frames.add(picture);
-    sights.forEach((viewer, sight) -> sight.frames.add(seen(picture, viewer)));
+    sights.forEach(
+        (viewer, sight) -> {
+          ObjectNode seen = seen(picture, viewer);
+          sight.frames.add(seen);
+          if (!viewer.isEmpty()) {
+            ownCards(sight, seen, viewer, texts);
+          }
+        });
+  }
+
+  /**
+   * Gives a player the texts of the cards in their own hand and on their own side as soon as a
+   * picture has them, from the referee's texts. The referee has one text for each name, from the
+   * first card of it, which may be in a hidden hand. A card in a hand or a graveyard is as printed,
+   * but one on a battlefield may have another type or color. So a name that is on a battlefield is
+   * left to the player's question, unless it is a token's, which no hand holds.
+   */
+  private static void ownCards(Sight sight, ObjectNode seen, String viewer, ObjectNode texts) {
+    Set<String> changeable = new HashSet<>();
+    List<String> mine = new ArrayList<>();
+    for (JsonNode player : seen.path("players")) {
+      for (JsonNode card : player.path("bf")) {
+        String name = card.path("n").asString("");
+        if (card.path("k").asInt(0) == 0 || !name.endsWith(" Token")) {
+          changeable.add(name);
+        }
+      }
+      if (viewer.equals(player.path("name").asString(""))) {
+        for (String zone : List.of("hand", "gy", "ex", "bf", "cz")) {
+          player.path(zone).forEach(card -> mine.add(card.path("n").asString("")));
+        }
+      }
+    }
+    for (String name : mine) {
+      // A text that a question has brought stays.
+      if (!changeable.contains(name)
+          && !sight.cards.has(name)
+          && texts.get(name) instanceof ObjectNode info) {
+        ObjectNode card = sight.cards.putObject(name);
+        for (String field : List.of("cost", "type", "text", "col")) {
+          card.put(field, info.path(field).asString(""));
+        }
+      }
+    }
   }
 
   /**
@@ -853,6 +897,12 @@ final class Table {
       result = winner + " wins on turn " + turns;
       replay.put("result", result);
     }
+    // A game that had its result before it was stopped keeps its reason.
+    String ended =
+        finished
+            ? lostBy(winner, end.group(3))
+            : loser != null ? "conceded" : reason.equals("stopped") ? "stopped" : "";
+    replay.put("ended", ended);
     if (!finished && detail.isEmpty()) {
       // result.txt starts with the seed, which is never shown.
       text = text.replaceFirst("^seed [^\n]*\n", "");
@@ -897,7 +947,7 @@ final class Table {
       throw new IOException("Something went wrong: " + e);
     }
     synchronized (this) {
-      meta.put("result", result);
+      meta.put("result", result).put("ended", ended);
       coachSaved = seatsCoached;
       done = true;
       int a = winner.equals("Ada") ? 1 : 0;
@@ -906,6 +956,31 @@ final class Table {
       over = Launcher.over(Map.of(winner, 1), 1);
     }
     return summary;
+  }
+
+  /**
+   * Why the other player than the winner lost: "life", "library" or "". Forge's line about the
+   * loser says it. Without that line, the life at the end of the GAME OVER line can.
+   */
+  private synchronized String lostBy(String winner, String lives) {
+    if (!winner.equals(ada.name()) && !winner.equals(ben.name())) {
+      return "";
+    }
+    String loser = winner.equals(ada.name()) ? ben.name() : ada.name();
+    String outcome = "Game Outcome: " + loser + " has lost ";
+    for (int i = frames.size() - 1; i >= 0; i--) {
+      for (JsonNode line : frames.get(i).path("log")) {
+        String said = line.asString("");
+        if (said.startsWith(outcome)) {
+          String why = said.substring(outcome.length()).strip();
+          return why.equals("because life total reached 0")
+              ? "life"
+              : why.equals("trying to draw cards from empty library") ? "library" : "";
+        }
+      }
+    }
+    Matcher life = Pattern.compile("\\b" + loser + " life (-?\\d+)").matcher(lives);
+    return life.find() && Integer.parseInt(life.group(1)) <= 0 ? "life" : "";
   }
 
   /** The person in the one seat that may have a coach. */
@@ -1061,7 +1136,12 @@ final class Table {
    */
   static ObjectNode friendsAnswer(String seat) {
     ObjectNode answer =
-        Games.JSON.createObjectNode().put("id", "").put("live", true).put("result", "");
+        Games.JSON
+            .createObjectNode()
+            .put("id", "")
+            .put("live", true)
+            .put("result", "")
+            .put("ended", "");
     ArrayNode pilots = answer.putArray("pilots");
     for (String name : List.of("Ada", "Ben")) {
       pilots.add(name.equals(seat) ? "you" : "a friend");
@@ -1084,6 +1164,7 @@ final class Table {
       return answer;
     }
     answer.put("id", "friend").put("live", !done).put("result", meta.path("result").asString());
+    answer.put("ended", meta.path("ended").asString());
     // Their own view of the game, also when it is over and nothing is hidden from the owner.
     Sight sight = sights.get(friend);
     ArrayNode frames = answer.withArray("frames");
