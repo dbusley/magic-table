@@ -1,7 +1,7 @@
 ---
 id: "085-small-things-from-the-friend-games"
 title: "Clearer words, a real ending, and card text for everyone"
-version: 3
+version: 4
 status: approved
 depends_on:
   - "075-see-what-a-card-really-is"
@@ -15,6 +15,9 @@ touches:
   - "app/src/main/java/com/dnabusleyllc/magictable/app/Table.java"
   - "app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java"
   - "app/src/test/java/com/dnabusleyllc/magictable/app/FriendTest.java"
+  - "src/test/java/com/dnabusleyllc/magictable/DuelTest.java"
+  - "src/main/java/com/dnabusleyllc/magictable/Duel.java"
+  - "runtime.zip"
   - "README.md"
   - "docs/ARCHITECTURE.md"
   - "specs/README.md"
@@ -30,9 +33,11 @@ Version 2, on the owner's word of 2026-12-30, adds three things: lands stand at 
 
 Version 3, on the owner's word of 2026-12-31: the app tells both pages and the replay how a game ended, and each player gets the text of their own cards right from the start. The page cannot know either by itself.
 
+Version 4, on the owner's word of 2026-12-31: the table tells the printed type and color of a card that is not in play. It told the current ones, of the first card with the name. With a card like Leyline of Transformation, that could show a player that the other one holds the same card.
+
 ## 2. Non-goals
 
-- Any change in the table (the five Java files), and any in the app but the two under "What the app tells".
+- Any change in the table (the five Java files) but the one in point 3 under "What the app tells", and any in the app but the two under "What the app tells".
 - Telling whether the friend's page is still open. That needs the server. That is backlog item 66.
 - `Play again` and what the friend sees after a game. Spec 080 has them.
 - Sounds or movement at the end of a game.
@@ -70,6 +75,8 @@ Two new functions between `// pure:start` and `// pure:end`:
 It says nothing else: no name, no path and none of Forge's words. Who won and when is in `result`, as today.
 
 2. The text of a card (cost, type, text and color) comes to a player together with the picture that has the card in their own hand or on their own side, and does not wait for their next question. It is the printed text. Nothing in it may depend on a card that this player does not see, and no name is sent that they do not see. The rest comes with a question, as today.
+
+3. In the picture of the table (`Duel.java`, `js`), the type and the color of a card that is not in play are the printed ones, whatever changes them in the game. For a card in play they stay the current ones. The form of the picture does not change.
 
 The window of a pile (`#heap`, spec 075) is used for `#read` too. No answer that is sent to the server gets a new form.
 
@@ -191,6 +198,8 @@ The buttons are `Keep` and `Mulligan`. The question stays as it is. The answers 
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/FriendTest.java::theFriendIsToldHowItEnded
 - **AC-18** While the other player decides first about their hand, each player already has the texts of their own hand, and no name or text of a card in the other hand.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/FriendTest.java::yourOwnCardsComeWithTheirText
+- **AC-19** While an effect changes the type or color of cards that are not in play, the picture has their printed type and color, and a player's answer is the same whether or not the other player holds a card with the same name.
+  Check: src/test/java/com/dnabusleyllc/magictable/DuelTest.java::aCardOutOfPlayIsAsPrinted
 
 ## 6. Context files
 
