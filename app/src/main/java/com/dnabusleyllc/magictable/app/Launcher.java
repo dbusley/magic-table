@@ -39,10 +39,15 @@ final class Launcher {
   // The game of the set that is prepared or played, and the newest one before it that had begun.
   private Table playing;
   private Table before;
-  // The link of the newest set with a friend, the friend's seat in it, and its game.
+  // The link, from the first set with a friend on. Only newLink() puts another in its place.
   private Invitation invitation;
+  // The friend's seat in the newest set with a friend, and whether the newest set of all is one.
   private String friendsSeat = "";
+  private boolean withFriend;
+  // The newest game with a friend that had a picture, which the friend is told of until the next
+  // one has, and how many there were.
   private Table friendsGame;
+  private int friendGames;
 
   Launcher(Path folder) {
     this(folder, new Pilots(folder, null));
@@ -82,9 +87,8 @@ final class Launcher {
     }
     if (friends != null) {
       synchronized (this) {
-        String link = invitation == null ? "" : invitation.link();
-        if (invited(link.substring(link.indexOf('=') + 1))) {
-          answer.put("link", link);
+        if (invitation != null) {
+          answer.put("link", invitation.link());
         }
       }
       answer.put("friends", true);
@@ -189,13 +193,16 @@ final class Launcher {
       stopping = false;
       record = over = error = "";
       note = "Getting ready";
-      // The link before this one goes with its Invitation.
-      friendsSeat = ada.equals("friend") ? "Ada" : ben.equals("friend") ? "Ben" : "";
-      invitation = friendsSeat.isEmpty() ? null : new Invitation(friends, System::nanoTime);
-      friendsGame = null;
-      // Before the first game: the friend gets all pictures at once (spec 074).
-      if (invitation != null && pictures != null) {
-        pictures.prepare(cards(format, List.of(deckA, deckB)));
+      withFriend = ada.equals("friend") || ben.equals("friend");
+      if (withFriend) {
+        friendsSeat = ada.equals("friend") ? "Ada" : "Ben";
+        if (invitation == null) {
+          invitation = new Invitation(friends);
+        }
+        // Before the first game: the friend gets all pictures at once (spec 074).
+        if (pictures != null) {
+          pictures.prepare(cards(format, List.of(deckA, deckB)));
+        }
       }
       Table.Player first = new Table.Player("Ada", ada, deckA);
       Table.Player second = new Table.Player("Ben", ben, deckB);
@@ -236,10 +243,6 @@ final class Launcher {
     if (running) {
       stopping = true;
       note = "Stopping";
-      // Before the table is ready, there is no game to look back at.
-      if (invitation != null && !begun(playing)) {
-        invitation.close();
-      }
       if (playing != null) {
         playing.stop();
       }
@@ -313,17 +316,47 @@ final class Launcher {
     return invitation != null && invitation.opens(secret);
   }
 
+  /** Makes a new link, and the old one stops working. Returns the reason why not, or "". */
+  synchronized String newLink() {
+    if (friendGame()) {
+      return "Stop the game with your friend first.";
+    }
+    if (invitation == null) {
+      return "Start a game with a friend first.";
+    }
+    invitation.close();
+    invitation = new Invitation(friends);
+    return "";
+  }
+
+  /** The newest game with a friend that has had a picture, or null. */
+  private synchronized Table friendsGame() {
+    if (withFriend && playing != null && playing != friendsGame && playing.pictured()) {
+      friendsGame = playing;
+      friendGames++;
+    }
+    return friendsGame;
+  }
+
   /** For the friend with this link, or null if it does not work. */
   synchronized ObjectNode shownToFriend(String secret, int from, int decision) {
     if (!invited(secret)) {
       return null;
     }
+    Table game = friendsGame();
     ObjectNode answer =
-        friendsGame == null
-            ? Table.friendsAnswer(friendsSeat)
-            : friendsGame.shownToFriend(from, decision);
-    // Here, under the lock, so that the pictures are those of this game and no other.
-    if (pictures != null) {
+        game == null ? Table.friendsAnswer(friendsSeat) : game.shownToFriend(from, decision);
+    boolean on = game == null ? friendGame() : game == playing;
+    if (game != null) {
+      answer.put("id", "friend-" + friendGames);
+      // Also a game whose files could not be written is over, once its set is.
+      if (!on) {
+        answer.put("live", false);
+      }
+    }
+    // Only during a game, or the pictures would tell of the next one's decks. Here, under the
+    // lock, so that they are those of this game and no other.
+    if (pictures != null && on && answer.get("live").asBoolean()) {
       pictures.nameForFriend(answer);
     }
     return answer;
@@ -331,23 +364,32 @@ final class Launcher {
 
   /** Whether a game with a friend is on. The owner's page then has less fetched (spec 074). */
   synchronized boolean friendGame() {
-    return running && invitation != null;
+    return running && withFriend;
+  }
+
+  /** The friend's game that is on, if `game` is its id. Otherwise null. */
+  private synchronized Table friendsTurn(String game) {
+    Table table = friendsGame();
+    // The table itself refuses one that has ended.
+    return table != null && game.equals("friend-" + friendGames) ? table : null;
   }
 
   /** The answer to the friend's POST /answer, or null if the link does not work. */
-  synchronized String answerFriend(String secret, int decision, String answer) {
+  synchronized String answerFriend(String secret, String game, int decision, String answer) {
     if (!invited(secret)) {
       return null;
     }
-    return friendsGame == null ? Table.NO_SEAT : friendsGame.answerFriend(decision, answer);
+    Table table = friendsTurn(game);
+    return table == null ? Table.NO_SEAT : table.answerFriend(decision, answer);
   }
 
   /** The answer to the friend's POST /concede, or null if the link does not work. */
-  synchronized String concedeFriend(String secret) {
+  synchronized String concedeFriend(String secret, String game) {
     if (!invited(secret)) {
       return null;
     }
-    return friendsGame == null ? Table.NO_SEAT : friendsGame.concedeFriend();
+    Table table = friendsTurn(game);
+    return table == null ? Table.NO_SEAT : table.concedeFriend();
   }
 
   private synchronized boolean stopping() {
@@ -392,7 +434,6 @@ final class Launcher {
       String coach) {
     Map<String, Integer> wins = new HashMap<>();
     String problem = "";
-    boolean ended = false;
     try {
       Map<String, Pilots.Model> models = load(ada, ben);
       for (int number = 1; models != null && number <= games; number++) {
@@ -422,13 +463,11 @@ final class Launcher {
             break;
           }
           playing = table;
-          friendsGame = invitation == null ? null : table;
         }
         ObjectNode game = table.play();
         if (game == null) {
           break;
         }
-        ended = true;
         count(game, number, wins);
         // As app.py: the next game would only find the server gone again.
         if (game.get("winner").asString().equals("void")
@@ -442,14 +481,6 @@ final class Launcher {
       problem = "Something went wrong: " + e;
     } finally {
       synchronized (this) {
-        if (invitation != null) {
-          // Not ended: the table did not start, or did not end as a game does.
-          if (ended) {
-            invitation.over();
-          } else {
-            invitation.close();
-          }
-        }
         keep();
         if (!problem.isEmpty()) {
           error = problem;
@@ -489,6 +520,8 @@ final class Launcher {
 
   /** Puts the game that was played where the page finds it until the next one has begun. */
   private synchronized void keep() {
+    // Counted also if the friend never asked while it was on.
+    friendsGame();
     if (begun(playing)) {
       before = playing;
     }
