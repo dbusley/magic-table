@@ -2,7 +2,7 @@
 id: "098-say-your-move"
 title: "Type or dictate your move"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "045-play-in-the-browser"
   - "085-small-things-from-the-friend-games"
