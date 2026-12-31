@@ -2,7 +2,7 @@
 id: "085-small-things-from-the-friend-games"
 title: "Clearer words, a real ending, and card text for everyone"
 version: 4
-status: approved
+status: implemented
 depends_on:
   - "075-see-what-a-card-really-is"
   - "077-see-that-something-happened"
