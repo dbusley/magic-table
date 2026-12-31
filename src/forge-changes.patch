@@ -41,7 +41,7 @@ diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,2314 @@
+@@ -0,0 +1,2318 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -434,7 +434,11 @@ new file mode 100644
 +    }
 +    String l = s.toLowerCase();
 +    for (int i = 0; i < opts.size(); i++) if (opts.get(i).toLowerCase().equals(l)) return i;
-+    for (int i = 0; i < opts.size(); i++) if (opts.get(i).toLowerCase().contains(l)) return i;
++    // A number is matched whole, so that id1 is not found in id1000001.
++    Pattern in =
++        Pattern.compile((l.matches("id\\d+") ? "\\b%s\\b" : "%s").formatted(Pattern.quote(l)));
++    for (int i = 0; i < opts.size(); i++)
++      if (in.matcher(opts.get(i).toLowerCase()).find()) return i;
 +    return -1;
 +  }
 +
@@ -1076,7 +1080,7 @@ new file mode 100644
 +              + " by "
 +              + si.getActivatingPlayer()
 +              + " - "
-+              + si.getStackDescription());
++              + SeatView.forgeText(g, si.getStackDescription()));
 +  }
 +
 +  // ---- priority
@@ -1940,7 +1944,7 @@ new file mode 100644
 +      Card c,
 +      Map<String, Object> pa) {
 +    if (msg != null && msg.startsWith("Do you want to play")) return true;
-+    return about(sa, () -> yesNo(src(sa) + msg));
++    return about(sa, () -> yesNo(SeatView.forgeText(getGame(), src(sa) + msg)));
 +  }
 +
 +  @Override

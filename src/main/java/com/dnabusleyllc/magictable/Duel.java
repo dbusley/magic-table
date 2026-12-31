@@ -485,7 +485,7 @@ public class Duel {
                       + ",\"by\":"
                       + q(String.valueOf(si.getActivatingPlayer()))
                       + ",\"d\":"
-                      + q(si.getStackDescription())
+                      + q(SeatView.forgeText(g, si.getStackDescription()))
                       + "}");
           f = false;
         }
@@ -493,7 +493,7 @@ public class Duel {
         b.append("],\"nlog\":" + l.size() + ",\"log\":[");
         f = true;
         for (int i = Math.min(39, l.size() - 1); i >= 0; i--) {
-          b.append(f ? "" : ",").append(q(String.valueOf(l.get(i))));
+          b.append(f ? "" : ",").append(q(SeatView.forgeText(g, String.valueOf(l.get(i)))));
           f = false;
         }
         b.append("],\"cards\":{");

@@ -390,7 +390,11 @@ public class ClaudeController extends PlayerControllerAi {
     }
     String l = s.toLowerCase();
     for (int i = 0; i < opts.size(); i++) if (opts.get(i).toLowerCase().equals(l)) return i;
-    for (int i = 0; i < opts.size(); i++) if (opts.get(i).toLowerCase().contains(l)) return i;
+    // A number is matched whole, so that id1 is not found in id1000001.
+    Pattern in =
+        Pattern.compile((l.matches("id\\d+") ? "\\b%s\\b" : "%s").formatted(Pattern.quote(l)));
+    for (int i = 0; i < opts.size(); i++)
+      if (in.matcher(opts.get(i).toLowerCase()).find()) return i;
     return -1;
   }
 
@@ -1032,7 +1036,7 @@ public class ClaudeController extends PlayerControllerAi {
               + " by "
               + si.getActivatingPlayer()
               + " - "
-              + si.getStackDescription());
+              + SeatView.forgeText(g, si.getStackDescription()));
   }
 
   // ---- priority
@@ -1896,7 +1900,7 @@ public class ClaudeController extends PlayerControllerAi {
       Card c,
       Map<String, Object> pa) {
     if (msg != null && msg.startsWith("Do you want to play")) return true;
-    return about(sa, () -> yesNo(src(sa) + msg));
+    return about(sa, () -> yesNo(SeatView.forgeText(getGame(), src(sa) + msg)));
   }
 
   @Override
