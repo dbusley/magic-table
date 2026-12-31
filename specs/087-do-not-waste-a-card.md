@@ -141,6 +141,4 @@ About 260 lines of code are expected, 110 of them in Java.
 
 ## 7. Open questions
 
-1. **Does the question for the way to pay come for models too?** If not, they need a rule, such as the first way that can be paid. Suggestion: yes, ask them. It is a real choice in the game, and only two of our decks have such a card.
-2. **Does a card with one unusual cost need a second click?** It costs one click each time for cards such as those with evoke, and only while the ordinary cost cannot be paid. Suggestion: yes, because the wrong click cannot be taken back.
-3. **Is a click ignored until the mouse has moved?** Someone who wants to play two cards from the same place without moving the mouse has to move it a little. Suggestion: yes. In the test one player saw this often.
+None

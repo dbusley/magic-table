@@ -121,6 +121,4 @@ About 300 lines of code are expected, most of them in `viewer.html`.
 
 ## 7. Open questions
 
-1. **May models be told that a spell fizzled?** It is public, but it changes what they read, so results before and after are not quite the same. Suggestion: yes. The case is rare, and hiding it from them would need a second rule for the same log.
-2. **Keywords on the card in words?** They make a creature one short line higher. Icons would be smaller, but have to be learned. Suggestion: words, and only for creatures in play.
-3. **May the browser remember the last decks and seats?** Today it remembers only whether the sound is off. Suggestion: yes. It holds no name, no key and no link.
+None
