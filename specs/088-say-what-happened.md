@@ -2,7 +2,7 @@
 id: "088-say-what-happened"
 title: "The page says what happened"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "077-see-that-something-happened"
   - "085-small-things-from-the-friend-games"
