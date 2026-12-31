@@ -1080,7 +1080,7 @@ new file mode 100644
 +              + " by "
 +              + si.getActivatingPlayer()
 +              + " - "
-+              + SeatView.forgeText(g, si.getStackDescription()));
++              + si.getStackDescription());
 +  }
 +
 +  // ---- priority
@@ -1944,7 +1944,7 @@ new file mode 100644
 +      Card c,
 +      Map<String, Object> pa) {
 +    if (msg != null && msg.startsWith("Do you want to play")) return true;
-+    return about(sa, () -> yesNo(SeatView.forgeText(getGame(), src(sa) + msg)));
++    return about(sa, () -> yesNo(src(sa) + msg));
 +  }
 +
 +  @Override
@@ -2403,3 +2403,42 @@ index b74e748f..ea1619d1 100644
      }
  
      @Override
+diff --git a/forge-game/src/main/java/forge/game/ability/effects/ChangeCombatantsEffect.java b/forge-game/src/main/java/forge/game/ability/effects/ChangeCombatantsEffect.java
+index 69cd96c..f1f3111 100644
+--- a/forge-game/src/main/java/forge/game/ability/effects/ChangeCombatantsEffect.java
++++ b/forge-game/src/main/java/forge/game/ability/effects/ChangeCombatantsEffect.java
+@@ -38,7 +38,7 @@ public class ChangeCombatantsEffect extends SpellAbilityEffect {
+ 
+         // TODO: may expand this effect for defined blocker (False Orders, General Jarkeld, Sorrow's Path, Ydwen Efreet)
+         for (final Card c : getTargetCards(sa)) {
+-            String cardString = c.getTranslatedName() + " (" + c.getId() + ")";
++            String cardString = c.getTranslatedName() + " (" + (c.isFaceDown() ? "H" + c.getHiddenId() : c.getId()) + ")";
+             if (isOptional && !activator.getController().confirmAction(sa, null,
+                     Localizer.getInstance().getMessage("lblChangeCombatantOption", cardString), c,
+                     PlayerController.affectedCardsParams(Collections.singletonList(c)))) {
+diff --git a/forge-game/src/main/java/forge/game/ability/effects/ControlGainEffect.java b/forge-game/src/main/java/forge/game/ability/effects/ControlGainEffect.java
+index 197fdcb..13840ed 100644
+--- a/forge-game/src/main/java/forge/game/ability/effects/ControlGainEffect.java
++++ b/forge-game/src/main/java/forge/game/ability/effects/ControlGainEffect.java
+@@ -46,7 +46,7 @@ public class ControlGainEffect extends SpellAbilityEffect {
+             for (final Card c : tgts) {
+                 sb.append(" ");
+                 if (c.isFaceDown()) {
+-                    sb.append("Face-down creature (").append(c.getId()).append(')');
++                    sb.append("Face-down creature (H").append(c.getHiddenId()).append(')');
+                 } else {
+                     sb.append(c);
+                 }
+diff --git a/forge-game/src/main/java/forge/game/card/CardView.java b/forge-game/src/main/java/forge/game/card/CardView.java
+index ce81e36..05a6e9e 100644
+--- a/forge-game/src/main/java/forge/game/card/CardView.java
++++ b/forge-game/src/main/java/forge/game/card/CardView.java
+@@ -1228,7 +1228,7 @@ public class CardView extends GameEntityView {
+                 }
+             }
+         }
+-        return (zone + ' ' + CardTranslation.getTranslatedName(name) + " (" + getId() + ")").trim();
++        return (zone + ' ' + CardTranslation.getTranslatedName(name) + " (" + (isFaceDown() ? "H" + getHiddenId() : getId()) + ")").trim();
+     }
+ 
+     public class CardStateView extends TrackableObject implements ITranslatable {

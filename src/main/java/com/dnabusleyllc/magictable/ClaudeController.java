@@ -1036,7 +1036,7 @@ public class ClaudeController extends PlayerControllerAi {
               + " by "
               + si.getActivatingPlayer()
               + " - "
-              + SeatView.forgeText(g, si.getStackDescription()));
+              + si.getStackDescription());
   }
 
   // ---- priority
@@ -1900,7 +1900,7 @@ public class ClaudeController extends PlayerControllerAi {
       Card c,
       Map<String, Object> pa) {
     if (msg != null && msg.startsWith("Do you want to play")) return true;
-    return about(sa, () -> yesNo(SeatView.forgeText(getGame(), src(sa) + msg)));
+    return about(sa, () -> yesNo(src(sa) + msg));
   }
 
   @Override

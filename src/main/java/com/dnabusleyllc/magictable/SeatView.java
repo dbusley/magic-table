@@ -33,7 +33,6 @@ import forge.util.collect.FCollectionView;
 import java.lang.reflect.RecordComponent;
 import java.util.*;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 
 /**
  * One question to a seat as data: what the seat may know, and nothing else. It only reads the game.
@@ -165,7 +164,7 @@ public record SeatView(
               number(host),
               host.getName(),
               String.valueOf(si.getActivatingPlayer()),
-              forgeText(g, si.getStackDescription())));
+              si.getStackDescription()));
     }
     for (Player p : List.of(o, player))
       for (Card c : p.getCardsIn(ZoneType.Battlefield)) if (c.isToken()) tokens.put(c.getName(), c);
@@ -322,26 +321,6 @@ public record SeatView(
         if (p.getCommanderDamage(c) > 0)
           r.add(new Struck(owner.getName(), commanderName(c), p.getCommanderDamage(c)));
     return r;
-  }
-
-  // Two of Forge's effects call a face-down card by its ordinary number: ControlGainEffect by
-  // these words, ChangeCombatantsEffect by no name before the number.
-  private static final Pattern NUMBERED = Pattern.compile("(Face-down creature | {2})\\((\\d+)\\)");
-
-  /**
-   * Forge's text with H and the hidden number for a card that it calls face down and that still is.
-   * For one that has been turned face up since, the number is left out.
-   */
-  static String forgeText(Game g, String text) {
-    return NUMBERED
-        .matcher(text)
-        .replaceAll(
-            m -> {
-              Card c = g.findById(Integer.parseInt(m.group(2)));
-              return c != null && c.isFaceDown()
-                  ? m.group(1) + "(H" + (number(c) - FACE_DOWN) + ")"
-                  : m.group(1).stripTrailing();
-            });
   }
 
   private static List<Shown> shown(Iterable<Card> cards, Player viewer) {

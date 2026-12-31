@@ -2840,22 +2840,96 @@ class SeatViewTest {
   }
 
   @Test
-  void oldStackTextSaysNoMoreThanIsPublic() {
+  void stackTextStaysAsItWasMade() {
+    // Made while the card was face down, also when it is turned up.
     Board b = atTheTreason("Serra Angel", 0);
-    Card down = faceDownOnTheBattlefield(b);
-    assertTrue(down.turnFaceUp(null));
-    b.pilot.show(() -> new SeatView.Question("priority", "", 1, 1, List.of()));
-    String text = str(map(list(view(b), "stack").get(0)), "text");
-    assertTrue(text.contains("control of Face-down creature until end of turn."), text);
+    assertTrue(faceDownOnTheBattlefield(b).turnFaceUp(null));
+    assertTrue(stackText(b).contains("control of Face-down creature (H1) until"), stackText(b));
 
-    // Made while it was face up, the text keeps its number, also when the card is turned down.
+    // Made while it was face up, also when it is turned down.
     b = new Board();
     Card angel = b.theirs("Serra Angel");
     b.theyCast("Act of Treason", angel);
     b.faceDown(angel);
+    String made = "control of Serra Angel (" + angel.getId() + ") until";
+    assertTrue(stackText(b).contains(made), stackText(b));
+  }
+
+  /** The text of the top of the stack, in a view made now. */
+  private static String stackText(Board b) {
     b.pilot.show(() -> new SeatView.Question("priority", "", 1, 1, List.of()));
-    text = str(map(list(view(b), "stack").get(0)), "text");
-    assertTrue(text.contains("Serra Angel (" + angel.getId() + ")"), text);
+    return str(map(list(view(b), "stack").get(0)), "text");
+  }
+
+  /**
+   * Their face-down Serra Angel is the target of an Act of Treason. They answer by returning it to
+   * their hand, and then put it, or the other card of their hand, face down again.
+   */
+  private static Board afterTheReturn(boolean theSameCard, boolean exiled) {
+    Board b = new Board();
+    b.yours("Mountain");
+    b.inHand("Shock");
+    Card down = b.faceDown(b.theirs("Serra Angel"));
+    Card other = b.theirHand("Grizzly Bears");
+    b.theyCast("Act of Treason", down);
+    b.theyCast("Unsummon", down);
+    b.game.getStack().resolveStack();
+    Card back =
+        b.game.getCardsIn(ZoneType.Hand).stream()
+            .filter(c -> c.getName().equals("Serra Angel"))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("not returned\n" + b.text()));
+    Card again = theSameCard ? back : other;
+    if (exiled) b.game.getAction().exile(again, null, AbilityKey.newMap()).turnFaceDown(true);
+    else {
+      SpellAbility sa = ability(b.game.getCardsIn(ZoneType.Battlefield).get(0), "DB$ Manifest");
+      again.manifest(b.them, sa, AbilityKey.newMap());
+    }
+    priority(b, "ok");
+    return b;
+  }
+
+  /** The picture as the person in the first seat gets it: without the other hand and its cards. */
+  private static Map<String, Object> withoutTheirHand(Board b) {
+    Map<String, Object> picture = picture(b);
+    map(list(picture, "players").get(1)).remove("hand");
+    picture.remove("cards");
+    return picture;
+  }
+
+  @Test
+  void anOldTextSaysNothingAboutTheNextFaceDownCard() {
+    for (boolean exiled : new boolean[] {false, true}) {
+      Board one = afterTheReturn(true, exiled), other = afterTheReturn(false, exiled);
+      assertEquals(one.text(), other.text());
+      assertEquals(one.views(), other.views());
+      assertEquals(withoutTheirHand(one), withoutTheirHand(other));
+      String text = str(map(list(view(one), "stack").get(0)), "text");
+      assertTrue(text.contains("control of Face-down creature (H1) until"), text);
+    }
+  }
+
+  @Test
+  void aNamedFaceDownCardHasNoOrdinaryNumberInForgesText() {
+    Board b = new Board();
+    b.yours("Mountain");
+    b.inHand("Shock");
+    Card down = b.faceDown(b.theirs("Serra Angel"));
+    Card paper = b.theirs("Psychic Paper");
+    paper.attachToEntity(down, null);
+    paper.addNamedCard("Grizzly Bears");
+    paper.setChosenType("Bear");
+    b.game.getAction().checkStaticAbilities();
+    assertEquals("Grizzly Bears", down.getName());
+    b.theyCast("Shock", down);
+    priority(b, "ok");
+    String picture = Duel.spectate(b.game);
+    for (String told : List.of(b.text(), b.views().get(0), picture)) {
+      assertTrue(told.contains("Grizzly Bears (H1)"), told);
+      assertFalse(told.contains("Grizzly Bears (" + down.getId() + ")"), told);
+    }
+    // A card that lies face up keeps its ordinary number.
+    assertEquals("Psychic Paper (" + paper.getId() + ")", paper.toString());
   }
 
   @Test
