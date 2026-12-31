@@ -161,11 +161,6 @@ Expect about 200 lines of code in three files: 180 in `viewer.html`, 12 in `tool
 - **AC-9** A name, a reason and a problem with HTML in them are shown as text.
   Check: tests/test_viewer.py::Seat.test_builds_no_html_from_text
 
-- **AC-16** The tag stands on the right cards, players and entries of the stack for a cast, a land, a target, an attack, a block and a card with a list, and on nothing else. A group says how many. It goes with the advice, and there is none for advice with another decision number, while looking back, in a replay, or without a coach.
-  Check: tests/test_viewer.py::Seat.test_the_suggested_card_is_marked
-- **AC-17** With the tag, a click on the card sends the same answer as without it, and nothing on the board moves when it comes.
-  Check: tests/test_viewer.py::Seat.test_the_coachs_tag_changes_nothing
-
 **Afterwards**
 
 - **AC-10** `reviewed` gives the lines of section 4 for advice that was followed, not followed and never seen, and for a coach that was turned on and off. They are there in a replay, and not while the game is on.
@@ -183,6 +178,13 @@ Expect about 200 lines of code in three files: 180 in `viewer.html`, 12 in `tool
   Check: manual: at window widths of 1400, 900 and 600 pixels, watch a question of ten or more choices while the advice comes, with a reason of 300 characters.
 - **AC-15** Two of the owner's own tabs, and the other two servers.
   Check: manual: open the game in two tabs and answer in one: the advice goes in both. Open the menu with `python3 app.py`: there is no `Coach`.
+
+**The mark on the board**
+
+- **AC-16** The tag stands on the right cards, players and entries of the stack for a cast, a land, a target, an attack, a block and a card with a list, and on nothing else. A group says how many. It goes with the advice, and there is none for advice with another decision number, while looking back, in a replay, or without a coach.
+  Check: tests/test_viewer.py::Seat.test_the_suggested_card_is_marked
+- **AC-17** With the tag, a click on the card sends the same answer as without it, and nothing on the board moves when it comes.
+  Check: tests/test_viewer.py::Seat.test_the_coachs_tag_changes_nothing
 
 ## 6. Context files
 
