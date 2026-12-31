@@ -2,7 +2,7 @@
 id: "082-share-divided-damage"
 title: "Choose how divided damage and counters are shared"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "045-play-in-the-browser"
 produces: []
