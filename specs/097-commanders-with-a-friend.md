@@ -132,5 +132,4 @@ A deck of 100 cards can have more than 60 different ones, and the app fetches on
 
 ## 7. Open questions
 
-1. **How long should a friend's page wait for the pictures of two large decks?** At one picture each second, two new 100-card decks take two to three minutes. Today's limit is two minutes, and what is missing then stays missing for that game. Suggestion: two minutes, or two seconds for each missing picture if that is longer. So up to about five minutes, and only the first time that the decks are played.
-2. **Should this wait until a friend can pick their own deck?** So far the owner picks both, and with a commander the choice of a deck is more personal. Suggestion: no. The owner picks both for now, and picking from the friend's page becomes a spec of its own if you want it.
+None
