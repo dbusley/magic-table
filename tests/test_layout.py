@@ -448,11 +448,26 @@ const done=async size=>{const{T,at,cdp,run,comes,check}=await open(size);await c
 """
 
 
+# what the player has to choose between is all there, in a window that never scrolls sideways
+PAY = r"""
+const whole=async size=>{const{at,run,comes,check}=await open(size);
+  await comes(E('pay'));
+  const got=await run(`(()=>{const ch=document.querySelector('#ch'),all=[...ch.querySelectorAll('button')];
+    const cut=all.filter(b=>[b,...b.querySelectorAll('*')].some(e=>e.scrollHeight>e.clientHeight&&e.clientHeight||e.scrollWidth>e.clientWidth&&e.clientWidth)).map(b=>b.textContent.slice(0,12));
+    const no=all.at(-1);no.scrollIntoView({block:'nearest'});const r=no.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return{n:all.length,cut,wide:ch.scrollWidth-ch.clientWidth,no:no.textContent,reach:no.contains(hit)}})()`);
+  check(got.n==3&&!got.cut.length,`${at}: cut: ${got.n} ${got.cut.join(' / ')}`);
+  check(got.wide<=0,`${at}: the window scrolls sideways by ${got.wide}`);
+  check(got.no=='Do not cast it'&&got.reach,`${at}: ${got.no} is out of reach`)};
+"""
+
+
 def script(tasks):
     """The servers and windows of MEASURE, and these tasks."""
     return (
         MEASURE.split('try{await Promise.all(')[0]
         + SLIDE
+        + PAY
         + tasks
         + r"""
 finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
@@ -462,6 +477,7 @@ process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);proce
 
 
 SLIDE_PAGE = script('try{await slide([1440,813])}')
+PAY_PAGE = script('try{await Promise.all([[1440,813],[900,700],[390,844]].map(whole))}')
 DONE_PAGE = script('try{await Promise.all([[1440,813],[900,700]].map(done))}')
 
 # the windows, the servers and the switch for the scroll bars of the script above, and these measurements
@@ -488,6 +504,9 @@ class Layout(unittest.TestCase):
 
     def test_nothing_slides_under_the_mouse(self):
         self.measure('permanent', SLIDE_PAGE)
+
+    def test_the_effects_to_pay_for_are_whole(self):
+        self.measure('permanent', PAY_PAGE)
 
     def test_done_stays_at_its_place(self):
         self.measure('permanent', DONE_PAGE)

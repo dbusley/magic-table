@@ -2569,6 +2569,26 @@ class SeatViewTest {
     assertTrue(b.game.getStack().isEmpty());
     assertFalse(tappedLands(b));
 
+    // where the number is not what is paid, there is no highest one to find
+    for (String name : List.of("Voodoo Doll", "Stir the Grave")) {
+      Board one = new Board(true);
+      for (int i = 0; i < 3; i++) one.yours("Swamp");
+      one.yourGraveyard("Grizzly Bears");
+      boolean spell = name.startsWith("Stir");
+      Card card = spell ? one.inHand(name) : one.yours(name);
+      priority(one, "pass");
+      String id =
+          choices(one).stream()
+              .filter(c -> !str(c, "kind").equals("tap") && c.get("card") != null)
+              .filter(c -> num(map(c.get("card")), "id") == card.getId())
+              .map(c -> str(c, "id"))
+              .findFirst()
+              .orElseThrow(() -> new AssertionError(view(one).toString()));
+      SpellAbility sa = priority(one, id).get(0);
+      run(one, p -> p.playChosenSpellAbility(sa), "none");
+      assertEquals(upTo(10), numbersOfX(one), name);
+    }
+
     // a model is asked as before
     b = new Board();
     b.yours("Mountain");

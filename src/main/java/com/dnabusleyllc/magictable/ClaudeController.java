@@ -1573,6 +1573,11 @@ public class ClaudeController extends PlayerControllerAi {
     Integer was = sa.getXManaCostPaid();
     int top = 0;
     try {
+      // Some cards work their X out themselves. Then no number costs more, and none is the highest.
+      sa.setXManaCostPaid(0);
+      int none = unpaid(sa).getConvertedManaCost();
+      sa.setXManaCostPaid(999);
+      if (unpaid(sa).getConvertedManaCost() == none) return 10;
       while (top < 999) {
         sa.setXManaCostPaid(top + 1);
         if (!ComputerUtilCost.canPayCost(sa, player, false)) break;
