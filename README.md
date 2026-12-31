@@ -163,7 +163,7 @@ Each battlefield scrolls by itself, so both players' life and hands stay in view
 
 You can pause, step back and replay. Finished games stay in `games/`. The app lists them after you press Cancel in its menu, and `python3 viewer.py` opens them too.
 
-**The chance to win.** After the number of cards in a player's library, the page says such as "62% to win". It is an estimate from the life, lands, creatures and cards in hand at the start of the turn, from a model that learned from games between Forge's AI and small local models. In your own game you see only yours, worked out from what you can see. A game with a friend shows none, and neither does Brawl, Commander or a game between two people. It needs no Python and no package. `training/export.py` puts the model into the page, after a change of `training/model.py` (spec 072).
+**The chance to win.** After the number of cards in a player's library, the page says such as "62% to win". It is an estimate from the life, lands, creatures and cards in hand at the start of the turn, from a model that learned from games between Forge's AI and small local models. In your own game you see only yours, worked out from what you can see. A game with a friend shows none, and neither does Brawl, Commander or a game between two people. It needs no Python and no package. The button `Chance` under the board opens a graph of this number over all turns, and a click on it goes to that turn (spec 081). `training/export.py` puts the model into the page, after a change of `training/model.py` (spec 072).
 
 Turns are counted for each player, as players do: "Ada's turn 3" is the third turn Ada takes. The files in `games/` keep Forge's number, which counts the turns of both players in one row.
 

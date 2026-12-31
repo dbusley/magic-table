@@ -2,7 +2,7 @@
 <style>
 :root{--bg:#15201d;--felt:#1b2a26;--line:#2f433d;--ink:#e9ece4;--dim:#9db0a8;--gold:#e2b45c;--red:#e2674f;--card:#f3eee1;--cink:#22201b;--tint-w:#423c26;--tint-u:#16344f;--tint-b:#30203f;--tint-r:#4a211b;--tint-g:#1b3d25;--tint-n:#2b2f31;--edge:#8ea39a;--hit:#ff8a73;--up:#8fd19a;--block:#6fa8dc}
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) 340px;height:100vh}
-main{grid-column:1;grid-row:2}aside{grid-column:2;grid-row:2/4}footer{grid-row:4}
+main{grid-column:1;grid-row:2}aside{grid-column:2;grid-row:2}footer{grid-row:4}
 button,select{font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}button:hover,select:hover{border-color:var(--dim)}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button[aria-pressed=true]{background:var(--gold);color:#241a06;border-color:var(--gold)}
 #top{grid-column:1/-1}header{display:flex;gap:14px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line)}header b{font-size:15px}#turn{color:var(--dim)}#rec{margin-left:auto;color:var(--dim)}
 header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;padding:5px 10px;border:1px solid var(--gold);border-radius:6px;background:var(--felt);overflow-wrap:anywhere}#table.lost{opacity:.5}
@@ -40,7 +40,10 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 #phases{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;padding:3px 16px;border-top:1px solid var(--line)}#whose{color:var(--dim);margin-right:8px}#phases button{flex:0 1 58px;min-width:0;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px 0 1px;background:none;border:0;color:var(--dim)}#phases svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}#phases span{font-size:11px;line-height:13px;white-space:nowrap;visibility:hidden}#phases button:hover span,#phases button:focus-visible span{visibility:visible}#phases button[aria-disabled=true]{cursor:default}#phases button[aria-disabled=true]:not([aria-current]){opacity:.55}#phases button[aria-current]{color:var(--gold)}#phases button[aria-current] svg{transform:scale(1.3)}#phases button[aria-current] span{visibility:visible;font-weight:700;text-decoration:underline}#phases button.go{box-shadow:0 0 0 2px var(--gold);border-radius:8px;color:var(--ink)}#phases button.go span{visibility:visible}
 aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}aside section{display:flex;flex-direction:column;flex:1;min-height:0;border-bottom:1px solid var(--line)}h2,summary{font-size:13px;margin:0;padding:9px 14px 5px;color:var(--dim);font-weight:600}summary{cursor:pointer}summary:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}.sc{overflow:auto;padding:0 14px 10px;flex:1;overflow-anchor:none}#log{max-height:40vh}
 .act{display:block;width:100%;padding:3px 2px;border:0;background:none;text-align:left;font-size:13px}.act:focus-visible{outline-offset:-2px}.why,.tag{font-style:normal;font-size:11px;margin-left:6px}.why{color:var(--gold);border-bottom:1px dotted}.tag{border:1px solid var(--red);border-radius:4px;padding:0 5px;white-space:nowrap}.l{font-size:12.5px;padding:2px 0;color:var(--dim)}.l.T{color:var(--ink);font-weight:650;padding-top:8px}
-footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px;border-top:1px solid var(--line)}#pos{flex:1;accent-color:var(--gold);min-width:80px}#at{color:var(--dim);font-variant-numeric:tabular-nums;min-width:92px;text-align:right}
+footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px;border-top:1px solid var(--line)}
+/* the graph of the chance to win (spec 081) */
+#curve{grid-column:1/-1;grid-row:3;position:relative;display:flex;gap:12px;height:72px;padding:6px 16px;border-top:1px solid var(--line);background:var(--bg)}#curve>div{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;line-height:12px;color:var(--dim);white-space:nowrap}#curve>svg{flex:1;min-width:0;height:100%;overflow:visible;cursor:pointer}#curve>p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#curve rect{fill:transparent}#curve :is(line,circle){stroke:var(--gold);stroke-width:2;fill:var(--gold);pointer-events:none}#curve circle{stroke:none}#curve .half{stroke:var(--line);stroke-width:1}#curve .mark{stroke:var(--ink);stroke-width:1}#curve .later{opacity:.35}#odds[aria-expanded=true]{border-color:var(--gold);color:var(--gold)}#pos{flex:1;accent-color:var(--gold);min-width:80px}#at{color:var(--dim);font-variant-numeric:tabular-nums;min-width:92px;text-align:right}
 #foes{display:flex}#foes>.side{flex:1;min-width:0}
 /* the strip between the halves (spec 076). Its height is one for every question, so the halves do not jump. What does not
    fit opens over the board, against the strip */
@@ -76,7 +79,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 #b_said{margin:10px 0 0}#b_said:empty{margin:0}#b_problems{margin:6px 0 0;padding-left:18px;max-height:22vh;overflow:auto;color:#ffab98;overflow-wrap:anywhere}#b_problems:empty{display:none}#b_problems button{text-align:left;margin:2px 0}#builder .end{flex-wrap:wrap;align-items:center}
 #invite{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}#invite label{flex:1 1 20em;display:flex;gap:8px;align-items:center;min-width:0;color:var(--dim)}#link{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}#nolink{grid-column:1/-1;margin:0;padding:16px}
 [hidden]{display:none!important}@media(max-width:560px){.two,.opts{grid-template-columns:1fr}#whose{flex-basis:100%;margin:0;text-align:center}#phases button{flex:1 1 0;max-width:58px}}
-@media(max-width:860px){/* here the page scrolls, and what is at its top must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}html,body{height:auto}body{grid-template:auto auto auto auto/minmax(0,1fr)}main,aside,footer{grid-column:1}aside{grid-row:3}footer{grid-row:4}.seated footer{position:static}.seated header{white-space:normal}#ask{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;height:350px;padding-inline:10px}#msg{flex:none}#ask>#mid{flex:none;height:auto;max-height:36px;flex-direction:row;overflow:auto}#ask>#mid:has(>.list){height:50px;max-height:none;overflow:visible}#words{flex:none;height:auto;max-height:58px}#words:has(>#later:not([hidden]),>#rematch:not([hidden])){max-height:none}#moves{flex:1 1 0;max-width:none;height:auto;min-height:0;flex-wrap:wrap;align-content:center;justify-content:flex-end}#pass{flex:0 0 100%;flex-direction:column;align-self:auto;align-items:stretch}#pass>div{width:auto;display:flex;gap:8px;align-items:flex-start}#pass button{width:136px;flex:none}#pass p{flex:1;margin:0}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
+@media(max-width:860px){/* here the page scrolls, and what is at its top must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}html,body{height:auto}body{grid-template:auto auto auto auto auto/minmax(0,1fr)}main,aside,footer{grid-column:1}aside{grid-row:3}footer{grid-row:5}#curve{grid-row:4;position:sticky;bottom:var(--foot,0);padding-inline:10px}.seated #curve{position:relative;bottom:auto}/* the button takes no line of its own: with its gap it is as wide as what the slider gives up, so the row breaks where it did */footer:has(>#odds:not([hidden]))>#odds{flex:none;width:62px;padding-inline:0}footer:has(>#odds:not([hidden]))>#pos{min-width:9px}footer:has(>#odds:not([hidden]))>:is(#pos,#at,#speed,#hands,#live){order:1}.seated footer{position:static}.seated header{white-space:normal}#ask{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;height:350px;padding-inline:10px}#msg{flex:none}#ask>#mid{flex:none;height:auto;max-height:36px;flex-direction:row;overflow:auto}#ask>#mid:has(>.list){height:50px;max-height:none;overflow:visible}#words{flex:none;height:auto;max-height:58px}#words:has(>#later:not([hidden]),>#rematch:not([hidden])){max-height:none}#moves{flex:1 1 0;max-width:none;height:auto;min-height:0;flex-wrap:wrap;align-content:center;justify-content:flex-end}#pass{flex:0 0 100%;flex-direction:column;align-self:auto;align-items:stretch}#pass>div{width:auto;display:flex;gap:8px;align-items:flex-start}#pass button{width:136px;flex:none}#pass p{flex:1;margin:0}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
 /* the coach (spec 067). The strip and its padding grow by the same, so all below the advice is as without one. The word on a
    suggested button lies on its edge and takes no room */
 #ask.coached{--adv:62px;height:calc(128px + var(--adv));padding-top:calc(3px + var(--adv))}#ask.coached>#msg{margin:calc(0px - var(--adv)) 0 var(--adv)}
@@ -116,7 +119,8 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 <section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="msg"><div id="said"><div id="told" role="alert"></div><p id="went" role="status"></p></div></div><div id="advice" tabindex="0" hidden><p aria-live="polite"></p><small></small></div><div id="words"><div id="line"><span id="count" role="status"></span><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details></div><p id="q" role="status"></p><p id="later" role="status" hidden></p><button id="rematch" type="button" hidden>Play again</button></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
 <div class="side me"></div></main>
 <aside><section><h2>What happened</h2><div class="sc" id="acts" tabindex="0"></div></section><p id="note" hidden><span>Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</span><span>Card pictures from Scryfall</span></p><details><summary>Full game log</summary><div class="sc" id="log" tabindex="0"></div></details></aside>
-<footer><button id="prev" aria-label="Back one step">Back</button><button id="play">Pause</button><button id="next" aria-label="Forward one step">Next</button><input id="pos" type="range" min="0" max="0" value="0" aria-label="Position in the game"><span id="at"></span><select id="speed" aria-label="Replay speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="300">Fast</option></select><button id="hands" aria-pressed="true">Hands</button><button id="live" aria-pressed="true">Live</button></footer>
+<footer><button id="prev" aria-label="Back one step">Back</button><button id="play">Pause</button><button id="next" aria-label="Forward one step">Next</button><input id="pos" type="range" min="0" max="0" value="0" aria-label="Position in the game"><span id="at"></span><button id="odds" type="button" aria-expanded="false" aria-controls="curve" hidden>Chance</button><select id="speed" aria-label="Replay speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="300">Fast</option></select><button id="hands" aria-pressed="true">Hands</button><button id="live" aria-pressed="true">Live</button></footer>
+<div id="curve" hidden><div aria-hidden="true"><span></span><span></span></div><svg aria-hidden="true"></svg><p></p></div>
 <dialog id="menu" aria-labelledby="mt"><form method="dialog"><h1 id="mt">New game</h1>
 <label id="format_row" hidden>Format<select id="format"><option value="">Constructed</option><option value="brawl">Brawl</option><option value="commander">Commander</option></select></label>
 <div class="two"><fieldset><legend><img src="/ada.svg" alt="">Ada</legend><label>Deck<select id="deck_a"></select></label><label>Pilot<select id="ada"></select></label></fieldset>
@@ -553,6 +557,14 @@ if(own>=0&&(game.live!==false||!game.result)){const p=of(names[own]);return p==n
 const[a,b]=names.map(of);if(a==null||b==null)return{};const ada=(a+1-b)/2;return{Ada:ada,Ben:1-ada}}catch(e){return{}}}
 // over half is rounded from the other side, so two numbers that add up to 100 also do as shown
 function chanceText(p){const q=Math.round(p*1e9)/1e7;return q<1?'under 1% to win':q>99?'over 99% to win':(q>50?100-Math.round(100-q):Math.round(q))+'% to win'}
+// One entry for each turn that has pictures, in order (spec 081). at: the picture that startOf finds for it
+function curve(game,frames){
+const own=ownTurns(frames),turns=new Map();frames.forEach((f,i)=>{if(f.turn>0){const t=turns.get(f.turn);if(t)t[1]=i;else turns.set(f.turn,[i,i])}});
+const start=to=>{const i=frames.indexOf(startOf(frames,to));return i<0?to:i};
+return[...turns].map(([n,[first,last]])=>{let at=start(last);
+// the last picture of a game with a result has no number: a turn with earlier pictures shows theirs there
+if(game.result&&at==frames.length-1&&at>first)at=start(at-1);
+return{at,turn:own[n],odds:chances(game,frames,at)}})}
 // The entries of choices(view) that the advice picks: [{id, n}]. In an order they stand as they are picked
 function advised(coach,view,n){
 if(!coach||coach.state!='ready'||!n||coach.decision!=n||!view||view.error)return[];
@@ -666,10 +678,12 @@ h.className='row h'+(G.pictures&&p.name==G.me&&want=='live'&&!G.old?' pics':'');
 // the bubble stays in the page between redraws, so focus and an open reason survive them
 const why=bubble(p.name);say.hidden=!G.feed.some(x=>x.who==p.name&&reason(x));say.style.visibility=why?'':'hidden';say.firstChild.textContent=why;say.dataset.why=why;const l=el('span','life',p.life),was=lastLife[p.name];if(was!=null&&was!=p.life){l.classList.add(p.life<was?'hit':'up');setTimeout(()=>l.classList.remove('hit','up'),600)}lastLife[p.name]=p.life;
 img.hidden=!/^(Ada|Ben)$/.test(p.name);img.alt='';if(!img.hidden&&img.getAttribute('src')!='/'+p.name.toLowerCase()+'.svg')img.src='/'+p.name.toLowerCase()+'.svg';const meta=el('span','meta',(G.pilots?G.pilots[p.name=='Ben'?1:0]+' · ':'')+`${p.hand.length} in hand · ${p.lib} in library`);b.append(l,el('span','who',p.name),meta);
-if(odds&&odds[p.name]!=null){const c=el('span','',' · '+chanceText(odds[p.name]));
 // while a person plays, the note goes by their own deck alone: it would else say something about the other (spec 072)
-const own=(G.pilots||[]).includes('you')&&(G.live!==false||!G.result),unseen=!(own?[G.decks[p.name=='Ben'?1:0]]:G.decks).every(d=>CHANCE.known.includes(d));
-c.dataset.why=`An estimate from what ${p.name} can see at the start of this turn: life, lands, creatures and cards in hand. It learned from games between Forge's AI and small local models, so it takes a person to play like Forge's AI.`+(unseen?` It has never seen ${own?'your deck':'one of these decks'}, so take it as a rough guess.`:'');meta.append(c)}
+const you=(G.pilots||[]).indexOf('you'),own=you>=0&&(G.live!==false||!G.result),note=()=>{const unseen=!(own?[G.decks[p.name=='Ben'?1:0]]:G.decks).every(d=>CHANCE.known.includes(d));
+return`An estimate from what ${p.name} can see at the start of this turn: life, lands, creatures and cards in hand. It learned from games between Forge's AI and small local models, so it takes a person to play like Forge's AI.`+(unseen?` It has never seen ${own?'your deck':'one of these decks'}, so take it as a rough guess.`:'')};
+// pointing at the button of the graph says the same, of the player whose line it has (spec 081)
+if(G.decks&&p.name==(own?['Ada','Ben'][you]:'Ada'))aboutLine=note();
+if(odds&&odds[p.name]!=null){const c=el('span','',' · '+chanceText(odds[p.name]));c.dataset.why=note();meta.append(c)}
 const wide=meta.children[0];say.style.setProperty('--odds',(wide?wide.getBoundingClientRect().width:0)+'px');for(const[zone,cards,head]of[['gy',p.gy,'Graveyard'],['ex',p.ex,'Exile']]){if(zone=='ex'&&!cards.length)continue;
 const s=el('button','meta pile',`${head.toLowerCase()} ${cards.length}`);s.type='button';s.dataset.pile=zone;s.dataset.side=p.name;s.dataset.list=[...cards].reverse().map(c=>c.n||(zone=='ex'?'a face-down card':'')).join('\n');s.dataset.h=head+', newest first';s.onclick=()=>openHeap(p.name,zone);b.append(s)}
 b.children[1].dataset.who=p.name;
@@ -805,6 +819,35 @@ $('#shut').onclick=shutHeap;$('#heap').oncancel=e=>{e.preventDefault();shutHeap(
 // a click beside it lands on the dialog itself, which its content covers
 $('#heap').onclick=e=>{if(e.target==$('#heap'))shutHeap()};
 addEventListener('keydown',e=>{if(e.key=='Escape'&&heap){e.preventDefault();shutHeap()}});
+// the graph (spec 081). Its points are worked out again only for new pictures or another game
+let opened=false,curved='',turns=[],aboutLine='';
+function plot(list){const svg=$('#curve svg'),pct=p=>chanceText(p).replace(' to win',''),has=t=>Object.keys(t.odds).length>0;
+// one number is a person's own, in their running game
+const who=Object.keys(list.find(has).odds)[0],own=Object.keys(list.find(has).odds).length==1,x=i=>100*i/(list.length-1),y=p=>100*(1-p)+'%';
+const add=(tag,attrs,i)=>{const e=document.createElementNS(svg.namespaceURI,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);e.turn=i;svg.append(e);return e};
+svg.textContent='';add('line',{class:'half',x1:'0%',x2:'100%',y1:'50%',y2:'50%'});
+list.forEach((t,i)=>{const from=Math.max(0,x(i-.5)),p=t.odds[who],before=i?list[i-1].odds[who]:null;
+add('rect',{x:from+'%',y:'0%',width:Math.min(100,x(i+.5))-from+'%',height:'100%','data-why':`${t.turn}: ${p==null?'no number':own?'you '+pct(p):`Ada ${pct(p)}, Ben ${pct(t.odds.Ben)}`}`});
+if(p==null)return;
+if(before!=null)add('line',{x1:x(i-1)+'%',y1:y(before),x2:x(i)+'%',y2:y(p)},i);
+add('circle',{cx:x(i)+'%',cy:y(p),r:'2.5'},i)});
+add('line',{class:'mark',y1:'0%',y2:'100%'});
+const[top,bottom]=$('#curve>div').children;top.textContent=own?'You win':'Ada';bottom.textContent=own?'You lose':'Ben';
+const said=list.filter(t=>t.odds[who]!=null),say=t=>`${pct(t.odds[who])} on ${t.turn}`,most=better=>said.reduce((a,b)=>better(b.odds[who],a.odds[who])?b:a);
+$('#curve>p').textContent=`${own?'Your':who+"'s"} chance to win: first ${say(said[0])}, lowest ${say(most((a,b)=>a<b))}, highest ${say(most((a,b)=>a>b))}, last ${say(said[said.length-1])}.`}
+function graph(){const box=$('#curve'),button=$('#odds');try{
+const key=friend?'':[G.id,G.frames.length,G.result,G.live].join('|');
+if(key!==curved){curved=key;turns=[];const list=friend?[]:curve(G,G.frames);
+if(list.filter(t=>Object.keys(t.odds).length).length>1){plot(list);turns=list.map(t=>({at:t.at,n:G.frames[t.at].turn}))}}
+button.hidden=!turns.length;box.hidden=!turns.length||!opened;button.setAttribute('aria-expanded',opened);button.title=aboutLine;
+if(box.hidden)return;
+// in a narrow window it stays in sight above the footer, which stays there
+box.style.setProperty('--foot',$('footer').offsetHeight+'px');
+const now=turns.filter(t=>t.n<=(G.frames[at]||{}).turn).length-1,x=100*now/(turns.length-1)+'%';
+for(const e of $('#curve svg').children){const c=e.getAttribute('class');
+if(c=='mark'){e.setAttribute('x1',x);e.setAttribute('x2',x);e.setAttribute('visibility',now<0?'hidden':'visible')}
+else if(e.turn!=null)e.setAttribute('class',e.turn>now?'later':'')}
+}catch(e){turns=[];button.hidden=box.hidden=true}}
 function draw(){if(G.id!=drawn){shutHeap();drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
 // while a question is open the board is that of its view, which says more than a picture
 const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();if(!f)return;
@@ -823,7 +866,7 @@ const note=G.part&&live&&playing?wardNote(f.stack,G.me):'';if(note)m.append(el('
 onScreen=f;drawHeap();
 phases(f);happened(own);
 const O=$('#log'),was=O.scrollTop,tall=O.scrollHeight;O.textContent='';for(let i=at;i>=0;i--)for(const l of [...G.frames[i].log].reverse()){const t=l.startsWith('Turn:');if(/^(Player Control|Match Result|Replacement Effect)|Match Duration/.test(l))continue;O.append(el('div','l'+(t?' T':''),logLine(l,own).replace(/^(Add To Stack|Turn|Land|Combat|Zone Change|Resolve Stack|Life|Mulligan): (Life: )?/,(_,k)=>k=='Resolve Stack'?'Resolves: ':'')))}if(was)O.scrollTop=was+O.scrollHeight-tall;
-fit();sync();if(G.part)$('#table').scrollTop=$('#table').scrollHeight;mark();move();
+graph();fit();sync();if(G.part)$('#table').scrollTop=$('#table').scrollHeight;mark();move();
 if(focused&&!a.isConnected){const e=[...$('#table').querySelectorAll('.can,.worn')].find(e=>(e.dataset.i||e.dataset.who)==focused);(e||$('#ask')).focus()}}
 function go(i){at=Math.max(0,Math.min(G.frames.length-1,i));draw()}
 // a person's seat: one question, and what has been picked for it
@@ -1121,6 +1164,11 @@ addEventListener('keyup',e=>{if(e.key==' '&&spaced){spaced=false;e.preventDefaul
 function unlinked(){quit=true;const n=$('#nolink');shelf.append(...[...document.body.children].filter(e=>e!=n));n.hidden=false}
 // another link pasted into this tab changes only the part after #, which loads nothing
 addEventListener('hashchange',()=>{if(friend||quit)location.reload()});
+// as after a change of the window's size: the board measures itself again
+$('#odds').onclick=()=>{opened=!opened;draw();pane();newest();reach();document.documentElement.style.minHeight='';hold()};
+// a click goes to the nearest turn, as the slider would. It pins no box of words
+$('#curve').onclick=e=>{if(!turns.length)return;e.stopPropagation();const r=$('#curve svg').getBoundingClientRect(),i=Math.round((e.clientX-r.left)/r.width*(turns.length-1));
+live=playing=false;go(turns[Math.max(0,Math.min(turns.length-1,i))].at)};
 $('#prev').onclick=()=>{live=playing=false;go(at-1)};$('#next').onclick=()=>{live=playing=false;go(at+1)};$('#play').onclick=()=>{playing=!playing;if(!playing)live=false;else if(!live&&at>=G.frames.length-1)at=0;draw()};$('#pos').oninput=e=>{live=playing=false;go(+e.target.value)};$('#hands').onclick=e=>{hands=!hands;e.target.setAttribute('aria-pressed',hands);draw()};$('#live').onclick=()=>{live=playing=true;G.t=Date.now();go(stepping()?G.queue[0].at:G.frames.length-1)};
 // a phase that answers sends one answer, or none: it never looks ahead instead
 for(const b of document.querySelectorAll('#phases button'))b.onclick=e=>{if(G.part&&e&&e.detail>1)return;

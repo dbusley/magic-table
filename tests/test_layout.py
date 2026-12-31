@@ -273,6 +273,48 @@ finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}ch
 process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
 """
 
+# Spec 081, the graph of the chance to win, with the stand-in server and the browser of the script above
+CURVE = r"""
+// what has a height on the page, and the page itself
+const HEIGHTS=`JSON.stringify([...document.querySelectorAll('header,#table,#foes,.side,.field,#phases,#ask,aside,footer,#curve')].map(e=>e.offsetHeight).concat(document.documentElement.scrollHeight,document.querySelector('#table').scrollHeight))`;
+// both names and life totals, each whole in the window and on top there
+const SIGHT=`[...document.querySelectorAll('.who,.life')].filter(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+  return r.height>0&&r.top>=0&&r.bottom<=innerHeight&&e.contains(hit)}).length`;
+const WAITS=`JSON.stringify([document.querySelector('#q').textContent,[...document.querySelectorAll('#ch button,#pass button')].map(b=>[b.textContent,b.getAttribute('aria-pressed')])])`;
+const curve=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size),wide=size[0]>860;
+  const bear=(id,i)=>({id:'#'+i,kind:'attack',card:you.battlefield[i]});
+  for(const[n,who,life]of[[8,'Ben',9],[9,'Ada',14],[10,'Ben',4]])T.frames.push(Object.assign({},frame,{turn:n,active:who,at:T.frames.length,log:[`Turn: Turn ${n} (${who})`],
+    players:frame.players.map(p=>Object.assign({},p,{life:p.name=='Ada'?life:p.life}))}));
+  // a page that loads with them has no steps to go through
+  await cdp('Page.navigate',{url:'about:blank'});await cdp('Page.navigate',{url:`http://127.0.0.1:${T.server.address().port}/`});await until(`!!document.querySelector('#q')`);
+  await comes(ask([],{phase:'COMBAT_DECLARE_ATTACKERS',question:{kind:'attack',title:'',min:0,max:2,choices:[bear(10,0),bear(11,1)]}}));
+  await until(`!!document.querySelector('#odds')&&!document.querySelector('#odds').hidden`);await sleep(500);
+  await sleep(600);await run(`[...document.querySelectorAll("#ch button")].at(-1).click()`);await sleep(300);
+  // closed, the button takes a place in the footer and no height: without it the page is as high
+  const closed=await run(HEIGHTS);await run(`document.querySelector('#odds').hidden=true`);await sleep(200);
+  const without=await run(HEIGHTS);check(closed==without,`${at} closed: ${closed} with the button, ${without} without`);
+  check(await run(`document.querySelector('#curve').offsetHeight`)==0,`${at}: the closed strip takes room`);
+  await run(`document.querySelector('#odds').hidden=false`);await sleep(200);
+  const waits=await run(WAITS);check(/"true"/.test(waits),`${at}: nothing is marked: ${waits}`);
+  await run(`document.querySelector('#odds').click()`);await sleep(500);
+  const box=await run(`(()=>{const c=document.querySelector('#curve'),b=c.getBoundingClientRect(),f=document.querySelector('footer').getBoundingClientRect(),s=c.querySelector('svg').getBoundingClientRect();
+    return{high:c.offsetHeight,wide:b.width,footer:f.width,above:b.bottom<=f.top+.5,graph:[s.width,s.height],wider:document.documentElement.scrollWidth-document.documentElement.clientWidth}})()`);
+  check(box.high==72&&Math.abs(box.wide-box.footer)<1&&box.above&&box.graph[0]>box.wide*.7&&box.graph[1]>50&&box.wider<=0,`${at} open: ${JSON.stringify(box)}`);
+  check(await run(WAITS)==waits,`${at}: the question changed: ${await run(WAITS)}`);
+  if(size[0]>=1280){check(await run(SIGHT)==4,`${at} open: a name or a life total is out of sight: ${await run(SIGHT)}`);
+    check(await run(`document.querySelector('footer').getBoundingClientRect().bottom<=innerHeight+.5&&document.documentElement.scrollHeight<=innerHeight`),`${at} open: the page scrolls`)}
+  if(!wide)await run(`document.querySelector('#curve').scrollIntoView({block:'center'})`);
+  // pointing at a turn says its number
+  const spot=await run(`(()=>{const r=document.querySelectorAll('#curve rect')[1].getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:spot[0],y:spot[1]});await sleep(200);
+  const tip=await run(`[getComputedStyle(document.querySelector('#tip')).display,document.querySelector('#tip').textContent]`);
+  check(tip[0]=='block'&&/^Ben's turn \d+: you /.test(tip[1]),`${at}: pointing says ${tip}`);
+  await run(`document.querySelector('#odds').click()`);await sleep(500);
+  check(await run(`document.querySelector('#curve').offsetHeight`)==0,`${at}: the strip does not close`)};
+try{await Promise.all([[1440,813],[1280,720],[861,700],[390,844],[360,740]].map(curve))}
+finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
+process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
+"""
 
 @unittest.skipUnless(
     NODE and SHELL,
@@ -293,6 +335,26 @@ class Layout(unittest.TestCase):
             )
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [])
+
+    def test_the_curve_takes_no_room_when_closed(self):
+        start = "'--no-first-run',"
+        code = MEASURE.split('try{await Promise.all(')[0] + CURVE
+        self.assertEqual(code.count(start), 1)
+        # with scroll bars as this computer has them, which can take room, and with none
+        for bars, script_text in (('usual', code), ('hidden', code.replace(start, start + "'--hide-scrollbars',"))):
+            with tempfile.TemporaryDirectory() as folder:
+                script = os.path.join(folder, 'curve.js')
+                with open(script, 'w', encoding='utf-8') as f:
+                    f.write(script_text)
+                r = subprocess.run(
+                    [NODE, script, SHELL, os.path.join(folder, 'profile'), os.path.join(ROOT, 'viewer.html')],
+                    capture_output=True,
+                    text=True,
+                    encoding='utf-8',
+                    timeout=100,
+                )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(r.stdout), [], f"{bars}: " + "\n".join(json.loads(r.stdout)))
 
 
 if __name__ == '__main__':
