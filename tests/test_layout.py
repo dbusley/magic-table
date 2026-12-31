@@ -318,7 +318,27 @@ const curve=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size),
   check(tip[0]=='block'&&/^Ben's turn \d+: you /.test(tip[1]),`${at}: pointing says ${tip}`);
   await run(`document.querySelector('#odds').click()`);await sleep(500);
   check(await run(`document.querySelector('#curve').offsetHeight`)==0,`${at}: the strip does not close`)};
-try{await Promise.all([[1440,813],[1280,720],[861,700],[390,844],[360,740]].map(curve))}
+// a finished game that is watched in a narrow window: the footer stays at the bottom, and the strip above it
+const watched=async()=>{
+  const over=[7,8,9,10].map((n,i)=>Object.assign({},frame,{turn:n,active:i%2?'Ben':'Ada',at:i,log:[`Turn: Turn ${n} (${i%2?'Ben':'Ada'})`]}));
+  const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x'),answer=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)},json=x=>answer('application/json',JSON.stringify(x));
+    if(u.pathname=='/')return answer('text/html; charset=utf-8',page);
+    if(u.pathname=='/games')return json([]);
+    if(u.pathname=='/options')return json({launch:false,running:false,decks:[],models:[]});
+    if(u.pathname!='/game'){res.writeHead(404);return res.end()}
+    json({id:'g1',live:false,frames:over.slice(+u.searchParams.get('from')),feed:[],cards,result:'Ada wins on turn 10',record:'',over:'',pilots:['google/x',"Forge's AI"],decks:['Mono-Red','Auras']})});
+  servers.push(server);await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const{targetId}=await send('Target.createTarget',{url:'about:blank',newWindow:true}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
+  const run=async code=>(await send('Runtime.evaluate',{expression:code,returnByValue:true},sessionId)).result.value;
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false},sessionId);
+  await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`},sessionId);
+  for(let i=0;i<100&&!await run(`!!document.querySelector('#odds:not([hidden])')`);i++)await sleep(100);
+  await run(`document.querySelector('#odds').click()`);await sleep(500);
+  for(const where of[0,'document.documentElement.scrollHeight/3']){
+    const got=await run(`scrollTo(0,${where}),(()=>{const c=document.querySelector('#curve').getBoundingClientRect(),f=document.querySelector('footer').getBoundingClientRect();
+      return{strip:[c.top,c.bottom],footer:[f.top,f.bottom],window:innerHeight,style:getComputedStyle(document.querySelector('footer')).position}})()`);
+    if(!(got.style=='sticky'&&got.footer[1]<=got.window+.5&&got.strip[0]>=0&&got.strip[1]<=got.footer[0]+.5))wrong.push(`390 watched, scrolled to ${where}: ${JSON.stringify(got)}`)}};
+try{await Promise.all([...[[1440,813],[1280,720],[861,700],[390,844],[360,740]].map(curve),watched()])}
 finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
 process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
 """

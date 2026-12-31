@@ -1995,7 +1995,7 @@ process.stdout.write(JSON.stringify([curve(game, frames), ats.map(at => chances(
         computers = ['google/x', "Forge's AI"]
         cases = [
             # the turns that are over, and the last picture of the game
-            ('finished', dict(pilots=computers, live=False, result='Ada wins on turn 5'), [usual] * 4 + [['UPKEEP', 'MAIN1']]),
+            ('finished', dict(pilots=computers, live=False, result='Ada wins on turn 5'), [usual] * 4 + [['UPKEEP', 'DRAW', 'MAIN1']]),
             ('live', dict(pilots=computers, live=True, result=''), [usual] * 5),
             ('own', dict(pilots=['you', "Forge's AI"], live=True, result=''), [usual] * 5),
         ]
@@ -2011,7 +2011,7 @@ process.stdout.write(JSON.stringify([curve(game, frames), ats.map(at => chances(
             got, bars = page_run(run, [dict(game, **more), frames, last])
             self.assertEqual([t['turn'] for t in got], names, name)
             self.assertEqual([t['odds'] for t in got], bars, name)
-            self.assertEqual([frames[t['at']]['phase'] for t in got], ['MAIN1'] * 4 + [('UPKEEP' if name == 'finished' else 'MAIN1')], name)
+            self.assertEqual([frames[t['at']]['phase'] for t in got], ['MAIN1'] * 4 + [('DRAW' if name == 'finished' else 'MAIN1')], name)
             self.assertEqual([t['at'] for t in got[:4]], [2, 5, 8, 11], name)
             self.assertEqual({tuple(t['odds']) for t in got}, {('Ada',) if name == 'own' else ('Ada', 'Ben')}, name)
             self.assertEqual(len({json.dumps(t['odds']) for t in got}), 5, name)
@@ -5598,6 +5598,12 @@ const click=async(P,x)=>{H.rects=e=>e===P.$('#curve svg')&&{left:100,width:300};
 const open081=async P=>{await P.press(P.$('#odds'));await P.pass(100)};
 // up is Ada, or "You win": each dot is as high as the number that pointing at its turn says
 const heights=P=>strip(P,'CIRCLE').map(e=>[100-parseFloat(e.getAttribute('cy')),+/(?:Ada|you) (\d+)%/.exec(words(P)[e.turn])[1]]);
+// each dot stands at its turn's place, and each line runs from the dot of the turn before to the dot of its own
+const joined=P=>{const n=strip(P,'RECT').length,dot={},pieces=strip(P,'LINE').filter(e=>e.turn!=null);
+    for(const c of strip(P,'CIRCLE')){dot[c.turn]=[c.getAttribute('cx'),c.getAttribute('cy')];assert(Math.abs(parseFloat(dot[c.turn][0])-100*c.turn/(n-1))<.01,`turn ${c.turn} at ${dot[c.turn]}`)}
+    assert(pieces.length,'a line');for(const l of pieces)eq([[l.getAttribute('x1'),l.getAttribute('y1')],[l.getAttribute('x2'),l.getAttribute('y2')]],[dot[l.turn-1],dot[l.turn]],'the line to turn '+l.turn)};
+const labels=P=>P.$('#curve>div').children.map(e=>e.textContent);
+const ends=(P,c)=>strip(P,'LINE').filter(e=>e.getAttribute('class')==c).map(e=>['x1','y1','x2','y2'].map(k=>e.getAttribute(k)));
 const upright=P=>{assert(heights(P).some(([,said])=>Math.abs(said-50)>10),'a game far from even');eq(heights(P).filter(([high,said])=>Math.abs(high-said)>.51),[])};
 // the number on a player's bar
 const bar=(P,name)=>/(\d+)% to win/.exec(P.$('#table').all().find(e=>e.dataset.side==name).textContent)[1];
@@ -5646,7 +5652,9 @@ async curveClick(){
     const S=computers({live:false,result:'Ada wins on turn 4'});const P=await page(S);await P.pass(2000);await open081(P);
     const mark=()=>strip(P,'LINE').find(e=>e.getAttribute('class')=='mark'),pale=()=>[...strip(P,'LINE'),...strip(P,'CIRCLE')].filter(e=>e.turn!=null).map(e=>[e.turn,e.getAttribute('class')=='later']);
     const at=()=>P.$('#at').textContent,curved=H.curved;
-    upright(P);eq(strip(P,'LINE').filter(e=>e.getAttribute('class')=='half').map(e=>[e.getAttribute('y1'),e.getAttribute('y2')]),[['50%','50%']]);
+    upright(P);joined(P);eq(labels(P),['Ada','Ben']);
+    // the line at 50% goes all the way across, and the mark from bottom to top
+    eq(ends(P,'half'),[['0%','50%','100%','50%']]);eq(ends(P,'mark'),[['100%','0%','100%','100%']]);
     // one sentence: the first, the lowest, the highest and the last number
     const all=words(P).map(w=>{const[,turn,p]=/^(.*): Ada (\d+)%/.exec(w);return{turn,p:+p}}),low=all.reduce((a,b)=>b.p<a.p?b:a),high=all.reduce((a,b)=>b.p>a.p?b:a),say=x=>`${x.p}% on ${x.turn}`;
     assert(low!==all[0]&&high!==all[0]&&low!==all[3]&&low.p!=high.p,JSON.stringify(all));
@@ -5670,7 +5678,7 @@ async curveClick(){
     // drawing again does not work the points out again
     eq(H.curved,curved);
     // a live game: a click looks back, and Live goes on
-    const L=computers();const Q=await page(L);await open081(Q);await click(Q,100);
+    const L=computers();const Q=await page(L);await open081(Q);eq(labels(Q),['Ada','Ben']);joined(Q);await click(Q,100);
     eq([Q.$('#at').textContent,Q.$('#live').getAttribute('aria-pressed')],['1 of 8','false']);
     await Q.press(Q.$('#live'));eq([Q.$('#at').textContent,Q.$('#live').getAttribute('aria-pressed')],['8 of 8','true']);
     const before=H.curved;await Q.pass(3000);eq(H.curved,before,'a poll with nothing new');
@@ -5678,6 +5686,14 @@ async curveClick(){
     // the game ends: a result, and later no longer live, each with no new picture
     L.result='Ada wins on turn 5';await Q.pass(2000);eq(H.curved,before+2,'a result');
     L.live=false;await Q.pass(2000);eq(H.curved,before+3,'no longer live');
+    // on an upkeep picture, before the one that has the turn's number, the mark is on that turn already
+    const U=await page(computers({live:false,frames:game081().flatMap((f,i)=>i%2?[f]:[Object.assign({},f,{phase:'UPKEEP'}),f])}));await open081(U);
+    U.$('#pos').oninput({target:{value:'6'}});
+    eq([U.$('#at').textContent,strip(U,'LINE').find(e=>e.getAttribute('class')=='mark').getAttribute('x1')],['7 of 12','66.66666666666667%']);
+    // a last turn with only the game's final picture has no number: the sentence ends with the turn before
+    const E=await page(computers({live:false,result:'Ada wins on turn 5',frames:[...game081(),picture({turn:5,active:'Ada',log:['Turn: Turn 5 (Ada)']})]}));await E.pass(2000);await open081(E);
+    eq([strip(E,'RECT').length,words(E)[4]],[5,"Ada's turn 3: no number"]);
+    assert(/, last \d+% on Ben's turn 2\.$/.test(E.$('#curve>p').textContent),E.$('#curve>p').textContent);
     // opening hands are no turn: no mark there, and all of the line is still to come
     const O=await page(computers({frames:[picture({turn:0,active:'',phase:''}),...game081()]}));await open081(O);eq(strip(O,'RECT').length,4);
     O.$('#pos').oninput({target:{value:'0'}});
