@@ -2005,13 +2005,22 @@ process.stdout.write(JSON.stringify([curve(game, frames), ats.map(at => chances(
             if name == 'finished':
                 # the game's last picture has no number: the turn shows the one before
                 last[4] -= 1
+            # opening hands are no turn
+            frames.insert(0, dict(frames[0], turn=0, active='', phase='', log=[]))
+            last = [i + 1 for i in last]
             got, bars = page_run(run, [dict(game, **more), frames, last])
             self.assertEqual([t['turn'] for t in got], names, name)
             self.assertEqual([t['odds'] for t in got], bars, name)
             self.assertEqual([frames[t['at']]['phase'] for t in got], ['MAIN1'] * 4 + [('UPKEEP' if name == 'finished' else 'MAIN1')], name)
-            self.assertEqual([t['at'] for t in got[:4]], [1, 4, 7, 10], name)
+            self.assertEqual([t['at'] for t in got[:4]], [2, 5, 8, 11], name)
             self.assertEqual({tuple(t['odds']) for t in got}, {('Ada',) if name == 'own' else ('Ada', 'Ben')}, name)
             self.assertEqual(len({json.dumps(t['odds']) for t in got}), 5, name)
+        # without a result the last picture counts like any other: the turn has just reached its main phase
+        frames = pictures([usual] * 2 + [['UPKEEP', 'MAIN1']])
+        frames[-2]['players'][0]['life'] = 3
+        got, bars = page_run(run, [dict(game, **cases[1][1]), frames, [len(frames) - 1, len(frames) - 2]])
+        self.assertEqual((got[-1]['at'], got[-1]['odds']), (len(frames) - 1, bars[0]))
+        self.assertNotEqual(bars[0], bars[1])
         # a turn whose only picture is that last one has no point
         frames = pictures([usual] * 2 + [['MAIN1']])
         got, _ = page_run(run, [dict(game, **cases[0][1]), frames, []])
@@ -5587,6 +5596,11 @@ const strip=(P,tag)=>P.$('#curve svg').all().filter(e=>e.tagName==tag);
 const words=P=>strip(P,'RECT').map(e=>e.dataset.why);
 const click=async(P,x)=>{H.rects=e=>e===P.$('#curve svg')&&{left:100,width:300};P.$('#curve').onclick({clientX:x,stopPropagation(){}});await P.pass(0)};
 const open081=async P=>{await P.press(P.$('#odds'));await P.pass(100)};
+// up is Ada, or "You win": each dot is as high as the number that pointing at its turn says
+const heights=P=>strip(P,'CIRCLE').map(e=>[100-parseFloat(e.getAttribute('cy')),+/(?:Ada|you) (\d+)%/.exec(words(P)[e.turn])[1]]);
+const upright=P=>{assert(heights(P).some(([,said])=>Math.abs(said-50)>10),'a game far from even');eq(heights(P).filter(([high,said])=>Math.abs(high-said)>.51),[])};
+// the number on a player's bar
+const bar=(P,name)=>/(\d+)% to win/.exec(P.$('#table').all().find(e=>e.dataset.side==name).textContent)[1];
 Object.assign(SCENARIOS,{
 async curveNone(){
     // a turn that lacks something is a gap: no point, no line to it or from it
@@ -5596,6 +5610,9 @@ async curveNone(){
     eq([strip(P,'RECT').length,strip(P,'CIRCLE').length],[4,3]);
     eq(strip(P,'LINE').filter(e=>e.turn!=null).map(e=>e.getAttribute('x1')),['0%']);
     assert(words(P)[2]=="Ada's turn 2: no number",words(P)[2]);
+    // two points are enough
+    const two=await page(computers({frames:game081(LIFE.slice(0,2))}));eq(hidden(two),[false,true]);await open081(two);
+    eq([hidden(two),strip(two,'CIRCLE').length],[[false,false],2]);
     // fewer than two points: no button
     for(const life of [[[20,20]],[[20,20],[0,20]]]){
         const Q=await page(computers({frames:game081(life)}));eq(hidden(Q),[true,true],JSON.stringify(life))}
@@ -5614,6 +5631,7 @@ async curveOwn(){
     for(const[foe,card]of[['Dimir Deceit','Island'],['Zzq Secret','Zzq Card']]){
         const P=await page(server(told(foe,card,false)));await open081(P);eq(hidden(P),[false,false]);got.push(all(P));
         eq(P.$('#curve>div').children.map(e=>e.textContent),['You win','You lose']);
+        upright(P);
         for(const why of words(P))assert(/^(Ada|Ben)'s turn \d: you (under |over )?\d+%$/.test(why),why);
         assert(/^Your chance to win: first \d+% on Ada's turn 1, lowest .*, highest .*, last \d+% on Ben's turn 2\.$/.test(P.$('#curve>p').textContent),P.$('#curve>p').textContent);
         assert(P.$('#odds').title.includes('from what Ada can see'),P.$('#odds').title)}
@@ -5628,12 +5646,24 @@ async curveClick(){
     const S=computers({live:false,result:'Ada wins on turn 4'});const P=await page(S);await P.pass(2000);await open081(P);
     const mark=()=>strip(P,'LINE').find(e=>e.getAttribute('class')=='mark'),pale=()=>[...strip(P,'LINE'),...strip(P,'CIRCLE')].filter(e=>e.turn!=null).map(e=>[e.turn,e.getAttribute('class')=='later']);
     const at=()=>P.$('#at').textContent,curved=H.curved;
+    upright(P);eq(strip(P,'LINE').filter(e=>e.getAttribute('class')=='half').map(e=>[e.getAttribute('y1'),e.getAttribute('y2')]),[['50%','50%']]);
+    // one sentence: the first, the lowest, the highest and the last number
+    const all=words(P).map(w=>{const[,turn,p]=/^(.*): Ada (\d+)%/.exec(w);return{turn,p:+p}}),low=all.reduce((a,b)=>b.p<a.p?b:a),high=all.reduce((a,b)=>b.p>a.p?b:a),say=x=>`${x.p}% on ${x.turn}`;
+    assert(low!==all[0]&&high!==all[0]&&low!==all[3]&&low.p!=high.p,JSON.stringify(all));
+    eq(P.$('#curve>p').textContent,`Ada's chance to win: first ${say(all[0])}, lowest ${say(low)}, highest ${say(high)}, last ${say(all[3])}.`);
+    // the part after the mark is pale, by where each piece ends
+    const beyond=()=>[...strip(P,'LINE'),...strip(P,'CIRCLE')].filter(e=>e.turn!=null).filter(e=>(e.getAttribute('class')=='later')!=(parseFloat(e.getAttribute(e.tagName=='LINE'?'x2':'cx'))>parseFloat(mark().getAttribute('x1'))+.01));
+    // what pointing finds at a place: the last area drawn that covers it
+    const pointed=x=>strip(P,'RECT').filter(r=>{const f=(x-100)/3,from=parseFloat(r.getAttribute('x'));return f>=from&&f<=from+parseFloat(r.getAttribute('width'))}).pop();
     eq([at(),mark().getAttribute('x1'),mark().getAttribute('visibility')],['8 of 8','100%','visible']);
     eq(pale().filter(x=>x[1]),[]);
     // the turns are 100 apart: each click goes to the nearest, to its first picture with the number
     for(const[x,i,where]of[[100,0,'0%'],[149,0,'0%'],[151,1,'33.333333333333336%'],[240,1,'33.333333333333336%'],[260,2,'66.66666666666667%'],[399,3,'100%'],[50,0,'0%'],[900,3,'100%']]){
         await click(P,x);eq([at(),mark().getAttribute('x1'),mark().getAttribute('x2')],[`${2*i+1} of 8`,where,where],'click at '+x);
-        eq(pale().filter(([turn,later])=>later!=(turn>i)),[],'pale after '+x)}
+        eq(pale().filter(([turn,later])=>later!=(turn>i)),[],'pale after '+x);eq(beyond(),[],'pale after '+x);
+        if(x>=100&&x<400)eq(pointed(x).dataset.why,words(P)[i],'pointing at '+x);
+        // the turn that the click went to says the numbers of the bars, each at its name
+        if(i<3)assert(words(P)[i].endsWith(`: Ada ${bar(P,'Ada')}%, Ben ${bar(P,'Ben')}%`),words(P)[i])}
     // the mark follows the slider and the buttons
     P.$('#pos').oninput({target:{value:'3'}});eq(mark().getAttribute('x1'),'33.333333333333336%');
     await P.press(P.$('#next'));eq(mark().getAttribute('x1'),'66.66666666666667%');
@@ -5644,7 +5674,15 @@ async curveClick(){
     eq([Q.$('#at').textContent,Q.$('#live').getAttribute('aria-pressed')],['1 of 8','false']);
     await Q.press(Q.$('#live'));eq([Q.$('#at').textContent,Q.$('#live').getAttribute('aria-pressed')],['8 of 8','true']);
     const before=H.curved;await Q.pass(3000);eq(H.curved,before,'a poll with nothing new');
-    L.frames=game081([...LIFE,[11,3]]);await Q.pass(2000);eq([H.curved,strip(Q,'RECT').length],[before+1,5],'new pictures')},
+    L.frames=game081([...LIFE,[11,3]]);await Q.pass(2000);eq([H.curved,strip(Q,'RECT').length],[before+1,5],'new pictures');
+    // the game ends: a result, and later no longer live, each with no new picture
+    L.result='Ada wins on turn 5';await Q.pass(2000);eq(H.curved,before+2,'a result');
+    L.live=false;await Q.pass(2000);eq(H.curved,before+3,'no longer live');
+    // opening hands are no turn: no mark there, and all of the line is still to come
+    const O=await page(computers({frames:[picture({turn:0,active:'',phase:''}),...game081()]}));await open081(O);eq(strip(O,'RECT').length,4);
+    O.$('#pos').oninput({target:{value:'0'}});
+    eq(strip(O,'LINE').find(e=>e.getAttribute('class')=='mark').getAttribute('visibility'),'hidden');
+    eq([...strip(O,'LINE'),...strip(O,'CIRCLE')].filter(e=>e.turn!=null&&e.getAttribute('class')!='later'),[])},
 async curveAsk(){
     const view=ask('attack',[creature('#0',1,'Bear'),creature('#1',1,'Bear',9),creature('#2',2,'Ox')],{phase:'COMBAT_DECLARE_ATTACKERS'});
     view.you.battlefield=[];view.them.battlefield=[{id:9,name:'Jace',planeswalker:true,loyalty:4,zone:'Battlefield'}];

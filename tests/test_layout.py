@@ -295,6 +295,13 @@ const curve=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size),
   const without=await run(HEIGHTS);check(closed==without,`${at} closed: ${closed} with the button, ${without} without`);
   check(await run(`document.querySelector('#curve').offsetHeight`)==0,`${at}: the closed strip takes room`);
   await run(`document.querySelector('#odds').hidden=false`);await sleep(200);
+  // in every narrow window the slider and the footer are as without the button, so the slider is as wide as it was
+  if(size[0]==390){const SLIDER=`[document.querySelector('#pos').getBoundingClientRect().width,document.querySelector('footer').offsetHeight]`;
+    for(const w of[320,360,412,414,508,583,640,642,644,860]){await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:800,deviceScaleFactor:1,mobile:false});
+      await run(`document.querySelector('#odds').hidden=true`);await sleep(50);const a=await run(SLIDER);await run(`document.querySelector('#odds').hidden=false`);await sleep(50);const b=await run(SLIDER);
+      check(b[0]>=80&&Math.abs(a[0]-b[0])<.1&&a[1]==b[1],`${w}: slider and footer ${b} with the button, ${a} without`);
+      const hit=await run(`(()=>{const e=document.querySelector('#odds'),r=e.getBoundingClientRect();return[r.width,r.height,e.scrollWidth<=e.clientWidth]})()`);check(hit[0]>=40&&hit[1]>=25&&hit[2],`${w}: the button is ${hit}`)}
+    await cdp('Emulation.setDeviceMetricsOverride',{width:size[0],height:size[1],deviceScaleFactor:1,mobile:false});await sleep(300)}
   const waits=await run(WAITS);check(/"true"/.test(waits),`${at}: nothing is marked: ${waits}`);
   await run(`document.querySelector('#odds').click()`);await sleep(500);
   const box=await run(`(()=>{const c=document.querySelector('#curve'),b=c.getBoundingClientRect(),f=document.querySelector('footer').getBoundingClientRect(),s=c.querySelector('svg').getBoundingClientRect();
