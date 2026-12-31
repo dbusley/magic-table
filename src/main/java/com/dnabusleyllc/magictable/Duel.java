@@ -371,22 +371,42 @@ public class Duel {
     String n = c.getName();
     SeatView.Now now = SeatView.now(c, null);
     if (!info.containsKey(n)) {
+      var db = forge.StaticData.instance().getCommonCards();
       // A copy and a prepared spell say in `now` what they are, and leave the name its printed
       // card.
-      forge.card.ICardFace f =
-          c.isToken() && now == null
-              ? null
-              : forge.StaticData.instance().getCommonCards().getFaceByName(n);
+      boolean made = c.isToken() && now == null;
+      forge.card.ICardFace f = made ? null : db.getFaceByName(n);
+      // Off the battlefield a card is told as it is printed (spec 085). The text is for every card
+      // of the name, so what an effect changes on a hidden one would tell that it is there.
+      boolean printed = !made && !c.isInPlay();
+      // A card with two names has no face of its own, so its rules say what is printed.
+      var two = printed && f == null && !n.isEmpty() ? db.getCard(n) : null;
+      var rules = two == null ? null : two.getRules();
+      Object cost = f != null ? f.getManaCost() : rules != null ? rules.getManaCost() : "";
+      Object type, text, col;
+      if (f != null && (printed || now != null)) {
+        type = f.getType();
+        text = f.getOracleText();
+        col = f.getColor();
+      } else if (printed) {
+        type = rules == null ? "" : rules.getType();
+        text = rules == null ? "" : rules.getOracleText();
+        col = rules == null ? "" : rules.getColor();
+      } else {
+        type = c.getType();
+        text = f == null ? c.getOracleText() : f.getOracleText();
+        col = c.getColor();
+      }
       info.put(
           n,
           "{\"cost\":"
-              + q(f == null ? "" : String.valueOf(f.getManaCost()).replace("no cost", ""))
+              + q(String.valueOf(cost).replace("no cost", ""))
               + ",\"type\":"
-              + q(String.valueOf(now == null || f == null ? c.getType() : f.getType()))
+              + q(String.valueOf(type))
               + ",\"text\":"
-              + q(f == null ? c.getOracleText() : f.getOracleText())
+              + q(String.valueOf(text))
               + ",\"col\":"
-              + q(String.valueOf(now == null || f == null ? c.getColor() : f.getColor()))
+              + q(String.valueOf(col))
               + "}");
     }
     StringBuilder b = new StringBuilder("{\"i\":" + SeatView.number(c) + ",\"n\":" + q(n));
@@ -456,6 +476,9 @@ public class Duel {
                     + ",\"active\":"
                     + q(ph.getPlayerTurn() == null ? "" : ph.getPlayerTurn().getName())
                     + ",\"players\":[");
+        // A name on a battlefield is told as that card is now, also when a hand comes first.
+        for (Player p : g.getRegisteredPlayers())
+          zone(p, forge.game.zone.ZoneType.Battlefield, cb, info);
         for (Player p : g.getRegisteredPlayers())
           b.append(b.charAt(b.length() - 1) == '[' ? "" : ",")
               .append(

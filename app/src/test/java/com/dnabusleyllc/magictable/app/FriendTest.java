@@ -762,6 +762,85 @@ class FriendTest {
     return keys;
   }
 
+  // Spec 085, AC-17
+
+  @Test
+  void theFriendIsToldHowItEnded() throws Exception {
+    for (boolean quits : new boolean[] {false, true}) {
+      Path folder = friendly(temp.resolve("ended" + quits));
+      try (Servers servers = serve(folder)) {
+        startFriend(servers, 1);
+        String secret = servers.secret();
+        assertEquals("", json(servers.friend(fget("/game", secret))).get("ended").asString());
+        assertEquals("", json(servers.ask(get("/game?as=Ada"))).get("ended").asString());
+        if (quits) {
+          assertEquals(
+              error(""), servers.friend(fpost("/concede", concede("friend-1"), secret)).text());
+          untilOver(servers);
+        } else {
+          answerAll(servers, secret, 1);
+        }
+        ObjectNode theirs = json(servers.friend(fget("/game", secret)));
+        ObjectNode mine = json(servers.ask(get("/game?as=Ada")));
+        String ended = quits ? "conceded" : "life";
+        assertEquals(ended, theirs.get("ended").asString());
+        assertEquals(ended, mine.get("ended").asString());
+        assertEquals(
+            List.of("cards", "ended", "feed", "frames", "id", "live", "pilots", "result", "seat"),
+            theirs.propertyNames().stream().sorted().toList());
+      }
+    }
+  }
+
+  // Spec 085, AC-18
+
+  @Test
+  void yourOwnCardsComeWithTheirText() throws Exception {
+    for (int friend = 0; friend < 2; friend++) {
+      // The one who is not asked waits while the other decides about their hand.
+      for (int asked = 0; asked < 2; asked++) {
+        Path folder = friendly(temp.resolve("texts" + friend + asked));
+        Files.delete(folder.resolve("decks/views-" + SEATS[1 - asked]));
+        try (Servers servers = serve(folder)) {
+          String[] pilots = {"me", "me"};
+          pilots[friend] = "friend";
+          assertEquals(error(""), servers.start(pilots[0], pilots[1]));
+          String secret = servers.secret();
+          String owner = SEATS[1 - friend];
+          String asker = SEATS[asked];
+          until(
+              "the question and the last picture",
+              () -> {
+                JsonNode theirs = servers.launcher().shownToFriend(secret, 0, 0);
+                JsonNode mine = servers.launcher().shown("live", 0, 0, owner, 0);
+                if (mine == null || mine.get("frames").size() < 2) {
+                  return false;
+                }
+                JsonNode shown = asker.equals(owner) ? mine : theirs;
+                return shown.path("seat").path("decision").asInt() == 1;
+              });
+          Answer theirs = servers.friend(fget("/game", secret));
+          Answer mine = servers.ask(get("/game?as=" + owner));
+          for (int seat = 0; seat < 2; seat++) {
+            Answer answer = seat == friend ? theirs : mine;
+            String about = "friend " + friend + " asked " + asked + " seat " + seat;
+            JsonNode card = json(answer).get("cards").path(mark(seat) + " Card");
+            assertEquals(mark(seat) + " Text", card.path("text").asString(), about);
+            assertEquals(mark(seat) + " Type", card.path("type").asString(), about);
+            // Nothing of the other hand, in name or text.
+            String other = mark(1 - seat);
+            assertNothing(
+                answer,
+                Stream.of(" Card", " Text", " Type").map(end -> other + end).toList(),
+                about);
+          }
+          assertEquals(error(""), servers.ask(post("/stop", "{}")).text());
+          untilOver(servers);
+        }
+      }
+    }
+  }
+
   // AC-7
 
   @Test
