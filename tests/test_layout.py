@@ -28,7 +28,7 @@ SHELL = os.environ.get('MAGIC_TABLE_HEADLESS_SHELL') or next(
 # A stand-in server on 127.0.0.1, and the browser over a pipe. What it finds wrong, it writes out.
 MEASURE = r"""
 const http=require('http'),fs=require('fs'),{spawn}=require('child_process');
-const[,,shell,profile,file]=process.argv,page=fs.readFileSync(file);
+const[,,shell,profile,file,bars]=process.argv,page=fs.readFileSync(file);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const mine=['Goblin Guide','Monastery Swiftspear','Hired Claw','Heartfire Hero','Manifold Mouse'];
 const theirs=['Aven Interrupter','Adorned Pouncer','Resolute Reinforcements','Sheltered by Ghosts Bearer','Cat Token'];
@@ -60,9 +60,16 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   json(a)});
 return{server,frames,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c}}};
 
+// Scroll bars that take room, or none, whatever is plugged in. A Mac shows them for good only with a mouse, unless the
+// program is told: the argument is for this browser alone and changes no setting. It takes the place of the first page,
+// which would be one page too many. Elsewhere the browser's bars take room as they are.
+const way=bars=='none'?['--hide-scrollbars','about:blank']:process.platform=='darwin'?['-AppleShowScrollBars','Always']:['about:blank'];
+// how much width a scroll bar takes from its box
+const BAR=`(()=>{const d=document.createElement('div');d.style.cssText='width:100px;overflow:scroll';document.body.append(d);const w=d.offsetWidth-d.clientWidth;d.remove();return w})()`;
+
 (async()=>{
 const child=spawn(shell,['--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--disable-background-networking',
-  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe']});
+  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',...way],{stdio:['ignore','ignore','ignore','pipe','pipe']});
 let n=0,buf='';const waiting=new Map(),wrong=[];
 child.stdio[4].on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\0'))>=0){const m=JSON.parse(buf.slice(0,i));buf=buf.slice(i+1);
   if(m.id&&waiting.has(m.id)){const[ok,no]=waiting.get(m.id);waiting.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result)}
@@ -89,6 +96,7 @@ const SAID=id=>`(()=>{const x=document.querySelector('${id}'),line=document.quer
   await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:false});
   await cdp('Page.navigate',{url:'about:blank'});await cdp('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`});
   await until(`!!document.querySelector('#q')`);
+  const bar=await run(BAR);check(bars=='none'?!bar:bar>=10,`the browser's scroll bars take ${bar} px: this run did not measure ${bars=='none'?'bars that take no room':'permanent scroll bars'}`);
   return{T,at,cdp,run,until,comes,check,SENTENCES,SAID}};
 // spec 077: nine cards in hand have pictures where they fit in one line, and the creatures keep their room
 const nine=[...hand,'Kumano Faces Kakkazan','Emberheart Challenger'].map((n,i)=>({id:100+i,name:n}));
@@ -115,6 +123,12 @@ const after077=board(14,[...crew({11:{damage:1},12:{sick:true}}).filter(c=>c.id!
 // where layout puts each box, which no translate or scale changes. The offsets are added up, as a moved half becomes the parent
 const BOXES=`JSON.stringify([...document.querySelectorAll('#table .c,#table .ld,#table .side,#table .field,#table button,#ask,#phases,header,footer')].map(e=>{let t=0,l=0;for(let x=e;x;x=x.offsetParent){t+=x.offsetTop;l+=x.offsetLeft}return[t,l,e.offsetWidth,e.offsetHeight]}).concat([[document.querySelector('#table').clientWidth,document.querySelector('#table').clientHeight,document.documentElement.scrollWidth]]))`;
 const REACH=`[...document.querySelectorAll('#table .can,#pass button,#concede,#prev,#live')].filter(e=>{const r=e.getBoundingClientRect(),y=r.top+r.height/2;const f=e.closest('.field'),room=f&&f.getBoundingClientRect();return y>0&&y<innerHeight&&(!room||r.top>=room.top&&r.bottom<=room.bottom)&&!e.contains(document.elementFromPoint(r.left+r.width/2,y))}).map(e=>e.dataset.n||e.textContent)`;
+// The halves shaken by hand and held at their first moment, where they have moved by nothing, and then at rest again.
+// What each box shows on the screen is the same all three times, unless something in a half is placed from outside it
+const SHAKEN=`(()=>{const at=()=>JSON.stringify([...document.querySelectorAll('#table .c,#table .ld,#table .side,#table .field,#table button,#ask,#phases,header,footer')].map(e=>{const r=e.getBoundingClientRect();return[r.x,r.y,r.width,r.height]})),
+  sides=[...document.querySelectorAll('.side')],before=at();for(const s of sides)s.classList.add('fx-shake');
+  const held=sides.flatMap(s=>s.getAnimations());for(const a of held){a.pause();a.currentTime=0}
+  const during=at();for(const s of sides)s.classList.remove('fx-shake');return{held:held.length,same:before==during&&before==at()}})()`;
 const TRACES=`[document.querySelectorAll('.fx-in,.fx-hurt,.fx-shake,.fx-big,.fx-cast,#fx *,.hit,.up').length,[...document.querySelectorAll('[style*="animation"]')].length,document.getAnimations().length]`;
 // what each row of the table looks like while it moves: the style as the browser computes it
 const LOOK=`(()=>{const q=s=>document.querySelector(s),style=(s,p)=>q(s)&&getComputedStyle(q(s),p),runs=(s,p)=>q(s)?style(s,p).animationName:'',
@@ -141,6 +155,10 @@ const lone=async()=>{const only=[theirs0[0],theirs0[theirs0.length-1]];
 const movement=async([size,less])=>{const page=await open(size),{T,at,cdp,run,until,comes,check}=page;
   if(less)await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   const what=`${at}${less?' with less motion':''} movement`;await comes(before077);
+  if(!less){await sleep(300);const s=await run(SHAKEN);check(s.held==2&&s.same,`${what}: a box jumps while its half shakes: ${JSON.stringify(s)}`)}
+  // a half that shakes becomes what its boxes are placed from, and whole pixels added up from there can be one off. So
+  // for what follows the halves are that before, during and after
+  await run(`document.querySelectorAll('.side').forEach(s=>s.style.position='relative')`);
   await run(`document.querySelector('#prev').focus()`);
   T.view=after077;T.decision++;await until(`!!document.querySelector('.fx-hurt')&&!!document.querySelector('#fx .num')`);await sleep(150);
   const during=await run(BOXES),seen=await run(`[document.querySelectorAll('#fx .num').length,document.querySelectorAll('#fx .ghost').length,document.getAnimations().filter(a=>a.animationName).length,
@@ -223,6 +241,17 @@ const windows=async size=>{const{at,run,comes,check,SENTENCES}=await open(size);
       const out=await run(BUTTONS);check(!out.length,`${at} ${name}, ${state}: out of reach: ${out}`);
       for(const p of await run(SENTENCES))check(p.whole,`${at} ${name}, ${state}: cut: ${p.text}`);
       await run(`document.querySelector('#fold').click()`);await sleep(100)}}
+  // the longest sentences there are on the other player's turn, where their columns are narrowest: with no window over
+  // the board and with one. At 1240x600 a permanent scroll bar stands beside the table
+  if(!/^(861x700|1240x)/.test(at))return;
+  for(const choices of[[windowed['hands off'][2]],windowed['hands off']]){
+    await comes(ask([],{yourTurn:false,phase:'COMBAT_DECLARE_BLOCKERS',question:{kind:'priority',title:'',min:1,max:1,choices:[...choices,...['pass','next','turn'].map(id=>({id,kind:id,label:id}))]}}));
+    const what=`${at} the other player's turn, ${choices.length} to choose from`,out=await run(BUTTONS);
+    check(!out.length,`${what}: out of reach: ${out}`);
+    for(const p of await run(SENTENCES))check(p.whole,`${what}: cut: ${p.text}`);
+    // the button for the lands alone stays in the strip: a repair that makes it wrap must not send it to a window
+    if(choices.length==1)check(await run(`!document.querySelector('#ch.win')`),`${what}: a window opened for the lands`);
+    check(await run(`!!document.querySelector('#skip-next')&&/floating/.test(document.querySelector('#skip-next').textContent)`),`${what}: not the longest sentences`)}
 };
 // the stack in the strip: the top entry whole, two to be read, and the rest counted and in reach (spec 076)
 const spells=[['Monastery Swiftspear','Ada'],['Lightning Strike','Ben'],['Emberheart Challenger','Ada'],['Kumano Faces Kakkazan','Ben']];
@@ -267,7 +296,7 @@ const coached=async size=>{const{T,at,run,until,comes,check}=await open(size),na
   const on=await run(ROOM),before=await run(RECTS);check(on==(narrow?'7px,11px,11px,64px':'7px,11px,11px'),`${at} with a coach: ${on}`);
   T.coach=tip('ready',choices.map(c=>c.id));await until(`document.querySelectorAll('#table [data-coach]').length==4`);await sleep(500);
   check(await run(RECTS)==before,`${at}: something on the board moved when the advice came`)};
-try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844]].map(measure),...[[861,700],[1240,720],[1280,720],[1436,813],[1461,813]].map(windows),...[[861,700],[1100,720],[1240,720],[1280,720],[1440,813],[390,844]].map(stacks),
+try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844]].map(measure),...[[861,700],[1240,600],[1240,720],[1280,720],[1436,813],[1461,813]].map(windows),...[[861,700],[1100,720],[1240,720],[1280,720],[1440,813],[390,844]].map(stacks),
   ...[[1440,813],[1280,720],[860,700]].map(hands),...[[[1440,813]],[[900,700]],[[390,844]],[[1440,813],true]].map(movement),lone(),...[[1280,720],[390,844]].map(coached)])}
 finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
 process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
@@ -279,13 +308,27 @@ process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);proce
     'Node or a headless shell is missing: look at the pages of specs 067, 076 and 077 by hand',
 )
 class Layout(unittest.TestCase):
+    # Two tests, so that they run beside each other. A mouse makes a Mac's scroll bars permanent.
     def test_the_strip_shows_every_word(self):
+        self.measure('permanent')
+
+    def test_the_strip_shows_every_word_with_bars_that_take_no_room(self):
+        self.measure('none')
+
+    def measure(self, bars):
         with tempfile.TemporaryDirectory() as folder:
             script = os.path.join(folder, 'measure.js')
             with open(script, 'w', encoding='utf-8') as f:
                 f.write(MEASURE)
             r = subprocess.run(
-                [NODE, script, SHELL, os.path.join(folder, 'profile'), os.path.join(ROOT, 'viewer.html')],
+                [
+                    NODE,
+                    script,
+                    SHELL,
+                    os.path.join(folder, 'profile'),
+                    os.path.join(ROOT, 'viewer.html'),
+                    bars,
+                ],
                 capture_output=True,
                 text=True,
                 encoding='utf-8',
