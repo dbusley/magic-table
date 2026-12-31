@@ -828,9 +828,10 @@ class FriendTest {
             assertEquals(mark(seat) + " Text", card.path("text").asString(), about);
             assertEquals(mark(seat) + " Type", card.path("type").asString(), about);
             // Nothing of the other hand, in name or text.
+            String other = mark(1 - seat);
             assertNothing(
                 answer,
-                List.of(mark(1 - seat) + " Card", mark(1 - seat) + " Text", mark(1 - seat) + " Type"),
+                Stream.of(" Card", " Text", " Type").map(end -> other + end).toList(),
                 about);
           }
           assertEquals(error(""), servers.ask(post("/stop", "{}")).text());

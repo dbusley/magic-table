@@ -401,7 +401,8 @@ class LauncherTest {
           assertNull(launcher.shown(second, 0, 0));
           assertEquals(
               List.of(
-                  "label", "decks", "pilots", "help", "result", "ended", "id", "live", "frames", "feed",
+                  "label", "decks", "pilots", "help", "result", "ended", "id",
+                  "live", "frames", "feed",
                   "cards", "record", "over"),
               List.copyOf(live(launcher).propertyNames()));
           // A set that follows another behaves the same.

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.dnabusleyllc.magictable;
 
+import static com.dnabusleyllc.magictable.SeatText.map;
+import static com.dnabusleyllc.magictable.SeatText.str;
 import static org.junit.jupiter.api.Assertions.*;
 
 import forge.deck.Deck;
 import forge.deck.DeckSection;
+import forge.game.zone.ZoneType;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -25,6 +28,62 @@ class DuelTest {
 
   private String deck(String text) throws IOException {
     return Files.writeString(temp.resolve("my.txt"), text).toString();
+  }
+
+  // Spec 085, AC-19
+
+  @Test
+  void aCardOutOfPlayIsAsPrinted() {
+    String bears = "Grizzly Bears", split = "Fire // Ice";
+    Board with = changed(bears);
+    Board without = changed("Gray Ogre");
+    // The effects work: your cards in hand are Goblins and white, and theirs are not.
+    for (var card : with.you.getCardsIn(ZoneType.Hand)) {
+      assertTrue(card.getColor().hasWhite(), card.getName());
+    }
+    assertTrue(card(with, bears).getType().hasSubtype("Goblin"));
+    Map<String, Object> text = text(with, bears);
+    assertEquals("Creature - Bear", text.get("type"));
+    assertEquals("G", text.get("col"));
+    assertEquals(text(without, bears), text);
+    // A card with two names has no face of its own: its own rules say what is printed.
+    Map<String, Object> two = text(with, split);
+    assertEquals("Instant", two.get("type"));
+    assertEquals("UR", two.get("col"));
+    assertTrue(str(two, "text").contains("Draw a card"), two.toString());
+
+    // In play they are as they are now, also when a card of that name in a hand comes first.
+    with.yours(bears);
+    Map<String, Object> played = text(with, bears);
+    assertTrue(str(played, "type").contains("Goblin"), played.toString());
+    assertEquals("W", played.get("col"));
+  }
+
+  /**
+   * Your cards are Goblins and white wherever they are. In both hands is a Grizzly Bears, and in
+   * yours, which a picture has first, `yours` stands for it.
+   */
+  private static Board changed(String yours) {
+    Board b = new Board();
+    b.yours("Arcane Adaptation").setChosenType("Goblin");
+    b.yours("Celestial Dawn");
+    b.inHand(yours);
+    b.inHand("Fire // Ice");
+    b.theirHand("Grizzly Bears");
+    b.game.getAction().checkStaticAbilities();
+    return b;
+  }
+
+  private static forge.game.card.Card card(Board b, String name) {
+    return b.you.getCardsIn(ZoneType.Hand).stream()
+        .filter(c -> c.getName().equals(name))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /** What the picture says of this name. */
+  private static Map<String, Object> text(Board b, String name) {
+    return map(map(map(Json.read(Duel.spectate(b.game))).get("cards")).get(name));
   }
 
   @Test

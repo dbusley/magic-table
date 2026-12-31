@@ -746,8 +746,8 @@ final class Table {
   /**
    * Gives a player the texts of the cards in their own hand and on their own side as soon as a
    * picture has them, from the referee's texts. The referee has one text for each name, from the
-   * first card of it, which may be in a hidden hand. A card in a hand or a graveyard is as printed,
-   * but one on a battlefield may have another type or color. So a name that is on a battlefield is
+   * first card of it, which may be in a hidden hand. Off the battlefield that text is what is
+   * printed (Duel.js). A name that is on a battlefield is told as that permanent is now, so it is
    * left to the player's question, unless it is a token's, which no hand holds.
    */
   private static void ownCards(Sight sight, ObjectNode seen, String viewer, ObjectNode texts) {

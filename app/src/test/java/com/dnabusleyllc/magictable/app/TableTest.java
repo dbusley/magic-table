@@ -915,7 +915,8 @@ class TableTest {
     Path old = temp.resolve("old/games/20260101-000000-1-1");
     Files.createDirectories(old);
     try (var out = new GZIPOutputStream(Files.newOutputStream(old.resolve("replay.json.gz")))) {
-      out.write("{\"result\":\"Ada wins on turn 9\",\"frames\":[],\"feed\":[]}".getBytes(StandardCharsets.UTF_8));
+      String replay = "{\"result\":\"Ada wins on turn 9\",\"frames\":[],\"feed\":[]}";
+      out.write(replay.getBytes(StandardCharsets.UTF_8));
     }
     ObjectNode opened = new Games(temp.resolve("old")).game("20260101-000000-1-1", 0, 0);
     assertEquals("Ada wins on turn 9", opened.get("result").asString());
@@ -1440,22 +1441,36 @@ class TableTest {
       for (String held : new String[] {"Passage", "Opt"}) {
         // The Passage of the person has taken a type, and one in the other hand has not.
         String[] mine = {"Mountain,Passage", "Duress", "", "Passage,Plains"};
-        runs.add(
-            answers(
-                me + "on" + held,
-                adaSits,
-                List.of(knows()),
-                List.of(referees(1, "", "", seats(adaSits, mine, new String[] {held, "", "", ""})))));
+        String[] theirs = {held, "", "", ""};
+        String picture = referees(1, "", "", seats(adaSits, mine, theirs));
+        runs.add(answers(me + "on" + held, adaSits, List.of(knows()), List.of(picture)));
       }
       assertEquals(runs.get(0), runs.get(1), me);
       JsonNode cards = cards(runs.get(0).get(me).get(0));
       // Passage and Plains are on a battlefield, which leaves them to a question.
-      assertEquals("[Mountain, Duress]", List.copyOf(((ObjectNode) cards).propertyNames()).toString(), me);
+      String told = List.copyOf(((ObjectNode) cards).propertyNames()).toString();
+      assertEquals("[Mountain, Duress]", told, me);
       assertEquals("{}", cards(runs.get(0).get("").get(0)).toString());
     }
   }
 
-  /** What one seat's question has, its hand included, is no one else's. */
+  /** Before a question that describes them, a player has no text of the other side's cards. */
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void aPictureBringsNothingFromTheOtherSide() throws Exception {
+    for (boolean adaSits : new boolean[] {true, false}) {
+      String me = adaSits ? "Ada" : "Ben";
+      String[] mine = {"Mountain", "Duress", "", ""};
+      String[] theirs = {"Bolt", "Opt", "Shock", "Dragon"};
+      String picture = referees(1, "", "", seats(adaSits, mine, theirs));
+      Map<String, List<String>> run =
+          answers("side" + me, adaSits, List.of(knows()), List.of(picture));
+      ObjectNode cards = (ObjectNode) cards(run.get(me).get(0));
+      assertEquals("[Mountain, Duress]", List.copyOf(cards.propertyNames()).toString(), me);
+    }
+  }
+
+
   @Test
   @Execution(ExecutionMode.CONCURRENT)
   void cardTextsStayWithTheSeatThatKnows() throws Exception {
@@ -2130,7 +2145,16 @@ class TableTest {
       ObjectNode shown = table.shownToFriend(0, 0);
       assertEquals(
           List.of(
-              "cards", "ended", "feed", "format", "frames", "id", "live", "pilots", "result", "seat"),
+              "cards",
+              "ended",
+              "feed",
+              "format",
+              "frames",
+              "id",
+              "live",
+              "pilots",
+              "result",
+              "seat"),
           sorted(shown));
       assertEquals("friend", shown.get("id").asString());
       assertEquals("[\"a friend\",\"you\"]", shown.get("pilots").toString());
