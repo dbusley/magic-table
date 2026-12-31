@@ -522,3 +522,4 @@ Not specs yet. In the order that seems most useful.
 75. **Lands at a glance.** Tapped and untapped ones apart, colored signs for the mana that a land can make now, and plain sentences for complicated lands. Drafted as spec 093.
 76. **Respond at any time.** Full control as in Arena, and a stop before the attack when a land became a creature. From a second friend's games. Drafted as spec 094.
 77. **See what you choose from.** Large cards for surveil, scry and the like, two piles, the chosen modes on the stack, and a hidden hand as backs of cards. Drafted as spec 095.
+78. **Pay costs yourself.** A person picks what is sacrificed, exiled or tapped for a cost, with a running total for evidence and crew. Part 2b of spec 038, without convoke, improvise and delve. Drafted as spec 096.
