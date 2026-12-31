@@ -164,6 +164,4 @@ About 230 lines of code in four files are expected. This is a Java change, so `m
 
 ## 7. Open questions
 
-1. **Does a click on a name send it at once?** One click is faster, but a wrong one cannot be taken back, and the card names a land for the rest of the game. Suggestion: no, the click fills the box, and `Done` or Enter sends it.
-2. **Is 7.4 MB all right when any card may be named?** For Petrified Hamlet it is 0.2 MB. On this computer 7.4 MB does not matter, and a friend waits a second or so, once for each such question. Leaving the descriptions out there would make it 0.6 MB. Suggestion: send them. Questions of that kind are rare, and there the description helps most.
-3. **Should cards that the opponent has shown stand first?** It is public, and a player could look it up on the board. It does save the person from remembering it. Suggestion: yes, because this list is for a person, and it only says what the page has already shown.
+None
