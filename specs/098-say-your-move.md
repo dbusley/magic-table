@@ -155,6 +155,4 @@ The page matches only against the choices of its own open question. It says `No 
 
 ## 7. Open questions
 
-1. **Should one Enter be enough when a move is clear?** The page shows what it understood while you write, so Enter already is the "yes". A second one makes every move slower. Suggestion: one Enter if exactly one move fits and every name is right. A second one after a name that is only nearly right, which is what dictation often brings.
-2. **Should a target that you named be sent by itself?** `cast Lightning Strike on the Spider` would then be one line and one Enter. Suggestion: yes, if exactly one target fits and the name was right. Otherwise the page asks.
-3. **Should the button be there for everybody?** It takes a little room in the strip, and some will never type. Suggestion: yes. A small button and the key `/`, without a setting. Who does not want it does not open it.
+None
