@@ -9,6 +9,9 @@ depends_on:
 produces:
   - "tools/page.py"
   - "tests/test_page.py"
+  - "tools/prettier/package.json"
+  - "tools/prettier/package-lock.json"
+  - "tools/prettier/prettierrc.json"
 touches:
   - "page/"
   - "viewer.html"
@@ -19,6 +22,8 @@ touches:
   - "tests/test_layout.py"
   - "tests/test_safety.py"
   - ".gitattributes"
+  - ".github/workflows/verify.yml"
+  - "AGENT_PROTOCOL.md"
   - "CLAUDE.md"
   - "README.md"
   - "docs/ARCHITECTURE.md"
@@ -29,13 +34,14 @@ touches:
 
 ## 1. Purpose
 
-`viewer.html` holds the whole page: 152,000 characters in 1,147 lines on 2026-12-30, 169 of them longer than 200 characters. Nearly every spec changes it. Builders and reviewers have to read lines with ten statements, and two specs for the page can never be built side by side. `docs/ARCHITECTURE.md` lists it as known debt 6. This spec splits the source into files of one subject each, with one statement per line. What the browser gets does the same as before.
+`viewer.html` holds the whole page: 152,000 characters in 1,147 lines on 2026-12-30, 169 of them longer than 200 characters. Nearly every spec changes it. Builders and reviewers have to read lines with ten statements, and two specs for the page can never be built side by side. `docs/ARCHITECTURE.md` lists it as known debt 6. This spec splits the source into files of one subject each, with one statement per line, and Prettier checks from then on that they stay that way. What the browser gets does the same as before.
 
 ## 2. Non-goals
 
 - Any change in what the page does, says or looks like. Not even a mistake that is found on the way: it is noted in the pull request.
 - Renaming functions, moving logic between them, or shorter functions.
-- A framework, modules in the browser, TypeScript, a bundler, or npm in the repository.
+- A framework, modules in the browser, TypeScript, a bundler, or any other package from npm than Prettier.
+- Prettier for Markdown, Python, Java or JSON. It is for the page only.
 - More than one file for the browser. The table goes on serving one page with one script, and its hash.
 - `ClaudeController.java` and `play.py`.
 
@@ -60,7 +66,14 @@ No file in `page/js` has more than 600 lines. `page/js/chance.js` has the model'
     def build(root):
         """The text of viewer.html, from the files in root/page."""
 
-**`make page`** runs the first. `make verify` runs the second and says: `viewer.html is not up to date. Run make page.`
+**Prettier**, at exactly version 3.10.3, which needs no other package. `tools/prettier/package.json` names it, and `package-lock.json` has its checksum. `tools/prettier/prettierrc.json` has the two settings `singleQuote: true` and `printWidth: 120`.
+
+    python3 tools/page.py --format        # formats page/ and then writes viewer.html
+    python3 tools/page.py --check-format  # exits 1 and names the files that are not formatted
+
+**`make format`** runs the first of these two, and `make verify` the second.
+
+**`make page`** writes `viewer.html`. `make verify` also runs `--check` and says: `viewer.html is not up to date. Run make page.`
 
 **`viewer.html` stays in the repository**, at its place and complete, so that the app, `viewer.py`, the download and a plain copy of the repository work without a build. Its first line after the doctype says `<!-- Made by make page from the files in page/. Do not edit. -->`
 
@@ -72,9 +85,21 @@ No file in `page/js` has more than 600 lines. `page/js/chance.js` has the model'
 - Line ends are `\n` on every system. `.gitattributes` says so for `page/` and `viewer.html`, because the hash of the script depends on it.
 - `training/export.py` writes the model into `page/js/chance.js` and then makes `viewer.html`. Its messages name the new file.
 
-**Formatting.** The files are formatted once with Prettier, with single quotes and lines of 120 characters. It runs outside the repository, in a temporary folder, and nothing of it is committed or needed later. `chance.js` is left out. Prettier compares the meaning before and after by itself. From then on the rule of `CLAUDE.md` holds: match the code around you.
+**Formatting.** All files in `page/` are formatted with Prettier, apart from `page/js/chance.js`, which the export writes. Prettier compares the meaning before and after by itself. Every later change of the page has to pass the check.
+
+- The first time, the tool gets Prettier with `npm ci --ignore-scripts` into `build/prettier/`, which is not committed. npm refuses a package with another checksum. After that no network is needed. If the lock file has changed, it is fetched again.
+- **On GitHub** the check always runs. Without Node, without npm, or if the download fails, `make verify` fails there. Node is there already for the tests of the page. GitHub is known by the variable `CI`.
+- **On a computer without Node or npm,** or without a network the first time, `make verify` goes on and says in one line: `The format of page/ was not checked: no Node.` or `... could not get Prettier.` So nobody needs Node to work on the Java or the Python side, and GitHub finds what was missed.
+- With Prettier there and a file that is not formatted, `make verify` fails everywhere and says: `Not formatted: page/js/board.js. Run make format.`
+- Playing needs neither Node nor Prettier, and the download has neither.
+- A newer Prettier comes only with an approved spec, because it may format everything a little differently.
 
 **Long comments** that describe a part go to the top of its file. Every comment that is there today is still there.
+
+**The rules.** Two sentences change, word for word:
+
+- `AGENT_PROTOCOL.md`, rule 6, after the sentence about Java: `The page uses Prettier to check its format, at the version in tools/prettier, and nothing else from npm.`
+- `CLAUDE.md`, "Style", after the sentence about Python: `The page, in page/, is formatted with Prettier: run make format.`
 
 **The tests** read `viewer.html`, as today. Some of them look for a piece of code or style by its exact text and have to change how they find it. What they check does not change, no test goes away, and the pull request lists each one that was changed and why.
 
@@ -90,13 +115,21 @@ No file in `page/js` has more than 600 lines. `page/js/chance.js` has the model'
   Check: tests/test_page.py::Build.test_what_is_refused
 - **AC-4** `--check` finds one changed letter in `page/` and in `viewer.html`, and `make verify` fails then.
   Check: tests/test_page.py::Build.test_a_page_that_is_old
-- **AC-5** No line in `page/js` and `page/css` is longer than 160 characters, apart from `chance.js`, long texts and addresses, and no file has more than 600 lines.
+- **AC-5** No file in `page/js` has more than 600 lines, and every file is in `order.txt`.
   Check: tests/test_page.py::Files.test_readable
 - **AC-6** The export writes `chance.js` and makes the page. If one of the two cannot be written, both stay as they were.
   Check: tests/test_chance.py::Export.test_it_writes_the_source_and_the_page
 - **AC-7** The page has the same pixels as before at 1440x813, 1280x720, 900x700 and 390x844, for the menu, a question of each kind, a list that is open, the end of a game and a replay.
   Check: manual: the builder and the reviewer compare the screenshots of both pages from the same data in the headless browser, and name each difference
-- **AC-8** The page works in a real game.
+- **AC-8** A file that is not formatted fails `make verify` with its name, and `make format` repairs it and makes `viewer.html`. `chance.js` is left alone.
+  Check: tests/test_page.py::Format.test_what_is_not_formatted
+- **AC-9** Without Node, without npm and without a network the check says so and passes. With `CI` set it fails. Tried with stand-ins for `node` and `npm`, so that the test needs no network.
+  Check: tests/test_page.py::Format.test_without_prettier
+- **AC-10** Prettier is fetched once, with the version and the checksum of the lock file and without running scripts, and again only after the lock file has changed.
+  Check: tests/test_page.py::Format.test_it_is_fetched_once
+- **AC-11** On GitHub the check runs in both jobs, seen in the log of the pull request. A commit with one line that is not formatted makes it fail.
+  Check: manual: the builder reads the log of the pull request, and tries the second part in the copy of a reviewer with CI set
+- **AC-12** The page works in a real game.
   Check: manual: play a short game as Me, and one with a friend
 
 ## 6. Context files
@@ -108,9 +141,12 @@ No file in `page/js` has more than 600 lines. `page/js/chance.js` has the model'
 
 A split that fits today's code: the style by board, cards, question strip, dialogs and small windows. The script by cards and text, log, view and questions, combat, chance, board, movement, pictures, sound, answers, coach, menu, deck builder, and start. The builder may divide it otherwise if a file would mix subjects.
 
-About 90 lines of new code are expected. The lines that only move do not count.
+About 160 lines of new code are expected. The lines that only move do not count.
+
+**Settled by the owner on 2026-12-30:** Prettier is not run once but checked at every change of the page, and `viewer.html` stays in the repository although it is made from other files.
+
+This changes `AGENT_PROTOCOL.md`, so the owner merges the pull request.
 
 ## 7. Open questions
 
-1. **May the builder run Prettier once?** It is the usual tool for this, and it checks that the meaning stays the same. By hand, 152,000 characters would be slow and risky. It would be fetched from npm into a temporary folder, and the repository would not depend on it. Suggestion: yes.
-2. **Does `viewer.html` stay in the repository, although it is made from other files?** Then every change shows up twice in a pull request. Without it, nobody could start the app or the menu without a build first. Suggestion: yes, it stays, and `make verify` checks it.
+None
