@@ -1049,7 +1049,7 @@ class Seat:
                     and any(re.search(rf'{i}\b', x[0]) for i in self.lethal)
                 ]
         elif p['q'].startswith('X for ') and len(m) > 1:
-            m = m[1:]  # X = 0 wastes the card
+            m = [x for x in m if x[0] != 'X = 0']  # it wastes the card
         elif p['q'].startswith('TARGET') and (p['harm'] or p['good']):
             own = lambda x: '[mine' in x[0] or x[0].strip() == self.name
             keep = [x for x in m if own(x) != p['harm']]  # hurt theirs, help ours

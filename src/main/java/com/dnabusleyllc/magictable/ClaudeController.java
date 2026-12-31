@@ -1095,7 +1095,10 @@ public class ClaudeController extends PlayerControllerAi {
       for (List<OptionalCostValue> set : sets(costs)) {
         try {
           SpellAbility w = with(sa, set);
-          if (w.canPlay() && targetsExist(w) && ComputerUtilCost.canPayCost(w, player, false)) {
+          if (w.canPlay()
+              && targetsExist(w)
+              && ComputerUtilCost.canPayCost(w, player, false)
+              && allowed(w)) {
             real.add(w);
             // Not for others: an identity hash that is taken for them changes their games.
             if (seat.person)
@@ -1122,8 +1125,10 @@ public class ClaudeController extends PlayerControllerAi {
               || sa.isManaAbility()
               || !optHosts.contains(sa.getHostCard().getId())) continue;
           sa.setActivatingPlayer(player);
-          if (sa.canPlay() && targetsExist(sa) && ComputerUtilCost.canPayCost(sa, player, false))
-            real.add(sa);
+          if (sa.canPlay()
+              && targetsExist(sa)
+              && ComputerUtilCost.canPayCost(sa, player, false)
+              && allowed(sa)) real.add(sa);
         }
       } finally {
         skipOpt = false;
@@ -1139,7 +1144,7 @@ public class ClaudeController extends PlayerControllerAi {
     for (Card c : player.getCardsIn(ZoneType.Battlefield))
       for (SpellAbility m : c.getManaAbilities()) {
         m.setActivatingPlayer(player);
-        if (m.canPlay()) {
+        if (m.canPlay() && allowed(m)) {
           String op = m.getManaPart().getOrigProduced();
           if (op.equals("Any")) op = "Combo W U B R G";
           if (op.startsWith("Combo"))
@@ -1434,6 +1439,48 @@ public class ClaudeController extends PlayerControllerAi {
     return super.chooseColor(m, sa, c);
   }
 
+  /**
+   * Whether no card forbids this. An X spell stays if X = 0 may be cast, or if X = 1 may and can be
+   * paid: a card that counts odd and even forbids one of the two.
+   */
+  private boolean allowed(SpellAbility sa) {
+    if (!sa.costHasManaX()) return unforbidden(sa);
+    return withX(sa, 0, () -> unforbidden(sa))
+        || withX(sa, 1, () -> unforbidden(sa) && ComputerUtilCost.canPayCost(sa, player, false));
+  }
+
+  private static boolean withX(SpellAbility sa, int x, BooleanSupplier ask) {
+    Integer was = sa.getXManaCostPaid();
+    sa.setXManaCostPaid(x);
+    try {
+      return ask.getAsBoolean();
+    } finally {
+      sa.setXManaCostPaid(was);
+    }
+  }
+
+  /**
+   * Forge's canPlay does not ask this. A spell is asked about as Forge's AI asks: on a copy of the
+   * card, in the face that is cast, as if on the stack from where the card is now.
+   */
+  private boolean unforbidden(SpellAbility sa) {
+    try {
+      Card card = sa.getHostCard();
+      if (sa.isSpell()) {
+        Card face = sa.getAlternateHost(card);
+        Card copy = face != null ? face : CardCopyService.getLKICopy(card);
+        copy.setLKICMC(-1);
+        copy.setLastKnownZone(getGame().getStackZone());
+        copy.setCastFrom(card.getZone());
+        card = copy;
+      }
+      return sa.checkRestrictions(card, player);
+    } catch (RuntimeException e) {
+      // The choice stays. Nothing is said, as it could tell of a card that may not be told of.
+      return true;
+    }
+  }
+
   boolean targetsExist(SpellAbility sa) {
     for (SpellAbility a = sa; a != null; a = a.getSubAbility())
       if (a.usesTargeting() && a.getMinTargets() > 0 && candidates(a).isEmpty()) return false;
@@ -1550,10 +1597,16 @@ public class ClaudeController extends PlayerControllerAi {
       String title = "X for " + sa.getHostCard().getName();
       // A person gets what can be paid, and may say no. Others are asked as before.
       int top = seat.person ? highestX(sa) : 10;
-      List<String> numbers = IntStream.rangeClosed(0, top).mapToObj(String::valueOf).toList();
+      List<Integer> may =
+          IntStream.rangeClosed(0, top)
+              .filter(n -> withX(sa, n, () -> unforbidden(sa)))
+              .boxed()
+              .toList();
+      if (may.isEmpty()) return true;
+      List<String> numbers = may.stream().map(String::valueOf).toList();
       List<Integer> x = about(sa, () -> ask(title, numbers, seat.person ? 0 : 1, 1));
       if (x.isEmpty()) return true;
-      sa.setXManaCostPaid(x.get(0));
+      sa.setXManaCostPaid(may.get(x.get(0)));
     }
     SpellAbility paid = colored(sa);
     if (paid == null) return true;
@@ -1973,6 +2026,7 @@ public class ClaudeController extends PlayerControllerAi {
 
   @Override
   public boolean playSaFromPlayEffect(SpellAbility sa) {
+    if (!allowed(sa)) return false;
     List<OptionalCostValue> o = GameActionUtil.getOptionalCostValues(sa);
     if (!o.isEmpty() && seat.person) sa = askOptionalCosts(sa, o);
     else if (!o.isEmpty()) {

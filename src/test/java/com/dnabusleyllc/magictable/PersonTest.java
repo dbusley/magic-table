@@ -28,6 +28,7 @@ import forge.util.MyRandom;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -1340,6 +1341,258 @@ class PersonTest {
 
   private static Map<String, Object> question(Board b, int i) {
     return map(view(b, i).get("question"));
+  }
+
+  // ---- cards that say something cannot be cast or activated
+  /** A permanent of theirs, with the card it names if it names one. */
+  private static Card forbids(Board b, String card, String named) {
+    Card c = b.theirs(card);
+    c.addNamedCard(named);
+    b.game.getAction().checkStaticAbilities();
+    return c;
+  }
+
+  private static void leaves(Board b, Card c) {
+    b.them.getZone(ZoneType.Battlefield).remove(c);
+    b.game.getAction().checkStaticAbilities();
+  }
+
+  /** What the seat is offered: the kind of each line and the card. */
+  private static Set<String> menu(Board b) {
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+    return choices(b, b.views().size() - 1).stream()
+        .filter(c -> c.get("card") != null)
+        .map(c -> str(c, "kind") + " " + str(map(c.get("card")), "name"))
+        .collect(Collectors.toCollection(TreeSet::new));
+  }
+
+  /**
+   * With this card of theirs, exactly these lines of the board are gone, for a person and for a
+   * pilot, and they are back when the card has left.
+   */
+  private static void forbidden(String card, String named, Consumer<Board> setUp, String... gone) {
+    for (boolean person : new boolean[] {false, true}) {
+      Board b = new Board(person);
+      setUp.accept(b);
+      Set<String> all = menu(b);
+      assertTrue(all.containsAll(List.of(gone)), all.toString());
+      Card c = forbids(b, card, named);
+      Set<String> left = new TreeSet<>(all);
+      left.removeAll(List.of(gone));
+      assertEquals(left, menu(b), person ? "person" : "pilot");
+      leaves(b, c);
+      assertEquals(all, menu(b));
+    }
+  }
+
+  private static void stonesAndSorcerers(Board b) {
+    b.yours("Mind Stone");
+    b.yours("Prodigal Sorcerer");
+    lands(b, 2, "Forest");
+  }
+
+  @Test
+  void pithingNeedleStopsAllButMana() {
+    forbidden(
+        "Pithing Needle", "Mind Stone", PersonTest::stonesAndSorcerers, "activate Mind Stone");
+  }
+
+  @Test
+  void sorcerousSpyglassStopsAllButMana() {
+    forbidden(
+        "Sorcerous Spyglass", "Mind Stone", PersonTest::stonesAndSorcerers, "activate Mind Stone");
+  }
+
+  @Test
+  void phyrexianRevokerStopsManaToo() {
+    forbidden(
+        "Phyrexian Revoker",
+        "Mind Stone",
+        PersonTest::stonesAndSorcerers,
+        "activate Mind Stone",
+        "tap Mind Stone");
+  }
+
+  @Test
+  void collectorOupheStopsArtifacts() {
+    forbidden(
+        "Collector Ouphe",
+        "",
+        PersonTest::stonesAndSorcerers,
+        "activate Mind Stone",
+        "tap Mind Stone");
+  }
+
+  @Test
+  void petrifiedHamletLeavesTheMana() {
+    forbidden(
+        "Petrified Hamlet",
+        "Mutavault",
+        b -> {
+          b.yours("Mutavault");
+          lands(b, 2, "Forest");
+          b.yours("Prodigal Sorcerer");
+        },
+        "activate Mutavault");
+  }
+
+  @Test
+  void aForbiddenSourceDoesNotPay() {
+    forbidden(
+        "Collector Ouphe",
+        "",
+        b -> {
+          b.yours("Sol Ring");
+          b.inHand("Mind Stone");
+        },
+        "cast Mind Stone",
+        "tap Sol Ring");
+  }
+
+  private static void bearsAndElves(Board b) {
+    lands(b, 3, "Forest");
+    b.inHand("Grizzly Bears");
+    b.inHand("Elvish Mystic");
+  }
+
+  @Test
+  void meddlingMageStopsTheNamedSpell() {
+    forbidden("Meddling Mage", "Grizzly Bears", PersonTest::bearsAndElves, "cast Grizzly Bears");
+  }
+
+  @Test
+  void theNameOfAnAdventureStopsOnlyTheAdventure() {
+    for (boolean person : new boolean[] {false, true}) {
+      Board b = new Board(person);
+      lands(b, 3, "Mountain");
+      b.inHand("Bonecrusher Giant");
+      b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+      List<String> both = costs(b);
+      assertEquals(List.of("{1}{R}", "{2}{R}"), both.stream().sorted().toList());
+      forbids(b, "Meddling Mage", "Stomp");
+      b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+      assertEquals(List.of("{2}{R}"), costs(b));
+    }
+  }
+
+  /** The costs of the spells in the last question. */
+  private static List<String> costs(Board b) {
+    return choices(b, b.views().size() - 1).stream()
+        .filter(c -> str(c, "kind").equals("cast"))
+        .map(c -> str(c, "cost"))
+        .toList();
+  }
+
+  @Test
+  void voidWinnowerStopsTheirOpponentOnly() {
+    forbidden("Void Winnower", "", PersonTest::bearsAndElves, "cast Grizzly Bears");
+    Board yours = new Board();
+    bearsAndElves(yours);
+    yours.yours("Void Winnower");
+    assertTrue(menu(yours).contains("cast Grizzly Bears"));
+  }
+
+  @Test
+  void drannithMagistrateLeavesTheHand() {
+    forbidden(
+        "Drannith Magistrate",
+        "",
+        b -> {
+          lands(b, 4, "Island");
+          b.inHand("Opt");
+          b.yourGraveyard("Think Twice");
+        },
+        "cast Think Twice");
+  }
+
+  /** Each line with its cost, so that the ways to cast one card are told apart. */
+  private static List<String> ways(Board b) {
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+    return choices(b, b.views().size() - 1).stream()
+        .filter(c -> c.get("card") != null)
+        .map(c -> str(c, "kind") + " " + str(map(c.get("card")), "name") + " " + c.get("cost"))
+        .sorted()
+        .toList();
+  }
+
+  @Test
+  void aCardThatForbidsNothingHereTakesNothing() {
+    for (boolean person : new boolean[] {false, true}) {
+      Board b = new Board(GameType.Commander, person);
+      lands(b, 6, "City of Brass");
+      b.yours("Mind Stone");
+      for (String name : List.of("Bonecrusher Giant", "Mulldrifter", "Burst Lightning", "Island"))
+        b.inHand(name);
+      b.yourGraveyard("Think Twice");
+      b.commander(b.you, "Torbran, Thane of Red Fell");
+      List<String> all = ways(b);
+      for (String line :
+          List.of(
+              "cast Bonecrusher Giant {1}{R}",
+              "cast Bonecrusher Giant {2}{R}",
+              "cast Mulldrifter {2}{U}",
+              "cast Mulldrifter {4}{U}",
+              "cast Think Twice {2}{U}",
+              "cast Torbran, Thane of Red Fell {1}{R}{R}{R}",
+              "play Island ",
+              "activate Mind Stone {T}, {1}, Sacrifice CARDNAME"))
+        assertTrue(all.stream().anyMatch(l -> l.startsWith(line)), line + " in " + all);
+      // Nothing is named that the board has, nothing was cast, and it is their seat's own turn.
+      for (String card :
+          List.of(
+              "Pithing Needle",
+              "Phyrexian Revoker",
+              "Meddling Mage",
+              "Rule of Law",
+              "Teferi, Time Raveler",
+              "Lavinia, Azorius Renegade")) {
+        Card c = forbids(b, card, "Ornithopter");
+        assertEquals(all, ways(b), card);
+        leaves(b, c);
+      }
+    }
+  }
+
+  /** The numbers offered for X. */
+  private static List<String> xs(Board b) {
+    SpellAbility sa = b.ask(p -> p.chooseSpellAbilityToPlay(), "#0").get(0);
+    b.ask(p -> p.playChosenSpellAbility(sa), "none", "none");
+    for (int i = b.views().size() - 1; ; i--)
+      if (str(question(b, i), "title").startsWith("X for "))
+        return choices(b, i).stream().map(c -> str(c, "label")).toList();
+  }
+
+  @Test
+  void onlyAnXThatMayBeCast() {
+    // Their opponents cast nothing with an even mana value: X plus one for Blaze.
+    Board b = new Board(true);
+    lands(b, 5, "Mountain");
+    b.inHand("Blaze");
+    forbids(b, "Void Winnower", "");
+    assertEquals(List.of("0", "2", "4"), xs(b));
+    // X plus two, so zero is not one of them, and the spell is still there.
+    Board odd = new Board(true);
+    lands(odd, 5, "Island");
+    odd.inHand("Mind Spring");
+    forbids(odd, "Void Winnower", "");
+    assertEquals(List.of("1", "3"), xs(odd));
+    // The only X that may be cast costs more than there is, so the spell is not offered.
+    Board poor = new Board(true);
+    lands(poor, 2, "Island");
+    poor.inHand("Mind Spring");
+    forbids(poor, "Void Winnower", "");
+    assertEquals(Set.of("tap Island"), menu(poor));
+  }
+
+  @Test
+  void anEffectDoesNotCastWhatIsForbidden() {
+    Board b = new Board(true);
+    lands(b, 5, "Mountain");
+    SpellAbility free = fromAnEffect(b, "Burst Lightning");
+    forbids(b, "Meddling Mage", "Burst Lightning");
+    b.ask(p -> p.playSaFromPlayEffect(free), "none", "#1");
+    assertEquals(List.of(), b.views());
+    assertEquals(20, b.them.getLife());
   }
 
   private static List<Map<String, Object>> choices(Board b, int i) {
