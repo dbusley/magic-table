@@ -2,7 +2,7 @@
 id: "094-respond-at-any-time"
 title: "Respond at any time: full control, and a stop before the attack"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "080-the-same-link-for-the-next-game"
   - "087-do-not-waste-a-card"
