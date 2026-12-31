@@ -7,7 +7,7 @@ It only reads the games."""
 
 from __future__ import annotations
 
-import argparse, collections, math, os, re, sys
+import argparse, collections, math, os, re, stat, sys
 
 import games_db
 
@@ -41,6 +41,34 @@ def _hands(frame):
     return [hands[name] for name in _SEATS]
 
 
+def _casts(lines):
+    """How often each seat cast or played each name, by the lines of a log."""
+    casts = (collections.Counter(), collections.Counter())
+    for line in lines:
+        found = _CAST.fullmatch(_of(line, str)) or _LAND.fullmatch(line)
+        if found:
+            casts[_SEATS.index(found[1])][found[2]] += 1
+    return casts
+
+
+def _whole_log(folder):
+    """The casts from gamelog.txt, or None without a whole one that can be read."""
+    path = os.path.join(folder, 'gamelog.txt')
+    try:
+        # a link can lead anywhere, and opening a pipe would wait for ever
+        if not stat.S_ISREG(os.lstat(path).st_mode):
+            return None
+        with open(path, 'rb') as f:
+            lines = f.read().decode('utf-8').split('\n')
+    except (OSError, UnicodeDecodeError):
+        return None
+    # the table ends every entry with a newline, and the last one of a game is the match result
+    if len(lines) < 2 or not lines[-2].startswith('Match Result: '):
+        return None
+    # an entry can run over several lines, and the name is on its first one
+    return _casts(line.rstrip('\r') for line in lines)
+
+
 def _replay(folder):
     """What the report needs of one replay. It raises if the replay cannot be used."""
     replay = games_db._json(folder, 'replay.json.gz')
@@ -49,18 +77,16 @@ def _replay(folder):
     frames = _of(replay['frames'], list)
     if len(decks) != 2 or len(pilots) != 2 or not frames:
         raise ValueError('the game is not as expected')
-    hands, casts, kept = [], (collections.Counter(), collections.Counter()), [0, 0]
+    hands, lines, kept = [], [], [0, 0]
     for number, frame in enumerate(frames):
         hands.append(_hands(frame))
         for line in _of(frame['log'], list):
-            found = _CAST.fullmatch(_of(line, str)) or _LAND.fullmatch(line)
-            if found:
-                casts[_SEATS.index(found[1])][found[2]] += 1
-            found = _MULLIGAN.match(line)
+            lines.append(line)
+            found = _MULLIGAN.match(_of(line, str))
             if found:
                 # the pictures from before show a hand that was thrown away
                 kept[_SEATS.index(found[1])] = number
-    seats = []
+    seats, casts = [], _casts(lines)
     for seat in (0, 1):
         drawn = collections.defaultdict(set)
         for picture in hands[kept[seat] :]:
@@ -105,10 +131,11 @@ def _difference(row):
 
 
 def _collect(folder, deck, against, pilot, label):
-    """What report returns, the deck's name as the replays have it, and every deck with a game."""
+    """What report returns, the deck's name as the replays have it, every deck with a game, and
+    how many games had no whole log."""
     with os.scandir(folder) as entries:
         paths = sorted(entry.path for entry in entries if games_db._is_folder(entry))
-    games = won = left_out = 0
+    games = won = left_out = from_replay = 0
     name, decks = deck, set()
     pilots, others = collections.Counter(), collections.Counter()
     cards = collections.defaultdict(collections.Counter)
@@ -131,8 +158,13 @@ def _collect(folder, deck, against, pilot, label):
         if seats and not winner:
             left_out += 1
             continue
+        log = _whole_log(path) if seats else None
         for seat in seats:
             drawn, last, casts = replay['seats'][seat]
+            if log is not None:
+                casts = log[seat]
+            else:
+                from_replay += 1
             name = replay['decks'][seat]
             win = winner == _SEATS[seat]
             games += 1
@@ -162,7 +194,7 @@ def _collect(folder, deck, against, pilot, label):
         cards=sorted(rows, key=_order),
         other_names={card: times for card, times in others.items() if card not in cards},
     )
-    return said, name, decks
+    return said, name, decks, from_replay
 
 
 def report(folder, deck, against='', pilot='', label='') -> dict:
@@ -183,7 +215,7 @@ def _most(counts):
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
-def _lines(said, deck):
+def _lines(said, deck, from_replay):
     games, left_out = said['games'], said['left_out']
     pilots = ', '.join(f'{_shown(name)} {number}' for name, number in _most(said['pilots']))
     won, plural = said['won'], 's' * (games != 1)
@@ -193,6 +225,9 @@ def _lines(said, deck):
         yield 'These games have several pilots. Use --pilot for one of them.'
     are = 'game that is' if left_out == 1 else 'games that are'
     yield f'Left out: {left_out} {are} void, not finished or cannot be read'
+    if from_replay:
+        plural = 's' * (from_replay != 1)
+        yield f'From the replay, where some casts can be missing: {from_replay} game{plural}'
     yield ''
     rows = [(_shown(row['name']), row) for row in said['cards']]
     width = max([len('Card'), *(len(name) for name, _ in rows)])
@@ -236,7 +271,7 @@ def main(args):
     folder = os.path.join(_H, 'games') if a.games is None else a.games
     shown = _shown('games' if a.games is None else a.games)
     try:
-        said, deck, decks = _collect(folder, a.deck, a.against, a.pilot, a.label)
+        said, deck, decks, from_replay = _collect(folder, a.deck, a.against, a.pilot, a.label)
     except (FileNotFoundError, NotADirectoryError):
         print(f'No such folder: {shown}', file=sys.stderr)
         return 1
@@ -252,7 +287,7 @@ def main(args):
             why += f'. These decks have games: {names}'
         print(why, file=sys.stderr)
         return 1
-    print(*_lines(said, deck), sep='\n')
+    print(*_lines(said, deck, from_replay), sep='\n')
     return 0
 
 

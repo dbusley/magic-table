@@ -212,6 +212,50 @@ class Report(Games):
             row = card(0, 0, 0, 100 - n, 10, n, 10)
             self.assertEqual(deck_report._difference(row) == 'too few games', n < 30)
 
+    def test_the_whole_log(self):
+        names = [f'Card{n}' for n in range(60)]
+        casts = [f'Add To Stack: Ada cast {name}' for name in names]
+        casts[0] += ' targeting [Choose one \n• This.\n• That.]'
+        casts.append('Add To Stack: Ada cast Half')
+        # a picture keeps only the 40 newest lines
+        folder = self.game(
+            [picture([f'{name} {n}' for n, name in enumerate(names)]), picture(log=casts[-40:])]
+        )
+        path = os.path.join(folder, 'gamelog.txt')
+        whole = ''.join(line + '\n' for line in [*casts, 'Match Result: Ada: 1 Ben: 0 ']).encode()
+
+        def check(played, half, from_replay):
+            said = deck_report.report(self.folder, 'Red')
+            self.assertEqual(said['games'], 1)
+            self.assertEqual(sum(c['played'] for c in said['cards']), played)
+            self.assertEqual(said['other_names'], {'Half': half})
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(deck_report.main(['Red', '--games', self.folder]), 0)
+            line = 'From the replay, where some casts can be missing: 1 game'
+            said = [x for x in out.getvalue().split('\n') if x.startswith('From the replay')]
+            self.assertEqual(said, [line] if from_replay else [])
+
+        def from_replay():
+            check(39, 1, True)
+
+        from_replay()
+        write(path, whole)
+        check(60, 1, False)
+        # cut in the middle of a line, at the end of one, and inside the last one
+        at_a_line = whole[: whole.index(b'Match Result')]
+        for bad in (b'', whole[: len(whole) // 2], at_a_line, whole[:-3], b'\xff\n' + whole):
+            write(path, bad)
+            from_replay()
+        os.remove(path)
+        os.mkdir(path)
+        from_replay()
+        os.rmdir(path)
+        elsewhere = os.path.join(folder, 'elsewhere.txt')
+        write(elsewhere, whole)
+        os.symlink(elsewhere, path)
+        from_replay()
+
 
 class Command(Games):
     def run_it(self, *args):
@@ -240,6 +284,7 @@ class Command(Games):
                 'Pilots: gemma 59, ai 1',
                 'These games have several pilots. Use --pilot for one of them.',
                 'Left out: 1 game that is void, not finished or cannot be read',
+                'From the replay, where some casts can be missing: 60 games',
                 '',
                 'Card    Drawn  Played  In hand at the end  Won with it  Won without it  Difference',
                 'Unused     30      0%                  0%          60%              0%  +60 (+-18)',
