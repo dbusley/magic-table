@@ -107,11 +107,10 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 @media(min-width:861px){#ask>#mid:has(>.ward){flex-basis:180px}}
 @media(max-width:860px){#ask>#mid>.list:has(~.ward){height:calc(100% - 15px)}#ask>#mid[data-more]:has(>.ward)::after{right:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
-/* Full control (spec 094) takes no room, as the top had none to spare. Between 861 and 1099px it lies above Concede, both half as
-   high and in Concede's width. Narrower, it is on the first line, and its width and gap come out of the turn's share, so that every
-   line breaks where it did */
-@media(min-width:861px) and (max-width:1099px){.seated header:has(>#full:not([hidden]))>:is(#concede,#full){position:relative;box-sizing:border-box;width:74px;height:16px;margin-block:4px;padding:0;font-size:11px;line-height:14px}.seated header>#concede:has(+#full:not([hidden])){top:8px}.seated header>#full{top:-8px;margin-left:-88px}}
-@media(max-width:860px){.seated #title{order:-3}.seated #turn{order:-2}.seated header>#full{order:-1;width:87px;height:21px;padding:0}.seated header:has(>#full:not([hidden]))>#turn{flex-basis:calc(17em - 101px)}}
+/* Full control (spec 094) takes no room, as the top had none to spare. Below 1400px, where the two buttons do not fit side by
+   side, it lies below Concede, both half as high. It is pulled back by its own width and the gap, so it adds nothing to its line,
+   and Concede is as wide as ever: the rest of the top lies as it does without it */
+@media(max-width:1399px){.seated header:has(>#full:not([hidden]))>:is(#concede,#full){position:relative;box-sizing:border-box;height:16px;margin-block:3px;padding-block:0;line-height:14px}.seated header>#concede:has(+#full:not([hidden])){top:-9px}.seated header>#full{top:9px;flex:none;width:74px;margin-left:-88px;padding-inline:0;font-size:11px}}
 </style>
 <div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><label hidden>Coach <select id="coaching"></select></label><button id="concede" type="button" hidden>Concede</button><button id="full" type="button" aria-pressed="false" title="You are asked at every step at which you may act, also in the other player's turn. The game takes longer." hidden>Full control</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><button id="sound" type="button" hidden></button><p id="notice" role="status" hidden></p></header>
 <div id="invite" hidden><span>Send this link to your friend. It works until you close the app or make a new one.</span><label>Link for your friend <input id="link" readonly autocomplete="off" spellcheck="false"></label><button id="copylink" type="button">Copy link</button><button id="newlink" type="button">New link</button></div></div>
@@ -383,13 +382,21 @@ const top=(view.stack||[])[0];if(top)return id=='ok'?`${top.name} resolves.`:'Le
 const mine=view.yourTurn;
 const text=id=='next'?mine?'The same, and you are not asked again in this phase, unless something is on the stack.':'You can no longer play anything this turn, unless something is on the stack. You are still asked about blocks, triggers and targets.'
 :id=='turn'?'Skips everything you could still play this turn. You are still asked about attacking, and about triggers and targets.'
-:!mine?view.fullControl?`Goes on to ${nextStep(view)}.`:'Lets this step go. You may be asked again this turn.':{MAIN1:'Goes to combat. You can still play cards in your second main phase.',COMBAT_DECLARE_ATTACKERS:'Goes on to blocks.',MAIN2:'Ends your turn.'}[view.phase]||'Goes on to the next step.';
+:!mine?view.fullControl?`Goes on to ${nextStep(view)}.`:'Lets this step go. You may be asked again this turn.':view.fullControl&&ownNext(view)||{MAIN1:'Goes to combat. You can still play cards in your second main phase.',COMBAT_DECLARE_ATTACKERS:'Goes on to blocks.',MAIN2:'Ends your turn.'}[view.phase]||'Goes on to the next step.';
 return Object.keys(view.pool||{}).length?text+' Your floating mana is lost.':text}
-// The step that comes next in the other turn, for who is asked at each of them (spec 094).
-function nextStep(view){const p=view.phase;
+// Where your own turn goes on otherwise than the usual sentence says, for who is asked at every step (spec 094).
+function ownNext(view){const p=view.phase;
+if(p=='COMBAT_DECLARE_ATTACKERS'&&!(view.combat||[]).length)return'Goes on to the end of combat.';
+return p=='MAIN2'?'Goes on to the end step.':p=='END_OF_TURN'?'Ends your turn.':''}
+// The step that comes next in the other turn, for who is asked at each of them.
+function nextStep(view){const p=view.phase,fight=view.combat||[];
 if(p=='UPKEEP')return view.turn==1?'the first main phase':'the draw step';
-if(p=='COMBAT_DECLARE_ATTACKERS')return(view.combat||[]).length?'blocks':'the end of combat';
-return{DRAW:'the first main phase',MAIN1:'combat',COMBAT_BEGIN:'attacks',COMBAT_DECLARE_BLOCKERS:'damage',COMBAT_FIRST_STRIKE_DAMAGE:'damage',COMBAT_DAMAGE:'the end of combat',COMBAT_END:'the second main phase',MAIN2:'the end step'}[p]||'your turn'}
+if(p=='COMBAT_DECLARE_ATTACKERS')return fight.length?'blocks':'the end of combat';
+// without a creature that deals damage there is no damage step to be asked in
+if(p=='COMBAT_DECLARE_BLOCKERS'){const all=new Set(fight.flatMap(f=>[f.attacker,...f.blockers||[]]));return[view.you,...[view.them].flat()].some(s=>(s.battlefield||[]).some(c=>all.has(c.id)&&c.power>0))?'damage':'the end of combat'}
+// only first strikers may deal it, and then none follows
+if(p=='COMBAT_FIRST_STRIKE_DAMAGE')return'the next step of combat';
+return{DRAW:'the first main phase',MAIN1:'combat',COMBAT_BEGIN:'attacks',COMBAT_DAMAGE:'the end of combat',COMBAT_END:'the second main phase',MAIN2:'the end step'}[p]||'your turn'}
 // Whether this choice ends your turn while you can still play a land.
 function landLeft(id,view){const main2=view.phase=='MAIN2';
 return!!view.yourTurn&&!(view.stack||[]).length&&(view.question.choices||[]).some(c=>c.kind=='play')&&(id=='turn'?main2||view.phase=='MAIN1':(id=='pass'||id=='next')&&main2)}
@@ -933,7 +940,8 @@ q.done=Date.now();q.had=G.frames.length;draw();soon(q)}
 function soon(q){setTimeout(()=>{if(G.q!==q||Date.now()-q.done>2000)return;poll();soon(q)},150)}
 // a pass, or no attack. The same from its button and from a phase
 function passOn(q,id){if(!landLeft(id,q.view))return respond(q,id);
-sureTo('You can still play a land this turn. End your turn anyway?','End turn',()=>G.q===q&&!q.done&&!q.gone&&live&&playing&&!stepping(),()=>respond(q,id))}
+const stays=id!='turn'&&q.view.fullControl;
+sureTo(`You can still play a land this turn. ${stays?'Leave your second main phase':'End your turn'} anyway?`,stays?'Pass':'End turn',()=>G.q===q&&!q.done&&!q.gone&&live&&playing&&!stepping(),()=>respond(q,id))}
 function sureTo(text,yes,holds,then,offline){sure={holds,then,offline,at:Date.now()};$('#st').textContent=text;$('#yes').textContent=yes;$('#sure').showModal();$('#back').focus()}
 // a person plays: the stack and the question are one strip between the halves
 function middle(on){const t=$('#table'),m=$('#mid'),box=$('#ask');if((m.parentNode===box)==on)return;

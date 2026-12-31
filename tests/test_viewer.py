@@ -2608,16 +2608,36 @@ async fullControl(){
     S.full=true;await P.pass(1000);eq(is(),[false,'true','Full control. Your first main phase.']);
     // after a reload, and in a second tab
     const B=await page(S);eq([B.$('#full').getAttribute('aria-pressed'),B.$('#fullsaid').hidden,B.q()],['true',false,'Your first main phase.']);H=P;
+    const fight=[{attacker:1,blockers:[]}],bear=power=>({name:'Ben',battlefield:[{id:1,name:'Bear',creature:true,power,toughness:2}]});
     // the step that comes next in the other turn
     let n=5;
     for(const[phase,next,more]of [['UPKEEP','the draw step'],['UPKEEP','the first main phase',{turn:1}],['DRAW','the first main phase'],
         ['MAIN1','combat'],['COMBAT_BEGIN','attacks'],['COMBAT_DECLARE_ATTACKERS','the end of combat'],
-        ['COMBAT_DECLARE_ATTACKERS','blocks',{combat:[{attacker:1}]}],['COMBAT_DECLARE_BLOCKERS','damage'],
-        ['COMBAT_FIRST_STRIKE_DAMAGE','damage'],['COMBAT_DAMAGE','the end of combat'],['COMBAT_END','the second main phase'],
+        ['COMBAT_DECLARE_ATTACKERS','blocks',{combat:fight}],['COMBAT_DECLARE_BLOCKERS','damage',{combat:fight,them:bear(2)}],
+        ['COMBAT_DECLARE_BLOCKERS','the end of combat',{combat:fight,them:bear(0)}],['COMBAT_DECLARE_BLOCKERS','the end of combat'],
+        ['COMBAT_FIRST_STRIKE_DAMAGE','the next step of combat',{combat:fight,them:bear(2)}],['COMBAT_DAMAGE','the end of combat'],['COMBAT_END','the second main phase'],
         ['MAIN2','the end step'],['END_OF_TURN','your turn'],['CLEANUP','your turn']]){
         await comes(P,theirs(phase,more),++n);eq(sentence(),`Goes on to ${next}.`,phase)}
     // and while nothing is asked
     await comes(P,theirs('UPKEEP'),0);eq(strip(),'Full control. Waiting for Ben');
+    // on your own turn too, under Pass and on the phase that passes
+    const own=(phase,more)=>ask('priority',[way('pass'),way('next'),way('turn')],Object.assign({phase,turn:5},more));
+    const mains='Goes to combat. You can still play cards in your second main phase.';
+    const turn=async full=>{for(const[phase,without,withIt,more]of [['UPKEEP'],['DRAW'],['MAIN1',mains],['COMBAT_BEGIN'],
+            ['COMBAT_DECLARE_ATTACKERS','Goes on to blocks.',null,{combat:fight}],
+            ['COMBAT_DECLARE_ATTACKERS','Goes on to blocks.','Goes on to the end of combat.'],['COMBAT_DECLARE_BLOCKERS'],
+            ['COMBAT_DAMAGE'],['COMBAT_END'],['MAIN2','Ends your turn.','Goes on to the end step.'],
+            ['END_OF_TURN',null,'Ends your turn.'],['CLEANUP']]){
+        S.full=full;await comes(P,own(phase,more),++n);
+        const want=full&&withIt||without||'Goes on to the next step.';eq(sentence(),want,phase+' '+full);
+        if(phase=='MAIN2')eq(P.$('#phases').querySelectorAll('button').find(x=>x.dataset.p=='End').title,'Pass. '+want)}};
+    await turn(true);await turn(false);
+    // and where a land is left
+    for(const[full,text,yes]of [[true,'You can still play a land this turn. Leave your second main phase anyway?','Pass'],
+            [false,'You can still play a land this turn. End your turn anyway?','End turn']]){
+        S.full=full;await comes(P,ask('priority',[way('#0','play'),way('pass')],{phase:'MAIN2',turn:5}),++n);
+        await P.press('Pass');eq([P.$('#st').textContent,P.$('#yes').textContent],[text,yes]);await P.pass(500);await P.press(P.$('#back'))}
+    S.full=true;await comes(P,theirs('UPKEEP'),0);
     // off again, and it is as it was
     await P.press(b);eq(S.posts.at(-1),['/control',{as:'Ada',game:'g1',on:false}]);
     S.full=false;await P.pass(1000);eq(is(),[false,'false','Waiting for Ben']);

@@ -482,10 +482,30 @@ const fullControl=async([w,h,coached])=>{const{T,at,run,comes,check,SENTENCES}=a
     check(got.now.top==got.today.top&&got.now.strip==got.today.strip,`${name}: the heights: ${JSON.stringify(got)}`);
     check(!got.out.length&&!got.q&&!got.label,`${name}: cut: ${JSON.stringify(got)}`);
     const cut=(await run(SENTENCES)).filter(s=>!s.whole);check(!cut.length,`${name}: a sentence is cut: ${JSON.stringify(cut)}`)}};
+// Nothing at the top is cut, and the top is no higher, than without the button: with the longest turn of each player, with
+// and without the coach and the link to the friend, and as a friend sees it
+const head=async([w,h])=>{const{at,run,comes,check}=await open([w,h]);await comes(asks.main);
+  const got=await run(`(()=>{const $=s=>document.querySelector(s),b=$('#full'),coach=$('#coaching').parentNode,link=$('#mylink'),stop=$('#stop'),pick=$('#pick');
+    const look=()=>({high:$('#top').offsetHeight,turn:$('#turn').clientWidth,cut:[...document.querySelectorAll('header *')].filter(e=>e.offsetParent&&!e.closest('ul,select')&&
+      (e.clientWidth&&e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth+.5)).map(e=>e.id||e.tagName)});
+    const out=[];for(const who of['Ada','Ben'])for(const step of['first main phase','combat first strike damage'])for(const has of['','coach','link','coach link','friend']){
+      $('#turn').textContent=who+String.fromCharCode(39)+'s turn 12: '+step;
+      coach.hidden=!has.includes('coach');link.hidden=!has.includes('link');stop.hidden=pick.hidden=has=='friend';
+      b.hidden=false;const now=look(),r=b.getBoundingClientRect(),c=$('#concede').getBoundingClientRect();b.hidden=true;const today=look();b.hidden=false;
+      const stacked=r.left<c.right&&c.left<r.right;
+      if(now.high>today.high||now.cut.some(x=>!today.cut.includes(x))||now.cut.includes('turn')&&now.turn<today.turn||stacked&&Math.max(r.top-c.bottom,c.top-r.bottom)<2)
+        out.push({who,step,has,now,today,gap:stacked?Math.max(r.top-c.bottom,c.top-r.bottom):null})}
+    return out})()`);
+  check(!got.length,`${at} the top: ${got.length} times, first ${JSON.stringify(got[0])}`)};
 """
+HEAD_SIZES = (
+    '[[375,700],[390,844],[560,800],[700,800],[860,700],[861,700],[1000,700],[1099,700],[1100,700],[1239,700],'
+    '[1280,720],[1366,768],[1440,813],[1600,900]]'
+)
 FULL_PAGE_TASKS = (
     'try{await Promise.all([[1440,813],[1280,720],[861,700],[390,844]]'
-    '.flatMap(([w,h])=>[[w,h],[w,h,true]]).map(fullControl))}'
+    '.flatMap(([w,h])=>[[w,h],[w,h,true]]).map(fullControl));'
+    'await Promise.all(' + HEAD_SIZES + '.map(head))}'
 )
 
 
