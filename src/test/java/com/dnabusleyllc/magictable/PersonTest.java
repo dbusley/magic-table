@@ -696,6 +696,40 @@ class PersonTest {
         targetTitles(false));
   }
 
+  @Test
+  void sharesForAPerson() {
+    Board b = with(true, 3, "Mountain");
+    Card bears = b.theirs("Grizzly Bears");
+    b.inHand("Arc Lightning");
+    SpellAbility sa = b.ask(p -> p.chooseSpellAbilityToPlay(), "cast Arc Lightning").get(0);
+    b.ask(p -> p.playChosenSpellAbility(sa), "Grizzly;Them", "2");
+    b.game.getStack().resolveStack();
+    // The priority question and the targets came first.
+    assertEquals(
+        Json.read(
+            "{\"kind\":\"choose\",\"title\":\"SHARE for Arc Lightning: damage to Grizzly Bears 2/2"
+                + " [theirs] id"
+                + bears.getId()
+                + ", 3 left\",\"min\":1,\"max\":1,\"choices\":[{\"id\":\"#0\",\"kind\":\"text\","
+                + "\"label\":\"1\"},{\"id\":\"#1\",\"kind\":\"text\",\"label\":\"2\"}]}"),
+        question(b, 2));
+    assertEquals(3, b.views().size());
+    assertEquals(19, b.them.getLife());
+    SeatText.check(b.text(), b.views(), "");
+    // A spell that divides nothing asks for its target and no more, whoever plays it.
+    for (boolean person : new boolean[] {true, false}) {
+      Board shock = with(person, 1, "Mountain");
+      shock.theirs("Grizzly Bears");
+      shock.inHand("Shock");
+      SpellAbility cast = shock.ask(p -> p.chooseSpellAbilityToPlay(), "cast Shock").get(0);
+      shock.ask(p -> p.playChosenSpellAbility(cast), "Them");
+      assertEquals(
+          List.of("TARGET for Shock: CARDNAME deals 2 damage to any target."), asked(shock));
+      shock.game.getStack().resolveStack();
+      assertEquals(18, shock.them.getLife());
+    }
+  }
+
   private static final String VENDOR = "Use trigger? Spellbook Vendor: ";
 
   /** Your combat begins, and the one trigger of that goes on the stack. */

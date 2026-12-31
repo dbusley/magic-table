@@ -1448,9 +1448,18 @@ public class ClaudeController extends PlayerControllerAi {
   boolean askTargets(SpellAbility root) {
     for (SpellAbility a = root; a != null; a = a.getSubAbility()) {
       if (!a.usesTargeting()) continue;
-      a.resetTargets();
+      // This also works out what a spell divides among its targets.
+      a.clearTargets();
+      boolean divided = a.isDividedAsYouChoose();
+      // With nothing to divide, as with X = 0, there are no targets and the spell is still cast.
+      if (divided && a.getStillToDivide() <= 0) continue;
       List<GameObject> c = candidates(a);
       int min = a.getMinTargets(), max = Math.min(a.getMaxTargets(), c.size());
+      // Each target gets at least 1.
+      if (divided) {
+        if (min > a.getStillToDivide()) return false;
+        max = Math.min(max, a.getStillToDivide());
+      }
       if (c.isEmpty()) {
         if (min > 0) return false;
         continue;
@@ -1466,9 +1475,34 @@ public class ClaudeController extends PlayerControllerAi {
       if (!(seat.person && secret(a)) && burn(a, foe) > 0)
         note("  BURN " + burn(a, foe) + " " + sureAttack(foe, root) + " " + foe.getLife());
       String title = "TARGET for " + src(a) + says(a);
-      for (GameObject o : about(a, () -> pick(title, c, min, max))) a.getTargets().add(o);
+      int most = max;
+      for (GameObject o : about(a, () -> pick(title, c, min, most))) a.getTargets().add(o);
+      if (divided) share(a);
     }
     return true;
+  }
+
+  /** Gives out all that the ability divides among its targets, at least 1 to each. */
+  private void share(SpellAbility a) {
+    String what =
+        a.getApi() == ApiType.DealDamage
+            ? "damage"
+            : a.getApi() == ApiType.PutCounter
+                ? "counters"
+                : a.getApi() == ApiType.PreventDamage ? "prevention" : "amount";
+    List<GameObject> targets = new ArrayList<>(a.getTargets());
+    for (int i = 0; i < targets.size(); i++) {
+      GameObject target = targets.get(i);
+      int left = a.getStillToDivide(), after = targets.size() - 1 - i;
+      int share = after == 0 ? left : 1;
+      if (after > 0 && left - after > 1) {
+        String title = "SHARE for " + src(a) + what + " to " + desc(target) + ", " + left + " left";
+        List<String> numbers =
+            IntStream.rangeClosed(1, left - after).mapToObj(String::valueOf).toList();
+        share = 1 + about(a, () -> ask(title, numbers, 1, 1)).get(0);
+      }
+      a.addDividedAllocation(target, share);
+    }
   }
 
   /**

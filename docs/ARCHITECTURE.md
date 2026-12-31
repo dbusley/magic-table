@@ -174,6 +174,8 @@ Seat commands: `#n` or text to choose, `;` between several, `none`, `ok`, `pass`
 
 A person's seat is asked two things that Forge's AI decides for the others (spec 038): which optional costs to pay, such as kicker, as a menu line for each set, and the order of triggers that happen at once, as a question of kind `order`. Its text is otherwise the same.
 
+Where a spell or ability divides damage, counters or prevention as its player chooses (spec 082), the seat that chooses the targets also sets the shares, of every kind of seat. `askTargets` asks a `choose` question for each target but the last, and none where 1 each or one target leaves nothing to choose.
+
 ## Files a game leaves in `games/ID/`
 
 | File | What it holds |
