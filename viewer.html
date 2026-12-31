@@ -312,15 +312,26 @@ const TITLES=[[/^KEEP\? \(on the (\w+)\) bottom 0 .*$/,'Keep this hand? You are 
 // the card that a title names, or words for it
 const about=title=>(/^(?:TARGET for |MODE for |Use trigger\? )?([^:?]+): /.exec(title)||['','this card'])[1];
 const unnumbered=x=>x.replace(/ \(\d+\)| id\d+/g,'');
-// With full control you are asked with your own things on the stack, and you are not told your own casts (spec 094). No
-// spell's card lies in these zones, so then what is on top is an ability
-function abilityOnTop(view){const top=(view.stack||[])[0];return!!view.fullControl&&!!top&&[view.you,...[view.them].flat()].some(s=>[...s.battlefield||[],...s.graveyard||[],...s.exile||[]].some(c=>c.id==top.card))}
+// The line of the log that says how what is on top came there, or null. A line is told only once
+function topLine(view){
+const top=(view.stack||[])[0];let m=null;
+for(const line of entryLines((view.said||[]).filter(x=>x.kind=='log').map(x=>x.text))){const x=/^Add To Stack: (\S+) (cast|activated|triggered) (.*?)(?: targeting \[(.*?)\]?)?$/.exec(line);if(x&&top&&x[1]==top.by&&unnumbered(x[3])==top.name)m=x}
+return m}
+// Whether what is on top is a 'spell' or an 'ability', or '' where the view cannot tell. Only with full control is a person
+// asked with their own on top (spec 094). Without it the line alone decides, as it did before
+function kindOnTop(view){
+const top=(view.stack||[])[0],m=topLine(view);
+if(!view.fullControl||!top)return m&&m[2]!='cast'?'ability':'spell';
+// no spell's card lies in these places, and neither a token nor an emblem is ever cast
+if(/ Token$|^Emblem\b/.test(top.name)||[view,view.you,...[view.them].flat()].some(s=>[s.hand,s.battlefield,s.graveyard,s.exile,s.command].some(z=>(z||[]).some(c=>c.id==top.card))))return'ability';
+if(m)return m[2]=='cast'?'spell':'ability';
+// Forge's words for a creature spell, which no ability of the creature has
+return(top.text||'').startsWith(`${top.name} - Creature `)?'spell':''}
 // The sentence about the top of the stack, or ''
 function onStack(view){
-const top=(view.stack||[])[0];if(!top)return'';const mine=top.by==view.you.name;let m=null;
-for(const line of entryLines((view.said||[]).filter(x=>x.kind=='log').map(x=>x.text))){const x=/^Add To Stack: (\S+) (cast|activated|triggered) (.*?)(?: targeting \[(.*?)\]?)?$/.exec(line);if(x&&x[1]==top.by&&unnumbered(x[3])==top.name)m=x}
-if(m&&m[2]!='cast'||abilityOnTop(view))return mine?`Your ability of ${top.name} is on the stack.`:`${top.by} has an ability of ${top.name} on the stack.`;
-if(mine)return`Your ${top.name} is on the stack.`;
+const top=(view.stack||[])[0];if(!top)return'';const mine=top.by==view.you.name,m=topLine(view),kind=kindOnTop(view);
+if(kind=='ability')return mine?`Your ability of ${top.name} is on the stack.`:`${top.by} has an ability of ${top.name} on the stack.`;
+if(mine)return kind?`Your ${top.name} is on the stack.`:`Your spell or ability from ${top.name} is on the stack.`;
 return`${top.by} has ${top.name} on the stack.`+(m&&(m[4]||'').split(/\] \[|, /).includes(view.you.name)?' It targets you.':'')}
 // The question in words. from and to are how many choices it takes.
 function question(view){
@@ -383,7 +394,7 @@ const extra=['type','zone'].filter(differs);group.forEach((e,i)=>{e.hint=[e.hint
 return[...found.values()].map(({base,card,...e})=>e)}
 // What this pass will do now.
 function skips(id,view){
-const top=(view.stack||[])[0];if(top)return id=='ok'?`${top.name} resolves.`:`Lets your ${abilityOnTop(view)?'ability':'spell'} resolve.`;
+const top=(view.stack||[])[0];if(top)return id=='ok'?`${top.name} resolves.`:`Lets ${{spell:'your spell',ability:'your ability','':'it'}[view.fullControl?kindOnTop(view):'spell']} resolve.`;
 const mine=view.yourTurn;
 const text=id=='next'?mine?'The same, and you are not asked again in this phase, unless something is on the stack.':'You can no longer play anything this turn, unless something is on the stack. You are still asked about blocks, triggers and targets.'
 :id=='turn'?'Skips everything you could still play this turn. You are still asked about attacking, and about triggers and targets.'

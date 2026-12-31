@@ -2367,6 +2367,7 @@ const WORDS=[
     "mine UPKEEP | Your Shock is on the stack. | Lets your spell resolve.",
     "mine UPKEEP | Choose a target for Prodigal Pyromancer: {T}: Prodigal Pyromancer deals 1 damage to any target. | ",
     "mine UPKEEP | Your ability of Prodigal Pyromancer is on the stack. | Lets your ability resolve.",
+    "mine UPKEEP | Your spell or ability from Shock is on the stack. | Lets it resolve.",
     "mine MAIN1 | Your Raging Goblin is on the stack. | Lets your spell resolve.",
     "mine MAIN1 | Your ability of Soul Warden is on the stack. | Lets your ability resolve.",
     "mine COMBAT_DAMAGE | Your turn: combat damage. | Goes on to the next step.",
@@ -2705,10 +2706,10 @@ async fullControl(){
 async fullWords(){
     const S=server({decision:0,view:null,full:true});const P=await page(S);let n=0;
     const names={You:'Ada',Them:'Ben'};
-    const at=async v=>{v=JSON.parse(JSON.stringify(v));for(const x of v.stack||[])x.by=names[x.by];await comes(P,v,++n);await P.pass(20000)};
+    const at=async v=>{v=JSON.parse(JSON.stringify(v));for(const x of v.stack||[])x.by=names[x.by]||x.by;await comes(P,v,++n);await P.pass(20000)};
     const words=()=>{const p=P.$('#skip-pass')||P.$('#skip-ok');return[P.q(),p?p.textContent:'']};
     // each question once, in the order in which the engine came to it
-    const table=async()=>{const rows=[];for(const[name,game]of Object.entries(INPUT.stepped))for(const v of game.views){await at(v);
+    const table=async()=>{const rows=[];for(const name of['quiet','combat','own','cleanup','theirCleanup'])for(const v of INPUT.stepped[name].views){await at(v);
         const row=`${v.yourTurn?'mine':'theirs'} ${v.phase} | ${words().join(' | ')}`;if(!rows.includes(row))rows.push(row)}return rows};
     eq(await table(),WORDS);
     // without it every question reads as before
@@ -2718,6 +2719,25 @@ async fullWords(){
             'mine COMBAT_DAMAGE | Your combat damage. |','mine MAIN1 | Your Soul Warden is on the stack. |',
             'theirs CLEANUP | Ben has Bone Miser on the stack. |'])
         assert(off.some(row=>row.startsWith(q)),q+' not in '+JSON.stringify(off))},
+async fullStack(){
+    const S=server({decision:0,view:null,full:true});const P=await page(S);let n=0;
+    // whether what is on top is a spell or an ability, the same under Pass as in the strip. Every view is one the engine made
+    const is=async(name,i,strip,under)=>{await comes(P,JSON.parse(JSON.stringify(INPUT.stepped[name].views[i])),++n);await P.pass(20000);
+        eq([P.q(),P.$('#skip-pass').textContent],[strip,under],name+' '+i+' '+S.full)};
+    const spell=x=>[`Your ${x} is on the stack.`,'Lets your spell resolve.'],ability=x=>[`Your ability of ${x} is on the stack.`,'Lets your ability resolve.'];
+    const isamaru='Isamaru, Hound of Konda',oloro='Oloro, Ageless Ascetic';
+    // a sacrificed token is in no zone: the first question, which has the log's line, and the second
+    for(const i of[7,10])await is('clue',i,...ability('Clue Token'));
+    // an ability from the command zone, and a commander that is cast from it
+    for(const i of[0,3])await is('oloro',i,...ability(oloro));
+    for(const i of[4,7])await is('commander',i,...spell(isamaru));
+    await is('clue',4,...spell('Thraben Inspector'));await is('clue',5,...ability('Thraben Inspector'));
+    // an instant whose line was told before: the view cannot tell it from an ability
+    await is('twice',4,...spell('Shock'));await is('twice',5,'Your spell or ability from Shock is on the stack.','Lets it resolve.');
+    // without full control every word is as before
+    S.full=false;const before=(x,line)=>[line||`Your ${x} is on the stack.`,'Lets your spell resolve.'];
+    await is('clue',7,...before('',ability('Clue Token')[0]));await is('clue',10,...before('Clue Token'));
+    await is('oloro',0,...before('',ability(oloro)[0]));await is('oloro',3,...before(oloro));await is('twice',5,...before('Shock'))},
 async fullSince(){
     const S=server({decision:0,view:null,full:true});const P=await page(S);let n=0;
     const told=()=>P.$('#went').textContent.split('\n');
@@ -6040,7 +6060,7 @@ class Seat(unittest.TestCase):
         self.assertIn('display:none', rule('.h.small>.c>img,.h.bare>.c>img'))
 
     def test_full_control(self):
-        self.played('fullControl', 'fullWords', 'fullSince')
+        self.played('fullControl', 'fullWords', 'fullStack', 'fullSince')
 
     def test_every_choice_in_words(self):
         saved = views()
