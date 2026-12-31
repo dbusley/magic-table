@@ -2,7 +2,7 @@
 id: "099-take-a-spell-back"
 title: "Take a spell back before it is cast, and no click that does nothing"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "087-do-not-waste-a-card"
   - "089-the-page-in-readable-files"
