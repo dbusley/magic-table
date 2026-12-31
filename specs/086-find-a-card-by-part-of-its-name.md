@@ -2,7 +2,7 @@
 id: "086-find-a-card-by-part-of-its-name"
 title: "Name a card without knowing its exact name"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "030-seat-view"
   - "085-small-things-from-the-friend-games"
