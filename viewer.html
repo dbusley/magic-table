@@ -312,19 +312,24 @@ const TITLES=[[/^KEEP\? \(on the (\w+)\) bottom 0 .*$/,'Keep this hand? You are 
 // the card that a title names, or words for it
 const about=title=>(/^(?:TARGET for |MODE for |Use trigger\? )?([^:?]+): /.exec(title)||['','this card'])[1];
 const unnumbered=x=>x.replace(/ \(\d+\)| id\d+/g,'');
+// With full control you are asked with your own things on the stack, and you are not told your own casts (spec 094). No
+// spell's card lies in these zones, so then what is on top is an ability
+function abilityOnTop(view){const top=(view.stack||[])[0];return!!view.fullControl&&!!top&&[view.you,...[view.them].flat()].some(s=>[...s.battlefield||[],...s.graveyard||[],...s.exile||[]].some(c=>c.id==top.card))}
 // The sentence about the top of the stack, or ''
 function onStack(view){
 const top=(view.stack||[])[0];if(!top)return'';const mine=top.by==view.you.name;let m=null;
 for(const line of entryLines((view.said||[]).filter(x=>x.kind=='log').map(x=>x.text))){const x=/^Add To Stack: (\S+) (cast|activated|triggered) (.*?)(?: targeting \[(.*?)\]?)?$/.exec(line);if(x&&x[1]==top.by&&unnumbered(x[3])==top.name)m=x}
-if(m&&m[2]!='cast')return mine?`Your ability of ${top.name} is on the stack.`:`${top.by} has an ability of ${top.name} on the stack.`;
+if(m&&m[2]!='cast'||abilityOnTop(view))return mine?`Your ability of ${top.name} is on the stack.`:`${top.by} has an ability of ${top.name} on the stack.`;
 if(mine)return`Your ${top.name} is on the stack.`;
 return`${top.by} has ${top.name} on the stack.`+(m&&(m[4]||'').split(/\] \[|, /).includes(view.you.name)?' It targets you.':'')}
 // The question in words. from and to are how many choices it takes.
 function question(view){
 const q=view.question||{},top=(view.stack||[])[0],foe=[view.them].flat()[0].name,pool=Object.entries(view.pool||{}).flatMap(([k,n])=>Array(n).fill(k));
 let text=q.title||'';
-if(q.kind=='priority'){const part=PARTS[view.phase]||'turn';
-text=top?onStack(view):!view.yourTurn?`${foe}'s turn: ${part}.`:view.phase=='COMBAT_DECLARE_ATTACKERS'?'Your attack, after attackers.':`Your ${part}.`;
+if(q.kind=='priority'){
+// with full control a question comes where none came before, and the usual words do not all fit there
+const full=view.fullControl,quiet=full&&view.phase=='COMBAT_DECLARE_ATTACKERS'&&!(view.combat||[]).length,part=quiet?'no attackers':PARTS[view.phase]||'turn';
+text=top?onStack(view):!view.yourTurn?`${foe}'s turn: ${part}.`:quiet||full&&/BLOCKERS|DAMAGE/.test(view.phase)?`Your turn: ${part}.`:view.phase=='COMBAT_DECLARE_ATTACKERS'?'Your attack, after attackers.':`Your ${part}.`;
 if(pool.length)text+=` Floating: ${pool.map(m=>`{${m}}`).join('')}. It is gone when this step ends.`}
 else if(q.kind=='attack')text='Which creatures attack?';
 else if(q.kind=='block')text='Which creatures block?';
@@ -378,7 +383,7 @@ const extra=['type','zone'].filter(differs);group.forEach((e,i)=>{e.hint=[e.hint
 return[...found.values()].map(({base,card,...e})=>e)}
 // What this pass will do now.
 function skips(id,view){
-const top=(view.stack||[])[0];if(top)return id=='ok'?`${top.name} resolves.`:'Lets your spell resolve.';
+const top=(view.stack||[])[0];if(top)return id=='ok'?`${top.name} resolves.`:`Lets your ${abilityOnTop(view)?'ability':'spell'} resolve.`;
 const mine=view.yourTurn;
 const text=id=='next'?mine?'The same, and you are not asked again in this phase, unless something is on the stack.':'You can no longer play anything this turn, unless something is on the stack. You are still asked about blocks, triggers and targets.'
 :id=='turn'?'Skips everything you could still play this turn. You are still asked about attacking, and about triggers and targets.'
@@ -529,10 +534,13 @@ function wentBy(before,after,sent){
 if(!before||!after)return[];
 const q=before.question||{},from=before.turn||0,to=after.turn||0,mine=!!before.yourTurn,me=(after.you||{}).name,foes=[after.them].flat(),out=[];
 const lines=(after.said||[]).filter(x=>x.kind=='log').map(x=>x.text),priority=q.kind=='priority',passed=/^(pass|next|turn)$/.test(sent);
-if(priority&&mine&&passed&&before.phase=='MAIN1'&&!(before.stack||[]).length&&(after.question||{}).kind!='attack'
+// with full control the question after your main phase is at the start of combat, and only the one after that can tell
+const full=!!before.fullControl,late=full&&before.phase=='COMBAT_BEGIN';
+if(priority&&mine&&passed&&!(before.stack||[]).length&&(after.question||{}).kind!='attack'
 &&!lines.some(l=>l.startsWith(`Combat: ${me} assigned `)&&l.includes(' to attack '))
-&&(to>from||to==from&&/^(MAIN2|END_OF_TURN|CLEANUP)$/.test(after.phase)))out.push('There was no attack: none of your creatures could.');
-if(priority&&mine&&to>from&&(sent=='turn'||passed&&before.phase=='MAIN2'))out.push('Your turn ended.');
+&&(before.phase=='MAIN1'&&(to>from||to==from&&/^(MAIN2|END_OF_TURN|CLEANUP)$/.test(after.phase))
+||late&&(to>from||after.phase!='COMBAT_BEGIN'&&!(after.combat||[]).length)))out.push('There was no attack: none of your creatures could.');
+if(priority&&mine&&to>from&&(sent=='turn'||passed&&(before.phase=='MAIN2'||full&&/^(END_OF_TURN|CLEANUP)$/.test(before.phase))))out.push('Your turn ended.');
 // Players take turns, so Forge's turn n is its player's turn n/2, rounded up. A view cannot tell of
 // extra turns: where the two views show one, no turn is named
 if(from&&mine==!!after.yourTurn!=((to-from)%2==0))return out;

@@ -2337,6 +2337,45 @@ async function page(S,more){
 async function comes(P,view,decision,more){Object.assign(P.S,{view,decision},more);await P.pass(1000)}
 """
 PAGE_SCENARIOS = r"""
+const WORDS=[
+    "theirs UPKEEP | Ben's turn: upkeep. | Goes on to the draw step.",
+    "theirs DRAW | Ben's turn: draw step. | Goes on to the first main phase.",
+    "theirs MAIN1 | Ben's turn: first main phase. | Goes on to combat.",
+    "theirs COMBAT_BEGIN | Ben's turn: start of combat. | Goes on to attacks.",
+    "theirs COMBAT_DECLARE_ATTACKERS | Ben's turn: no attackers. | Goes on to the end of combat.",
+    "theirs COMBAT_END | Ben's turn: end of combat. | Goes on to the second main phase.",
+    "theirs MAIN2 | Ben's turn: second main phase. | Goes on to the end step.",
+    "theirs END_OF_TURN | Ben's turn: end step. | Goes on to your turn.",
+    "mine UPKEEP | Your upkeep. | Goes on to the next step.",
+    "mine DRAW | Your draw step. | Goes on to the next step.",
+    "mine MAIN1 | Your first main phase. | Goes to combat. You can still play cards in your second main phase.",
+    "mine COMBAT_BEGIN | Your start of combat. | Goes on to the next step.",
+    "mine COMBAT_DECLARE_ATTACKERS | Your turn: no attackers. | Goes on to the end of combat.",
+    "mine COMBAT_END | Your end of combat. | Goes on to the next step.",
+    "mine MAIN2 | Your second main phase. | Goes on to the end step.",
+    "mine END_OF_TURN | Your end step. | Ends your turn.",
+    "theirs COMBAT_DECLARE_ATTACKERS | Ben's turn: after attacks. | Goes on to blocks.",
+    "theirs COMBAT_DECLARE_BLOCKERS | Which creatures block? Click a creature, then what it blocks. | ",
+    "theirs COMBAT_DECLARE_BLOCKERS | Ben's turn: after blocks. | Goes on to damage.",
+    "theirs COMBAT_FIRST_STRIKE_DAMAGE | Ben's turn: first strike damage. | Goes on to the next step of combat.",
+    "theirs COMBAT_DAMAGE | Ben's turn: combat damage. | Goes on to the end of combat.",
+    "mine COMBAT_DECLARE_ATTACKERS | Which creatures attack? Click them. | ",
+    "mine COMBAT_DECLARE_ATTACKERS | Your attack, after attackers. | Goes on to blocks.",
+    "mine COMBAT_DECLARE_BLOCKERS | Your turn: after blocks. | Goes on to the next step.",
+    "mine COMBAT_FIRST_STRIKE_DAMAGE | Your turn: first strike damage. | Goes on to the next step.",
+    "mine UPKEEP | Choose a target for Shock: Shock deals 2 damage to any target. | ",
+    "mine UPKEEP | Your Shock is on the stack. | Lets your spell resolve.",
+    "mine UPKEEP | Choose a target for Prodigal Pyromancer: {T}: Prodigal Pyromancer deals 1 damage to any target. | ",
+    "mine UPKEEP | Your ability of Prodigal Pyromancer is on the stack. | Lets your ability resolve.",
+    "mine MAIN1 | Your Raging Goblin is on the stack. | Lets your spell resolve.",
+    "mine MAIN1 | Your ability of Soul Warden is on the stack. | Lets your ability resolve.",
+    "mine COMBAT_DAMAGE | Your turn: combat damage. | Goes on to the next step.",
+    "mine CLEANUP | Discard down to your hand size. Click them. Pick 2. | ",
+    "mine CLEANUP | Put your triggers in order. The first one you pick resolves last. | ",
+    "mine CLEANUP | Your ability of Bone Miser is on the stack. | Lets your ability resolve.",
+    "mine CLEANUP | Your cleanup step. | Goes on to the next step.",
+    "theirs CLEANUP | Ben has an ability of Bone Miser on the stack. | Bone Miser resolves.",
+    "theirs CLEANUP | Ben's turn: cleanup step. | Goes on to your turn."];
 const V=name=>JSON.parse(JSON.stringify(INPUT.views[name][0])),eq=assert.deepStrictEqual;
 // a small question made by hand
 const ask=(kind,choices,more)=>Object.assign({phase:'MAIN1',yourTurn:true,you:{name:'Ada'},them:{name:'Ben'},
@@ -2620,6 +2659,10 @@ async fullControl(){
         await comes(P,theirs(phase,more),++n);eq(sentence(),`Goes on to ${next}.`,phase)}
     // and while nothing is asked
     await comes(P,theirs('UPKEEP'),0);eq(strip(),'Full control. Waiting for Ben');
+    // the switch changes while a question is open, and the sentence under Pass with it
+    await comes(P,theirs('UPKEEP'),++n);eq(sentence(),'Goes on to the draw step.');
+    S.full=false;await P.pass(1000);eq(sentence(),'Lets this step go. You may be asked again this turn.');
+    S.full=true;await P.pass(1000);eq(sentence(),'Goes on to the draw step.');
     // on your own turn too, under Pass and on the phase that passes
     const own=(phase,more)=>ask('priority',[way('pass'),way('next'),way('turn')],Object.assign({phase,turn:5},more));
     const mains='Goes to combat. You can still play cards in your second main phase.';
@@ -2659,6 +2702,34 @@ async fullControl(){
     const F=friend('Ben');F.ready=true;const R=await page(F);await comes(R,mine,5);
     await R.press(R.$('#full'));eq(F.posts.at(-1),['/control',{game:'friend-1',on:true}]);
     F.full=true;await R.pass(1000);eq([R.$('#full').getAttribute('aria-pressed'),R.$('#fullsaid').hidden,R.q()],['true',false,'Your first main phase.'])},
+async fullWords(){
+    const S=server({decision:0,view:null,full:true});const P=await page(S);let n=0;
+    const names={You:'Ada',Them:'Ben'};
+    const at=async v=>{v=JSON.parse(JSON.stringify(v));for(const x of v.stack||[])x.by=names[x.by];await comes(P,v,++n);await P.pass(20000)};
+    const words=()=>{const p=P.$('#skip-pass')||P.$('#skip-ok');return[P.q(),p?p.textContent:'']};
+    // each question once, in the order in which the engine came to it
+    const table=async()=>{const rows=[];for(const[name,game]of Object.entries(INPUT.stepped))for(const v of game.views){await at(v);
+        const row=`${v.yourTurn?'mine':'theirs'} ${v.phase} | ${words().join(' | ')}`;if(!rows.includes(row))rows.push(row)}return rows};
+    eq(await table(),WORDS);
+    // without it every question reads as before
+    S.full=false;const off=await table();
+    for(const q of['theirs COMBAT_DECLARE_ATTACKERS | Ben\'s turn: after attacks. |','mine COMBAT_DECLARE_ATTACKERS | Your attack, after attackers. |',
+            'mine COMBAT_DECLARE_BLOCKERS | Your after blocks. |','mine COMBAT_FIRST_STRIKE_DAMAGE | Your first strike damage. |',
+            'mine COMBAT_DAMAGE | Your combat damage. |','mine MAIN1 | Your Soul Warden is on the stack. |',
+            'theirs CLEANUP | Ben has Bone Miser on the stack. |'])
+        assert(off.some(row=>row.startsWith(q)),q+' not in '+JSON.stringify(off))},
+async fullSince(){
+    const S=server({decision:0,view:null,full:true});const P=await page(S);let n=0;
+    const told=()=>P.$('#went').textContent.split('\n');
+    const none='There was no attack: none of your creatures could.',ended='Your turn ended.';
+    // a turn of yours with no creature, and one with an attack, each answered question by question
+    for(const[name,want]of[['quiet',[['COMBAT_DECLARE_ATTACKERS',none],['UPKEEP',ended]]],['combat',[['UPKEEP',ended]]]]){
+        const{views,answers}=INPUT.stepped[name],got=[];
+        for(let i=0;i<views.length;i++){await comes(P,JSON.parse(JSON.stringify(views[i])),++n);await P.pass(20000);
+            for(const line of told())if(line==none||line==ended)got.push([views[i].phase,line]);
+            if(views[i].question.kind=='priority')await P.press(answers[i]=='ok'?'OK':'Pass');
+            else{S.decision=0;await P.pass(1000)}}
+        eq(got,want,name)}},
 async concedeKeepsFocus(){
     const S=server({decision:5,view:V('land')});const P=await page(S);const give=P.$('#concede');
     const asks=async()=>{await P.press(give);eq(P.$('#sure').open,true);await P.pass(500);await P.press(P.$('#back'))};
@@ -5925,7 +5996,10 @@ def played(only=None):
     start = start.replace(begins, begins + "H.curved=(H.curved||0)+1;if(H.breakCurve)throw Error('broken');\n")
     with open(os.path.join(ROOT, 'tests', 'engine_views_087.json'), encoding='utf-8') as f:
         asked = json.load(f)
-    sent = dict(tree=Tree().root, views=views(), asked=asked, only=only)
+    # every question of turns played with full control on (spec 094), as the engine asked them
+    with open(os.path.join(ROOT, 'tests', 'engine_views_094.json'), encoding='utf-8') as f:
+        stepped = json.load(f)
+    sent = dict(tree=Tree().root, views=views(), asked=asked, stepped=stepped, only=only)
     return page_run(PAGE_HARNESS + start + PAGE_SCENARIOS, sent)
 
 
@@ -5966,7 +6040,7 @@ class Seat(unittest.TestCase):
         self.assertIn('display:none', rule('.h.small>.c>img,.h.bare>.c>img'))
 
     def test_full_control(self):
-        self.played('fullControl')
+        self.played('fullControl', 'fullWords', 'fullSince')
 
     def test_every_choice_in_words(self):
         saved = views()
