@@ -149,6 +149,8 @@ class Build(Case):
                     pilot_b='model-b',
                     help_a=1,
                     help_b=1,
+                    coach_a=None,
+                    coach_b=None,
                     seed=42,
                     starter='Ben',
                     winner='Ben',
@@ -202,6 +204,7 @@ class Build(Case):
         want = {k: ('TEXT', 0) for k in texts}
         want.update({k: ('INTEGER', 0) for k in ('round', 'help_a', 'help_b', 'turns')})
         want.update(id=('TEXT', 1), seed=('BIGINT', 0))
+        want.update(coach_a=('TEXT', 0), coach_b=('TEXT', 0))
         self.assertEqual(games, want)
         want = dict(game=('TEXT', 1), turn=('INTEGER', 2), phase=('TEXT', 0), active=('TEXT', 0))
         for side in 'ab':
@@ -272,6 +275,34 @@ class Build(Case):
                 'j-inside': (1, 1),
             },
         )
+
+    def test_coached_games(self):
+        def coach(*models):
+            return dict(models=list(models), decisions=4, advised=3, followed=2)
+
+        game(self.games, 'none')
+        game(self.games, 'one', summary=dict(coach=dict(Ada=coach('google/gemma-3-4b'))))
+        game(self.games, 'two', summary=dict(coach=dict(Ben=coach('b-model', 'a-model'))))
+        good = coach('m')
+        wrong = [None, [], {}, 'x', dict(Cy=good), dict(Ada=None), dict(Ada={})]
+        wrong += [dict(Ada=dict(good, models=v)) for v in (None, 'm', [], [1], [''])]
+        for key in ('decisions', 'advised', 'followed'):
+            wrong += [dict(Ada=dict(good, **{key: v})) for v in (None, -1, '1', True)]
+            wrong.append(dict(Ada={k: v for k, v in good.items() if k != key}))
+        for i, value in enumerate(wrong):
+            game(self.games, f'wrong-{i:02}', summary=dict(coach=value))
+        said, games, _ = self.build()
+        self.assertEqual(
+            [(g['id'], g['coach_a'], g['coach_b']) for g in games],
+            [
+                ('none', None, None),
+                ('one', 'google/gemma-3-4b', None),
+                ('two', None, 'b-model, a-model'),
+            ],
+        )
+        self.assertEqual(len(said['unreadable']), len(wrong))
+        for _, reason in said['unreadable']:
+            self.assertIn('summary.json: coach', reason)
 
     def test_games_that_cannot_be_used(self):
         game(self.games, 'good')

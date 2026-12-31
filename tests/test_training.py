@@ -40,12 +40,16 @@ def game(gid, seed=1, rows=None, decks=('Mono-Red', 'Dimir Deceit'), **over):
     return row, [turn(1)] if rows is None else rows
 
 
-def make_db(path, games):
+def make_db(path, games, without=()):
+    """without: columns of the table games that an older database lacks."""
     of_games, of_turns = games_db._columns()
+    for column in without:
+        del of_games[column]
     with contextlib.closing(sqlite3.connect(path)) as con, con:
         con.execute(games_db._table('games', of_games, 'id'))
         con.execute(games_db._table('turns', of_turns, 'game, turn'))
         for row, turns in games:
+            row = {k: v for k, v in row.items() if k not in without}
             games_db._add(con, 'games', row)
             for t in turns:
                 t = {k: json.dumps(v) if isinstance(v, list) else v for k, v in t.items()}
@@ -166,6 +170,22 @@ class Load(unittest.TestCase):
                 'my_hand_cards',
             ),
         )
+
+    def test_coached_games_are_left_out(self):
+        # both pilots have the names of models, so no other rule leaves these out
+        both = dict(pilot_a='model-a', pilot_b='model-b', help_b=1)
+        games = [
+            game('plain', **both),
+            game('ada', coach_a='m', **both),
+            game('ben', coach_b='m, n', **both),
+            game('none', coach_a=None, coach_b=None, **both),
+        ]
+        self.assertEqual({e.game for e in load(games)}, {'plain', 'none'})
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'games.sqlite')
+            old = [game('g', **both)]
+            make_db(path, old, without=('coach_a', 'coach_b'))
+            self.assertEqual({e.game for e in data.load(path)}, {'g'})
 
     def test_usable_games(self):
         dead = [turn(1), turn(2, a=dict(life=0)), turn(3, b=dict(life=-4)), turn(4, a=dict(life=1))]

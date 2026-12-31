@@ -213,6 +213,13 @@ Forge still decides some things for you, and "What Forge decides for you" lists 
 
 While you play, Concede, at the top, gives up the game, which counts as a loss. Stop, at the top, throws it out, which counts for nobody. Both ask first. When the game is over, the page shows both hands. A reload brings the open question back. Anyone who can open the page on your own computer can ask for your seat. A friend you [invite](#play-with-a-friend) cannot.
 
+**A coach.** While you play Forge's AI or a local model, a local model can say which move it would make and why. It is off unless you choose one: **Coach** in the New game window, or **Coach** at the top during the game. It needs a local model, as above.
+
+- **What you see.** The move and the reason stand in the strip, and a suggested button has an outline and the word `Coach`. A choice that you make by clicking a card has no button, so only the words name it. Under the advice stands how well the model has played against Forge's AI, or that nobody has measured it. You never wait for it, and it plays nothing: every move is yours.
+- **What it sees.** Only what you see: your own seat. It is not told your deck list or what happened earlier. It has the combat math and the guardrails of the models, which may leave it fewer moves, while you see every option.
+- **Only against an AI.** A game with a friend or between two people has no coach, and neither has Brawl or Commander.
+- **What is saved.** A coached game keeps each suggestion and what you did. When the game is over, and in its replay, "What happened" says how often you followed it. The index of games marks the game as coached, and the data for the chance to win leaves it out.
+
 **Brawl and two-player Commander.** Choose the format at the top of the New game window. The lists then have the decks of that format, and the pilots are you and Forge's AI. A local model cannot play these yet. The command line plays them between two of Forge's AIs:
 
     ./gradlew -q :app:run --args="--format=brawl --deck-a=torbran --deck-b=torbran"
