@@ -525,3 +525,4 @@ Not specs yet. In the order that seems most useful.
 76. **Respond at any time.** Full control as in Arena, and a stop before the attack when a land became a creature. From a second friend's games. Built in spec 094.
 77. **See what you choose from.** Large cards for surveil, scry and the like, two piles, the chosen modes on the stack, and a hidden hand as backs of cards. Drafted as spec 095.
 78. **Pay costs yourself.** A person picks what is sacrificed, exiled or tapped for a cost, with a running total for evidence and crew. Part 2b of spec 038, without convoke, improvise and delve. Drafted as spec 096.
+79. **Brawl and Commander with a friend.** A friend can take a seat in both formats, and gets the pictures of two 100-card decks. The owner picks both decks. Drafted as spec 097.

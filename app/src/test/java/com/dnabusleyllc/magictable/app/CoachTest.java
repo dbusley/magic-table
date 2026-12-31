@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -208,8 +209,8 @@ class CoachTest {
 
   /** Waits until the coach says this of question `decision`, and returns what it says. */
   private static JsonNode said(PersonTest.Game game, int decision, String state) throws Exception {
-    game.waitFor(decision);
     try {
+      game.waitFor(decision);
       until(
           state + " at question " + decision,
           () -> game.seat().path("coach").path("state").asString("").equals(state));
@@ -217,6 +218,36 @@ class CoachTest {
       throw new AssertionError(e.getMessage() + doing(game), e);
     }
     return game.seat().get("coach");
+  }
+
+  /** Whether this game still goes on, or how it ended: a game that ends takes its coach along. */
+  private static String ended(PersonTest.Game game) throws IOException {
+    StringBuilder all = new StringBuilder();
+    if (!game.playing().isDone()) {
+      all.append("goes on, or writes its files");
+    } else {
+      try {
+        ObjectNode summary = game.playing().get();
+        all.append("ended: ");
+        all.append(
+            summary == null
+                ? "before the table was ready"
+                : summary.path("winner") + ", " + summary.path("detail"));
+      } catch (ExecutionException e) {
+        all.append("failed: ").append(e.getCause());
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+    for (Path folder : TableTest.games(game.folder())) {
+      for (String name : List.of("result.txt", "err.txt")) {
+        Path file = folder.resolve(name);
+        if (Files.exists(file)) {
+          all.append("\n").append(name).append(": ").append(Files.readString(file).strip());
+        }
+      }
+    }
+    return all.toString();
   }
 
   /**
@@ -250,6 +281,9 @@ class CoachTest {
                   }
                 }
               });
+      // With its exit value: 3 is the stand-in for the table, which ends itself after a while.
+      all.append("\ntable: ").append(PersonTest.field(game.table(), "process"));
+      all.append("\ngame: ").append(ended(game));
     } catch (ReflectiveOperationException | IOException | RuntimeException e) {
       all.append("\nno more is known: ").append(e);
     }
@@ -778,6 +812,19 @@ class CoachTest {
         ready(game, 3);
         won(game, folder);
       }
+    }
+  }
+
+  @Test
+  void aFailureSaysHowTheGameEnded() throws Exception {
+    Path folder = folder(temp, type(), type());
+    try (var game = play(folder, LOCAL)) {
+      said(game, 1, "ready");
+      assertTrue(doing(game).contains("\ngame: goes on"), doing(game));
+      game.table().stop();
+      game.end();
+      assertTrue(doing(game).contains("\ngame: ended: \"void\", \"stopped\""), doing(game));
+      assertTrue(doing(game).matches("(?s).*\\ntable: .*exitValue=\\d+].*"), doing(game));
     }
   }
 

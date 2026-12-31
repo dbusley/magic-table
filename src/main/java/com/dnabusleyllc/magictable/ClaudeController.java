@@ -1134,6 +1134,7 @@ public class ClaudeController extends PlayerControllerAi {
     List<SpellAbility> real = new ArrayList<>(), mana = new ArrayList<>();
     List<String> manaCol = new ArrayList<>();
     pending = null;
+    tapped = null;
     for (Card c :
         ComputerUtilAbility.getAvailableLandsToPlay(g, player) == null
             ? new CardCollection()
@@ -1208,9 +1209,17 @@ public class ClaudeController extends PlayerControllerAi {
     for (Card c : player.getCardsIn(ZoneType.Battlefield))
       for (SpellAbility m : c.getManaAbilities()) {
         m.setActivatingPlayer(player);
-        if (m.canPlay() && allowed(m)) {
-          String op = m.getManaPart().getOrigProduced();
-          if (op.equals("Any")) op = "Combo W U B R G";
+        AbilityManaPart part = manaPart(m);
+        // A tap that Forge refuses leaves the card tapped, so these need their mana to be there.
+        if (part != null
+            && m.canPlay()
+            && allowed(m)
+            && (part == m.getManaPart()
+                || !costsMana(m)
+                || ComputerUtilCost.canPayCost(m, player, false))) {
+          String op = part.getOrigProduced();
+          if (op.equals("Any") || m.getApi() == ApiType.ChooseColor && op.equals("Chosen"))
+            op = "Combo W U B R G";
           if (op.startsWith("Combo"))
             for (String x : op.substring(6).split(" ")) {
               mana.add(m);
@@ -1360,7 +1369,9 @@ public class ClaudeController extends PlayerControllerAi {
       }
       if (k >= real.size()) {
         pending = manaCol.get(k - real.size());
-        all.get(k).getManaPart().setExpressChoice(pending);
+        tapped = all.get(k);
+        // A player who is chosen picks their own color.
+        if (tapped.getApi() != ApiType.ChoosePlayer) manaPart(tapped).setExpressChoice(pending);
       }
       return new ArrayList<>(List.of(all.get(k)));
     }
@@ -1497,6 +1508,22 @@ public class ClaudeController extends PlayerControllerAi {
   }
 
   private String pending = null;
+
+  /** The mana ability that the seat tapped itself. */
+  private SpellAbility tapped;
+
+  /**
+   * The part of a mana ability that makes the mana, or null if no line can offer it. Some choose
+   * first and make the mana in a sub-ability. The others that do reveal cards, which Forge would
+   * pick for the seat, or leave the mana to chance.
+   */
+  private static AbilityManaPart manaPart(SpellAbility m) {
+    if (m.getManaPart() != null) return m.getManaPart();
+    ApiType a = m.getApi();
+    if (a != ApiType.ChooseColor && a != ApiType.ChoosePlayer && a != ApiType.PutCounter)
+      return null;
+    return m.getAllManaParts().get(0);
+  }
 
   @Override
   public byte chooseColor(String m, SpellAbility sa, forge.card.ColorSet c) {
@@ -2028,6 +2055,9 @@ public class ClaudeController extends PlayerControllerAi {
       Player tp,
       Map<String, Object> p) {
     if (dr != null) reveal(dr);
+    // Paying by itself taps for the seat, so only a tap of the seat's own asks for whom.
+    if (sa.getApi() == ApiType.ChoosePlayer && sa.isManaAbility() && sa != tapped)
+      return (T) player;
     List<T> r = about(sa, () -> pick(src(sa) + t, l, opt ? 0 : 1, 1));
     return r.isEmpty() ? null : r.get(0);
   }
