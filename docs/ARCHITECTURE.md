@@ -172,7 +172,7 @@ One TCP connection per request, on localhost. The client sends its key, then lin
 
 Seat commands: `#n` or text to choose, `;` between several, `none`, `ok`, `pass`, `next`, `turn`, `tap id42 for U`, `flip` (reverse the order of the next simultaneous triggers, not for a person), and the free ones `deck`, `card NAME`, `view`, `facts`, `mana`.
 
-A person's seat is asked two things that Forge's AI decides for the others (spec 038): which optional costs to pay, such as kicker, as a menu line for each set, and the order of triggers that happen at once, as a question of kind `order`. Its text is otherwise the same, but for X: a person is offered every number that can be paid, and `none`; anyone else 0 to 10.
+A person's seat is asked two things that Forge's AI decides for the others (spec 038): which optional costs to pay, such as kicker, as a menu line for each set, and the order of triggers that happen at once, as a question of kind `order`. Its text is otherwise the same, but for X: a person is offered every number that can be paid, and `none`; anyone else 0 to 10. Both lose the numbers that a card in play forbids.
 
 For a card that has a condition on the colors of mana spent (`Count$Adamant`), the table picks the colors before the spell is paid and writes them into the cost, for every seat. If more than one set can be paid for, the seat is asked `PAY for NAME: which effect?` (spec 087).
 

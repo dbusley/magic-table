@@ -113,6 +113,11 @@ class Menus(unittest.TestCase):
         p = ask('X for Test Blast', opts=[str(i) for i in range(11)])
         self.assertEqual([x[1] for x in s.guard(p, s.menu(p))], ['#1', '#2'])
 
+    def test_an_x_list_without_zero_keeps_its_first(self):
+        s = seat(state=MAIN1)
+        p = ask('X for Test Blast', opts=['1', '2'])  # a card forbids zero
+        self.assertEqual([x[1] for x in s.guard(p, s.menu(p))], ['#0', '#1'])
+
     def test_opening_hands(self):
         s = seat()
         yn = [('yes', '#0'), ('no', '#1')]
