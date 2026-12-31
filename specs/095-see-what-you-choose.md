@@ -31,6 +31,7 @@ From a second friend's games on 2026-12-30, and from the owner:
 - Surveil and Consult the Star Charts show names only. Whoever does not know the cards cannot choose.
 - For surveil one clicks the cards that go to the graveyard. A click on a card feels like taking it, so people get it the wrong way round. Scry has the same words.
 - With Three Steps Ahead on the stack, the other player does not see which modes were chosen.
+- Petrified Hamlet does not tell the other player which land was named. The table passes on a chosen creature type, but no chosen name and no color.
 - `5 in hand` is a number in small letters. Five backs of cards would be seen at once.
 
 ## 2. Non-goals
@@ -44,6 +45,8 @@ From a second friend's games on 2026-12-30, and from the owner:
 ## 3. Interfaces
 
 **The stack** in the view (`SeatView.OnStack`) and in a picture (`Duel.java`) has one new field, `modes` in the view and `mo` in the picture: the texts of the chosen modes, in the order of the card, `[]` or left out for a spell without modes. They are public as soon as the spell is on the stack. The text of the entry stays as it is.
+
+**A card** in the view (`SeatView.Shown`) has two new fields, `chosenName` and `chosenColors`, and in a picture `cn` and `cc`: the card name that was chosen for it, such as `Watery Grave`, and the colors, as letters of `WUBRG`. Without a choice they are `""`, or left out of the picture. They come from Forge's public view of the card, as `chosenType` does. **`ct` in the picture is taken from there too:** today it is the card's own field, which also holds a type that was chosen in secret. A card that is face down has none of the three.
 
 **The questions do not change.** `Put into GRAVEYARD (rest stays on top)` and `Put into BOTTOM (rest stays on top)` are answered with the cards that go away, as today. Only the page shows them in another way.
 
@@ -80,6 +83,13 @@ From a second friend's games on 2026-12-30, and from the owner:
 - A question about that spell, such as whether to respond, has them in sight too.
 - Two copies of a mode that was chosen twice are two lines.
 
+### What was chosen for a card
+
+- On the board the choice stands on the card, where a creature type stands today: `named: Watery Grave`, `chosen: blue`. It is there for both players, for who watches and in a replay, for as long as Forge keeps it. A long name is cut with `…` and is whole in the window for the card.
+- The window for a card has it as a sentence: `Chosen name: Watery Grave.`
+- "What happened" says it once, when it is chosen: `Ada named Watery Grave for Petrified Hamlet.` The page makes this line from two pictures, one without the choice and one with it. The table's log does not change, so models read what they read before. It also stands in the gold line of what happened since the other player's last action.
+- Two lands with one name but another choice are never one tile.
+
 ### The other player's hand
 
 - In place of `5 in hand` the bar has backs of cards that overlap, one for each card, and the number on the last one. Above 7 there are 7 backs and the number.
@@ -113,6 +123,10 @@ If the page cannot tell which kind of question it is, it shows the list, as toda
   Check: tests/test_prompts.py::Prompts.test_saved_prompts
 - **AC-10** It cannot be misread.
   Check: manual: cast something with surveil and Consult the Star Charts, best with somebody who does not know the cards. Ask before each click what they think will happen
+- **AC-11** Petrified Hamlet that names a land, Pithing Needle and a card with a chosen color have the choice in both seats' views and in the picture. A card without a choice, a card that is face down and a type that is chosen in secret show none to the other player.
+  Check: src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java::chosenNamesAndColors
+- **AC-12** The choice stands on the card, in its window, in the log and in the gold line, for both players and in a replay. Two Petrified Hamlets with two names are two tiles.
+  Check: tests/test_viewer.py::Seat.test_a_chosen_name_on_the_card
 
 ## 6. Context files
 
@@ -122,7 +136,7 @@ If the page cannot tell which kind of question it is, it shows the list, as toda
 
 If spec 089 is built first, the page is in `page/`.
 
-About 260 lines of code are expected, 30 of them in Java.
+About 310 lines of code are expected, 60 of them in Java.
 
 ## 7. Open questions
 
