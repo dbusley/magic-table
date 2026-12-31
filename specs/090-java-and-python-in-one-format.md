@@ -119,5 +119,4 @@ About 130 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Is Python checked too?** The owner asked about the backend, which is Java. Python has the same rule in `CLAUDE.md` and the same drift. Suggestion: yes, both, so that `make format` does everything.
-2. **Which version of google-java-format?** The one in the owner's newest IntelliJ is 2.0.0, so the editor and the check agree. When IntelliJ updates its plugin, they may differ until a spec raises the version. Suggestion: 2.0.0.
+None
