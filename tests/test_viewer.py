@@ -199,7 +199,7 @@ DRAW = """
 const node = () => ({style:{}, dataset:{}, scrollTop:0, scrollHeight:0, setAttribute(){}, append(){}});
 const nodes = {}, $ = q => nodes[q] || (nodes[q] = node()), el = node, document = {querySelectorAll: () => []};
 let G, at = 0, playing = false, live = false, pin, foc, ids, lastLife = {};
-const side = () => {}, happened = side, phases = side, fit = side, sync = side, hide = side, nice = side, drop = side;
+const side = () => {}, happened = side, phases = side, fit = side, sync = side, hide = side, nice = side, drop = side, graph = side;
 const status = side, mark = side, follow = side, move = side, stepping = () => false, openQuestion = () => null;
 const shutHeap = side, drawHeap = side;
 const [games] = JSON.parse(SENT());
@@ -1934,7 +1934,7 @@ class Page(unittest.TestCase):
             + page_part('function draw(){', 'function go(')
             + """
 let G, at, playing = false, live = false, hands = true, pin, foc, ids, lastLife = {};
-const side = () => {}, phases = side, fit = side, sync = side, hide = side, status = side;
+const side = () => {}, phases = side, fit = side, sync = side, hide = side, status = side, graph = side;
 const mark = side, drop = side, follow = side, move = side, stepping = () => false, openQuestion = () => null;
 const shutHeap = side, drawHeap = side;
 const [game, walk] = JSON.parse(SENT());
@@ -1970,6 +1970,70 @@ process.stdout.write(JSON.stringify(seen));
             f['players'] = [dict(p, hand=[], gy=[]) for p in f['players']]
         (shown,) = page_run(code, [dict(game, frames=late), [0]])
         self.assertEqual(shown['top'], "Ben's turn 1: first main phase")
+
+    def test_the_curve_has_the_numbers_of_the_bars(self):
+        def side(name, life):
+            return dict(name=name, life=life, lib=50, hand=[dict(i=1, n='Plains')], gy=[], ex=[], bf=[])
+
+        def pictures(turns):
+            frames = []
+            for n, phases in enumerate(turns, 1):
+                who = ('Ada', 'Ben')[(n - 1) % 2]
+                for i, phase in enumerate(phases):
+                    players = [side('Ada', 22 - 2 * n), side('Ben', 25 - 4 * n)]
+                    log = [] if i else [turn(n, who)]
+                    frames.append(dict(turn=n, active=who, phase=phase, players=players, log=log))
+            return frames
+
+        usual = ['UPKEEP', 'MAIN1', 'COMBAT_DAMAGE']
+        names = ["Ada's turn 1", "Ben's turn 1", "Ada's turn 2", "Ben's turn 2", "Ada's turn 3"]
+        game = dict(decks=['Mono-Red', 'Dimir Deceit'], label='x')
+        run = page_part('// pure:start', '// pure:end') + """
+const [game, frames, ats] = JSON.parse(SENT());
+process.stdout.write(JSON.stringify([curve(game, frames), ats.map(at => chances(game, frames, at))]));
+"""
+        computers = ['google/x', "Forge's AI"]
+        cases = [
+            # the turns that are over, and the last picture of the game
+            ('finished', dict(pilots=computers, live=False, result='Ada wins on turn 5'), [usual] * 4 + [['UPKEEP', 'DRAW', 'MAIN1']]),
+            ('live', dict(pilots=computers, live=True, result=''), [usual] * 5),
+            ('own', dict(pilots=['you', "Forge's AI"], live=True, result=''), [usual] * 5),
+        ]
+        for name, more, turns in cases:
+            frames = pictures(turns)
+            last = [max(i for i, f in enumerate(frames) if f['turn'] == n) for n in range(1, 6)]
+            if name == 'finished':
+                # the game's last picture has no number: the turn shows the one before
+                last[4] -= 1
+            # opening hands are no turn
+            frames.insert(0, dict(frames[0], turn=0, active='', phase='', log=[]))
+            last = [i + 1 for i in last]
+            got, bars = page_run(run, [dict(game, **more), frames, last])
+            self.assertEqual([t['turn'] for t in got], names, name)
+            self.assertEqual([t['odds'] for t in got], bars, name)
+            self.assertEqual([frames[t['at']]['phase'] for t in got], ['MAIN1'] * 4 + [('DRAW' if name == 'finished' else 'MAIN1')], name)
+            self.assertEqual([t['at'] for t in got[:4]], [2, 5, 8, 11], name)
+            self.assertEqual({tuple(t['odds']) for t in got}, {('Ada',) if name == 'own' else ('Ada', 'Ben')}, name)
+            self.assertEqual(len({json.dumps(t['odds']) for t in got}), 5, name)
+        # without a result the last picture counts like any other: the turn has just reached its main phase
+        frames = pictures([usual] * 2 + [['UPKEEP', 'MAIN1']])
+        frames[-2]['players'][0]['life'] = 3
+        got, bars = page_run(run, [dict(game, **cases[1][1]), frames, [len(frames) - 1, len(frames) - 2]])
+        self.assertEqual((got[-1]['at'], got[-1]['odds']), (len(frames) - 1, bars[0]))
+        self.assertNotEqual(bars[0], bars[1])
+        # a turn whose only picture is that last one has no point
+        frames = pictures([usual] * 2 + [['MAIN1']])
+        got, _ = page_run(run, [dict(game, **cases[0][1]), frames, []])
+        self.assertEqual([bool(t['odds']) for t in got], [True, True, False])
+
+    def test_when_there_is_no_curve(self):
+        self.assertEqual(played()['curveNone'], 'ok', played()['curveNone'])
+
+    def test_a_click_on_the_curve_goes_to_the_turn(self):
+        self.assertEqual(played()['curveClick'], 'ok', played()['curveClick'])
+
+    def test_a_broken_curve_stops_nothing(self):
+        self.assertEqual(played()['curveBroken'], 'ok', played()['curveBroken'])
 
     def test_ending(self):
         turns = [''] + [f"{('Ben', 'Ada')[n % 2 == 0]}'s turn {(n + 1) // 2}" for n in range(1, 31)]
@@ -2130,6 +2194,7 @@ async function friendsPort(S,url,o,json){
     // the app sends a friend none: the page must show none even so
     if(S.coach)a.seat.coach=S.coach;
     if(S.keys)a.pictures=S.keys;
+    if(S.decks)a.decks=S.decks;
     if(S.decision&&S.decision!=+q.get('decision')){const view=a.seat.view=JSON.parse(JSON.stringify(S.view));
         if(view.you){view.you.name=seat;view.them.name=seat=='Ben'?'Ada':'Ben'}}
     return json(a)}
@@ -2173,6 +2238,8 @@ async function serve(S,url,o){
     // a server that told a watcher of the coach: the page is to show none even so
     if(S.tellsAll&&!a.seat)a.seat={coach:S.coach};
     if(S.pilots)a.pilots=S.pilots;
+    if(S.decks)a.decks=S.decks;
+    if(S.format)a.format=S.format;
     if(hide&&S.people.includes(as)){a.seat={name:as,decision:S.decision,pictures:S.pictures,problem:S.problem,
         revealed:S.revealed};
         if(S.coach)a.seat.coach=S.coach;
@@ -2207,7 +2274,7 @@ async function page(S,more){
     root.querySelector('#speed').value='800';
     // the markup has no body tag: a browser's body is around what follows the style
     const document={activeElement:null,body:root.querySelector('#nolink').parent,
-        createElement:t=>new El(t),documentElement:{style:{},scrollTop:0,clientHeight:800,scrollHeight:800},querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
+        createElement:t=>new El(t),createElementNS:(ns,t)=>new El(t),documentElement:{style:{},scrollTop:0,clientHeight:800,scrollHeight:800},querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
     P.document=document;P.root=root;
     const later=(f,ms,every)=>{const id=++P.seq;P.timers.push({id,f,at:P.now+ms,every});return id};
     class Clock{static now(){return P.now}toLocaleTimeString(){return'1:00'}}
@@ -5516,6 +5583,166 @@ async coachTagChangesNothing(){
     eq([P.list(),S.posts],[['Bear 2/2 attacks Ben','Bear 2/2 attacks Jace (loyalty 4)'],[]])},
 });
 }
+// the graph of the chance to win (spec 081)
+// four turns by turns, two pictures each. life: what each side has on the turn
+const DECKS=['Mono-Red','Dimir Deceit'],PAIR=['google/x',"Forge's AI"],LIFE=[[20,20],[18,15],[9,14],[12,4]];
+const game081=(life=LIFE,more=()=>({}))=>life.flatMap(([a,b],n)=>['MAIN1','COMBAT_DAMAGE'].map((phase,k)=>{
+    const who=n%2?'Ben':'Ada';
+    return picture(Object.assign({turn:n+1,phase,active:who,log:k?[]:[`Turn: Turn ${n+1} (${who})`],
+        players:[['Ada',a],['Ben',b]].map(([name,l])=>Object.assign({name,life:l,lib:50,hand:[{i:1,n:'Plains'},{i:2,n:'Plains'}],gy:[],ex:[],bf:[]}))},more(n,k,name=>name)))}));
+const computers=more=>server(Object.assign({people:null,pilots:PAIR,decks:DECKS,frames:game081()},more));
+const hidden=P=>[P.$('#odds').hidden,P.$('#curve').hidden];
+const strip=(P,tag)=>P.$('#curve svg').all().filter(e=>e.tagName==tag);
+const words=P=>strip(P,'RECT').map(e=>e.dataset.why);
+const click=async(P,x)=>{H.rects=e=>e===P.$('#curve svg')&&{left:100,width:300};P.$('#curve').onclick({clientX:x,stopPropagation(){}});await P.pass(0)};
+const open081=async P=>{await P.press(P.$('#odds'));await P.pass(100)};
+// up is Ada, or "You win": each dot is as high as the number that pointing at its turn says
+const heights=P=>strip(P,'CIRCLE').map(e=>[100-parseFloat(e.getAttribute('cy')),+/(?:Ada|you) (\d+)%/.exec(words(P)[e.turn])[1]]);
+// each dot stands at its turn's place, and each line runs from the dot of the turn before to the dot of its own
+const joined=P=>{const n=strip(P,'RECT').length,dot={},pieces=strip(P,'LINE').filter(e=>e.turn!=null);
+    for(const c of strip(P,'CIRCLE')){dot[c.turn]=[c.getAttribute('cx'),c.getAttribute('cy')];assert(Math.abs(parseFloat(dot[c.turn][0])-100*c.turn/(n-1))<.01,`turn ${c.turn} at ${dot[c.turn]}`)}
+    assert(pieces.length,'a line');for(const l of pieces)eq([[l.getAttribute('x1'),l.getAttribute('y1')],[l.getAttribute('x2'),l.getAttribute('y2')]],[dot[l.turn-1],dot[l.turn]],'the line to turn '+l.turn)};
+const labels=P=>P.$('#curve>div').children.map(e=>e.textContent);
+const ends=(P,c)=>strip(P,'LINE').filter(e=>e.getAttribute('class')==c).map(e=>['x1','y1','x2','y2'].map(k=>e.getAttribute(k)));
+const upright=P=>{assert(heights(P).some(([,said])=>Math.abs(said-50)>10),'a game far from even');eq(heights(P).filter(([high,said])=>Math.abs(high-said)>.51),[])};
+// the number on a player's bar
+const bar=(P,name)=>/(\d+)% to win/.exec(P.$('#table').all().find(e=>e.dataset.side==name).textContent)[1];
+Object.assign(SCENARIOS,{
+async curveNone(){
+    // a turn that lacks something is a gap: no point, no line to it or from it
+    const broken=game081(LIFE,(n,k)=>n==2?{players:[{name:'Ada',life:9,hand:[],gy:[],ex:[],bf:[]},{name:'Ben',life:14,hand:[],gy:[],ex:[],bf:[]}]}:{});
+    const P=await page(computers({frames:broken}));
+    eq(hidden(P),[false,true]);await open081(P);eq(hidden(P),[false,false]);
+    eq([strip(P,'RECT').length,strip(P,'CIRCLE').length],[4,3]);
+    eq(strip(P,'LINE').filter(e=>e.turn!=null).map(e=>e.getAttribute('x1')),['0%']);
+    assert(words(P)[2]=="Ada's turn 2: no number",words(P)[2]);
+    // two points are enough
+    const two=await page(computers({frames:game081(LIFE.slice(0,2))}));eq(hidden(two),[false,true]);await open081(two);
+    eq([hidden(two),strip(two,'CIRCLE').length],[[false,false],2]);
+    // fewer than two points: no button
+    for(const life of [[[20,20]],[[20,20],[0,20]]]){
+        const Q=await page(computers({frames:game081(life)}));eq(hidden(Q),[true,true],JSON.stringify(life))}
+    const R=await page(computers({pilots:['a friend','you']}));eq(hidden(R),[true,true],'a game with a friend');
+    const C=await page(computers({format:'commander'}));eq(hidden(C),[true,true],'a commander');
+    const F=await page(friend('Ben',{ready:true,decks:DECKS,frames:game081()}));await F.pass(2000);eq(hidden(F),[true,true],"a friend's page");
+    eq(F.$('#curve svg').all(),[]);
+    // the strip was open, and the next game has no curve
+    const S=computers();const T=await page(S);await open081(T);eq(hidden(T),[false,false]);
+    Object.assign(S,{id:'g2',format:'brawl'});await T.pass(2000);eq(hidden(T),[true,true],'brawl')},
+async curveOwn(){
+    // the person's own game, as Ada or as Ben, against this deck and hand
+    const told=(seat,foe,card,more)=>{const mine=seat=='Ada'?0:1,pilots=["Forge's AI","Forge's AI"],decks=[foe,foe];pilots[mine]='you';decks[mine]='Mono-Red';
+        return Object.assign({people:[seat],pilots,decks,live:true,result:'',frames:game081().map(f=>{f.players[1-mine].hand=[{i:2,n:card}];return f})},more)};
+    const over={live:false,result:'Ada wins on turn 4'};
+    const all=P=>[P.$('#curve'),...P.$('#curve').all(),P.$('#odds')].map(e=>[e.own,e.className,e.title||'',...Object.values(e.attrs),...Object.values(e.dataset)].join('|')).join('\n');
+    for(const seat of ['Ada','Ben']){
+        const got=[];
+        for(const[foe,card]of[['Dimir Deceit','Island'],['Zzq Secret','Zzq Card']]){
+            const P=await page(server(told(seat,foe,card)));await open081(P);eq(hidden(P),[false,false]);got.push(all(P));
+            eq(labels(P),['You win','You lose'],seat);
+            upright(P);
+            for(const why of words(P))assert(/^(Ada|Ben)'s turn \d: you (under |over )?\d+%$/.test(why),why);
+            assert(/^Your chance to win: first \d+% on Ada's turn 1, lowest .*, highest .*, last \d+% on Ben's turn 2\.$/.test(P.$('#curve>p').textContent),P.$('#curve>p').textContent);
+            assert(P.$('#odds').title.includes(`from what ${seat} can see`),P.$('#odds').title)}
+        // nothing changes with the other hand and deck, and no number has a name
+        eq(got[0],got[1],seat);
+        assert(!/(Ada|Ben) (under |over )?\d+%|(Ada|Ben)'s chance|Zzq|Dimir|Island/.test(got[0]),got[0]);
+        assert(!got[0].includes('never seen'),got[0]);
+        // on a page that showed a finished game of other decks, with the strip open, nothing of it stays
+        const S=computers(Object.assign({decks:['Zzq Old','Zzq Older']},over));const P=await page(S);await P.pass(2000);await open081(P);
+        assert(P.$('#odds').title.includes('never seen one of these decks'),P.$('#odds').title);
+        Object.assign(S,told(seat,'Zzq Secret','Zzq Card'),{id:'g2'});await P.pass(4000);
+        const fresh=await page(server(Object.assign(told(seat,'Zzq Secret','Zzq Card'),{id:'g2'})));await open081(fresh);
+        eq(hidden(P),[false,false]);eq(all(P),all(fresh),'after another game, '+seat)}
+    // the same game once it is over has both numbers, so the walk could have found them
+    const F=await page(server(told('Ada','Dimir Deceit','Island',over)));await open081(F);
+    assert(/Ada \d+%, Ben \d+%/.test(all(F)),all(F))},
+async curveClick(){
+    const S=computers({live:false,result:'Ada wins on turn 4'});const P=await page(S);await P.pass(2000);await open081(P);
+    const mark=()=>strip(P,'LINE').find(e=>e.getAttribute('class')=='mark'),pale=()=>[...strip(P,'LINE'),...strip(P,'CIRCLE')].filter(e=>e.turn!=null).map(e=>[e.turn,e.getAttribute('class')=='later']);
+    const at=()=>P.$('#at').textContent,curved=H.curved;
+    upright(P);joined(P);eq(labels(P),['Ada','Ben']);
+    // the line at 50% goes all the way across, and the mark from bottom to top
+    eq(ends(P,'half'),[['0%','50%','100%','50%']]);eq(ends(P,'mark'),[['100%','0%','100%','100%']]);
+    // one sentence: the first, the lowest, the highest and the last number
+    const all=words(P).map(w=>{const[,turn,p]=/^(.*): Ada (\d+)%/.exec(w);return{turn,p:+p}}),low=all.reduce((a,b)=>b.p<a.p?b:a),high=all.reduce((a,b)=>b.p>a.p?b:a),say=x=>`${x.p}% on ${x.turn}`;
+    assert(low!==all[0]&&high!==all[0]&&low!==all[3]&&low.p!=high.p,JSON.stringify(all));
+    eq(P.$('#curve>p').textContent,`Ada's chance to win: first ${say(all[0])}, lowest ${say(low)}, highest ${say(high)}, last ${say(all[3])}.`);
+    // the part after the mark is pale, by where each piece ends
+    const beyond=()=>[...strip(P,'LINE'),...strip(P,'CIRCLE')].filter(e=>e.turn!=null).filter(e=>(e.getAttribute('class')=='later')!=(parseFloat(e.getAttribute(e.tagName=='LINE'?'x2':'cx'))>parseFloat(mark().getAttribute('x1'))+.01));
+    // what pointing finds at a place: the last area drawn that covers it
+    const pointed=x=>strip(P,'RECT').filter(r=>{const f=(x-100)/3,from=parseFloat(r.getAttribute('x'));return f>=from&&f<=from+parseFloat(r.getAttribute('width'))}).pop();
+    eq([at(),mark().getAttribute('x1'),mark().getAttribute('visibility')],['8 of 8','100%','visible']);
+    eq(pale().filter(x=>x[1]),[]);
+    // the turns are 100 apart: each click goes to the nearest, to its first picture with the number
+    for(const[x,i,where]of[[100,0,'0%'],[149,0,'0%'],[151,1,'33.333333333333336%'],[240,1,'33.333333333333336%'],[260,2,'66.66666666666667%'],[399,3,'100%'],[50,0,'0%'],[900,3,'100%']]){
+        await click(P,x);eq([at(),mark().getAttribute('x1'),mark().getAttribute('x2')],[`${2*i+1} of 8`,where,where],'click at '+x);
+        eq(pale().filter(([turn,later])=>later!=(turn>i)),[],'pale after '+x);eq(beyond(),[],'pale after '+x);
+        if(x>=100&&x<400)eq(pointed(x).dataset.why,words(P)[i],'pointing at '+x);
+        // the turn that the click went to says the numbers of the bars, each at its name
+        if(i<3)assert(words(P)[i].endsWith(`: Ada ${bar(P,'Ada')}%, Ben ${bar(P,'Ben')}%`),words(P)[i])}
+    // the mark follows the slider and the buttons
+    P.$('#pos').oninput({target:{value:'3'}});eq(mark().getAttribute('x1'),'33.333333333333336%');
+    await P.press(P.$('#next'));eq(mark().getAttribute('x1'),'66.66666666666667%');
+    // drawing again does not work the points out again
+    eq(H.curved,curved);
+    // a live game: a click looks back, and Live goes on
+    const L=computers();const Q=await page(L);await open081(Q);eq(labels(Q),['Ada','Ben']);joined(Q);await click(Q,100);
+    eq([Q.$('#at').textContent,Q.$('#live').getAttribute('aria-pressed')],['1 of 8','false']);
+    await Q.press(Q.$('#live'));eq([Q.$('#at').textContent,Q.$('#live').getAttribute('aria-pressed')],['8 of 8','true']);
+    const before=H.curved;await Q.pass(3000);eq(H.curved,before,'a poll with nothing new');
+    L.frames=game081([...LIFE,[11,3]]);await Q.pass(2000);eq([H.curved,strip(Q,'RECT').length],[before+1,5],'new pictures');
+    // the game ends: a result, and later no longer live, each with no new picture
+    L.result='Ada wins on turn 5';await Q.pass(2000);eq(H.curved,before+2,'a result');
+    L.live=false;await Q.pass(2000);eq(H.curved,before+3,'no longer live');
+    // on an upkeep picture, before the one that has the turn's number, the mark is on that turn already
+    const U=await page(computers({live:false,frames:game081().flatMap((f,i)=>i%2?[f]:[Object.assign({},f,{phase:'UPKEEP'}),f])}));await open081(U);
+    U.$('#pos').oninput({target:{value:'6'}});
+    eq([U.$('#at').textContent,strip(U,'LINE').find(e=>e.getAttribute('class')=='mark').getAttribute('x1')],['7 of 12','66.66666666666667%']);
+    // a last turn with only the game's final picture has no number: the sentence ends with the turn before
+    const E=await page(computers({live:false,result:'Ada wins on turn 5',frames:[...game081(),picture({turn:5,active:'Ada',log:['Turn: Turn 5 (Ada)']})]}));await E.pass(2000);await open081(E);
+    eq([strip(E,'RECT').length,words(E)[4]],[5,"Ada's turn 3: no number"]);
+    assert(/, last \d+% on Ben's turn 2\.$/.test(E.$('#curve>p').textContent),E.$('#curve>p').textContent);
+    // opening hands are no turn: no mark there, and all of the line is still to come
+    const O=await page(computers({frames:[picture({turn:0,active:'',phase:''}),...game081()]}));await open081(O);eq(strip(O,'RECT').length,4);
+    O.$('#pos').oninput({target:{value:'0'}});
+    eq(strip(O,'LINE').find(e=>e.getAttribute('class')=='mark').getAttribute('visibility'),'hidden');
+    eq([...strip(O,'LINE'),...strip(O,'CIRCLE')].filter(e=>e.turn!=null&&e.getAttribute('class')!='later'),[])},
+async curveAsk(){
+    const view=ask('attack',[creature('#0',1,'Bear'),creature('#1',1,'Bear',9),creature('#2',2,'Ox')],{phase:'COMBAT_DECLARE_ATTACKERS'});
+    view.you.battlefield=[];view.them.battlefield=[{id:9,name:'Jace',planeswalker:true,loyalty:4,zone:'Battlefield'}];
+    Object.assign(view.question,{min:0,max:2});
+    const S=server({decision:5,view,pilots:['you',"Forge's AI"],decks:DECKS,frames:game081()});S.store=keeps();const P=await page(S);
+    await P.press(P.buttons('#ch').find(b=>P.words(b).includes('Ox')));
+    const seen=()=>[P.q(),P.names('#moves'),P.buttons('#moves').map(b=>b.getAttribute('aria-pressed')),P.$('#ask').hidden],was=seen();
+    assert(was[2].includes('true'),JSON.stringify(was));
+    eq([P.$('#odds').getAttribute('aria-expanded'),hidden(P)],['false',[false,true]]);
+    await open081(P);eq([P.$('#odds').getAttribute('aria-expanded'),hidden(P),seen()],['true',[false,false],was]);
+    await open081(P);eq([P.$('#odds').getAttribute('aria-expanded'),hidden(P),seen()],['false',[false,true],was]);
+    await open081(P);await P.press('Done');eq(P.posts()[0].answer,'#2');
+    // the choice stays for the next game, and is not kept in the browser
+    Object.assign(S,{id:'g2',decision:0,view:null});await P.pass(2000);eq(hidden(P),[false,false]);
+    eq(Object.keys(S.store.all).filter(k=>/curve|odds|chance/i.test(k+S.store.all[k])),[]);
+    eq(hidden(await page(S)),[false,true],'a reload')},
+async curveBroken(){
+    const stands=async(P,what)=>{eq(hidden(P),[true,true],what);assert(P.$('.me .bar').textContent.includes('Ada'),what);
+        await P.press(P.$('#prev'));eq(P.$('#at').textContent,'7 of 8',what)};
+    for(const what of ['breakCurve','breakDraw']){
+        const S=computers({frames:[]});const P=await page(S);
+        if(what=='breakCurve')H.breakCurve=true;else P.document.createElementNS=()=>{throw Error('no')};
+        S.frames=game081();await P.pass(2000);await stands(P,what)}
+    // an error later takes an open strip away
+    const S=computers();const P=await page(S);await open081(P);eq(hidden(P),[false,false]);
+    H.breakCurve=true;S.frames=game081([...LIFE,[11,3]]);await P.pass(2000);eq(hidden(P),[true,true]);
+    eq(P.$('#at').textContent,'10 of 10')}});
+// a share of what a spell divides (spec 082)
+SCENARIOS.sharesOfDamage=async()=>{
+    const view=ask('choose',[0,1].map(i=>({id:'#'+i,kind:'text',label:String(i+1)})));
+    view.question.title='SHARE for Arc Lightning: damage to Grizzly Bears 2/2 [theirs] id7, 3 left';
+    const S=server({decision:5,view});const P=await page(S);
+    eq([P.q(),P.names('#ch')],['How much damage to Grizzly Bears 2/2? 3 left.',['1','2']]);
+    await P.press('2');
+    eq(P.posts(),[{as:'Ada',game:'g1',decision:5,answer:'#1'}])};
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
     if(INPUT.only?name!=INPUT.only:name=='everyChoice')continue;
     try{await f();out[name]='ok'}catch(e){out[name]=String(e&&e.stack||e).split('\n').slice(0,30).join('\n')}}
@@ -5556,6 +5783,10 @@ def played(only=None):
         'async function start(document,fetch,setTimeout,setInterval,Date,AbortSignal,addEventListener,'
         'location,history,ResizeObserver,matchMedia,innerWidth,innerHeight,navigator,AudioContext,localStorage){\n' + script + '\n}\n'
     )
+    # counts how often the points of the graph are worked out, and can make that fail (spec 081)
+    begins = 'function curve(game,frames){\n'
+    assert script.count(begins) == 1
+    start = start.replace(begins, begins + "H.curved=(H.curved||0)+1;if(H.breakCurve)throw Error('broken');\n")
     sent = dict(tree=Tree().root, views=views(), only=only)
     return page_run(PAGE_HARNESS + start + PAGE_SCENARIOS, sent)
 
@@ -5570,6 +5801,12 @@ class Seat(unittest.TestCase):
         self.assertIn('position:relative', line)
         for want in ('display:block', 'white-space:nowrap', 'overflow:hidden', 'text-overflow:ellipsis'):
             self.assertIn(want, rule('.c .worn>bdi'))
+
+    def test_the_curve_tells_only_your_own_chance(self):
+        self.played('curveOwn')
+
+    def test_the_curve_opens_beside_a_question(self):
+        self.played('curveAsk')
 
     def test_a_pile_opens_beside_a_question(self):
         self.played('pileBesideQuestion')
@@ -5880,6 +6117,47 @@ class Seat(unittest.TestCase):
         ]
         got = pure(*[('reply', v, picked) for v, picked, _ in rows])
         self.assertEqual(got, [want for _, _, want in rows])
+
+    def test_shares_of_damage(self):
+        def asked(what, target):
+            v = view('choose', [dict(id='#0', kind='text', label='1')])
+            v['question']['title'] = 'SHARE for Arc Lightning: %s to %s, 3 left' % (what, target)
+            return v
+
+        # the targets as ClaudeController writes them
+        bears = 'Grizzly Bears 2/2 [theirs] id7'
+        rows = [
+            (asked('damage', bears), 'How much damage to Grizzly Bears 2/2? 3 left.'),
+            (asked('damage', 'Ben'), 'How much damage to Ben? 3 left.'),
+            (
+                asked('counters', 'Hill Giant 4/4 [theirs,[P1P1]] id1'),
+                'How many counters on Hill Giant 4/4? 3 left.',
+            ),
+            (
+                asked('counters', 'Colossal Dreadmaw 8/8 [mine,sick,[P1P1 x 2, STUN]] id2'),
+                'How many counters on Colossal Dreadmaw 8/8? 3 left.',
+            ),
+            (
+                asked('prevention', 'Colossal Dreadmaw 6/6 (dmg 1) [theirs,tapped] id3'),
+                'How much damage to prevent for Colossal Dreadmaw 6/6, 1 damage? 3 left.',
+            ),
+            (
+                asked('damage', 'Chandra, Torch of Defiance loyalty 4 [theirs,[LOYALTY x 4]] id4'),
+                'How much damage to Chandra, Torch of Defiance loyalty 4? 3 left.',
+            ),
+            (
+                asked('amount', 'Goblin Token 1/1 [mine,sick] id9'),
+                'How much for Goblin Token 1/1? 3 left.',
+            ),
+            # a name with parentheses of its own stays whole
+            (
+                asked('damage', 'B.O.B. (Bevy of Beebles) 1/1 [mine,[P1P1]] id5'),
+                'How much damage to B.O.B. (Bevy of Beebles) 1/1? 3 left.',
+            ),
+        ]
+        got = pure(*[('question', v) for v, _ in rows])
+        self.assertEqual([q['text'] for q in got], [want for _, want in rows])
+        self.played('sharesOfDamage')
 
     def test_what_forge_pays(self):
         yes = [
@@ -6976,14 +7254,21 @@ class Source(unittest.TestCase):
             + page_line('let held={},drawn=')
             + page_part('function side(', 'let held=')
             + page_part('function keep(', 'function phases(')
+            + page_part('// the graph (spec 081)', 'function draw(')
             + page_part('function draw(){', 'function go(')
             + """
+const friend = '';
 let G, at = 1, playing = false, live = false, hands = true, pin, foc, ids, lastLife = {};
 const bubble = () => '', scrolled = () => {}, card = () => node('div'), lands = card;
 const phases = () => {}, fit = phases, sync = phases, hide = phases, status = phases;
 const mark = phases, drop = phases, follow = phases, move = phases, stepping = () => false, openQuestion = () => null;
 const shutHeap = phases, drawHeap = phases;
 const plain = document.createElement;
+document.createElementNS = (ns, tag) => document.createElement(tag);
+document.querySelector('#curve>div').children.push(node('span'), node('span'));
+document.querySelector('#curve svg').setAttribute = () => {};
+document.querySelector('#odds').setAttribute = () => {};
+document.querySelector('footer');
 document.createElement = tag => {
     const e = Object.assign(plain(tag), {attributes: {}, classList: {add() {}, remove() {}},
         style: {setProperty() {}}});

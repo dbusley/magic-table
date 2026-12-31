@@ -302,6 +302,87 @@ finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}ch
 process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
 """
 
+# Spec 081, the graph of the chance to win, with the stand-in server and the browser of the script above
+CURVE = r"""
+// what has a height on the page, and the page itself
+const HEIGHTS=`JSON.stringify([...document.querySelectorAll('header,#table,#foes,.side,.field,#phases,#ask,aside,footer,#curve')].map(e=>e.offsetHeight).concat(document.documentElement.scrollHeight,document.querySelector('#table').scrollHeight))`;
+// both names and life totals, each whole in the window and on top there
+const SIGHT=`[...document.querySelectorAll('.who,.life')].filter(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+  return r.height>0&&r.top>=0&&r.bottom<=innerHeight&&e.contains(hit)}).length`;
+const WAITS=`JSON.stringify([document.querySelector('#q').textContent,[...document.querySelectorAll('#ch button,#pass button')].map(b=>[b.textContent,b.getAttribute('aria-pressed')])])`;
+const curve=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size),wide=size[0]>860;
+  const bear=(id,i)=>({id:'#'+i,kind:'attack',card:you.battlefield[i]});
+  for(const[n,who,life]of[[8,'Ben',9],[9,'Ada',14],[10,'Ben',4]])T.frames.push(Object.assign({},frame,{turn:n,active:who,at:T.frames.length,log:[`Turn: Turn ${n} (${who})`],
+    players:frame.players.map(p=>Object.assign({},p,{life:p.name=='Ada'?life:p.life}))}));
+  // a page that loads with them has no steps to go through
+  await cdp('Page.navigate',{url:'about:blank'});await cdp('Page.navigate',{url:`http://127.0.0.1:${T.server.address().port}/`});await until(`!!document.querySelector('#q')`);
+  await comes(ask([],{phase:'COMBAT_DECLARE_ATTACKERS',question:{kind:'attack',title:'',min:0,max:2,choices:[bear(10,0),bear(11,1)]}}));
+  await until(`!!document.querySelector('#odds')&&!document.querySelector('#odds').hidden`);await sleep(500);
+  await sleep(600);await run(`[...document.querySelectorAll("#ch button")].at(-1).click()`);await sleep(300);
+  // closed, the button takes a place in the footer and no height: without it the page is as high
+  const closed=await run(HEIGHTS);await run(`document.querySelector('#odds').hidden=true`);await sleep(200);
+  const without=await run(HEIGHTS);check(closed==without,`${at} closed: ${closed} with the button, ${without} without`);
+  check(await run(`document.querySelector('#curve').offsetHeight`)==0,`${at}: the closed strip takes room`);
+  await run(`document.querySelector('#odds').hidden=false`);await sleep(200);
+  // in every narrow window the slider and the footer are as without the button, so the slider is as wide as it was
+  if(size[0]==390){const SLIDER=`[document.querySelector('#pos').getBoundingClientRect().width,document.querySelector('footer').offsetHeight]`;
+    for(const w of[320,360,412,414,508,583,640,642,644,860]){await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:800,deviceScaleFactor:1,mobile:false});
+      await run(`document.querySelector('#odds').hidden=true`);await sleep(50);const a=await run(SLIDER);await run(`document.querySelector('#odds').hidden=false`);await sleep(50);const b=await run(SLIDER);
+      check(b[0]>=80&&Math.abs(a[0]-b[0])<.1&&a[1]==b[1],`${w}: slider and footer ${b} with the button, ${a} without`);
+      const hit=await run(`(()=>{const e=document.querySelector('#odds'),r=e.getBoundingClientRect();return[r.width,r.height,e.scrollWidth<=e.clientWidth]})()`);check(hit[0]>=40&&hit[1]>=25&&hit[2],`${w}: the button is ${hit}`)}
+    await cdp('Emulation.setDeviceMetricsOverride',{width:size[0],height:size[1],deviceScaleFactor:1,mobile:false});await sleep(300)}
+  const waits=await run(WAITS);check(/"true"/.test(waits),`${at}: nothing is marked: ${waits}`);
+  await run(`document.querySelector('#odds').click()`);await sleep(500);
+  const box=await run(`(()=>{const c=document.querySelector('#curve'),b=c.getBoundingClientRect(),f=document.querySelector('footer').getBoundingClientRect(),s=c.querySelector('svg').getBoundingClientRect();
+    return{high:c.offsetHeight,wide:b.width,footer:f.width,above:b.bottom<=f.top+.5,graph:[s.width,s.height],wider:document.documentElement.scrollWidth-document.documentElement.clientWidth}})()`);
+  check(box.high==72&&Math.abs(box.wide-box.footer)<1&&box.above&&box.graph[0]>box.wide*.7&&box.graph[1]>50&&box.wider<=0,`${at} open: ${JSON.stringify(box)}`);
+  check(await run(WAITS)==waits,`${at}: the question changed: ${await run(WAITS)}`);
+  // beside the board, the panel on the right ends where the strip begins
+  if(wide){const side=await run(`[document.querySelector('aside').getBoundingClientRect().bottom,document.querySelector('#curve').getBoundingClientRect().top]`);check(side[0]<=side[1]+.5,`${at} open: the panel reaches ${side[0]}, the strip begins at ${side[1]}`)}
+  if(size[0]>=1280){check(await run(SIGHT)==4,`${at} open: a name or a life total is out of sight: ${await run(SIGHT)}`);
+    check(await run(`document.querySelector('footer').getBoundingClientRect().bottom<=innerHeight+.5&&document.documentElement.scrollHeight<=innerHeight`),`${at} open: the page scrolls`)}
+  if(!wide)await run(`document.querySelector('#curve').scrollIntoView({block:'center'})`);
+  // pointing at a turn says its number
+  const spot=await run(`(()=>{const r=document.querySelectorAll('#curve rect')[1].getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:spot[0],y:spot[1]});await sleep(200);
+  const tip=await run(`[getComputedStyle(document.querySelector('#tip')).display,document.querySelector('#tip').textContent]`);
+  check(tip[0]=='block'&&/^Ben's turn \d+: you /.test(tip[1]),`${at}: pointing says ${tip}`);
+  await run(`document.querySelector('#odds').click()`);await sleep(500);
+  check(await run(`document.querySelector('#curve').offsetHeight`)==0,`${at}: the strip does not close`)};
+// a finished game that is watched in a narrow window: the footer stays at the bottom, and the strip above it
+const watched=async()=>{
+  const over=[7,8,9,10].map((n,i)=>Object.assign({},frame,{turn:n,active:i%2?'Ben':'Ada',at:i,log:[`Turn: Turn ${n} (${i%2?'Ben':'Ada'})`]}));
+  const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x'),answer=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)},json=x=>answer('application/json',JSON.stringify(x));
+    if(u.pathname=='/')return answer('text/html; charset=utf-8',page);
+    if(u.pathname=='/games')return json([]);
+    if(u.pathname=='/options')return json({launch:false,running:false,decks:[],models:[]});
+    if(u.pathname!='/game'){res.writeHead(404);return res.end()}
+    json({id:'g1',live:false,frames:over.slice(+u.searchParams.get('from')),feed:[],cards,result:'Ada wins on turn 10',record:'',over:'',pilots:['google/x',"Forge's AI"],decks:['Mono-Red','Auras']})});
+  servers.push(server);await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const{targetId}=await send('Target.createTarget',{url:'about:blank',newWindow:true}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
+  const run=async code=>(await send('Runtime.evaluate',{expression:code,returnByValue:true},sessionId)).result.value;
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false},sessionId);
+  await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`},sessionId);
+  for(let i=0;i<100&&!await run(`!!document.querySelector('#odds:not([hidden])')`);i++)await sleep(100);
+  // this window is not one of open(), which checks the kind of scroll bars itself
+  const bar=await run(BAR);if(bars=='none'?bar:!(bar>=10))wrong.push(`390 watched: the browser's scroll bars take ${bar} px: this run did not measure ${bars=='none'?'bars that take no room':'permanent scroll bars'}`);
+  await run(`document.querySelector('#odds').click()`);await sleep(500);
+  // what comes after the turn on screen is pale: at the first turn all but its dot, at the last nothing. The last
+  // picture's turn has no number, so three dots and two lines
+  for(const[to,full]of[[0,1],[over.length-1,5]]){
+    const seen=await run(`(()=>{const p=document.querySelector('#pos');p.value=${to};p.oninput({target:p});return[...document.querySelectorAll('#curve svg :is(line,circle):not(.half):not(.mark)')].map(e=>+getComputedStyle(e).opacity)})()`);
+    if(!(seen.length==5&&seen.filter(o=>o==1).length==full&&seen.filter(o=>o<.6).length==5-full))wrong.push(`390 watched, at picture ${to}: the line has opacities ${seen}`)}
+  for(const where of[0,'document.documentElement.scrollHeight/3']){
+    const got=await run(`scrollTo(0,${where}),(()=>{const c=document.querySelector('#curve').getBoundingClientRect(),f=document.querySelector('footer').getBoundingClientRect();
+      return{strip:[c.top,c.bottom],footer:[f.top,f.bottom],window:innerHeight,style:getComputedStyle(document.querySelector('footer')).position}})()`);
+    if(!(got.style=='sticky'&&got.footer[1]<=got.window+.5&&got.strip[0]>=0&&got.strip[1]<=got.footer[0]+.5))wrong.push(`390 watched, scrolled to ${where}: ${JSON.stringify(got)}`)}};
+try{await Promise.all([...[[1440,813],[1280,720],[861,700],[390,844],[360,740]].map(curve),watched()])}
+finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
+process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
+"""
+# the windows, the servers and the switch for the scroll bars of the script above, and these measurements
+CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
+
 
 @unittest.skipUnless(
     NODE and SHELL,
@@ -315,11 +396,17 @@ class Layout(unittest.TestCase):
     def test_the_strip_shows_every_word_with_bars_that_take_no_room(self):
         self.measure('none')
 
-    def measure(self, bars):
+    def test_the_curve_takes_no_room_when_closed(self):
+        self.measure('permanent', CURVE_PAGE)
+
+    def test_the_curve_takes_no_room_when_closed_with_bars_that_take_no_room(self):
+        self.measure('none', CURVE_PAGE)
+
+    def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:
             script = os.path.join(folder, 'measure.js')
             with open(script, 'w', encoding='utf-8') as f:
-                f.write(MEASURE)
+                f.write(code)
             r = subprocess.run(
                 [
                     NODE,
