@@ -2,7 +2,7 @@
 id: "096-pay-costs-yourself"
 title: "Choose yourself what you sacrifice, exile or tap to pay a cost"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "087-do-not-waste-a-card"
   - "094-respond-at-any-time"
