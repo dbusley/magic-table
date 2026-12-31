@@ -147,6 +147,4 @@ About 330 lines of code are expected, 190 of them in Java.
 
 ## 7. Open questions
 
-1. **Does one card have to be confirmed with `Done` too?** A sacrifice cannot be taken back, and a wrong click would cost a creature. But it is one click more each time. Suggestion: yes, always `Done`.
-2. **Do models choose too?** It would be fairer, but it changes their prompts, and results could no longer be compared with older ones. Suggestion: not now. A later spec can do it and measure it.
-3. **Does a cost that you cannot pay open the list?** It tells you that evidence is missing before you waste the card, but costs a click. Suggestion: yes for costs like evidence or a sacrifice, no for mana such as kicker.
+None
