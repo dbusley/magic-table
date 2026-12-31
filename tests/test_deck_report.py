@@ -217,18 +217,27 @@ class Report(Games):
         casts = [f'Add To Stack: Ada cast {name}' for name in names]
         casts[0] += ' targeting [Choose one \n• This.\n• That.]'
         casts.append('Add To Stack: Ada cast Half')
+        # lines that only the whole log has, of both seats
+        early = [
+            'Land: Ada played Mountain (60)',
+            'Add To Stack: Ada cast Half',
+            'Land: Ben played Island (101)',
+            'Add To Stack: Ben cast Opt',
+        ]
+        hand = [f'{name} {n}' for n, name in enumerate(names)] + ['Mountain 60']
         # a picture keeps only the 40 newest lines
-        folder = self.game(
-            [picture([f'{name} {n}' for n, name in enumerate(names)]), picture(log=casts[-40:])]
-        )
+        folder = self.game([picture(hand, ['Island 101', 'Opt 102']), picture(log=casts[-40:])])
         path = os.path.join(folder, 'gamelog.txt')
-        whole = ''.join(line + '\n' for line in [*casts, 'Match Result: Ada: 1 Ben: 0 ']).encode()
+        lines = [*early, *casts, 'Match Result: Ada: 1 Ben: 0 ']
+        whole = ''.join(line + '\n' for line in lines).encode()
 
-        def check(played, half, from_replay):
+        def check(played, half, blue, from_replay):
             said = deck_report.report(self.folder, 'Red')
             self.assertEqual(said['games'], 1)
             self.assertEqual(sum(c['played'] for c in said['cards']), played)
             self.assertEqual(said['other_names'], {'Half': half})
+            other = deck_report.report(self.folder, 'Blue')
+            self.assertEqual({c['name']: c['played'] for c in other['cards']}, blue)
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 self.assertEqual(deck_report.main(['Red', '--games', self.folder]), 0)
@@ -237,11 +246,11 @@ class Report(Games):
             self.assertEqual(said, [line] if from_replay else [])
 
         def from_replay():
-            check(39, 1, True)
+            check(39, 1, {'Island': 0, 'Opt': 0}, True)
 
         from_replay()
         write(path, whole)
-        check(60, 1, False)
+        check(61, 2, {'Island': 1, 'Opt': 1}, False)
         # cut in the middle of a line, at the end of one, and inside the last one
         at_a_line = whole[: whole.index(b'Match Result')]
         for bad in (b'', whole[: len(whole) // 2], at_a_line, whole[:-3], b'\xff\n' + whole):
@@ -255,6 +264,12 @@ class Report(Games):
         write(elsewhere, whole)
         os.symlink(elsewhere, path)
         from_replay()
+        # with the deck in both seats, one game from the replay is two
+        self.game(decks=('Red', 'Red'))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            deck_report.main(['Red', '--games', self.folder])
+        self.assertIn('some casts can be missing: 3 games\n', out.getvalue())
 
 
 class Command(Games):
@@ -315,10 +330,18 @@ class Command(Games):
         hardly = lines[start : lines.index('', start)]
         self.assertEqual([line.split() for line in hardly], [['Nine', '20', '45%']])
 
+        # control characters in the deck's name and a card's, and only one pilot
+        self.game([picture(['Fo\x1bg 1'])], decks=('Mi\x1bst', 'Blue'))
+        lines = self.run_it('mi\x1bst', '--games', self.folder)[1].split('\n')
+        self.assertEqual(lines[0], 'Mist: 1 game, 1 won (100%)')
+        row = next(n for n, line in enumerate(lines) if line.startswith('Card ')) + 1
+        self.assertEqual(lines[row].split()[0], 'Fog')
+        self.assertNotIn('These games have several pilots. Use --pilot for one of them.', lines)
+
     def test_errors(self):
         self.game(decks=('Red', 'Bl\x1bue'))
         self.game(decks=('Green', 'Red'), winner='void')
-        code, out, err = self.run_it('Black', '--games', self.folder)
+        code, out, err = self.run_it('Bla\x1bck', '--games', self.folder)
         self.assertEqual((code, out), (1, ''))
         self.assertEqual(
             err, 'No finished game with the deck Black. These decks have games: Blue, Red\n'
@@ -326,9 +349,10 @@ class Command(Games):
         code, out, err = self.run_it('Red', '--label', 'none such', '--games', self.folder)
         self.assertEqual((code, out), (1, ''))
         self.assertEqual(err, 'No finished game with the deck Red that fits the other choices.\n')
-        missing = os.path.join(self.folder, 'nowhere')
+        missing = os.path.join(self.folder, 'no\x1bwhere')
         code, out, err = self.run_it('Red', '--games', missing)
-        self.assertEqual((code, out, err), (1, '', f'No such folder: {missing}\n'))
+        shown = os.path.join(self.folder, 'nowhere')
+        self.assertEqual((code, out, err), (1, '', f'No such folder: {shown}\n'))
 
     def test_only_reads(self):
         self.game()
