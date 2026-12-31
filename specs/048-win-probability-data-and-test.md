@@ -1,7 +1,7 @@
 ---
 id: "048-win-probability-data-and-test"
 title: "Win probability: the data, the split and the test"
-version: 1
+version: 2
 status: implemented
 depends_on:
   - "029-same-deals"
@@ -168,7 +168,7 @@ ADR 0007 stays as it is: it asks for an approved spec for a package, and this is
 
 ## 4. Behavior
 
-**Usable games.** `load` keeps a game if `winner` is Ada or Ben, `seed` and `starter` are known, and no pilot is `you` or `stand-in`. Of those it takes every turn, once for each player, but leaves out a turn where a player has 0 life or less: that picture is from after the end. The weight counts the turns that are left. So every game weighs the same for each player, however long it was.
+**Usable games.** `load` keeps a game if `winner` is Ada or Ben, `seed` and `starter` are known, and no pilot is `you` or `stand-in`, and no coach is in `coach_a` or `coach_b` (spec 067). A database from before spec 067 has no such columns and reads as if nobody was coached. Of those it takes every turn, once for each player, but leaves out a turn where a player has 0 life or less: that picture is from after the end. The weight counts the turns that are left. So every game weighs the same for each player, however long it was.
 
 **What the player can see.** A `View` has the public table and the player's own hand. It has no name of a card in the other hand, no deck of the opponent, no seed, no winner and no length of the game. The matchup names the opponent's deck, so it is in `Example`, for the split and the report, and `fit` and `chances` never get it. The pilots are in the `View`: both players know who sits there, and a pilot's name says nothing about cards. `my_pilot` has `, with help` or `, plain` after the name of a model, and nothing if that is not known.
 

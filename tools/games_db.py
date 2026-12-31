@@ -23,7 +23,8 @@ _JSON = ('board', 'hand_cards')
 def _columns():
     """The columns of both tables, with their types."""
     games = dict(id='TEXT NOT NULL', label='TEXT NOT NULL', round='INTEGER NOT NULL')
-    for name, kind in (('deck', 'TEXT NOT NULL'), ('pilot', 'TEXT NOT NULL'), ('help', 'INTEGER')):
+    both = dict(deck='TEXT NOT NULL', pilot='TEXT NOT NULL', help='INTEGER', coach='TEXT')
+    for name, kind in both.items():
         games.update({f'{name}_{side}': kind for side, _, _ in _SEATS})
     games.update(seed='BIGINT', starter='TEXT', winner='TEXT NOT NULL')
     games.update(turns='INTEGER NOT NULL', detail='TEXT NOT NULL')
@@ -133,6 +134,25 @@ def _help(folder, transcript, label, pilot):
     return None if lines is None else int(b'  > facts' in lines)
 
 
+def _coaches(summary):
+    """The models that coached each seat (spec 066), by the seat's name."""
+    if 'coach' not in summary:
+        return {}
+    wrong, where = 'summary.json: coach is missing or wrong', 'summary.json: coach'
+    coach = summary['coach']
+    if not isinstance(coach, dict) or not coach or not set(coach) <= {'Ada', 'Ben'}:
+        raise _Bad(wrong)
+    found = {}
+    for name, seat in coach.items():
+        models = _list(_get(seat, 'models', where), where)
+        for key in ('decisions', 'advised', 'followed'):
+            _number(_get(seat, key, where), where, 0)
+        if not models or not all(_text(m, where) for m in models):
+            raise _Bad(wrong)
+        found[name] = ', '.join(models)
+    return found
+
+
 def _side(player):
     """The columns of one player in a picture, without the side."""
     get = lambda key: _get(player, key, 'a player')
@@ -214,7 +234,9 @@ def _game(folder, game):
             raise _Bad(f'replay.json.gz: {key} is missing or wrong')
         for (side, _, _), value in zip(_SEATS, both):
             row[f'{column}_{side}'] = _text(value, f'replay.json.gz: {key}')
-    for side, _, transcript in _SEATS:
+    coaches = _coaches(summary)
+    for side, name, transcript in _SEATS:
+        row[f'coach_{side}'] = coaches.get(name)
         row[f'help_{side}'] = _help(folder, transcript, row['label'], row[f'pilot_{side}'])
     turns = _turns(_get(replay, 'frames', 'replay.json.gz'))
     return row, [dict(turn, game=game) for turn in turns]

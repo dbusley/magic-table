@@ -1,4 +1,5 @@
-"""What only a browser can measure: the strip of spec 076, and the movement and the hand of spec 077."""
+"""What only a browser can measure: the strip of spec 076, the movement and the hand of spec 077, and the
+room for the coach's tag of spec 067."""
 
 import glob
 import json
@@ -45,7 +46,7 @@ const asks={main:ask(['pass','next','turn']),second:ask(['pass','next','turn'],{
 const frame={turn:7,phase:'MAIN1',active:'Ada',at:0,nlog:1,log:['Turn: Turn 7 (Ada)'],stack:[],players:[you,them].map(p=>({name:p.name,life:p.life,lib:p.library,
   hand:p==you?hand.map((n,i)=>({i:100+i,n})):[1,2,3,4].map(()=>({i:0,n:''})),gy:[],ex:[],bf:p.battlefield.map(c=>Object.assign({i:c.id,n:c.name},c.creature?{pt:'2/2'}:{l:1}))}))};
 // a server for each size, so that the sizes are measured at the same time
-const table=()=>{let decision=0,view=null,refuse='',has=0;const frames=[frame];
+const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null;const frames=[frame];
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   const send=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)},json=x=>send('application/json',JSON.stringify(x));
   if(u.pathname=='/')return send('text/html; charset=utf-8',page);
@@ -55,9 +56,9 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   if(req.method=='POST'){req.resume();return req.on('end',()=>{if(!refuse)decision=0;json({error:refuse})})}
   if(u.pathname!='/game'){res.writeHead(404);return res.end()}
   const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
-  if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[]};if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
+  if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[]};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
   json(a)});
-return{server,frames,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r}}};
+return{server,frames,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c}}};
 
 (async()=>{
 const child=spawn(shell,['--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--disable-background-networking',
@@ -250,8 +251,24 @@ const stacks=async size=>{const{T,at,cdp,run,until,comes,check,SENTENCES}=await 
   await run(`(document.querySelector('#mid .list')||document.querySelector('#mid')).scrollTop=40`);await put(4);
   check((await run(STACK)).all[0].seen,`${at}: a new question does not show the top of the stack`);
 };
+// spec 067: with the coach off the page is as without it. With it on, what is too low for the tag has room for it from
+// the start, so nothing moves when the advice comes
+const coached=async size=>{const{T,at,run,until,comes,check}=await open(size),narrow=size[0]<861;
+  const aura={id:80,name:'Sheltered by Ghosts',zone:'Battlefield',mine:true,attachedTo:10},stack=[['Lightning Strike','Ben'],['Opt','Ada']].map(([name,by],i)=>({card:300+i,name,by,text:name}));
+  const choices=[aura,{id:101,name:hand[1],zone:'Hand',mine:true},...stack.map(s=>({id:s.card,name:s.name,zone:'Stack'}))].map((card,i)=>({id:'#'+i,kind:'card',card}));
+  const tip=(state,picks=[])=>({state,model:state=='off'?'':'m',measured:'',decision:T.decision,picks,why:'',problem:''});
+  const ROOM=`[['.me>.h','marginTop'],['.c .worn.can','paddingBottom'],['#mid .st.can','paddingBottom'],['#ask>#mid','height']].slice(0,${narrow?4:3}).map(([s,p])=>getComputedStyle(document.querySelector(s))[p]).join()`;
+  const RECTS=`JSON.stringify([...document.querySelectorAll('#table .c,#table .worn,#table .st,#table .ld,#table .who,.me>.h,#ask,#phases')].map(e=>{const r=e.getBoundingClientRect();return[r.x,r.y,r.width,r.height]}))`;
+  T.coach=tip('off');
+  await comes(ask([],{you:Object.assign({},you,{battlefield:[...you.battlefield,aura]}),stack,question:{kind:'choose',title:'Choose targets',min:0,max:4,choices}}));
+  await until(`!!document.querySelector('.c .worn.can')&&document.querySelectorAll('#mid .st.can').length==2`);
+  const off=await run(ROOM);check(off==(narrow?'0px,0px,0px,50px':'0px,0px,0px'),`${at} without a coach: ${off}`);
+  T.coach=tip('thinking');await until(`!!document.querySelector('#ask.coached')`);await sleep(500);
+  const on=await run(ROOM),before=await run(RECTS);check(on==(narrow?'7px,11px,11px,64px':'7px,11px,11px'),`${at} with a coach: ${on}`);
+  T.coach=tip('ready',choices.map(c=>c.id));await until(`document.querySelectorAll('#table [data-coach]').length==4`);await sleep(500);
+  check(await run(RECTS)==before,`${at}: something on the board moved when the advice came`)};
 try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844]].map(measure),...[[861,700],[1240,720],[1280,720],[1436,813],[1461,813]].map(windows),...[[861,700],[1100,720],[1240,720],[1280,720],[1440,813],[390,844]].map(stacks),
-  ...[[1440,813],[1280,720],[860,700]].map(hands),...[[[1440,813]],[[900,700]],[[390,844]],[[1440,813],true]].map(movement),lone()])}
+  ...[[1440,813],[1280,720],[860,700]].map(hands),...[[[1440,813]],[[900,700]],[[390,844]],[[1440,813],true]].map(movement),lone(),...[[1280,720],[390,844]].map(coached)])}
 finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
 process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
 """
@@ -259,7 +276,7 @@ process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);proce
 
 @unittest.skipUnless(
     NODE and SHELL,
-    'Node or a headless shell is missing: look at the pages of specs 076 and 077 by hand',
+    'Node or a headless shell is missing: look at the pages of specs 067, 076 and 077 by hand',
 )
 class Layout(unittest.TestCase):
     def test_the_strip_shows_every_word(self):
