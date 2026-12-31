@@ -2,7 +2,7 @@
 id: "087-do-not-waste-a-card"
 title: "One click does not waste a card"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "030-seat-view"
   - "076-play-from-the-middle"
