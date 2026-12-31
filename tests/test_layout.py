@@ -337,6 +337,8 @@ const curve=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size),
     return{high:c.offsetHeight,wide:b.width,footer:f.width,above:b.bottom<=f.top+.5,graph:[s.width,s.height],wider:document.documentElement.scrollWidth-document.documentElement.clientWidth}})()`);
   check(box.high==72&&Math.abs(box.wide-box.footer)<1&&box.above&&box.graph[0]>box.wide*.7&&box.graph[1]>50&&box.wider<=0,`${at} open: ${JSON.stringify(box)}`);
   check(await run(WAITS)==waits,`${at}: the question changed: ${await run(WAITS)}`);
+  // beside the board, the panel on the right ends where the strip begins
+  if(wide){const side=await run(`[document.querySelector('aside').getBoundingClientRect().bottom,document.querySelector('#curve').getBoundingClientRect().top]`);check(side[0]<=side[1]+.5,`${at} open: the panel reaches ${side[0]}, the strip begins at ${side[1]}`)}
   if(size[0]>=1280){check(await run(SIGHT)==4,`${at} open: a name or a life total is out of sight: ${await run(SIGHT)}`);
     check(await run(`document.querySelector('footer').getBoundingClientRect().bottom<=innerHeight+.5&&document.documentElement.scrollHeight<=innerHeight`),`${at} open: the page scrolls`)}
   if(!wide)await run(`document.querySelector('#curve').scrollIntoView({block:'center'})`);
@@ -365,6 +367,11 @@ const watched=async()=>{
   // this window is not one of open(), which checks the kind of scroll bars itself
   const bar=await run(BAR);if(bars=='none'?bar:!(bar>=10))wrong.push(`390 watched: the browser's scroll bars take ${bar} px: this run did not measure ${bars=='none'?'bars that take no room':'permanent scroll bars'}`);
   await run(`document.querySelector('#odds').click()`);await sleep(500);
+  // what comes after the turn on screen is pale: at the first turn all but its dot, at the last nothing. The last
+  // picture's turn has no number, so three dots and two lines
+  for(const[to,full]of[[0,1],[over.length-1,5]]){
+    const seen=await run(`(()=>{const p=document.querySelector('#pos');p.value=${to};p.oninput({target:p});return[...document.querySelectorAll('#curve svg :is(line,circle):not(.half):not(.mark)')].map(e=>+getComputedStyle(e).opacity)})()`);
+    if(!(seen.length==5&&seen.filter(o=>o==1).length==full&&seen.filter(o=>o<.6).length==5-full))wrong.push(`390 watched, at picture ${to}: the line has opacities ${seen}`)}
   for(const where of[0,'document.documentElement.scrollHeight/3']){
     const got=await run(`scrollTo(0,${where}),(()=>{const c=document.querySelector('#curve').getBoundingClientRect(),f=document.querySelector('footer').getBoundingClientRect();
       return{strip:[c.top,c.bottom],footer:[f.top,f.bottom],window:innerHeight,style:getComputedStyle(document.querySelector('footer')).position}})()`);

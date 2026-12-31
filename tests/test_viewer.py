@@ -5630,23 +5630,32 @@ async curveNone(){
     const S=computers();const T=await page(S);await open081(T);eq(hidden(T),[false,false]);
     Object.assign(S,{id:'g2',format:'brawl'});await T.pass(2000);eq(hidden(T),[true,true],'brawl')},
 async curveOwn(){
-    const told=(foe,foeHand,finished)=>({people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red',foe],live:!finished,result:finished?'Ada wins on turn 4':'',
-        frames:game081(LIFE,()=>({})).map(f=>{f.players[1].hand=[{i:2,n:foeHand}];return f})});
+    // the person's own game, as Ada or as Ben, against this deck and hand
+    const told=(seat,foe,card,more)=>{const mine=seat=='Ada'?0:1,pilots=["Forge's AI","Forge's AI"],decks=[foe,foe];pilots[mine]='you';decks[mine]='Mono-Red';
+        return Object.assign({people:[seat],pilots,decks,live:true,result:'',frames:game081().map(f=>{f.players[1-mine].hand=[{i:2,n:card}];return f})},more)};
+    const over={live:false,result:'Ada wins on turn 4'};
     const all=P=>[P.$('#curve'),...P.$('#curve').all(),P.$('#odds')].map(e=>[e.own,e.className,e.title||'',...Object.values(e.attrs),...Object.values(e.dataset)].join('|')).join('\n');
-    const got=[];
-    for(const[foe,card]of[['Dimir Deceit','Island'],['Zzq Secret','Zzq Card']]){
-        const P=await page(server(told(foe,card,false)));await open081(P);eq(hidden(P),[false,false]);got.push(all(P));
-        eq(P.$('#curve>div').children.map(e=>e.textContent),['You win','You lose']);
-        upright(P);
-        for(const why of words(P))assert(/^(Ada|Ben)'s turn \d: you (under |over )?\d+%$/.test(why),why);
-        assert(/^Your chance to win: first \d+% on Ada's turn 1, lowest .*, highest .*, last \d+% on Ben's turn 2\.$/.test(P.$('#curve>p').textContent),P.$('#curve>p').textContent);
-        assert(P.$('#odds').title.includes('from what Ada can see'),P.$('#odds').title)}
-    // nothing changes with the other hand and deck, and nothing is said of Ben
-    eq(got[0],got[1]);
-    assert(!/(Ada|Ben) (under |over )?\d+%|Ben's chance|Zzq|Dimir|Island/.test(got[0]),got[0]);
-    assert(!got[0].includes('never seen'),got[0]);
+    for(const seat of ['Ada','Ben']){
+        const got=[];
+        for(const[foe,card]of[['Dimir Deceit','Island'],['Zzq Secret','Zzq Card']]){
+            const P=await page(server(told(seat,foe,card)));await open081(P);eq(hidden(P),[false,false]);got.push(all(P));
+            eq(labels(P),['You win','You lose'],seat);
+            upright(P);
+            for(const why of words(P))assert(/^(Ada|Ben)'s turn \d: you (under |over )?\d+%$/.test(why),why);
+            assert(/^Your chance to win: first \d+% on Ada's turn 1, lowest .*, highest .*, last \d+% on Ben's turn 2\.$/.test(P.$('#curve>p').textContent),P.$('#curve>p').textContent);
+            assert(P.$('#odds').title.includes(`from what ${seat} can see`),P.$('#odds').title)}
+        // nothing changes with the other hand and deck, and no number has a name
+        eq(got[0],got[1],seat);
+        assert(!/(Ada|Ben) (under |over )?\d+%|(Ada|Ben)'s chance|Zzq|Dimir|Island/.test(got[0]),got[0]);
+        assert(!got[0].includes('never seen'),got[0]);
+        // on a page that showed a finished game of other decks, with the strip open, nothing of it stays
+        const S=computers(Object.assign({decks:['Zzq Old','Zzq Older']},over));const P=await page(S);await P.pass(2000);await open081(P);
+        assert(P.$('#odds').title.includes('never seen one of these decks'),P.$('#odds').title);
+        Object.assign(S,told(seat,'Zzq Secret','Zzq Card'),{id:'g2'});await P.pass(4000);
+        const fresh=await page(server(Object.assign(told(seat,'Zzq Secret','Zzq Card'),{id:'g2'})));await open081(fresh);
+        eq(hidden(P),[false,false]);eq(all(P),all(fresh),'after another game, '+seat)}
     // the same game once it is over has both numbers, so the walk could have found them
-    const F=await page(server(told('Dimir Deceit','Island',true)));await open081(F);
+    const F=await page(server(told('Ada','Dimir Deceit','Island',over)));await open081(F);
     assert(/Ada \d+%, Ben \d+%/.test(all(F)),all(F))},
 async curveClick(){
     const S=computers({live:false,result:'Ada wins on turn 4'});const P=await page(S);await P.pass(2000);await open081(P);
