@@ -1,7 +1,7 @@
 ---
 id: "083-numbers-of-face-down-cards"
 title: "A face-down card's number does not give it away"
-version: 2
+version: 3
 status: approved
 depends_on:
   - "030-seat-view"
@@ -20,6 +20,8 @@ touches:
   - "coach.py"
   - "tests/test_coach.py"
   - "THIRD-PARTY.md"
+  - "viewer.html"
+  - "tests/test_viewer.py"
   - "docs/ARCHITECTURE.md"
   - "specs/README.md"
 ---
@@ -30,7 +32,7 @@ touches:
 
 Forge numbers the cards of each deck in the order of their names, and a card keeps its number for the whole game. We show that number. So a face-down creature with number 29, between a Mountain with 28 and a Nova Hellkite with 30, is almost named. If the card was seen before, such as a commander in the command zone, it is named exactly. About 300 cards in Forge can put cards face down. No deck in the repository has one, but friends may bring their own. This keeps the first rule of `INTENT.md` and `CLAUDE.md`: a seat is told public information and its own hand, nothing more.
 
-Version 2, on the owner's word of 2026-12-31, adds Forge's own texts, the coach's text and the licence's list of changes.
+Version 2, on the owner's word of 2026-12-31, adds Forge's own texts, the coach's text and the licence's list of changes. Version 3, on the owner's word of the same day, adds what the page says you lost.
 
 ## 2. Non-goals
 
@@ -70,7 +72,7 @@ Forge gives a card a new hidden number each time it is turned face down, counted
 - The list of damage by commanders names it as soon as it has dealt damage, as today.
 - Nothing else names it: not its number, and not the list of commanders, which goes on saying what it says today.
 
-**On the page** a card that is turned face down or face up is a new card for the movement of spec 077. Nothing has to change for that.
+**On the page** a card that is turned face down or face up is a new card for the movement of spec 077. Nothing has to change for that. What you or they lost (spec 073) is told as before this spec, also for a creature that was face down at your last answer, was turned face up and then died, and for one of several face-down cards.
 
 ## 5. Acceptance criteria
 
@@ -97,6 +99,8 @@ Forge gives a card a new hidden number each time it is turned face down, counted
   Check: src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java::aNamedFaceDownCardHasNoOrdinaryNumberInForgesText
 - **AC-10** The coach's line about a revealed face-down card is the table's line.
   Check: tests/test_coach.py::Question.test_a_revealed_face_down_card
+- **AC-11** The page names a creature that was face down at the last answer, was turned face up and died, and says `a face-down card` for one that died face down while another was turned up and lives. It never says which card is face down.
+  Check: tests/test_viewer.py::Seat.test_a_loss_after_it_was_turned_up
 
 ## 6. Context files
 
