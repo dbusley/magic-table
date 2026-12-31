@@ -2,7 +2,7 @@
 id: "097-commanders-with-a-friend"
 title: "Brawl and two-player Commander with a friend"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "062-play-with-a-commander-in-the-browser"
   - "064-invite-a-friend-the-page"
