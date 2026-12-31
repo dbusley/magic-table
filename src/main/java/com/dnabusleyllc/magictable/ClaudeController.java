@@ -12,6 +12,7 @@ import forge.game.card.*;
 import forge.game.combat.*;
 import forge.game.cost.*;
 import forge.game.keyword.*;
+import forge.game.mana.ManaCostBeingPaid;
 import forge.game.phase.*;
 import forge.game.player.*;
 import forge.game.replacement.*;
@@ -1563,11 +1564,7 @@ public class ClaudeController extends PlayerControllerAi {
     } finally {
       paying = false;
     }
-    if (!ok)
-      err(
-          seat.person && (paid != sa || sa.costHasManaX())
-              ? "The game could not cast it."
-              : "engine could not play " + sa.getHostCard());
+    if (!ok) err("engine could not play " + sa.getHostCard());
     return true;
   }
 
@@ -1664,17 +1661,23 @@ public class ClaudeController extends PlayerControllerAi {
     }
     int generic = mana.getGenericCost(), left = 0;
     for (int n : need.values()) left += n;
-    // A reduction must still find all the generic mana that it would take away.
-    int room =
-        Math.min(
-            generic,
-            ComputerUtilMana.calculateManaCost(sa.getPayCosts(), sa, player, true, 0, false)
-                .getUnpaidShards(ManaCostShard.GENERIC));
-    if (left > room) return null;
+    if (left > generic) return null;
     need.forEach((color, n) -> cost.addAll(Collections.nCopies(n, color)));
     if (generic > left) cost.add(0, String.valueOf(generic - left));
     SpellAbility w = sa.copyWithManaCostReplaced(player, new Cost(String.join(" ", cost), false));
+    // Reductions, of colored mana too, must leave as much to pay as before, the colors included.
+    ManaCostBeingPaid after = unpaid(w);
+    if (after.getConvertedManaCost() != unpaid(sa).getConvertedManaCost()) return null;
+    for (Spent c : set)
+      if (StreamSupport.stream(after.toManaCost().spliterator(), false)
+              .filter(x -> x.toString().equals("{" + c.symbol() + "}"))
+              .count()
+          < c.n()) return null;
     return ComputerUtilCost.canPayCost(w, player, false) ? w : null;
+  }
+
+  private ManaCostBeingPaid unpaid(SpellAbility sa) {
+    return ComputerUtilMana.calculateManaCost(sa.getPayCosts(), sa, player, true, 0, false);
   }
 
   /** Whether a spell with another cost than the printed one can turn on none of its effects. */

@@ -36,7 +36,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -2393,18 +2392,23 @@ class SeatViewTest {
 
   @Test
   void bothEffectsWhenPossible() {
-    Board b = new Board();
-    String[] six = new String[6];
-    Arrays.fill(six, "Watery Grave");
-    Card card = deceit(b, six);
-    castFor(b, card, FULL);
-    assertFalse(b.text().contains("PAY for"), b.text());
-    assertTrue(spent(b).contains("BB") && spent(b).contains("UU"), spent(b));
-    resolveAll(b, "#0", "#0", "#0");
-    assertEquals(
-        2, b.them.getCardsIn(ZoneType.Hand).size() + b.them.getCardsIn(ZoneType.Graveyard).size());
-    assertEquals(1, b.them.getCardsIn(ZoneType.Graveyard).size(), b.text());
-    assertTrue(b.them.getCardsIn(ZoneType.Battlefield).isEmpty(), b.text());
+    // Left to itself, Forge pays the other mana from the lands that could have paid for an effect
+    String[][] boards = {
+      {"Island", "Island", "Swamp", "Swamp", "Forest", "Forest", "Forest", "Forest"},
+      {"Watery Grave", "Watery Grave", "Watery Grave", "Watery Grave", "Forest", "Forest", "Forest"}
+    };
+    for (String[] lands : boards) {
+      Board b = new Board();
+      Card card = deceit(b, lands);
+      castFor(b, card, FULL);
+      assertFalse(b.text().contains("PAY for"), b.text());
+      assertEquals("BBGGUU", spent(b));
+      resolveAll(b, "#0", "#0", "#0");
+      // one card discarded, and their permanent back in their hand
+      assertEquals(1, b.them.getCardsIn(ZoneType.Graveyard).size(), b.text());
+      assertEquals(1, b.them.getCardsIn(ZoneType.Hand).size(), b.text());
+      assertTrue(b.them.getCardsIn(ZoneType.Battlefield).isEmpty(), b.text());
+    }
   }
 
   @Test
@@ -2480,11 +2484,11 @@ class SeatViewTest {
             SpellAbility paid = b.ask(p -> p.colored(one), "#0");
             ManaCost cost = paid.getPayCosts().getCostMana().getManaCostFor(paid);
             assertEquals(printed.getCMC(), cost.getCMC(), name + " " + cost);
-            // at least one of the conditions is written into it
-            assertTrue(
-                ClaudeController.conditions(sa).stream()
-                    .anyMatch(c -> count(cost, c.symbol()) >= c.n()),
-                name + " " + cost);
+            // every condition that the cost has room for, else one of them
+            var conditions = ClaudeController.conditions(sa);
+            var written = conditions.stream().filter(c -> count(cost, c.symbol()) >= c.n()).count();
+            boolean room = conditions.stream().mapToInt(c -> c.n()).sum() <= printed.getCMC();
+            assertEquals(room ? conditions.size() : 1, written, name + " " + cost);
           }
         });
     // a card without a condition is paid as before
@@ -2571,6 +2575,43 @@ class SeatViewTest {
     fire = b.inHand("Banefire");
     castFor(b, fire, "{X}{R}", "0", "Them");
     assertEquals(upTo(10), numbersOfX(b));
+  }
+
+  @Test
+  void aReductionOfColorsIsNeverPaidShort() {
+    for (String cost : List.of(EVOKE, FULL)) {
+      Board b = new Board();
+      Card card = deceit(b, "Watery Grave", "Watery Grave", "Forest", "Forest", "Forest", "Forest");
+      Card morophon = b.yours("Morophon, the Boundless");
+      morophon.setChosenType("Elemental");
+      b.game.getAction().checkStateEffects(true);
+      // {U/B}{U/B} is taken off, so there is nothing to choose and no color to promise
+      castFor(b, card, cost);
+      assertFalse(b.text().contains("PAY for"), b.text());
+      assertEquals(cost.equals(EVOKE) ? 0 : 4, spent(b).length(), b.text());
+      assertEquals(1, b.game.getStack().size(), b.text());
+    }
+  }
+
+  @Test
+  void aRefusedSpellKeepsItsName() {
+    Board b = new Board(true);
+    for (int i = 0; i < 3; i++) b.yours("Mountain");
+    Card bear = b.theirs("Grizzly Bears");
+    Card ball = b.inHand("Fireball");
+    priority(b, "pass");
+    SpellAbility sa = priority(b, "cast Fireball").get(0);
+    // X is 2, and the second target costs one more than is left
+    run(b, p -> p.playChosenSpellAbility(sa), "#2", "#1;#2");
+    assertEquals(
+        List.of(ball.getId()), b.you.getCardsIn(ZoneType.Hand).stream().map(Card::getId).toList());
+    assertFalse(tappedLands(b));
+    priority(b, "pass");
+    assertTrue(
+        view(b).toString().contains("engine could not play Fireball (" + ball.getId() + ")"),
+        view(b) + b.text());
+    assertTrue(kinds(b).contains("cast"), b.text());
+    assertEquals(0, bear.getDamage());
   }
 
   @Test

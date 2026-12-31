@@ -862,6 +862,9 @@ for(const e of $('#curve svg').children){const c=e.getAttribute('class');
 if(c=='mark'){e.setAttribute('x1',x);e.setAttribute('x2',x);e.setAttribute('visibility',now<0?'hidden':'visible')}
 else if(e.turn!=null)e.setAttribute('class',e.turn>now?'later':'')}
 }catch(e){turns=[];button.hidden=box.hidden=true}}
+// for a spell with an X or with colors to pay, the table's words are not the player's
+const failed=(text,view)=>{const m=/^engine could not play (.*) \(\d+\)/.exec(text),c=m&&(view.cards||{})[m[1]];
+return c&&(/\{X\}/.test(c.cost)||/(\{[WUBRGC]\}|at least \w+ \w+ mana) w(as|ere|asn't) spent to cast/.test(c.text))?'The game could not cast it.':text};
 function draw(){note087();if(G.id!=drawn){shutHeap();drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
 // while a question is open the board is that of its view, which says more than a picture
 const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();if(!f)return;
@@ -925,7 +928,7 @@ const now=stepping()&&live&&playing?'steps':!G.part?'over':!(live&&playing)?'bac
 // a new question takes the focus from no one, and a button that goes leaves it on the panel
 const fresh=now!==key;
 if(fresh){note087();const a=document.activeElement,had=box.contains(a)||!!(a&&a.classList&&a.classList.contains('can'));key=now;built=Date.now();refused='';build(now);if(had&&!onIt)box.focus({preventScroll:true});for(const x of ['#told','#q','#ch','#mid .list'])if($(x))$(x).scrollTop=0}
-const told=[lost&&'Lost the connection to the server. Trying to reconnect.',now===q&&q.why,refused,G.problem,...(now===q&&q.view.said||[]).map(x=>x.kind=='error'?x.text:x.kind=='revealed'?shownLine(x,[q.view.them].flat()[0].name):'')].filter(x=>x).join('\n');
+const told=[lost&&'Lost the connection to the server. Trying to reconnect.',now===q&&q.why,refused,G.problem,...(now===q&&q.view.said||[]).map(x=>x.kind=='error'?failed(x.text,q.view):x.kind=='revealed'?shownLine(x,[q.view.them].flat()[0].name):'')].filter(x=>x).join('\n');
 if($('#told').textContent!=told)$('#told').textContent=$('#told').title=told;
 if(onIt&&give.hidden)box.focus({preventScroll:true});
 coachShow();refresh();if(fresh)newest();reach()}
@@ -1280,10 +1283,11 @@ for(const text of FORGE)$('#forge ul').append(el('li','',text));
 // tall when narrow would stay scrolled when wide.
 function hold(){const e=document.documentElement;e.style.minHeight=Math.ceil(Math.min(e.scrollTop+e.clientHeight,e.scrollHeight))+'px'}
 addEventListener('scroll',hold);addEventListener('resize',()=>{document.documentElement.style.minHeight='';hold()});
+const stayed=(a,b)=>a===b||/^\d+(,\d+)*$/.test(a)&&a.split(',').some(i=>b.split(',').includes(i));
 const moved=e=>held087&&Math.hypot(e.clientX-held087.x,e.clientY-held087.y)>=5;
 addEventListener('mousemove',e=>{mouseAt={x:e.clientX,y:e.clientY};if(moved(e))held087=null},true);
 // a click of a finger or a key is as it was
-addEventListener('click',e=>{if(e.pointerType!='mouse'||!held087||moved(e))return;const on=aim(e.target);if(on&&on!==held087.aim){e.preventDefault();e.stopImmediatePropagation()}},true);
+addEventListener('click',e=>{if(e.pointerType!='mouse'||!held087||moved(e))return;const on=aim(e.target);if(on&&!stayed(on,held087.aim)){e.preventDefault();e.stopImmediatePropagation()}},true);
 // a key that is held down presses once
 addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#concede,#phases .go,#builder button,.pile,#heap'))e.preventDefault()},true);
 $('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked,...(O.coach&&{coach:$('#coach').parentNode.hidden?'':$('#coach').value})};$('#go').disabled=true;const r=await begin(b,()=>M.close());$('#go').disabled=false;if(r.error)$('#bad').textContent=r.error};

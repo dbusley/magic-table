@@ -424,6 +424,14 @@ const slide=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
   T.frames.push(picture(hand));await comes(E('hand'));await press(cdp,await spot(run,`document.querySelector('#pass button')`));
   const asked_=sent();await mouse(cdp,'mouseMoved',first);T.frames.push(picture(E('less').hand));await sleep(1200);await comes(E('less'));
   await press(cdp,first);check(sent()==asked_,`${at}: a card that slid while nothing was asked was cast: ${T.posts}`);
+  // equal lands are one card under the mouse: with one of them gone, the one that is left was there before
+  const two=E('lands'),one=E('lands');one.you.battlefield=one.you.battlefield.filter(c=>c.id!=6);
+  one.question.choices=one.question.choices.filter(c=>!(c.card&&c.card.id==6));
+  await comes(two);await press(cdp,await spot(run,`[...document.querySelectorAll('#ch button')].find(b=>b.textContent=='Tap lands yourself')`));
+  const swamp=`[...document.querySelectorAll('.me .ld')].find(e=>e.textContent.includes('Swamp'))`,here=await spot(run,swamp);
+  check(/2/.test(await run(`(${swamp}).textContent`)),`${at}: the Swamps are not one group`);
+  const had=sent();await mouse(cdp,'mouseMoved',here);await comes(one);await press(cdp,here);
+  check(sent()==had+1,`${at}: the land that was there before takes no click: ${T.posts}`);
   // Pass stays where it is
   await comes(E('hand'));const pass=await spot(run,`document.querySelector('#pass button')`);await mouse(cdp,'mouseMoved',pass);await comes(E('less'));
   await press(cdp,pass);check(T.posts.at(-1)=='pass',`${at}: Pass stayed where it was: ${T.posts}`)};

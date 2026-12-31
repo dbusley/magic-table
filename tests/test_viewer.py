@@ -4044,7 +4044,13 @@ async howToPay(){
     await comes(P,E('x'),7);eq(P.q(),'Choose X for Banefire.');
     eq(P.names('#ch'),[...Array(13).keys()].map(String).concat('Do not cast it'));
     await P.press('12');await comes(P,E('x'),8);await P.press('Do not cast it');
-    eq(P.posts().map(p=>p.answer).slice(2),['#12','none'])},
+    eq(P.posts().map(p=>p.answer).slice(2),['#12','none']);
+    // the table names the card it refused, for the coach. A person reads other words for an X or a color to pay
+    let n=9;const told=async(name,card)=>{const v=E(name);v.said=[{kind:'error',text:'engine could not play '+card+' (3)'}];
+        await comes(P,v,n++);return P.$('#told').textContent};
+    eq(await told('x','Banefire'),'The game could not cast it.');
+    eq(await told('pay','Deceit'),'The game could not cast it.');
+    eq(await told('evoke','Duress'),'engine could not play Duress (3)')},
 async tapOnBoard(){
     const S=server({decision:5,view:E('lands')});const P=await page(S);
     const answers=()=>P.posts().map(p=>p.answer);
