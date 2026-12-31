@@ -362,6 +362,8 @@ const watched=async()=>{
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false},sessionId);
   await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`},sessionId);
   for(let i=0;i<100&&!await run(`!!document.querySelector('#odds:not([hidden])')`);i++)await sleep(100);
+  // this window is not one of open(), which checks the kind of scroll bars itself
+  const bar=await run(BAR);if(bars=='none'?bar:!(bar>=10))wrong.push(`390 watched: the browser's scroll bars take ${bar} px: this run did not measure ${bars=='none'?'bars that take no room':'permanent scroll bars'}`);
   await run(`document.querySelector('#odds').click()`);await sleep(500);
   for(const where of[0,'document.documentElement.scrollHeight/3']){
     const got=await run(`scrollTo(0,${where}),(()=>{const c=document.querySelector('#curve').getBoundingClientRect(),f=document.querySelector('footer').getBoundingClientRect();
@@ -371,6 +373,9 @@ try{await Promise.all([...[[1440,813],[1280,720],[861,700],[390,844],[360,740]].
 finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
 process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
 """
+# the windows, the servers and the switch for the scroll bars of the script above, and these measurements
+CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
+
 
 @unittest.skipUnless(
     NODE and SHELL,
@@ -384,11 +389,17 @@ class Layout(unittest.TestCase):
     def test_the_strip_shows_every_word_with_bars_that_take_no_room(self):
         self.measure('none')
 
-    def measure(self, bars):
+    def test_the_curve_takes_no_room_when_closed(self):
+        self.measure('permanent', CURVE_PAGE)
+
+    def test_the_curve_takes_no_room_when_closed_with_bars_that_take_no_room(self):
+        self.measure('none', CURVE_PAGE)
+
+    def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:
             script = os.path.join(folder, 'measure.js')
             with open(script, 'w', encoding='utf-8') as f:
-                f.write(MEASURE)
+                f.write(code)
             r = subprocess.run(
                 [
                     NODE,
@@ -405,26 +416,6 @@ class Layout(unittest.TestCase):
             )
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [])
-
-    def test_the_curve_takes_no_room_when_closed(self):
-        start = "'--no-first-run',"
-        code = MEASURE.split('try{await Promise.all(')[0] + CURVE
-        self.assertEqual(code.count(start), 1)
-        # with scroll bars as this computer has them, which can take room, and with none
-        for bars, script_text in (('usual', code), ('hidden', code.replace(start, start + "'--hide-scrollbars',"))):
-            with tempfile.TemporaryDirectory() as folder:
-                script = os.path.join(folder, 'curve.js')
-                with open(script, 'w', encoding='utf-8') as f:
-                    f.write(script_text)
-                r = subprocess.run(
-                    [NODE, script, SHELL, os.path.join(folder, 'profile'), os.path.join(ROOT, 'viewer.html')],
-                    capture_output=True,
-                    text=True,
-                    encoding='utf-8',
-                    timeout=100,
-                )
-            self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(json.loads(r.stdout), [], f"{bars}: " + "\n".join(json.loads(r.stdout)))
 
 
 if __name__ == '__main__':
