@@ -426,6 +426,21 @@ All 35 are a card of the model's own that came back to its hand, in games where 
 
 **Attacks on planeswalkers by Gemma 4 with help, spec 079.** In 308 saved games of `red` against `control_lantern` there were 208 attacks in which one attacker had the power to kill a planeswalker. In 177 of them it sent nothing at any planeswalker. Nobody knows how often that was wrong. By the strict rule of spec 050 only 11 of these attacks were clear, and it missed all 11. The trial of spec 079 has not been played.
 
+**The trial of `--target-first`, spec 079: it does not pass.** Played once, on 2026-12-30, from commit 4c03d3c: `google/gemma-4-12b-qat` with help, one vote, without thinking, `red` against `control_lantern` played by Forge's AI, 200 games without the switch and 200 with it, on the deals of list 3.
+
+| | Without the switch | With it |
+| --- | --- | --- |
+| Games won | 148 of 200 | 144 of 200 |
+| Deals won by this run alone | 24 | 20 |
+
+- T1, at least 190 deals count: met. All 200 count, and no game was void.
+- T2, more deals won with the switch, and more than chance: **not met**. `bench.py` says `Could be chance`, 65%.
+- With the switch the question was asked in two steps in 249 attacks. In 31 of them the model chose a planeswalker, and in none did a step fail.
+- The first 20 attacks at a planeswalker, read one by one in the saved games: 18 killed it. In the other two a blocker stopped the only attacker. So the attacks were not bad ones. There were only 31 in 200 games, and they did not show up in the wins.
+- The trial can miss a small gain, see the spec. It says "not shown", and not "no gain". Nothing changes in games. A later spec removes the switch.
+
+The records are `benchmarks/20261230-223224-google-gemma-4-12b-qat.json` and `benchmarks/20261231-011349-google-gemma-4-12b-qat.json`.
+
 ## Backlog
 
 Not specs yet. In the order that seems most useful.
@@ -492,7 +507,9 @@ Not specs yet. In the order that seems most useful.
 60. **Play from the middle.** From the third game with a friend: no panel at the bottom, and phases that can be clicked. Drafted as spec 076.
 61. **See that something happened.** From the same game: damage off the toughness, a sign for new creatures, movement, and pictures in the hand. Drafted as spec 077.
 62. **Sounds.** A sound when a spell is cast and when damage is dealt, made by the page itself, with a button to turn it off. Built in spec 078, which also adds a chime when your turn starts.
-63. **Ask for the target first, in games.** With help, Gemma 4 rarely attacks a planeswalker, and saved decisions cannot say whether that costs games. A switch for a trial of 200 games with it and 200 without, on the same deals. Spec 079. The switch is `play.py --target-first`. The trial has not been played.
+63. **Ask for the target first, in games.** With help, Gemma 4 rarely attacks a planeswalker, and saved decisions cannot say whether that costs games. A switch for a trial of 200 games with it and 200 without, on the same deals. Spec 079. The switch is `play.py --target-first`. The trial was played on 2026-12-30 and did not pass, see the results above. A later spec removes the switch.
 64. **Play again with a friend on the same link.** A friend tried the old link for the second game and could not join. One link for all games until the app is closed, and the friend's page goes on by itself. Drafted as spec 080.
 65. **A graph of the chance to win.** One line over all turns, from the numbers of spec 072, and a click goes to the turn. Drafted as spec 081.
 66. **See that the friend's page has gone away.** `Waiting for Ben` looks the same when Ben thinks and when Ben closed the browser. The server could notice that nobody has asked for a while. It needs a rule on what each side is told. From spec 085.
+67. **A chance to win that knows the decks.** An idea of the owner, not planned yet. Today's number (spec 072) knows life, lands, creatures and the number of cards in hand, and nothing of what is still in a library. It should know the player's own decklist and the opponent's, how likely the opponent is to get to a win, and how likely the player is to draw a card that wins. Three steps: the odds of drawing a winning card, from the decklist minus the cards seen; a new model with what is left in both libraries, such as burn, creatures, removal and lands; and, for finished games only, Forge's AI playing the position to its end many times. While a person plays, the number must not use the real decklist of the opponent, because that would give away hidden cards. It uses a best guess at it in place of that, from the cards the opponent has shown so far: each known deck gets a score for how well it fits, and what is probably left follows from those. It has to be able to say that it does not know a deck, and it is tested with decks it has not seen. Replays and games that are only watched may use both decklists. It needs games with more decks than the few that most saved games have. See item 41.
+68. **Name a card without knowing its exact name.** For cards such as Petrified Hamlet: names while typing, close enough counts, and a description such as "black blue land that becomes a 4/4 shark" finds it too. Drafted as spec 086.
