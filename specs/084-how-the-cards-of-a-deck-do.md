@@ -2,7 +2,7 @@
 id: "084-how-the-cards-of-a-deck-do"
 title: "A report on the cards of a deck"
 version: 2
-status: approved
+status: implemented
 depends_on:
   - "047-index-of-games"
 produces:
