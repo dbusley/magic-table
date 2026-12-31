@@ -2,7 +2,7 @@
 id: "091-a-coach-that-reads-the-board-right"
 title: "The coach reads the board right and is easier to follow"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "065-a-coach-that-reads-the-view"
   - "066-a-coach-in-the-app"
