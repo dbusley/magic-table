@@ -30,6 +30,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Objects;
 import java.util.TimeZone;
 import java.util.concurrent.Callable;
@@ -41,6 +42,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -820,6 +822,107 @@ class TableTest {
     return null;
   }
 
+  /** The picture that the table gives once the result is written, with these lines of the log. */
+  private static String over(String... lines) {
+    ObjectNode picture = PersonTest.object(picture(9));
+    picture.put("nlog", 100);
+    Arrays.stream(lines).forEach(picture.withArray("log")::add);
+    return Games.JSON.writeValueAsString(picture);
+  }
+
+  /** `ended` after a game with this result and these lines, in the answer and in the replay. */
+  private String endedAfter(String name, String result, String... lines) throws Exception {
+    Path folder = standIn(temp.resolve(name));
+    tell(folder, "after", over(lines));
+    tell(folder, "result", "seed 1\nGAME OVER. Winner: " + result + "\n");
+    Table table = table(folder, LONG);
+    play(table, folder);
+    String ended = table.shown("live", 0, 0).get("ended").asString();
+    assertEquals(ended, replayOf(game(folder)).get("ended").asString(), name);
+    return ended;
+  }
+
+  @Test
+  void saysHowAGameEnded() throws Exception {
+    String lost = "Game Outcome: Ben has lost ";
+    String zero = lost + "because life total reached 0";
+    assertEquals("life", endedAfter("life", "Ada on turn 9 | Ada life 20 | Ben life -2", zero));
+    assertEquals(
+        "library",
+        endedAfter(
+            "library",
+            "Ada on turn 9 | Ada life 20 | Ben life 12",
+            lost + "trying to draw cards from empty library"));
+    // Forge's line counts, whatever the life is.
+    assertEquals(
+        "",
+        endedAfter(
+            "poison",
+            "Ada on turn 9 | Ada life 20 | Ben life 0",
+            lost + "because of obtaining 10 poison counters"));
+    assertEquals("", endedAfter("other", "Ada on turn 9 | Ada life 20 | Ben life 5"));
+    // Without a line, as when the last picture is lost, the life at the end says it.
+    assertEquals("life", endedAfter("noline", "Ben on turn 8 | Ada life 0 | Ben life 5"));
+    // The winner's life says nothing.
+    assertEquals("", endedAfter("winner", "Ben on turn 8 | Ada life 3 | Ben life 0"));
+    assertEquals("", endedAfter("draw", "draw on turn 30 | Ada life 0 | Ben life 0", zero));
+
+    Path gone = standIn(temp.resolve("void"));
+    tell(gone, "noresult", "");
+    Table none = table(gone, LONG);
+    play(none, gone);
+    assertEquals("", none.shown("live", 0, 0).get("ended").asString());
+    assertEquals("", replayOf(game(gone)).get("ended").asString());
+
+    Path quit = PersonTest.asks(temp.resolve("conceded"), PersonTest.KEEP);
+    try (PersonTest.Game game = PersonTest.play(quit)) {
+      game.waitFor(1);
+      assertEquals("", game.shown().get("ended").asString(), "while the game goes on");
+      assertEquals("", game.table().concede("Ada", game.id()));
+      game.playing().get(30, TimeUnit.SECONDS);
+      assertEquals("conceded", game.shown().get("ended").asString());
+      assertEquals("conceded", replayOf(game(quit)).get("ended").asString());
+    }
+
+    Path stop = PersonTest.asks(temp.resolve("stopped"), PersonTest.KEEP);
+    try (PersonTest.Game game = PersonTest.play(stop)) {
+      game.waitFor(1);
+      game.table().stop();
+      game.playing().get(30, TimeUnit.SECONDS);
+      assertEquals("stopped", game.shown().get("ended").asString());
+      assertEquals("stopped", replayOf(game(stop)).get("ended").asString());
+    }
+
+    // A game that had its result before it was stopped keeps its reason.
+    Path won = standIn(temp.resolve("won"));
+    tell(won, "wait", "2");
+    tell(won, "first", "");
+    tell(won, "after", over("Game Outcome: Ada has lost because life total reached 0"));
+    tell(won, "result", "GAME OVER. Winner: Ben on turn 4 | Ada life 0 | Ben life 3 |\n");
+    Table table = table(won, LONG);
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try {
+      Future<ObjectNode> playing = pool.submit(() -> play(table, won));
+      untilFile(won, "waiting");
+      table.stop();
+      done(playing);
+    } finally {
+      pool.shutdown();
+    }
+    assertEquals("life", replayOf(game(won)).get("ended").asString());
+
+    // A replay from before has no such field, and opens as it did.
+    Path old = temp.resolve("old/games/20260101-000000-1-1");
+    Files.createDirectories(old);
+    try (var out = new GZIPOutputStream(Files.newOutputStream(old.resolve("replay.json.gz")))) {
+      String replay = "{\"result\":\"Ada wins on turn 9\",\"frames\":[],\"feed\":[]}";
+      out.write(replay.getBytes(StandardCharsets.UTF_8));
+    }
+    ObjectNode opened = new Games(temp.resolve("old")).game("20260101-000000-1-1", 0, 0);
+    assertEquals("Ada wins on turn 9", opened.get("result").asString());
+    assertFalse(opened.has("ended"));
+  }
+
   // Names, ids and texts of hidden things.
   private static final String HIDDEN =
       "{\"turn\":6,\"phase\":\"MAIN1\",\"active\":\"Ben\",\"at\":2.5,\"nlog\":9,"
@@ -1328,7 +1431,48 @@ class TableTest {
     }
   }
 
-  /** What one seat's question has, its hand included, is no one else's. */
+  /** The referee may take the text of a name from a hidden card, which is as printed. */
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void aPictureDoesNotDescribeWhatAHiddenCardCouldChange() throws Exception {
+    for (boolean adaSits : new boolean[] {true, false}) {
+      String me = adaSits ? "Ada" : "Ben";
+      List<Map<String, List<String>>> runs = new ArrayList<>();
+      for (String held : new String[] {"Passage", "Opt"}) {
+        // The Passage of the person has taken a type, and one in the other hand has not.
+        String[] mine = {"Mountain,Passage", "Duress", "", "Passage,Plains"};
+        String[] theirs = {held, "", "", ""};
+        String picture = referees(1, "", "", seats(adaSits, mine, theirs));
+        runs.add(answers(me + "on" + held, adaSits, List.of(knows()), List.of(picture)));
+      }
+      assertEquals(runs.get(0), runs.get(1), me);
+      JsonNode cards = cards(runs.get(0).get(me).get(0));
+      // Passage and Plains are on a battlefield, which leaves them to a question.
+      String told = List.copyOf(((ObjectNode) cards).propertyNames()).toString();
+      assertEquals("[Mountain, Duress]", told, me);
+      assertEquals("{}", cards(runs.get(0).get("").get(0)).toString());
+    }
+  }
+
+  /**
+   * Before a question that describes them, a player has no text of the other side's cards, and none
+   * of an own card whose name is on the other side's battlefield.
+   */
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void aPictureBringsNothingFromTheOtherSide() throws Exception {
+    for (boolean adaSits : new boolean[] {true, false}) {
+      String me = adaSits ? "Ada" : "Ben";
+      String[] mine = {"Mountain,Passage", "Duress", "", ""};
+      String[] theirs = {"Bolt", "Opt", "Shock", "Dragon,Passage"};
+      String picture = referees(1, "", "", seats(adaSits, mine, theirs));
+      Map<String, List<String>> run =
+          answers("side" + me, adaSits, List.of(knows()), List.of(picture));
+      ObjectNode cards = (ObjectNode) cards(run.get(me).get(0));
+      assertEquals("[Mountain, Duress]", List.copyOf(cards.propertyNames()).toString(), me);
+    }
+  }
+
   @Test
   @Execution(ExecutionMode.CONCURRENT)
   void cardTextsStayWithTheSeatThatKnows() throws Exception {
@@ -1351,9 +1495,12 @@ class TableTest {
           assertEquals(with.get(as), without.get(as), name + " " + as);
           assertEquals(with.get(as), nothing.get(as), name + " shown nothing, " + as);
           assertEquals(with.get(as), never.get(as), name + " not asked, " + as);
-          // Not even the public card: when it would come is the other seat's to know.
+          // Not even the public card: when it would come is the other seat's to know. A player has
+          // their own cards at once (spec 085), and nobody has none.
+          Set<String> own = as.equals("nobody") ? Set.of() : Set.of("Bolt", "Duress", "Dragon");
           for (String answer : with.get(as)) {
-            assertEquals("{}", cards(answer).toString(), name + " " + as);
+            Set<String> told = Set.copyOf(((ObjectNode) cards(answer)).propertyNames());
+            assertTrue(own.containsAll(told), name + " " + as + " " + told);
           }
         }
         // The owner's question also describes what nobody's sight has, which is public.
@@ -1987,7 +2134,7 @@ class TableTest {
             new Table.Player("Ben", "friend", "red"),
             null);
     assertEquals(
-        List.of("cards", "feed", "frames", "id", "live", "pilots", "result"),
+        List.of("cards", "ended", "feed", "frames", "id", "live", "pilots", "result"),
         sorted(table.shownToFriend(0, 0)));
     ExecutorService pool = Executors.newSingleThreadExecutor();
     Future<ObjectNode> playing = pool.submit(() -> play(table, folder));
@@ -1999,7 +2146,17 @@ class TableTest {
       ((ObjectNode) PersonTest.field(table, "meta")).put("coach", "ai").put("odds", 1);
       ObjectNode shown = table.shownToFriend(0, 0);
       assertEquals(
-          List.of("cards", "feed", "format", "frames", "id", "live", "pilots", "result", "seat"),
+          List.of(
+              "cards",
+              "ended",
+              "feed",
+              "format",
+              "frames",
+              "id",
+              "live",
+              "pilots",
+              "result",
+              "seat"),
           sorted(shown));
       assertEquals("friend", shown.get("id").asString());
       assertEquals("[\"a friend\",\"you\"]", shown.get("pilots").toString());

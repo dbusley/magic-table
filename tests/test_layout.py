@@ -46,7 +46,7 @@ const asks={main:ask(['pass','next','turn']),second:ask(['pass','next','turn'],{
 const frame={turn:7,phase:'MAIN1',active:'Ada',at:0,nlog:1,log:['Turn: Turn 7 (Ada)'],stack:[],players:[you,them].map(p=>({name:p.name,life:p.life,lib:p.library,
   hand:p==you?hand.map((n,i)=>({i:100+i,n})):[1,2,3,4].map(()=>({i:0,n:''})),gy:[],ex:[],bf:p.battlefield.map(c=>Object.assign({i:c.id,n:c.name},c.creature?{pt:'2/2'}:{l:1}))}))};
 // a server for each size, so that the sizes are measured at the same time
-const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null,full=false;const frames=[frame],posts=[];
+const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null,full=false,over=null;const frames=[frame],posts=[];
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   const send=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)},json=x=>send('application/json',JSON.stringify(x));
   if(u.pathname=='/')return send('text/html; charset=utf-8',page);
@@ -57,8 +57,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   if(u.pathname!='/game'){res.writeHead(404);return res.end()}
   const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
   if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[],fullControl:full};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
-  json(a)});
-return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c},set full(f){full=f}}};
+  json(Object.assign(a,over))});
+return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c},set full(f){full=f},set over(o){over=o}}};
 
 // Scroll bars that take room, or none, whatever is plugged in. A Mac shows them for good only with a mouse, unless the
 // program is told: the argument is for this browser alone and changes no setting. It takes the place of the first page,
@@ -509,6 +509,27 @@ FULL_PAGE_TASKS = (
 )
 
 
+# spec 085: a title of many words wraps as it did before the button to read the cards stood under it
+TITLE = r"""
+const LONG=["my friend's very own long deck name vs another quite long deck name",'Dimir Control with Lanterns vs 4-Color Reanimator'];
+// the page as it is and without the button, which is the page as it was before
+const BOTH=`(()=>{const b=document.querySelector('#read'),top=document.querySelector('#top'),turn=document.querySelector('#turn'),title=document.querySelector('#title');
+  const brand=document.querySelector('.brand');
+  const look=()=>({page:document.documentElement.scrollWidth,top:top.offsetHeight,turn:turn.clientWidth,lines:Math.round(title.offsetHeight/parseFloat(getComputedStyle(title).lineHeight==='normal'?18:getComputedStyle(title).lineHeight))});
+  const now=look(),read=b&&!b.hidden?b.offsetWidth:0;// without the button and its box, as the title stood before
+  if(b){b.hidden=true;brand.style.display='contents'}const before=look();if(b){b.hidden=false;brand.style.display=''}return{now,before,read,width:innerWidth}})()`;
+const titled=async([w,h,label])=>{const{T,at,run,until,check}=await open([w,h]);
+  const replay=label!=null;
+  if(replay)T.over={live:false,people:null,label:label||''};
+  await until(`!document.querySelector('#read').hidden`);
+  if(label)await until(`document.querySelector('#title').textContent===${JSON.stringify(label)}`);
+  await sleep(600);
+  const got=await run(BOTH),name=`${at} ${replay?'a replay':'a seat'} ${label||'Magic table'}: ${JSON.stringify(got)}`;
+  check(got.now.page<=got.width,`${name}: the page is wider than the window`);
+  check(got.read>0&&got.read<=100,`${name}: the button`);
+  if(!label)check(got.now.top==got.before.top&&got.now.turn>=got.before.turn,`${name}: the top`);
+  else check(got.now.lines==got.before.lines&&(w>400||got.now.lines>1),`${name}: the title does not wrap as before`)};
+"""
 def script(tasks):
     """The servers and windows of MEASURE, and these tasks."""
     return (
@@ -529,7 +550,129 @@ DONE_PAGE = script('try{await Promise.all([[1440,813],[900,700]].map(done))}')
 
 FULL_PAGE = script(FULL + FULL_PAGE_TASKS)
 
+
+# spec 085: waiting, the header with the button to read the cards, the tag on a new card, and the turn text
+WAIT = r"""
+const LIB={'Sheltered by Ghosts Bearer':{type:'Creature',cost:'{R}',text:'x'}};
+const HALVES=`[...document.querySelectorAll('.side,#ask,#phases,header')].map(e=>e.offsetHeight).join()`;
+// everything of the strip's words is inside its box
+const WHOLE=`(()=>{const a=document.querySelector('#ask').getBoundingClientRect();return[...document.querySelectorAll('#q,#waits,#words')].filter(e=>{const r=e.getBoundingClientRect();
+  return e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1||r.bottom>a.bottom+.5||r.right>innerWidth+.5}).map(e=>e.id+': '+e.textContent)})()`;
+const waitsFit=async size=>{const{T,at,run,until,comes,check}=await open(size);
+  await comes(asks.main);const before=await run(HALVES);
+  const stack=[{n:'Sheltered by Ghosts Bearer',by:'Ada',d:'x'}];
+  T.frames.push(Object.assign({},frame,{nlog:2,log:[],stack}));T.decision=0;
+  await until(`document.querySelector('#waits').textContent=='Ben may answer Sheltered by Ghosts Bearer.'`);await sleep(300);
+  check(await run(HALVES)==before,`${at} waiting: the heights ${await run(HALVES)} from ${before}`);
+  const cut=await run(WHOLE);check(!cut.length,`${at} waiting: cut: ${cut}`)};
+// The button takes no room: with it and without it the top is as high, the turn text as wide and nothing more is cut.
+// Where a full top broke 'Magic table' in two, the button keeps it whole, and the turn text has a few pixels less
+const head=async([w,h])=>{const{at,run,comes,check}=await open([w,h]);await comes(asks.main);
+  const got=await run(`(()=>{const $=s=>document.querySelector(s),read=$('#read'),coach=$('#coaching').parentNode,link=$('#mylink'),stop=$('#stop'),pick=$('#pick'),full=$('#full');
+    const look=()=>({high:$('#top').offsetHeight,turn:$('#turn').clientWidth,cut:[...document.querySelectorAll('header *')].filter(e=>e.offsetParent&&!e.closest('ul,select')&&
+      (e.clientWidth&&e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth+.5)).map(e=>e.id||e.tagName),
+      at:[...document.querySelectorAll('header>:not(.brand)')].filter(e=>e.offsetParent).map(e=>[e.offsetLeft,e.offsetTop])});
+    const out=[];for(const has of['','coach','link','coach link','friend','replay']){
+      $('#turn').textContent='Ben'+String.fromCharCode(39)+'s turn 12: combat first strike damage';
+      coach.hidden=!has.includes('coach');link.hidden=!has.includes('link');stop.hidden=pick.hidden=has=='friend';
+      full.hidden=$('#concede').hidden=has=='replay';document.body.classList.toggle('seated',has!='replay');
+      read.hidden=false;const now=look(),r=read.getBoundingClientRect(),t=$('#title').getBoundingClientRect();read.hidden=true;$('.brand').style.display='contents';const today=look(),broken=$('#title').offsetHeight>30;$('.brand').style.display='';read.hidden=false;
+      if(now.high!=today.high||now.cut.join()!=today.cut.join()||(broken?now.turn<today.turn-12:now.turn!=today.turn||JSON.stringify(now.at)!=JSON.stringify(today.at))||r.top<t.bottom-.5||r.top<0||!r.height)out.push({has,now,today,read:[r.top,r.height],title:t.bottom})}
+    return out})()`);
+  check(!got.length,`${at} the top with the button: ${got.length} times, first ${JSON.stringify(got[0])}`)};
+// The tag of a new card changes no card's size or place
+const tags=async size=>{const{at,run,comes,check}=await open(size);await comes(asks.main);
+  const got=await run(`(()=>{const c=[...document.querySelectorAll('.me>.h>.c')],look=()=>JSON.stringify([...document.querySelectorAll('#table .c,#table .ld')].map(e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]));
+    const had=look(),b=document.createElement('b');b.className='fresh';b.textContent='new';c[1].append(b);const r=b.getBoundingClientRect(),now=look();b.remove();
+    return{same:had==now,seen:r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth}})()`);
+  check(got.same&&got.seen,`${at} the tag: ${JSON.stringify(got)}`)};
+// The end of a game stands whole in the strip, above Play again and the line for a friend, and the halves keep their height
+// longer than any card's name in the strip. The middle of a watched game has less room, and gets a long real name's length
+const LONG_CARD='Asmoranomardicadaistinaculdacar, Bearer of the Extraordinarily Long Name of Sheltered Ghosts';
+const WATCHED_CARD='Sheltered Ghosts Bearer of the Endless Wilds';
+const ENDED=`(()=>{const $=s=>document.querySelector(s),end=$('#end');if(!end)return{none:1};const box=e=>e.getBoundingClientRect(),a=box(end.parentElement),e=box(end);
+  const lines=[...end.children],sides=[...document.querySelectorAll('.side')];
+  return{lines:lines.map(p=>p.textContent),first:parseFloat(getComputedStyle(lines[0]).fontSize),next:parseFloat(getComputedStyle(lines[1]).fontSize),
+    wide:document.documentElement.scrollWidth-innerWidth,
+    cut:[end,...lines].filter(x=>x.scrollHeight>x.clientHeight+1||x.scrollWidth>x.clientWidth+1||box(x).bottom>a.bottom+.5||box(x).right>innerWidth+.5).map(x=>x.tagName),
+    over:sides.filter(x=>{const r=box(x);return e.top<r.bottom-.5&&e.bottom>r.top+.5&&e.left<r.right-.5&&e.right>r.left+.5}).length,
+    below:['#later','#rematch'].map($).filter(x=>x.offsetParent&&$('#words').contains(x)).map(x=>box(x).top>=e.bottom-.5&&box(x).bottom<=a.bottom+.5&&box(x).height>0),
+    sides:sides.map(x=>x.offsetHeight).join(),strip:$('#ask').offsetHeight,mid:$('#mid').offsetHeight,
+    squeezed:['#later','#rematch'].map($).filter(x=>x.offsetParent&&x.scrollHeight>x.clientHeight+1).map(x=>x.id)}})()`;
+const ends=async([w,h,who])=>{const{T,at,cdp,run,until,comes,check}=await open([w,h]);const name=`${at} the end, ${who}:`;
+  // a page learns who sits when it loads
+  const seated=who!='a watcher';if(!seated){T.over={people:null};await cdp('Page.reload')}
+  if(seated)await comes(asks.main);else await until(`!!document.querySelector('.side .c')`);await sleep(300);
+  const sides=()=>run(`[...document.querySelectorAll('.side')].map(x=>x.offsetHeight).join()`);
+  const players=frame.players.map(p=>p.name=='Ada'?Object.assign({},p,{life:0}):p);
+  T.frames.push(Object.assign({},frame,{nlog:3,players,log:[`Damage: ${seated?LONG_CARD:WATCHED_CARD} (41) deals 17 combat damage to Ada.`,'Life: Life: Ada 17 > 0']}));
+  // the same board while the game still waits, and then over
+  T.decision=0;await until(`[...document.querySelectorAll('.side .life,.side .bar')].some(e=>/\\b0\\b/.test(e.textContent))`);await sleep(600);
+  // what may not grow: the strip of a seat, or the middle of a watched game
+  const strip=()=>run(`document.querySelector('${seated?'#ask':'#mid'}').offsetHeight`),before=await strip();
+  T.over={live:false,result:'Ben wins on turn 7',ended:'life',people:seated?['Ada']:null};
+  await until(`!!document.querySelector('#end')`);await sleep(600);
+  // the line for a friend and Play again, which this server has no game for
+  if(seated)await run(`(()=>{const e=document.querySelector('${who=='a friend'?'#later':'#rematch'}');e.hidden=false;
+    if(e.id=='later')e.textContent='Keep this page open. If your friend starts another game, it begins here.'})()`);
+  const got=await run(ENDED),told=`${name} ${JSON.stringify(got)}`;
+  check(got.lines&&got.lines.length==3&&got.lines[0]==(seated?'You lose':'Ben wins')&&got.first>got.next,`${told} the lines`);
+  check(got.wide<=0&&got.cut&&!got.cut.length&&!got.over,`${told} cut or covered`);
+  check(got.below&&got.below.length==(seated?1:0)&&got.below.every(x=>x),`${told} below`);
+  check(got.squeezed&&!got.squeezed.length&&(seated?got.strip:got.mid)==before,`${told} the strip, from ${before}`);
+  // the halves are as high with the result as without it
+  await run(`document.querySelector('#end').remove();dispatchEvent(new Event('resize'))`);await sleep(400);
+  check(got.sides==await sides(),`${told} the halves, without the end ${await sides()}`)};
+"""
+WAIT_PAGE = script(
+    WAIT
+    + 'try{const sizes=[[1440,813],[1280,720],[861,700],[390,844]];'
+    'await Promise.all(sizes.map(waitsFit));await Promise.all(sizes.map(tags));'
+    'await Promise.all([[1440,813],[1280,720],[861,700],[390,844],[375,844]]'
+    ".flatMap(([w,h])=>['the owner','a friend','a watcher'].map(who=>[w,h,who])).map(ends));await Promise.all("
+    + HEAD_SIZES
+    + '.map(head))}'
+)
+TURN = r"""
+const flying=async([size,less])=>{const{T,at,cdp,run,until,comes,check}=await open(size);
+  if(less)await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  // with a creature that can be clicked
+  const acts=more=>Object.assign(ask(['pass','next','turn'],more),{question:{kind:'priority',title:'',min:1,max:1,choices:[{id:'#9',kind:'activate',card:creature(10,mine[0],true),cost:'{1}',text:'Grows'},...['pass','next','turn'].map(id=>({id,kind:id,label:id}))]}});
+  await comes(acts());
+  // a button that a new question leaves in place: one in the strip is redrawn with it, whatever flies
+  await run(`document.querySelector('#concede').focus()`);
+  T.view=acts({turn:8,yourTurn:false});T.decision++;
+  await until(`!!document.querySelector('#whoseturn>span')`);
+  const where=()=>run(`(()=>{const s=document.querySelector('#whoseturn>span');if(!s)return null;const r=s.getBoundingClientRect(),t=document.querySelector('#table').getBoundingClientRect();
+    return[r.left+r.width/2-(t.left+t.width/2),r.top+r.height/2-(Math.max(0,t.top)+Math.min(innerHeight,t.bottom))/2,s.textContent,getComputedStyle(s).animationName]})()`);
+  const first=await where();await sleep(350);const middle=await where();
+  check(first&&middle&&middle[2]=="Ben's turn"&&Math.abs(middle[0])<2&&Math.abs(middle[1])<2,`${at} the text: ${JSON.stringify([first,middle])}`);
+  if(less)check(first[0]==middle[0]&&first[3]=='none',`${at} with less movement: ${JSON.stringify([first,middle])}`);
+  else check(Math.abs(first[0])>20&&first[3]=='fly',`${at} it flies: ${JSON.stringify([first,middle])}`);
+  // nothing under it is lost: every button and card that shows is what a click there gets
+  const under=await run(`[...document.querySelectorAll('#table .can,#pass button,#ch button')].filter(e=>{const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    const f=e.closest('.field'),b=f&&f.getBoundingClientRect();if(!r.width||y<0||y>innerHeight||b&&(r.top<b.top||r.bottom>b.bottom))return false;return!e.contains(document.elementFromPoint(x,y))}).length`);
+  check(!under,`${at}: ${under} under the text`);
+  check(await run(`document.activeElement===document.querySelector('#concede')`),`${at}: the focus moved`);
+  // a button and a card right below the text take a click
+  for(const what of['#pass button','#table .can']){
+    const hit=await run(`(()=>{const e=document.querySelector('${what}'),s=document.querySelector('#whoseturn>span'),r=e.getBoundingClientRect();
+      const n=s||document.querySelector('#whoseturn').appendChild(document.createElement('span'));n.textContent="Ben's turn";n.style.animation='none';
+      n.style.position='fixed';n.style.left=r.left+'px';n.style.top=r.top+r.height/2-n.offsetHeight/2+'px';n.id='over';
+      return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()`);
+    check(hit,`${at}: ${what} is covered`)}
+  await run(`document.querySelectorAll('#whoseturn>span').forEach(e=>e.remove())`)};
+"""
+TURN_PAGE = script(
+    TURN + 'try{await Promise.all([[[1440,813]],[[1280,720]],[[390,844]],[[1440,813],true]].map(flying))}'
+)
+
 # the windows, the servers and the switch for the scroll bars of the script above, and these measurements
+TITLE_PAGE = script(
+    TITLE
+    + 'try{await Promise.all([375,390].flatMap(w=>[null,"",...LONG].map(l=>[w,844,l]))'
+    + '.concat([865,900,950,995].map(w=>[w,700,""])).map(titled))}'
+)
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
@@ -562,6 +705,17 @@ class Layout(unittest.TestCase):
 
     def test_full_control_takes_no_room(self):
         self.measure('permanent', FULL_PAGE)
+
+    def test_the_end_and_waiting_fit(self):
+        self.measure('permanent', WAIT_PAGE)
+
+    maxDiff = None
+
+    def test_a_long_title_wraps(self):
+        self.measure('permanent', TITLE_PAGE)
+
+    def test_the_turn_text_blocks_nothing(self):
+        self.measure('permanent', TURN_PAGE)
 
     def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:
