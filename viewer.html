@@ -81,10 +81,13 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 #ask.coached{--adv:62px;height:calc(128px + var(--adv));padding-top:calc(3px + var(--adv))}#ask.coached>#msg{margin:calc(0px - var(--adv)) 0 var(--adv)}
 #advice{position:absolute;top:22px;left:12px;right:12px;height:calc(var(--adv) - 3px);overflow:auto;overflow-wrap:anywhere;font-size:12.5px;line-height:15px}#advice:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}#advice p{margin:0;white-space:pre-line}#advice small{display:block;font-size:11px;line-height:13px;color:var(--dim)}
 #ask button.advised{position:relative}#ask button.advised:not(:focus-visible){outline:2px solid var(--ink);outline-offset:1px}.coach{position:absolute;top:-4px;right:2px;padding:0 4px;border-radius:4px;background:var(--gold);color:#241a06;font-size:9px;line-height:10px;font-weight:700;white-space:nowrap;pointer-events:none}[aria-pressed=true]>.coach{background:#241a06;color:var(--gold)}
+/* on the board it is drawn beside the content, so nothing moves when it comes. A stack entry and an Aura line are too low
+   for it to stand over their edge: one that can be chosen has a line for it from the start. Your hand keeps as much above it */
+[data-coach]{position:relative}[data-coach]::before{content:attr(data-coach);position:absolute;z-index:1;top:-7px;right:2px;padding:0 4px;border-radius:4px;background:var(--gold);color:#241a06;font-size:9px;line-height:10px;font-weight:700;letter-spacing:0;white-space:nowrap;pointer-events:none}.who[data-coach]::before{top:-9px;right:-8px}#ask .st[data-coach]::before,.c .worn[data-coach]::before{top:auto;bottom:0}#ask.coached .st.can,#table:has(#ask.coached) .c .worn.can{padding-bottom:11px}#table:has(#ask.coached) .me>.h{margin-top:7px}#table.tight .field :is(.c,.ld)[data-coach]::before{top:-3px}
 header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104px;font-size:12.5px;color:var(--dim);white-space:nowrap}#coaching{flex:1;min-width:0;max-width:150px;padding:1px 4px}
 @media(min-width:861px) and (max-width:1239px){#ask.coached{height:calc(160px + var(--adv))}#advice{left:6px;right:6px}}
 @media(min-width:1240px){#ask.coached{height:calc(138px + var(--adv));padding-top:calc(35px + var(--adv))}#ask.coached>#msg{margin:0}#advice{top:35px;left:6px;right:6px}}
-@media(max-width:860px){#ask.coached{--adv:92px;height:calc(350px + var(--adv))}#advice{left:10px;right:10px}}
+@media(max-width:860px){#ask.coached{--adv:92px;height:calc(350px + var(--adv))}#advice{left:10px;right:10px}#ask.coached>#mid:has(.st.can){height:64px}}
 /* movement (spec 077): only translate, scale, opacity and color, so that no box changes */
 /* a card drops in without fading: a picture is never see-through, and one that arrives late does not drop again */
 .fx-in{animation:drop .6s}.ld.fx-in{position:relative}.fx-in::after{content:"";position:absolute;inset:-4px;border:3px solid var(--gold);border-radius:9px;pointer-events:none;animation:fade .6s forwards}.fx-hurt,.fx-shake{animation:shake .6s}.fx-big{animation:big .6s}#table .st.fx-cast{background:#4d3f17;animation:grow .6s}
@@ -566,7 +569,8 @@ else if(state=='idle')said.text=`Coach ${name} is on.`;
 else if(state=='failed'){if(here||!coach.decision){said.text=`No advice from coach ${name}: `;said.problem=coach.problem||''}}
 else if(here&&state=='thinking')said.text=`Coach ${name} is thinking. You can answer now.`;
 else if(here&&state=='ready'){const all=advised(coach,view,n),entries=all.length?choices(view):[],kind=view&&view.question.kind;
-const words=all.map(a=>(a.id=='none'?kind=='attack'?'No attack':kind=='block'?'No block':'None':entries.find(e=>e.id==a.id).text)+(a.n>1?' \u00d7'+a.n:''));
+// two cards that are called the same are told apart as their buttons tell them
+const words=all.map(a=>{const e=entries.find(e=>e.id==a.id),name=e?e.text+(e.hint&&entries.some(x=>x!==e&&x.text==e.text)?` (${e.hint})`:''):kind=='attack'?'No attack':kind=='block'?'No block':'None';return name+(a.n>1?' \u00d7'+a.n:'')});
 said.text=`Coach ${name} suggests: ${words.join('; ')}`;said.why=coach.why||''}
 return said}
 // The saved decisions in words, for "What happened": [{at, text, why}]. at counts pictures
@@ -732,7 +736,7 @@ if(first)for(const g of m.copies){if(!g.line.every(([id,top])=>{const o=onField(
 const left=g.r.left+(g.r.width-g.w)/2,top=g.r.top+(g.r.height-g.h)/2;
 // nothing lies on a card that now stands there
 if(stands.some(o=>o.left<left+g.w-1&&o.right>left+1&&o.top<top+g.h-1&&o.bottom>top+1))continue;
-const box=el('div','ghost'+(g.small?' small':'')),c=g.copy;for(const o of[c,...c.querySelectorAll('.worn')]){for(const x of['data-i','data-n','role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])o.removeAttribute(x);o.classList.remove('can')}
+const box=el('div','ghost'+(g.small?' small':'')),c=g.copy;for(const o of[c,...c.querySelectorAll('.worn')]){for(const x of['data-i','data-n','data-coach','role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])o.removeAttribute(x);o.classList.remove('can')}
 c.style.width=g.w+'px';c.style.height=g.h+'px';box.append(c);lay(box,left,top)}
 for(const x of m.news){
 if(x.kind=='cast'){if(stack[x.n])on(stack[x.n],'fx-cast')}
@@ -859,7 +863,7 @@ if(onIt&&give.hidden)box.focus({preventScroll:true});
 coachShow();refresh();if(fresh)newest();reach()}
 // The coach (spec 067): its select at the top, its words in the strip and its mark on the buttons. It changes nothing
 // else, and a friend and a watcher have none
-let coachPick=null,coachQueue=Promise.resolve();
+let coachPick=null,coachQueue=Promise.resolve(),coachNo='';
 function coachShow(){const coach=!friend&&G.me&&G.part&&!G.old&&!idle&&G.seatCoach||null,on=!!coach&&coach.state!='off';
 const box=$('#ask'),pick=$('#coaching'),label=pick.parentNode,had=document.activeElement==pick;
 // what was chosen here stands until the server has told of it
@@ -868,6 +872,8 @@ label.hidden=!coach;if(had&&!coach)box.focus({preventScroll:true});
 if(coach)coachList(pick,O.models||[],coachPick?coachPick.model:on?'local:'+coach.model:'');
 if(box.classList.contains('coached')!=on){box.classList.toggle('coached',on);fit();if(G.part)$('#table').scrollTop=$('#table').scrollHeight}
 const q=G.q,here=live&&playing&&!stepping(),open=here&&q&&!q.done&&!q.gone&&!q.sent,n=open?q.n:0,advice=$('#advice'),[line,small]=advice.children;
+// the advice can be read with the keyboard, and goes: the focus is not left to the page
+if(!on&&document.activeElement==advice)(coach?pick:box).focus({preventScroll:true});
 advice.hidden=!on;advice.style.visibility=here?'':'hidden';
 const said=coaching(on?coach:null,q&&q.view,n),text=[said.text+said.problem,said.why].filter(x=>x).join('\n'),measured=on&&coach.measured||'';
 // written only when it changes, so a screen reader is told once
@@ -887,7 +893,7 @@ const sig=JSON.stringify(items);if(s.sig!==sig){s.sig=sig;s.textContent='';for(c
 // one /coach after another: an 'on' that waits for the list of models must not arrive after a later 'off'
 $('#coaching').onchange=()=>{const model=$('#coaching').value,as=G.me,id=G.id,pick=coachPick={id,model,done:null};
 coachQueue=coachQueue.then(async()=>{let r;try{r=await send('/coach',{as,game:id,model})}catch(e){r={error:'The server gave no answer.'}}
-if(r.error){if(coachPick===pick)coachPick=null;if(G.id==id)refused=r.error}else pick.done=G.seatCoach;panel()})};
+if(r.error){if(coachPick===pick)coachPick=null;if(G.id==id)refused=coachNo=r.error}else{pick.done=G.seatCoach;if(refused==coachNo)refused=''}panel()})};
 $('#coaching').onfocus=async()=>{await options(false);panel()};
 // a message longer than its line opens under the pointer, and Tab must get there too
 function reach(){stacks();const s=$('#said');if(s.scrollWidth>s.clientWidth+1||s.scrollHeight>s.clientHeight+1)s.tabIndex=0;else if(document.activeElement!==s)s.removeAttribute('tabindex')}
@@ -1022,22 +1028,30 @@ async function list(){try{const g=await(await fetch('/games')).json(),s=$('#pick
 $('#pick').onfocus=list;$('#pick').onchange=e=>{want=e.target.value;live=want=='live';playing=true;G={id:'',frames:[],feed:[],cards:{}};at=0;lastLife={};idle=false;heard=over='';status();history.replaceState(0,'',live?'#':'#'+want);poll()};
 // the question that the board can answer: it is open, and the board is that of its view
 function openQuestion(){const q=G.q;return G.part&&!G.old&&live&&playing&&!stepping()&&!idle&&q&&!q.done&&!q.gone&&!q.view.error?q:null}
+// the choices that the coach suggests for the open question, when the page may mark them
+function suggestion(q){return q&&!q.sent&&!friend&&G.me&&advised(G.seatCoach,q.view,q.n).length?G.seatCoach.picks||[]:[]}
 // gives each card, player and stack entry of the board what a click on it does now
-function mark(){const q=openQuestion(),view=q&&q.view,offered=q?view.question.choices||[]:[],map=q?clicks(view):{},words={},block=q&&view.question.kind=='block';
+function mark(){const q=openQuestion(),view=q&&q.view,offered=q?view.question.choices||[]:[],map=q?clicks(view):{},words={},entry=new Map(),block=q&&view.question.kind=='block';
 if(q){if(q.taps)for(const c of offered)if(c.kind=='tap'&&c.card){const x=map[c.card.id]=map[c.card.id]||{ids:[]};x.ids.push(c.id);x.list=true}
-for(const e of choices(view))for(const i of e.ids)words[i]=[e.text,e.hint].filter(x=>x).join('. ')}
+for(const e of choices(view))for(const i of e.ids){words[i]=[e.text,e.hint].filter(x=>x).join('. ');entry.set(i,e)}}
+const want=suggestion(q),cardOf=new Map(offered.map(c=>[c.id,c.card&&c.card.id]));
 let listed=null;const reached=new Set();
 for(const e of $('#table').querySelectorAll('[data-i],[data-who]')){
-let ids=[],act=null,pressed=null,list=false,card=0;
+let ids=[],act=null,pressed=null,list=false,card=0,mine=[];
 if(e.dataset.who){const c=offered.find(c=>c.kind=='player'&&c.label==e.dataset.who);if(c){ids=[c.id];pressed=q.picked.includes(c.id)}}
-else if(q){const mine=e.dataset.i.split(',').map(Number);card=mine.find(i=>map[i]);
+else if(q){mine=e.dataset.i.split(',').map(Number);card=mine.find(i=>map[i]);
 if(card){ids=map[card].ids;list=map[card].list;pressed=block?q.from==card||ids.some(i=>q.picked.includes(i)):ids.some(i=>q.picked.includes(i));
 // a blocker is taken up first, and then the attacker
 if(block)act=()=>{q.from=q.from==card?0:card;mark()}}
 else if(block&&q.from){const c=offered.find(c=>c.card&&c.card.id==q.from&&mine.includes(c.other));if(c){ids=[c.id];pressed=q.picked.includes(c.id);act=()=>{q.from=0;picks(c.id);mark()}}}}
 const on=ids.length>0;e.classList.toggle('can',on);for(const i of ids)reached.add(i);
+// the suggested choices that a click here answers. A group of lands stands for several cards, and each counts
+// that a click treats the same
+e.advice=want.filter(p=>ids.includes(p)||mine.includes(cardOf.get(p))&&ids.some(i=>entry.get(i)===entry.get(p)));
+const wanted=new Set(e.advice.map(i=>cardOf.get(i))).size;
+if(wanted)e.dataset.coach=wanted>1?'Coach: '+wanted:'Coach';else delete e.dataset.coach;
 if(!on){for(const x of['role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])e.removeAttribute(x);if(e.classList.contains('worn'))e.setAttribute('tabindex','0');e.onclick=e.onkeydown=e.onkeyup=null;continue}
-const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.classList.contains('ld')?`. ${e.textContent}`:[...e.querySelectorAll('.sk,.pt')].map(x=>x.getAttribute('aria-label')).filter(x=>x).map(x=>'. '+x).join(''));
+const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.classList.contains('ld')?`. ${e.textContent}`:[...e.querySelectorAll('.sk,.pt')].map(x=>x.getAttribute('aria-label')).filter(x=>x).map(x=>'. '+x).join(''))+(wanted?'. suggested by the coach':'');
 e.setAttribute('role','button');e.setAttribute('tabindex','0');e.setAttribute('aria-label',name);e.setAttribute('aria-disabled',!!(lost||idle||q.sent));
 if(list)e.setAttribute('aria-haspopup','true');else e.removeAttribute('aria-haspopup');
 // where a click is the answer there is nothing to show as pressed
@@ -1049,7 +1063,7 @@ e.onclick=ev=>{const inner=ev.target&&ev.target.closest&&ev.target.closest('.can
 e.onkeydown=k=>{if(k.key!='Enter'&&k.key!=' '||k.target&&k.target!==e)return;k.preventDefault();k.stopPropagation();if(k.key==' ')down=e;else if(!k.repeat)press()};
 e.onkeyup=k=>{if(k.key==' '&&down===e){down=null;k.preventDefault();press()}};
 if(listing&&listing.q===q&&listing.card==e.dataset.i)listed=e}
-if(listing)if(listed&&!lost){listing.at=listed;placeList()}else closeList();
+if(listing)if(listed&&!lost){listing.at=listed;tagList(listed);placeList()}else closeList();
 // a choice that a card on the board answers has no button. One whose card is not to be found keeps it
 for(const b of $('#ch').querySelectorAll('button'))if(b.answers){const{ids,need,all}=b.answers;b.hidden=!need&&ids[all?'every':'some'](i=>reached.has(i))}
 pane();
@@ -1062,9 +1076,10 @@ function openList(at,q,ids){const box=$('#opts');box.textContent='';hide();
 for(const e of choices(q.view)){const id=e.ids.find(i=>ids.includes(i));if(id===undefined)continue;
 const b=el('button');b.type='button';b.append(el('span','',e.text));if(e.hint)b.append(el('em','',e.hint));
 if(question(q.view).to>1||q.view.question.kind=='attack')b.setAttribute('aria-pressed',q.picked.includes(id));
-b.onclick=ev=>{if(!read()||q.sent||ev.detail>1||openQuestion()!==q)return;const back=listing&&listing.at;closeList();picks(id);if(back&&back.isConnected&&openQuestion()===q)back.focus()};
+b.ids=e.ids;b.onclick=ev=>{if(!read()||q.sent||ev.detail>1||openQuestion()!==q)return;const back=listing&&listing.at;closeList();picks(id);if(back&&back.isConnected&&openQuestion()===q)back.focus()};
 box.append(b)}
-listing={q,at,card:at.dataset.i,};box.hidden=false;placeList();box.firstChild.focus()}
+listing={q,at,card:at.dataset.i,};box.hidden=false;tagList(at);placeList();box.firstChild.focus()}
+function tagList(at){for(const b of $('#opts').children)if((at.advice||[]).some(i=>b.ids.includes(i)))b.dataset.coach='Coach';else delete b.dataset.coach}
 function placeList(){const box=$('#opts'),r=listing.at.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
 box.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';box.style.top=(r.bottom+4+h>innerHeight?Math.max(8,r.top-h-4):r.bottom+4)+'px'}
 function closeList(){listing=null;$('#opts').hidden=true;$('#opts').textContent=''}

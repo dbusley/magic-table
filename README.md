@@ -215,7 +215,7 @@ While you play, Concede, at the top, gives up the game, which counts as a loss. 
 
 **A coach.** While you play Forge's AI or a local model, a local model can say which move it would make and why. It is off unless you choose one: **Coach** in the New game window, or **Coach** at the top during the game. It needs a local model, as above.
 
-- **What you see.** The move and the reason stand in the strip, and a suggested button has an outline and the word `Coach`. A choice that you make by clicking a card has no button, so only the words name it. Under the advice stands how well the model has played against Forge's AI, or that nobody has measured it. You never wait for it, and it plays nothing: every move is yours.
+- **What you see.** The move and the reason stand in the strip, and a suggested button has an outline and the word `Coach`. A card, a player or a spell that you would click for it has the small word `Coach` too, and so does the choice in the list that a card opens. Under the advice stands how well the model has played against Forge's AI, or that nobody has measured it. You never wait for it, and it plays nothing: every move is yours.
 - **What it sees.** Only what you see: your own seat. It is not told your deck list or what happened earlier. It has the combat math and the guardrails of the models, which may leave it fewer moves, while you see every option.
 - **Only against an AI.** A game with a friend or between two people has no coach, and neither has Brawl or Commander.
 - **What is saved.** A coached game keeps each suggestion and what you did. When the game is over, and in its replay, "What happened" says how often you followed it. The index of games marks the game as coached, and the data for the chance to win leaves it out.

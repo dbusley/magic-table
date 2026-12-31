@@ -2163,6 +2163,8 @@ async function serve(S,url,o){
     if(!S.id)a.live=false;
     if(S.people)a.people=S.people;
     if(S.saved)a.coach=S.saved;
+    // a server that told a watcher of the coach: the page is to show none even so
+    if(S.tellsAll&&!a.seat)a.seat={coach:S.coach};
     if(S.pilots)a.pilots=S.pilots;
     if(hide&&S.people.includes(as)){a.seat={name:as,decision:S.decision,pictures:S.pictures,problem:S.problem,
         revealed:S.revealed};
@@ -5015,7 +5017,7 @@ async coachMenu(){
     seats('me','ai');
     eq([there(),c.value,c.children.map(o=>[o.value,o.textContent])],[true,'',[['','Off'],['local:google/gemma-3-4b','google/gemma-3-4b']]]);
     eq(await start(),'');
-    await again();seats('me','ai');c.value='local:google/gemma-3-4b';eq(await start(),'local:google/gemma-3-4b');
+    await again();P.$('#format').value='';P.$('#format').onchange();seats('me','ai');c.value='local:google/gemma-3-4b';eq(await start(),'local:google/gemma-3-4b');
     // Off each time the menu opens
     await again();seats('me','ai');eq(c.value,'');
     for(const[a,b,yes]of[['ai','me',true],['me','local:google/gemma-3-4b',true],['me','me',false],['me','friend',false],['ai','ai',false]]){
@@ -5025,7 +5027,37 @@ async coachMenu(){
     eq(there(),false,'a format with a commander');eq(await start(),'');
     for(const more of[{canCoach:false},{models:[]}]){
         const N=server(Object.assign({id:'',people:null,frames:[],running:false,canCoach:true,models:['m']},more));const Q=await page(N);
-        Q.$('#ada').value='me';Q.$('#ada').onchange();eq(Q.$('#coach').parentNode.hidden,true,JSON.stringify(more))}},
+        Q.$('#ada').value='me';Q.$('#ada').onchange();eq(Q.$('#coach').parentNode.hidden,true,JSON.stringify(more))}
+    // Off too when the menu opens of itself, because a game did not start
+    await again();P.$('#format').value='';P.$('#format').onchange();seats('me','ai');c.value='local:google/gemma-3-4b';eq(await start(),'local:google/gemma-3-4b');
+    c.value='local:google/gemma-3-4b';Object.assign(S,{error:'The game did not start.',running:false});await P.pass(2000);
+    eq([P.$('#menu').open,c.value],[true,''])},
+async coachNextGame(){
+    const S=coached({coach:tip('ready',{decision:5,picks:['pass'],why:'old'})});const P=await page(S);
+    eq(shownCoach(P),['#coaching','#advice','mark']);
+    await P.press(P.$('#new'));await P.pass(100);P.$('#ada').value='me';P.$('#ben').value='ai';await P.press(P.$('#go'));
+    // the old game is still what the server tells of, and nothing of its coach is left
+    eq([shownCoach(P).filter(x=>x!='#coach'),marks(P)],[[],[]]);
+    await P.pass(1000);eq(shownCoach(P).filter(x=>x!='#coach'),[])},
+// a change that waits for another is for the game it was made in, and so is a refusal
+async coachLate(){
+    const M='local:google/gemma-3-4b';
+    let S=coached({coach:tip('off')}),P=await page(S),free,next;
+    S.hold=new Promise(r=>free=r);await pickCoach(P,M);await pickCoach(P,'');
+    S.id='g2';await P.pass(2000);S.hold=null;free();await settle();
+    eq(S.posts.map(x=>x[1].game),['g1','g1']);
+    S=coached({coach:tip('off')});P=await page(S);
+    S.hold=new Promise(r=>free=r);await pickCoach(P,M);
+    S.id='g2';await P.pass(2000);S.refuse='No coach.';S.hold=null;free();await settle();await P.pass(1000);
+    eq(P.$('#told').textContent,'');
+    // the refusal of an older choice leaves a newer one standing
+    S=coached({coach:tip('off')});P=await page(S);
+    S.hold=new Promise(r=>free=r);await pickCoach(P,M);await pickCoach(P,'local:qwen');
+    S.hold=new Promise(r=>next=r);S.refuse='No coach.';free();await settle();
+    eq([S.posts.length,sel(P).value],[2,'local:qwen']);
+    // and it goes when a later choice is taken
+    eq(P.$('#told').textContent,'No coach.');S.refuse='';S.hold=null;next();await settle();await P.pass(1000);
+    eq(P.$('#told').textContent,'')},
 async coachOnAndOff(){
     const S=coached({coach:tip('off')});const P=await page(S),pick=sel(P),M='local:google/gemma-3-4b';
     eq([hasSelect(P),pick.value,pick.children.map(o=>o.textContent),P.$('#advice').hidden,P.$('#ask').classList.contains('coached')],[true,'',['Off','google/gemma-3-4b','qwen'],true,false]);
@@ -5043,6 +5075,12 @@ async coachOnAndOff(){
     await advise(P,tip('loading'));eq(pick.value,'','what was chosen last');
     S.hold=null;free();await settle();eq(P.posts().slice(had).map(p=>p.model),[M,'']);
     await advise(P,tip('off'));eq(pick.value,'');
+    // and what another tab chooses shows here too
+    await pickCoach(P,M);await advise(P,tip('loading'));eq(pick.value,M);
+    await advise(P,tip('idle',{model:'qwen'}));eq(pick.value,'local:qwen');
+    await advise(P,tip('off'));eq(pick.value,'');
+    // the focus does not go with the advice that is read
+    await advise(P,tip('idle'));P.$('#advice').focus();await advise(P,tip('off'));assert(P.document.activeElement===pick);
     // it keeps the focus when a question comes, and works while an answer is on its way
     pick.focus();await comes(P,V('ok'),6);assert(P.document.activeElement===pick);
     S.hold=new Promise(r=>free=r);await P.press('Let it resolve');const n=S.posts.length;
@@ -5051,13 +5089,15 @@ async coachOnAndOff(){
     await advise(P,tip('off'));S.models=['google/gemma-3-4b','qwen','new'];const asked=S.all.filter(a=>a[0]=='/options').length;
     await pick.onfocus();await settle();eq([S.all.filter(a=>a[0]=='/options').length,pick.children.length],[asked+1,4]);
     // over, and nothing of it is left
-    pick.focus();Object.assign(S,{live:false,result:'Ben wins on turn 1'});await P.pass(2000);
+    await advise(P,tip('idle'));P.$('#advice').focus();
+    Object.assign(S,{live:false,result:'Ben wins on turn 1'});await P.pass(2000);
     eq([shownCoach(P),P.document.activeElement===P.$('#ask')],[[],true]);
     // a friend and a watcher see none, whatever the server sends
     const F=friend('Ben',{ready:true,decision:5,view:V('land'),coach:tip('ready',{decision:5,picks:[],why:'secret'})});const Q=await page(F);
     eq(Q.q(),'Your first main phase.');eq(shownCoach(Q),[]);assert(!Q.$('#ask').textContent.includes('secret'));
-    const W=await page(server({people:['Ada','Ben'],canCoach:true,models:['m'],coach:tip('idle'),decision:5,view:V('land')}));
-    await W.pass(1000);eq(shownCoach(W),[])},
+    const W=await page(server({people:['Ada','Ben'],canCoach:true,models:['m'],tellsAll:true,
+        coach:tip('ready',{decision:5,picks:[],why:'secret'}),decision:5,view:V('land')}));
+    await W.pass(1000);eq(shownCoach(W),[]);assert(!W.$('#ask').textContent.includes('secret'))},
 async coachSays(){
     const S=coached();const P=await page(S),name='google/gemma-3-4b';
     for(const[c,text]of[[tip('loading'),`Coach ${name} is loading. You can play on.`],[tip('idle'),`Coach ${name} is on.`],
@@ -5066,6 +5106,11 @@ async coachSays(){
         [tip('failed',{decision:5,problem:'The coach took too long.'}),`No advice from coach ${name}: The coach took too long.`],
         [tip('failed',{problem:'The model could not be loaded.'}),`No advice from coach ${name}: The model could not be loaded.`]]){
         await advise(P,c);eq([line(P),below(P),P.$('#advice').hidden],[text,NOBODY,false],c.state)}
+    // written when it changes and not at each poll, so a screen reader tells it once
+    await advise(P,tip('ready',{decision:5,picks:['#0'],why:'Once.'}));
+    let writes=0;const said=P.$('#advice').children[0];let now=said.textContent;
+    Object.defineProperty(said,'textContent',{configurable:true,get:()=>now,set:x=>{writes++;now=x}});
+    await P.pass(5000);eq(writes,0);delete said.textContent;said.textContent=now;
     await advise(P,tip('off'));eq([P.$('#advice').hidden,line(P),below(P)],[true,'','']);
     // hidden with the choices while looking back, and the strip keeps its room
     await advise(P,tip('idle'));S.frames.push(picture({at:1,nlog:1}));await P.pass(1000);await P.press(P.$('#prev'));
@@ -5156,9 +5201,118 @@ async coachAfterwards(){
     eq(lines(P).filter(x=>x[0].includes('coach')&&x[1]),[['The coach suggested: cast Shock {R}. You did: play Mountain.','Because.']]);
     const why=P.$('#acts').querySelectorAll('.act').find(e=>e.textContent.startsWith('The coach suggested'));
     eq([why.tagName,why.querySelector('.why').textContent],['BUTTON','why']);
+    // each before the move it was about, under its turn, and none ahead of the slider
+    const d2=(pictures,why)=>d({pictures,why,suggested:[why],did:['x']});
+    const two={Ada:{changes:[{at:0,pictures:0,model:M}],decisions:[d2(1,'one'),d2(2,'mid'),d2(3,'two')]}};
+    const turns=[picture({turn:0,phase:''}),picture({at:1,nlog:1,log:['Turn: Turn 1 (Ada)','Land: Ada played Mountain (116)']}),
+        picture({at:2,nlog:2,log:['Add To Stack: Ada cast Shock']}),picture({turn:2,active:'Ben',at:3,nlog:3,log:['Turn: Turn 2 (Ben)','Land: Ben played Swamp (3)']})];
+    const T=await page(server({id:'g1',live:false,people:null,frames:turns,saved:two,result:'Ben wins on turn 2'}),null);await T.pass(5000);
+    const read=()=>T.$('#acts').all().filter(e=>e.classList.contains('act')||e.classList.contains('T')).map(e=>e.textContent.replace(/why$/,''));
+    const open=['Opening hands',`Coached by ${M}: you followed 0 of 3 suggestions.`,`Coach ${M} was turned on.`,'The coach suggested: one. You did: x.'];
+    const first=["Ada's turn 1",'Ada played Mountain','The coach suggested: mid. You did: x.','Ada cast Shock','The coach suggested: two. You did: x.'];
+    eq(read(),["Ben's turn 1",'Ben played Swamp',...first,...open]);
+    const to=async i=>{T.$('#pos').oninput({target:{value:String(i)}});await settle();return read()};
+    eq(await to(0),open);eq(await to(1),[...first.slice(0,3),...open]);
     // not while the game is on, whatever the server sends
     const L=server({people:['Ada'],decision:5,view:V('land'),frames,saved});const Q=await page(L);await Q.pass(2000);
     assert(!Q.$('#acts').textContent.match(/coach/i),Q.$('#acts').textContent)},
+});
+// the mark on the board: what is tagged, by its name, with the tag
+const tags=P=>P.$('#table').querySelectorAll('[data-coach]').map(e=>[e.dataset.n||e.dataset.who||e.textContent,e.dataset.coach]);
+const listTags=P=>P.$('#opts').querySelectorAll('button').map(b=>b.dataset.coach||'');
+const thing=(id,name,more)=>Object.assign({id,name,zone:'Battlefield',mine:true},more);
+const target=(id,card)=>({id,kind:'card',label:id,card});
+const beast=(id,name)=>thing(id,name,{creature:true,power:2,toughness:2});
+Object.assign(SCENARIOS,{
+async coachBoard(){
+    const S=coached({view:V('land'),coach:tip('thinking',{decision:5})});const P=await page(S);
+    eq(tags(P),[]);
+    let n=5;
+    const one=async(view,picks)=>{await comes(P,view,++n,{coach:tip('idle')});await advise(P,tip('ready',{decision:n,picks}));return tags(P)};
+    const said=e=>P.label(e).endsWith('. suggested by the coach');
+    // a land to play, from the hand
+    const mountains=ask('priority',[1,2].map(i=>({id:'#'+i,kind:'play',card:thing(i,'Mountain',{zone:'Hand',land:true})})).concat(way('pass')));
+    mountains.hand=mountains.question.choices.slice(0,2).map(c=>c.card);
+    eq(await one(mountains,['#1']),[['Mountain','Coach']]);assert(said(P.$('#table').querySelector('[data-coach]')));
+    eq(P.$('#table').querySelectorAll('.can').filter(e=>!e.dataset.coach).some(said),false);
+    eq(await one(mountains,['pass']),[]);
+    // a spell to cast, and no other card in the hand
+    const hand=[[1,'Shock'],[2,'Opt']].map(([i,name])=>({id:'#'+i,kind:'cast',card:thing(i,name,{zone:'Hand'})}));
+    const cast=ask('priority',hand.concat(way('pass')),{hand:hand.map(c=>c.card)});
+    eq(await one(cast,['#2']),[['Opt','Coach']]);
+    // a player and a creature as targets, one of two alike, and a group of lands
+    const lands=[5,6,7].map(i=>thing(i,'Mountain',{land:true})),bears=[1,2].map(i=>beast(i,'Bear'));
+    const at=ask('choose',bears.concat(lands).map(c=>target('#'+c.id,c)).concat({id:'#9',kind:'player',label:'Ben'}));
+    at.you.battlefield=bears.concat(lands);Object.assign(at.question,{min:0,max:5});
+    eq(await one(at,['#2','#9']),[['Bear','Coach'],['Ben','Coach']]);
+    eq(P.$('.me').querySelectorAll('.c').filter(c=>c.dataset.n=='Bear').map(c=>c.dataset.coach||''),['','Coach']);
+    eq((await one(at,['#6'])).map(x=>x[1]),['Coach']);
+    eq((await one(at,['#5','#7'])).map(x=>x[1]),['Coach: 2']);
+    assert(said(P.$('#table').querySelector('.ld')));
+    // lands that a click does not treat alike: the tag only where a click answers with the suggested one
+    const mixed=ask('choose',[target('#5',lands[0]),target('#6',thing(6,'Mountain',{land:true,tapped:true}))]);
+    mixed.you.battlefield=[lands[0],mixed.question.choices[1].card];
+    eq([await one(mixed,['#6']),(await one(mixed,['#5'])).map(x=>x[1])],[[],['Coach']]);
+    // an Aura's line, and the card it is on keeps none
+    const pinned=ask('choose',[target('#1',thing(20,'Pacifism',{attachedTo:1})),target('#2',beast(2,'Ox'))]);
+    pinned.you.battlefield=[beast(1,'Bear'),thing(20,'Pacifism',{attachedTo:1}),beast(2,'Ox')];
+    eq(await one(pinned,['#1']),[['Pacifism','Coach']]);
+    assert(P.$('#table').querySelector('[data-coach]').classList.contains('worn'));
+    // an entry of the stack
+    const spell=ask('choose',[target('#0',{id:30,name:'Shock',zone:'Stack'}),target('#1',{id:31,name:'Opt',zone:'Stack'})],
+        {stack:[{card:30,name:'Shock',by:'Ben',text:'Shock'},{card:31,name:'Opt',by:'Ben',text:'Opt'}]});
+    eq(await one(spell,['#1']),[['Opt','Coach']]);
+    // every suggested attacker
+    const attack=ask('attack',[creature('#0',1,'Bear'),creature('#1',2,'Ox'),creature('#2',3,'Elk')],{phase:'COMBAT_DECLARE_ATTACKERS'});
+    attack.you.battlefield=[beast(1,'Bear'),beast(2,'Ox'),beast(3,'Elk')];Object.assign(attack.question,{min:0,max:3});
+    eq(await one(attack,['#0','#2']),[['Bear','Coach'],['Elk','Coach']]);
+    eq(await one(attack,[]),[]);
+    // every suggested blocker, and the attacker while its blocker is taken up
+    const block=ask('block',[{id:'#0',kind:'block',label:'a',other:8,card:beast(1,'Wall')},{id:'#1',kind:'block',label:'b',other:9,card:beast(2,'Ox')}]);
+    block.you.battlefield=[beast(1,'Wall'),beast(2,'Ox')];Object.assign(block.question,{min:0,max:2});
+    block.them.battlefield=[8,9].map(i=>thing(i,i==8?'Goblin':'Ogre',{creature:true,power:1,toughness:1,mine:false}));
+    eq(await one(block,['#0','#1']),[['Wall','Coach'],['Ox','Coach']]);
+    await P.click(P.card('Wall','.me'));eq(tags(P),[['Wall','Coach'],['Ox','Coach'],['Goblin','Coach']]);
+    await P.click(P.card('Wall','.me'));eq(tags(P),[['Wall','Coach'],['Ox','Coach']]);
+    // a card with a list, and the entry in it, also when the advice comes while it is open
+    const two=ask('attack',[creature('#0',1,'Bear'),creature('#1',1,'Bear',9)],{phase:'COMBAT_DECLARE_ATTACKERS'});
+    two.you.battlefield=[beast(1,'Bear')];two.them.battlefield=[{id:9,name:'Jace',planeswalker:true,loyalty:4,zone:'Battlefield'}];
+    Object.assign(two.question,{min:0,max:2});
+    await comes(P,two,++n,{coach:tip('thinking',{decision:n})});await P.click(P.card('Bear','.me'));eq(listTags(P),['','']);
+    await advise(P,tip('ready',{decision:n,picks:['#1']}));eq([listTags(P),tags(P)],[['','Coach'],[['Bear','Coach']]]);
+    await advise(P,tip('thinking',{decision:n}));eq([listTags(P),tags(P)],[['',''],[]]);
+    await advise(P,tip('ready',{decision:n,picks:['#0']}));eq(listTags(P),['Coach','']);
+    // and in one that is opened after the advice
+    await P.key('Escape');await P.click(P.card('Bear','.me'));eq(listTags(P),['Coach','']);
+    // gone with the coach, with a number of another question, and while looking back
+    await P.pass(1000);
+    for(const c of[tip('off'),tip('ready',{decision:n-1,picks:['#0']}),tip('failed',{decision:n,picks:['#0']})]){
+        await advise(P,tip('ready',{decision:n,picks:['#0']}));eq(tags(P),[['Bear','Coach']]);
+        await advise(P,c);eq(tags(P),[],c.state)}
+    await advise(P,tip('ready',{decision:n,picks:['#0']}));
+    S.frames.push(picture({at:1,nlog:1}));await P.pass(1000);await P.press(P.$('#prev'));eq(tags(P),[]);
+    await P.press(P.$('#live'));eq(tags(P),[['Bear','Coach']]);
+    // answered: gone at once
+    let free;S.hold=new Promise(r=>free=r);await P.pass(1000);await P.click(P.card('Bear','.me'));await P.option('Bear 2/2 attacks Ben');
+    await P.press('Done');eq([S.posts.length,tags(P)],[1,[]]);S.hold=null;free();await settle();
+    // a replay, a friend and a watcher
+    const R=await page(server({id:'g1',live:false,people:null,result:'Ben wins on turn 1',coach:tip('ready',{decision:5,picks:['#0']})}),null);
+    await R.pass(3000);eq(tags(R),[]);
+    for(const Q of[await page(friend('Ben',{ready:true,decision:5,view:V('land'),coach:tip('ready',{decision:5,picks:['#0']})})),
+        await page(server({people:['Ada'],decision:5,view:V('land')}))]){await Q.pass(2000);eq(tags(Q),[])}},
+async coachTagChangesNothing(){
+    const board=()=>{const view=ask('choose',[1,2,3].map(i=>target('#'+i,i<3?thing(i,'Mountain',{land:true}):beast(i,'Bear'))));
+        view.you.battlefield=view.question.choices.map(c=>c.card);Object.assign(view.question,{min:1,max:1});return view};
+    const sent=[];
+    for(const picks of[null,['#1','#3']]){
+        const S=coached({view:board(),coach:tip('thinking',{decision:5})});const P=await page(S);
+        const whole=()=>['.me','.them','#mid'].flatMap(s=>P.$(s).all());
+        const all=whole(),had=all.map(e=>[e.className,e.textContent,e.children.length,JSON.stringify(e.style)]);
+        if(picks){await advise(P,tip('ready',{decision:5,picks}));eq(tags(P).length,2);
+            const now=whole();assert(now.length==all.length&&now.every((e,i)=>e===all[i]),'nothing on the board came or went');
+            eq(now.map(e=>[e.className,e.textContent,e.children.length,JSON.stringify(e.style)]),had)}
+        await P.click(P.card('Bear','.me'));sent.push(P.posts())}
+    eq(sent[1],sent[0]);eq(sent[0].map(p=>p.answer),['#3'])},
 });
 }
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
@@ -6103,7 +6257,7 @@ class Seat(unittest.TestCase):
         self.assertRegex(HTML, r'<label hidden>Coach<select id="coach">')
 
     def test_coach_on_and_off(self):
-        self.played('coachOnAndOff')
+        self.played('coachOnAndOff', 'coachLate', 'coachNextGame')
         self.assertRegex(HTML, r'<label hidden>Coach <select id="coaching"></select></label><button id="concede"')
 
     def test_what_the_coach_says(self):
@@ -6130,6 +6284,30 @@ class Seat(unittest.TestCase):
             pure(['coaching', coach, passing, 5])[0],
             dict(text=f'Coach {name} suggests: Pass', why='So.', problem=''),
         )
+        coach = dict(state='ready', model=name, decision=5, why='')
+        # two that are called the same are told apart as their buttons tell them
+        hero = dict(zone='Battlefield', creature=True, power=2, toughness=2)
+        keyed = lambda c, word: dict(c, card=dict(c['card'], keywords=[word]))
+        pairs = [
+            ('attack', [offer('#0', 'attack', 'Heartfire Hero', **hero),
+                        keyed(offer('#1', 'attack', 'Heartfire Hero', **hero), 'Trample')]),
+            ('priority', [offer('#0', 'cast', 'Lightning Strike', zone='Hand'),
+                          offer('#1', 'cast', 'Lightning Strike', zone='Exile')]),
+            ('choose', [offer('#0', 'card', 'Goblin', zone='Battlefield', creature=True),
+                        keyed(offer('#1', 'card', 'Goblin', zone='Battlefield', creature=True), 'Flying')]),
+        ]  # fmt: skip
+        for kind, choices in pairs:
+            v = view(kind, choices)
+            words = [
+                pure(['coaching', dict(coach, picks=[i]), v, 5])[0]['text'].split(': ', 1)[1]
+                for i in ('#0', '#1')
+            ]
+            self.assertNotEqual(words[0], words[1], kind)
+            hint = next(x for x in pure(['choices', v])[0] if '#1' in x['ids'])['hint']
+            self.assertTrue(hint and words[1].endswith(f' ({hint})'), words)
+        # one that no other shares needs none
+        one = view('choose', [keyed(offer('#0', 'card', 'Goblin', zone='Battlefield'), 'Flying')])
+        self.assertNotIn('(', pure(['coaching', dict(coach, picks=['#0']), one, 5])[0]['text'])
 
     def test_the_suggested_move_is_marked(self):
         self.played('coachMarks')
@@ -6159,6 +6337,19 @@ class Seat(unittest.TestCase):
         self.played('coachChangesNothing')
         # the word takes no room, so no button grows
         self.assertIn('position:absolute', rule('.coach'))
+
+    def test_the_suggested_card_is_marked(self):
+        self.played('coachBoard')
+
+    def test_the_coachs_tag_changes_nothing(self):
+        self.played('coachTagChangesNothing')
+        # the word is drawn beside what is there, takes no click and no room
+        for part in ('position:absolute', 'pointer-events:none', 'content:attr(data-coach)'):
+            self.assertIn(part, rule('[data-coach]::before'))
+        css = HTML.split('<style>')[1].split('</style>')[0]
+        styled = re.findall(r'([^{}]*\[data-coach\][^{}]*)\{([^}]*)\}', css)
+        sizes = [(k, v) for k, v in styled if '::before' not in k]
+        self.assertEqual([v for _, v in sizes], ['position:relative'])
 
     def test_never_waits_for_the_coach(self):
         self.played('coachNeverWaited')
