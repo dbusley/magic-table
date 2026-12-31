@@ -5262,6 +5262,10 @@ async coachBoard(){
     const spell=ask('choose',[target('#0',{id:30,name:'Shock',zone:'Stack'}),target('#1',{id:31,name:'Opt',zone:'Stack'})],
         {stack:[{card:30,name:'Shock',by:'Ben',text:'Shock'},{card:31,name:'Opt',by:'Ben',text:'Opt'}]});
     eq(await one(spell,['#1']),[['Opt','Coach']]);
+    // two triggers of one card are one card
+    const bear=beast(1,'Bear'),triggers=ask('order',[0,1].map(i=>({id:'#'+i,kind:'trigger',card:bear,text:'Trigger '+i})));
+    triggers.you.battlefield=[bear];Object.assign(triggers.question,{min:2,max:2});
+    eq(await one(triggers,['#1','#0']),[['Bear','Coach']]);
     // every suggested attacker
     const attack=ask('attack',[creature('#0',1,'Bear'),creature('#1',2,'Ox'),creature('#2',3,'Elk')],{phase:'COMBAT_DECLARE_ATTACKERS'});
     attack.you.battlefield=[beast(1,'Bear'),beast(2,'Ox'),beast(3,'Elk')];Object.assign(attack.question,{min:0,max:3});
@@ -5298,21 +5302,32 @@ async coachBoard(){
     // a replay, a friend and a watcher
     const R=await page(server({id:'g1',live:false,people:null,result:'Ben wins on turn 1',coach:tip('ready',{decision:5,picks:['#0']})}),null);
     await R.pass(3000);eq(tags(R),[]);
-    for(const Q of[await page(friend('Ben',{ready:true,decision:5,view:V('land'),coach:tip('ready',{decision:5,picks:['#0']})})),
-        await page(server({people:['Ada'],decision:5,view:V('land')}))]){await Q.pass(2000);eq(tags(Q),[])}},
+    // with cards in the hand, so that there is something that could be tagged
+    const held=V('land');held.hand=held.question.choices.filter(c=>c.card).map(c=>c.card);
+    for(const Q of[await page(friend('Ben',{ready:true,decision:5,view:held,coach:tip('ready',{decision:5,picks:['#0']})})),
+        await page(server({people:['Ada'],decision:5,view:held}))]){await Q.pass(2000);assert(Q.can().length);eq(tags(Q),[])}},
 async coachTagChangesNothing(){
     const board=()=>{const view=ask('choose',[1,2,3].map(i=>target('#'+i,i<3?thing(i,'Mountain',{land:true}):beast(i,'Bear'))));
         view.you.battlefield=view.question.choices.map(c=>c.card);Object.assign(view.question,{min:1,max:1});return view};
+    // a click on a card, and one on the group of lands where the coach suggests the second of them
+    for(const[click,suggested,answer]of[[P=>P.card('Bear','.me'),['#1','#3'],'#3'],[P=>P.$('.me').querySelector('.ld'),['#2'],'#1']]){
     const sent=[];
-    for(const picks of[null,['#1','#3']]){
+    for(const picks of[null,suggested]){
         const S=coached({view:board(),coach:tip('thinking',{decision:5})});const P=await page(S);
         const whole=()=>['.me','.them','#mid'].flatMap(s=>P.$(s).all());
         const all=whole(),had=all.map(e=>[e.className,e.textContent,e.children.length,JSON.stringify(e.style)]);
-        if(picks){await advise(P,tip('ready',{decision:5,picks}));eq(tags(P).length,2);
+        if(picks){await advise(P,tip('ready',{decision:5,picks}));eq(tags(P).length,picks.length);
             const now=whole();assert(now.length==all.length&&now.every((e,i)=>e===all[i]),'nothing on the board came or went');
             eq(now.map(e=>[e.className,e.textContent,e.children.length,JSON.stringify(e.style)]),had)}
-        await P.click(P.card('Bear','.me'));sent.push(P.posts())}
-    eq(sent[1],sent[0]);eq(sent[0].map(p=>p.answer),['#3'])},
+        await P.click(click(P));sent.push(P.posts())}
+    eq(sent[1],sent[0]);eq(sent[0].map(p=>p.answer),[answer])}
+    // and a tagged card with more than one choice still opens its list, with the same entries
+    const two=ask('attack',[creature('#0',1,'Bear'),creature('#1',1,'Bear',9)],{phase:'COMBAT_DECLARE_ATTACKERS'});
+    two.you.battlefield=[beast(1,'Bear')];two.them.battlefield=[{id:9,name:'Jace',planeswalker:true,loyalty:4,zone:'Battlefield'}];
+    Object.assign(two.question,{min:0,max:2});
+    const S=coached({view:two,coach:tip('ready',{decision:5,picks:['#1']})});const P=await page(S);
+    eq(tags(P),[['Bear','Coach']]);await P.click(P.card('Bear','.me'));
+    eq([P.list(),S.posts],[['Bear 2/2 attacks Ben','Bear 2/2 attacks Jace (loyalty 4)'],[]])},
 });
 }
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
