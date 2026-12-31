@@ -46,7 +46,7 @@ const asks={main:ask(['pass','next','turn']),second:ask(['pass','next','turn'],{
 const frame={turn:7,phase:'MAIN1',active:'Ada',at:0,nlog:1,log:['Turn: Turn 7 (Ada)'],stack:[],players:[you,them].map(p=>({name:p.name,life:p.life,lib:p.library,
   hand:p==you?hand.map((n,i)=>({i:100+i,n})):[1,2,3,4].map(()=>({i:0,n:''})),gy:[],ex:[],bf:p.battlefield.map(c=>Object.assign({i:c.id,n:c.name},c.creature?{pt:'2/2'}:{l:1}))}))};
 // a server for each size, so that the sizes are measured at the same time
-const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null;const frames=[frame],posts=[];
+const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null,full=false;const frames=[frame],posts=[];
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   const send=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)},json=x=>send('application/json',JSON.stringify(x));
   if(u.pathname=='/')return send('text/html; charset=utf-8',page);
@@ -56,9 +56,9 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   if(req.method=='POST'){let body='';req.on('data',d=>body+=d);return req.on('end',()=>{if(req.url=='/answer')posts.push(JSON.parse(body).answer);if(!refuse)decision=0;json({error:refuse})})}
   if(u.pathname!='/game'){res.writeHead(404);return res.end()}
   const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
-  if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[]};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
+  if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[],fullControl:full};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
   json(a)});
-return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c}}};
+return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c},set full(f){full=f}}};
 
 // Scroll bars that take room, or none, whatever is plugged in. A Mac shows them for good only with a mouse, unless the
 // program is told: the argument is for this browser alone and changes no setting. It takes the place of the first page,
@@ -462,6 +462,53 @@ const whole=async size=>{const{at,run,comes,check}=await open(size);
 """
 
 
+# spec 094. Today's page is this one without the button, so it is measured with the button taken out
+FULL = r"""
+const fullControl=async([w,h,coached])=>{const{T,at,run,comes,check,SENTENCES}=await open([w,h]);
+  if(coached)T.coach={state:'off'};
+  const long=ask(['pass','next','turn'],{yourTurn:false,phase:'COMBAT_END'}),
+    stack=ask(['pass'],{yourTurn:false,phase:'UPKEEP',pool:{},stack:[{card:200,name:'Lightning Strike',by:'Ben',text:'x'}],
+      said:[{kind:'log',text:'Add To Stack: Ben cast Lightning Strike targeting [Ada]'}]});
+  // the heights of the top and the strip, and what of them is cut
+  const LOOK=`(()=>{const b=document.querySelector('#full'),head=document.querySelector('header'),q=document.querySelector('#q'),
+    out=[...head.children].filter(e=>e.offsetParent&&e.getBoundingClientRect().right>innerWidth+.5).map(e=>e.id||e.tagName);
+    const look=()=>({top:document.querySelector('#top').offsetHeight,strip:document.querySelector('#ask').offsetHeight});
+    const now=look(),shown=!b.hidden&&b.offsetWidth>0;b.hidden=true;const today=look(),had=[...head.children].filter(e=>e.offsetParent&&e.getBoundingClientRect().right>innerWidth+.5).map(e=>e.id||e.tagName);b.hidden=false;
+    return{now,today,shown,out:out.filter(x=>!had.includes(x)),q:q.scrollHeight>q.clientHeight+1||q.scrollWidth>q.clientWidth+1,text:q.textContent,
+      on:b.getAttribute('aria-pressed'),said:(()=>{const e=document.querySelector('#fullsaid'),r=e.getBoundingClientRect(),a=document.querySelector('#ask').getBoundingClientRect();return e.hidden?'':r.width>0&&r.top>=a.top&&r.right<=a.right&&r.bottom<=q.getBoundingClientRect().top+.5?e.textContent:'unseen'})(),label:b.scrollWidth>b.clientWidth+1}})()`;
+  for(const[what,view]of[['main',asks.main],['theirs',long],['stack',stack]])for(const on of[false,true]){
+    T.full=on;await comes(view);const got=await run(LOOK),name=`${at}${coached?' with a coach':''} ${what} ${on?'on':'off'}`;
+    check(got.shown&&got.on==String(on)&&got.said==(on?'Full control':''),`${name}: the button and the strip: ${JSON.stringify(got)}`);
+    check(got.now.top==got.today.top&&got.now.strip==got.today.strip,`${name}: the heights: ${JSON.stringify(got)}`);
+    check(!got.out.length&&!got.q&&!got.label,`${name}: cut: ${JSON.stringify(got)}`);
+    const cut=(await run(SENTENCES)).filter(s=>!s.whole);check(!cut.length,`${name}: a sentence is cut: ${JSON.stringify(cut)}`)}};
+// Nothing at the top is cut, and the top is no higher, than without the button: with the longest turn of each player, with
+// and without the coach and the link to the friend, and as a friend sees it
+const head=async([w,h])=>{const{at,run,comes,check}=await open([w,h]);await comes(asks.main);
+  const got=await run(`(()=>{const $=s=>document.querySelector(s),b=$('#full'),coach=$('#coaching').parentNode,link=$('#mylink'),stop=$('#stop'),pick=$('#pick');
+    const look=()=>({high:$('#top').offsetHeight,turn:$('#turn').clientWidth,cut:[...document.querySelectorAll('header *')].filter(e=>e.offsetParent&&!e.closest('ul,select')&&
+      (e.clientWidth&&e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth+.5)).map(e=>e.id||e.tagName)});
+    const out=[];for(const who of['Ada','Ben'])for(const step of['first main phase','combat first strike damage'])for(const has of['','coach','link','coach link','friend']){
+      $('#turn').textContent=who+String.fromCharCode(39)+'s turn 12: '+step;
+      coach.hidden=!has.includes('coach');link.hidden=!has.includes('link');stop.hidden=pick.hidden=has=='friend';
+      b.hidden=false;const now=look(),r=b.getBoundingClientRect(),c=$('#concede').getBoundingClientRect();b.hidden=true;const today=look();b.hidden=false;
+      const stacked=r.left<c.right&&c.left<r.right;
+      if(now.high>today.high||now.cut.some(x=>!today.cut.includes(x))||now.cut.includes('turn')&&now.turn<today.turn||stacked&&Math.max(r.top-c.bottom,c.top-r.bottom)<2)
+        out.push({who,step,has,now,today,gap:stacked?Math.max(r.top-c.bottom,c.top-r.bottom):null})}
+    return out})()`);
+  check(!got.length,`${at} the top: ${got.length} times, first ${JSON.stringify(got[0])}`)};
+"""
+HEAD_SIZES = (
+    '[[375,700],[390,844],[560,800],[700,800],[860,700],[861,700],[1000,700],[1099,700],[1100,700],[1239,700],'
+    '[1280,720],[1366,768],[1440,813],[1600,900]]'
+)
+FULL_PAGE_TASKS = (
+    'try{await Promise.all([[1440,813],[1280,720],[861,700],[390,844]]'
+    '.flatMap(([w,h])=>[[w,h],[w,h,true]]).map(fullControl));'
+    'await Promise.all(' + HEAD_SIZES + '.map(head))}'
+)
+
+
 def script(tasks):
     """The servers and windows of MEASURE, and these tasks."""
     return (
@@ -479,6 +526,8 @@ process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);proce
 SLIDE_PAGE = script('try{await slide([1440,813])}')
 PAY_PAGE = script('try{await Promise.all([[1440,813],[900,700],[390,844]].map(whole))}')
 DONE_PAGE = script('try{await Promise.all([[1440,813],[900,700]].map(done))}')
+
+FULL_PAGE = script(FULL + FULL_PAGE_TASKS)
 
 # the windows, the servers and the switch for the scroll bars of the script above, and these measurements
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
@@ -510,6 +559,9 @@ class Layout(unittest.TestCase):
 
     def test_done_stays_at_its_place(self):
         self.measure('permanent', DONE_PAGE)
+
+    def test_full_control_takes_no_room(self):
+        self.measure('permanent', FULL_PAGE)
 
     def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:

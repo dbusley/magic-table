@@ -2173,7 +2173,7 @@ async function friendsPort(S,url,o,json){
     const path=url.split('?')[0];
     const refuse=(status,text)=>({status,json:async()=>{throw Error(text)}});
     const picture=path.startsWith('/picture/');
-    if(!picture&&!['/game','/answer','/concede'].includes(path))return refuse(404,'Not found.');
+    if(!picture&&!['/game','/answer','/concede','/control'].includes(path))return refuse(404,'Not found.');
     if((o&&o.headers||{})['X-Magic-Seat']!==S.key)return refuse(403,'This link does not work.');
     // the pictures of spec 074
     if(picture){const key=path.slice(9);(S.got=S.got||[]).push(key);if(S.wait)await S.wait;
@@ -2190,7 +2190,8 @@ async function friendsPort(S,url,o,json){
     const frames=S.frames.slice(from).map(f=>Object.assign({},f,{players:f.players.map(p=>
         p.name==seat?p:Object.assign({},p,{hand:p.hand.map(()=>({i:0,n:''}))}))}));
     const a={id:S.game||'friend-1',live:S.live,result:S.result,pilots,frames,feed:[],cards:S.cards||{},
-        seat:{name:seat,decision:S.decision,pictures:S.pictures,problem:S.problem,revealed:S.revealed}};
+        seat:{name:seat,decision:S.decision,pictures:S.pictures,problem:S.problem,revealed:S.revealed,
+            fullControl:!!S.full}};
     // the app sends a friend none: the page must show none even so
     if(S.coach)a.seat.coach=S.coach;
     if(S.keys)a.pictures=S.keys;
@@ -2241,7 +2242,7 @@ async function serve(S,url,o){
     if(S.decks)a.decks=S.decks;
     if(S.format)a.format=S.format;
     if(hide&&S.people.includes(as)){a.seat={name:as,decision:S.decision,pictures:S.pictures,problem:S.problem,
-        revealed:S.revealed};
+        revealed:S.revealed,fullControl:!!S.full};
         if(S.coach)a.seat.coach=S.coach;
         if(S.decision&&S.decision!=+q.get('decision')){a.seat.view=JSON.parse(JSON.stringify(S.view));
             // a saved view may be of the other seat
@@ -2336,6 +2337,46 @@ async function page(S,more){
 async function comes(P,view,decision,more){Object.assign(P.S,{view,decision},more);await P.pass(1000)}
 """
 PAGE_SCENARIOS = r"""
+const WORDS=[
+    "theirs UPKEEP | Ben's turn: upkeep. | Goes on to the draw step.",
+    "theirs DRAW | Ben's turn: draw step. | Goes on to the first main phase.",
+    "theirs MAIN1 | Ben's turn: first main phase. | Goes on to combat.",
+    "theirs COMBAT_BEGIN | Ben's turn: start of combat. | Goes on to attacks.",
+    "theirs COMBAT_DECLARE_ATTACKERS | Ben's turn: no attackers. | Goes on to the end of combat.",
+    "theirs COMBAT_END | Ben's turn: end of combat. | Goes on to the second main phase.",
+    "theirs MAIN2 | Ben's turn: second main phase. | Goes on to the end step.",
+    "theirs END_OF_TURN | Ben's turn: end step. | Goes on to your turn.",
+    "mine UPKEEP | Your upkeep. | Goes on to the next step.",
+    "mine DRAW | Your draw step. | Goes on to the next step.",
+    "mine MAIN1 | Your first main phase. | Goes to combat. You can still play cards in your second main phase.",
+    "mine COMBAT_BEGIN | Your start of combat. | Goes on to the next step.",
+    "mine COMBAT_DECLARE_ATTACKERS | Your turn: no attackers. | Goes on to the end of combat.",
+    "mine COMBAT_END | Your end of combat. | Goes on to the next step.",
+    "mine MAIN2 | Your second main phase. | Goes on to the end step.",
+    "mine END_OF_TURN | Your end step. | Ends your turn.",
+    "theirs COMBAT_DECLARE_ATTACKERS | Ben's turn: after attacks. | Goes on to blocks.",
+    "theirs COMBAT_DECLARE_BLOCKERS | Which creatures block? Click a creature, then what it blocks. | ",
+    "theirs COMBAT_DECLARE_BLOCKERS | Ben's turn: after blocks. | Goes on to damage.",
+    "theirs COMBAT_FIRST_STRIKE_DAMAGE | Ben's turn: first strike damage. | Goes on to the next step of combat.",
+    "theirs COMBAT_DAMAGE | Ben's turn: combat damage. | Goes on to the end of combat.",
+    "mine COMBAT_DECLARE_ATTACKERS | Which creatures attack? Click them. | ",
+    "mine COMBAT_DECLARE_ATTACKERS | Your attack, after attackers. | Goes on to blocks.",
+    "mine COMBAT_DECLARE_BLOCKERS | Your turn: after blocks. | Goes on to the next step.",
+    "mine COMBAT_FIRST_STRIKE_DAMAGE | Your turn: first strike damage. | Goes on to the next step.",
+    "mine UPKEEP | Choose a target for Shock: Shock deals 2 damage to any target. | ",
+    "mine UPKEEP | Your Shock is on the stack. | Lets your spell resolve.",
+    "mine UPKEEP | Choose a target for Prodigal Pyromancer: {T}: Prodigal Pyromancer deals 1 damage to any target. | ",
+    "mine UPKEEP | Your ability of Prodigal Pyromancer is on the stack. | Lets your ability resolve.",
+    "mine UPKEEP | Your spell or ability from Shock is on the stack. | Lets it resolve.",
+    "mine MAIN1 | Your Raging Goblin is on the stack. | Lets your spell resolve.",
+    "mine MAIN1 | Your ability of Soul Warden is on the stack. | Lets your ability resolve.",
+    "mine COMBAT_DAMAGE | Your turn: combat damage. | Goes on to the next step.",
+    "mine CLEANUP | Discard down to your hand size. Click them. Pick 2. | ",
+    "mine CLEANUP | Put your triggers in order. The first one you pick resolves last. | ",
+    "mine CLEANUP | Your ability of Bone Miser is on the stack. | Lets your ability resolve.",
+    "mine CLEANUP | Your cleanup step. | Goes on to the next step.",
+    "theirs CLEANUP | Ben has an ability of Bone Miser on the stack. | Bone Miser resolves.",
+    "theirs CLEANUP | Ben's turn: cleanup step. | Goes on to your turn."];
 const V=name=>JSON.parse(JSON.stringify(INPUT.views[name][0])),eq=assert.deepStrictEqual;
 // a small question made by hand
 const ask=(kind,choices,more)=>Object.assign({phase:'MAIN1',yourTurn:true,you:{name:'Ada'},them:{name:'Ben'},
@@ -2588,6 +2629,127 @@ async concedeInPanel(){
     // a game whose first question has not come
     const W=await page(server({}));
     eq([W.q(),W.names('header').includes('Concede')],['Waiting for Ben',true])},
+async fullControl(){
+    const mine=ask('priority',[way('pass'),way('next'),way('turn')]);
+    const theirs=(phase,more)=>ask('priority',[way('pass'),way('next')],Object.assign({phase,yourTurn:false,turn:4},more));
+    const S=server({decision:5,view:mine});const P=await page(S);const b=P.$('#full');
+    // what the strip says, from the top: Full control while that is on, then the question
+    const strip=()=>(P.$('#fullsaid').hidden?'':P.$('#fullsaid').textContent+'. ')+P.q();
+    const order=P.$('#ask').all().map(e=>e.id);assert(order.indexOf('fullsaid')>=0&&order.indexOf('fullsaid')<order.indexOf('q'));
+    const is=()=>[b.hidden,b.getAttribute('aria-pressed'),strip()];
+    const sentence=()=>P.$('#skip-pass').textContent;
+    eq(is(),[false,'false','Your first main phase.']);
+    assert(b.parent===P.$('header'));eq([P.words(b),b.getAttribute('title')],['Full control',
+        'You are asked at every step at which you may act, also in the other player\'s turn. The game takes longer.']);
+    // what was clicked is sent, and the button shows what the server says
+    await P.press(b);await P.pass(1000);
+    eq(S.posts,[['/control',{as:'Ada',game:'g1',on:true}]]);eq(is(),[false,'false','Your first main phase.']);
+    // the question that is open stays, and the strip says Full control before it
+    S.full=true;await P.pass(1000);eq(is(),[false,'true','Full control. Your first main phase.']);
+    // after a reload, and in a second tab
+    const B=await page(S);eq([B.$('#full').getAttribute('aria-pressed'),B.$('#fullsaid').hidden,B.q()],['true',false,'Your first main phase.']);H=P;
+    const fight=[{attacker:1,blockers:[]}],bear=power=>({name:'Ben',battlefield:[{id:1,name:'Bear',creature:true,power,toughness:2}]});
+    // the step that comes next in the other turn
+    let n=5;
+    for(const[phase,next,more]of [['UPKEEP','the draw step'],['UPKEEP','the first main phase',{turn:1}],['DRAW','the first main phase'],
+        ['MAIN1','combat'],['COMBAT_BEGIN','attacks'],['COMBAT_DECLARE_ATTACKERS','the end of combat'],
+        ['COMBAT_DECLARE_ATTACKERS','blocks',{combat:fight}],['COMBAT_DECLARE_BLOCKERS','damage',{combat:fight,them:bear(2)}],
+        ['COMBAT_DECLARE_BLOCKERS','the end of combat',{combat:fight,them:bear(0)}],['COMBAT_DECLARE_BLOCKERS','the end of combat'],
+        ['COMBAT_FIRST_STRIKE_DAMAGE','the next step of combat',{combat:fight,them:bear(2)}],['COMBAT_DAMAGE','the end of combat'],['COMBAT_END','the second main phase'],
+        ['MAIN2','the end step'],['END_OF_TURN','your turn'],['CLEANUP','your turn']]){
+        await comes(P,theirs(phase,more),++n);eq(sentence(),`Goes on to ${next}.`,phase)}
+    // and while nothing is asked
+    await comes(P,theirs('UPKEEP'),0);eq(strip(),'Full control. Waiting for Ben');
+    // the switch changes while a question is open, and the sentence under Pass with it
+    await comes(P,theirs('UPKEEP'),++n);eq(sentence(),'Goes on to the draw step.');
+    S.full=false;await P.pass(1000);eq(sentence(),'Lets this step go. You may be asked again this turn.');
+    S.full=true;await P.pass(1000);eq(sentence(),'Goes on to the draw step.');
+    // on your own turn too, under Pass and on the phase that passes
+    const own=(phase,more)=>ask('priority',[way('pass'),way('next'),way('turn')],Object.assign({phase,turn:5},more));
+    const mains='Goes to combat. You can still play cards in your second main phase.';
+    const turn=async full=>{for(const[phase,without,withIt,more]of [['UPKEEP'],['DRAW'],['MAIN1',mains],['COMBAT_BEGIN'],
+            ['COMBAT_DECLARE_ATTACKERS','Goes on to blocks.',null,{combat:fight}],
+            ['COMBAT_DECLARE_ATTACKERS','Goes on to blocks.','Goes on to the end of combat.'],['COMBAT_DECLARE_BLOCKERS'],
+            ['COMBAT_DAMAGE'],['COMBAT_END'],['MAIN2','Ends your turn.','Goes on to the end step.'],
+            ['END_OF_TURN',null,'Ends your turn.'],['CLEANUP']]){
+        S.full=full;await comes(P,own(phase,more),++n);
+        const want=full&&withIt||without||'Goes on to the next step.';eq(sentence(),want,phase+' '+full);
+        if(phase=='MAIN2')eq(P.$('#phases').querySelectorAll('button').find(x=>x.dataset.p=='End').title,'Pass. '+want)}};
+    await turn(true);await turn(false);
+    // and where a land is left
+    for(const[full,text,yes]of [[true,'You can still play a land this turn. Leave your second main phase anyway?','Pass'],
+            [false,'You can still play a land this turn. End your turn anyway?','End turn']]){
+        S.full=full;await comes(P,ask('priority',[way('#0','play'),way('pass')],{phase:'MAIN2',turn:5}),++n);
+        await P.press('Pass');eq([P.$('#st').textContent,P.$('#yes').textContent],[text,yes]);await P.pass(500);await P.press(P.$('#back'))}
+    S.full=true;await comes(P,theirs('UPKEEP'),0);
+    // off again, and it is as it was
+    await P.press(b);eq(S.posts.at(-1),['/control',{as:'Ada',game:'g1',on:false}]);
+    S.full=false;await P.pass(1000);eq(is(),[false,'false','Waiting for Ben']);
+    await comes(P,theirs('UPKEEP'),++n);eq([sentence(),strip()],['Lets this step go. You may be asked again this turn.',"Ben's turn: upkeep."]);
+    // refused, and not arrived: the button stays, and the strip says why
+    S.refuse='The table did not take it. Try again.';await P.press(b);await P.pass(1000);
+    eq([b.getAttribute('aria-pressed'),P.$('#told').textContent],['false',S.refuse]);
+    S.refuse='';await P.press(b);await P.pass(1000);eq(P.$('#told').textContent,'');
+    const sends=S.posts.length;S.down=true;await P.press(b);S.down=false;eq(S.posts.length,sends);
+    eq([b.getAttribute('aria-pressed'),P.$('#told').textContent],['false','The server gave no answer.']);
+    // what Forge decides for you says when one is asked
+    assert(P.$('#forge').textContent.includes('before the attack when something has just become a creature'));
+    assert(P.$('#forge').textContent.includes('With Full control you are asked at every step'));
+    // none between games, in a replay and for who watches
+    Object.assign(S,{live:false,result:'Ben wins on turn 1',over:'Finished.'});await P.pass(2000);eq(b.hidden,true);
+    Object.assign(S,{id:'old'});P.$('#pick').onchange({target:{value:'old'}});await P.pass(1000);eq(b.hidden,true,'a replay');
+    const W=await page(server({people:null}));eq(W.$('#full').hidden,true);
+    // a friend's names no seat
+    const F=friend('Ben');F.ready=true;const R=await page(F);await comes(R,mine,5);
+    await R.press(R.$('#full'));eq(F.posts.at(-1),['/control',{game:'friend-1',on:true}]);
+    F.full=true;await R.pass(1000);eq([R.$('#full').getAttribute('aria-pressed'),R.$('#fullsaid').hidden,R.q()],['true',false,'Your first main phase.'])},
+async fullWords(){
+    const S=server({decision:0,view:null,full:true});const P=await page(S);let n=0;
+    const names={You:'Ada',Them:'Ben'};
+    const at=async v=>{v=JSON.parse(JSON.stringify(v));for(const x of v.stack||[])x.by=names[x.by]||x.by;await comes(P,v,++n);await P.pass(20000)};
+    const words=()=>{const p=P.$('#skip-pass')||P.$('#skip-ok');return[P.q(),p?p.textContent:'']};
+    // each question once, in the order in which the engine came to it
+    const table=async()=>{const rows=[];for(const name of['quiet','combat','own','cleanup','theirCleanup'])for(const v of INPUT.stepped[name].views){await at(v);
+        const row=`${v.yourTurn?'mine':'theirs'} ${v.phase} | ${words().join(' | ')}`;if(!rows.includes(row))rows.push(row)}return rows};
+    eq(await table(),WORDS);
+    // without it every question reads as before
+    S.full=false;const off=await table();
+    for(const q of['theirs COMBAT_DECLARE_ATTACKERS | Ben\'s turn: after attacks. |','mine COMBAT_DECLARE_ATTACKERS | Your attack, after attackers. |',
+            'mine COMBAT_DECLARE_BLOCKERS | Your after blocks. |','mine COMBAT_FIRST_STRIKE_DAMAGE | Your first strike damage. |',
+            'mine COMBAT_DAMAGE | Your combat damage. |','mine MAIN1 | Your Soul Warden is on the stack. |',
+            'theirs CLEANUP | Ben has Bone Miser on the stack. |'])
+        assert(off.some(row=>row.startsWith(q)),q+' not in '+JSON.stringify(off))},
+async fullStack(){
+    const S=server({decision:0,view:null,full:true});const P=await page(S);let n=0;
+    // whether what is on top is a spell or an ability, the same under Pass as in the strip. Every view is one the engine made
+    const is=async(name,i,strip,under)=>{await comes(P,JSON.parse(JSON.stringify(INPUT.stepped[name].views[i])),++n);await P.pass(20000);
+        eq([P.q(),P.$('#skip-pass').textContent],[strip,under],name+' '+i+' '+S.full)};
+    const spell=x=>[`Your ${x} is on the stack.`,'Lets your spell resolve.'],ability=x=>[`Your ability of ${x} is on the stack.`,'Lets your ability resolve.'];
+    const isamaru='Isamaru, Hound of Konda',oloro='Oloro, Ageless Ascetic';
+    // a sacrificed token is in no zone: the first question, which has the log's line, and the second
+    for(const i of[7,10])await is('clue',i,...ability('Clue Token'));
+    // an ability from the command zone, and a commander that is cast from it
+    for(const i of[0,3])await is('oloro',i,...ability(oloro));
+    for(const i of[4,7])await is('commander',i,...spell(isamaru));
+    await is('clue',4,...spell('Thraben Inspector'));await is('clue',5,...ability('Thraben Inspector'));
+    // an instant whose line was told before: the view cannot tell it from an ability
+    await is('twice',4,...spell('Shock'));await is('twice',5,'Your spell or ability from Shock is on the stack.','Lets it resolve.');
+    // without full control every word is as before
+    S.full=false;const before=(x,line)=>[line||`Your ${x} is on the stack.`,'Lets your spell resolve.'];
+    await is('clue',7,...before('',ability('Clue Token')[0]));await is('clue',10,...before('Clue Token'));
+    await is('oloro',0,...before('',ability(oloro)[0]));await is('oloro',3,...before(oloro));await is('twice',5,...before('Shock'))},
+async fullSince(){
+    const S=server({decision:0,view:null,full:true});const P=await page(S);let n=0;
+    const told=()=>P.$('#went').textContent.split('\n');
+    const none='There was no attack: none of your creatures could.',ended='Your turn ended.';
+    // a turn of yours with no creature, and one with an attack, each answered question by question
+    for(const[name,want]of[['quiet',[['COMBAT_DECLARE_ATTACKERS',none],['UPKEEP',ended]]],['combat',[['UPKEEP',ended]]]]){
+        const{views,answers}=INPUT.stepped[name],got=[];
+        for(let i=0;i<views.length;i++){await comes(P,JSON.parse(JSON.stringify(views[i])),++n);await P.pass(20000);
+            for(const line of told())if(line==none||line==ended)got.push([views[i].phase,line]);
+            if(views[i].question.kind=='priority')await P.press(answers[i]=='ok'?'OK':'Pass');
+            else{S.decision=0;await P.pass(1000)}}
+        eq(got,want,name)}},
 async concedeKeepsFocus(){
     const S=server({decision:5,view:V('land')});const P=await page(S);const give=P.$('#concede');
     const asks=async()=>{await P.press(give);eq(P.$('#sure').open,true);await P.pass(500);await P.press(P.$('#back'))};
@@ -2907,7 +3069,7 @@ async friendPlays(){
         // nothing of the menu can be seen or reached: each is hidden, or in a dialog that is shut
         const seen=e=>{for(;e;e=e.parent)if(e.hidden||e.tagName=='DIALOG'&&!e.open)return false;return true};
         for(const id of ['#new','#stop','#pick','#go','#ada','#invite','#copylink','#link','#nolink','#decks','#b_text','#b_save'])eq(seen(P.$(id)),false,id);
-        eq(P.names('header'),['Concede']);eq([P.$('#menu').open,P.$('#sure').open],[false,false]);
+        eq(P.names('header'),['Concede','Full control']);eq([P.$('#menu').open,P.$('#sure').open],[false,false]);
         // by a click on a card, and by a button, once
         await P.click(P.card('Multiversal Passage','.me'));await P.click(P.card('Multiversal Passage','.me'),2);
         eq([S.posts.length,S.posts[0][1].decision],[1,5]);
@@ -5854,7 +6016,10 @@ def played(only=None):
     start = start.replace(begins, begins + "H.curved=(H.curved||0)+1;if(H.breakCurve)throw Error('broken');\n")
     with open(os.path.join(ROOT, 'tests', 'engine_views_087.json'), encoding='utf-8') as f:
         asked = json.load(f)
-    sent = dict(tree=Tree().root, views=views(), asked=asked, only=only)
+    # every question of turns played with full control on (spec 094), as the engine asked them
+    with open(os.path.join(ROOT, 'tests', 'engine_views_094.json'), encoding='utf-8') as f:
+        stepped = json.load(f)
+    sent = dict(tree=Tree().root, views=views(), asked=asked, stepped=stepped, only=only)
     return page_run(PAGE_HARNESS + start + PAGE_SCENARIOS, sent)
 
 
@@ -5893,6 +6058,9 @@ class Seat(unittest.TestCase):
         self.assertIn('width:104px', rule('.h .c'))
         self.assertIn('min-height:58px', rule(full + '.c:not(.x)'))
         self.assertIn('display:none', rule('.h.small>.c>img,.h.bare>.c>img'))
+
+    def test_full_control(self):
+        self.played('fullControl', 'fullWords', 'fullStack', 'fullSince')
 
     def test_every_choice_in_words(self):
         saved = views()

@@ -722,7 +722,8 @@ class SeatViewTest {
             List.of(said),
             question,
             new LinkedHashMap<>(Map.of(hard, new SeatView.Info("", "", "", ""))),
-            null);
+            null,
+            false);
     String escaped =
         "q\\\" b\\\\ n\\n r\\r t\\t c\\u0001 d\\u007f e\\u0085 s\\u2028\\u2029 é 中 😀"
             + " h\\ud800 l\\udc00";

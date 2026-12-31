@@ -34,9 +34,10 @@ import java.util.regex.Pattern;
  * <p>A person's seat is asked with json requests. The file views has a view on each line, and the
  * answers go into the file answers. A line may also be WAIT, DROP, DROPPING, HANG, EXIT, RAW text
  * or, after a view, REJECT why, which refuses its first answer. While the file think is there, no
- * question comes. The pictures wait while the file block holds the number of a question that has
- * been asked, and are dropped while the file blind does. The file now is the picture, if it is
- * there.
+ * question comes. A line that switches full control is written into the file control, and is
+ * refused while the file nocontrol is there. The pictures wait while the file block holds the
+ * number of a question that has been asked, and are dropped while the file blind does. The file now
+ * is the picture, if it is there.
  *
  * <p>Two people may play. Each is then asked from views-NAME if it is there, and views otherwise,
  * and their files are answers-NAME and asked-NAME-N.
@@ -64,6 +65,7 @@ public class Duel {
     // "-NAME" when two people play, so that each has its own files.
     String suffix = "";
     final StringBuilder answers = new StringBuilder();
+    final StringBuilder controls = new StringBuilder();
     List<String> views = List.of();
     int line;
     int decision;
@@ -367,6 +369,14 @@ public class Duel {
 
   /** What the table answers a json request. A line that is no JSON ends with a line break too. */
   private static String json(Seat seat, List<String> commands) throws IOException {
+    if (commands.size() == 1 && commands.get(0).startsWith("control ")) {
+      if (has("nocontrol")) {
+        return "{\"rejected\":\"not the current decision\"}\n";
+      }
+      seat.controls.append(commands.get(0)).append('\n');
+      put("control" + seat.suffix, seat.controls.toString());
+      return "{\"fullControl\":" + commands.get(0).endsWith(" on") + "}\n";
+    }
     List<String> views = seat.views;
     if (seat.over) {
       put("again", "");

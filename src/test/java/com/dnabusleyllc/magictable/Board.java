@@ -20,6 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 /**
@@ -62,6 +63,10 @@ final class Board {
   static List<Board> persons;
 
   final ClaudeController.Seat seat;
+
+  /** null unless a person has their seat too. */
+  final ClaudeController.Seat theirSeat;
+
   final Game game;
   final Player you, them;
   final ClaudeController pilot;
@@ -81,13 +86,23 @@ final class Board {
 
   /** name: what your player is called. The log is told only under the names of a real game. */
   Board(GameType format, boolean person, String name) {
+    this(format, person, name, false);
+  }
+
+  /** A board with a person in both seats. */
+  static Board twoPeople() {
+    return new Board(GameType.Constructed, true, "You", true);
+  }
+
+  private Board(GameType format, boolean person, String name, boolean both) {
+    theirSeat = both ? new ClaudeController.Seat("Them", "their key", true) : null;
     seat = new ClaudeController.Seat(name, "key", person || persons != null);
     if (persons != null) persons.add(this);
     GameRules rules = Duel.rules(format);
     RegisteredPlayer p1 = new RegisteredPlayer(new Deck("you")),
         p2 = new RegisteredPlayer(new Deck("them"));
     p1.setPlayer(new ClaudeController.Lobby(seat));
-    p2.setPlayer(new LobbyPlayerAi("Them", null));
+    p2.setPlayer(both ? new ClaudeController.Lobby(theirSeat) : new LobbyPlayerAi("Them", null));
     game = new Match(rules, List.of(p1, p2), "Board").createGame();
     you = game.getPlayers().get(0);
     them = game.getPlayers().get(1);
@@ -270,6 +285,64 @@ final class Board {
     thread.setDaemon(true);
     thread.start();
     return task;
+  }
+
+  /** A step of this turn of theirs or yours, from which the game is then played on. */
+  void begin(PhaseType phase, boolean yourTurn) {
+    step(phase, yourTurn);
+    game.getPhaseHandler().setPriority(yourTurn ? you : them);
+  }
+
+  /** What a person is asked while the game is played: their view. The answer is the return. */
+  interface Answers {
+    String to(ClaudeController.Seat asked, Map<String, Object> view);
+  }
+
+  /**
+   * Plays the game on, on a thread of its own as the table does, until this holds before a step of
+   * the engine. Every question of a person is answered.
+   */
+  void play(BooleanSupplier until, Answers answers) throws Exception {
+    Future<?> playing =
+        start(
+            p -> {
+              while (!until.getAsBoolean() && !game.isGameOver())
+                game.getPhaseHandler().mainLoopStep();
+              return null;
+            });
+    List<ClaudeController.Seat> seats = new ArrayList<>(List.of(seat));
+    if (theirSeat != null) seats.add(theirSeat);
+    long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+    while (!playing.isDone()) {
+      if (System.nanoTime() > end) throw new AssertionError("the game does not go on\n" + text());
+      for (ClaudeController.Seat s : seats) {
+        String open = s.requestView(List.of(), 5);
+        if (!open.startsWith("{\"decision\"")) continue;
+        Map<String, Object> read = SeatText.map(Json.read(open));
+        String answer = answers.to(s, SeatText.map(read.get("view")));
+        s.requestView(List.of("D" + SeatText.num(read, "decision"), answer), 0);
+      }
+    }
+    playing.get();
+  }
+
+  /** Whether the game is at this step of this turn. */
+  boolean at(PhaseType phase, boolean yourTurn) {
+    PhaseHandler ph = game.getPhaseHandler();
+    return ph.getPhase() == phase && ph.getPlayerTurn() == (yourTurn ? you : them);
+  }
+
+  /** Resolves this card's ability that makes a creature, as if its player had used it. */
+  void animate(Card c) {
+    SpellAbility sa =
+        c.getSpellAbilities().stream()
+            .filter(a -> a.getApi() == ApiType.Animate)
+            .findFirst()
+            .orElseThrow();
+    sa.setActivatingPlayer(c.getController());
+    game.getStack().add(sa);
+    game.getStack().resolveStack();
+    if (!c.isCreature()) throw new AssertionError(c + " is no creature\n" + text());
   }
 
   /** Everything the seat has been told, its own answers included. */

@@ -2004,7 +2004,7 @@ class TableTest {
       assertEquals("friend", shown.get("id").asString());
       assertEquals("[\"a friend\",\"you\"]", shown.get("pilots").toString());
       assertEquals(
-          List.of("decision", "name", "pictures", "problem", "revealed", "view"),
+          List.of("decision", "fullControl", "name", "pictures", "problem", "revealed", "view"),
           sorted(shown.get("seat")));
       assertEquals("Ben", shown.at("/seat/name").asString());
       // Without a new question there is no view.
@@ -2018,7 +2018,7 @@ class TableTest {
       ((ArrayNode) PersonTest.field(table, "feed")).addObject().put("who", "Ada");
       assertEquals("[]", table.shownToFriend(0, 0).get("feed").toString());
       assertEquals(
-          List.of("decision", "name", "pictures", "problem", "revealed", "view"),
+          List.of("decision", "fullControl", "name", "pictures", "problem", "revealed", "view"),
           sorted(table.shownToFriend(0, 0).get("seat")));
     } finally {
       table.stop();
