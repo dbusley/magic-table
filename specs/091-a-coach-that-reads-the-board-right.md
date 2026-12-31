@@ -154,6 +154,4 @@ About 170 lines of code are expected, 30 of them in Java.
 
 ## 7. Open questions
 
-1. **Only for the coach, or for models that play too?** The same gaps may cost a playing model games. But a change of the pilots' prompts makes older results useless for comparison. Suggestion: only for the coach now, and try it for pilots in a test of its own when it has helped here.
-2. **May the table tell which spells can only hit your own cards?** This was the most frequent mistake. It needs a small change in the table's Java and a new `runtime.zip`. The model cannot be told exactly without it. Suggestion: yes.
-3. **When is it built?** It changes the same files as 087. Suggestion: right after 087, before 085.
+None
