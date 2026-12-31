@@ -517,3 +517,4 @@ Not specs yet. In the order that seems most useful.
 70. **The page says what happened.** Blocks, targets, X, spells that did nothing, the first hand while you wait, and about ten small things. Drafted as spec 088.
 71. **The page in files that people can read.** The source of `viewer.html` split by subject, with one statement on each line, put together by `make page`, and with Prettier as a check from then on. No change in what the page does. Known debt 6 of `docs/ARCHITECTURE.md`. Drafted as spec 089.
 72. **The format of Java and Python is checked.** Everything is formatted once, and `make verify` checks it from then on, with fixed versions of google-java-format and ruff. Drafted as spec 090.
+73. **The coach reads the board right.** It is told where a card is, what it does, how much mana there is, and which spells can only hit your own cards. And the page keeps its reason in sight. Drafted as spec 091.
