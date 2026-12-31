@@ -1,6 +1,6 @@
 ---
 id: "092-easier-for-a-new-player"
-title: "Triggers by themselves, a clear sign for your turn, and a sound at the end"
+title: "Triggers by themselves, clearer words, a clear sign for your turn, and a sound at the end"
 version: 1
 status: draft
 depends_on:
@@ -22,11 +22,11 @@ touches:
   - "specs/README.md"
 ---
 
-# Spec 092: Triggers by themselves, a clear sign for your turn, and a sound at the end
+# Spec 092: Triggers by themselves, clearer words, a clear sign for your turn, and a sound at the end
 
 ## 1. Purpose
 
-On 2026-12-30 a newer player tried the page without help. Putting triggers in order confused her, and it was not obvious enough when it was her turn. The owner likes the sounds of spec 078 and wants one for a win and one for a loss.
+On 2026-12-30 a newer player tried the page without help. Putting triggers in order confused her, and it was not obvious enough when it was her turn. The gold line in the strip says what happened since the last choice, but not that this is what it is, and it has sentences that say nothing. The owner likes the sounds of spec 078 and wants one for a win and one for a loss.
 
 ## 2. Non-goals
 
@@ -67,6 +67,16 @@ The text of spec 085 flies by once. This stays:
 - It does not depend on color alone, because the words say the same. A screen reader hears nothing new.
 - Nothing on the board moves or changes its size.
 
+### The gold line
+
+- It starts with `Since your last action:` in plain letters, and then says what happened, in gold: `Since your last action: Ben lost Tersa Lightshatter.` Without anything to say, neither is there.
+- **These sentences go:** `Your turn ended.`, `... went by, as you asked.` and `... went by without a question. You are only asked when you have something to play.` The edge, the badge and the text that flies by say whose turn it is.
+- If the other player had a whole turn meanwhile, the line says what they did in it, as "What happened" words it, the last three things at most: `Ben played Mountain. Ben cast Tersa Lightshatter. You went from 13 to 12 life.` If they did nothing: `Ben did nothing on Ben's turn 9.`
+- `There was no attack: none of your creatures could.`, the cards that somebody lost and a spell that did nothing (spec 088) stay.
+- Things stand in the order in which they happened. The line is one line high as today, and pointing at it shows all of it.
+- What was refused, a lost connection and other errors are no part of it and have no such beginning.
+- The list that opens is called `Since your last action` too, so that one thing has one name.
+
 ### A sound at the end
 
 | When | Sound |
@@ -95,18 +105,20 @@ The text of spec 085 flies by once. This stays:
   Check: tests/test_layout.py::Layout.test_the_edge_moves_nothing
 - **AC-7** A win and a loss, also by conceding and for a friend, have their sound once, and the other cases have none. Length and loudness are within the limits.
   Check: tests/test_viewer.py::Seat.test_a_sound_at_the_end
-- **AC-8** The saved prompts are unchanged.
+- **AC-8** The gold line begins with `Since your last action:` and has the lines of section 4: after a whole turn of the other player with three, with five and with no actions, after a lost creature, and with nothing to say. The three sentences that go are nowhere on the page, and a refusal has no such beginning.
+  Check: tests/test_viewer.py::Seat.test_since_your_last_action
+- **AC-9** The saved prompts are unchanged.
   Check: tests/test_prompts.py::Prompts.test_saved_prompts
-- **AC-9** It is clearer, and the sounds are not annoying.
+- **AC-10** It is clearer, and the sounds are not annoying.
   Check: manual: win a game and lose one. Look away in between, and see whether the page tells you at a glance that it is your move. Best with a new player again
 
 ## 6. Context files
 
 - `ClaudeController.java`: `askOrder` and `orderSimultaneousSa`. The super class is Forge's AI.
-- `viewer.html`: `panel`, `happened`, `phases`, `sounds`, `tone`, `TUNES`, and the panel `#forge`.
+- `viewer.html`: `wentBy`, `since`, `tellSince`, `panel`, `happened`, `phases`, `sounds`, `tone`, `TUNES`, and the panel `#forge`.
 - `tests/test_viewer.py`: two tests allow `sound` as the only stored value.
 
-About 170 lines of code are expected, 15 of them in Java.
+About 200 lines of code are expected, 15 of them in Java.
 
 ## 7. Open questions
 

@@ -517,5 +517,5 @@ Not specs yet. In the order that seems most useful.
 70. **The page says what happened.** Blocks, targets, X, spells that did nothing, the first hand while you wait, and about ten small things. Drafted as spec 088.
 71. **The page in files that people can read.** The source of `viewer.html` split by subject, with one statement on each line, put together by `make page`, and with Prettier as a check from then on. No change in what the page does. Known debt 6 of `docs/ARCHITECTURE.md`. Drafted as spec 089.
 72. **The format of Java and Python is checked.** Everything is formatted once, and `make verify` checks it from then on, with fixed versions of google-java-format and ruff. Drafted as spec 090.
-74. **Easier for a new player.** Triggers put in order by themselves, with a setting for by hand, a lasting sign that it is your turn, and a sound for a win and a loss. From a test with a newer player. Drafted as spec 092.
+74. **Easier for a new player.** Triggers put in order by themselves, with a setting for by hand, a lasting sign that it is your turn, a gold line that says what it is, and a sound for a win and a loss. From a test with a newer player. Drafted as spec 092.
 75. **Lands at a glance.** Tapped and untapped ones apart, colored signs for the mana that a land can make now, and plain sentences for complicated lands. Drafted as spec 093.
