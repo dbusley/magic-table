@@ -241,6 +241,17 @@ const windows=async size=>{const{at,run,comes,check,SENTENCES}=await open(size);
       const out=await run(BUTTONS);check(!out.length,`${at} ${name}, ${state}: out of reach: ${out}`);
       for(const p of await run(SENTENCES))check(p.whole,`${at} ${name}, ${state}: cut: ${p.text}`);
       await run(`document.querySelector('#fold').click()`);await sleep(100)}}
+  // the longest sentences there are on the other player's turn, where their columns are narrowest: with no window over
+  // the board and with one. At 1240x600 a permanent scroll bar stands beside the table
+  if(!/^(861x700|1240x)/.test(at))return;
+  for(const choices of[[windowed['hands off'][2]],windowed['hands off']]){
+    await comes(ask([],{yourTurn:false,phase:'COMBAT_DECLARE_BLOCKERS',question:{kind:'priority',title:'',min:1,max:1,choices:[...choices,...['pass','next','turn'].map(id=>({id,kind:id,label:id}))]}}));
+    const what=`${at} the other player's turn, ${choices.length} to choose from`,out=await run(BUTTONS);
+    check(!out.length,`${what}: out of reach: ${out}`);
+    for(const p of await run(SENTENCES))check(p.whole,`${what}: cut: ${p.text}`);
+    // the button for the lands alone stays in the strip: a repair that makes it wrap must not send it to a window
+    if(choices.length==1)check(await run(`!document.querySelector('#ch.win')`),`${what}: a window opened for the lands`);
+    check(await run(`!!document.querySelector('#skip-next')&&/floating/.test(document.querySelector('#skip-next').textContent)`),`${what}: not the longest sentences`)}
 };
 // the stack in the strip: the top entry whole, two to be read, and the rest counted and in reach (spec 076)
 const spells=[['Monastery Swiftspear','Ada'],['Lightning Strike','Ben'],['Emberheart Challenger','Ada'],['Kumano Faces Kakkazan','Ben']];
@@ -285,7 +296,7 @@ const coached=async size=>{const{T,at,run,until,comes,check}=await open(size),na
   const on=await run(ROOM),before=await run(RECTS);check(on==(narrow?'7px,11px,11px,64px':'7px,11px,11px'),`${at} with a coach: ${on}`);
   T.coach=tip('ready',choices.map(c=>c.id));await until(`document.querySelectorAll('#table [data-coach]').length==4`);await sleep(500);
   check(await run(RECTS)==before,`${at}: something on the board moved when the advice came`)};
-try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844]].map(measure),...[[861,700],[1240,720],[1280,720],[1436,813],[1461,813]].map(windows),...[[861,700],[1100,720],[1240,720],[1280,720],[1440,813],[390,844]].map(stacks),
+try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844]].map(measure),...[[861,700],[1240,600],[1240,720],[1280,720],[1436,813],[1461,813]].map(windows),...[[861,700],[1100,720],[1240,720],[1280,720],[1440,813],[390,844]].map(stacks),
   ...[[1440,813],[1280,720],[860,700]].map(hands),...[[[1440,813]],[[900,700]],[[390,844]],[[1440,813],true]].map(movement),lone(),...[[1280,720],[390,844]].map(coached)])}
 finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
 process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
