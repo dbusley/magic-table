@@ -100,7 +100,8 @@ If `/control` is refused or does not arrive, the button stays as the view has it
 - **AC-5** The other seat's view, the pictures, the log and the friend's page are the same, byte for byte, whether a person has it on or off while the same things are played.
   Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::nobodyIsToldAboutFullControl
 - **AC-6** `/control` on both ports: right, with the id of another game, for the other seat, for a seat without a person, with no secret, an old and a wrong one, without the header `X-Magic-Table`, and with a body that is none.
-  Check: app/src/test/java/com/dnabusleyllc/magictable/app/FriendTest.java::fullControlForAFriend, app/src/test/java/com/dnabusleyllc/magictable/app/WebTest.java::fullControl
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/FriendTest.java::fullControlForAFriend
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/WebTest.java::fullControl
 - **AC-7** The button, its state after a reload and in a second tab, the words in the strip, a refusal, and none for who watches, in a replay and between games.
   Check: tests/test_viewer.py::Seat.test_full_control
 - **AC-8** With it on and off, the top and the strip have the height they have today at 1440x813, 1280x720, 861x700 and 390x844, and no sentence is cut.
