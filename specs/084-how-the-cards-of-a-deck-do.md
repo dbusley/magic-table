@@ -1,7 +1,7 @@
 ---
 id: "084-how-the-cards-of-a-deck-do"
 title: "A report on the cards of a deck"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "047-index-of-games"
@@ -24,7 +24,7 @@ touches:
 
 - Suggesting swaps, or testing them. The report shows where to look. The person changes the deck and plays the next games.
 - A page in the browser, or a chart.
-- A new table in the database of spec 047. This reads the replays itself.
+- A new table in the database of spec 047. This reads the games itself.
 - Calling a model, and playing games.
 - Judging how well a card was played.
 
@@ -73,6 +73,7 @@ Most numbers in this example are made up.
 
 - **Drawn:** how many copies were in this seat's hand in at least one picture, the opening hand included. After a mulligan only the hand that was kept counts, as far as the pictures show it.
 - **Played:** of those, how many were cast or, for a land, played. In each game it is the number of lines in the log that say this player cast or played a card of this name, but at most the number of copies drawn. So a card cast twice, for instance from the graveyard, counts once.
+- **Which log.** The lines come from the game's `gamelog.txt`. A replay keeps only the 40 newest lines in a picture, so in a busy turn some casts are missing there. A game without that file, or with one that cannot be read, is counted from the replay and stays in the table. If there are such games, a line below `Left out` says so: `From the replay, where some casts can be missing: 45 games`. The last line with the names of other halves uses the same log. Everything else comes from the replay, as before.
 - **In hand at the end:** of those drawn, how many were in the hand in the last picture.
 - **Won with it, won without it:** the games won by this seat, of those in which at least one copy was drawn, and of the others. A draw is a game that was not won.
 - **Difference:** the first minus the second in points, and in brackets the 95% margin for two shares: `1.96 * sqrt(p1*(1-p1)/n1 + p2*(1-p2)/n2)`. With fewer than 30 games on either side it says `too few games`.
@@ -109,6 +110,8 @@ Most numbers in this example are made up.
   Check: tests/test_deck_report.py::Command.test_only_reads
 - **AC-9** It works on real games.
   Check: manual: run it for `Mono-Red`. Take one game from it with `--label`, step through its replay, and count two cards by hand.
+- **AC-10** With 60 casts between two pictures all of them count, from `gamelog.txt`. Without that file, or with one that is cut, empty, a folder or a link, the game is counted from the replay, and the line names how many such games there are. Without such games the line is not there.
+  Check: tests/test_deck_report.py::Report.test_the_whole_log
 
 ## 6. Context files
 
