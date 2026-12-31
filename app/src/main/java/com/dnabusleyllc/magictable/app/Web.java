@@ -283,7 +283,7 @@ final class Web implements Filter {
     // Both under the launcher's lock, so that no new game comes between them.
     synchronized (launcher) {
       invited = launcher.invited(secret(asked));
-      if (invited && pictures != null) {
+      if (invited && pictures != null && launcher.friendGame()) {
         picture = pictures.getForFriend(key);
       }
     }
@@ -314,8 +314,8 @@ final class Web implements Filter {
   }
 
   /**
-   * Start, Stop, and a person's answer and concession, with the checks of do_POST in viewer.py, in
-   * its order.
+   * Start, Stop, a new link, and a person's answer and concession, with the checks of do_POST in
+   * viewer.py, in its order.
    */
   private void post(
       HttpServletRequest asked, HttpServletResponse answer, String host, boolean friend)
@@ -383,14 +383,16 @@ final class Web implements Filter {
       String error =
           friend
               ? path.equals("/concede")
-                  ? launcher.concedeFriend(secret)
+                  ? launcher.concedeFriend(secret, body.path("game").stringValue(""))
                   : launcher.answerFriend(
                       secret,
+                      body.path("game").stringValue(""),
                       Launcher.whole(body.path("decision")),
                       body.path("answer").stringValue(null))
               : switch (plain ? path : "") {
                 case "/start" -> launcher.start(body);
                 case "/stop" -> launcher.stop();
+                case "/link" -> friends == null ? null : launcher.newLink();
                 case "/answer" ->
                     launcher.answer(
                         body.path("as").stringValue(""),

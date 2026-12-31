@@ -28,7 +28,7 @@ const friend='',proof='';
 let G={id:'',frames:[],feed:[],cards:{}},at=0,playing=true,live=true,want='live',busy=false,
     ids=new Set(),lastLife={},held={},draws=0,breaks=false,answer,asked=[],texts=0,before={};
 // the menu's own, which Start writes to
-let O={},closed='',starts=0;
+let O={},closed='',starts=0,sent=null;const spent=()=>{};
 // a clock and a time limit the test can read, in place of the real ones
 let clock='1:00',tick;
 class Date{static now(){return 0}toLocaleTimeString(){return clock}}
@@ -1835,6 +1835,7 @@ class Page(unittest.TestCase):
             for pattern in (
                 r"\$\('#pick'\)\.onfocus=list;.*",
                 r"\$\('#go'\)\.onclick=.*",
+                r'async function begin\(.*\n.*',
                 r'setInterval\(\(\)=>\{if\([^)]*\)poll\(\)\},500\)',
             )
         ]
@@ -2118,7 +2119,7 @@ async function friendsPort(S,url,o,json){
     if(!S.ready)return json({id:'',live:true,result:'',pilots,frames:[],feed:[],cards:{}});
     const frames=S.frames.slice(from).map(f=>Object.assign({},f,{players:f.players.map(p=>
         p.name==seat?p:Object.assign({},p,{hand:p.hand.map(()=>({i:0,n:''}))}))}));
-    const a={id:'friend',live:S.live,result:S.result,pilots,frames,feed:[],cards:S.cards||{},
+    const a={id:S.game||'friend-1',live:S.live,result:S.result,pilots,frames,feed:[],cards:S.cards||{},
         seat:{name:seat,decision:S.decision,pictures:S.pictures,problem:S.problem,revealed:S.revealed}};
     // the app sends a friend none: the page must show none even so
     if(S.coach)a.seat.coach=S.coach;
@@ -2780,7 +2781,7 @@ async theLink(){
     eq(P.$('#invite').hidden,true,'no link yet');
     S.link=link;S.running=true;await P.pass(2000);
     eq([P.$('#invite').hidden,P.$('#link').value],[false,link]);
-    assert(P.$('#invite').textContent.includes('Send this link to your friend. It is good for one seat in this game.'));
+    assert(P.$('#invite').textContent.includes('Send this link to your friend. It works until you close the app or make a new one.'));
     // in the value of the field and nowhere else, its value attribute included
     eq(elsewhere(P,P.$('#link')),[]);eq([P.replaced.length,JSON.stringify(P.S.all).includes(KEY),P.location.hash],[0,false,'']);
     await P.press(P.$('#copylink'));eq([P.copied,P.$('#copylink').textContent],[[link],'Copied.']);
@@ -2795,7 +2796,7 @@ async theLink(){
     eq([R.$('#link').value,R.$('#copylink').textContent],[S.link,'Copy link']);
     // an answer that does not come says nothing about the link
     S.down=true;await R.pass(2000);eq(R.$('#invite').hidden,false);S.down=false;
-    // for a while after the game the server has it still
+    // and after the game the server has it still
     S.running=false;await R.pass(2000);eq([R.$('#invite').hidden,R.$('#link').value],[false,S.link],'the game is over');
     // and it goes away with the server's
     delete S.link;await R.pass(2000);eq([R.$('#invite').hidden,R.$('#link').value],[true,''])},
@@ -2814,12 +2815,13 @@ async friendAsks(){
         eq(headers['X-Magic-Seat'],KEY,url);
         assert(!(url+body).includes(KEY),url+body);
         assert(!/[?&](as|game|id|feed)=/.test(url),url);
-        if(body)eq(Object.keys(JSON.parse(body)).filter(k=>k=='as'||k=='game'),[],body)}
+        // a POST names the game that the page was told (spec 080), and no seat
+        if(body)eq([JSON.parse(body).game,'as' in JSON.parse(body)],['friend-1',false],body)}
     eq(S.all[0][0],'/game?from=0&decision=0');
     // one that gets no answer is given up after 10 seconds, or the page would never ask again
     eq([...new Set(S.all.filter(x=>x[0].startsWith('/game')).map(x=>x[3]))],[10000]);
     assert(S.all.some(x=>x[0]=='/game?from=1&decision=5'),'the question it has');
-    eq(P.posts(),[{decision:5,answer:'pass'},{decision:6,answer:'ok'},{}]);
+    eq(P.posts(),[{game:'friend-1',decision:5,answer:'pass'},{game:'friend-1',decision:6,answer:'ok'},{game:'friend-1'}]);
     eq([P.replaced,P.location.hash],[[],'#seat='+KEY])},
 async friendPlays(){
     for(const seat of ['Ada','Ben']){
@@ -2837,7 +2839,7 @@ async friendPlays(){
         await P.click(P.card('Multiversal Passage','.me'));await P.click(P.card('Multiversal Passage','.me'),2);
         eq([S.posts.length,S.posts[0][1].decision],[1,5]);
         await comes(P,V('land'),6);const pass=P.button('Pass');await P.press(pass);await P.press(pass,2);
-        eq(S.posts.map(p=>p[1]).at(-1),{decision:6,answer:'pass'});eq(S.posts.length,2);
+        eq(S.posts.map(p=>p[1]).at(-1),{game:'friend-1',decision:6,answer:'pass'});eq(S.posts.length,2);
         // a reload in the middle of a question shows it again
         S.decision=7;S.view=V('land');const R=await page(S);eq(R.q(),'Your first main phase.');
         // a lost connection, and then it goes on
@@ -2878,9 +2880,10 @@ async friendSeesTheResult(){
     eq([P.$('#sure').open,P.panel(),P.q(),P.names('#moves'),P.$('#concede').hidden],[false,true,"Ben wins on Ada's turn 1",[],true]);
     eq([P.$('#big').textContent,P.$('#pos').value],["Ben wins on Ada's turn 1",1]);
     eq(hand(P),[''],'the other hand stays hidden');eq(elsewhere(P),[]);
-    const asked=S.all.length;assert(!S.all.some((x,i)=>i>0&&x[0].includes('from=0')),'not loaded again');
-    // nothing asks any more, so the end of the link shows no error over the result
-    S.key='gone';await P.pass(60000);
+    assert(!S.all.some((x,i)=>i>0&&x[0].includes('from=0')),'not loaded again');
+    eq([P.$('#later').hidden,P.$('#later').textContent],[false,'Keep this page open. If your friend starts another game, it begins here.']);
+    // it asks on, and the end of the link shows no error over the result (spec 080)
+    S.key='gone';await P.pass(5000);const asked=S.all.length;await P.pass(60000);
     eq([S.all.length,P.$('#nolink').hidden,P.$('#notice').textContent,P.q()],[asked,true,'',"Ben wins on Ada's turn 1"]);
     // and Back and Next still work
     await P.press(P.$('#prev'));eq(P.$('#pos').value,0);await P.press(P.$('#next'));eq(P.$('#pos').value,1);
@@ -2888,19 +2891,166 @@ async friendSeesTheResult(){
     const T=friend('Ben',{ready:true,decision:5,view:V('land')});const Q=await page(T);
     let free;T.hold=new Promise(r=>free=r);await Q.press('Pass');
     Object.assign(T,{live:false,result:'Game not finished',decision:0});await Q.pass(2000);
-    const sent=T.all.length;T.refuse='You have no seat in a game that is on.';T.hold=null;free();await settle();await Q.pass(5000);
-    eq([T.all.length,Q.q(),Q.$('#told').textContent],[sent,'Game not finished','']);eq(elsewhere(Q),[]);
+    T.refuse='You have no seat in a game that is on.';T.hold=null;free();await settle();await Q.pass(5000);
+    eq([Q.q(),Q.$('#told').textContent,T.posts.length],['Game not finished','',1]);eq(elsewhere(Q),[]);
     // the same after an answer that was taken: nothing follows it
     const U=friend('Ben',{ready:true,decision:5,view:V('land')});const R=await page(U);
     let go;U.hold=new Promise(r=>go=r);await R.press('Pass');
     Object.assign(U,{live:false,result:'Game not finished',decision:0});await R.pass(2000);
-    const had=U.all.length;U.hold=null;go();await settle();await R.pass(5000);eq(U.all.length,had);
-    // only the end of the game ends the asking, not a result alone
+    U.hold=null;go();await settle();await R.pass(5000);eq(U.posts.length,1);
+    // only the end of the game slows the asking, not a result alone
     const W=friend('Ben',{ready:true,result:'Ada wins on turn 1'});const N=await page(W);
     const before=W.all.length;await N.pass(5000);assert(W.all.length>before+5,W.all.length+' after '+before);
-    // a page that opens in the 30 seconds after the end
-    const V2=friend('Ben',{ready:true,live:false,result:'Ada wins on turn 1'});const L=await page(V2);await L.pass(5000);
-    eq([V2.all.length,L.q(),L.panel()],[1,"Ada wins on Ada's turn 1",true]);eq(elsewhere(L),[])},
+    // a page that opens after the end, and asks every 2 seconds
+    const V2=friend('Ben',{ready:true,live:false,result:'Ada wins on turn 1'});const L=await page(V2);
+    const at=V2.all.length;await L.pass(10000);assert(V2.all.length-at>=4&&V2.all.length-at<=5,V2.all.length-at+' in 10 seconds');
+    eq([L.q(),L.panel()],["Ada wins on Ada's turn 1",true]);eq(elsewhere(L),[])},
+async friendNextGame(){
+    const key='k'.repeat(32),slow='s'.repeat(32),none='n'.repeat(32),ox=picture({at:1,nlog:1,log:['Land: Ada played Swamp (3)']});
+    ox.players[0].bf=[{i:30,n:'Ox',pt:'2/2'},{i:32,n:'Cat',pt:'1/1'},{i:33,n:'Imp',pt:'1/1'}];
+    const asked=k=>S.got.filter(x=>x==k).length;
+    const S=friend('Ben',{ready:true,frames:[picture(),ox],keys:{Ox:key,Cat:slow,Imp:none},status:{[slow]:202,[none]:404},
+        revealed:[{pictures:1,zone:'Library',cards:['Elk'],of:1}]});
+    const P=await page(S);await P.pass(3000);
+    const has=()=>['#table','#acts','#log','#ask'].map(s=>P.$(s).textContent).join('|');
+    for(const word of ['Ox','Swamp','Elk'])assert(has().includes(word),word+' in '+has());
+    eq([P.card('Ox','.them').querySelectorAll('img').length,asked(key),asked(none)],[1,1,1]);
+    assert(asked(slow)>1,'the one on its way is asked for again');
+    // looking back when the game ends
+    await P.press(P.$('#prev'));
+    // over: the server names no pictures between two games, and the page keeps those it has, and asks for none
+    Object.assign(S,{live:false,result:'Ada wins on turn 1',decision:0});delete S.keys;await P.pass(3000);
+    const had=S.got.length;
+    eq([P.q(),P.$('#later').textContent,P.$('#later').hidden],
+        ["Ada wins on Ada's turn 1",'Keep this page open. If your friend starts another game, it begins here.',false]);
+    await P.press(P.$('#next'));await P.pass(3000);eq([P.card('Ox','.them').querySelectorAll('img').length,S.got.length],[1,had]);
+    await P.press(P.$('#prev'));
+    // it asks every 2 seconds
+    const at=S.all.length;await P.pass(10000);assert(S.all.length-at>=4&&S.all.length-at<=5,S.all.length-at+' in 10 seconds');
+    // the next game, in the other seat
+    S.asked=[];Object.assign(S,{game:'friend-2',seat:'Ada',live:true,result:'',decision:1,view:V('land'),frames:[picture({turn:0,phase:''})],
+        revealed:[],keys:{Ox:key,Imp:none},status:{}});S.all.length=0;await P.pass(3000);
+    eq([P.$('.me').querySelector('.who').textContent,P.$('.them').querySelector('.who').textContent,P.$('#later').hidden,P.$('#pos').value,
+        P.$('#turn').textContent],['Ada','Ben',true,0,'Opening hands']);
+    for(const word of ['Ox','Swamp','Elk','wins'])assert(!has().includes(word),word+' in '+has());
+    assert(P.button('Pass'),'live again, with its question');
+    // it was asked for from its start
+    assert(S.all.some(x=>x[0]=='/game?from=0&decision=0'),JSON.stringify(S.all.map(x=>x[0])));
+    await P.press('Pass');eq(S.posts.at(-1),['/answer',{game:'friend-2',decision:1,answer:'pass'}]);
+    // the picture that it has is shown without being asked for again
+    const back=picture({turn:0,phase:'',at:1,nlog:1});back.players[1].bf=[{i:31,n:'Ox',pt:'2/2'},{i:34,n:'Imp',pt:'1/1'}];
+    S.frames.push(back);await P.pass(3000);
+    // and one that was not to be had is asked for in the new game
+    eq([P.card('Ox','.them').querySelectorAll('img').length,asked(key),asked(none),P.card('Imp','.them').querySelectorAll('img').length],[1,1,2,1]);
+    // a dialog about the game before closes, and nothing is sent for it
+    await comes(P,V('land'),2);await P.press(P.$('#concede'));eq([P.$('#sure').open,P.$('#st').textContent],[true,'Give up this game? It counts as a loss.']);
+    const posts=S.posts.length;
+    Object.assign(S,{game:'friend-3',decision:0,frames:[picture()]});await P.pass(3000);
+    eq([P.$('#sure').open,S.posts.length],[false,posts]);
+    // a next game that is over before the page heard of it: its own result, not the one on the screen
+    Object.assign(S,{live:false,result:'Ada wins on turn 1'});await P.pass(3000);
+    Object.assign(S,{game:'friend-4',result:'Ben wins on turn 1'});await P.pass(3000);
+    eq(P.q(),"Ben wins on Ada's turn 1");eq(elsewhere(P),[])},
+async friendKeepsTheResult(){
+    const over={live:false,result:'Ada wins on turn 1',decision:0},keep='Keep this page open. If your friend starts another game, it begins here.';
+    const S=friend('Ben',{ready:true,decision:5,view:V('land')});const P=await page(S);
+    Object.assign(S,over);await P.pass(3000);
+    const see=()=>[P.q(),P.$('#later').textContent,P.$('#notice').textContent,P.$('#table').classList.contains('lost'),P.$('#nolink').hidden];
+    eq(see(),["Ada wins on Ada's turn 1",keep,'',false,true]);
+    // the server is gone
+    S.down=true;await P.pass(10000);
+    eq(see(),["Ada wins on Ada's turn 1",'The table does not answer. Trying again.','',false,true]);
+    // and back
+    S.down=false;await P.pass(3000);eq(see(),["Ada wins on Ada's turn 1",keep,'',false,true]);
+    // the link is gone
+    S.key='gone';await P.pass(3000);
+    eq(see(),["Ada wins on Ada's turn 1",'This link does not work any more. Ask your friend for a new one.','',false,true]);
+    assert(P.$('.me').textContent.includes('Island'),'the last board');
+    const n=S.all.length;await P.pass(60000);eq(S.all.length,n,'it stops asking');eq(elsewhere(P),[]);
+    // during a game, and before the first one, a 403 still empties the page
+    for(const ready of [true,false]){
+        const T=friend('Ben',{ready,decision:5,view:V('land')});const Q=await page(T);eq(Q.$('#later').hidden,true);
+        T.key='gone';await Q.pass(3000);
+        eq([Q.$('#nolink').hidden,Q.document.body.children.map(c=>c.id)],[false,['nolink']],ready)}
+    // and a lost server during a game is told as before
+    const U=friend('Ben',{ready:true,decision:5,view:V('land')});const R=await page(U);U.down=true;await R.pass(3000);
+    assert(R.$('#notice').textContent.includes('Trying to reconnect'));eq([R.$('#later').hidden,R.$('#table').classList.contains('lost')],[true,true])},
+async linkRow(){
+    const link='https://my-computer.tail1234.ts.net/#seat='+KEY,next=link.replace(KEY,'b'.repeat(43));
+    const open=()=>picture({turn:0,phase:'',active:null}),later=picture({at:1,nlog:1,log:['Turn: Turn 1 (Ada)']});
+    for(const narrow of [false,true]){
+        const S=server({id:'',people:null,frames:[],running:false,friends:true});const P=await page(S,narrow);
+        const see=()=>[P.$('#invite').hidden?'':'row',P.$('#mylink').hidden?'':'button'];
+        const newlink=()=>!P.$('#newlink').hidden;
+        // Start with a friend: no New link while the table gets ready, and the row opens for the new link
+        P.$('#ada').value='me';P.$('#ben').value='friend';Object.assign(S,{running:true,link});await P.press(P.$('#go'));await P.pass(2000);
+        eq([see(),newlink()],[['row',''],false]);
+        Object.assign(S,{id:'g1',people:['Ada'],pilots:['you','a friend'],frames:[open()]});await P.pass(2000);
+        eq([see(),newlink()],[['row',''],false]);
+        S.frames.push(later);await P.pass(2000);eq(see(),narrow?['row','']:['','button']);
+        Object.assign(S,{live:false,running:false,result:'Ada wins on turn 1'});await P.pass(3000);
+        eq([see(),newlink()],[narrow?['row','']:['','button'],true]);
+        // it asks first, and going back sends nothing
+        const posts=()=>S.posts.filter(p=>p[0]=='/link');
+        await P.press(P.$('#newlink'));
+        eq([P.$('#sure').open,P.$('#st').textContent,P.$('#yes').textContent],[true,'Make a new link? The old one stops working.','New link']);
+        await P.pass(500);await P.press(P.$('#back'));eq(posts(),[]);
+        // the second game with the same link: behind the button from its opening hands on, in either window
+        await P.press(P.$('#rematch'));eq(see(),narrow?['','button']:['','button'],'while it gets ready');
+        Object.assign(S,{id:'g2',live:true,running:true,result:'',frames:[open()]});await P.pass(3000);
+        eq([see(),newlink(),P.$('#link').value],[['','button'],false,link]);
+        await P.press(P.$('#mylink'));eq(see(),['row','button']);await P.press(P.$('#mylink'));eq(see(),['','button']);
+        Object.assign(S,{live:false,running:false,result:'Ada wins on turn 1'});await P.pass(3000);
+        // the new link has its row, and a refusal is told in it
+        S.refuse='Start a game with a friend first.';await P.press(P.$('#newlink'));await P.pass(500);await P.press(P.$('#yes'));await P.pass(2000);
+        eq([posts().length,posts()[0][1],P.$('#invite').textContent.includes(S.refuse)],[1,{},narrow?true:true]);
+        S.refuse='';S.link=next;await P.press(P.$('#newlink'));await P.pass(500);await P.press(P.$('#yes'));await P.pass(2000);
+        eq([see(),P.$('#link').value,posts().length],[['row',''],next,2]);
+        assert(P.$('#invite').textContent.includes('It works until you close the app or make a new one.'));
+        // the first game with the new link opens with the row again
+        await P.press(P.$('#rematch'));
+        Object.assign(S,{id:'g3',live:true,running:true,result:'',frames:[open()]});await P.pass(3000);
+        eq(see(),['row',''],'the first game of the new link')}
+    // a game that was started elsewhere: the button by what the game says, and shown in one without a friend
+    const S=server({friends:true,link,pilots:['you','a friend'],frames:[open()]});const P=await page(S);
+    eq(P.$('#newlink').hidden,true,'after a reload');
+    const T=server({friends:true,link,pilots:['you',"Forge's AI"],frames:[open()]});const Q=await page(T);
+    eq(Q.$('#newlink').hidden,false,'no friend in this game')},
+async playAgain(){
+    const link='https://my-computer.tail1234.ts.net/#seat='+KEY;
+    const S=server({id:'',people:null,frames:[],running:false,friends:true});const P=await page(S);
+    const shown=(Q=P)=>!Q.$('#rematch').hidden&&!Q.$('#ask').hidden;
+    const starts=()=>S.posts.filter(p=>p[0]=='/start').map(p=>p[1]);
+    const over=async(result)=>{Object.assign(S,{live:false,running:false,result:result||'Ada wins on turn 1'});await P.pass(3000)};
+    const begins=async(id,pilots)=>{Object.assign(S,{id,live:true,running:true,result:'',people:['Ada'],pilots,frames:[picture()]});await P.pass(3000)};
+    P.$('#ada').value='me';P.$('#ben').value='friend';S.link=link;S.running=true;await P.press(P.$('#go'));
+    await begins('g1',['you','a friend']);eq(shown(),false,'while the game is on');
+    // over, but the set still runs
+    Object.assign(S,{live:false,result:'Ada wins on turn 1'});await P.pass(3000);eq(shown(),false,'while something runs');
+    await over();eq([shown(),P.$('#rematch').textContent],[true,'Play again']);
+    // under the result
+    const words=P.$('#words').children.map(c=>c.id);assert(words.indexOf('q')<words.indexOf('rematch'),words);
+    eq(P.q(),"Ada wins on Ada's turn 1");
+    // refused: the server's message shows with the result, and the button stays
+    S.refuse='Pick a deck for both players.';await P.press(P.$('#rematch'));
+    eq([P.$('#told').textContent,shown(),P.q(),starts().length],[S.refuse,true,"Ada wins on Ada's turn 1",2]);
+    S.refuse='';await P.press(P.$('#rematch'));
+    eq(starts().length,3);eq(starts()[2],starts()[0]);eq(shown(),false,'started');
+    // not what the menu shows by now, but what was sent
+    P.$('#ben').value='ai';
+    // stopped
+    await begins('g2',['you','a friend']);await over('Game not finished');eq(shown(),true,'stopped');
+    await P.press(P.$('#rematch'));eq(starts()[3],starts()[0]);
+    // a reload does not know what was sent
+    await begins('g3',['you','a friend']);await over();const R=await page(S);await R.pass(3000);eq(shown(R),false,'after a reload');eq(shown(),true);
+    // a start from the menu that is refused is not what was sent
+    await P.press(P.$('#new'));P.$('#ada').value='me';P.$('#ben').value='ai';S.refuse='A game is already running. Stop it first.';
+    await P.press(P.$('#go'));S.refuse='';await P.press(P.$('#cancel'));await P.press(P.$('#rematch'));eq(starts().at(-1),starts()[0]);
+    // a game without a friend that was started elsewhere
+    await begins('g5',['you',"Forge's AI"]);await over();eq(shown(),false,'against an AI, started elsewhere');
+    // none after a game without a friend, also not one that was started here
+    await P.press(P.$('#new'));P.$('#ada').value='me';P.$('#ben').value='ai';S.running=true;await P.press(P.$('#go'));
+    await begins('g4',['you',"Forge's AI"]);await over();eq(shown(),false,'against an AI')},
 async deadLink(){
     const nothing=(P,S)=>{
         eq([P.$('#nolink').hidden,P.$('#nolink').textContent,P.$('#nolink').getAttribute('role')],[false,'This link does not work.','alert']);
@@ -6399,6 +6549,21 @@ class Seat(unittest.TestCase):
         self.played('theLink')
         self.assertRegex(HTML, r'<label>Link for your friend\s*<input id="link"[^>]*\sreadonly')
         self.assertIn('>Copy link</button>', HTML)
+
+    def test_a_friends_page_goes_on_to_the_next_game(self):
+        self.played('friendNextGame')
+
+    def test_the_result_stays_when_the_link_ends(self):
+        self.played('friendKeepsTheResult')
+
+    def test_the_row_of_the_link(self):
+        self.played('linkRow')
+        self.assertRegex(HTML, r'<button id="newlink" type="button">New link</button>')
+
+    def test_play_again(self):
+        self.played('playAgain')
+        self.assertIn('<button id="rematch" type="button" hidden>Play again</button>', HTML)
+        self.assertIn('<p id="later" role="status" hidden></p>', HTML)
 
     def test_seat_key(self):
         key = 'Ab-_0123456789' * 3 + 'z'

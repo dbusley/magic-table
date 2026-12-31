@@ -1556,9 +1556,9 @@ class LauncherTest {
         launcher.stop();
         untilOver(launcher);
       }
-      assertNotEquals(links.get(0), links.get(1));
+      assertEquals(links.get(0), links.get(1), "one link for every game");
       assertEquals("", launcher.start(asked(1)));
-      assertNull(launcher.options().get("link"));
+      assertEquals(links.get(0), launcher.options().get("link").asString());
       assertTrue(launcher.options().get("friends").asBoolean());
       untilOver(launcher);
     } finally {
@@ -1608,8 +1608,8 @@ class LauncherTest {
                 + pilots
                 + "],\"frames\":[],\"feed\":[],\"cards\":{}}",
             waiting.toString());
-        assertEquals(Table.NO_SEAT, launcher.answerFriend(secret, 1, "#0"));
-        assertEquals(Table.NO_SEAT, launcher.concedeFriend(secret));
+        assertEquals(Table.NO_SEAT, launcher.answerFriend(secret, "friend-1", 1, "#0"));
+        assertEquals(Table.NO_SEAT, launcher.concedeFriend(secret, "friend-1"));
         untilFile(folder, "stdin");
         String[] lines = stdin(folder);
         assertTrue(lines[2].matches("[0-9a-f]{16} 1 2"), lines[2]);

@@ -4,30 +4,23 @@ package com.dnabusleyllc.magictable.app;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.util.Base64;
-import java.util.function.LongSupplier;
 
-/** The link to one seat in one game. The secret is kept in memory only. */
+/** The link to the friend's seat, for every game until close(). The secret is kept in memory only. */
 final class Invitation {
-  private static final long AFTER = Duration.ofSeconds(30).toNanos();
-
   private final String address;
-  private final LongSupplier nanos;
   private final String secret;
-  private Long over; // When the game ended, or null while it is on.
   private boolean closed;
 
   /** `address` is the setting. Makes a secret of 32 random bytes. */
-  Invitation(String address, LongSupplier nanos) {
+  Invitation(String address) {
     this.address = address;
-    this.nanos = nanos;
     byte[] bytes = new byte[32];
     new SecureRandom().nextBytes(bytes);
     secret = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
   }
 
-  /** The whole link, for the owner. */
+  /** The link to the friend's seat. It works until close(). */
   String link() {
     return address + "/#seat=" + secret;
   }
@@ -41,14 +34,7 @@ final class Invitation {
     boolean same =
         MessageDigest.isEqual(
             this.secret.getBytes(StandardCharsets.UTF_8), secret.getBytes(StandardCharsets.UTF_8));
-    return same && !closed && (over == null || nanos.getAsLong() - over < AFTER);
-  }
-
-  /** The game is over: the link works for 30 more seconds, for reading only. */
-  synchronized void over() {
-    if (over == null) {
-      over = nanos.getAsLong();
-    }
+    return same && !closed;
   }
 
   /** The link stops working now. */

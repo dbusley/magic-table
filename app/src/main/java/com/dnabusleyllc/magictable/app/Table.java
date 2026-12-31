@@ -1067,6 +1067,11 @@ final class Table {
     return answer;
   }
 
+  /** Whether there is a picture of the table. Until then the friend is told of the game before. */
+  synchronized boolean pictured() {
+    return !frames.isEmpty();
+  }
+
   /** What the friend may see of this game. */
   synchronized ObjectNode shownToFriend(int from, int decision) {
     ObjectNode answer = friendsAnswer(friend);

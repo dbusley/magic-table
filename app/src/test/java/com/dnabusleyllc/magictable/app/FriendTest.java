@@ -3,6 +3,7 @@ package com.dnabusleyllc.magictable.app;
 
 import static com.dnabusleyllc.magictable.app.TableTest.tell;
 import static com.dnabusleyllc.magictable.app.TableTest.until;
+import static com.dnabusleyllc.magictable.app.TableTest.untilFile;
 import static com.dnabusleyllc.magictable.app.WebTest.ask;
 import static com.dnabusleyllc.magictable.app.WebTest.get;
 import static com.dnabusleyllc.magictable.app.WebTest.post;
@@ -175,8 +176,23 @@ class FriendTest {
     return Games.JSON.createObjectNode().put("error", text).toString();
   }
 
+  /** A friend's answer in the first game with a friend. */
   static String body(int decision, String answer) {
-    return Games.JSON.createObjectNode().put("decision", decision).put("answer", answer).toString();
+    return body("friend-1", decision, answer);
+  }
+
+  static String body(String game, int decision, String answer) {
+    return Games.JSON
+        .createObjectNode()
+        .put("game", game)
+        .put("decision", decision)
+        .put("answer", answer)
+        .toString();
+  }
+
+  /** A friend's concession of this game. */
+  static String concede(String game) {
+    return Games.JSON.createObjectNode().put("game", game).toString();
   }
 
   private static String ownBody(String as, String game, int decision, String answer) {
@@ -470,7 +486,7 @@ class FriendTest {
           List.of("?id=g1", "?id=" + first, "?id=" + now, "?id=live", "?id=nothing", "?game=g1")) {
         ObjectNode answer = json(servers.friend(fget("/game" + query, secret)));
         assertEquals(own, answer, query);
-        assertEquals("friend", answer.get("id").asString());
+        assertEquals("friend-2", answer.get("id").asString());
         assertFalse(answer.toString().contains("OLD"), query);
         assertFalse(answer.toString().contains(first), query);
       }
@@ -835,7 +851,7 @@ class FriendTest {
       assertEquals(403, owners.status());
       assertEquals("Forbidden.", owners.text());
       // The owner's answers for the friend's seat, and the friend's for the owner's.
-      String claim = ownBody("Ada", id, 1, "#0");
+      String claim = ownBody("Ada", "friend-1", 1, "#0");
       assertEquals(
           error(""), servers.friend(fpost("/answer?as=Ada&game=" + id, claim, secret)).text());
       until("their answer", () -> Files.exists(folder.resolve("decks/answers-Ben")));
@@ -907,8 +923,10 @@ class FriendTest {
       String old = servers.secret();
       assertEquals(error(""), servers.ask(post("/stop", "{}")).text());
       untilOver(servers);
+      assertEquals(error(""), servers.ask(post("/link", "{}")).text());
       startFriend(servers, 1);
       String secret = servers.secret();
+      assertNotEquals(old, secret);
       for (String request : badRequests(old)) {
         answers.put(request, sameButDate(servers.friend(request)));
       }
@@ -989,9 +1007,11 @@ class FriendTest {
               new Table.Player("Ben", "friend", "zzben_deck"),
               null);
       set(broken, "id", "x");
-      Object playing = PersonTest.field(servers.launcher(), "friendsGame");
+      Object playing = PersonTest.field(servers.launcher(), "playing");
       List<String> said = new ArrayList<>();
+      // The game that is on, for the friend. The set's own thread has its table already.
       synchronized (servers.launcher()) {
+        set(servers.launcher(), "playing", broken);
         set(servers.launcher(), "friendsGame", broken);
       }
       try {
@@ -999,12 +1019,13 @@ class FriendTest {
             List.of(
                 fget("/game", secret),
                 fpost("/answer", body(1, "#0"), secret),
-                fpost("/concede", "{}", secret))) {
+                fpost("/concede", concede("friend-1"), secret))) {
           Answer fault = servers.friend(request);
           said.add(fault.status() + " " + fault.text());
         }
       } finally {
         synchronized (servers.launcher()) {
+          set(servers.launcher(), "playing", playing);
           set(servers.launcher(), "friendsGame", playing);
         }
       }
@@ -1163,7 +1184,7 @@ class FriendTest {
         }
       }
     }
-    Invitation invitation = new Invitation(ADDRESS, System::nanoTime);
+    Invitation invitation = new Invitation(ADDRESS);
     assertEquals("an invitation", invitation.toString());
     assertEquals("an invitation", "" + invitation);
   }
@@ -1262,16 +1283,20 @@ class FriendTest {
         Answer coach = servers.friend(fpost(path, "{\"as\":\"Ben\"}", secret));
         assertEquals(sameButDate(unknown), sameButDate(coach), path);
       }
-      String stale = "{\"decision\":9,\"answer\":\"#0\",\"coach\":\"ai\"}";
+      String stale = "{\"game\":\"friend-1\",\"decision\":9,\"answer\":\"#0\",\"coach\":\"ai\"}";
       for (String path : List.of("/answer", "/answer?coach=ai")) {
         assertEquals(
             error(PersonTest.GONE), servers.friend(fpost(path, stale, secret)).text(), path);
       }
-      String right = "{\"decision\":1,\"answer\":\"#0\",\"coach\":\"ai\"}";
+      String right = "{\"game\":\"friend-1\",\"decision\":1,\"answer\":\"#0\",\"coach\":\"ai\"}";
       assertEquals(error(""), servers.friend(fpost("/answer?coach=ai", right, secret)).text());
       assertNoCoach(servers.friend(fget("/game", secret)));
       assertEquals(
-          error(""), servers.friend(fpost("/concede?coach=ai", "{\"coach\":true}", secret)).text());
+          error(""),
+          servers
+              .friend(
+                  fpost("/concede?coach=ai", "{\"game\":\"friend-1\",\"coach\":true}", secret))
+              .text());
       untilOver(servers);
       assertNoCoach(servers.friend(fget("/game?coach=1", secret)));
     }
@@ -1462,13 +1487,11 @@ class FriendTest {
       Answer owners = app.friend(fget("/picture/" + mine.asString(), old));
       assertEquals(404, owners.status());
       assertEquals(dated(app.friend(fget("/picture/" + "0".repeat(32), old))), dated(owners));
-      // For 30 seconds after the end the link still works, and the next game's ends it.
+      // After the game the link works on, and there is no picture until the next one (spec 080).
       assertEquals(error(""), app.ask(post("/stop", "{}")).text());
       until("over", () -> !app.launcher().options().get("running").asBoolean());
-      assertEquals(200, app.friend(fget("/picture/" + key, old)).status());
-      String next = app.start("me", "friend");
-      assertNotEquals(old, next);
-      assertEquals(none, dated(app.friend(fget("/picture/" + key, old))));
+      assertEquals(404, app.friend(fget("/picture/" + key, old)).status());
+      assertEquals(old, app.start("me", "friend"));
     }
   }
 
@@ -1531,7 +1554,7 @@ class FriendTest {
               }
             });
         // A game without a friend holds nothing back.
-        assertNull(app.start("me", "ai"));
+        app.start("me", "ai");
         assertFalse(app.launcher().friendGame());
       }
     }
@@ -1583,6 +1606,265 @@ class FriendTest {
       app.start("me", "friend");
       Thread.sleep(200);
       assertEquals(List.of(), none.asked);
+    }
+  }
+
+  // Spec 080
+
+  /** Status, headers but Date, and body of what the friend asks in these ways. */
+  private static List<String> theirAnswers(Pictured app, String secret) throws IOException {
+    List<String> answers = new ArrayList<>();
+    for (String query : List.of("", "?from=1", "?from=2&decision=1", "?decision=1")) {
+      answers.add(dated(app.friend(fget("/game" + query, secret))));
+    }
+    return answers;
+  }
+
+  private static void untilIdle(Launcher launcher) throws InterruptedException {
+    until("over", () -> !launcher.options().get("running").asBoolean());
+  }
+
+  private static void untilTheirs(Pictured app, String secret, String what) throws Exception {
+    until(
+        what,
+        () -> {
+          try {
+            return app.theirs(secret).toString().contains(what);
+          } catch (IOException e) {
+            return false;
+          }
+        });
+  }
+
+  private static void untilOwners(Pictured app) throws InterruptedException {
+    until(
+        "the owner's question",
+        () -> {
+          ObjectNode game = app.launcher().shown("live", 0, 0, "Ada", 0);
+          return game != null && game.path("seat").path("decision").asInt() == 1;
+        });
+  }
+
+  /** A first game with Ben as the friend, which Ben gives up. Returns the secret. */
+  private static String oneGame(Pictured app) throws Exception {
+    String secret = app.start("me", "friend");
+    untilTheirs(app, secret, "\"decision\":1");
+    assertEquals(
+        error(""), app.friend(fpost("/concede", concede("friend-1"), secret)).text());
+    untilIdle(app.launcher());
+    return secret;
+  }
+
+  private static void stop(Pictured app) throws Exception {
+    assertEquals(error(""), app.ask(post("/stop", "{}")).text());
+    untilIdle(app.launcher());
+  }
+
+  @Test
+  void nothingAboutOtherGames() throws Exception {
+    Path folder = pictureFolder("between");
+    tell(folder, "views", view(0, 1) + "\n");
+    try (Pictured app = pictured(folder, scryfall())) {
+      String secret = oneGame(app);
+      List<String> last = theirAnswers(app, secret);
+      assertTrue(last.get(0).contains("\"id\":\"friend-1\",\"live\":false"), last.get(0));
+      assertTrue(last.get(0).contains("Ada wins on turn"), last.get(0));
+      // The owner plays against Forge's AI: while it gets ready, while it is on and after it.
+      tell(folder, "slow", "1500");
+      app.start("me", "ai");
+      assertEquals(last, theirAnswers(app, secret));
+      untilOwners(app);
+      assertEquals(last, theirAnswers(app, secret));
+      stop(app);
+      assertEquals(last, theirAnswers(app, secret));
+      // Two AIs.
+      app.start("ai", "ai");
+      assertEquals(last, theirAnswers(app, secret));
+      stop(app);
+      assertEquals(last, theirAnswers(app, secret));
+      // A table for the friend that does not start, and one that is not ready, in the other seat.
+      tell(folder, "early", "boom");
+      app.start("friend", "me");
+      untilIdle(app.launcher());
+      assertEquals(last, theirAnswers(app, secret));
+      Files.delete(folder.resolve("decks/early"));
+      tell(folder, "slow", "20000");
+      Files.deleteIfExists(folder.resolve("decks/stdin"));
+      app.start("friend", "me");
+      assertEquals(last, theirAnswers(app, secret));
+      untilFile(folder, "stdin");
+      assertEquals(last, theirAnswers(app, secret));
+      stop(app);
+      assertEquals(last, theirAnswers(app, secret));
+      // A table that is ready and has no picture yet has not begun.
+      Files.delete(folder.resolve("decks/slow"));
+      Path pictures = folder.resolve("decks/pictures");
+      String kept = Files.readString(pictures);
+      tell(folder, "pictures", "HANG\n" + kept);
+      app.start("friend", "me");
+      until("begun", () -> app.launcher().shown("live", 0, 0, "Ada", 0).get("live").asBoolean());
+      Thread.sleep(300);
+      assertEquals(last, theirAnswers(app, secret));
+      stop(app);
+      tell(folder, "pictures", kept);
+      // Once the next one has begun, it is what they get.
+      app.start("friend", "me");
+      untilTheirs(app, secret, "\"id\":\"friend-2\"");
+      assertEquals("Ada", app.theirs(secret).at("/seat/name").asString());
+    }
+  }
+
+  @Test
+  void theHandStaysHiddenAfterwards() throws Exception {
+    for (int friend = 0; friend < 2; friend++) {
+      int owner = 1 - friend;
+      Path folder = friendly(temp.resolve("after" + friend));
+      tell(folder, "views", view(owner, 1) + "\n");
+      try (Servers servers = serve(folder)) {
+        startFriend(servers, friend);
+        String secret = servers.secret();
+        answerAll(servers, secret, friend);
+        String[] seats = {"me", "me"};
+        seats[friend] = "ai";
+        List<String> hidden =
+            List.of(mark(owner), ids(owner), "zzada", "zzben", "\"decks\"", "\"label\"");
+        for (int later = 0; later < 3; later++) {
+          Answer answer = servers.friend(fget("/game", secret));
+          ObjectNode shown = json(answer);
+          assertFalse(shown.get("live").asBoolean(), answer.text());
+          assertEquals("Ada wins on turn 9", shown.get("result").asString());
+          assertTrue(answer.text().contains(mark(friend) + " Card"), answer.text());
+          assertNothing(answer, hidden, "after " + later + " games");
+          // The owner has the same hand again in the next game, without the friend.
+          assertEquals(error(""), servers.start(seats[0], seats[1]));
+          until(
+              "the owner's hand",
+              () -> {
+                ObjectNode game = servers.launcher().shown("live", 0, 0, SEATS[owner], 0);
+                return game != null && game.toString().contains(mark(owner) + " Card");
+              });
+          assertNothing(servers.friend(fget("/game", secret)), hidden, "during game " + later);
+          assertEquals(error(""), servers.ask(post("/stop", "{}")).text());
+          untilOver(servers);
+        }
+      }
+    }
+    // A game whose files cannot be written is over too.
+    Path folder = friendly(temp.resolve("unwritable"));
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      Files.createDirectories(TableTest.games(folder).get(0).resolve("summary.json"));
+      assertEquals(
+          error(""), servers.friend(fpost("/concede", concede("friend-1"), secret)).text());
+      untilOver(servers);
+      assertTrue(servers.options().get("error").asString().contains("summary.json"));
+      ObjectNode shown = json(servers.friend(fget("/game", secret)));
+      assertFalse(shown.get("live").asBoolean(), shown.toString());
+      assertFalse(shown.toString().contains("Qada"), shown.toString());
+    }
+  }
+
+  @Test
+  void anOldAnswerDoesNotCount() throws Exception {
+    Path folder = friendly(temp.resolve("old"));
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      assertEquals(
+          error(""), servers.friend(fpost("/concede", concede("friend-1"), secret)).text());
+      untilOver(servers);
+      startFriend(servers, 1);
+      String id = id(servers);
+      assertEquals("friend-2", json(servers.friend(fget("/game", secret))).get("id").asString());
+      List<String> bodies =
+          new ArrayList<>(
+              List.of(body(1, "#0"), "{}", "{\"decision\":1,\"answer\":\"#0\"}", "{\"game\":2}"));
+      for (String game : List.of("friend-3", "friend", "", "live", id)) {
+        bodies.add(body(game, 1, "#0"));
+      }
+      for (String body : bodies) {
+        for (String path : List.of("/answer", "/concede")) {
+          assertEquals(
+              error(Table.NO_SEAT),
+              servers.friend(fpost(path, body, secret)).text(),
+              path + " " + body);
+        }
+      }
+      assertTrue(servers.options().get("running").asBoolean());
+      assertFalse(Files.exists(folder.resolve("decks/answers-Ben")));
+      ObjectNode still = json(servers.friend(fget("/game", secret)));
+      assertTrue(still.get("live").asBoolean(), still.toString());
+      assertEquals(1, still.at("/seat/decision").asInt());
+      assertEquals(
+          error(""), servers.friend(fpost("/answer", body("friend-2", 1, "#0"), secret)).text());
+      until("their answer", () -> Files.exists(folder.resolve("decks/answers-Ben")));
+      assertEquals(
+          error(""), servers.friend(fpost("/concede", concede("friend-2"), secret)).text());
+      untilOver(servers);
+    }
+  }
+
+  @Test
+  void picturesOnlyDuringAGame() throws Exception {
+    PicturesTest.Scryfall net = scryfall();
+    Path folder = pictureFolder("only");
+    // The card in the owner's hand is of no deck.
+    Files.writeString(folder.resolve("decks/zzada_deck.txt"), "60 Mountain\n");
+    tell(folder, "views", view(0, 1) + "\n");
+    try (Pictured app = pictured(folder, net)) {
+      // A first table that does not start leaves no game on, also with its pictures ready.
+      tell(folder, "early", "boom");
+      String secret = app.start("me", "friend");
+      untilIdle(app.launcher());
+      until("asked for", () -> net.asked.toString().contains(".webp"));
+      Thread.sleep(300);
+      assertFalse(app.theirs(secret).has("pictures"), app.theirs(secret).toString());
+      Files.delete(folder.resolve("decks/early"));
+      app.start("me", "friend");
+      untilTheirs(app, secret, "\"pictures\":{\"Qben Card\"");
+      String key = app.theirs(secret).get("pictures").get("Qben Card").asString();
+      assertEquals(200, app.friend(fget("/picture/" + key, secret)).status());
+      stop(app);
+      assertNoPictures(app, secret, key);
+      // Against an AI: none for the friend, and the owner has all of theirs, the link working.
+      app.start("me", "ai");
+      untilOwners(app);
+      assertNoPictures(app, secret, key);
+      assertEquals(secret, app.launcher().options().get("link").asString().split("=")[1]);
+      String mine = json(app.ask(get("/game?as=Ada"))).get("pictures").get("Qada Card").asString();
+      until(
+          "the owner's picture",
+          () -> {
+            try {
+              return app.ask(get("/picture/" + mine)).status() == 200;
+            } catch (IOException e) {
+              return false;
+            }
+          });
+      assertTrue(net.asked.toString().contains("Qada Card"), net.asked.toString());
+      assertNoPictures(app, secret, mine);
+      stop(app);
+      // The next game with a friend, before it has begun.
+      tell(folder, "slow", "20000");
+      app.start("me", "friend");
+      Thread.sleep(300);
+      assertNoPictures(app, secret, key);
+      stop(app);
+      // And once it has.
+      Files.delete(folder.resolve("decks/slow"));
+      app.start("me", "friend");
+      untilTheirs(app, secret, "\"pictures\":{\"Qben Card\"");
+      assertEquals(200, app.friend(fget("/picture/" + key, secret)).status());
+    }
+  }
+
+  private static void assertNoPictures(Pictured app, String secret, String key) throws IOException {
+    ObjectNode shown = app.theirs(secret);
+    assertFalse(shown.has("pictures"), shown.toString());
+    for (String path : List.of("/picture/" + key, "/picture/" + "0".repeat(32), "/picture/")) {
+      Answer answer = app.friend(fget(path, secret));
+      assertEquals("404 Not found.", answer.status() + " " + answer.text(), path);
     }
   }
 }

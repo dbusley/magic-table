@@ -53,6 +53,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #ask>#mid[data-more]::after{content:attr(data-more);position:absolute;left:10px;bottom:0;font-size:11px;line-height:12px;color:var(--gold);pointer-events:none}
 #words{flex:1 1 0;min-width:150px;height:calc(100% - 20px);display:flex;flex-direction:column;justify-content:safe center}#line{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;min-width:0;line-height:17px}#told,#went{display:inline;margin:0 12px 0 0}#said:is(:hover,:focus)>*{display:block}#told{color:#ffab98}#told:empty,#went:empty,#count:empty{display:none}#went{color:var(--gold)}#count{flex:none;font-size:12.5px;font-weight:650}
 #q{min-height:0;overflow:auto;margin:0;font-weight:650;font-size:15px;line-height:19px;overflow-wrap:anywhere}
+#later{min-height:0;overflow:auto;margin:4px 0 0;font-size:12.5px;line-height:16px;color:var(--dim)}#rematch{flex:none;align-self:flex-start;margin-top:6px}
 #moves{flex:0 1 auto;min-width:0;max-width:calc(100% - clamp(120px,13%,200px) - 174px);height:calc(100% - 20px);display:flex;gap:12px;align-items:center}#ch{display:flex;gap:6px;align-items:center;min-width:0;max-height:80px;overflow:auto;padding:4px;margin:-4px}#ch>*{flex:none}#ch:empty{display:none}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch button>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#ch [aria-pressed=true]>span::before{content:"\2713  "}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}#ch>p{margin:0 6px 0 0;color:var(--dim)}
 #ch.win,#taps{position:absolute;right:8px;bottom:100%;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start;width:min(640px,calc(100% - 16px));margin:0;padding:8px;overflow:auto;background:var(--felt);border:1px solid var(--gold);border-radius:8px 8px 0 0;box-shadow:0 -6px 24px #0009}#taps{max-height:40vh}#ch.win #taps{position:static;width:100%;padding:0;border:0;box-shadow:none}#fold{flex:none}
 #pass{display:flex;flex:0 100 auto;align-self:stretch;align-items:flex-start;gap:8px;justify-content:flex-end;min-width:0}#pass:empty{display:none}#pass>div{flex:0 1 auto;width:200px;min-width:0}#pass button{width:100%;font-weight:650;padding:3px 4px;white-space:nowrap}#pass p{margin:2px 0 0;font-size:10.5px;line-height:12px;color:var(--dim)}
@@ -75,7 +76,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 #b_said{margin:10px 0 0}#b_said:empty{margin:0}#b_problems{margin:6px 0 0;padding-left:18px;max-height:22vh;overflow:auto;color:#ffab98;overflow-wrap:anywhere}#b_problems:empty{display:none}#b_problems button{text-align:left;margin:2px 0}#builder .end{flex-wrap:wrap;align-items:center}
 #invite{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}#invite label{flex:1 1 20em;display:flex;gap:8px;align-items:center;min-width:0;color:var(--dim)}#link{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}#nolink{grid-column:1/-1;margin:0;padding:16px}
 [hidden]{display:none!important}@media(max-width:560px){.two,.opts{grid-template-columns:1fr}#whose{flex-basis:100%;margin:0;text-align:center}#phases button{flex:1 1 0;max-width:58px}}
-@media(max-width:860px){/* here the page scrolls, and what is at its top must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}html,body{height:auto}body{grid-template:auto auto auto auto/minmax(0,1fr)}main,aside,footer{grid-column:1}aside{grid-row:3}footer{grid-row:4}.seated footer{position:static}.seated header{white-space:normal}#ask{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;height:350px;padding-inline:10px}#msg{flex:none}#ask>#mid{flex:none;height:auto;max-height:36px;flex-direction:row;overflow:auto}#ask>#mid:has(>.list){height:50px;max-height:none;overflow:visible}#words{flex:none;height:auto;max-height:58px}#moves{flex:1 1 0;max-width:none;height:auto;min-height:0;flex-wrap:wrap;align-content:center;justify-content:flex-end}#pass{flex:0 0 100%;flex-direction:column;align-self:auto;align-items:stretch}#pass>div{width:auto;display:flex;gap:8px;align-items:flex-start}#pass button{width:136px;flex:none}#pass p{flex:1;margin:0}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
+@media(max-width:860px){/* here the page scrolls, and what is at its top must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}html,body{height:auto}body{grid-template:auto auto auto auto/minmax(0,1fr)}main,aside,footer{grid-column:1}aside{grid-row:3}footer{grid-row:4}.seated footer{position:static}.seated header{white-space:normal}#ask{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;height:350px;padding-inline:10px}#msg{flex:none}#ask>#mid{flex:none;height:auto;max-height:36px;flex-direction:row;overflow:auto}#ask>#mid:has(>.list){height:50px;max-height:none;overflow:visible}#words{flex:none;height:auto;max-height:58px}#words:has(>#later:not([hidden]),>#rematch:not([hidden])){max-height:none}#moves{flex:1 1 0;max-width:none;height:auto;min-height:0;flex-wrap:wrap;align-content:center;justify-content:flex-end}#pass{flex:0 0 100%;flex-direction:column;align-self:auto;align-items:stretch}#pass>div{width:auto;display:flex;gap:8px;align-items:flex-start}#pass button{width:136px;flex:none}#pass p{flex:1;margin:0}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
 /* the coach (spec 067). The strip and its padding grow by the same, so all below the advice is as without one. The word on a
    suggested button lies on its edge and takes no room */
 #ask.coached{--adv:62px;height:calc(128px + var(--adv));padding-top:calc(3px + var(--adv))}#ask.coached>#msg{margin:calc(0px - var(--adv)) 0 var(--adv)}
@@ -100,7 +101,7 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 <div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><label hidden>Coach <select id="coaching"></select></label><button id="concede" type="button" hidden>Concede</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><button id="sound" type="button" hidden></button><p id="notice" role="status" hidden></p></header>
-<div id="invite" hidden><span>Send this link to your friend. It is good for one seat in this game.</span><label>Link for your friend <input id="link" readonly autocomplete="off" spellcheck="false"></label><button id="copylink" type="button">Copy link</button></div></div>
+<div id="invite" hidden><span>Send this link to your friend. It works until you close the app or make a new one.</span><label>Link for your friend <input id="link" readonly autocomplete="off" spellcheck="false"></label><button id="copylink" type="button">Copy link</button><button id="newlink" type="button">New link</button></div></div>
 <p id="nolink" role="alert" hidden>This link does not work.</p>
 <main id="table"><div id="foes"><div class="side them"></div></div>
 <div id="phases"><b id="whose"></b><button data-p="Draw" aria-label="Draw" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v8M8.5 12.5 12 16l3.5-3.5"/></svg><span>Draw</span></button>
@@ -112,7 +113,7 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 <button data-p="End" aria-label="End" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9"/></svg><span>End</span></button>
 </div>
 <div id="mid"></div>
-<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="msg"><div id="said"><div id="told" role="alert"></div><p id="went" role="status"></p></div></div><div id="advice" tabindex="0" hidden><p aria-live="polite"></p><small></small></div><div id="words"><div id="line"><span id="count" role="status"></span><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details></div><p id="q" role="status"></p></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
+<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="msg"><div id="said"><div id="told" role="alert"></div><p id="went" role="status"></p></div></div><div id="advice" tabindex="0" hidden><p aria-live="polite"></p><small></small></div><div id="words"><div id="line"><span id="count" role="status"></span><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details></div><p id="q" role="status"></p><p id="later" role="status" hidden></p><button id="rematch" type="button" hidden>Play again</button></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
 <div class="side me"></div></main>
 <aside><section><h2>What happened</h2><div class="sc" id="acts" tabindex="0"></div></section><p id="note" hidden><span>Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</span><span>Card pictures from Scryfall</span></p><details><summary>Full game log</summary><div class="sc" id="log" tabindex="0"></div></details></aside>
 <footer><button id="prev" aria-label="Back one step">Back</button><button id="play">Pause</button><button id="next" aria-label="Forward one step">Next</button><input id="pos" type="range" min="0" max="0" value="0" aria-label="Position in the game"><span id="at"></span><select id="speed" aria-label="Replay speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="300">Fast</option></select><button id="hands" aria-pressed="true">Hands</button><button id="live" aria-pressed="true">Live</button></footer>
@@ -143,7 +144,9 @@ const shelf=el('div');
 const fragment=location.hash.slice(1);
 let G={id:'',frames:[],feed:[],cards:{}},at=0,playing=true,live=true,hands=true,want=/seat(=|%3d)/i.test(fragment)?'live':fragment||'live',busy=false,lastLife={};
 if(want!='live')live=false;
-let fails=0,lost=false,idle=false,heard='',over='',quit=false;
+let fails=0,lost=false,idle=false,heard='',over='',quit=false,polled=0,unheard='';
+// what Play again sends (spec 080)
+let sent=null;
 // pure:start
 // The secret in the address of a friend's page, or ''. Only '#seat=' and 43 letters, digits, - or _.
 function seatKey(hash){const m=/^#seat=([A-Za-z0-9_-]{43})$/.exec(hash);return m?m[1]:''}
@@ -687,7 +690,7 @@ async function inline(r){let s='';for(const b of new Uint8Array(await r.arrayBuf
 const withPictures=()=>[...$('#table').querySelectorAll('.field .c'),...(matchMedia('(max-width:860px)').matches?[]:$('#table').querySelectorAll('.h.pics>.c[data-n]')),...(heap?$('#rows').querySelectorAll('.pr[data-n]'):[])].filter(e=>!e.classList.contains('from'));
 function pictures(){for(const e of withPictures()){const k=keyOf(e.dataset.n),cls=e.parentNode.classList.contains('pics')?'hp':'p';if(pics[k]===true&&!e.classList.contains(cls)){e.classList.add(cls);e.insertBefore(picture(k),e.firstChild)}}}
 // one at a time: for the card that is pointed at, then for those on the battlefield and in your hand, the one asked longest ago first
-async function fetchPicture(){if(asking||!G.pictures)return;const now=Date.now(),keys=withPictures().map(e=>keyOf(e.dataset.n));if(hover)keys.unshift(keyOf(hover.n));
+async function fetchPicture(){if(asking||!G.pictures||friend&&G.live===false)return;const now=Date.now(),keys=withPictures().map(e=>keyOf(e.dataset.n));if(hover)keys.unshift(keyOf(hover.n));
 let k='';for(const x of keys)if(x&&(pics[x]===undefined||typeof pics[x]=='number'&&pics[x]<=now)&&(!k||(pics[x]||0)<(pics[k]||0)))k=x;if(!k)return;
 asking=true;let s=0;try{const r=await fetch('/picture/'+k,{signal:AbortSignal.timeout(10000),...friend&&{headers:proof}});s=r.status;if(s==200)if(friend){s=0;data[k]=await inline(r);s=200}else await r.blob()}catch(e){}asking=false;
 // a friend's 403 is a link that has ended, and it does not come back
@@ -836,7 +839,7 @@ const other=()=>G.me=='Ben'?'Ada':'Ben';
 let built=0,key=null,sure=null,refused='',refresh=()=>{},room=()=>{};
 addEventListener('resize',()=>{pane();newest();reach()});
 const read=()=>Date.now()-built>=400&&!lost&&!idle;
-async function respond(q,answer){if(q!==G.q||q.sent||q.done||q.gone||stepping()||!answer)return;const body=friend?{decision:q.n,answer}:{as:G.me,game:G.id,decision:q.n,answer};q.answer=answer;q.sent=true;q.why='';drop();panel();let r;
+async function respond(q,answer){if(q!==G.q||q.sent||q.done||q.gone||stepping()||!answer)return;const body=friend?{game:G.id,decision:q.n,answer}:{as:G.me,game:G.id,decision:q.n,answer};q.answer=answer;q.sent=true;q.why='';drop();panel();let r;
 try{r=await send('/answer',body)}catch(e){r={error:'The server gave no answer.'}}
 q.sent=false;if(r.error){q.why=r.error;panel();return}
 q.done=Date.now();q.had=G.frames.length;draw();soon(q)}
@@ -849,7 +852,7 @@ function sureTo(text,yes,holds,then,offline){sure={holds,then,offline,at:Date.no
 // a person plays: the stack and the question are one strip between the halves
 function middle(on){const t=$('#table'),m=$('#mid'),box=$('#ask');if((m.parentNode===box)==on)return;
 if(on){box.insertBefore(m,$('#words'));t.append(box,$('#phases'),$('.me'),$('#foes'))}else t.append($('#foes'),$('#phases'),m,box,$('.me'))}
-function panel(){const box=$('#ask'),on=!!(G.me&&!G.old&&!idle&&(G.part||G.result)),q=G.q;
+function panel(){again();const box=$('#ask'),on=!!(G.me&&!G.old&&!idle&&(G.part||G.result||ended())),q=G.q;
 box.hidden=!on;box.classList.toggle('off',!!lost);const give=$('#concede'),onIt=document.activeElement==give||$('#sure').open&&$('#yes').textContent=='Concede';give.hidden=!on||!G.part;$('#forge').hidden=!on;document.body.classList.toggle('seated',on);middle(on);
 if(sure&&!sure.holds()){sure=null;$('#sure').close()}
 if(!on){key=null;closeList();coachShow();return}
@@ -989,18 +992,30 @@ function status(){const n=$('#notice'),t=notice(lost,idle,heard,over),off=lost||
 // written only when it changes, so a screen reader does not repeat it
 if(n.textContent!=t){n.textContent=t;n.hidden=!t;$('header').classList.toggle('told',!!t)}
 $('#table').classList.toggle('lost',lost);$('#live').setAttribute('aria-pressed',live&&!off);$('#live').disabled=off||!G.live;panel()}
-async function poll(){if(busy||quit)return;busy=true;let again;try{again=await ask()}finally{busy=false}if(again)return poll()}
+async function poll(){if(busy||quit||ended()&&Date.now()-polled<2000)return;busy=true;let again;try{again=await ask()}finally{busy=false}if(again)return poll()}
+// a friend's page that has shown how its game ended, and waits for the next one (spec 080)
+const ended=()=>!!(friend&&G.id&&G.live===false);
+// what stands under a result: a line on a friend's page, the buttons on the owner's
+function again(){const line=$('#later'),names=G.pilots||[],mine=!!sent&&[sent.ada,sent.ben].includes('friend');
+line.hidden=!ended();const said=unheard=='gone'?'This link does not work any more. Ask your friend for a new one.':unheard?'The table does not answer. Trying again.':'Keep this page open. If your friend starts another game, it begins here.';
+if(!line.hidden&&line.textContent!=said)line.textContent=said;
+$('#newlink').hidden=!!O.running&&(G.live&&G.pilots?names.includes('a friend'):mine);
+$('#rematch').hidden=!!friend||!(mine&&names.includes('a friend')&&G.result&&!G.live&&!O.running&&want=='live'&&!G.old&&!idle)}
 // one try. True when the answer is for another game, which is then asked for from its start
-async function ask(){const wanted=want,me=G.me,asked=G.q;let r;
+async function ask(){const wanted=want,me=G.me,asked=G.q;let r;polled=Date.now();
 // only this may count as a failed try: an error while drawing says nothing about the server
 const has=asked&&!asked.done?asked.n:0,url=friend?`/game?from=${G.frames.length}&decision=${has}`:`/game?id=${encodeURIComponent(wanted)}&from=${G.frames.length}&feed=${G.feed.length}`+(me?`&as=${me}&decision=${has}`:'');
 try{const q=await fetch(url,{headers:proof||{},signal:AbortSignal.timeout(10000)});if(q.status==403)r=null;else{if(q.status!=200)throw 0;r=await q.json()}}
 // what comes after a loss is a jump: nothing moves
-catch(e){if(++fails>1){lost=true;before.live=false;status()}return}
-if(!r)return unlinked();
+// after the result there is nothing to lose: the owner may just have closed the app
+catch(e){if(++fails>1){if(ended())unheard='down';else{lost=true;before.live=false}status()}return}
+if(!r){if(!ended())return unlinked();quit=true;unheard='gone';return status()}
+unheard='';
 if(wanted!=want)return;fails=0;$('#note').hidden=!r.pictures;
 // another game is named at once: the last one's label may be of the same decks
-if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};over='';$('#title').textContent=heading(r);return true}
+if(r.id&&r.id!=G.id&&(G.id||G.frames.length)){
+// a friend's page starts from nothing, but for the pictures that it has
+if(friend){key=null;live=playing=true;for(const k in pics)if(pics[k]!==true)delete pics[k]}G={id:r.id,frames:[],feed:[],cards:{}};at=0;lastLife={};over='';$('#title').textContent=heading(r);return true}
 // idle: a server with no game, after a loss or after a live position. A server never forgets its game, so that is a new one
 const none=!r.id&&!!(idle||lost||heard),changed=lost||idle!=none;lost=false;idle=none;
 // a replay's frames are no position of a live game, so they leave no time behind
@@ -1011,6 +1026,8 @@ const who=wanted=='live'&&!G.me&&r.people&&r.people.length==1&&r.people[0];
 if(who){if(r.live){G={id:r.id,frames:[],feed:[],cards:{},me:who};at=0;return true}G.me=who}
 // a game that is over hides nothing, so all of it is asked for again
 if(!friend&&G.part&&!r.live){G={id:G.id,frames:[],feed:[],cards:{},me:G.me,q:G.q,old:G.old,shown:G.shown,queue:G.queue,seen:G.seen,t:G.t};return true}
+// between two games a friend is named no pictures, and keeps those of the last one
+if(friend&&!r.live&&!r.pictures&&G.pictures)r.pictures=G.pictures;
 const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);// a friend's pictures can come when nothing else does, and the hand is then drawn for them
 const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live||!G.pictures!=!r.pictures;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe,me:G.me,q:G.q,old:G.old,shown:G.shown,problem:G.problem,queue:G.queue,seen:G.seen,t:G.t,seatCoach:(r.seat||{}).coach,part:!!(G.me&&r.live)});$('#title').textContent=heading(G);$('#rec').textContent=G.record||'';
 const news=!!r.seat&&seated(r.seat);if(G.q)for(const[n,c]of Object.entries(G.q.view.cards||{}))if(!G.cards[n])G.cards[n]={cost:c.cost,type:c.type,text:c.text,col:c.colors};
@@ -1019,9 +1036,7 @@ if(G.me&&!G.old&&(G.part||G.seen!=null)){const end=G.frames.length-1;
 if(G.seen!=null&&end>G.seen){const more=steps(G.frames,G.cards,G.seen,end,G.me);if(more.length){if(!(G.queue&&G.queue.length))G.t=Date.now();G.queue=(G.queue||[]).concat(more)}}
 G.seen=end}
 if(live&&playing)at=G.queue&&G.queue.length?G.queue[0].at:G.frames.length-1;
-if(more||changed||news)draw();
-// the friend has the result: the link ends soon, and no error is to lie over it
-if(friend&&!r.live)quit=true}
+if(more||changed||news)draw()}
 else{G.live=false;if(changed)draw()}
 status()}
 async function list(){try{const g=await(await fetch('/games')).json(),s=$('#pick');s.textContent='';const o=el('option','','Current game');o.value='live';s.append(o);for(const x of g){const won=x.winner=='Ada'||x.winner=='Ben',on=(won||x.winner=='draw')&&x.on?' on '+x.on:'',o=el('option','',`${x.id.slice(4,6)}/${x.id.slice(6,8)} ${x.id.slice(9,11)}:${x.id.slice(11,13)} · ${x.winner}${won?' won':''}${on}`);o.value=x.id;s.append(o)}s.value=want}catch(e){}}
@@ -1155,11 +1170,15 @@ $('#format').onchange=()=>{$('#bad').textContent='';unpick();lists()};
 // a person plays one game at a time
 function alone(){const one=[$('#ada').value,$('#ben').value].some(p=>p=='me'||p=='friend');if(one)$('#games').value=1;$('#games').disabled=one;coachChoice()}
 // the link for a friend, while the server has one. It is put into the field's value and nowhere else
-function invite(link){const i=$('#link');if(i.value!=link){i.value=link;$('#copylink').textContent='Copy link';past=unfolded=false}fold()}
-// from 861 pixels on, the row goes once the friend's game has left the opening hands, and a button in the header has it (spec 071)
-let past=false,unfolded=false;
+function invite(link){const i=$('#link');if(i.value!=link){i.value=link;$('#copylink').textContent='Copy link';saidOfLink('');past=unfolded=used=false;first=''}fold();again()}
+function saidOfLink(error){$('#invite>span').textContent=error||'Send this link to your friend. It works until you close the app or make a new one.'}
+// from 861 pixels on, the row goes once the friend's game has left the opening hands, and a button in the header has it (spec 071).
+// It opens by itself for one game of a link only: the first with a friend (spec 080)
+let past=false,unfolded=false,first='',used=false;
+function spent(){if(first&&!used){used=true;unfolded=false}}
 function fold(){const link=$('#link').value,f=G.frames[G.frames.length-1];if(want=='live'&&!G.old&&f)past=f.turn>0;
-const folds=!!link&&past&&!matchMedia('(max-width:860px)').matches,b=$('#mylink');b.hidden=!folds;b.setAttribute('aria-expanded',unfolded);$('#invite').hidden=!link||folds&&!unfolded}
+if(link&&want=='live'&&G.live&&(G.pilots||[]).includes('a friend')){if(!first)first=G.id;else if(first!=G.id)spent()}
+const folds=!!link&&(used||past&&!matchMedia('(max-width:860px)').matches),b=$('#mylink');b.hidden=!folds;b.setAttribute('aria-expanded',unfolded);$('#invite').hidden=!link||folds&&!unfolded}
 $('#mylink').onclick=()=>{unfolded=!unfolded;fold()};
 $('#copylink').onclick=async()=>{const i=$('#link'),b=$('#copylink');try{await navigator.clipboard.writeText(i.value);b.textContent='Copied.'}catch(e){i.focus();i.select();b.textContent='Press Cmd+C or Ctrl+C'}};
 $('#ada').onchange=$('#ben').onchange=alone;
@@ -1170,7 +1189,7 @@ $('#stop').onclick=async()=>{const id=G.id,shown=G.part,button=$('#stop');
 // a saved game may be on the screen, so the server says what is on. Without an answer the page asks to be safe
 if(!shown){if(!O.person)return stop();button.disabled=true;let g;try{g=await(await fetch('/game?id=live&from=1000000&feed=0',{signal:AbortSignal.timeout(2000)})).json()}catch(e){}button.disabled=false;if(g&&!(g.live&&g.people&&g.people.length))return stop()}
 sureTo('Throw this game out? It counts for nobody.','Stop',shown?()=>G.id==id&&G.part:()=>true,stop)};
-$('#concede').onclick=()=>{const as=G.me,id=G.id;sureTo('Give up this game? It counts as a loss.','Concede',()=>G.id==id&&G.part,async()=>{let r;try{r=await send('/concede',friend?{}:{as,game:id})}catch(e){r={error:'The server gave no answer.'}}if(r.error){refused=r.error;panel()}})};
+$('#concede').onclick=()=>{const as=G.me,id=G.id;sureTo('Give up this game? It counts as a loss.','Concede',()=>G.id==id&&G.part,async()=>{let r;try{r=await send('/concede',friend?{game:id}:{as,game:id})}catch(e){r={error:'The server gave no answer.'}}if(r.error){refused=r.error;panel()}})};
 $('#back').onclick=()=>{sure=null;$('#sure').close()};
 $('#yes').onclick=e=>{const s=sure;if(!s||Date.now()-s.at<400||e.detail>1||!s.offline&&(lost||idle)||!s.holds())return;sure=null;$('#sure').close();s.then()};
 for(const text of FORGE)$('#forge ul').append(el('li','',text));
@@ -1181,7 +1200,12 @@ function hold(){const e=document.documentElement;e.style.minHeight=Math.ceil(Mat
 addEventListener('scroll',hold);addEventListener('resize',()=>{document.documentElement.style.minHeight='';hold()});
 // a key that is held down presses once
 addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#concede,#phases .go,#builder button,.pile,#heap'))e.preventDefault()},true);
-$('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked,...(O.coach&&{coach:$('#coach').parentNode.hidden?'':$('#coach').value})};$('#go').disabled=true;let r;try{r=await send('/start',b)}catch(e){r={error:GONE}}$('#go').disabled=false;if(r.error){$('#bad').textContent=r.error;return}starts++;O.error=closed='';M.close();G.old=true;G.queue=[];panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options()};
+$('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked,...(O.coach&&{coach:$('#coach').parentNode.hidden?'':$('#coach').value})};$('#go').disabled=true;const r=await begin(b,()=>M.close());$('#go').disabled=false;if(r.error)$('#bad').textContent=r.error};
+// starts a set, and keeps what was sent for Play again. `started` runs as soon as the server has taken it
+async function begin(b,started){let r;try{r=await send('/start',b)}catch(e){r={error:GONE}}if(r.error)return r;
+sent=b;spent();starts++;O.error=closed='';if(started)started();G.old=true;G.queue=[];panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options();return r}
+$('#rematch').onclick=async e=>{const b=$('#rematch');if(e&&e.detail>1||b.disabled)return;b.disabled=true;const r=await begin(sent);b.disabled=false;if(r.error){refused=r.error;panel()}};
+$('#newlink').onclick=()=>sureTo('Make a new link? The old one stops working.','New link',()=>!$('#newlink').hidden,async()=>{saidOfLink('');let r;try{r=await send('/link')}catch(e){r={error:'The server gave no answer.'}}if(r.error)saidOfLink(r.error);await options(false)});
 let wasOn=false;setInterval(async()=>{if(!O.launch||quit)return;await optionsQuiet()},1500);async function optionsQuiet(){const e=O.error;await options(false);if(O.running!=wasOn){wasOn=O.running;list()}}
 // the next answer of /options replaces O, so this is kept beside it
 M.addEventListener('close',()=>{closed=O.error});
