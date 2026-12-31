@@ -316,6 +316,9 @@ def said(g, name, numbers):
         + """
 const [G, p, odds] = JSON.parse(SENT());
 const bubble = () => '', scrolled = () => {}, lastLife = {}, ids = new Set(), hands = true;
+// no pictures came before, so no card in a hand is new
+const at = 0;
+Object.assign(G, {frames: [], cards: {}});
 const card = () => node('div'), lands = () => node('div'), box = node('div');
 const real = document.createElement;
 document.createElement = tag => Object.assign(real(tag), {classList: {add() {}, remove() {}},

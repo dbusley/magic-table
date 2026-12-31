@@ -26,7 +26,7 @@ SERVER_HEAD = """
 // the owner's page, which has no link (spec 064)
 const friend='',proof='';
 let G={id:'',frames:[],feed:[],cards:{}},at=0,playing=true,live=true,want='live',busy=false,
-    ids=new Set(),lastLife={},held={},draws=0,breaks=false,answer,asked=[],texts=0,before={};
+    ids=new Set(),lastLife={},held={},draws=0,breaks=false,answer,asked=[],texts=0,before={},floor={id:'',n:0};
 // the menu's own, which Start writes to
 let O={},closed='',starts=0,sent=null;const spent=()=>{};
 // a clock and a time limit the test can read, in place of the real ones
@@ -201,7 +201,7 @@ const nodes = {}, $ = q => nodes[q] || (nodes[q] = node()), el = node, document 
 let G, at = 0, playing = false, live = false, pin, foc, ids, lastLife = {};
 const side = () => {}, happened = side, phases = side, fit = side, sync = side, hide = side, nice = side, drop = side, graph = side;
 const status = side, mark = side, follow = side, move = side, stepping = () => false, openQuestion = () => null;
-const shutHeap = side, drawHeap = side;
+const shutHeap = side, drawHeap = side, waitShow = side;
 const [games] = JSON.parse(SENT());
 process.stdout.write(JSON.stringify(games.map(game => {
   G = game; draw(); return ['.me', '.them'].map(q => $(q).style.background);
@@ -488,15 +488,16 @@ class Page(unittest.TestCase):
         style = re.search(r'(?s)<style>(.*?)</style>', HTML)[1]
         # what moves moves by at most 6 pixels sideways, and only by what changes no box
         frames = dict(re.findall(r'@keyframes ([\w-]+)\{((?:[^{}]*\{[^{}]*\})*)\}', style))
-        self.assertEqual(set(frames), {'drop', 'shake', 'big', 'grow', 'fade', 'rise'})
+        self.assertEqual(set(frames), {'drop', 'shake', 'big', 'grow', 'fade', 'rise', 'fly'})
         for name, body in frames.items():
             for declarations in re.findall(r'\{([^{}]*)\}', body):
                 for prop in re.findall(r'(?:^|;)([\w-]+):', declarations):
                     self.assertIn(prop, ('translate', 'scale', 'opacity'), name)
         for x in re.findall(r'translate:(-?\d+)px', frames['shake']):
             self.assertLessEqual(abs(int(x)), 6)
-        # nothing moves for longer than 600 milliseconds, and the layer takes no click
-        self.assertEqual(set(re.findall(r'animation:\w+ ([\d.]+)s', style)), {'.6'})
+        # nothing moves for longer than 600 milliseconds, and the layer takes no click. The name of whose turn
+        # begins flies for 1.2 seconds (spec 085)
+        self.assertEqual(set(re.findall(r'animation:(?!fly )\w+ ([\d.]+)s', style)), {'.6'})
         self.assertIn('pointer-events:none', rule('#fx'))
         self.assertIn('pointer-events:none', rule('.fx-in::after'))
         self.assertIn('position:fixed', rule('#fx'))
@@ -1579,7 +1580,7 @@ class Page(unittest.TestCase):
             return dict(id='g', frames=[f, f], feed=[], cards=cards)
 
         block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
-        draw = re.search(r'(?s)\n(let held=\{\},drawn=.*?;)\n', HTML)[1]
+        draw = re.search(r'(?s)\n(let held=\{\},lastId=.*?;)\n', HTML)[1]
         draw += re.search(r'(?s)\n(function draw\(\)\{.*?)\nfunction go\(', HTML)[1]
         live, over = game(''), game('Bolt')
         r = node(block + draw + DRAW, json.dumps([[live, over, live]]))
@@ -1929,14 +1930,14 @@ class Page(unittest.TestCase):
             + page_line("const $=q=>")
             + page_part('// pure:start', '// pure:end')
             + page_line('const nice=')
-            + page_line('let held={},drawn=')
+            + page_line('let held={},lastId=')
             + page_part('function keep(', 'function phases(')
             + page_part('function draw(){', 'function go(')
             + """
 let G, at, playing = false, live = false, hands = true, pin, foc, ids, lastLife = {};
 const side = () => {}, phases = side, fit = side, sync = side, hide = side, status = side, graph = side;
 const mark = side, drop = side, follow = side, move = side, stepping = () => false, openQuestion = () => null;
-const shutHeap = side, drawHeap = side;
+const shutHeap = side, drawHeap = side, waitShow = side;
 const [game, walk] = JSON.parse(SENT());
 const seen = walk.map(step => {
     G = game; at = step; draw();
@@ -2062,7 +2063,7 @@ const calls = JSON.parse(SENT());
 const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE: () => FORGE,
     clicks, steps, since, wentBy, seatKey, checked, problem, result, lives, actions, losses, onStack,
     costsAfter, needsButton, phaseMoves, sounds, wearing, pile, textOf, wardNote,
-    coaching, advised, reviewed};
+    coaching, advised, reviewed, sorted, drawn};
 const plain = (k, v) => v instanceof Map ? Object.fromEntries(v) : v;
 process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args)), plain));
 """
@@ -2372,7 +2373,7 @@ const WORDS=[
     "mine MAIN1 | Your ability of Soul Warden is on the stack. | Lets your ability resolve.",
     "mine COMBAT_DAMAGE | Your turn: combat damage. | Goes on to the next step.",
     "mine CLEANUP | Discard down to your hand size. Click them. Pick 2. | ",
-    "mine CLEANUP | Put your triggers in order. The first one you pick resolves last. | ",
+    "mine CLEANUP | Which of your triggers happens first? Pick them in that order. | ",
     "mine CLEANUP | Your ability of Bone Miser is on the stack. | Lets your ability resolve.",
     "mine CLEANUP | Your cleanup step. | Goes on to the next step.",
     "theirs CLEANUP | Ben has an ability of Bone Miser on the stack. | Bone Miser resolves.",
@@ -2564,12 +2565,12 @@ async several(){
 async order(){
     const S=server({decision:5,view:V('order')});const P=await page(S);
     const all=P.buttons('#ch').filter(b=>!['Done','None'].includes(P.words(b)));eq(P.words(P.buttons('#ch')[0]),'Done');
-    await P.press(all[1]);assert(P.off(P.button('Done')));
-    eq(P.$('#picked').children.map(c=>c.textContent.slice(0,13)),['Nova Hellkite']);
+    assert(P.off(P.button('Done')));await P.press(all[1]);assert(!P.off(P.button('Done')));
+    eq(P.$('#picked').children.map(c=>c.textContent.slice(0,6)),['Nova H','Impact']);
     await P.press('Start over');eq(P.$('#picked').children,[]);
     await P.press(all[1]);await P.press(all[1]);await P.press(all[0]);
     eq(P.$('#picked').children.map(c=>c.textContent.slice(0,6)),['Nova H','Impact']);
-    await P.press('Done');eq(P.posts()[0].answer,'#1;#0')},
+    await P.press('Done');eq(P.posts()[0].answer,'#0;#1')},
 async name(){
     const S=server({decision:5,view:V('name')});const P=await page(S);
     const box=P.$('#card');assert(P.off(P.button('Done')));
@@ -2930,7 +2931,7 @@ async movedOn(){
 async stopOverAReplay(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
     const replay=async()=>{const id=S.id,live=S.live;Object.assign(S,{id:'old',live:false});P.$('#pick').onchange({target:{value:'old'}});await P.pass(1000);Object.assign(S,{id,live})};
-    await replay();eq([P.panel(),P.buttons('header').map(P.words)],[false,['Stop']]);
+    await replay();eq([P.panel(),P.buttons('header').map(P.words)],[false,['Read the cards','Stop']]);
     S.asked=[];await P.press(P.$('#stop'));
     eq([S.posts,P.$('#sure').open,P.$('#st').textContent],[[],true,'Throw this game out? It counts for nobody.']);
     assert(S.asked.some(u=>u.startsWith('/game?id=live&')),S.asked);
@@ -2961,7 +2962,7 @@ async other(){
     const S=server({people:null,person:false,frames:[picture()]});const P=await page(S);
     S.asked=[];await P.pass(2000);
     eq([...new Set(S.asked)],['/game?id=live&from=1&feed=0']);
-    eq([P.panel(),P.buttons('header').map(P.words)],[false,['Stop']]);
+    eq([P.panel(),P.buttons('header').map(P.words)],[false,['Read the cards','Stop']]);
     eq([P.$('#invite').hidden,P.$('#nolink').hidden,P.$('#pick').hidden],[true,true,false]);
     eq(S.all.flatMap(([u,h])=>Object.keys(h)),[],'no header of this spec');
     eq(P.$('#ada').children.length,0);
@@ -3069,7 +3070,7 @@ async friendPlays(){
         // nothing of the menu can be seen or reached: each is hidden, or in a dialog that is shut
         const seen=e=>{for(;e;e=e.parent)if(e.hidden||e.tagName=='DIALOG'&&!e.open)return false;return true};
         for(const id of ['#new','#stop','#pick','#go','#ada','#invite','#copylink','#link','#nolink','#decks','#b_text','#b_save'])eq(seen(P.$(id)),false,id);
-        eq(P.names('header'),['Concede','Full control']);eq([P.$('#menu').open,P.$('#sure').open],[false,false]);
+        eq(P.names('header'),['Read the cards','Concede','Full control']);eq([P.$('#menu').open,P.$('#sure').open],[false,false]);
         // by a click on a card, and by a button, once
         await P.click(P.card('Multiversal Passage','.me'));await P.click(P.card('Multiversal Passage','.me'),2);
         eq([S.posts.length,S.posts[0][1].decision],[1,5]);
@@ -3577,14 +3578,15 @@ async twoTriggers(){
     const view=ask('order',[trigger('#0','Draw.'),trigger('#1','Ping.')],{});view.you.battlefield=[bear(1,'Ox')];
     Object.assign(view.question,{min:2,max:2});
     const S=server({decision:5,view});const P=await page(S);const ox=()=>P.card('Ox','.me');
-    await P.click(ox());await P.option('Ox: Draw.');await P.click(ox());await P.option('Ox: Ping.');
-    await P.press('Done');eq(P.posts()[0].answer,'#0;#1')},
+    await P.click(ox());await P.option('Ox: Draw.');
+    await P.press('Done');eq(P.posts()[0].answer,'#1;#0')},
 async clickOrder(){
     const view=shown('order');
     const S=server({decision:5,view});const P=await page(S);
-    await P.click(P.card('Nova Hellkite','.me'));await P.click(P.card('Impact Tremors','.me'));eq(S.posts,[]);
+    // one click picks the first, and the other has its place
+    await P.click(P.card('Nova Hellkite','.me'));eq([S.posts,P.pressed().length],[[],2]);
     await P.click(P.card('Impact Tremors','.me'));eq(P.pressed(),['Nova Hellkite']);
-    await P.click(P.card('Impact Tremors','.me'));await P.press('Done');eq(P.posts()[0].answer,'#1;#0')},
+    await P.click(P.card('Impact Tremors','.me'));await P.press('Done');eq(P.posts()[0].answer,'#0;#1')},
 async closed(){
     // only while the question is open and the board is the current one, also where
     // the pictures hold the same cards
@@ -5599,6 +5601,15 @@ async coachSays(){
     // and during the other player's moves one by one
     S.frames.push(picture({at:2,nlog:2,log:['Land: Ben played Swamp (3)']}));await P.until('Ben played Swamp');
     eq(P.$('#advice').style.visibility,'hidden')},
+// spec 085, AC-1
+async coachTrigger(){
+    // the coach answers as the table wants it: what it says and marks is turned round too
+    const C=coached();const Q=await page(C);
+    await comes(Q,triggers(3),6,{coach:tip('idle')});await advise(Q,tip('ready',{decision:6,picks:['#2','#0','#1']}));
+    eq(marks(Q),[['Ox: Draw.','Coach: 2nd'],['Ox: Ping.','Coach: 1st'],['Ox: Gain.','Coach: 3rd']]);
+    eq(line(Q),'Coach google/gemma-3-4b suggests: Ox: Ping.; Ox: Draw.; Ox: Gain.');
+    for(const t of['Ping.','Draw.'])await Q.press(Q.buttons('#ch').find(b=>Q.words(b)=='Ox: '+t));
+    await Q.press('Done');eq(Q.posts()[0].answer,'#2;#0;#1','as the coach said')},
 async coachMarks(){
     const S=coached({view:V('land')});const P=await page(S);
     const one=async(view,picks,decision)=>{await comes(P,view,decision,{coach:tip('idle')});await advise(P,tip('ready',{decision,picks}));return[marks(P),line(P).split(': ').slice(1).join(': ')]};
@@ -5613,7 +5624,7 @@ async coachMarks(){
     await P.press(P.buttons('#ch').find(b=>P.words(b).startsWith('Bear')));
     eq(marks(P),[['Bear, yours, in the library, 1 of 3 picked','Coach: 2']]);
     const order=V('order'),words=(await one(order,['#1','#0'],10));
-    eq(words[0].map(m=>m[1]),['Coach: 2nd','Coach: 1st']);eq(words[1].split('; ').map(x=>x.slice(0,6)),['Nova H','Impact']);
+    eq(words[0].map(m=>m[1]),['Coach: 1st','Coach: 2nd']);eq(words[1].split('; ').map(x=>x.slice(0,6)),['Impact','Nova H']);
     const attack=ask('attack',[creature('#0',1,'Bear'),creature('#1',2,'Ox')],{phase:'COMBAT_DECLARE_ATTACKERS'});
     Object.assign(attack.question,{min:0,max:2});
     eq(await one(attack,['#1'],11),[[['Ox 2/2 attacks Ben','Coach']],'Ox 2/2 attacks Ben']);
@@ -5970,6 +5981,186 @@ SCENARIOS.sharesOfDamage=async()=>{
     eq([P.q(),P.names('#ch')],['How much damage to Grizzly Bears 2/2? 3 left.',['1','2']]);
     await P.press('2');
     eq(P.posts(),[{as:'Ada',game:'g1',decision:5,answer:'#1'}])};
+
+// spec 085
+const triggers=n=>{const v=ask('order',['Draw.','Ping.','Gain.'].slice(0,n).map((text,i)=>({id:'#'+i,kind:'trigger',label:'t',text,card:bear(1,'Ox')})));
+    v.you.battlefield=[bear(1,'Ox')];Object.assign(v.question,{title:'ORDER your triggers: the first resolves last',min:n,max:n});return v};
+const picked=P=>P.$('#picked').children.map(c=>c.textContent);
+const seen=e=>[e.tagName,e.className,e.attrs,Object.entries(e.dataset),e.own,e.children.map(seen)];
+const inHand=(P,where)=>P.$(where||'.me').querySelectorAll('.h>.c').map(e=>e.dataset.n);
+const tagged=(P,where)=>P.$(where||'.me').querySelectorAll('.h>.c').filter(e=>e.querySelector('.fresh')).map(e=>+e.dataset.i);
+const held=ids=>ids.map(i=>({i,n:'Card '+i}));
+// a picture with these hands, the nth that the page gets
+const dealt=(n,turn,ada,ben,more)=>{const f=picture(Object.assign({turn,nlog:n,at:n},more));f.players[0].hand=held(ada);f.players[1].hand=held(ben||[]);return f};
+const arrives=async(P,f,ms)=>{P.S.frames.push(f);await P.pass(ms||600)};
+// as soon as the page has the picture, while what it moves still moves
+const soon=async(P,f)=>{P.S.frames.push(f);for(let k=0;k<20&&+P.$('#pos').max<P.S.frames.length-1;k++)await P.pass(50)};
+const TYPES={Mountain:{type:'Basic Land - Mountain',cost:'',text:'{T}: Add {R}.'},Island:{type:'Basic Land - Island',cost:'',text:'{T}: Add {U}.'},
+    Shock:{type:'Instant',cost:'{R}',text:'CARDNAME deals 2 damage.'},Bear:{type:'Creature - Bear',cost:'{1}{G}',text:'It sleeps.'},
+    Pit:{type:'Sorcery // Land',cost:'{B}',text:'Dig.'},Opt:{type:'Instant',cost:'{U}',text:'Draw.'}};
+// what flies over the board, each time it is written
+const flights=P=>{const box=P.$('#whoseturn'),all=[],add=box.append.bind(box);box.append=e=>{all.push(e.textContent);add(e)};return all};
+Object.assign(SCENARIOS,{
+async firstTrigger(){
+    const S=server({decision:5,view:triggers(3)});const P=await page(S);
+    eq(P.q(),'Which of your triggers happens first? Pick them in that order.');
+    const pick=t=>P.press('Ox: '+t),done=()=>P.off(P.button('Done'));
+    await pick('Draw.');eq([picked(P),done()],[['Ox: Draw. (first)'],true]);
+    await pick('Ping.');eq([picked(P),done()],[['Ox: Draw. (first)','Ox: Ping.','Ox: Gain.'],false],'one is left');
+    await P.press('Start over');eq([picked(P),done()],[[],true]);
+    await pick('Draw.');await pick('Ping.');await P.press('Done');eq(P.posts()[0].answer,'#2;#1;#0','the first picked is last');
+    // with two, one pick fills the list
+    await comes(P,triggers(2),6);await pick('Ping.');eq(picked(P),['Ox: Ping. (first)','Ox: Draw.']);
+    await P.press('Done');eq(P.posts()[1].answer,'#0;#1');},
+async keepMulligan(){
+    const S=server({decision:5,view:V('keep')});const P=await page(S);
+    eq([P.names('#ch'),P.q()],[['Keep','Mulligan'],'Keep this hand? You are on the draw.']);
+    await P.press('Mulligan');await comes(P,V('keep'),6);await P.press('Keep');
+    eq(P.posts().map(p=>p.answer),['#1','#0']);
+    const other=ask('choose',[way('yes','text'),way('no','text')]);other.question.title='Use it?';
+    await comes(P,other,7);eq(P.names('#ch'),['yes','no'])},
+async waitsFor(){
+    for(const me of['Ada','Ben']){
+        const foe=me=='Ada'?'Ben':'Ada';let n=0;
+        const at=(turn,active,phase,more)=>{const f=picture(Object.assign({turn,active,phase,nlog:++n,at:n},more));return f};
+        const attack=turn=>{const f=at(turn,me,'COMBAT_DECLARE_BLOCKERS');f.players[0].bf=[{i:5,n:'Ox',pt:'2/2',a:foe}];return f};
+        const rows=[[at(0,me,''),`${foe} is choosing whether to keep their hand.`],
+            [at(1,me,'MAIN1',{stack:[{n:'Shock',by:me}]}),`${foe} may answer Shock.`],
+            [at(1,foe,'MAIN1',{stack:[{n:'',by:foe}]}),`${foe} may answer what is on the stack.`],
+            [attack(1),`${foe} may choose blocks.`],
+            [at(1,me,'COMBAT_DECLARE_BLOCKERS'),'It is your declare blockers step.'],
+            [at(2,foe,'COMBAT_DECLARE_ATTACKERS'),`${foe} may choose attackers.`],
+            [at(2,foe,'MAIN1'),`It is ${foe}'s first main phase.`],
+            [at(3,me,'MAIN2'),'It is your second main phase.'],
+            [at(3,me,'END_OF_TURN'),'It is your end step.']];
+        // the owner against Forge's AI, and a friend
+        for(const S of[server({people:[me],frames:[rows[0][0]],pilots:me=='Ada'?['you',"Forge's AI"]:["Forge's AI",'you']}),friend(me,{ready:true,frames:[rows[0][0]]})]){
+            const P=await page(S);
+            for(const[i,[f,want]]of rows.entries()){if(i)await arrives(P,f,12000);else await P.pass(1000);
+                eq([P.q(),P.$('#waits').textContent],['Waiting for '+foe,want])}
+            // a question takes it away
+            await comes(P,V('land'),5);eq(P.$('#waits').textContent,'')}}},
+async waitsHidden(){
+    const told=[];
+    for(const hands of[[[1,2],[3,4]],[[7,8],[9,10]]]){
+        const of=(n,phase,stack)=>{const f=dealt(n,1,hands[0],hands[1],{phase,stack:stack||[]});return f};
+        const S=server({frames:[of(0,'MAIN1')]}),F=friend('Ben',{ready:true,frames:[of(0,'MAIN1')]});
+        for(const T of[S,F]){const P=await page(T),got=[P.$('#waits').textContent];
+            for(const f of[of(1,'COMBAT_DECLARE_ATTACKERS'),of(2,'END_OF_TURN'),of(3,'MAIN1',[{n:'Shock',by:'Ada'}])]){await arrives(P,f);got.push(P.$('#waits').textContent)}
+            told.push(got)}}
+    assert(told[0].every(x=>x));eq(told[2],told[0],'the owner');eq(told[3],told[1],'a friend')},
+async readCards(){
+    const down=(id)=>({id,name:'',faceDown:true,creature:true,power:2,toughness:2});
+    const view=ask('priority',[way('pass')],{cards:TYPES,hand:[{id:1,name:'Shock'},{id:2,name:'Mountain'},{id:3,name:'Mountain'}],
+        stack:[{card:9,name:'Opt',by:'Ben',text:'x'},{card:10,name:'',by:'Ben',text:'Face-down'}]});
+    view.you.battlefield=[bear(4,'Bear'),bear(5,'Bear'),Object.assign(down(6),{under:'Pit'})];
+    view.them.battlefield=[down(7),bear(8,'Bear',{mine:false})];view.them.handSize=2;
+    const S=server({decision:5,view});const P=await page(S);
+    const rows=Q=>Q.$('#rows').children.map(r=>r.tagName=='H2'?r.textContent:r.children.filter(e=>e.tagName!='IMG').flatMap(w=>w.children.map(x=>x.textContent)));
+    const button=P.$('#read');eq([button.tagName,button.hidden],['BUTTON',false]);
+    button.focus();eq(await P.key('Enter',false,button),false,'Enter is the click of a button');
+    eq(await P.key(' ',false,button),false,'and so is Space');
+    await P.click(button);eq([P.$('#heap').open,P.$('#ht').textContent,P.document.activeElement===P.$('#shut')],[true,'The cards in play',true]);
+    const mountain=['Mountain \u00d72','Basic Land - Mountain','{T}: Add {R}.'],nameless=['A face-down card'],one=['Bear  {1}{G}','Creature - Bear','It sleeps.'];
+    eq(rows(P),['The stack',['Opt  {U}','Instant','Draw.'],nameless,
+        'Your hand',mountain,['Shock  {R}','Instant','Shock deals 2 damage.'],
+        'Your side',['Bear \u00d72  {1}{G}','Creature - Bear','It sleeps.'],nameless,
+        'The other side',nameless,one]);
+    assert(!P.$('#rows').textContent.includes('Pit'),'what lies face down has no name');
+    eq(await P.key('Escape'),true);eq([P.$('#heap').open,P.document.activeElement===button],[false,true]);
+    await P.click(button);await P.click(P.$('#shut'));eq([P.$('#heap').open,P.document.activeElement===button],[false,true]);
+    // it follows the board, and a question waits behind it
+    await P.click(button);const next=JSON.parse(JSON.stringify(view));next.stack=[];next.hand=[{id:1,name:'Shock'}];
+    await comes(P,next,6);eq([P.$('#heap').open,rows(P).slice(0,2)],[true,['Your hand',['Shock  {R}','Instant','Shock deals 2 damage.']]]);
+    await P.click(P.$('#shut'));await P.press('Pass');eq(P.posts()[0].decision,6);
+    // a watcher sees both hands, and Hands takes them away
+    const f=picture();f.players[0].hand=[{i:1,n:'Shock'}];f.players[1].hand=[{i:2,n:'Opt'}];f.players[1].bf=[{i:3,n:'Bear',pt:'2/2'}];
+    const W=await page(watched(f,{cards:TYPES}));await W.click(W.$('#read'));
+    const heads=()=>W.$('#rows').querySelectorAll('h2').map(e=>e.textContent);
+    eq(heads(),["Ada's hand","Ben's hand","Ben's side"]);
+    await W.click(W.$('#shut'));await W.press(W.$('#hands'));await W.click(W.$('#read'));eq(heads(),["Ben's side"]);
+    // a friend: their own hand and not the owner's
+    const F=await page(friend('Ben',{ready:true,cards:TYPES,frames:[f]}));await F.click(F.$('#read'));
+    eq(F.$('#rows').querySelectorAll('h2').map(e=>e.textContent),['Your hand','Your side']);assert(!F.$('#rows').textContent.includes('Shock'));
+    // no board, no button
+    const E=await page(server({id:'',people:null,frames:[],running:false}));eq(E.$('#read').hidden,true)},
+async landsLeft(){
+    const names=['Shock','Mountain','Bear','Island','Mountain','Pit'],want=['Mountain','Mountain','Island','Shock','Bear','Pit'];
+    const view=ask('priority',[1,3,4].map((i,k)=>({id:'#'+k,kind:'play',card:{id:i+1,name:names[i],zone:'Hand',mine:true}})).concat(way('pass')),
+        {cards:TYPES,hand:names.map((n,i)=>({id:i+1,name:n}))});
+    const S=server({decision:5,view,cards:TYPES});const P=await page(S);
+    eq(inHand(P),want);
+    // Tab follows the elements. The buttons keep the order of the table
+    eq(P.names('#ch').filter(n=>n.startsWith('Play')),[]);
+    eq(P.$('#ch').querySelectorAll('button').map(P.words),['Play Mountain \u00d72','Play Island']);
+    await P.click(P.$('.me').querySelectorAll('.h>.c').find(e=>e.dataset.i=='5'));eq(P.posts()[0].answer,'#2');
+    const f=picture();for(const p of f.players)p.hand=names.map((n,i)=>({i:(p.name=='Ada'?0:10)+i+1,n}));
+    for(const live of[true,false]){const W=await page(watched(f,{cards:TYPES,live}));eq([inHand(W,'.me'),inHand(W,'.them')],[want,want],live?'watched':'a replay')}
+    // while you choose whether to keep it
+    const keep=V('keep');keep.hand=view.hand;keep.cards=TYPES;
+    const K=await page(server({decision:5,view:keep}));eq(inHand(K),want)},
+async newCards(){
+    const S=watched(dealt(0,0,[1,2],[20]),{cards:{}});const P=await page(S);
+    const is=(want,how)=>eq(tagged(P),want,how);
+    is([],'the first hand');
+    await arrives(P,dealt(1,0,[3,4],[20]));is([],'after a mulligan');
+    await arrives(P,dealt(2,1,[3,4],[20]));is([]);
+    // the last picture before turn 1 can still hold the hand before the mulligan
+    const M=watched(dealt(0,0,[8,9],[]),{cards:{}});const O=await page(M);await arrives(O,dealt(1,1,[1,2],[]));eq(tagged(O),[],'the first turn after a mulligan');
+    await soon(P,dealt(3,2,[3,4,5],[20,21]));is([5],'drawn');eq(tagged(P,'.them'),[21]);
+    const card=P.$('.me').querySelectorAll('.h>.c').find(e=>e.dataset.i=='5');
+    eq(card.querySelector('.fresh').textContent,'new');assert(card.classList.contains('fx-in'),'it drops in');
+    assert(!P.$('.me').querySelectorAll('.h>.c')[0].classList.contains('fx-in'));
+    await arrives(P,dealt(4,2,[3,4,5,6,7],[20,21]));is([5,6,7],'two at once');
+    await arrives(P,dealt(5,2,[4,5,6,7],[20,21]));await arrives(P,dealt(6,2,[3,4,5,6,7],[20,21]));is([3,5,6,7],'one that came back');
+    await arrives(P,dealt(7,3,[3,4,5,6,7],[20,21]));is([],'the next turn');
+    await arrives(P,dealt(8,3,[3,4,5,6,7,8],[20,21]));is([8]);
+    const again=await page(S);eq(tagged(again),[],'a page just loaded');
+    await arrives(again,dealt(9,3,[3,4,5,6,7,8,9],[20,21]));eq(tagged(again),[9]);
+    // a person's seat: a card of the question's board, and what a screen reader hears
+    const view=ask('priority',[{id:'#0',kind:'play',card:{id:2,name:'Mountain',zone:'Hand',mine:true}},way('pass')],{turn:2,hand:[{id:1,name:'Shock'},{id:2,name:'Mountain'}]});
+    const T=server({frames:[dealt(0,1,[1],[])]});const Q=await page(T);
+    T.frames.push(dealt(1,2,[1,2],[]));await comes(Q,view,5,{pictures:2});await Q.pass(8000);
+    eq(tagged(Q),[2]);assert(Q.label(Q.card('Mountain','.me')).includes('. new'),Q.label(Q.card('Mountain','.me')));
+    eq(Q.$('.them').querySelectorAll('.fresh'),[])},
+async hiddenSays(){
+    for(const more of[false,true]){
+        const got=[];
+        for(const names of[['Mountain','Island','Shock'],['Shock','Bear','Opt']]){
+            const of=(n,turn,count)=>{const f=picture({turn,nlog:n,at:n});f.players[1].hand=names.slice(0,count).map((name,i)=>({i:n*10+i,n:name}));return f};
+            // a person's page gets the other hand as backs, as the server sends it
+            const all=[];
+            for(const S of[server({frames:[of(0,1,2)],cards:TYPES}),friend('Ada',{ready:true,frames:[of(0,1,2)],cards:TYPES})]){
+                const P=await page(S,more),look=()=>seen(P.$('.them .h'));
+                all.push(look());await soon(P,of(1,2,3));all.push(look());
+                eq([P.$('.them').querySelectorAll('.fresh,.fx-in'),P.$('.them .h').querySelectorAll('[data-i],[data-n]')],[[],[]])}
+            got.push(all)}
+        eq(got[1],got[0],more?'a narrow window':'a wide one')}},
+async turnText(){
+    // for a seat, a friend and who watches
+    for(const[who,S]of[['seat',server({frames:[dealt(0,1,[],[])]})],['friend',friend('Ben',{ready:true,frames:[dealt(0,1,[],[])]})],['watcher',watched(dealt(0,1,[],[]))]]){
+        const P=await page(S),all=flights(P),box=P.$('#whoseturn');
+        eq(box.textContent,'',who+': a load');
+        await arrives(P,dealt(1,2,[],[],{active:'Ben'}),300);await P.pass(who=='seat'?4000:200);eq(all,["Ben's turn"],who);
+        await arrives(P,dealt(2,2,[],[],{active:'Ben'}),2000);eq([all.length,box.textContent],[1,''],who+': once, and gone');
+        await soon(P,dealt(3,3,[],[]));eq([all.at(-1),box.children.length],["Ada's turn",1],who);
+        if(who=='friend'){await arrives(P,dealt(4,4,[],[],{active:'Ben'}),4000);eq([all.length,all.at(-1)],[3,"Ben's turn"],who)}
+        if(who=='watcher'){await soon(P,dealt(4,4,[],[],{active:'Ben'}));
+            eq([box.children.map(e=>e.textContent),all.length],[["Ben's turn"],3],who+': the newer replaces the older');await P.pass(1300);eq(box.textContent,'');
+            // a look back and Live are jumps
+            await P.press(P.$('#prev'));await P.press(P.$('#live'));await P.pass(600);eq(all.length,3,who+': no jump')}}
+    const frames=[dealt(0,0,[],[]),dealt(1,1,[],[]),dealt(2,1,[],[]),dealt(3,2,[],[],{active:'Ben'})];
+    const S=server({people:null,live:false,frames});const P=await page(S),all=flights(P);
+    eq(all,[],'a replay just loaded');
+    const press=async id=>{await P.press(P.$(id));await P.pass(100)};
+    const slide=async i=>{P.$('#pos').oninput({target:{value:String(i)}});await settle()};
+    await slide(0);eq(all,[],'a replay opens at its end');
+    await press('#next');eq(all,["Ada's turn"]);await press('#next');eq(all.length,1);await press('#next');eq(all.at(-1),"Ben's turn");
+    await press('#prev');eq(all.length,2,'a step back');await press('#next');eq(all.length,3);
+    await slide(0);await slide(3);eq(all.length,3,'the slider');
+    // it plays from the start
+    await slide(0);await press('#play');await P.pass(5000);eq(all.slice(3),["Ada's turn","Ben's turn"])},
+});
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
     if(INPUT.only?name!=INPUT.only:name=='everyChoice')continue;
     try{await f();out[name]='ok'}catch(e){out[name]=String(e&&e.stack||e).split('\n').slice(0,30).join('\n')}}
@@ -6103,7 +6294,7 @@ class Seat(unittest.TestCase):
         says('targets', ('Walking Corpse 2/2, yours', '', 1), ('Gravedigger 2/2, yours', '', 1))
         says('discard', ("Raise the Alarm, Ada's, in hand", '', 2), ("Shock, Ada's, in hand", '', 1))
         says('target', ('Ada', '', 1), ('Ben', '', 1))
-        says('keep', ('yes', '', 1), ('no', '', 1))
+        says('keep', ('Keep', '', 1), ('Mulligan', '', 1))
         self.assertTrue(got['order'][0]['text'].startswith('Impact Tremors: Whenever a creature'))
         says('land', ('Pass', 'Goes to combat. You can still play cards in your second main phase.', 1))
         self.assertEqual(got['name'], [])
@@ -6283,7 +6474,7 @@ class Seat(unittest.TestCase):
             'targets': ('Choose a target for Deceit.', 0, 1),
             'discard': ('Choose what Ada discards for Duress.', 1, 1),
             'tohand': ('Discard down to your hand size.', 1, 1),
-            'order': ('Put your triggers in order. The first one you pick resolves last.', 2, 2),
+            'order': ('Which of your triggers happens first? Pick them in that order.', 2, 2),
             'name': ('Name a card for Petrified Hamlet.', 1, 1),
             'type': ('Multiversal Passage: choose Basic Land', 1, 1),
             'keep': ('Keep this hand? You are on the draw.', 1, 1),
@@ -6338,7 +6529,7 @@ class Seat(unittest.TestCase):
             (asks(2, 3), ['#0'], ''),
             (asks(1, 2), ['#0', '#1', '#2'], ''),
             (asks(1, 2), ['#0', '#0'], ''),
-            (asks(3, 3, 'order'), ['#2', '#0', '#1'], '#2;#0;#1'),
+            (asks(3, 3, 'order'), ['#2', '#0', '#1'], '#1;#0;#2'),
             (asks(3, 3, 'order'), ['#2', '#0'], ''),
             (asks(0, 3, 'attack'), [], 'none'),
             (view('name'), ['Shock'], 'Shock'),
@@ -6536,6 +6727,50 @@ class Seat(unittest.TestCase):
         got = played()
         for name in names:
             self.assertEqual(got[name], 'ok', name + ': ' + got[name])
+
+    def test_the_first_trigger_picked_happens_first(self):
+        self.played('firstTrigger', 'coachTrigger')
+        three = view('order', [offer('#%d' % i, 'trigger') for i in range(3)])
+        three['question'].update(min=3, max=3)
+        self.assertEqual(pure(['reply', three, ['#0', '#1', '#2']]), ['#2;#1;#0'])
+
+    def test_keep_and_mulligan(self):
+        self.played('keepMulligan')
+
+    def test_what_you_wait_for(self):
+        self.played('waitsFor')
+        # read out once: 'Waiting for' is a status, the second sentence is not
+        self.assertIn('<p id="q" role="status"></p><p id="waits"></p>', HTML)
+
+    def test_waiting_tells_nothing_hidden(self):
+        self.played('waitsHidden')
+
+    def test_read_the_cards(self):
+        self.played('readCards')
+
+    def test_lands_stand_at_the_left(self):
+        self.played('landsLeft')
+        hand = [dict(i=i, n=n) for i, n in enumerate(['Shock', 'Pit', 'Mountain', '', 'Ox'])]
+        cards = {'Mountain': dict(type='Basic Land'), 'Pit': dict(type='Sorcery // Land'), 'Ox': dict(type='Land Creature')}
+        self.assertEqual([c['i'] for c in pure(['sorted', hand, cards])[0]], [2, 4, 0, 1, 3])
+
+    def test_the_card_you_just_drew(self):
+        self.played('newCards')
+        before, after = [dict(i=1), dict(i=2)], [dict(i=2), dict(i=3), dict(i=1), dict(i=0)]
+        self.assertEqual(pure(['drawn', before, after], ['drawn', None, after]), [[3], []])
+        # a hand that was hidden and is shown now, as when a game is over, tells of no new card
+        self.assertEqual(pure(['drawn', [dict(i=0), dict(i=0)], after]), [[]])
+        tag = rule('.c>.fresh')
+        self.assertIn('position:absolute', tag)
+        self.assertNotIn('--gold', tag)
+
+    def test_a_hidden_hand_says_nothing(self):
+        self.played('hiddenSays')
+
+    def test_whose_turn_it_is(self):
+        self.played('turnText')
+        self.assertIn('<div id="whoseturn" aria-hidden="true"></div>', HTML)
+        self.assertIn('pointer-events:none', rule('#whoseturn'))
 
     def test_only_an_unusual_cost(self):
         self.played('onlyUnusualCost')
@@ -7496,7 +7731,7 @@ class Source(unittest.TestCase):
             + page_line('const $=q=>')
             + page_part('// pure:start', '// pure:end')
             + page_line('const nice=')
-            + page_line('let held={},drawn=')
+            + page_line('let held={},lastId=')
             + page_part('function side(', 'let held=')
             + page_part('function keep(', 'function phases(')
             + page_part('// the graph (spec 081)', 'function draw(')
@@ -7507,7 +7742,7 @@ let G, at = 1, playing = false, live = false, hands = true, pin, foc, ids, lastL
 const bubble = () => '', scrolled = () => {}, card = () => node('div'), lands = card;
 const phases = () => {}, fit = phases, sync = phases, hide = phases, status = phases;
 const mark = phases, drop = phases, follow = phases, move = phases, stepping = () => false, openQuestion = () => null;
-const shutHeap = phases, drawHeap = phases;
+const shutHeap = phases, drawHeap = phases, waitShow = phases;
 const plain = document.createElement;
 document.createElementNS = (ns, tag) => document.createElement(tag);
 document.querySelector('#curve>div').children.push(node('span'), node('span'));

@@ -529,6 +529,83 @@ DONE_PAGE = script('try{await Promise.all([[1440,813],[900,700]].map(done))}')
 
 FULL_PAGE = script(FULL + FULL_PAGE_TASKS)
 
+
+# spec 085: waiting, the header with the button to read the cards, the tag on a new card, and the turn text
+WAIT = r"""
+const LIB={'Sheltered by Ghosts Bearer':{type:'Creature',cost:'{R}',text:'x'}};
+const HALVES=`[...document.querySelectorAll('.side,#ask,#phases,header')].map(e=>e.offsetHeight).join()`;
+// everything of the strip's words is inside its box
+const WHOLE=`(()=>{const a=document.querySelector('#ask').getBoundingClientRect();return[...document.querySelectorAll('#q,#waits,#words')].filter(e=>{const r=e.getBoundingClientRect();
+  return e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1||r.bottom>a.bottom+.5||r.right>innerWidth+.5}).map(e=>e.id+': '+e.textContent)})()`;
+const waitsFit=async size=>{const{T,at,run,until,comes,check}=await open(size);
+  await comes(asks.main);const before=await run(HALVES);
+  const stack=[{n:'Sheltered by Ghosts Bearer',by:'Ada',d:'x'}];
+  T.frames.push(Object.assign({},frame,{nlog:2,log:[],stack}));T.decision=0;
+  await until(`document.querySelector('#waits').textContent=='Ben may answer Sheltered by Ghosts Bearer.'`);await sleep(300);
+  check(await run(HALVES)==before,`${at} waiting: the heights ${await run(HALVES)} from ${before}`);
+  const cut=await run(WHOLE);check(!cut.length,`${at} waiting: cut: ${cut}`)};
+// The button takes no room: with it and without it the top is as high, the turn text as wide and nothing more is cut
+const head=async([w,h])=>{const{at,run,comes,check}=await open([w,h]);await comes(asks.main);
+  const got=await run(`(()=>{const $=s=>document.querySelector(s),read=$('#read'),coach=$('#coaching').parentNode,link=$('#mylink'),stop=$('#stop'),pick=$('#pick'),full=$('#full');
+    const look=()=>({high:$('#top').offsetHeight,turn:$('#turn').clientWidth,cut:[...document.querySelectorAll('header *')].filter(e=>e.offsetParent&&!e.closest('ul,select')&&
+      (e.clientWidth&&e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth+.5)).map(e=>e.id||e.tagName),
+      at:[...document.querySelectorAll('header>:not(.brand)')].filter(e=>e.offsetParent).map(e=>[e.offsetLeft,e.offsetTop])});
+    const out=[];for(const has of['','coach','link','coach link','friend','replay']){
+      $('#turn').textContent='Ben'+String.fromCharCode(39)+'s turn 12: combat first strike damage';
+      coach.hidden=!has.includes('coach');link.hidden=!has.includes('link');stop.hidden=pick.hidden=has=='friend';
+      full.hidden=$('#concede').hidden=has=='replay';document.body.classList.toggle('seated',has!='replay');
+      read.hidden=false;const now=look(),r=read.getBoundingClientRect(),t=$('#title').getBoundingClientRect();read.hidden=true;const today=look();read.hidden=false;
+      if(now.high!=today.high||now.turn!=today.turn||now.cut.join()!=today.cut.join()||JSON.stringify(now.at)!=JSON.stringify(today.at)||r.top<t.bottom-.5||r.top<0||!r.height)out.push({has,now,today,read:[r.top,r.height],title:t.bottom})}
+    return out})()`);
+  check(!got.length,`${at} the top with the button: ${got.length} times, first ${JSON.stringify(got[0])}`)};
+// The tag of a new card changes no card's size or place
+const tags=async size=>{const{at,run,comes,check}=await open(size);await comes(asks.main);
+  const got=await run(`(()=>{const c=[...document.querySelectorAll('.me>.h>.c')],look=()=>JSON.stringify([...document.querySelectorAll('#table .c,#table .ld')].map(e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]));
+    const had=look(),b=document.createElement('b');b.className='fresh';b.textContent='new';c[1].append(b);const r=b.getBoundingClientRect(),now=look();b.remove();
+    return{same:had==now,seen:r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth}})()`);
+  check(got.same&&got.seen,`${at} the tag: ${JSON.stringify(got)}`)};
+"""
+WAIT_PAGE = script(
+    WAIT
+    + 'try{const sizes=[[1440,813],[1280,720],[861,700],[390,844]];'
+    'await Promise.all(sizes.map(waitsFit));await Promise.all(sizes.map(tags));await Promise.all('
+    + HEAD_SIZES
+    + '.map(head))}'
+)
+TURN = r"""
+const flying=async([size,less])=>{const{T,at,cdp,run,until,comes,check}=await open(size);
+  if(less)await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  // with a creature that can be clicked
+  const acts=more=>Object.assign(ask(['pass','next','turn'],more),{question:{kind:'priority',title:'',min:1,max:1,choices:[{id:'#9',kind:'activate',card:creature(10,mine[0],true),cost:'{1}',text:'Grows'},...['pass','next','turn'].map(id=>({id,kind:id,label:id}))]}});
+  await comes(acts());
+  // a button that a new question leaves in place: one in the strip is redrawn with it, whatever flies
+  await run(`document.querySelector('#concede').focus()`);
+  T.view=acts({turn:8,yourTurn:false});T.decision++;
+  await until(`!!document.querySelector('#whoseturn>span')`);
+  const where=()=>run(`(()=>{const s=document.querySelector('#whoseturn>span');if(!s)return null;const r=s.getBoundingClientRect(),t=document.querySelector('#table').getBoundingClientRect();
+    return[r.left+r.width/2-(t.left+t.width/2),r.top+r.height/2-(Math.max(0,t.top)+Math.min(innerHeight,t.bottom))/2,s.textContent,getComputedStyle(s).animationName]})()`);
+  const first=await where();await sleep(350);const middle=await where();
+  check(first&&middle&&middle[2]=="Ben's turn"&&Math.abs(middle[0])<2&&Math.abs(middle[1])<2,`${at} the text: ${JSON.stringify([first,middle])}`);
+  if(less)check(first[0]==middle[0]&&first[3]=='none',`${at} with less movement: ${JSON.stringify([first,middle])}`);
+  else check(Math.abs(first[0])>20&&first[3]=='fly',`${at} it flies: ${JSON.stringify([first,middle])}`);
+  // nothing under it is lost: every button and card that shows is what a click there gets
+  const under=await run(`[...document.querySelectorAll('#table .can,#pass button,#ch button')].filter(e=>{const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    const f=e.closest('.field'),b=f&&f.getBoundingClientRect();if(!r.width||y<0||y>innerHeight||b&&(r.top<b.top||r.bottom>b.bottom))return false;return!e.contains(document.elementFromPoint(x,y))}).length`);
+  check(!under,`${at}: ${under} under the text`);
+  check(await run(`document.activeElement===document.querySelector('#concede')`),`${at}: the focus moved`);
+  // a button and a card right below the text take a click
+  for(const what of['#pass button','#table .can']){
+    const hit=await run(`(()=>{const e=document.querySelector('${what}'),s=document.querySelector('#whoseturn>span'),r=e.getBoundingClientRect();
+      const n=s||document.querySelector('#whoseturn').appendChild(document.createElement('span'));n.textContent="Ben's turn";n.style.animation='none';
+      n.style.position='fixed';n.style.left=r.left+'px';n.style.top=r.top+r.height/2-n.offsetHeight/2+'px';n.id='over';
+      return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()`);
+    check(hit,`${at}: ${what} is covered`)}
+  await run(`document.querySelectorAll('#whoseturn>span').forEach(e=>e.remove())`)};
+"""
+TURN_PAGE = script(
+    TURN + 'try{await Promise.all([[[1440,813]],[[1280,720]],[[390,844]],[[1440,813],true]].map(flying))}'
+)
+
 # the windows, the servers and the switch for the scroll bars of the script above, and these measurements
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
@@ -562,6 +639,12 @@ class Layout(unittest.TestCase):
 
     def test_full_control_takes_no_room(self):
         self.measure('permanent', FULL_PAGE)
+
+    def test_the_end_and_waiting_fit(self):
+        self.measure('permanent', WAIT_PAGE)
+
+    def test_the_turn_text_blocks_nothing(self):
+        self.measure('permanent', TURN_PAGE)
 
     def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:

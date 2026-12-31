@@ -111,8 +111,17 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
    side, it lies below Concede, both half as high. It is pulled back by its own width and the gap, so it adds nothing to its line,
    and Concede is as wide as ever: the rest of the top lies as it does without it */
 @media(max-width:1399px){.seated header:has(>#full:not([hidden]))>:is(#concede,#full){position:relative;box-sizing:border-box;height:16px;margin-block:3px;padding-block:0;line-height:14px}.seated header>#concede:has(+#full:not([hidden])){top:-9px}.seated header>#full{top:9px;flex:none;width:74px;margin-left:-88px;padding-inline:0;font-size:11px}}
+/* spec 085. The button stands under the title and takes no room: the pair is pulled into the padding of the top, above and
+   below, and is no wider than the title. So the top is as high, and each line breaks where it did */
+.brand{display:flex;flex-direction:column;flex:none}.brand:has(>#read:not([hidden])){margin-block:-7px;gap:1px}.brand:has(>#read:not([hidden]))>b{line-height:18px}#read{height:16px;padding:0;font-size:11px;line-height:14px;white-space:nowrap}
+#waits{margin:0;font-size:12.5px;line-height:16px;color:var(--dim)}#waits:empty{display:none}
+#rows h2{padding:10px 0 4px;border-top:1px solid var(--line)}#rows h2+.pr{border-top:0;padding-top:2px}
+/* a word, and no gold: gold means that a card can be chosen. It lies on the edge and takes no room */
+.c>.fresh{position:absolute;top:-6px;left:2px;padding:0 4px;border-radius:4px;background:var(--cink);color:var(--card);font-size:9px;line-height:11px;letter-spacing:0;pointer-events:none}
+#whoseturn{position:fixed;z-index:5;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}#whoseturn>span{font-size:clamp(30px,6vw,64px);font-weight:800;white-space:nowrap;text-shadow:0 2px 14px #000,0 0 4px #000;animation:fly 1.2s forwards}
+@keyframes fly{0%{translate:-100vw;opacity:0}25%,75%{translate:0;opacity:1}to{translate:100vw;opacity:0}}
 </style>
-<div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><label hidden>Coach <select id="coaching"></select></label><button id="concede" type="button" hidden>Concede</button><button id="full" type="button" aria-pressed="false" title="You are asked at every step at which you may act, also in the other player's turn. The game takes longer." hidden>Full control</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><button id="sound" type="button" hidden></button><p id="notice" role="status" hidden></p></header>
+<div id="top"><header><span class="brand"><b id="title">Magic table</b><button id="read" type="button" hidden>Read the cards</button></span><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><label hidden>Coach <select id="coaching"></select></label><button id="concede" type="button" hidden>Concede</button><button id="full" type="button" aria-pressed="false" title="You are asked at every step at which you may act, also in the other player's turn. The game takes longer." hidden>Full control</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><button id="sound" type="button" hidden></button><p id="notice" role="status" hidden></p></header>
 <div id="invite" hidden><span>Send this link to your friend. It works until you close the app or make a new one.</span><label>Link for your friend <input id="link" readonly autocomplete="off" spellcheck="false"></label><button id="copylink" type="button">Copy link</button><button id="newlink" type="button">New link</button></div></div>
 <p id="nolink" role="alert" hidden>This link does not work.</p>
 <main id="table"><div id="foes"><div class="side them"></div></div>
@@ -125,7 +134,7 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 <button data-p="End" aria-label="End" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9"/></svg><span>End</span></button>
 </div>
 <div id="mid"></div>
-<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="msg"><div id="said"><b id="fullsaid" hidden>Full control</b><div id="told" role="alert"></div><p id="went" role="status"></p></div></div><div id="advice" tabindex="0" hidden><p aria-live="polite"></p><small></small></div><div id="words"><div id="line"><span id="count" role="status"></span><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details></div><p id="q" role="status"></p><p id="later" role="status" hidden></p><button id="rematch" type="button" hidden>Play again</button></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
+<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="msg"><div id="said"><b id="fullsaid" hidden>Full control</b><div id="told" role="alert"></div><p id="went" role="status"></p></div></div><div id="advice" tabindex="0" hidden><p aria-live="polite"></p><small></small></div><div id="words"><div id="line"><span id="count" role="status"></span><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details></div><p id="q" role="status"></p><p id="waits"></p><p id="later" role="status" hidden></p><button id="rematch" type="button" hidden>Play again</button></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
 <div class="side me"></div></main>
 <aside><section><h2>What happened</h2><div class="sc" id="acts" tabindex="0"></div></section><p id="note" hidden><span>Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</span><span>Card pictures from Scryfall</span></p><details><summary>Full game log</summary><div class="sc" id="log" tabindex="0"></div></details></aside>
 <footer><button id="prev" aria-label="Back one step">Back</button><button id="play">Pause</button><button id="next" aria-label="Forward one step">Next</button><input id="pos" type="range" min="0" max="0" value="0" aria-label="Position in the game"><span id="at"></span><button id="odds" type="button" aria-expanded="false" aria-controls="curve" hidden>Chance</button><select id="speed" aria-label="Replay speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="300">Fast</option></select><button id="hands" aria-pressed="true">Hands</button><button id="live" aria-pressed="true">Live</button></footer>
@@ -149,6 +158,7 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 <div id="opts" role="group" aria-label="Choices for this card" hidden></div>
 <div id="tip" role="tooltip"></div>
 <div id="fx" aria-hidden="true"></div>
+<div id="whoseturn" aria-hidden="true"></div>
 <script>
 const $=q=>document.querySelector(q)||shelf.querySelector(q),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 // what is taken out of a page whose link does not work: the script goes on writing there, and nobody can see or reach it
@@ -308,7 +318,7 @@ const TITLES=[[/^KEEP\? \(on the (\w+)\) bottom 0 .*$/,'Keep this hand? You are 
 [/^TARGET for ([^:]+): (?:CARDNAME)?$/,'Choose a target for $1.'],[/^Use trigger\? ([^:]+): *$/,'Use the trigger of $1?'],[/^TARGET for ([^:]+): /,'Choose a target for $1: '],[/^MODE for ([^:]+): $/,'Choose a mode for $1.'],
 [/^DISCARD to hand size$/,'Discard down to your hand size.'],[/^DISCARD (\d+), or 1 of type (.*)$/,'Discard $1 cards, or 1 $2.'],[/^DISCARD from (\w+) - (.*?): $/,'Choose what $1 discards for $2.'],[/^DISCARD (.*?): $/,'Choose what to discard for $1.'],
 [/^BOTTOM after mulligan$/,'Choose what goes to the bottom of your library.'],[/^Put into BOTTOM.*$/,'Choose what goes to the bottom. The rest stays on top.'],[/^Put into GRAVEYARD.*$/,'Choose what goes to your graveyard. The rest stays on top.'],
-[/^ORDER your triggers.*$/,'Put your triggers in order. The first one you pick resolves last.'],[/^NAME a card for ([^:]+): .*$/,'Name a card for $1.'],[/^X for (.*)$/,'Choose X for $1.'],[/^PAY for (.*): which effect\?$/,'Which effect of $1 do you pay for?'],[/^Pay (?=(?:Pay|Sacrifice|Discard|Return|Exile|Tap|Reveal|Remove) )(.*?) for (.+?): \?$/,'$1 for $2?'],[/^(Pay .*?) for (.+?): \?$/,'$1 for $2?'],[/^: /,''],[/^(?:[^:]*: )?([^:]*): If a commander is in a graveyard or in exile .*$/,'$1 was put into your graveyard or into exile. Put it into the command zone?']];
+[/^ORDER your triggers.*$/,'Which of your triggers happens first? Pick them in that order.'],[/^NAME a card for ([^:]+): .*$/,'Name a card for $1.'],[/^X for (.*)$/,'Choose X for $1.'],[/^PAY for (.*): which effect\?$/,'Which effect of $1 do you pay for?'],[/^Pay (?=(?:Pay|Sacrifice|Discard|Return|Exile|Tap|Reveal|Remove) )(.*?) for (.+?): \?$/,'$1 for $2?'],[/^(Pay .*?) for (.+?): \?$/,'$1 for $2?'],[/^: /,''],[/^(?:[^:]*: )?([^:]*): If a commander is in a graveyard or in exile .*$/,'$1 was put into your graveyard or into exile. Put it into the command zone?']];
 // the card that a title names, or words for it
 const about=title=>(/^(?:TARGET for |MODE for |Use trigger\? )?([^:?]+): /.exec(title)||['','this card'])[1];
 const unnumbered=x=>x.replace(/ \(\d+\)| id\d+/g,'');
@@ -354,10 +364,10 @@ const name=c=>c.name||(c.under?`a face-down card (${c.under})`:'a face-down card
 const pt=c=>{if(!c.creature)return'';const s=strength({pt:`${c.power||0}/${c.toughness||0}`,d:c.damage});return` ${s.power}/${s.toughness}`+(s.hurt?`, ${s.hurt} damage`:'')};
 const hit=c=>fights.find(f=>f.attacker==c.id),blocks=c=>fights.filter(f=>(f.blockers||[]).includes(c.id)).map(f=>f.attacker),attached=c=>on.filter(a=>a.attachedTo==c.id);
 // the things on the stack that are this card or name it
-const stacked=c=>stack.flatMap((s,i)=>s.card==c.id||(s.text||'').includes(`(${c.id})`)?[i]:[]),sorted=l=>l.map(x=>JSON.stringify(x)).sort();
+const stacked=c=>stack.flatMap((s,i)=>s.card==c.id||(s.text||'').includes(`(${c.id})`)?[i]:[]),inOrder=l=>l.map(x=>JSON.stringify(x)).sort();
 // all that a view says about a card but its id. What it is linked to counts too
-const own=c=>[c.name,c.under,c.faceDown,c.zone,c.mine,c.type,c.creature,c.land,c.planeswalker,c.token,c.power,c.toughness,c.damage,c.loyalty,c.tapped,c.sick,c.chosenType,sorted(Object.entries(c.counters||{})),c.keywords,c.now&&[c.now.as,c.now.type,c.now.text],stacked(c)];
-const facts=c=>{const f=hit(c);return[own(c),c.attachedTo,sorted(attached(c).map(own)),f&&[f.attacked,sorted((f.blockers||[]).map(i=>own(field[i]||{})))],blocks(c).sort()]};
+const own=c=>[c.name,c.under,c.faceDown,c.zone,c.mine,c.type,c.creature,c.land,c.planeswalker,c.token,c.power,c.toughness,c.damage,c.loyalty,c.tapped,c.sick,c.chosenType,inOrder(Object.entries(c.counters||{})),c.keywords,c.now&&[c.now.as,c.now.type,c.now.text],stacked(c)];
+const facts=c=>{const f=hit(c);return[own(c),c.attachedTo,inOrder(attached(c).map(own)),f&&[f.attacked,inOrder((f.blockers||[]).map(i=>own(field[i]||{})))],blocks(c).sort()]};
 // what may set apart two cards of one name. An attacker to block is tapped and attacking as they all are
 // told: the damage stands beside the name already
 const state=(c,attacker,tapped,told)=>{const f=hit(c);return[tapped&&c.tapped?'tapped':'',!attacker&&f?'attacking'+(f.attacked>0?' '+named([f.attacked]):''):'',!attacker&&f&&(f.blockers||[]).length?'blocked by '+named(f.blockers):'',blocks(c).length?'blocking '+named(blocks(c)):'',
@@ -369,6 +379,8 @@ const target=c=>{const same=targets.filter(i=>field[i]&&called(field[i])==called
 const places={Hand:'in hand',Graveyard:'in the graveyard',Exile:'in exile',Library:'in the library',Stack:'on the stack'};
 for(const c of q.choices||[]){const card=c.card||{},n=c.card?name(card):about(q.title||''),other=field[c.other]||{};let text=c.label,hint=c.card?state(card,false,c.kind!='card',/^(attack|block|card|activate|tap|trigger)$/.test(c.kind)):'';
 const hurt=card.creature&&card.damage?n+pt(card):n;
+// yes and no do not answer whether to keep a hand
+if(c.kind=='text'&&/^KEEP\? /.test(q.title||''))text={yes:'Keep',no:'Mulligan'}[c.label]||text;
 if(c.kind=='play'||c.kind=='cast'){const way=(c.text||'').replace(/(^|, )idle$/,'');text=c.kind=='play'?`Play ${n}`:`Cast ${n}`+(way?' with '+way:'')+(c.cost?', '+c.cost:'');hint=card.zone=='Hand'?'':`From ${card.mine?'your':foe+"'s"} ${(card.zone||'').toLowerCase()}`.replace(/From .* exile/,'From exile')
 // a commander costs {2} more for each time it was cast from the command zone
 if(card.zone=='Command'){hint+=' zone';const cast=c.kind=='cast'&&card.mine&&((view.you.commanders||[]).find(x=>x.name==card.name)||{}).cast;
@@ -423,7 +435,8 @@ if(view.error)return'';
 if(q.kind=='name'){const name=(picked[0]||'').trim();return[...name].length<=200&&!/[\u0000-\u001f\u007f-\u009f]/.test(name)?name:''}
 const ids=new Set((q.choices||[]).map(c=>c.id));
 if(picked.length<from||picked.length>to||new Set(picked).size<picked.length||!picked.every(i=>ids.has(i)))return'';
-return picked.join(';')||(from?'':'none')}
+// the table wants the trigger that resolves first at the end
+return(q.kind=='order'?[...picked].reverse():picked).join(';')||(from?'':'none')}
 // Whether Forge's AI picks what pays this cost: not when a card pays with itself.
 function forgePays(cost){return(cost||'').split(', ').some(p=>/^(sacrifice|exile|tap|return|reveal|remove)\b/i.test(p)&&!/^\w+ (CARDNAME|this \w+)\b|from (CARDNAME|this \w+)$/i.test(p))}
 // Whether an entry of choices(view) needs a button of its own, because no card or name on the page answers it (spec 076).
@@ -437,6 +450,27 @@ return c.card.zone=='Stack'?(view.stack||[]).some(s=>s.card==c.card.id):here.has
 return!choice.ids.every(i=>(q.choices||[]).some(c=>c.id==i&&there(c)))}
 // The power and toughness of a picture's card as they are now: damage comes off the toughness (spec 077). null without one
 function strength(card){const m=/^([^/]+)\/(-?\d+)$/.exec(card.pt||''),hurt=card.d||0;return m?{power:m[1],toughness:String(m[2]-hurt),hurt}:null}
+// The hand in the order it is shown: lands first, equal names together. cards is G.cards.
+function sorted(hand,cards){
+const type=c=>c.now&&c.now.type||Object.prototype.hasOwnProperty.call(cards,c.n)&&cards[c.n].type||'',lands=new Map(),rest=[];
+// of a card with two halves only the front counts
+for(const c of hand)if(/\bLand\b/.test(type(c).split('//')[0]))lands.set(c.n,[...lands.get(c.n)||[],c]);else rest.push(c);
+return[...[...lands.values()].flat(),...rest]}
+// The ids of the cards in this hand that were not in the hand of the picture before
+// a hidden card has no id, so nothing is told of it, nor of a hand that was hidden before and is shown now
+function drawn(before,after){if(!before||!after||before.some(c=>!c.i))return[];const had=new Set(before.map(c=>c.i));
+return after.map(c=>c.i).filter(i=>i&&!had.has(i))}
+// What goes on while the other player is waited for (spec 085). Only what both see goes in: the step, whose turn it is,
+// the combat and the stack
+function awaited(f,me,foe){
+if(!f.turn)return`${foe} is choosing whether to keep their hand.`;
+if(f.stack.length)return`${foe} may answer ${f.stack[0].n||'what is on the stack'}.`;
+const mine=f.active==me;
+if(mine&&f.phase=='COMBAT_DECLARE_BLOCKERS'&&f.players.some(p=>p.bf.some(c=>c.a)))return`${foe} may choose blocks.`;
+if(!mine&&f.phase=='COMBAT_DECLARE_ATTACKERS')return`${foe} may choose attackers.`;
+// 'your after attacks' is no English
+const part={COMBAT_DECLARE_ATTACKERS:'declare attackers step',COMBAT_DECLARE_BLOCKERS:'declare blockers step'}[f.phase]||PARTS[f.phase]||'turn';
+return`It is ${mine?'your':foe+"'s"} ${part}.`}
 // What happened between two pictures (spec 077), from these two and nothing else
 function happenings(before,after){
 if(!before||!after)return[];const out=[],add=(kind,id,name,n=0)=>out.push({kind,id,name,n});
@@ -625,7 +659,8 @@ const picks=coach.picks||[];if(!picks.length)return[{id:'none',n:1}];
 const all=choices(view);
 if(view.question.kind!='order')return all.flatMap(e=>{const k=e.ids.filter(i=>picks.includes(i)).length;return k?[{id:e.id,n:k}]:[]});
 const out=[];
-for(const p of picks){const e=all.find(e=>e.ids.includes(p)),last=out[out.length-1];if(!e)continue;if(last&&last.id==e.id)last.n++;else out.push({id:e.id,n:1})}
+// the coach answers in the table's order, and a person picks the other way round
+for(const p of[...picks].reverse()){const e=all.find(e=>e.ids.includes(p)),last=out[out.length-1];if(!e)continue;if(last&&last.id==e.id)last.n++;else out.push({id:e.id,n:1})}
 return out}
 // What the panel says of the coach: {text, why, problem}. Each may be ''. n is the open question
 function coaching(coach,view,n){
@@ -744,9 +779,17 @@ for(const x of commanders(p)){const s=el('span','meta',x.text);s.dataset.n=x.nam
 // without the others, a player is all there is on the board
 const all=f.players||[p],cr=el('div','row'),ot=el('div','row'),L=[],on=wearing(p,all),onBoard=all.flatMap(x=>x.bf),gone=new Set(all.flatMap(x=>[...wearing(x,all).values()].flat()));
 for(const c of p.bf){if(gone.has(c))continue;if(c.l&&!c.pt){L.push(c);continue}const host=c.on&&onBoard.find(x=>x.i==c.on),e=card(c,host&&host.l&&!host.pt?'on '+host.n:'');e.append(...wornLines(c,p,on,all,piles));(c.pt?cr:ot).append(e)}
-for(const c of p.hand)h.append(hands?card(c):el('div','c x'));
+const came=fresh(f);
+for(const c of hands?sorted(p.hand,G.cards):p.hand){const e=hands?card(c):el('div','c x');if(hands&&came.has(c.i))e.append(el('b','fresh','new'));h.append(e)}
 // a card in a pile is on the board only while the question has a choice for it
 for(const[pile,cards]of[['graveyard',p.gy],['exile',p.ex],['command zone',p.cz||[]]])for(const c of cards)if(piles[c.i]){const e=card(c,pile=='exile'&&c.now?'prepared spell':'');e.classList.add('from');e.append(el('i','zone',pile));h.append(e)}const rows=[lands(L),ot,cr].filter(r=>r.firstChild);if(first)rows.reverse();field.append(...rows)}
+// Since when this page has seen the game: what was in a hand then is not new
+let floor={id:'',n:0};
+// The ids of the cards that came into a hand since this turn began (spec 085). Turn 0 has the opening hands and mulligans
+function fresh(f){const seq=G.frames.slice(floor.n,at+1),out=[];if(f!==G.frames[at])seq.push(f);
+const hand=(x,name)=>(x.players.find(p=>p.name==name)||{}).hand;
+for(let k=seq.length-1;k>0&&f.turn&&seq[k].turn==f.turn&&seq[k-1].turn;k--)for(const p of f.players)out.push(...drawn(hand(seq[k-1],p.name),hand(seq[k],p.name)));
+return new Set(out)}
 // Card pictures (spec 056). By key: true when it is there, false when there is none, else when to ask again
 const pics={},data={};let asking=false,hover=null;
 const keyOf=n=>G.pictures&&Object.prototype.hasOwnProperty.call(G.pictures,n)?G.pictures[n]:'';
@@ -764,7 +807,7 @@ asking=true;let s=0;try{const r=await fetch('/picture/'+k,{signal:AbortSignal.ti
 pics[k]=s==200?true:s==404||friend&&s==403?false:Date.now()+1000;if(s!=200)return;fit();if(hover&&keyOf(hover.n)==k)point(hover);
 // a friend's pictures all come at once and make the cards wider: a copy of one that left would then lie on another
 if(friend)for(const e of $('#fx').querySelectorAll('.ghost'))e.remove()}
-let held={},drawn='';
+let held={},lastId='';
 // in a live game a reason often arrives as its turn ends, so it is held long enough to read
 function bubble(name){const h=held[name];return h&&Date.now()<h.until?h.why:thought(G.frames,G.feed,at,name)}
 function keep(box,nodes){const want=new Set(nodes),top=box.getBoundingClientRect().top,ref=[...box.children].find(e=>want.has(e)&&e.getBoundingClientRect().bottom>top),y=ref&&ref.getBoundingClientRect().top;
@@ -814,6 +857,7 @@ else if(x.kind=='life'){const side=[...$('#table').querySelectorAll('.side')].fi
 life.classList.add(x.n<0?'hit':'up');on(life,'fx-big');setTimeout(()=>life.classList.remove('hit','up'),600-age);
 // the half is the same element from one drawing to the next, so it is set once
 if(first){if(x.n<0)on(side,'fx-shake');rising(life,x.n,10)}}
+else if(x.kind=='draw'){const e=[...$('#table').querySelectorAll('.h>.c')].find(e=>e.dataset.i==String(x.id));if(e)on(e,'fx-in')}
 else{const e=x.kind!='gone'&&onField(x.id);if(!e)continue;on(e,x.kind=='enter'?'fx-in':'fx-hurt');if(first&&x.kind=='hurt'&&inView(e,e.getBoundingClientRect()))rising(e,-x.n,6)}}}
 // Sounds (spec 078), made here from oscillators and noise. Nothing about them may stop the page
 let ears=null,muted=false,rang={};
@@ -848,26 +892,53 @@ function soundButton(){const b=$('#sound');b.hidden=typeof AudioContext!='functi
 soundButton();
 $('#sound').onclick=()=>{muted=!muted;try{localStorage.setItem('sound',muted?'off':'on')}catch(e){}soundButton();
 const woken=wake(),whoosh=()=>ring(['mine']);if(woken)woken.then(whoosh);else whoosh()};
+// The name of whose turn begins flies over what is in sight of the board (spec 085). It takes no click and moves nothing
+let flown='';
+function fly(f){const box=$('#whoseturn'),r=$('#table').getBoundingClientRect(),top=Math.max(0,r.top),s=box.style;
+s.left=r.left+'px';s.top=top+'px';s.width=r.width+'px';s.height=Math.max(0,Math.min(innerHeight,r.bottom)-top)+'px';
+const e=el('span','',`${f.active}'s turn`);box.textContent='';box.append(e);setTimeout(()=>e.remove(),1200)}
+// one picture on in a replay. A jump and a step back name no turn
+function onward(){const was=G.frames[at];go(at+1);if(was&&G.frames[at].turn>was.turn)fly(G.frames[at])}
 // the newer picture replaces what still moves
 function follow(f){const follows=live&&playing,same=before.id==G.id,joins=follows&&same&&before.live,news=joins?happenings(before.f,f):[];// also once the game has ended: its last steps are still to be shown. A replay is not followed
 // a sound plays when something would move, and for the lines of pictures that were not heard yet
 if(joins&&at>before.at)hear(before.at);
+if(joins&&before.f.turn)for(const p of f.players){const b=before.f.players.find(x=>x.name==p.name);for(const id of drawn(b&&b.hand,p.hand))news.push({kind:'draw',id})}
+// a question's board and the picture can be a turn apart, so each turn is named once
+if(joins&&f.turn>before.f.turn&&flown!=G.id+' '+f.turn){flown=G.id+' '+f.turn;fly(f)}
 before=follows?{id:G.id,f,at:joins?Math.max(at,before.at):at,live:!lost}:{id:'',f:null,live:false};soundButton();
 if(!follows||!same)unmove();if(!news.length)return;const copies=leaving(news);unmove();const m=moving={news,at:Date.now(),copies};setTimeout(()=>{if(moving===m)unmove()},600)}
 const nice=s=>(s||'').toLowerCase().replace(/^main1$/,'first main phase').replace(/^main2$/,'second main phase').replace(/_/g,' ').replace(/combat declare (\w+)/,'declare $1');
 // The window of a pile (spec 075): whose and which, and the picture that is on screen. It is drawn anew only when
 // its rows change, so that it stays scrolled
 let heap=null,onScreen=null;
-function drawHeap(){if(!heap)return;const p=onScreen&&onScreen.players.find(x=>x.name==heap.who),cards=p?p[heap.zone]:[],rows=pile(cards,G.cards),sig=JSON.stringify([heap.who,heap.zone,rows]),box=$('#rows');
-$('#ht').textContent=`${heap.who}'s ${heap.zone=='gy'?'graveyard':'exile'}, newest first`;
-if(box.sig===sig)return;box.sig=sig;box.textContent='';if(!rows.length)box.append(el('p','','There is nothing here.'));
-const newest=[...cards].reverse();rows.forEach((r,i)=>{const e=el('div','pr'),words=el('div');if(newest[i].n)e.dataset.n=newest[i].n;
-words.append(el('b','',r.name+(r.cost?'  '+r.cost:'')));const about=[r.type,heap.zone=='ex'&&newest[i].now?'prepared spell':'',r.as?'copy of '+r.as:''].filter(x=>x).join(' \u00b7 ');
-if(about)words.append(el('i','',about));if(r.text)words.append(el('p','',r.text));e.append(words);box.append(e)})}
+// The cards in sight (spec 085), in groups that are not empty: [head, cards]
+function inSight(f){const q=openQuestion(),piles=q?clicks(q.view):{},mine=G.me&&f.players.find(p=>p.name==G.me),all=[...f.players].sort((a,b)=>(b==mine)-(a==mine));
+// a hidden card has no name and no id
+const held=p=>hands?[...sorted(p.hand,G.cards),...[...p.gy,...p.ex,...p.cz||[]].filter(c=>piles[c.i])].filter(c=>c.n):[];
+const whose=(p,what)=>!mine?`${p.name}'s ${what}`:p==mine?`Your ${what}`:`The other ${what}`,out=[['The stack',f.stack]];
+for(const p of all){out.push([whose(p,'hand'),held(p)]);if(!mine||p==mine)out.push([whose(p,'side'),p.bf])}
+if(mine)out.push(['The other side',all.filter(p=>p!=mine).flatMap(p=>p.bf)]);
+return out.filter(([,cards])=>cards.length)}
+const nameless={name:'A face-down card',as:'',cost:'',type:'',text:''};
+function pileRow(r,prepared){const e=el('div','pr'),words=el('div');words.append(el('b','',r.name+(r.cost?'  '+r.cost:'')));
+const about=[r.type,prepared?'prepared spell':'',r.as?'copy of '+r.as:''].filter(x=>x).join(' \u00b7 ');
+if(about)words.append(el('i','',about));if(r.text)words.append(el('p','',r.text));e.append(words);return e}
+function drawHeap(){if(!heap||!onScreen)return;const box=$('#rows'),head=(title,sig)=>{$('#ht').textContent=title;if(box.sig===sig)return false;box.sig=sig;box.textContent='';return true},nothing=()=>box.append(el('p','','There is nothing here.'));
+if(heap.zone=='all'){
+// cards that read the same are one entry, with their number
+const groups=inSight(onScreen).map(([title,cards])=>{const same=new Map();for(const c of cards){const r=c.n?textOf(c,G.cards):nameless,k=JSON.stringify(r);if(!same.has(k))same.set(k,{r,card:c.n,n:0});same.get(k).n++}return[title,[...same.values()]]});
+if(!head('The cards in play',JSON.stringify(['all',groups])))return;if(!groups.length)nothing();
+for(const[title,list]of groups){box.append(el('h2','',title));for(const x of list){const e=pileRow(x.n>1?{...x.r,name:`${x.r.name} \u00d7${x.n}`}:x.r);if(x.card)e.dataset.n=x.card;box.append(e)}}
+return}
+const p=onScreen.players.find(x=>x.name==heap.who),cards=p?p[heap.zone]:[],rows=pile(cards,G.cards);
+if(!head(`${heap.who}'s ${heap.zone=='gy'?'graveyard':'exile'}, newest first`,JSON.stringify([heap.who,heap.zone,rows])))return;if(!rows.length)nothing();
+const newest=[...cards].reverse();rows.forEach((r,i)=>{const e=pileRow(r,heap.zone=='ex'&&newest[i].now);if(newest[i].n)e.dataset.n=newest[i].n;box.append(e)})}
 function openHeap(who,zone){heap={who,zone};$('#rows').sig=null;hide();drawHeap();$('#heap').showModal();$('#heap>div').scrollTop=0;$('#shut').focus();pictures()}
+$('#read').onclick=()=>openHeap('','all');
 // the focus goes back to the number that was pressed, which may have been drawn anew
 function shutHeap(){const was=heap;if(!was)return;heap=null;$('#heap').close();hide();
-const b=[...$('#table').querySelectorAll('.pile')].find(e=>e.dataset.side==was.who&&e.dataset.pile==was.zone);if(b)b.focus()}
+const b=was.zone=='all'?$('#read'):[...$('#table').querySelectorAll('.pile')].find(e=>e.dataset.side==was.who&&e.dataset.pile==was.zone);if(b)b.focus()}
 $('#shut').onclick=shutHeap;$('#heap').oncancel=e=>{e.preventDefault();shutHeap()};
 // a click beside it lands on the dialog itself, which its content covers
 $('#heap').onclick=e=>{if(e.target==$('#heap'))shutHeap()};
@@ -904,9 +975,9 @@ else if(e.turn!=null)e.setAttribute('class',e.turn>now?'later':'')}
 // for a spell with an X or with colors to pay, the table's words are not the player's
 const failed=(text,view)=>{const m=/^engine could not play (.*) \(\d+\)/.exec(text),c=m&&(view.cards||{})[m[1]];
 return c&&(/\{X\}/.test(c.cost)||/(\{[WUBRGC]\}|at least \w+ \w+ mana) w(as|ere|asn't) spent to cast/.test(c.text))?'The game could not cast it.':text};
-function draw(){note087();if(G.id!=drawn){shutHeap();drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
+function draw(){note087();if(G.id!=lastId){shutHeap();lastId=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
 // while a question is open the board is that of its view, which says more than a picture
-const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();if(!f)return;
+const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();$('#read').hidden=!f;if(!f)return;
 follow(f);
 const own=ownTurns(G.frames);$('#turn').textContent=f.turn?`${own[f.turn]||f.active+"'s turn"}: ${nice(f.phase)}`:'Opening hands';
 // a card with the focus is drawn again under it
@@ -919,7 +990,7 @@ const m=$('#mid');m.textContent='';const end=!asked&&at==G.frames.length-1&&G.re
 // an ability has the id of its source, which is elsewhere: only a card on the stack is clicked there
 if(x&&(q.view.question.choices||[]).some(c=>c.card&&c.card.id==x.card&&c.card.zone=='Stack'))e.dataset.i=x.card;e.append(el('span','',s.n),el('em','',` by ${s.by}`));e.dataset.n=s.n;into.append(e)});
 const note=G.part&&live&&playing?wardNote(f.stack,G.me):'';if(note)m.append(el('p','ward',note));
-onScreen=f;drawHeap();
+onScreen=f;drawHeap();waitShow();
 phases(f);happened(own);
 const O=$('#log'),was=O.scrollTop,tall=O.scrollHeight;O.textContent='';for(let i=at;i>=0;i--)for(const l of [...G.frames[i].log].reverse()){const t=l.startsWith('Turn:');if(/^(Player Control|Match Result|Replacement Effect)|Match Duration/.test(l))continue;O.append(el('div','l'+(t?' T':''),logLine(l,own).replace(/^(Add To Stack|Turn|Land|Combat|Zone Change|Resolve Stack|Life|Mulligan): (Life: )?/,(_,k)=>k=='Resolve Stack'?'Resolves: ':'')))}if(was)O.scrollTop=was+O.scrollHeight-tall;
 graph();fit();sync();if(G.part)$('#table').scrollTop=$('#table').scrollHeight;mark();move();
@@ -941,6 +1012,8 @@ else if(q&&!n&&!q.done&&!q.sent&&!q.gone){q.gone=true;news=true}
 if(G.q)G.q.view.fullControl=full;
 return news}
 let fullNo='';
+// written only when it changes, and not read out: 'Waiting for' is, once
+function waitShow(){const e=$('#waits'),t=key=='wait'&&onScreen?awaited(onScreen,G.me,other()):'';if(e.textContent!=t)e.textContent=t}
 // the sentence under Pass, as the server has the switch
 function fullShow(){const q=G.q,p=$('#skip-pass');if(p&&q&&!q.view.error){const t=skips('pass',q.view);if(p.textContent!=t)p.textContent=t}}
 const other=()=>G.me=='Ben'?'Ada':'Ben';
@@ -976,7 +1049,7 @@ if(fresh){note087();const a=document.activeElement,had=box.contains(a)||!!(a&&a.
 const told=[lost&&'Lost the connection to the server. Trying to reconnect.',now===q&&q.why,refused,G.problem,...(now===q&&q.view.said||[]).map(x=>x.kind=='error'?failed(x.text,q.view):x.kind=='revealed'?shownLine(x,[q.view.them].flat()[0].name):'')].filter(x=>x).join('\n');
 if($('#told').textContent!=told)$('#told').textContent=$('#told').title=told;
 if((onIt||onFull)&&give.hidden)box.focus({preventScroll:true});
-coachShow();refresh();fullShow();if(fresh)newest();reach()}
+coachShow();refresh();fullShow();waitShow();if(fresh)newest();reach()}
 // The coach (spec 067): its select at the top, its words in the strip and its mark on the buttons. It changes nothing
 // else, and a friend and a watcher have none
 let coachPick=null,coachQueue=Promise.resolve(),coachNo='';
@@ -1037,7 +1110,10 @@ if(typeof q=='string'||q.view.error)return;
 const view=q.view,{from,to}=question(view),kind=view.question.kind,many=to>1||kind=='order',offered=view.question.choices||[],cardOf=new Map(offered.map(c=>[c.id,c.card?c.card.id:c.id])),marks=[],texts={},fight=/^(attack|block)$/.test(kind);
 const add=(box,text,hint,act)=>{const b=el('button');b.type='button';b.append(el('span','',text));if(hint)b.append(el('em','',hint));b.onclick=act;box.append(b);return b};
 const answer=(e,a)=>{if(read()&&!(e&&e.detail>1))respond(q,a)};
-const change=picked=>{if(!read()||q.sent)return;q.picked=picked;panel()};
+const change=picked=>{if(!read()||q.sent)return;
+// the last trigger has only one place left
+if(kind=='order'&&picked.length>q.picked.length&&picked.length==offered.length-1)picked=picked.concat(offered.map(c=>c.id).filter(i=>!picked.includes(i)));
+q.picked=picked;panel()};
 // a press picks one more of those that read the same, and after the last takes them back. A creature attacks or blocks once
 function toggle(e){if(kind=='order'){const next=e.ids.find(i=>!q.picked.includes(i));return change(next?q.picked.concat(next):q.picked)}
 const mine=new Set(q.picked.filter(i=>e.ids.includes(i)).map(i=>cardOf.get(i))),taken=new Set(q.picked.map(i=>cardOf.get(i))),free=i=>!mine.has(cardOf.get(i));
@@ -1069,7 +1145,7 @@ b.answers={ids:e.ids,need:needsButton(e,view),all:many};b.advice=e.id;
 if(many){const size=new Set(e.ids.map(i=>cardOf.get(i))).size;marks.push(()=>{const n=e.ids.filter(i=>q.picked.includes(i)).length;b.setAttribute('aria-pressed',n>0);b.firstChild.textContent=n?e.text+(size>1?`, ${n} of ${size} picked`:''):words})}
 else if(fight)marks.push(()=>{if(marked(e))b.setAttribute('aria-pressed',true);else b.removeAttribute('aria-pressed')})}
 if(taps.firstChild){const open=add(ch,'Tap lands yourself','',()=>{q.taps=!q.taps;tapping=q.taps?G.id:'';taps.hidden=!q.taps;open.setAttribute('aria-expanded',q.taps);mark()});open.setAttribute('aria-expanded',q.taps);ch.append(taps)}
-if(kind=='order'){const ol=el('ol');ol.id='picked';ch.append(ol);marks.push(()=>{ol.textContent='';ol.append(...q.picked.map(i=>el('li','',texts[i])))})}
+if(kind=='order'){const ol=el('ol');ol.id='picked';ch.append(ol);marks.push(()=>{ol.textContent='';ol.append(...q.picked.map((i,k)=>el('li','',texts[i]+(k?'':' (first)'))))})}
 if(kind=='name'){const i=el('input');i.id='card';i.setAttribute('aria-label','Card name');i.value=q.picked[0]||'';i.oninput=()=>{q.picked=[i.value];panel()};i.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();if(!e.repeat)answer(null,reply(view,q.picked))}};ch.append(i)}
 if(!first)acts();
 if(kind=='order')add(ch,'Start over','',()=>change([]));
@@ -1147,7 +1223,10 @@ const back=nothing&&G.old&&r.id==G.id&&!r.live;if(back)G.old=false;
 if(!friend&&G.part&&!r.live){G={id:G.id,frames:[],feed:[],cards:{},me:G.me,q:G.q,old:G.old,shown:G.shown,queue:G.queue,seen:G.seen,t:G.t};return true}
 // between two games a friend is named no pictures, and keeps those of the last one
 if(friend&&!r.live&&!r.pictures&&G.pictures)r.pictures=G.pictures;
-const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);// a friend's pictures can come when nothing else does, and the hand is then drawn for them
+const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);
+// a game that is loaded while it is followed shows nothing as new. A replay is seen from its start
+if(floor.id!=r.id&&fr.length)floor={id:r.id,n:live&&playing?fr.length-1:0};
+// a friend's pictures can come when nothing else does, and the hand is then drawn for them
 const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live||!G.pictures!=!r.pictures;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe,me:G.me,q:G.q,old:G.old,shown:G.shown,problem:G.problem,full:G.full,queue:G.queue,seen:G.seen,t:G.t,seatCoach:(r.seat||{}).coach,part:!!(G.me&&r.live)});$('#title').textContent=heading(G);$('#rec').textContent=G.record||'';
 const news=!!r.seat&&seated(r.seat);if(G.q)for(const[n,c]of Object.entries(G.q.view.cards||{}))if(!G.cards[n])G.cards[n]={cost:c.cost,type:c.type,text:c.text,col:c.colors};
 // the moves of pictures that are new here. The first pictures of a page are not news, so a reload has no steps
@@ -1188,7 +1267,7 @@ e.advice=want.filter(p=>ids.includes(p)||mine.includes(cardOf.get(p))&&ids.some(
 const wanted=new Set(e.advice.map(i=>cardOf.get(i))).size;
 if(wanted)e.dataset.coach=wanted>1?'Coach: '+wanted:'Coach';else delete e.dataset.coach;
 if(!on){for(const x of['role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])e.removeAttribute(x);if(e.classList.contains('worn'))e.setAttribute('tabindex','0');e.onclick=e.onkeydown=e.onkeyup=null;continue}
-const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.classList.contains('ld')?`. ${e.textContent}`:[...e.querySelectorAll('.sk,.pt')].map(x=>x.getAttribute('aria-label')).filter(x=>x).map(x=>'. '+x).join(''))+(wanted?'. suggested by the coach':'');
+const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.querySelector('.fresh')?'. new':'')+(e.classList.contains('ld')?`. ${e.textContent}`:[...e.querySelectorAll('.sk,.pt')].map(x=>x.getAttribute('aria-label')).filter(x=>x).map(x=>'. '+x).join(''))+(wanted?'. suggested by the coach':'');
 e.setAttribute('role','button');e.setAttribute('tabindex','0');e.setAttribute('aria-label',name);e.setAttribute('aria-disabled',!!(lost||idle||q.sent));
 if(list)e.setAttribute('aria-haspopup','true');else e.removeAttribute('aria-haspopup');
 // where a click is the answer there is nothing to show as pressed
@@ -1245,7 +1324,7 @@ $('#odds').onclick=()=>{opened=!opened;draw();pane();newest();reach();document.d
 // a click goes to the nearest turn, as the slider would. It pins no box of words
 $('#curve').onclick=e=>{if(!turns.length)return;e.stopPropagation();const r=$('#curve svg').getBoundingClientRect(),i=Math.round((e.clientX-r.left)/r.width*(turns.length-1));
 live=playing=false;go(turns[Math.max(0,Math.min(turns.length-1,i))].at)};
-$('#prev').onclick=()=>{live=playing=false;go(at-1)};$('#next').onclick=()=>{live=playing=false;go(at+1)};$('#play').onclick=()=>{playing=!playing;if(!playing)live=false;else if(!live&&at>=G.frames.length-1)at=0;draw()};$('#pos').oninput=e=>{live=playing=false;go(+e.target.value)};$('#hands').onclick=e=>{hands=!hands;e.target.setAttribute('aria-pressed',hands);draw()};$('#live').onclick=()=>{live=playing=true;G.t=Date.now();go(stepping()?G.queue[0].at:G.frames.length-1)};
+$('#prev').onclick=()=>{live=playing=false;go(at-1)};$('#next').onclick=()=>{live=playing=false;onward()};$('#play').onclick=()=>{playing=!playing;if(!playing)live=false;else if(!live&&at>=G.frames.length-1)at=0;draw()};$('#pos').oninput=e=>{live=playing=false;go(+e.target.value)};$('#hands').onclick=e=>{hands=!hands;e.target.setAttribute('aria-pressed',hands);draw()};$('#live').onclick=()=>{live=playing=true;G.t=Date.now();go(stepping()?G.queue[0].at:G.frames.length-1)};
 // a phase that answers sends one answer, or none: it never looks ahead instead
 for(const b of document.querySelectorAll('#phases button'))b.onclick=e=>{if(G.part&&e&&e.detail>1)return;
 const q=openQuestion(),move=q&&phaseMoves(q.view)[b.dataset.p];
@@ -1276,7 +1355,7 @@ if(n){const now=x.now,c=textOf({n,now},G.cards);box.append(el('b','',n+(c.cost?'
 if(now&&!/Instant|Sorcery/.test(now.type))box.append(el('i','',`Now a copy${c.as?' of '+c.as:''}. Printed: `),el('span','',textOf({n},G.cards).text));for(const more of[x.dataset.state,x.dataset.more])if(more)box.append(el('i','',more))}else box.append(el('b','',x.dataset.h),el('span','',x.dataset.list));
 if(shows){t.className='p';t.append(picture(k),box)}hover=k?at:null;t.style.display=shows?'grid':'block';const w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(8,Math.min(innerWidth-w-8,at.left+14))+'px';t.style.top=(at.top+16+h>innerHeight?Math.max(8,at.top-h-12):at.top+16)+'px'}
 addEventListener('mousemove',e=>{if(e.target.closest&&e.target.closest('#heap'))return;const x=e.target.closest&&e.target.closest('[data-why],[data-n],[data-list]');mouse=e.clientX+','+e.clientY;if(x&&x.dataset.why){tell(x);return}const o=e.target.closest&&e.target.closest('#ch button');if(long(o)){tell(o);return}if(!x||(!x.dataset.n&&!x.dataset.list)||listing&&listing.at.contains(x)){rest();return}if(mouse==still)return;still='';point({x,n:x.dataset.n,left:e.clientX,top:e.clientY})});
-let last=0;setInterval(()=>{if(G.live||!G.id||want=='live'||idle||lost)poll()},500);setInterval(()=>{tick();fetchPicture();if(playing&&!live&&Date.now()-last>=+$('#speed').value){last=Date.now();if(at<G.frames.length-1)go(at+1);else if(!G.live&&G.frames.length){playing=false;draw()}}},50);
+let last=0;setInterval(()=>{if(G.live||!G.id||want=='live'||idle||lost)poll()},500);setInterval(()=>{tick();fetchPicture();if(playing&&!live&&Date.now()-last>=+$('#speed').value){last=Date.now();if(at<G.frames.length-1)onward();else if(!G.live&&G.frames.length){playing=false;draw()}}},50);
 const M=$('#menu'),B=$('#builder'),T=$('#b_text'),GONE='Magic Table is not running any more. Start it again.';let O={launch:false},asked=false,touched=false,closed='',starts=0;
 function fill(s,items,def){const was=s.value;s.textContent='';for(const[v,n]of items){const o=el('option','',n);o.value=v;s.append(o)}const has=v=>items.some(x=>x[0]==v);s.value=touched&&has(was)?was:has(def)?def:items[0]?items[0][0]:''}
 async function options(refill){const n=starts;let o;try{o=await(await fetch('/options')).json()}catch(e){return}if(n!=starts)return;O=o;invite(o.link||'');if(O.running)closed='';$('#decks').hidden=!O.builder;$('#new').hidden=!O.launch||O.running;$('#stop').hidden=!O.launch||!O.running;if(!O.launch)return;
@@ -1336,7 +1415,7 @@ addEventListener('mousemove',e=>{mouseAt={x:e.clientX,y:e.clientY};if(moved(e))h
 // a click of a finger or a key is as it was
 addEventListener('click',e=>{if(e.pointerType!='mouse'||!held087||moved(e))return;const on=aim(e.target);if(on&&!stayed(on,held087.aim)){e.preventDefault();e.stopImmediatePropagation()}},true);
 // a key that is held down presses once
-addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#full,#concede,#phases .go,#builder button,.pile,#heap'))e.preventDefault()},true);
+addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#full,#concede,#phases .go,#builder button,.pile,#read,#heap'))e.preventDefault()},true);
 $('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked,...(O.coach&&{coach:$('#coach').parentNode.hidden?'':$('#coach').value})};$('#go').disabled=true;const r=await begin(b,()=>M.close());$('#go').disabled=false;if(r.error)$('#bad').textContent=r.error};
 // starts a set, and keeps what was sent for Play again. `started` runs as soon as the server has taken it
 async function begin(b,started){let r;try{r=await send('/start',b)}catch(e){r={error:GONE}}if(r.error)return r;
