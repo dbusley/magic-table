@@ -2,7 +2,8 @@
 id: "006-no-wasted-turn"
 title: "Do not waste a turn, but let the model hold a spell"
 version: 3
-status: draft
+status: dropped
+dropped_because: "Gemma 4 rarely wastes a turn this way, and the draft was written for an older model"
 depends_on:
   - "000-baseline"
   - "001-benchmark-records"

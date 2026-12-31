@@ -1,10 +1,11 @@
 ---
 id: "085-small-things-from-the-friend-games"
 title: "Clearer words, a real ending, and card text for everyone"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "075-see-what-a-card-really-is"
+  - "077-see-that-something-happened"
   - "080-the-same-link-for-the-next-game"
 produces: []
 touches:
@@ -22,6 +23,8 @@ touches:
 
 These are the points from the games with a friend that no spec has yet. Putting triggers in order works backwards. `Waiting for Ben` does not say for what. `yes` and `no` answer the question whether to keep a hand. The game ends with half a line. And who plays with the keyboard or a touch screen can only read the text of cards that can be chosen. It serves "follow what is happening and why" in `INTENT.md`.
 
+Version 2, on the owner's word of 2026-12-30, adds three things: lands stand at the left of a hand, the card you just drew is marked, and a text flies over the board when a turn begins.
+
 ## 2. Non-goals
 
 - Any change in the table or the server. All of it comes from what the page gets already.
@@ -29,6 +32,8 @@ These are the points from the games with a friend that no spec has yet. Putting 
 - `Play again` and what the friend sees after a game. Spec 080 has them.
 - Sounds or movement at the end of a game.
 - Other `yes` and `no` questions than the one about the hand.
+- Moving the cards of a hand by dragging. It can follow in a spec of its own.
+- The order of a hand in the table, in the view, or in what a model reads.
 
 ## 3. Interfaces
 
@@ -36,6 +41,14 @@ These are the points from the games with a friend that no spec has yet. Putting 
 | --- | --- |
 | `#end` | The result, in the place of the question when a game with a person is over |
 | `#read` | A button `Read the cards` in the header, shown when there is a board |
+| `#whoseturn` | The text that flies over the board when a turn begins. `aria-hidden`, `pointer-events: none` |
+
+Two new functions between `// pure:start` and `// pure:end`:
+
+    // The hand in the order it is shown: lands first, equal names together. cards is G.cards.
+    function sorted(hand,cards)
+    // The ids of the cards in this hand that were not in the hand of the picture before
+    function drawn(before,after)
 
 The window of a pile (`#heap`, spec 075) is used for `#read` too. No answer that is sent to the server gets a new form.
 
@@ -91,6 +104,33 @@ The buttons are `Keep` and `Mulligan`. The question stays as it is. The answers 
 - It changes with the board while it is open, as the window of a pile does. A question that comes meanwhile waits, and can be answered after closing.
 - Graveyards and exile keep their own windows.
 
+### Lands at the left of the hand
+
+- Every hand whose cards are shown has its lands first, at the far left, for the whole game and also while you choose whether to keep it. Lands with the same name stand together, in the order in which the first of each name came. All other cards follow in today's order.
+- A card is a land if its type has the word `Land`. A card with two halves of which only the back is a land is not one.
+- Tab goes through the hand in the order that is shown.
+- A question about cards in the hand works as before. Buttons keep the order of the table.
+- A hidden hand stays a row of card backs, and nothing on the page says how many lands it has.
+
+### The card you just drew
+
+- Each card that comes into your hand has the small tag `new` until the next turn begins, wherever in the hand it stands. It also drops in with an edge that fades, like a permanent that enters (spec 077).
+- That holds for every way into the hand, and for several cards at once. The hand at the start of the game has no tags, nor has a new hand after a mulligan.
+- The tag is a word on the card, and no gold ring, because gold means that a card can be chosen. A screen reader hears `new`.
+- It does not change the size of a card or the place of any other card.
+- Only a hand that is shown has tags. An opponent's draw shows as it does today.
+- After a reload the page does not know what is new, so there is no tag until the next card comes.
+
+### Whose turn it is
+
+- When a turn begins, `Ada's turn` or `Ben's turn` flies over the middle of the board in large letters, from the left to the middle and out to the right. It takes 1.2 seconds. The names are always those of the players, also for yourself.
+- It takes no click and no focus, moves nothing, and holds nothing up. What can be clicked can be clicked during it.
+- If another turn begins meanwhile, the newer text replaces the older one.
+- It comes together with the chime of spec 078.
+- It shows in a live game for both players and whoever watches, and in a replay while it plays or goes one step forward. It does not show after a jump with the slider, when stepping back, or on loading a page.
+- With `prefers-reduced-motion` it stands still in the middle for the same time.
+- A screen reader is not told, because the header already says whose turn it is.
+
 ## 5. Acceptance criteria
 
 - **AC-1** Picking triggers A, B and C sends the table C, B and A. With two triggers, one pick fills the list. `Start over` empties it.
@@ -111,20 +151,31 @@ The buttons are `Keep` and `Mulligan`. The question stays as it is. The answers 
   Check: tests/test_viewer.py::Seat.test_read_the_cards
 - **AC-9** At 1440x813, 1280x720 and 390x844 nothing is cut off at the end of a game or while waiting, and the halves keep their height.
   Check: tests/test_layout.py::Layout.test_the_end_and_waiting_fit
-- **AC-10** It helps.
-  Check: manual: play a short game with a friend. Order two triggers, wait for the friend's answer to a spell, read a card with the keyboard only, and look at the end on both computers.
+- **AC-10** Lands stand first and equal ones together, in your own hand, in both hands of a watched game and in a replay, and Tab follows. The other cards keep their order, and a click on a card sends the same answer as before.
+  Check: tests/test_viewer.py::Seat.test_lands_stand_at_the_left
+- **AC-11** A drawn card, two drawn at once and one that returns to the hand have the tag until the next turn begins. The first hand, a hand after a mulligan and a page just loaded have none.
+  Check: tests/test_viewer.py::Seat.test_the_card_you_just_drew
+- **AC-12** A hidden hand looks the same whatever is in it, and whatever its owner draws.
+  Check: tests/test_viewer.py::Seat.test_a_hidden_hand_says_nothing
+- **AC-13** The text shows once for each turn, with the right name, for either seat, a watcher and a replay that plays. It does not show after a jump, a step back or a load. A newer one replaces an older one.
+  Check: tests/test_viewer.py::Seat.test_whose_turn_it_is
+- **AC-14** While the text flies, a button and a card under it can be clicked, and the focus stays. With less movement it stands still.
+  Check: tests/test_layout.py::Layout.test_the_turn_text_blocks_nothing
+- **AC-15** It helps.
+  Check: manual: play a short game with a friend. Order two triggers, wait for the friend's answer to a spell, read a card with the keyboard only, and look at the end on both computers. Watch your hand as you draw lands and other cards, and see whether the turn text helps or annoys.
 
 ## 6. Context files
 
 - `viewer.html`: `TITLES`, `question`, `choices`, `build` (the list for `order`, and the text of `#q`), `ending`, `PARTS`, and `drawHeap`, `openHeap` and `shutHeap` of spec 075.
 - `ClaudeController.java`, `askOrder`: the first in the answer resolves last.
 - `specs/071-results-and-room-on-the-page.md`: how the page tells results, and which height it has.
+- `viewer.html`: where a hand is drawn (`p.hand`), `happenings` and `#fx` of spec 077, and the chime of spec 078.
 
 **Looked up on 2026-12-30** in the last 1,486 saved games with a winner: 1,396 ended with a life of 0 or less in the last picture, 87 with an empty library and a line of Forge about it, and 3 with a concession.
 
 Fixed since the friend games, so not here: the question about discarding says `you`, a spell on the stack says that it targets you, and Auras show on their creature (spec 075).
 
-About 130 lines of code are expected.
+About 190 lines of code are expected.
 
 ## 7. Open questions
 

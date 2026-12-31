@@ -1,7 +1,7 @@
 ---
 id: "067-the-coach-on-the-page"
 title: "The page shows the coach's move and reason, and coached games are told apart"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "045-play-in-the-browser"
@@ -33,11 +33,12 @@ touches:
 
 The last of four parts. Spec 065 has the split and the words that `INTENT.md` needs first, and 066 the server. Here a person turns the coach on in the New game menu or during the game, sees the suggested move marked among their options with a reason, and can go back over it after the game. The index of games and the training data learn to tell coached games apart. It serves "follow what is happening and why" in `INTENT.md`.
 
+Version 2, on the owner's word of 2026-12-30: the suggestion is also marked on the board. Since spec 076 most choices are made by clicking a card, and their buttons are hidden, so a mark on the buttons alone was seldom seen.
+
 ## 2. Non-goals
 
 - Any change to the server, to `coach.py`, or to a prompt.
 - A button that plays the advice, and picking the suggested choice in advance.
-- Marking cards on the board. The mark is on the buttons of the panel.
 - Leaving out, sorting or hiding a choice because of the advice.
 - Sounds, a chat with the coach, and a graph of how often it was right.
 - Saying whether the advice was good.
@@ -91,6 +92,12 @@ Two more columns of `games`, after `help_b`: `coach_a` and `coach_b`, `TEXT`. Th
 - The choices are in the page's own words, those of the buttons, joined with `; `. A suggestion of nothing is called what its button is called: `No attack`, `No block` or `None`.
 - Below, in smaller text and always while the coach is on, stands `measured` as the server gives it. That is how the model did against Forge's AI, or that nobody has measured it.
 - **The mark.** Each suggested button gets an outline and the word `Coach` in it, so that it does not depend on color. If a button stands for several choices and the advice wants more than one of them, it says `Coach: 2`. In an `order` it has its place, `Coach: 1st`.
+- **The mark on the board.** Each card, player or entry of the stack that answers a suggested choice by a click has the small tag `Coach`. The word is the mark, and it is not the gold ring, because gold means that something can be chosen.
+  - When you attack, every suggested attacker has it. When you block, every suggested blocker has it, and the text says what it blocks.
+  - If one element stands for several cards, such as `3 Mountain`, and the advice wants more than one of them, it says `Coach: 2`.
+  - If a click on the card opens a list, the suggested entry of the list has the word too.
+  - The tag takes no click, and does not change the size or the place of the card or of anything else. A screen reader hears `suggested by the coach` with the card.
+  - It is there exactly as long as the mark on the buttons, and only on the page of the person who is coached.
 - **Advice for another question is not shown.** If `coach.decision` is not the number of the open question, the page shows neither text nor mark, whatever the server sent.
 - **Advice changes nothing else.** When it comes, no button moves, the focus stays, nothing is picked, a half-made choice stays, and the 0.4 seconds in which a new question takes no answer do not begin again. The place for the text is kept free while the coach is on, so the buttons do not jump. A long reason scrolls inside it.
 - While looking back and during the opponent's moves one by one, the advice is hidden with the choices.
@@ -126,7 +133,7 @@ The model's name, reason and problem, and `measured`, are set with `textContent`
 - `specs/README.md`: backlog item 52 is done.
 - `specs/047-index-of-games.md` and `specs/048-win-probability-data-and-test.md`, one version up each: the two columns, and the rule for coached games.
 
-Expect about 160 lines of code in three files: 140 in `viewer.html`, 12 in `tools/games_db.py` and 8 in `training/data.py`. If it grows past 250, stop and follow rule 8.
+Expect about 200 lines of code in three files: 180 in `viewer.html`, 12 in `tools/games_db.py` and 8 in `training/data.py`. If it grows past 250, stop and follow rule 8.
 
 ## 5. Acceptance criteria
 
@@ -172,9 +179,17 @@ Expect about 160 lines of code in three files: 140 in `viewer.html`, 12 in `tool
 - **AC-15** Two of the owner's own tabs, and the other two servers.
   Check: manual: open the game in two tabs and answer in one: the advice goes in both. Open the menu with `python3 app.py`: there is no `Coach`.
 
+**The mark on the board**
+
+- **AC-16** The tag stands on the right cards, players and entries of the stack for a cast, a land, a target, an attack, a block and a card with a list, and on nothing else. A group says how many. It goes with the advice, and there is none for advice with another decision number, while looking back, in a replay, or without a coach.
+  Check: tests/test_viewer.py::Seat.test_the_suggested_card_is_marked
+- **AC-17** With the tag, a click on the card sends the same answer as without it, and nothing on the board moves when it comes.
+  Check: tests/test_viewer.py::Seat.test_the_coachs_tag_changes_nothing
+
 ## 6. Context files
 
 - `specs/066-a-coach-in-the-app.md`: every field that the page reads and every field that is saved.
+- `specs/076-play-from-the-middle.md`: which choices are made on the board. `viewer.html`: `mark` and `clicks`.
 - `viewer.html`: `choices`, `seated`, `panel`, `build`, `happened`, `options` and `menu`. `tests/test_viewer.py`: `Page` and `Seat`.
 - `specs/058-keep-first-and-concede-in-the-panel.md`: the place of Concede, and what may not move.
 - `tools/games_db.py`: `_columns` and `_game`. `training/data.py`: `_usable`.
