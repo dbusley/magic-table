@@ -1,7 +1,7 @@
 ---
 id: "085-small-things-from-the-friend-games"
 title: "Clearer words, a real ending, and card text for everyone"
-version: 2
+version: 3
 status: approved
 depends_on:
   - "075-see-what-a-card-really-is"
@@ -12,6 +12,9 @@ touches:
   - "viewer.html"
   - "tests/test_viewer.py"
   - "tests/test_layout.py"
+  - "app/src/main/java/com/dnabusleyllc/magictable/app/Table.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/FriendTest.java"
   - "README.md"
   - "docs/ARCHITECTURE.md"
   - "specs/README.md"
@@ -25,9 +28,11 @@ These are the points from the games with a friend that no spec has yet. Putting 
 
 Version 2, on the owner's word of 2026-12-30, adds three things: lands stand at the left of a hand, the card you just drew is marked, and a text flies over the board when a turn begins.
 
+Version 3, on the owner's word of 2026-12-31: the app tells both pages and the replay how a game ended, and each player gets the text of their own cards right from the start. The page cannot know either by itself.
+
 ## 2. Non-goals
 
-- Any change in the table or the server. All of it comes from what the page gets already.
+- Any change in the table (the five Java files), and any in the app but the two under "What the app tells".
 - Telling whether the friend's page is still open. That needs the server. That is backlog item 66.
 - `Play again` and what the friend sees after a game. Spec 080 has them.
 - Sounds or movement at the end of a game.
@@ -49,6 +54,22 @@ Two new functions between `// pure:start` and `// pure:end`:
     function sorted(hand,cards)
     // The ids of the cards in this hand that were not in the hand of the picture before
     function drawn(before,after)
+
+**What the app tells** (`Table.java`)
+
+1. `ended`, a text beside `result` in the answer of `/game`, in the friend's answer and in the replay:
+
+| `ended` | When |
+| --- | --- |
+| `life` | Forge says that the loser's life went to 0 or less |
+| `library` | Forge says that the loser could not draw |
+| `conceded` | The loser pressed `Concede` |
+| `stopped` | The game was stopped before it had a result |
+| empty | Another reason, a void game, a draw, and as long as the game goes on |
+
+It says nothing else: no name, no path and none of Forge's words. Who won and when is in `result`, as today.
+
+2. The text of a card (cost, type, text and color) comes to a player together with the picture that has the card in their own hand or on their own side, and does not wait for their next question. It is the printed text. Nothing in it may depend on a card that this player does not see, and no name is sent that they do not see. The rest comes with a question, as today.
 
 The window of a pile (`#heap`, spec 075) is used for `#read` too. No answer that is sent to the server gets a new form.
 
@@ -87,7 +108,7 @@ The buttons are `Keep` and `Mulligan`. The question stays as it is. The answers 
 `#end` has up to three lines. The first is large.
 
 1. `You win` or `You lose`, or `Draw`. For somebody who only watches: `Ben wins`.
-2. Why, and when: `Ben's life went to 0 on your turn 6.`, `Ben could not draw a card on Ben's turn 17.`, `You conceded on Ben's turn 4.` The reason comes from the lines of the log that Forge writes at the end, then from the life in the last picture. If neither says why, the line is `The game ended on Ben's turn 5.`
+2. Why, and when: `Ben's life went to 0 on your turn 6.`, `Ben could not draw a card on Ben's turn 17.`, `You conceded on Ben's turn 4.` The reason comes from `ended`. A replay from before this spec has none: there it comes from the life in the last picture. If nothing says why, the line is `The game ended on Ben's turn 5.`
 3. The last blow, if damage or lost life in the last turn did it: `The last damage: Nova Hellkite, 4.`
 
 - A void game shows what it shows today, without `#end`.
@@ -164,6 +185,13 @@ The buttons are `Keep` and `Mulligan`. The question stays as it is. The answers 
 - **AC-15** It helps.
   Check: manual: play a short game with a friend. Order two triggers, wait for the friend's answer to a spell, read a card with the keyboard only, and look at the end on both computers. Watch your hand as you draw lands and other cards, and see whether the turn text helps or annoys.
 
+- **AC-16** `ended` is right for life, an empty library, a concession, a stop, a void game and another reason, in the answer and in the replay, and empty while the game goes on. A replay without it opens as before.
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java::saysHowAGameEnded
+- **AC-17** The friend's answer has the same `ended` as the owner's, and nothing else that is new.
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/FriendTest.java::theFriendIsToldHowItEnded
+- **AC-18** While the other player decides first about their hand, each player already has the texts of their own hand, and no name or text of a card in the other hand.
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/FriendTest.java::yourOwnCardsComeWithTheirText
+
 ## 6. Context files
 
 - `viewer.html`: `TITLES`, `question`, `choices`, `build` (the list for `order`, and the text of `#q`), `ending`, `PARTS`, and `drawHeap`, `openHeap` and `shutHeap` of spec 075.
@@ -175,7 +203,7 @@ The buttons are `Keep` and `Mulligan`. The question stays as it is. The answers 
 
 Fixed since the friend games, so not here: the question about discarding says `you`, a spell on the stack says that it targets you, and Auras show on their creature (spec 075).
 
-About 190 lines of code are expected.
+About 230 lines of code are expected.
 
 ## 7. Open questions
 
