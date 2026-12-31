@@ -4,6 +4,7 @@ package com.dnabusleyllc.magictable;
 import static org.junit.jupiter.api.Assertions.*;
 
 import forge.card.mana.ManaAtom;
+import forge.game.card.Card;
 import forge.game.player.Player;
 import forge.game.spellability.SpellAbility;
 import forge.game.zone.ZoneType;
@@ -229,5 +230,31 @@ class ManaAbilityTest {
     b.ask(p -> p.playChosenSpellAbility(sa));
     assertEquals("Mind Stone", b.game.getStack().peekAbility().getHostCard().getName(), b.text());
     assertEquals(asked, b.text().split("Choose a player", -1).length, b.text());
+  }
+
+  @Test
+  void anOpponentWhoIsChosenPicksTheirOwnColor() {
+    Board b = with(true, "Spectral Searchlight");
+    tap(b, "tap Spectral Searchlight for G", "Them");
+    assertEquals(1, b.them.getManaPool().totalMana(), b.text());
+    // Forge picks for this opponent, and with these cards it does not pick green.
+    assertEquals(
+        0, pool(b.them, ManaAtom.GREEN), "the line's color was forced on them\n" + b.text());
+  }
+
+  @Test
+  void otherManaWithACostIsOfferedAsBefore() {
+    Board b = new Board(true);
+    b.yours("Izzet Signet");
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "mana", "pass");
+    assertTrue(b.text().contains("tap Izzet Signet for U R"), "no Signet line\n" + b.text());
+  }
+
+  @Test
+  void aPlayerIsStillAskedForOutsideManaAbilities() {
+    Board b = new Board(true);
+    Card doll = b.ask(p -> b.enters("Stuffy Doll"), "Them");
+    assertEquals(b.them, doll.getChosenPlayer(), b.text());
+    assertEquals(2, b.text().split("Choose a player", -1).length, "not asked once\n" + b.text());
   }
 }
