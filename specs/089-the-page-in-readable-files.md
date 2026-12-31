@@ -2,7 +2,7 @@
 id: "089-the-page-in-readable-files"
 title: "The page is written in files that people can read"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "072-win-probability-on-the-page"
   - "088-say-what-happened"
