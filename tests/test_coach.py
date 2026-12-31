@@ -319,7 +319,7 @@ class Question(Process):
             said=[
                 dict(kind='log', text='Damage: something'),
                 dict(kind='error', text='engine could not play Shock (1)'),
-                dict(kind='revealed', zone='Hand', cards=[dict(id=5, name='Shock'), dict(id=6)]),
+                dict(kind='revealed', zone='Hand', cards=[dict(id=5, name='Shock'), dict(id=1000006)]),
                 dict(kind='revealed', zone='Library', of=40, cards=[dict(name='Shock')]),
                 dict(kind='revealed', zone='Hand'),
             ],
@@ -356,6 +356,13 @@ class Question(Process):
         two = priority(card(1, 'Test Bear'))
         two['cards']['Test Bear']['text'] = 'Grow.\nThen rest.'
         self.assertIn('| Grow.\\nThen rest.', coach.messages(two)[0][1]['content'])
+
+    def test_a_revealed_face_down_card(self):
+        # nameless, and with a name that another card gave it
+        down = [dict(id=5, name='Shock'), dict(id=1000001), dict(id=1000002, name='Test Bear')]
+        v = priority(said=[dict(kind='revealed', zone='Hand', cards=down)])
+        line = '  REVEALED (their Hand): [Shock (5), Face-down card (H1), Test Bear (H2)]'
+        self.assertEqual(coach.text(v).split('\n')[0], line)
 
     def test_only_the_view_is_told(self):
         face_down = field(50, '', False, creature=True, power=2, toughness=2, faceDown=True)

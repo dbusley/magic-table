@@ -6296,6 +6296,56 @@ def played(only=None):
 
 @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 045 by hand')
 class Seat(unittest.TestCase):
+    def test_a_loss_after_it_was_turned_up(self):
+        down = 1_000_000
+
+        def seen(you=(), them=(), log=(), mine=(), theirs=(), zone='graveyard'):
+            def bf(ids):
+                return [dict(id=i, faceDown=True) if i > down else dict(id=i, name='N') for i in ids]
+
+            def pile(ids):
+                return [dict(id=i) for i in ids]
+
+            text = 'Zone Change: %s was put into Graveyard from Battlefield.'
+            return dict(
+                you={'name': 'Ada', 'battlefield': bf(you), zone: pile(mine)},
+                them={'name': 'Ben', 'battlefield': bf(them), zone: pile(theirs)},
+                said=[dict(kind='log', text=text % x) for x in log],
+            )
+
+        morph, other = down + 1, down + 2
+        died, dead = 'Skirk Commando (13)', 'Face-down card (H2)'
+        token = 'Goblin Token (90)'
+        rows = [
+            # turned face up and died
+            (seen([morph]), seen(log=[died], mine=[13]), ['You lost Skirk Commando.']),
+            (seen([], [morph]), seen(log=[died], theirs=[13]), ['Ben lost Skirk Commando.']),
+            (seen([morph]), seen(log=[died], mine=[13], zone='exile'), ['You lost Skirk Commando.']),
+            # one is turned up and lives, the other dies face down
+            (seen([morph, other]), seen([14], log=[dead]), ['You lost a face-down card.']),
+            # both die, one of them turned up
+            (
+                seen([morph, other]),
+                seen(log=[died, dead], mine=[13]),
+                ['You lost a face-down card and Skirk Commando.'],
+            ),
+            # turned up, it lives: nothing is lost
+            (seen([morph]), seen([13]), []),
+            # died and came back, as with persist
+            (seen([morph]), seen([13], log=[died]), []),
+            # the face-down card left in another way, and a token came and went
+            (seen([morph]), seen(log=[token]), []),
+            # a card with a name of its own, face down
+            (seen([morph]), seen(log=['Cyberman (H1)']), ['You lost Cyberman.']),
+            # nothing was face down: a card that came and went takes no one's place
+            (seen([20]), seen([20], log=['Elvish Mystic (90)'], mine=[90]), []),
+            # the one turned up is told once, not again for another that came down face down
+            (seen([morph]), seen(log=[died, dead], mine=[13]), ['You lost Skirk Commando.']),
+        ]
+        got = pure(*[('losses', a, b) for a, b, _ in rows])
+        for i, (row, lines) in enumerate(zip(rows, got)):
+            self.assertEqual(lines, row[2], i)
+
     def test_an_aura_is_on_its_creature(self):
         self.played('auraOnCreature')
         # the edge of an Aura that enters lies 4px outside its line, so the line cuts nothing off: the name does

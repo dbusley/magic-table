@@ -149,9 +149,10 @@ public record SeatView(
       for (Card a : cb.getAttackers()) {
         GameEntity d = cb.getDefenderByAttacker(a);
         // For one that has left, Forge puts a card there with the id -1.
-        int attacked = d instanceof Card x ? x.getId() : d instanceof Player ? 0 : -1;
+        int attacked = d instanceof Card x ? number(x) : d instanceof Player ? 0 : -1;
         combat.add(
-            new Fight(a.getId(), attacked, cb.getBlockers(a).stream().map(Card::getId).toList()));
+            new Fight(
+                number(a), attacked, cb.getBlockers(a).stream().map(SeatView::number).toList()));
       }
     List<OnStack> stack = new ArrayList<>();
     Map<String, Card> tokens = new HashMap<>();
@@ -160,7 +161,7 @@ public record SeatView(
       if (host.isToken()) tokens.put(host.getName(), host);
       stack.add(
           new OnStack(
-              host.getId(),
+              number(host),
               host.getName(),
               String.valueOf(si.getActivatingPlayer()),
               si.getStackDescription()));
@@ -328,6 +329,14 @@ public record SeatView(
     return r;
   }
 
+  /** The number a seat is told for this card. Face down it is another one, that says nothing. */
+  static int number(Card c) {
+    return c.isFaceDown() ? FACE_DOWN + c.getHiddenId() : c.getId();
+  }
+
+  /** Added to Forge's hidden number, so that it is not taken for an ordinary one. */
+  private static final int FACE_DOWN = 1_000_000;
+
   /**
    * A card as this viewer may see it. offered: it is a choice, so the text prints it with its id.
    */
@@ -343,7 +352,7 @@ public record SeatView(
     boolean creature = c.isCreature(), field = zone == ZoneType.Battlefield;
     Card on = c.getAttachedTo();
     return new Shown(
-        c.getId(),
+        number(c),
         unknown ? "" : c.getName(),
         zone == null ? "" : zone.toString(),
         c.getController() == viewer,
@@ -364,7 +373,7 @@ public record SeatView(
         // left out too, because the card can change control. A type chosen before it was turned
         // face down would tell what it is.
         look ? Objects.toString(c.getView().getChosenType(), "") : "",
-        on == null ? 0 : on.getId(),
+        on == null ? 0 : number(on),
         unknown ? Map.of() : counts(c.getCounters()),
         field ? keywords(c) : List.of(),
         unknown ? null : now(c, viewer));
@@ -409,11 +418,11 @@ public record SeatView(
     return same && !from.getName().equals(c.getName()) ? from.getName() : "";
   }
 
-  /** A revealed card: its id and name, and no more. */
+  /** A revealed card: its number and name, and no more. */
   static Shown revealed(forge.game.card.CardView c) {
-    // The text calls a card without a name by its hidden id.
+    // The number of number(Card). Forge gives a view here and not the card.
     return new Shown(
-        c.getName().isEmpty() ? c.getHiddenId() : c.getId(),
+        c.isFaceDown() ? FACE_DOWN + c.getHiddenId() : c.getId(),
         c.getName(),
         "",
         false,

@@ -109,7 +109,8 @@ final class SeatText {
       else
         names.add(
             name.isEmpty()
-                ? "Face-down card (H" + num(c, "id") + ")"
+                // The text has Forge's hidden number without what number(Card) adds.
+                ? "Face-down card (H" + (num(c, "id") - 1_000_000) + ")"
                 : name + " (" + num(c, "id") + ")");
     }
     String zone = str(s, "zone");

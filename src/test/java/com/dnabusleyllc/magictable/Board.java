@@ -191,8 +191,8 @@ final class Board {
 
   /** Turns the card face down where it is. */
   Card faceDown(Card c) {
-    c.turnFaceDownNoUpdate();
-    c.updateStateForView();
+    // Forge gives the card its hidden number only this way.
+    c.turnFaceDown(true);
     return c;
   }
 

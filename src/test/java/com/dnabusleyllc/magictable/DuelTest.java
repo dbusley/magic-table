@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import forge.deck.Deck;
 import forge.deck.DeckSection;
+import forge.game.card.Card;
 import forge.game.zone.ZoneType;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
@@ -58,7 +59,8 @@ class DuelTest {
       Board b = new Board();
       b.yours("Arcane Adaptation").setChosenType("Goblin");
       b.yours("Celestial Dawn");
-      var giant = zone == ZoneType.Exile ? b.yourExile("Hill Giant") : b.yourGraveyard("Hill Giant");
+      var giant =
+          zone == ZoneType.Exile ? b.yourExile("Hill Giant") : b.yourGraveyard("Hill Giant");
       var both = zone == ZoneType.Exile ? b.yourExile(split) : b.yourGraveyard(split);
       b.game.getAction().checkStaticAbilities();
       assertTrue(giant.getType().hasSubtype("Goblin"), zone.toString());
@@ -196,6 +198,64 @@ class DuelTest {
         assertThrows(Duel.Refused.class, () -> Duel.load(none)).getMessage());
     // Size and copies are not checked here.
     assertEquals(9, Duel.load(deck("9 Shock\n")).getMain().countAll());
+  }
+
+  /** As SeatViewTest's board, but for whoever watches: it attacks, or blocks. */
+  private static String pictures(String hidden, int thrownAway, boolean attacks) {
+    Board b = new Board();
+    Card aura = b.yours("Pacifism"), bears = b.yours("Grizzly Bears");
+    for (int i = 0; i < thrownAway; i++) b.nowhere(b.them, "Island");
+    Card down = b.faceDown(b.theirs(hidden));
+    aura.attachToEntity(down, null);
+    if (attacks) b.theyAttack(down).addBlocker(down, bears);
+    else b.youAttackWith(bears).addBlocker(bears, down);
+    return Duel.spectate(b.game);
+  }
+
+  @Test
+  void picturesOfAFaceDownCard() {
+    for (boolean attacks : new boolean[] {true, false}) {
+      String one = pictures("Grizzly Bears", 0, attacks);
+      assertEquals(one, pictures("Serra Angel", 3, attacks));
+      assertTrue(one.contains("{\"i\":1000001,"), one);
+      assertTrue(one.contains("\"on\":1000001"), one);
+      assertTrue(one.contains(attacks ? "\"b\":[1000001]" : "\"a\":"), one);
+    }
+  }
+
+  /** A face-down card in play and in exile, on each side. */
+  private static String facedDown(String hidden, int thrownAway) {
+    Board b = new Board();
+    for (int i = 0; i < thrownAway; i++) b.nowhere(b.them, "Island");
+    b.faceDown(b.yours(hidden));
+    b.faceDown(b.theirs(hidden));
+    b.faceDown(b.yourExile(hidden));
+    b.faceDown(b.theirExile(hidden));
+    return Duel.spectate(b.game);
+  }
+
+  /** Face-down cards in exile and none in play, so that exile gives their text. */
+  private static String facedDownInExile(int thrownAway, String... hidden) {
+    Board b = new Board();
+    for (int i = 0; i < thrownAway; i++) b.nowhere(b.them, "Island");
+    b.faceDown(b.yourExile(hidden[0]));
+    for (String name : hidden) b.faceDown(b.theirExile(name));
+    return Duel.spectate(b.game);
+  }
+
+  @Test
+  void aFaceDownCardOnlyInExileSaysNothingInThePicture() {
+    String one = facedDownInExile(0, "Grizzly Bears", "Hill Giant");
+    assertEquals(one, facedDownInExile(3, "Serra Angel", "Fire // Ice"));
+    assertEquals(one, facedDownInExile(3, "Fire // Ice", "Sheoldred, the Apocalypse"));
+  }
+
+  // A player's pictures, a friend's and the onlooker's are cut from this one.
+  @Test
+  void aFaceDownCardInPlayOrExileSaysNothingInThePicture() {
+    String one = facedDown("Grizzly Bears", 0);
+    for (String other : new String[] {"Serra Angel", "Fire // Ice", "Sheoldred, the Apocalypse"})
+      assertEquals(one, facedDown(other, 3), other);
   }
 
   @Test

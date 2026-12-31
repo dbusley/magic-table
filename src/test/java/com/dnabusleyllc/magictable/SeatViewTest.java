@@ -10,6 +10,7 @@ import forge.card.mana.ManaCost;
 import forge.game.GameActionUtil;
 import forge.game.GameLogEntryType;
 import forge.game.ability.AbilityFactory;
+import forge.game.ability.AbilityKey;
 import forge.game.ability.AbilityUtils;
 import forge.game.ability.ApiType;
 import forge.game.card.Card;
@@ -173,7 +174,10 @@ class SeatViewTest {
   /** The id of the choice of this kind for this card. */
   private static String id(Board b, String kind, Card card) {
     return choices(b).stream()
-        .filter(c -> str(c, "kind").equals(kind) && num(map(c.get("card")), "id") == card.getId())
+        .filter(
+            c ->
+                str(c, "kind").equals(kind)
+                    && num(map(c.get("card")), "id") == SeatView.number(card))
         .map(c -> str(c, "id"))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no " + kind + " of " + card + " in " + view(b)));
@@ -189,7 +193,7 @@ class SeatViewTest {
 
   private static Map<String, Object> card(Board b, String side, String zone, Card c) {
     return cards(side(b, side), zone).stream()
-        .filter(x -> num(x, "id") == c.getId())
+        .filter(x -> num(x, "id") == SeatView.number(c))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no " + c + " in " + view(b)));
   }
@@ -571,7 +575,7 @@ class SeatViewTest {
     Map<String, Object> down = card(b, "them", "battlefield", theirs);
     assertJson(
         "{'id':"
-            + theirs.getId()
+            + SeatView.number(theirs)
             + ",'zone':'Battlefield','type':'Creature','creature':true,'power':2,'toughness':2,"
             + "'faceDown':true}",
         down);
@@ -581,7 +585,7 @@ class SeatViewTest {
         p -> p.chooseCardsForEffect(new CardCollection(gone), sa, "Take", 0, 1, true, Map.of()),
         "none");
     Map<String, Object> offered = map(choices(b).get(0).get("card"));
-    assertEquals(gone.getId(), num(offered, "id"));
+    assertEquals(SeatView.number(gone), num(offered, "id"));
     for (String no : List.of("name", "type", "under", "counters", "chosenType"))
       assertFalse(offered.containsKey(no), offered.toString());
     assertTrue(flag(offered, "faceDown"));
@@ -1211,7 +1215,7 @@ class SeatViewTest {
         },
         "pass");
     Map<String, Object> said = map(list(view(b), "said").get(0));
-    assertJson("[{'id':" + down.getHiddenId() + "}]", list(said, "cards"));
+    assertJson("[{'id':" + (1000000 + down.getHiddenId()) + "}]", list(said, "cards"));
     SeatText.check(b.text(), b.views(), "");
   }
 
@@ -1305,12 +1309,12 @@ class SeatViewTest {
         .replace("AURA", "" + aura.getId())
         .replace("TOKEN", "" + token.getId())
         .replace("WALKER", "" + walker.getId())
-        .replace("DOWN", "" + down.getId())
+        .replace("DOWN", "" + SeatView.number(down))
         .replace("CAVERN", "" + cavern.getId())
         .replace("SHOCK", "" + shock.getId())
         .replace("OGRE", "" + ogre.getId())
         .replace("FOREST", "" + forest.getId())
-        .replace("GONE", "" + gone.getId());
+        .replace("GONE", "" + SeatView.number(gone));
   }
 
   @Test
@@ -2019,7 +2023,7 @@ class SeatViewTest {
         .map(SeatText::map)
         .filter(p -> str(p, "name").equals(owner.getName()))
         .flatMap(p -> list(p, zone).stream().map(SeatText::map))
-        .filter(x -> num(x, "i") == c.getId())
+        .filter(x -> num(x, "i") == SeatView.number(c))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no " + c + " in " + Duel.spectate(b.game)));
   }
@@ -2276,7 +2280,7 @@ class SeatViewTest {
     String id =
         choices(b).stream()
             .filter(c -> str(c, "kind").equals("cast") && str(c, "cost").equals(cost))
-            .filter(c -> num(map(c.get("card")), "id") == card.getId())
+            .filter(c -> num(map(c.get("card")), "id") == SeatView.number(card))
             .map(c -> str(c, "id"))
             .findFirst()
             .orElseThrow(
@@ -2581,7 +2585,7 @@ class SeatViewTest {
       String id =
           choices(one).stream()
               .filter(c -> !str(c, "kind").equals("tap") && c.get("card") != null)
-              .filter(c -> num(map(c.get("card")), "id") == card.getId())
+              .filter(c -> num(map(c.get("card")), "id") == SeatView.number(card))
               .map(c -> str(c, "id"))
               .findFirst()
               .orElseThrow(() -> new AssertionError(view(one).toString()));
@@ -2647,5 +2651,389 @@ class SeatViewTest {
       assertEquals(2, spent(b).length());
       assertEquals(1, b.game.getStack().size());
     }
+  }
+
+  /**
+   * Their face-down creature wears your Aura, attacks and can be blocked, beside one of yours. The
+   * cards that are made and thrown away first stand for another deck list: they give the face-down
+   * cards other numbers in Forge.
+   */
+  private static Board besideAFaceDownCard(String hidden, int thrownAway) {
+    Board b = new Board(true);
+    b.yours("Mountain");
+    b.yours("Grizzly Bears");
+    b.yours("Cryptolith Rite");
+    Card aura = b.yours("Pacifism"), shock = b.inHand("Shock");
+    Card giant = b.theirs("Hill Giant");
+    b.theirLife(2);
+    for (int i = 0; i < thrownAway; i++) b.nowhere(b.them, "Island");
+    b.faceDown(b.yours("Gray Ogre"));
+    Card down = b.faceDown(b.theirs(hidden));
+    aura.attachToEntity(down, null);
+    priority(b, "pass");
+    SpellAbility sa = priority(b, id(b, "cast", shock)).get(0);
+    run(b, p -> p.askTargets(sa), "#0");
+    attack(b, b.attacking(), "facts", "none");
+    block(b, b.theyAttack(down, giant), "none");
+    assertEquals(5, b.views().size());
+    return b;
+  }
+
+  @Test
+  void aFaceDownCardsNumberSaysNothing() {
+    Board one = besideAFaceDownCard("Grizzly Bears", 0);
+    Board other = besideAFaceDownCard("Serra Angel", 3);
+    assertEquals(one.text(), other.text());
+    assertEquals(one.views(), other.views());
+    // Yours was turned down first and theirs second.
+    String all = one.text() + one.views();
+    for (String part :
+        List.of(
+            "[theirs] id1000002",
+            "tap  for G id1000001",
+            "LETHAL id2 id1000001",
+            "\"attacker\":1000002",
+            "\"attachedTo\":1000002",
+            "\"lethal\":[2,1000001]")) assertTrue(all.contains(part), part + "\n" + all);
+  }
+
+  private static Card faceDownOnTheBattlefield(Board b) {
+    return b.game.getCardsIn(ZoneType.Battlefield).stream()
+        .filter(Card::isFaceDown)
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static int onBattlefield(Board b, String side) {
+    return num(cards(side(b, side), "battlefield").get(3), "id");
+  }
+
+  @Test
+  void theNumberChangesWhenItIsTurned() {
+    Board b = new Board();
+    for (int i = 0; i < 3; i++) b.yours("Mountain");
+    Card horn = b.inHand("Battering Craghorn");
+    priority(b, "pass");
+    int ordinary = horn.getId();
+    SpellAbility cast = priority(b, id(b, "cast", horn)).get(0);
+    run(b, p -> p.playChosenSpellAbility(cast));
+    // A pilot is not asked while its own spell is on top, so the view is made here.
+    b.pilot.show(() -> new SeatView.Question("priority", "", 1, 1, List.of()));
+    assertEquals(1000003, num(map(list(view(b), "stack").get(0)), "card"), view(b).toString());
+    Card spell = b.game.getStack().peekAbility().getHostCard();
+    assertEquals(1000003, SeatView.shown(spell, b.them, false).id());
+
+    b.game.getStack().resolveStack();
+    Card down = faceDownOnTheBattlefield(b);
+    priority(b, "pass");
+    assertEquals(1000003, onBattlefield(b, "you"), view(b).toString());
+    assertEquals(1000003, SeatView.shown(down, b.them, false).id());
+    assertTrue(b.text().contains("[mine,sick] id1000003"), b.text());
+    // Forge's log has the same hidden number.
+    b.theyCast("Shock", down);
+    String log = b.game.getGameLog().getLogEntries(null).toString();
+    assertTrue(log.contains("(H3)"), log);
+
+    assertTrue(down.turnFaceUp(null));
+    b.pilot.show(() -> new SeatView.Question("priority", "", 1, 1, List.of()));
+    assertEquals(ordinary, onBattlefield(b, "you"), view(b).toString());
+  }
+
+  private static int firstOfTheirs(Board b) {
+    priority(b, "pass");
+    return num(cards(side(b, "them"), "battlefield").get(0), "id");
+  }
+
+  @Test
+  void aNewNumberEachTime() {
+    Board b = new Board();
+    b.yours("Mountain");
+    b.inHand("Shock");
+    Card angel = b.theirs("Serra Angel");
+    assertEquals(angel.getId(), firstOfTheirs(b));
+    b.faceDown(angel);
+    assertEquals(1000001, firstOfTheirs(b));
+    assertTrue(angel.turnFaceUp(null));
+    assertEquals(angel.getId(), firstOfTheirs(b));
+    b.faceDown(angel);
+    assertEquals(1000002, firstOfTheirs(b));
+  }
+
+  @Test
+  void theOrdinaryNumberIsUnknown() throws Exception {
+    Board b = new Board();
+    b.yours("Cryptolith Rite");
+    Card down = b.faceDown(b.yours("Serra Angel"));
+    for (String number : List.of("999", String.valueOf(down.getId()))) {
+      String reply = "!! no option matches 'tap id" + number + " for G'";
+      b.talk(p -> p.chooseSpellAbilityToPlay(), "tap id" + number + " for G", "pass");
+      assertTrue(b.text().contains(reply), reply + "\n" + b.text());
+      assertFalse(down.isTapped(), b.text());
+    }
+    SpellAbility tap = b.ask(p -> p.chooseSpellAbilityToPlay(), "tap id1000001 for G").get(0);
+    assertEquals(down, tap.getHostCard(), b.text());
+    b.pilot.playChosenSpellAbility(tap);
+    assertTrue(down.isTapped(), b.text());
+  }
+
+  @Test
+  void oneWayToNumberACard() throws IOException {
+    // Each of these only compares cards inside the table, or is the one way to show a number. A
+    // new line with getId() that shows nothing is added here. One that shows a number calls
+    // SeatView.number instead.
+    Map<String, List<String>> allowed =
+        Map.of(
+            "ClaudeController",
+            List.of(
+                ".map(Card::getId)",
+                "if (!creatures.contains(c.getId())) return true;",
+                "if (was.getId() == c.getId()",
+                "|| !optHosts.contains(sa.getHostCard().getId())) continue;",
+                "sa.getHostCard().getId(),",
+                "r.add(sa.getMayPlay() == null ? \"\" : sa.getMayPlay().getId());",
+                "optHosts.add(sa.getHostCard().getId());"),
+            "SeatView",
+            List.of(
+                "return c.isFaceDown() ? FACE_DOWN + c.getHiddenId() : c.getId();",
+                "c.isFaceDown() ? FACE_DOWN + c.getHiddenId() : c.getId(),"),
+            "Duel",
+            List.of());
+    for (var one : allowed.entrySet()) {
+      Path file = Path.of("src/main/java/com/dnabusleyllc/magictable/" + one.getKey() + ".java");
+      List<String> found =
+          Files.readAllLines(file).stream()
+              .filter(l -> l.matches(".*\\bget(Hidden)?Id\\b.*"))
+              .map(String::strip)
+              .toList();
+      assertEquals(one.getValue(), found, one.getKey());
+    }
+  }
+
+  /**
+   * Their face-down creature is the target of an Act of Treason on the stack. Three cards are made
+   * and thrown away, before it or after it, so that only its number in Forge differs.
+   */
+  private static Board atTheTreason(String hidden, int before) {
+    Board b = new Board();
+    b.yours("Mountain");
+    b.inHand("Shock");
+    for (int i = 0; i < before; i++) b.nowhere(b.them, "Island");
+    Card down = b.faceDown(b.theirs(hidden));
+    for (int i = before; i < 3; i++) b.nowhere(b.them, "Island");
+    b.theyCast("Act of Treason", down);
+    priority(b, "ok");
+    return b;
+  }
+
+  @Test
+  void forgesStackTextHidesTheNumber() {
+    Board one = atTheTreason("Grizzly Bears", 0), other = atTheTreason("Serra Angel", 3);
+    assertEquals(one.text(), other.text());
+    assertEquals(one.views(), other.views());
+    String picture = Duel.spectate(one.game);
+    assertEquals(picture, Duel.spectate(other.game));
+    for (String told : List.of(one.text(), one.views().get(0), picture))
+      assertTrue(told.contains("control of Face-down creature (H1)"), told);
+    // The resolved spell stays in the log that the page shows.
+    for (Board b : List.of(one, other)) b.game.getStack().resolveStack();
+    assertEquals(Duel.spectate(one.game), Duel.spectate(other.game));
+  }
+
+  @Test
+  void stackTextStaysAsItWasMade() {
+    // Made while the card was face down, also when it is turned up.
+    Board b = atTheTreason("Serra Angel", 0);
+    assertTrue(faceDownOnTheBattlefield(b).turnFaceUp(null));
+    assertTrue(stackText(b).contains("control of Face-down creature (H1) until"), stackText(b));
+
+    // Made while it was face up, also when it is turned down.
+    b = new Board();
+    Card angel = b.theirs("Serra Angel");
+    b.theyCast("Act of Treason", angel);
+    b.faceDown(angel);
+    String made = "control of Serra Angel (" + angel.getId() + ") until";
+    assertTrue(stackText(b).contains(made), stackText(b));
+  }
+
+  /** The text of the top of the stack, in a view made now. */
+  private static String stackText(Board b) {
+    b.pilot.show(() -> new SeatView.Question("priority", "", 1, 1, List.of()));
+    return str(map(list(view(b), "stack").get(0)), "text");
+  }
+
+  /**
+   * Their face-down Serra Angel is the target of an Act of Treason. They answer by returning it to
+   * their hand, and then put it, or the other card of their hand, face down again.
+   */
+  private static Board afterTheReturn(boolean theSameCard, boolean exiled) {
+    Board b = new Board();
+    b.yours("Mountain");
+    b.inHand("Shock");
+    Card down = b.faceDown(b.theirs("Serra Angel"));
+    Card other = b.theirHand("Grizzly Bears");
+    b.theyCast("Act of Treason", down);
+    b.theyCast("Unsummon", down);
+    b.game.getStack().resolveStack();
+    Card back =
+        b.game.getCardsIn(ZoneType.Hand).stream()
+            .filter(c -> c.getName().equals("Serra Angel"))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("not returned\n" + b.text()));
+    Card again = theSameCard ? back : other;
+    if (exiled) b.game.getAction().exile(again, null, AbilityKey.newMap()).turnFaceDown(true);
+    else {
+      SpellAbility sa = ability(b.game.getCardsIn(ZoneType.Battlefield).get(0), "DB$ Manifest");
+      again.manifest(b.them, sa, AbilityKey.newMap());
+    }
+    priority(b, "ok");
+    return b;
+  }
+
+  /** The picture as the person in the first seat gets it: without the other hand and its cards. */
+  private static Map<String, Object> withoutTheirHand(Board b) {
+    Map<String, Object> picture = picture(b);
+    map(list(picture, "players").get(1)).remove("hand");
+    picture.remove("cards");
+    return picture;
+  }
+
+  @Test
+  void anOldTextSaysNothingAboutTheNextFaceDownCard() {
+    for (boolean exiled : new boolean[] {false, true}) {
+      Board one = afterTheReturn(true, exiled), other = afterTheReturn(false, exiled);
+      assertEquals(one.text(), other.text());
+      assertEquals(one.views(), other.views());
+      assertEquals(withoutTheirHand(one), withoutTheirHand(other));
+      String text = str(map(list(view(one), "stack").get(0)), "text");
+      assertTrue(text.contains("control of Face-down creature (H1) until"), text);
+    }
+  }
+
+  @Test
+  void aNamedFaceDownCardHasNoOrdinaryNumberInForgesText() {
+    Board b = new Board();
+    b.yours("Mountain");
+    b.inHand("Shock");
+    Card down = b.faceDown(b.theirs("Serra Angel"));
+    Card paper = b.theirs("Psychic Paper");
+    paper.attachToEntity(down, null);
+    paper.addNamedCard("Grizzly Bears");
+    paper.setChosenType("Bear");
+    b.game.getAction().checkStaticAbilities();
+    assertEquals("Grizzly Bears", down.getName());
+    b.theyCast("Shock", down);
+    priority(b, "ok");
+    String picture = Duel.spectate(b.game);
+    for (String told : List.of(b.text(), b.views().get(0), picture)) {
+      assertTrue(told.contains("Grizzly Bears (H1)"), told);
+      assertFalse(told.contains("Grizzly Bears (" + down.getId() + ")"), told);
+    }
+    // A card that lies face up keeps its ordinary number.
+    assertEquals("Psychic Paper (" + paper.getId() + ")", paper.toString());
+  }
+
+  @Test
+  void theQuestionAboutAFaceDownAttackerHidesItsNumber() {
+    Board b = new Board();
+    Card host = b.yours("Grizzly Bears"), down = b.faceDown(b.yours("Serra Angel"));
+    b.youAttack(down);
+    SpellAbility sa =
+        ability(
+            host,
+            "DB$ ChangeCombatants | Defined$ Valid Creature.attacking | Attacking$ True"
+                + " | Optional$ True");
+    b.game.getStack().add(sa);
+    run(b, p -> b.game.getStack().resolveStack(), "no");
+    String title = str(question(b), "title");
+    assertTrue(title.contains("reselect what  (H1) is attacking"), title);
+    assertFalse(b.text().contains("(" + down.getId() + ")"), b.text());
+  }
+
+  @Test
+  void theQuestionAboutANamedFaceDownAttackerHidesItsNumber() {
+    Board b = new Board();
+    Card host = b.yours("Grizzly Bears"), down = b.faceDown(b.yours("Serra Angel"));
+    // Theirs, so that attaching it asks your seat nothing.
+    Card paper = b.theirs("Psychic Paper");
+    paper.attachToEntity(down, null);
+    paper.addNamedCard("Hill Giant");
+    paper.setChosenType("Giant");
+    b.game.getAction().checkStaticAbilities();
+    b.youAttack(down);
+    SpellAbility sa =
+        ability(
+            host,
+            "DB$ ChangeCombatants | Defined$ Valid Creature.attacking | Attacking$ True"
+                + " | Optional$ True");
+    b.game.getStack().add(sa);
+    run(b, p -> b.game.getStack().resolveStack(), "no");
+    String title = str(question(b), "title");
+    assertTrue(title.contains("reselect what Hill Giant (H1) is attacking"), title);
+    assertFalse(b.text().contains("Hill Giant (" + down.getId() + ")"), b.text());
+  }
+
+  @Test
+  void aNumberIsAnsweredWhole() throws Exception {
+    Board b = new Board();
+    Card down = b.faceDown(b.theirs("Serra Angel"));
+    assertEquals(1, down.getId());
+    Card source = b.yours("Mountain");
+    Card up = b.nowhere(b.them, "Grizzly Bears");
+    while (up.getId() < 100) up = b.nowhere(b.them, "Grizzly Bears");
+    b.game.getAction().moveToPlay(up, null, AbilityKey.newMap());
+    Card other = b.game.getCardsIn(ZoneType.Battlefield).get(2);
+    CardCollection two = new CardCollection(List.of(down, other));
+    SpellAbility sa = ability(source, "DB$ Destroy");
+    Card picked =
+        b.talk(
+            p -> p.chooseSingleEntityForEffect(two, null, sa, "Take", false, null, Map.of()),
+            "id1",
+            "id100");
+    assertTrue(b.text().contains("!! no option matches 'id1'"), b.text());
+    assertEquals(100, picked.getId(), b.text());
+  }
+
+  @Test
+  void anActivateLineNumbersAFaceDownCardToo() {
+    Board b = new Board();
+    Card down = b.faceDown(b.yours("Serra Angel"));
+    b.yours("Viridian Longbow").attachToEntity(down, null);
+    b.game.getAction().checkStaticAbilities();
+    priority(b, "pass");
+    assertTrue(
+        choices(b).stream()
+            .anyMatch(
+                c -> str(c, "kind").equals("activate") && str(c, "label").endsWith(" id1000001")),
+        choices(b).toString());
+  }
+
+  @Test
+  void aFaceDownBlockerHasTheNumber() {
+    Board b = new Board();
+    Card bears = b.yours("Grizzly Bears"), down = b.faceDown(b.theirs("Serra Angel"));
+    b.youAttackWith(bears).addBlocker(bears, down);
+    b.pilot.show(() -> new SeatView.Question("priority", "", 1, 1, List.of()));
+    assertEquals(
+        List.of(1000001), list(map(list(view(b), "combat").get(0)), "blockers"), b.views().get(0));
+  }
+
+  @Test
+  void aRevealedFaceDownCardWithANameHasTheNumber() {
+    Board b = new Board();
+    Card down = b.faceDown(b.theirs("Serra Angel"));
+    Card paper = b.theirs("Psychic Paper");
+    paper.attachToEntity(down, null);
+    paper.addNamedCard("Grizzly Bears");
+    paper.setChosenType("Bear");
+    b.game.getAction().checkStaticAbilities();
+    assertEquals("Grizzly Bears", down.getName());
+    b.ask(
+        p -> {
+          p.reveal(new CardCollection(down), ZoneType.Battlefield, b.them, "", true);
+          return p.chooseSpellAbilityToPlay();
+        },
+        "pass");
+    Map<String, Object> said = map(list(view(b), "said").get(0));
+    assertJson("[{'id':1000001,'name':'Grizzly Bears'}]", list(said, "cards"));
   }
 }
