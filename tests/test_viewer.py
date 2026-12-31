@@ -243,7 +243,7 @@ def page_part(start, end):
 
 # Linux takes at most 131,072 bytes for one argument, so a script goes to Node on standard input.
 # What the script reads goes after it, as a function: that is hoisted, and the line numbers stay
-# The run of all scenarios takes about 10 seconds, and three times that on a busy computer.
+# The run of all scenarios takes about 5 seconds, and three times that on a busy computer.
 def node(code, sent=''):
     return subprocess.run(
         [NODE, '-'],
@@ -2034,6 +2034,12 @@ def offer(id, kind, name='', zone='Hand', mine=True, creature=False, **more):
 PAGE_HARNESS = r"""
 const assert=require('assert'),INPUT=JSON.parse(SENT());
 let H={};
+// A selector in its parts. They are remembered: taking it apart for every element took over half of the time.
+const PARSED=new Map();
+function parsed(sel){let p=PARSED.get(sel);if(p)return p;
+    p=sel.split(',').map(one=>{const parts=one.trim().split(/\s*(>)\s*|\s+/).filter(x=>x),simple={};
+        for(const x of parts)simple[x]=[...x.matchAll(/([#.]?)([\w-]+)|\[([\w-]+)\]/g)];return{parts,simple}});
+    PARSED.set(sel,p);return p}
 class El{
     constructor(tag,attrs={}){this.tagName=tag.toUpperCase();this.children=[];this.parent=null;this.own='';
         this.attrs={};this.dataset=new Proxy({},{set(o,k,v){o[k]=String(v);return true}});this.value='';this.disabled=false;this.hidden=false;this.open=false;
@@ -2066,15 +2072,15 @@ class El{
     cloneNode(){const e=new El(this.tagName);Object.assign(e,{own:this.own,className:this.className,id:this.id,attrs:{...this.attrs},style:{...this.style}});
         for(const[k,v]of Object.entries(this.dataset))e.dataset[k]=v;for(const c of this.children)e.append(c.cloneNode());return e}
     contains(e){for(;e;e=e.parent)if(e==this)return true;return false}
-    matches(sel){if(sel==':focus-visible')return !this.clicked;return sel.split(',').some(one=>{const parts=one.trim().split(/\s*(>)\s*|\s+/).filter(x=>x);
-        const fits=(e,s)=>[...s.matchAll(/([#.]?)([\w-]+)|\[([\w-]+)\]/g)].every(m=>m[3]?m[3] in e.attrs||
+    matches(sel){if(sel==':focus-visible')return !this.clicked;return parsed(sel).some(({parts,simple})=>{
+        const fits=(e,s)=>simple[s].every(m=>m[3]?m[3] in e.attrs||
             e.dataset[m[3].slice(5)]!==undefined:m[1]=='#'?e.id==m[2]:m[1]=='.'?e.classList.contains(m[2]):
             e.tagName==m[2].toUpperCase());
         const up=(e,i,direct)=>{if(i<0)return true;if(parts[i]=='>')return up(e,i-1,true);
             for(let p=e.parent;p;p=p.parent){if(fits(p,parts[i])&&up(p,i-1,false))return true;if(direct)return false}
             return false};
         return fits(this,parts[parts.length-1])&&up(this,parts.length-2,false)})}
-    all(){return this.children.flatMap(c=>[c,...c.all()])}
+    all(into=[]){for(const c of this.children){into.push(c);c.all(into)}return into}
     querySelectorAll(sel){return this.all().filter(e=>e.matches(sel))}
     querySelector(sel){return this.querySelectorAll(sel)[0]||null}
     closest(sel){for(let e=this;e&&e.matches;e=e.parent)if(e.matches(sel))return e;return null}
