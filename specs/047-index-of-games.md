@@ -1,7 +1,7 @@
 ---
 id: "047-index-of-games"
 title: "An index of the saved games in SQLite"
-version: 1
+version: 2
 status: implemented
 depends_on:
   - "029-same-deals"
@@ -61,6 +61,7 @@ If some cannot be read, one line for each follows: `Cannot read NAME: REASON`. I
 | `deck_a`, `deck_b` | TEXT | `decks` of the replay |
 | `pilot_a`, `pilot_b` | TEXT | `pilots` of the replay |
 | `help_a`, `help_b` | INTEGER | 1 with help, 0 plain, NULL for Forge's AI and for a person. See section 4. |
+| `coach_a`, `coach_b` | TEXT | The models that coached this seat, in the order they were first turned on, joined with `, `, from `coach` of the summary (specs 066 and 067). NULL without a coach. A `coach` in another form makes the game unreadable. |
 | `seed` | BIGINT | The first line of `result.txt`. NULL without one. |
 | `starter` | TEXT | Who has turn 1 in `gamelog.txt`: `Ada`, `Ben` or NULL |
 | `winner` | TEXT | `winner` of the summary: `Ada`, `Ben`, `draw` or `void` |

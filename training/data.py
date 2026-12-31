@@ -68,6 +68,8 @@ def _usable(game):
         and game['seed'] is not None
         and game['starter'] is not None
         and not {game['pilot_a'], game['pilot_b']} & {'you', 'stand-in'}
+        # a coached game is not its pilot's own play. A database from before spec 067 has no columns
+        and not (game.get('coach_a') or game.get('coach_b'))
     )
 
 

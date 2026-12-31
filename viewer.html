@@ -76,6 +76,18 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 #invite{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}#invite label{flex:1 1 20em;display:flex;gap:8px;align-items:center;min-width:0;color:var(--dim)}#link{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}#nolink{grid-column:1/-1;margin:0;padding:16px}
 [hidden]{display:none!important}@media(max-width:560px){.two,.opts{grid-template-columns:1fr}#whose{flex-basis:100%;margin:0;text-align:center}#phases button{flex:1 1 0;max-width:58px}}
 @media(max-width:860px){/* here the page scrolls, and what is at its top must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}html,body{height:auto}body{grid-template:auto auto auto auto/minmax(0,1fr)}main,aside,footer{grid-column:1}aside{grid-row:3}footer{grid-row:4}.seated footer{position:static}.seated header{white-space:normal}#ask{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;height:350px;padding-inline:10px}#msg{flex:none}#ask>#mid{flex:none;height:auto;max-height:36px;flex-direction:row;overflow:auto}#ask>#mid:has(>.list){height:50px;max-height:none;overflow:visible}#words{flex:none;height:auto;max-height:58px}#moves{flex:1 1 0;max-width:none;height:auto;min-height:0;flex-wrap:wrap;align-content:center;justify-content:flex-end}#pass{flex:0 0 100%;flex-direction:column;align-self:auto;align-items:stretch}#pass>div{width:auto;display:flex;gap:8px;align-items:flex-start}#pass button{width:136px;flex:none}#pass p{flex:1;margin:0}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
+/* the coach (spec 067). The strip and its padding grow by the same, so all below the advice is as without one. The word on a
+   suggested button lies on its edge and takes no room */
+#ask.coached{--adv:62px;height:calc(128px + var(--adv));padding-top:calc(3px + var(--adv))}#ask.coached>#msg{margin:calc(0px - var(--adv)) 0 var(--adv)}
+#advice{position:absolute;top:22px;left:12px;right:12px;height:calc(var(--adv) - 3px);overflow:auto;overflow-wrap:anywhere;font-size:12.5px;line-height:15px}#advice:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}#advice p{margin:0;white-space:pre-line}#advice small{display:block;font-size:11px;line-height:13px;color:var(--dim)}
+#ask button.advised{position:relative}#ask button.advised:not(:focus-visible){outline:2px solid var(--ink);outline-offset:1px}.coach{position:absolute;top:-4px;right:2px;padding:0 4px;border-radius:4px;background:var(--gold);color:#241a06;font-size:9px;line-height:10px;font-weight:700;white-space:nowrap;pointer-events:none}[aria-pressed=true]>.coach{background:#241a06;color:var(--gold)}
+/* on the board it is drawn beside the content, so nothing moves when it comes. A stack entry and an Aura line are too low
+   for it to stand over their edge: one that can be chosen has a line for it from the start. Your hand keeps as much above it */
+[data-coach]{position:relative}[data-coach]::before{content:attr(data-coach);position:absolute;z-index:1;top:-7px;right:2px;padding:0 4px;border-radius:4px;background:var(--gold);color:#241a06;font-size:9px;line-height:10px;font-weight:700;letter-spacing:0;white-space:nowrap;pointer-events:none}.who[data-coach]::before{top:-9px;right:-8px}#ask .st[data-coach]::before,.c .worn[data-coach]::before{top:auto;bottom:0}#ask.coached .st.can,#table:has(#ask.coached) .c .worn.can{padding-bottom:11px}#table:has(#ask.coached) .me>.h{margin-top:7px}#table.tight .field :is(.c,.ld)[data-coach]::before{top:-3px}
+header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104px;font-size:12.5px;color:var(--dim);white-space:nowrap}#coaching{flex:1;min-width:0;max-width:150px;padding:1px 4px}
+@media(min-width:861px) and (max-width:1239px){#ask.coached{height:calc(160px + var(--adv))}#advice{left:6px;right:6px}}
+@media(min-width:1240px){#ask.coached{height:calc(138px + var(--adv));padding-top:calc(35px + var(--adv))}#ask.coached>#msg{margin:0}#advice{top:35px;left:6px;right:6px}}
+@media(max-width:860px){#ask.coached{--adv:92px;height:calc(350px + var(--adv))}#advice{left:10px;right:10px}#ask.coached>#mid:has(.st.can){height:64px}}
 /* movement (spec 077): only translate, scale, opacity and color, so that no box changes */
 /* a card drops in without fading: a picture is never see-through, and one that arrives late does not drop again */
 .fx-in{animation:drop .6s}.ld.fx-in{position:relative}.fx-in::after{content:"";position:absolute;inset:-4px;border:3px solid var(--gold);border-radius:9px;pointer-events:none;animation:fade .6s forwards}.fx-hurt,.fx-shake{animation:shake .6s}.fx-big{animation:big .6s}#table .st.fx-cast{background:#4d3f17;animation:grow .6s}
@@ -87,7 +99,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 @media(max-width:860px){#ask>#mid>.list:has(~.ward){height:calc(100% - 15px)}#ask>#mid[data-more]:has(>.ward)::after{right:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
-<div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><button id="concede" type="button" hidden>Concede</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><button id="sound" type="button" hidden></button><p id="notice" role="status" hidden></p></header>
+<div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><label hidden>Coach <select id="coaching"></select></label><button id="concede" type="button" hidden>Concede</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><button id="sound" type="button" hidden></button><p id="notice" role="status" hidden></p></header>
 <div id="invite" hidden><span>Send this link to your friend. It is good for one seat in this game.</span><label>Link for your friend <input id="link" readonly autocomplete="off" spellcheck="false"></label><button id="copylink" type="button">Copy link</button></div></div>
 <p id="nolink" role="alert" hidden>This link does not work.</p>
 <main id="table"><div id="foes"><div class="side them"></div></div>
@@ -100,7 +112,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 <button data-p="End" aria-label="End" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9"/></svg><span>End</span></button>
 </div>
 <div id="mid"></div>
-<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="msg"><div id="said"><div id="told" role="alert"></div><p id="went" role="status"></p></div></div><div id="words"><div id="line"><span id="count" role="status"></span><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details></div><p id="q" role="status"></p></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
+<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="msg"><div id="said"><div id="told" role="alert"></div><p id="went" role="status"></p></div></div><div id="advice" tabindex="0" hidden><p aria-live="polite"></p><small></small></div><div id="words"><div id="line"><span id="count" role="status"></span><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details></div><p id="q" role="status"></p></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
 <div class="side me"></div></main>
 <aside><section><h2>What happened</h2><div class="sc" id="acts" tabindex="0"></div></section><p id="note" hidden><span>Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</span><span>Card pictures from Scryfall</span></p><details><summary>Full game log</summary><div class="sc" id="log" tabindex="0"></div></details></aside>
 <footer><button id="prev" aria-label="Back one step">Back</button><button id="play">Pause</button><button id="next" aria-label="Forward one step">Next</button><input id="pos" type="range" min="0" max="0" value="0" aria-label="Position in the game"><span id="at"></span><select id="speed" aria-label="Replay speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="300">Fast</option></select><button id="hands" aria-pressed="true">Hands</button><button id="live" aria-pressed="true">Live</button></footer>
@@ -109,6 +121,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 <div class="two"><fieldset><legend><img src="/ada.svg" alt="">Ada</legend><label>Deck<select id="deck_a"></select></label><label>Pilot<select id="ada"></select></label></fieldset>
 <fieldset><legend><img src="/ben.svg" alt="">Ben</legend><label>Deck<select id="deck_b"></select></label><label>Pilot<select id="ben"></select></label></fieldset></div>
 <p id="nomodel" hidden><span>No local model found. Start the server in LM Studio's Developer tab, or start Ollama.</span> <button type="button" id="again">Look again</button></p>
+<label hidden>Coach<select id="coach"></select></label>
 <div class="opts"><label>Games<input id="games" type="number" min="1" max="100" value="1"></label><label>Votes per move<select id="votes"><option>1</option><option>3</option><option selected>5</option></select></label><label class="ck"><input id="help" type="checkbox" checked>Help the model with combat math and obvious moves</label></div>
 <p class="hint">Votes and help only affect local models. More votes play a little better and take longer.</p><p id="bad" role="alert"></p>
 <div class="end"><button type="button" id=decks hidden>Your decks</button><button type="button" id="cancel">Cancel</button><button type="button" id="go">Start</button></div></form></dialog>
@@ -537,6 +550,42 @@ if(own>=0&&(game.live!==false||!game.result)){const p=of(names[own]);return p==n
 const[a,b]=names.map(of);if(a==null||b==null)return{};const ada=(a+1-b)/2;return{Ada:ada,Ben:1-ada}}catch(e){return{}}}
 // over half is rounded from the other side, so two numbers that add up to 100 also do as shown
 function chanceText(p){const q=Math.round(p*1e9)/1e7;return q<1?'under 1% to win':q>99?'over 99% to win':(q>50?100-Math.round(100-q):Math.round(q))+'% to win'}
+// The entries of choices(view) that the advice picks: [{id, n}]. In an order they stand as they are picked
+function advised(coach,view,n){
+if(!coach||coach.state!='ready'||!n||coach.decision!=n||!view||view.error)return[];
+const picks=coach.picks||[];if(!picks.length)return[{id:'none',n:1}];
+const all=choices(view);
+if(view.question.kind!='order')return all.flatMap(e=>{const k=e.ids.filter(i=>picks.includes(i)).length;return k?[{id:e.id,n:k}]:[]});
+const out=[];
+for(const p of picks){const e=all.find(e=>e.ids.includes(p)),last=out[out.length-1];if(!e)continue;if(last&&last.id==e.id)last.n++;else out.push({id:e.id,n:1})}
+return out}
+// What the panel says of the coach: {text, why, problem}. Each may be ''. n is the open question
+function coaching(coach,view,n){
+const said={text:'',why:'',problem:''},state=coach&&coach.state;if(!state||state=='off')return said;
+const name=coach.model,here=!!n&&coach.decision==n;
+if(state=='loading')said.text=`Coach ${name} is loading. You can play on.`;
+else if(state=='idle')said.text=`Coach ${name} is on.`;
+// a model that did not load has no question
+else if(state=='failed'){if(here||!coach.decision){said.text=`No advice from coach ${name}: `;said.problem=coach.problem||''}}
+else if(here&&state=='thinking')said.text=`Coach ${name} is thinking. You can answer now.`;
+else if(here&&state=='ready'){const all=advised(coach,view,n),entries=all.length?choices(view):[],kind=view&&view.question.kind;
+// two cards that are called the same are told apart as their buttons tell them
+const words=all.map(a=>{const e=entries.find(e=>e.id==a.id),name=e?e.text+(e.hint&&entries.some(x=>x!==e&&x.text==e.text)?` (${e.hint})`:''):kind=='attack'?'No attack':kind=='block'?'No block':'None';return name+(a.n>1?' \u00d7'+a.n:'')});
+said.text=`Coach ${name} suggests: ${words.join('; ')}`;said.why=coach.why||''}
+return said}
+// The saved decisions in words, for "What happened": [{at, text, why}]. at counts pictures
+function reviewed(coach){
+// Forge puts braces around a whole cost, as in {{1}{B}, Pay 3 life}
+const plain=l=>unnumbered(l).replace(/\{(\{[^{}]*\}(?:[^{}]|\{[^{}]*\})*)\}/g,'$1').replace(/CARDNAME/g,'this').replace(/  +/g,' ').trim(),words=l=>(l||[]).map(plain).join('; ')||'nothing';
+const out=[],models=[];let given=0,followed=0;
+for(const seat of Object.values(coach||{})){const changes=seat.changes||[],under=changes.map(()=>[]);
+for(const d of seat.decisions||[]){if(d.state!='ready'||!d.seen)continue;given++;if(d.followed)followed++;
+// below the change that turned on the model that gave it
+let k=-1;changes.forEach((c,i)=>{if(c.pictures<=d.pictures&&c.model==d.model)k=i});
+if(k>=0)under[k].push({at:d.pictures,why:d.why||'',text:d.followed?`You followed the coach: ${words(d.suggested)}.`:`The coach suggested: ${words(d.suggested)}. You did: ${words(d.did)}.`})}
+let on='';changes.forEach((c,i)=>{out.push({at:c.pictures,why:'',text:`Coach ${c.model||on} was turned ${c.model?'on':'off'}.`},...under[i]);on=c.model;if(on&&!models.includes(on))models.push(on)})}
+if(models.length)out.unshift({at:0,why:'',text:`Coached by ${models.join(', ')}: you followed ${followed} of ${given} suggestion${given==1?'':'s'}.`});
+return out}
 // pure:end
 // a friend's page (spec 064): the secret goes into this one header, and nowhere else
 const friend=seatKey(location.hash),proof=friend&&{'X-Magic-Seat':friend};
@@ -656,6 +705,8 @@ const node=(key,tag,cls,sig,fill)=>{let e=have.get(key);if(!e||e.tagName!=tag){e
 const list=actions(G.frames,G.feed,G.cards,at);
 // what the person was shown has no line in the log
 for(const[i,x]of(G.shown||[]).entries()){const f=G.frames[x.pictures-1];if(!f||x.pictures>at+1)continue;const k=list.findIndex(a=>parseInt(a.key)>=x.pictures);list.splice(k<0?list.length:k,0,{key:'r'+i,turn:f.turn,active:f.active,text:shownLine(x,other()),why:'',label:''})}
+// how the coach did, once the game is over. The first of these lines is the first of the game
+for(const[i,x]of(G.live?[]:reviewed(G.coach)).entries()){const f=G.frames[Math.max(0,x.at-1)];if(!f||x.at>at+1)continue;const k=list.findIndex(a=>parseInt(a.key)>=x.at);list.splice(k<0?list.length:k,0,{key:'c'+i,turn:x.at?f.turn:0,active:f.active,text:x.text,why:x.why,label:''})}
 for(const a of list){if(!turns.has(a.turn))turns.set(a.turn,[]);turns.get(a.turn).push(a)}
 for(const[turn,lines]of [...turns].reverse()){const title=turn?own[turn]||`${lines[0].active}'s turn`:'Opening hands';nodes.push(node('h'+turn,'DIV','l T',title,e=>e.textContent=title));
 for(const a of lines)nodes.push(node(a.key,a.why?'BUTTON':'DIV','act',[a.text,a.why,a.label].join('\n'),e=>{e.append(el('span','',a.text));if(a.why){e.dataset.why=a.why;e.append(el('i','why','why'))}if(a.label)e.append(el('em','tag',a.label))}))}
@@ -685,7 +736,7 @@ if(first)for(const g of m.copies){if(!g.line.every(([id,top])=>{const o=onField(
 const left=g.r.left+(g.r.width-g.w)/2,top=g.r.top+(g.r.height-g.h)/2;
 // nothing lies on a card that now stands there
 if(stands.some(o=>o.left<left+g.w-1&&o.right>left+1&&o.top<top+g.h-1&&o.bottom>top+1))continue;
-const box=el('div','ghost'+(g.small?' small':'')),c=g.copy;for(const o of[c,...c.querySelectorAll('.worn')]){for(const x of['data-i','data-n','role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])o.removeAttribute(x);o.classList.remove('can')}
+const box=el('div','ghost'+(g.small?' small':'')),c=g.copy;for(const o of[c,...c.querySelectorAll('.worn')]){for(const x of['data-i','data-n','data-coach','role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])o.removeAttribute(x);o.classList.remove('can')}
 c.style.width=g.w+'px';c.style.height=g.h+'px';box.append(c);lay(box,left,top)}
 for(const x of m.news){
 if(x.kind=='cast'){if(stack[x.n])on(stack[x.n],'fx-cast')}
@@ -801,7 +852,7 @@ if(on){box.insertBefore(m,$('#words'));t.append(box,$('#phases'),$('.me'),$('#fo
 function panel(){const box=$('#ask'),on=!!(G.me&&!G.old&&!idle&&(G.part||G.result)),q=G.q;
 box.hidden=!on;box.classList.toggle('off',!!lost);const give=$('#concede'),onIt=document.activeElement==give||$('#sure').open&&$('#yes').textContent=='Concede';give.hidden=!on||!G.part;$('#forge').hidden=!on;document.body.classList.toggle('seated',on);middle(on);
 if(sure&&!sure.holds()){sure=null;$('#sure').close()}
-if(!on){key=null;closeList();return}
+if(!on){key=null;closeList();coachShow();return}
 const now=stepping()&&live&&playing?'steps':!G.part?'over':!(live&&playing)?'back':q&&!q.done&&!q.gone?q:'wait';
 // a new question takes the focus from no one, and a button that goes leaves it on the panel
 const fresh=now!==key;
@@ -809,7 +860,41 @@ if(fresh){const a=document.activeElement,had=box.contains(a)||!!(a&&a.classList&
 const told=[lost&&'Lost the connection to the server. Trying to reconnect.',now===q&&q.why,refused,G.problem,...(now===q&&q.view.said||[]).map(x=>x.kind=='error'?x.text:x.kind=='revealed'?shownLine(x,[q.view.them].flat()[0].name):'')].filter(x=>x).join('\n');
 if($('#told').textContent!=told)$('#told').textContent=$('#told').title=told;
 if(onIt&&give.hidden)box.focus({preventScroll:true});
-refresh();if(fresh)newest();reach()}
+coachShow();refresh();if(fresh)newest();reach()}
+// The coach (spec 067): its select at the top, its words in the strip and its mark on the buttons. It changes nothing
+// else, and a friend and a watcher have none
+let coachPick=null,coachQueue=Promise.resolve(),coachNo='';
+function coachShow(){const coach=!friend&&G.me&&G.part&&!G.old&&!idle&&G.seatCoach||null,on=!!coach&&coach.state!='off';
+const box=$('#ask'),pick=$('#coaching'),label=pick.parentNode,had=document.activeElement==pick;
+// what was chosen here stands until the server has told of it
+if(coachPick&&(coachPick.id!=G.id||coachPick.done&&coachPick.done!==G.seatCoach))coachPick=null;
+label.hidden=!coach;if(had&&!coach)box.focus({preventScroll:true});
+if(coach)coachList(pick,O.models||[],coachPick?coachPick.model:on?'local:'+coach.model:'');
+if(box.classList.contains('coached')!=on){box.classList.toggle('coached',on);fit();if(G.part)$('#table').scrollTop=$('#table').scrollHeight}
+const q=G.q,here=live&&playing&&!stepping(),open=here&&q&&!q.done&&!q.gone&&!q.sent,n=open?q.n:0,advice=$('#advice'),[line,small]=advice.children;
+// the advice can be read with the keyboard, and goes: the focus is not left to the page
+if(!on&&document.activeElement==advice)(coach?pick:box).focus({preventScroll:true});
+advice.hidden=!on;advice.style.visibility=here?'':'hidden';
+const said=coaching(on?coach:null,q&&q.view,n),text=[said.text+said.problem,said.why].filter(x=>x).join('\n'),measured=on&&coach.measured||'';
+// written only when it changes, so a screen reader is told once
+if(line.textContent!=text){line.textContent=text;advice.scrollTop=0}
+if(small.textContent!=measured)small.textContent=measured;
+const places=[];if(on&&open)for(const a of advised(coach,q.view,n))for(let i=0;i<a.n;i++)places.push(a.id);
+const ordinal=k=>k+(k%100>10&&k%100<14?'th':['th','st','nd','rd'][k%10]||'th');
+for(const b of $('#moves').querySelectorAll('button')){const at=places.flatMap((id,i)=>id===b.advice?[i+1]:[]);
+const word=!at.length?'':q.view.question.kind=='order'?'Coach: '+at.map(ordinal).join(', '):at.length>1?'Coach: '+at.length:'Coach';
+let mark=b.querySelector('.coach');b.classList.toggle('advised',!!word);
+if(!word){if(mark)mark.remove();continue}
+if(!mark){mark=el('b','coach');b.append(mark)}if(mark.textContent!=word)mark.textContent=word}}
+// Off and the models of /options. The list is written anew only when it changes, so that an open one stays open
+function coachList(s,models,chosen){const items=[['','Off'],...models.map(m=>['local:'+m,m])];
+if(chosen&&!items.some(x=>x[0]==chosen))items.push([chosen,chosen.slice(6)]);
+const sig=JSON.stringify(items);if(s.sig!==sig){s.sig=sig;s.textContent='';for(const[v,n]of items){const o=el('option','',n);o.value=v;s.append(o)}}s.value=chosen}
+// one /coach after another: an 'on' that waits for the list of models must not arrive after a later 'off'
+$('#coaching').onchange=()=>{const model=$('#coaching').value,as=G.me,id=G.id,pick=coachPick={id,model,done:null};
+coachQueue=coachQueue.then(async()=>{let r;try{r=await send('/coach',{as,game:id,model})}catch(e){r={error:'The server gave no answer.'}}
+if(r.error){if(coachPick===pick)coachPick=null;if(G.id==id)refused=coachNo=r.error}else{pick.done=G.seatCoach;if(refused==coachNo)refused=''}panel()})};
+$('#coaching').onfocus=async()=>{await options(false);panel()};
 // a message longer than its line opens under the pointer, and Tab must get there too
 function reach(){stacks();const s=$('#said');if(s.scrollWidth>s.clientWidth+1||s.scrollHeight>s.clientHeight+1)s.tabIndex=0;else if(document.activeElement!==s)s.removeAttribute('tabindex')}
 // the entries of the stack that have no room whole, and how many they are
@@ -849,7 +934,7 @@ if(kind=='attack'&&many)add(ch,'Attack with all','',()=>{const seen=new Set();ch
 if(first||kind=='name'){const done=add(ch,'Done','',e=>answer(e,reply(view,q.picked)));done.no=()=>!reply(view,q.picked);
 // with one to pick the buttons send at once, and only a card that was clicked waits for Done. It keeps its place
 if(fight&&!many)marks.push(()=>{done.style.visibility=q.picked.length?'':'hidden'})}
-if(!from&&offered.length)add(ch,kind=='attack'?'No attack':kind=='block'?'No block':'None','',e=>answer(e,'none'))};
+if(!from&&offered.length)add(ch,kind=='attack'?'No attack':kind=='block'?'No block':'None','',e=>answer(e,'none')).advice='none'};
 // picked by a click on the board: then its button takes it back, as with several, and does not send it
 const marked=e=>e.ids.some(i=>q.picked.includes(i));
 // a click on a card: an attacker, a blocker and one of several are picked or taken back, and Done sends
@@ -859,10 +944,10 @@ change(q.picked.includes(id)?q.picked.filter(i=>i!==id):q.picked.filter(i=>kind=
 if(first)acts();
 for(const e of choices(view)){for(const i of e.ids)texts[i]=e.text;
 if(/^(pass|next|turn|ok)$/.test(e.id)){const w=el('div'),p=el('p','',e.hint);p.id='skip-'+e.id;
-add(w,e.text,'',ev=>{if(read()&&!(ev.detail>1))passOn(q,e.id)}).setAttribute('aria-describedby',p.id);
+const b=add(w,e.text,'',ev=>{if(read()&&!(ev.detail>1))passOn(q,e.id)});b.setAttribute('aria-describedby',p.id);b.advice=e.id;
 w.append(p);pass.append(w);continue}
 const all=e.text+(e.count>1?' ×'+e.count:''),b=add(e.kind=='tap'?taps:ch,all,e.hint,ev=>many?toggle(e):fight&&marked(e)?!(ev&&ev.detail>1)&&change([]):answer(ev,e.id));
-b.answers={ids:e.ids,need:needsButton(e,view),all:many};
+b.answers={ids:e.ids,need:needsButton(e,view),all:many};b.advice=e.id;
 if(many){const size=new Set(e.ids.map(i=>cardOf.get(i))).size;marks.push(()=>{const n=e.ids.filter(i=>q.picked.includes(i)).length;b.setAttribute('aria-pressed',n>0);b.firstChild.textContent=n?e.text+(size>1?`, ${n} of ${size} picked`:''):all})}
 else if(fight)marks.push(()=>{if(marked(e))b.setAttribute('aria-pressed',true);else b.removeAttribute('aria-pressed')})}
 if(taps.firstChild){const open=add(ch,'Tap lands yourself','',()=>{q.taps=!q.taps;taps.hidden=!q.taps;open.setAttribute('aria-expanded',q.taps);mark()});open.setAttribute('aria-expanded',q.taps);ch.append(taps)}
@@ -927,7 +1012,7 @@ if(who){if(r.live){G={id:r.id,frames:[],feed:[],cards:{},me:who};at=0;return tru
 // a game that is over hides nothing, so all of it is asked for again
 if(!friend&&G.part&&!r.live){G={id:G.id,frames:[],feed:[],cards:{},me:G.me,q:G.q,old:G.old,shown:G.shown,queue:G.queue,seen:G.seen,t:G.t};return true}
 const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);// a friend's pictures can come when nothing else does, and the hand is then drawn for them
-const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live||!G.pictures!=!r.pictures;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe,me:G.me,q:G.q,old:G.old,shown:G.shown,problem:G.problem,queue:G.queue,seen:G.seen,t:G.t,part:!!(G.me&&r.live)});$('#title').textContent=heading(G);$('#rec').textContent=G.record||'';
+const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live||!G.pictures!=!r.pictures;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe,me:G.me,q:G.q,old:G.old,shown:G.shown,problem:G.problem,queue:G.queue,seen:G.seen,t:G.t,seatCoach:(r.seat||{}).coach,part:!!(G.me&&r.live)});$('#title').textContent=heading(G);$('#rec').textContent=G.record||'';
 const news=!!r.seat&&seated(r.seat);if(G.q)for(const[n,c]of Object.entries(G.q.view.cards||{}))if(!G.cards[n])G.cards[n]={cost:c.cost,type:c.type,text:c.text,col:c.colors};
 // the moves of pictures that are new here. The first pictures of a page are not news, so a reload has no steps
 if(G.me&&!G.old&&(G.part||G.seen!=null)){const end=G.frames.length-1;
@@ -943,22 +1028,30 @@ async function list(){try{const g=await(await fetch('/games')).json(),s=$('#pick
 $('#pick').onfocus=list;$('#pick').onchange=e=>{want=e.target.value;live=want=='live';playing=true;G={id:'',frames:[],feed:[],cards:{}};at=0;lastLife={};idle=false;heard=over='';status();history.replaceState(0,'',live?'#':'#'+want);poll()};
 // the question that the board can answer: it is open, and the board is that of its view
 function openQuestion(){const q=G.q;return G.part&&!G.old&&live&&playing&&!stepping()&&!idle&&q&&!q.done&&!q.gone&&!q.view.error?q:null}
+// the choices that the coach suggests for the open question, when the page may mark them
+function suggestion(q){return q&&!q.sent&&!friend&&G.me&&advised(G.seatCoach,q.view,q.n).length?G.seatCoach.picks||[]:[]}
 // gives each card, player and stack entry of the board what a click on it does now
-function mark(){const q=openQuestion(),view=q&&q.view,offered=q?view.question.choices||[]:[],map=q?clicks(view):{},words={},block=q&&view.question.kind=='block';
+function mark(){const q=openQuestion(),view=q&&q.view,offered=q?view.question.choices||[]:[],map=q?clicks(view):{},words={},entry=new Map(),block=q&&view.question.kind=='block';
 if(q){if(q.taps)for(const c of offered)if(c.kind=='tap'&&c.card){const x=map[c.card.id]=map[c.card.id]||{ids:[]};x.ids.push(c.id);x.list=true}
-for(const e of choices(view))for(const i of e.ids)words[i]=[e.text,e.hint].filter(x=>x).join('. ')}
+for(const e of choices(view))for(const i of e.ids){words[i]=[e.text,e.hint].filter(x=>x).join('. ');entry.set(i,e)}}
+const want=suggestion(q),cardOf=new Map(offered.map(c=>[c.id,c.card&&c.card.id]));
 let listed=null;const reached=new Set();
 for(const e of $('#table').querySelectorAll('[data-i],[data-who]')){
-let ids=[],act=null,pressed=null,list=false,card=0;
+let ids=[],act=null,pressed=null,list=false,card=0,mine=[];
 if(e.dataset.who){const c=offered.find(c=>c.kind=='player'&&c.label==e.dataset.who);if(c){ids=[c.id];pressed=q.picked.includes(c.id)}}
-else if(q){const mine=e.dataset.i.split(',').map(Number);card=mine.find(i=>map[i]);
+else if(q){mine=e.dataset.i.split(',').map(Number);card=mine.find(i=>map[i]);
 if(card){ids=map[card].ids;list=map[card].list;pressed=block?q.from==card||ids.some(i=>q.picked.includes(i)):ids.some(i=>q.picked.includes(i));
 // a blocker is taken up first, and then the attacker
 if(block)act=()=>{q.from=q.from==card?0:card;mark()}}
 else if(block&&q.from){const c=offered.find(c=>c.card&&c.card.id==q.from&&mine.includes(c.other));if(c){ids=[c.id];pressed=q.picked.includes(c.id);act=()=>{q.from=0;picks(c.id);mark()}}}}
 const on=ids.length>0;e.classList.toggle('can',on);for(const i of ids)reached.add(i);
+// the suggested choices that a click here answers. A group of lands stands for several cards, and each counts
+// that a click treats the same
+e.advice=want.filter(p=>ids.includes(p)||mine.includes(cardOf.get(p))&&ids.some(i=>entry.get(i)===entry.get(p)));
+const wanted=new Set(e.advice.map(i=>cardOf.get(i))).size;
+if(wanted)e.dataset.coach=wanted>1?'Coach: '+wanted:'Coach';else delete e.dataset.coach;
 if(!on){for(const x of['role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])e.removeAttribute(x);if(e.classList.contains('worn'))e.setAttribute('tabindex','0');e.onclick=e.onkeydown=e.onkeyup=null;continue}
-const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.classList.contains('ld')?`. ${e.textContent}`:[...e.querySelectorAll('.sk,.pt')].map(x=>x.getAttribute('aria-label')).filter(x=>x).map(x=>'. '+x).join(''));
+const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.classList.contains('ld')?`. ${e.textContent}`:[...e.querySelectorAll('.sk,.pt')].map(x=>x.getAttribute('aria-label')).filter(x=>x).map(x=>'. '+x).join(''))+(wanted?'. suggested by the coach':'');
 e.setAttribute('role','button');e.setAttribute('tabindex','0');e.setAttribute('aria-label',name);e.setAttribute('aria-disabled',!!(lost||idle||q.sent));
 if(list)e.setAttribute('aria-haspopup','true');else e.removeAttribute('aria-haspopup');
 // where a click is the answer there is nothing to show as pressed
@@ -970,7 +1063,7 @@ e.onclick=ev=>{const inner=ev.target&&ev.target.closest&&ev.target.closest('.can
 e.onkeydown=k=>{if(k.key!='Enter'&&k.key!=' '||k.target&&k.target!==e)return;k.preventDefault();k.stopPropagation();if(k.key==' ')down=e;else if(!k.repeat)press()};
 e.onkeyup=k=>{if(k.key==' '&&down===e){down=null;k.preventDefault();press()}};
 if(listing&&listing.q===q&&listing.card==e.dataset.i)listed=e}
-if(listing)if(listed&&!lost){listing.at=listed;placeList()}else closeList();
+if(listing)if(listed&&!lost){listing.at=listed;tagList(listed);placeList()}else closeList();
 // a choice that a card on the board answers has no button. One whose card is not to be found keeps it
 for(const b of $('#ch').querySelectorAll('button'))if(b.answers){const{ids,need,all}=b.answers;b.hidden=!need&&ids[all?'every':'some'](i=>reached.has(i))}
 pane();
@@ -983,9 +1076,10 @@ function openList(at,q,ids){const box=$('#opts');box.textContent='';hide();
 for(const e of choices(q.view)){const id=e.ids.find(i=>ids.includes(i));if(id===undefined)continue;
 const b=el('button');b.type='button';b.append(el('span','',e.text));if(e.hint)b.append(el('em','',e.hint));
 if(question(q.view).to>1||q.view.question.kind=='attack')b.setAttribute('aria-pressed',q.picked.includes(id));
-b.onclick=ev=>{if(!read()||q.sent||ev.detail>1||openQuestion()!==q)return;const back=listing&&listing.at;closeList();picks(id);if(back&&back.isConnected&&openQuestion()===q)back.focus()};
+b.ids=e.ids;b.onclick=ev=>{if(!read()||q.sent||ev.detail>1||openQuestion()!==q)return;const back=listing&&listing.at;closeList();picks(id);if(back&&back.isConnected&&openQuestion()===q)back.focus()};
 box.append(b)}
-listing={q,at,card:at.dataset.i,};box.hidden=false;placeList();box.firstChild.focus()}
+listing={q,at,card:at.dataset.i,};box.hidden=false;tagList(at);placeList();box.firstChild.focus()}
+function tagList(at){for(const b of $('#opts').children)if((at.advice||[]).some(i=>b.ids.includes(i)))b.dataset.coach='Coach';else delete b.dataset.coach}
 function placeList(){const box=$('#opts'),r=listing.at.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
 box.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';box.style.top=(r.bottom+4+h>innerHeight?Math.max(8,r.top-h-4):r.bottom+4)+'px'}
 function closeList(){listing=null;$('#opts').hidden=true;$('#opts').textContent=''}
@@ -1045,17 +1139,21 @@ function fill(s,items,def){const was=s.value;s.textContent='';for(const[v,n]of i
 async function options(refill){const n=starts;let o;try{o=await(await fetch('/options')).json()}catch(e){return}if(n!=starts)return;O=o;invite(o.link||'');if(O.running)closed='';$('#decks').hidden=!O.builder;$('#new').hidden=!O.launch||O.running;$('#stop').hidden=!O.launch||!O.running;if(!O.launch)return;
 $('#format_row').hidden=!O.formats;if(!O.formats)$('#format').value='';
 if(refill)lists();
-if(O.error&&!O.running&&!M.open&&!B.open&&O.error!=closed){$('#bad').textContent=O.error;M.showModal();asked=true;if(!touched)options(true)}if(O.running&&!G.live)$('#turn').textContent=O.note||'Starting';if(!asked&&!O.running&&!G.id&&want=='live'){asked=true;menu()}}
+if(O.error&&!O.running&&!M.open&&!B.open&&O.error!=closed){$('#bad').textContent=O.error;M.showModal();asked=true;$('#coach').value='';if(!touched)options(true)}if(O.running&&!G.live)$('#turn').textContent=O.note||'Starting';if(!asked&&!O.running&&!G.id&&want=='live'){asked=true;menu()}}
 // the decks and pilots of the format. With a commander only a person and Forge's AI can play (spec 062)
 function lists(){const f=(O.formats||[]).find(x=>x.id==$('#format').value),models=f?[]:O.models,offered=f||O;
 const d=offered.decks.map(x=>[x.id,x.name]),p=(O.person?[['me','Me']]:[]).concat(O.friends&&!f?[['friend','A friend']]:[],models.map(m=>['local:'+m,m]),[['ai',"Forge's AI"]]);
 const gem=models.find(m=>/gemma/i.test(m))||models[0];fill($('#deck_a'),d,f?'':'control_lantern');fill($('#deck_b'),d,f?'':'red');fill($('#ada'),p,gem?'local:'+gem:'ai');fill($('#ben'),p,'ai');
 const no=$('#nomodel span');no.dataset.old=no.dataset.old||no.textContent;no.textContent=O.nomodel||no.dataset.old;$('#nomodel').hidden=!!f||O.models.length>0;touched=true;alone()}
+// The coach, for one person against an AI in Constructed (spec 067). What is hidden is sent as ''
+function coachChoice(){const s=$('#coach'),seats=[$('#ada').value,$('#ben').value],models=O.models||[];
+s.parentNode.hidden=!(O.coach&&seats.filter(p=>p=='me').length==1&&!seats.includes('friend')&&!$('#format').value&&models.length);
+coachList(s,models,models.some(m=>'local:'+m==s.value)?s.value:'')}
 // another format has other decks, so what was picked goes
 function unpick(){$('#deck_a').value=$('#deck_b').value=''}
 $('#format').onchange=()=>{$('#bad').textContent='';unpick();lists()};
 // a person plays one game at a time
-function alone(){const one=[$('#ada').value,$('#ben').value].some(p=>p=='me'||p=='friend');if(one)$('#games').value=1;$('#games').disabled=one}
+function alone(){const one=[$('#ada').value,$('#ben').value].some(p=>p=='me'||p=='friend');if(one)$('#games').value=1;$('#games').disabled=one;coachChoice()}
 // the link for a friend, while the server has one. It is put into the field's value and nowhere else
 function invite(link){const i=$('#link');if(i.value!=link){i.value=link;$('#copylink').textContent='Copy link';past=unfolded=false}fold()}
 // from 861 pixels on, the row goes once the friend's game has left the opening hands, and a button in the header has it (spec 071)
@@ -1065,7 +1163,7 @@ const folds=!!link&&past&&!matchMedia('(max-width:860px)').matches,b=$('#mylink'
 $('#mylink').onclick=()=>{unfolded=!unfolded;fold()};
 $('#copylink').onclick=async()=>{const i=$('#link'),b=$('#copylink');try{await navigator.clipboard.writeText(i.value);b.textContent='Copied.'}catch(e){i.focus();i.select();b.textContent='Press Cmd+C or Ctrl+C'}};
 $('#ada').onchange=$('#ben').onchange=alone;
-async function menu(){$('#bad').textContent='';await options(true);if(!M.open&&!B.open)M.showModal()}
+async function menu(){$('#bad').textContent='';await options(true);$('#coach').value='';if(!M.open&&!B.open)M.showModal()}
 async function send(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Magic-Table':'1',...proof},body:JSON.stringify(body||{})});return r.json()}
 $('#new').onclick=menu;$('#again').onclick=()=>options(true);$('#cancel').onclick=()=>M.close();const stop=async()=>{$('#stop').disabled=true;try{await send('/stop')}catch(e){}$('#stop').disabled=false;options()};
 $('#stop').onclick=async()=>{const id=G.id,shown=G.part,button=$('#stop');
@@ -1083,7 +1181,7 @@ function hold(){const e=document.documentElement;e.style.minHeight=Math.ceil(Mat
 addEventListener('scroll',hold);addEventListener('resize',()=>{document.documentElement.style.minHeight='';hold()});
 // a key that is held down presses once
 addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#concede,#phases .go,#builder button,.pile,#heap'))e.preventDefault()},true);
-$('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked};$('#go').disabled=true;let r;try{r=await send('/start',b)}catch(e){r={error:GONE}}$('#go').disabled=false;if(r.error){$('#bad').textContent=r.error;return}starts++;O.error=closed='';M.close();G.old=true;G.queue=[];panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options()};
+$('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked,...(O.coach&&{coach:$('#coach').parentNode.hidden?'':$('#coach').value})};$('#go').disabled=true;let r;try{r=await send('/start',b)}catch(e){r={error:GONE}}$('#go').disabled=false;if(r.error){$('#bad').textContent=r.error;return}starts++;O.error=closed='';M.close();G.old=true;G.queue=[];panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options()};
 let wasOn=false;setInterval(async()=>{if(!O.launch||quit)return;await optionsQuiet()},1500);async function optionsQuiet(){const e=O.error;await options(false);if(O.running!=wasOn){wasOn=O.running;list()}}
 // the next answer of /options replaces O, so this is kept beside it
 M.addEventListener('close',()=>{closed=O.error});
