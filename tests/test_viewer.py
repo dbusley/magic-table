@@ -2274,7 +2274,7 @@ async function page(S,more){
     root.querySelector('#speed').value='800';
     // the markup has no body tag: a browser's body is around what follows the style
     const document={activeElement:null,body:root.querySelector('#nolink').parent,
-        createElement:t=>new El(t),createElementNS:(ns,t)=>new El(t),documentElement:{style:{},scrollTop:0,clientHeight:800,scrollHeight:800},querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
+        createElement:t=>new El(t),createElementNS:(ns,t)=>new El(t),elementFromPoint:()=>null,documentElement:{style:{},scrollTop:0,clientHeight:800,scrollHeight:800},querySelector:s=>root.querySelector(s),querySelectorAll:s=>root.querySelectorAll(s)};
     P.document=document;P.root=root;
     const later=(f,ms,every)=>{const id=++P.seq;P.timers.push({id,f,at:P.now+ms,every});return id};
     class Clock{static now(){return P.now}toLocaleTimeString(){return'1:00'}}
@@ -2378,7 +2378,7 @@ async answers(){
     eq(P.$('.me').querySelectorAll('.h > .c').length,2,'the hand of the view');
     // the next question
     S.asked=[];await comes(P,V('ok'),6);
-    eq(P.q(),'Ben has Raging Goblin on the stack. You have R floating.');
+    eq(P.q(),'Ben has Raging Goblin on the stack. Floating: {R}. It is gone when this step ends.');
     assert(!P.off(P.button('Let it resolve')));
     await P.press('Let it resolve');
     eq(P.posts().at(-1),{as:'Ada',game:'g1',decision:6,answer:'ok'})},
@@ -3261,7 +3261,8 @@ async clickLands(){
     eq([group().classList.contains('can'),group().onclick||null],[false,null],'no tapping by accident');
     await P.click(group());eq([S.posts,P.list()],[[],null]);
     await P.press('Tap lands yourself');
-    eq([group().classList.contains('can'),group().getAttribute('aria-haspopup')],[true,'true']);
+    // one color, so there is nothing to ask (spec 087)
+    eq([group().classList.contains('can'),group().getAttribute('aria-haspopup')],[true,null]);
     assert(P.label(group()).includes('Tap Mountain for R')&&P.label(group()).includes('3 Mountain'),P.label(group()));
     await P.press('Tap lands yourself');eq(group().classList.contains('can'),false,'and put away again');
     await P.press('Tap lands yourself');
@@ -3269,8 +3270,7 @@ async clickLands(){
     S.frames.push(picture({at:1,nlog:1,log:['Land: Ben played Swamp (9)']}));await P.until('Ben played Swamp');
     await P.pass(2000);eq([group().classList.contains('can'),P.$('#taps').hidden],[true,false]);
     // the first of them that has a choice: the tapped one has none
-    await P.click(group());eq([S.posts,P.list()],[[],['Tap Mountain for R']]);
-    await P.option('Tap Mountain for R');eq(P.posts()[0].answer,'#5')},
+    await P.click(group());eq([P.list(),P.posts().map(p=>p.answer)],[null,['#5']])},
 async clickGraveyard(){
     const S=server({decision:5,view:shown('flashback')});const P=await page(S);
     const card=P.card('Think Twice','.me');
@@ -4010,6 +4010,65 @@ async exileList(){
     eq(await over(said('.me .bar','graveyard'),50),['Graveyard, newest first','Shock']);
     eq(said('.them .bar','exile'),undefined,'nothing in exile, no text');
     assert(!P.$('.them .bar').textContent.includes('exile'))},
+});
+// one click does not waste a card (spec 087). These views are the engine's own
+const E=name=>JSON.parse(JSON.stringify(INPUT.asked[name][0]));
+const tapButtons=P=>P.$('#taps').querySelectorAll('button').map(P.words);
+const group=(P,name)=>{const e=P.$('.me').querySelectorAll('.ld').find(e=>e.textContent.includes(name));assert(e,'no land '+name);return e};
+const modeShown=P=>[P.$('#taps').hidden,P.button('Tap lands yourself').getAttribute('aria-expanded')];
+Object.assign(SCENARIOS,{
+async onlyUnusualCost(){
+    const S=server({decision:5,view:E('evoke')});const P=await page(S);
+    const deceit=P.card('Deceit','.me');
+    eq(deceit.getAttribute('aria-haspopup'),'true');
+    await P.click(deceit);eq([S.posts,P.list()],[[],['Cast Deceit with Evoke, {U/B}{U/B}']]);
+    // no bracket in its text, and an effect can be paid for
+    eq(P.$('#opts').querySelectorAll('p'),[]);
+    await P.option(P.list()[0]);await P.option(P.list()?P.list()[0]:'',1).catch(()=>{});eq(P.posts().map(p=>p.answer),['#0']);
+    // an ordinary cost is one click
+    await comes(P,E('evoke'),6);await P.click(P.card('Duress','.me'));eq([P.list(),P.posts().map(p=>p.answer)],[null,['#0','#1']]);
+    // what the cost means, and that nothing will come of it
+    await comes(P,E('catharsis'),7);await P.click(P.card('Catharsis','.me'));
+    eq(P.list(),['Cast Catharsis with Evoke, {R/W}{R/W}']);
+    const note=P.$('#opts').querySelector('p');
+    eq(note.textContent,"If you do, it's sacrificed when it enters.\nNot enough mana of one color: the effect will not happen.");
+    eq(P.$('#opts').querySelector('button').getAttribute('aria-describedby'),note.id);
+    await P.option(P.list()[0]);eq(P.posts().map(p=>p.answer),['#0','#1','#0'])},
+async howToPay(){
+    const S=server({decision:5,view:E('pay')});const P=await page(S);
+    eq(P.q(),'Which effect of Deceit do you pay for?');
+    const names=P.names('#ch');eq([names.length,names.at(-1)],[3,'Do not cast it']);
+    assert(names[0].startsWith('{B}{B}: When this creature enters')&&names[1].startsWith('{U}{U}: '),names);
+    await P.press(names[1]);eq(P.posts().map(p=>p.answer),['#1']);
+    await comes(P,E('pay'),6);await P.press('Do not cast it');eq(P.posts().map(p=>p.answer),['#1','none']);
+    await comes(P,E('x'),7);eq(P.q(),'Choose X for Banefire.');
+    eq(P.names('#ch'),[...Array(13).keys()].map(String).concat('Do not cast it'));
+    await P.press('12');await comes(P,E('x'),8);await P.press('Do not cast it');
+    eq(P.posts().map(p=>p.answer).slice(2),['#12','none'])},
+async tapOnBoard(){
+    const S=server({decision:5,view:E('lands')});const P=await page(S);
+    const answers=()=>P.posts().map(p=>p.answer);
+    await P.press('Tap lands yourself');eq(S.posts,[]);
+    // in the order of the names, and then of the colors
+    const all=['Tap Island for U','Tap Restless Reef for U ×2','Tap Restless Reef for B ×2','Tap Swamp for B ×2','Tap Watery Grave for U','Tap Watery Grave for B'];
+    eq(tapButtons(P),all);
+    // one color: the click taps
+    await P.click(group(P,'Swamp'));eq([P.list(),answers()],[null,['#3']]);
+    // the mode stays over the next question, and a land that is tapped goes while the others keep their places
+    await comes(P,E('floating'),6);eq(modeShown(P),[false,'true']);
+    eq(tapButtons(P),all.map(n=>n.replace('Swamp for B ×2','Swamp for B')));
+    assert(P.q().endsWith('Floating: {B}. It is gone when this step ends.'),P.q());
+    await P.click(group(P,'Watery Grave'));eq(P.list(),['Tap Watery Grave for U','Tap Watery Grave for B']);
+    // one of two lands of a name is tapped, and can still be used: the group taps the other
+    await comes(P,E('reef'),7);eq(modeShown(P),[false,'true']);
+    await P.click(group(P,'Restless Reef'));eq(P.list(),['Tap Restless Reef for U','Tap Restless Reef for B']);
+    await P.option('Tap Restless Reef for B');eq(answers(),['#3','#4']);
+    // a spell ends it
+    await comes(P,E('lands'),8);eq(modeShown(P),[false,'true']);await P.click(P.card('Duress','.me'));eq(answers().at(-1),'#0');
+    await comes(P,E('floating'),9);eq([modeShown(P),group(P,'Swamp').classList.contains('can')],[[true,'false'],false]);
+    // and so does a pass
+    await P.press('Tap lands yourself');await comes(P,E('lands'),10);eq(modeShown(P),[false,'true']);
+    await P.press('Pass');await comes(P,E('floating'),11);eq(modeShown(P),[true,'false'])},
 });
 // the strip between the halves, and phases that answer (spec 076)
 const PASSES={pass:'Pass',next:/^Pass (this phase|until my turn)$/,turn:'End turn',ok:'Let it resolve'};
@@ -5787,7 +5846,9 @@ def played(only=None):
     begins = 'function curve(game,frames){\n'
     assert script.count(begins) == 1
     start = start.replace(begins, begins + "H.curved=(H.curved||0)+1;if(H.breakCurve)throw Error('broken');\n")
-    sent = dict(tree=Tree().root, views=views(), only=only)
+    with open(os.path.join(ROOT, 'tests', 'engine_views_087.json'), encoding='utf-8') as f:
+        asked = json.load(f)
+    sent = dict(tree=Tree().root, views=views(), asked=asked, only=only)
     return page_run(PAGE_HARNESS + start + PAGE_SCENARIOS, sent)
 
 
@@ -6041,7 +6102,7 @@ class Seat(unittest.TestCase):
         want = {
             'land': ('Your first main phase.', 1, 1),
             'land2': ('Your second main phase.', 1, 1),
-            'ok': ('Ben has Raging Goblin on the stack. You have R floating.', 1, 1),
+            'ok': ('Ben has Raging Goblin on the stack. Floating: {R}. It is gone when this step ends.', 1, 1),
             'attack': ('Which creatures attack?', 0, 3),
             'block': ('Which creatures block?', 0, 3),
             'target': ('Choose a target for Shock: Shock deals 2 damage to any target.', 1, 1),
@@ -6302,6 +6363,15 @@ class Seat(unittest.TestCase):
         for name in names:
             self.assertEqual(got[name], 'ok', name + ': ' + got[name])
 
+    def test_only_an_unusual_cost(self):
+        self.played('onlyUnusualCost')
+
+    def test_how_to_pay(self):
+        self.played('howToPay')
+
+    def test_tap_lands_on_the_board(self):
+        self.played('tapOnBoard')
+
     def test_what_still_needs_a_button(self):
         def of(kind, offered, **more):
             v = view(kind, [offered], **more)
@@ -6438,7 +6508,8 @@ class Seat(unittest.TestCase):
                 self.assertEqual(sorted(entry), ['ids', 'list'])
                 several = len(entry['ids']) > 1
                 if kind == 'priority':
-                    open_ = c['card']['zone'] != 'Hand' or several
+                    # a cast that has only an unusual cost opens its list too (spec 087)
+                    open_ = c['card']['zone'] != 'Hand' or several or bool(c.get('text'))
                 else:
                     open_ = kind == 'attack' and several
                 self.assertEqual(entry['list'], open_, (name, c['card']['name']))

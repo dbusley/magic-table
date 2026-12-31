@@ -66,7 +66,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 .seated header{white-space:nowrap}.seated #turn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.seated #notice{white-space:normal}
 .seated #big{display:none}.seated #table.lost{opacity:1}.seated #table.lost:not(:has(.c>img))>:not(#ask){opacity:.5}
 #table .can{cursor:pointer;box-shadow:0 0 0 3px var(--gold)}#table .can:focus-visible{outline:2px solid var(--ink);outline-offset:5px}#table .can[aria-pressed=true]{outline:3px dashed var(--gold);outline-offset:4px}#table #ask .st.can{box-shadow:inset 0 0 0 2px var(--gold)}#table #ask .st.can:is([aria-pressed=true],:focus-visible){outline-offset:-4px}.who.can,.st.can{border-radius:5px}.who.can{padding:0 4px}.c .zone{font-style:normal;font-size:11px;color:#6b6557}.c.from{border-style:dashed}
-#opts{position:fixed;z-index:8;display:flex;flex-direction:column;gap:5px;max-width:min(340px,94vw);max-height:60vh;overflow:auto;padding:8px;background:var(--felt);border:1px solid var(--gold);border-radius:8px;box-shadow:0 8px 28px #0009}#opts button{text-align:left;overflow-wrap:anywhere}#opts em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#opts [aria-pressed=true]{color:#241a06}#opts [aria-pressed=true] em{color:#241a06}
+#opts{position:fixed;z-index:8;display:flex;flex-direction:column;gap:5px;max-width:min(340px,94vw);max-height:60vh;overflow:auto;padding:8px;background:var(--felt);border:1px solid var(--gold);border-radius:8px;box-shadow:0 8px 28px #0009}#opts button{text-align:left;overflow-wrap:anywhere}#opts em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#opts p{margin:0;font-size:11px;line-height:14px;color:var(--dim);white-space:pre-line}#opts [aria-pressed=true]{color:#241a06}#opts [aria-pressed=true] em{color:#241a06}
 /* where the window is too low for both names, each half scrolls below its bar */
 @media(min-width:861px){#table.tight .field{contain:none;flex:1 0 auto;overflow:visible;padding-block:4px}#table.tight .side{min-height:0;overflow:hidden auto;padding-block:0}#table.tight .bar{position:sticky;top:0;z-index:2;background:inherit;padding-top:9px}#table.tight .me>.bar{top:auto;bottom:0;padding:0 0 9px}}
 /* beside the panel on the right there is no room for one line: the buttons stand below the question */
@@ -301,7 +301,7 @@ const TITLES=[[/^KEEP\? \(on the (\w+)\) bottom 0 .*$/,'Keep this hand? You are 
 [/^TARGET for ([^:]+): (?:CARDNAME)?$/,'Choose a target for $1.'],[/^Use trigger\? ([^:]+): *$/,'Use the trigger of $1?'],[/^TARGET for ([^:]+): /,'Choose a target for $1: '],[/^MODE for ([^:]+): $/,'Choose a mode for $1.'],
 [/^DISCARD to hand size$/,'Discard down to your hand size.'],[/^DISCARD (\d+), or 1 of type (.*)$/,'Discard $1 cards, or 1 $2.'],[/^DISCARD from (\w+) - (.*?): $/,'Choose what $1 discards for $2.'],[/^DISCARD (.*?): $/,'Choose what to discard for $1.'],
 [/^BOTTOM after mulligan$/,'Choose what goes to the bottom of your library.'],[/^Put into BOTTOM.*$/,'Choose what goes to the bottom. The rest stays on top.'],[/^Put into GRAVEYARD.*$/,'Choose what goes to your graveyard. The rest stays on top.'],
-[/^ORDER your triggers.*$/,'Put your triggers in order. The first one you pick resolves last.'],[/^NAME a card for ([^:]+): .*$/,'Name a card for $1.'],[/^X for (.*)$/,'Choose X for $1.'],[/^Pay (?=(?:Pay|Sacrifice|Discard|Return|Exile|Tap|Reveal|Remove) )(.*?) for (.+?): \?$/,'$1 for $2?'],[/^(Pay .*?) for (.+?): \?$/,'$1 for $2?'],[/^: /,''],[/^(?:[^:]*: )?([^:]*): If a commander is in a graveyard or in exile .*$/,'$1 was put into your graveyard or into exile. Put it into the command zone?']];
+[/^ORDER your triggers.*$/,'Put your triggers in order. The first one you pick resolves last.'],[/^NAME a card for ([^:]+): .*$/,'Name a card for $1.'],[/^X for (.*)$/,'Choose X for $1.'],[/^PAY for (.*): which effect\?$/,'Which effect of $1 do you pay for?'],[/^Pay (?=(?:Pay|Sacrifice|Discard|Return|Exile|Tap|Reveal|Remove) )(.*?) for (.+?): \?$/,'$1 for $2?'],[/^(Pay .*?) for (.+?): \?$/,'$1 for $2?'],[/^: /,''],[/^(?:[^:]*: )?([^:]*): If a commander is in a graveyard or in exile .*$/,'$1 was put into your graveyard or into exile. Put it into the command zone?']];
 // the card that a title names, or words for it
 const about=title=>(/^(?:TARGET for |MODE for |Use trigger\? )?([^:?]+): /.exec(title)||['','this card'])[1];
 const unnumbered=x=>x.replace(/ \(\d+\)| id\d+/g,'');
@@ -318,7 +318,7 @@ const q=view.question||{},top=(view.stack||[])[0],foe=[view.them].flat()[0].name
 let text=q.title||'';
 if(q.kind=='priority'){const part=PARTS[view.phase]||'turn';
 text=top?onStack(view):!view.yourTurn?`${foe}'s turn: ${part}.`:view.phase=='COMBAT_DECLARE_ATTACKERS'?'Your attack, after attackers.':`Your ${part}.`;
-if(pool.length)text+=` You have ${pool.join(' ')} floating.`}
+if(pool.length)text+=` Floating: ${pool.map(m=>`{${m}}`).join('')}. It is gone when this step ends.`}
 else if(q.kind=='attack')text='Which creatures attack?';
 else if(q.kind=='block')text='Which creatures block?';
 else{const name=about(text);text=text.replace(`DISCARD from ${view.you.name} - `,'DISCARD ');const rule=TITLES.find(([re])=>re.test(text));if(rule)text=text.replace(...rule);text=unnumbered(text.replace(/CARDNAME|NICKNAME/g,name))}
@@ -346,7 +346,7 @@ const target=c=>{const same=targets.filter(i=>field[i]&&called(field[i])==called
 const places={Hand:'in hand',Graveyard:'in the graveyard',Exile:'in exile',Library:'in the library',Stack:'on the stack'};
 for(const c of q.choices||[]){const card=c.card||{},n=c.card?name(card):about(q.title||''),other=field[c.other]||{};let text=c.label,hint=c.card?state(card,false,c.kind!='card',/^(attack|block|card|activate|tap|trigger)$/.test(c.kind)):'';
 const hurt=card.creature&&card.damage?n+pt(card):n;
-if(c.kind=='play'||c.kind=='cast'){text=c.kind=='play'?`Play ${n}`:`Cast ${n}`+(c.text?' with '+c.text:'')+(c.cost?', '+c.cost:'');hint=card.zone=='Hand'?'':`From ${card.mine?'your':foe+"'s"} ${(card.zone||'').toLowerCase()}`.replace(/From .* exile/,'From exile')
+if(c.kind=='play'||c.kind=='cast'){const way=(c.text||'').replace(/(^|, )idle$/,'');text=c.kind=='play'?`Play ${n}`:`Cast ${n}`+(way?' with '+way:'')+(c.cost?', '+c.cost:'');hint=card.zone=='Hand'?'':`From ${card.mine?'your':foe+"'s"} ${(card.zone||'').toLowerCase()}`.replace(/From .* exile/,'From exile')
 // a commander costs {2} more for each time it was cast from the command zone
 if(card.zone=='Command'){hint+=' zone';const cast=c.kind=='cast'&&card.mine&&((view.you.commanders||[]).find(x=>x.name==card.name)||{}).cast;
 if(cast){text+=` plus {${2*cast}}`;hint+=`. You cast it from there ${cast==1?'once':cast+' times'}`}}}
@@ -468,6 +468,16 @@ const FORGE=['Which lands and other mana pay, unless you tap them first.',
 'Who begins: whoever wins the coin flip.',
 'When only one choice is legal, it is taken without asking.',
 'When you are asked: in your main phases and after your attack, and in the other turn after attacks, after blocks and at the end, and only if you have something to play. Always when you can respond to something on the stack.'];
+// Whether this cast from your hand costs something else than what is printed at the top right of the card (spec 087).
+function unusual(c,view){if(c.kind!='cast'||(c.card||{}).zone!='Hand')return false;
+const printed=((view.cards||{})[c.card.name]||{}).cost,mana=(c.cost||'').split(', ').filter(p=>p[0]=='{').join(', ');
+return!!c.text||!!printed&&!!mana&&mana!=printed}
+// What stands below such a line: what the cost means, as the card says it in brackets, and that no effect will come of it.
+function costNotes(c,view){const out=[],way=(c.text||'').replace(/(^|, )idle$/,''),plain=x=>x.toLowerCase().replace(/[^a-z]/g,'');
+const line=way&&(((view.cards||{})[c.card.name]||{}).text||'').split(/\\n|\n/).find(l=>plain(l).startsWith(plain(way))),said=line&&/\((.*)\)/.exec(line);
+if(said)out.push(said[1].replace(/^You may cast [^.]*\.\s*/,'')||said[1]);
+if(way!==(c.text||''))out.push('Not enough mana of one color: the effect will not happen.');
+return out}
 // What clicking each card offers, by card id: {"57": {ids:["#0"], list:false}}.
 // list: a click opens the list. Otherwise it does or picks the one choice. Tapping for mana is not in it.
 function clicks(view){
@@ -475,7 +485,7 @@ const q=view.question||{},out={};
 for(const c of view.error?[]:q.choices||[]){if(!c.card||!c.card.id||c.kind=='tap')continue;
 const x=out[c.card.id]=out[c.card.id]||{ids:[],list:false};x.ids.push(c.id);
 // a wrong click on a permanent could sacrifice it, so only a card in hand with one choice acts at once
-x.list=q.kind=='priority'?c.card.zone!='Hand'||x.ids.length>1:q.kind!='block'&&x.ids.length>1}
+x.list=q.kind=='priority'?c.card.zone!='Hand'||x.ids.length>1||unusual(c,view):q.kind!='block'&&x.ids.length>1}
 return out}
 // The steps to show for the pictures after `from`, up to `to`: [{at, text}].
 // One for each move and each new turn of anyone but `me`, in order.
@@ -852,7 +862,7 @@ for(const e of $('#curve svg').children){const c=e.getAttribute('class');
 if(c=='mark'){e.setAttribute('x1',x);e.setAttribute('x2',x);e.setAttribute('visibility',now<0?'hidden':'visible')}
 else if(e.turn!=null)e.setAttribute('class',e.turn>now?'later':'')}
 }catch(e){turns=[];button.hidden=box.hidden=true}}
-function draw(){if(G.id!=drawn){shutHeap();drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
+function draw(){note087();if(G.id!=drawn){shutHeap();drawn=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
 // while a question is open the board is that of its view, which says more than a picture
 const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();if(!f)return;
 follow(f);
@@ -872,6 +882,11 @@ phases(f);happened(own);
 const O=$('#log'),was=O.scrollTop,tall=O.scrollHeight;O.textContent='';for(let i=at;i>=0;i--)for(const l of [...G.frames[i].log].reverse()){const t=l.startsWith('Turn:');if(/^(Player Control|Match Result|Replacement Effect)|Match Duration/.test(l))continue;O.append(el('div','l'+(t?' T':''),logLine(l,own).replace(/^(Add To Stack|Turn|Land|Combat|Zone Change|Resolve Stack|Life|Mulligan): (Life: )?/,(_,k)=>k=='Resolve Stack'?'Resolves: ':'')))}if(was)O.scrollTop=was+O.scrollHeight-tall;
 graph();fit();sync();if(G.part)$('#table').scrollTop=$('#table').scrollHeight;mark();move();
 if(focused&&!a.isConnected){const e=[...$('#table').querySelectorAll('.can,.worn')].find(e=>(e.dataset.i||e.dataset.who)==focused);(e||$('#ask')).focus()}}
+// Nothing slides under the mouse (spec 087). What a click would have been aimed at is noted before the board changes,
+// until the mouse moves by 5 pixels
+let mouseAt=null,held087=null;
+const aim=n=>{const x=n&&n.closest&&n.closest('#table [data-i],#table [data-who],#ask button');return x?x.dataset.i||x.dataset.who||x.dataset.aim||(x.firstChild||x).textContent:''};
+function note087(){if(!held087&&mouseAt)held087={x:mouseAt.x,y:mouseAt.y,aim:aim(document.elementFromPoint(mouseAt.x,mouseAt.y))}}
 function go(i){at=Math.max(0,Math.min(G.frames.length-1,i));draw()}
 // a person's seat: one question, and what has been picked for it
 function seated(s){const q=G.q,n=s.decision||0;let news=(G.problem||'')!=(s.problem||'')||(G.shown||[]).length!=(s.revealed||[]).length;G.problem=s.problem;G.shown=s.revealed||[];
@@ -886,7 +901,10 @@ const other=()=>G.me=='Ben'?'Ada':'Ben';
 let built=0,key=null,sure=null,refused='',refresh=()=>{},room=()=>{};
 addEventListener('resize',()=>{pane();newest();reach()});
 const read=()=>Date.now()-built>=400&&!lost&&!idle;
-async function respond(q,answer){if(q!==G.q||q.sent||q.done||q.gone||stepping()||!answer)return;const body=friend?{game:G.id,decision:q.n,answer}:{as:G.me,game:G.id,decision:q.n,answer};q.answer=answer;q.sent=true;q.why='';drop();panel();let r;
+// the game in which lands are tapped by hand, until a spell is cast or a pass is made (spec 087)
+let tapping='';
+async function respond(q,answer){if(q!==G.q||q.sent||q.done||q.gone||stepping()||!answer)return;
+if((q.view.question.choices||[]).some(c=>c.id===answer&&/^(cast|pass|next|turn|ok)$/.test(c.kind)))tapping='';const body=friend?{game:G.id,decision:q.n,answer}:{as:G.me,game:G.id,decision:q.n,answer};q.answer=answer;q.sent=true;q.why='';drop();panel();let r;
 try{r=await send('/answer',body)}catch(e){r={error:'The server gave no answer.'}}
 q.sent=false;if(r.error){q.why=r.error;panel();return}
 q.done=Date.now();q.had=G.frames.length;draw();soon(q)}
@@ -906,7 +924,7 @@ if(!on){key=null;closeList();coachShow();return}
 const now=stepping()&&live&&playing?'steps':!G.part?'over':!(live&&playing)?'back':q&&!q.done&&!q.gone?q:'wait';
 // a new question takes the focus from no one, and a button that goes leaves it on the panel
 const fresh=now!==key;
-if(fresh){const a=document.activeElement,had=box.contains(a)||!!(a&&a.classList&&a.classList.contains('can'));key=now;built=Date.now();refused='';build(now);if(had&&!onIt)box.focus({preventScroll:true});for(const x of ['#told','#q','#ch','#mid .list'])if($(x))$(x).scrollTop=0}
+if(fresh){note087();const a=document.activeElement,had=box.contains(a)||!!(a&&a.classList&&a.classList.contains('can'));key=now;built=Date.now();refused='';build(now);if(had&&!onIt)box.focus({preventScroll:true});for(const x of ['#told','#q','#ch','#mid .list'])if($(x))$(x).scrollTop=0}
 const told=[lost&&'Lost the connection to the server. Trying to reconnect.',now===q&&q.why,refused,G.problem,...(now===q&&q.view.said||[]).map(x=>x.kind=='error'?x.text:x.kind=='revealed'?shownLine(x,[q.view.them].flat()[0].name):'')].filter(x=>x).join('\n');
 if($('#told').textContent!=told)$('#told').textContent=$('#told').title=told;
 if(onIt&&give.hidden)box.focus({preventScroll:true});
@@ -977,14 +995,14 @@ function toggle(e){if(kind=='order'){const next=e.ids.find(i=>!q.picked.includes
 const mine=new Set(q.picked.filter(i=>e.ids.includes(i)).map(i=>cardOf.get(i))),taken=new Set(q.picked.map(i=>cardOf.get(i))),free=i=>!mine.has(cardOf.get(i));
 const next=e.ids.find(i=>free(i)&&!taken.has(cardOf.get(i)))||e.ids.find(free);
 change(next?q.picked.filter(i=>cardOf.get(i)!==cardOf.get(next)).concat(next):q.picked.filter(i=>!e.ids.includes(i)))}
-const taps=el('div');taps.id='taps';taps.hidden=!q.taps;
+q.taps=tapping===G.id;const taps=el('div');taps.id='taps';taps.hidden=!q.taps;
 // with more than one to pick, and for attackers and blockers, the buttons that act stand first: a pick never moves them
 const first=many||fight,acts=()=>{
 if(kind=='attack'&&many)add(ch,'Attack with all','',()=>{const seen=new Set();change(offered.filter(c=>!c.other&&!seen.has(c.card.id)&&seen.add(c.card.id)).map(c=>c.id))});
 if(first||kind=='name'){const done=add(ch,'Done','',e=>answer(e,reply(view,q.picked)));done.no=()=>!reply(view,q.picked);
 // with one to pick the buttons send at once, and only a card that was clicked waits for Done. It keeps its place
 if(fight&&!many)marks.push(()=>{done.style.visibility=q.picked.length?'':'hidden'})}
-if(!from&&offered.length)add(ch,kind=='attack'?'No attack':kind=='block'?'No block':'None','',e=>answer(e,'none')).advice='none'};
+if(!from&&offered.length)add(ch,kind=='attack'?'No attack':kind=='block'?'No block':/^(X|PAY) for /.test(view.question.title)?'Do not cast it':'None','',e=>answer(e,'none')).advice='none'};
 // picked by a click on the board: then its button takes it back, as with several, and does not send it
 const marked=e=>e.ids.some(i=>q.picked.includes(i));
 // a click on a card: an attacker, a blocker and one of several are picked or taken back, and Done sends
@@ -992,15 +1010,17 @@ const marked=e=>e.ids.some(i=>q.picked.includes(i));
 picks=id=>{if(!first)return respond(q,id);const card=cardOf.get(id);
 change(q.picked.includes(id)?q.picked.filter(i=>i!==id):q.picked.filter(i=>kind=='order'||many&&cardOf.get(i)!==card).concat(id))};
 if(first)acts();
-for(const e of choices(view)){for(const i of e.ids)texts[i]=e.text;
+// the taps are in the order of the names and then of the colors, so that a tapped land goes and no other button moves
+const all=choices(view),tapOf=e=>offered.find(c=>c.id===e.id),color=e=>'WUBRGC'.indexOf(tapOf(e).color);
+for(const e of[...all.filter(e=>e.kind!='tap'),...all.filter(e=>e.kind=='tap').sort((a,b)=>(tapOf(a).card.name||'').localeCompare(tapOf(b).card.name||'')||color(a)-color(b))]){for(const i of e.ids)texts[i]=e.text;
 if(/^(pass|next|turn|ok)$/.test(e.id)){const w=el('div'),p=el('p','',e.hint);p.id='skip-'+e.id;
 const b=add(w,e.text,'',ev=>{if(read()&&!(ev.detail>1))passOn(q,e.id)});b.setAttribute('aria-describedby',p.id);b.advice=e.id;
 w.append(p);pass.append(w);continue}
-const all=e.text+(e.count>1?' ×'+e.count:''),b=add(e.kind=='tap'?taps:ch,all,e.hint,ev=>many?toggle(e):fight&&marked(e)?!(ev&&ev.detail>1)&&change([]):answer(ev,e.id));
+const words=e.text+(e.count>1?' ×'+e.count:''),b=add(e.kind=='tap'?taps:ch,words,e.hint,ev=>many?toggle(e):fight&&marked(e)?!(ev&&ev.detail>1)&&change([]):answer(ev,e.id));b.dataset.aim=e.text;
 b.answers={ids:e.ids,need:needsButton(e,view),all:many};b.advice=e.id;
-if(many){const size=new Set(e.ids.map(i=>cardOf.get(i))).size;marks.push(()=>{const n=e.ids.filter(i=>q.picked.includes(i)).length;b.setAttribute('aria-pressed',n>0);b.firstChild.textContent=n?e.text+(size>1?`, ${n} of ${size} picked`:''):all})}
+if(many){const size=new Set(e.ids.map(i=>cardOf.get(i))).size;marks.push(()=>{const n=e.ids.filter(i=>q.picked.includes(i)).length;b.setAttribute('aria-pressed',n>0);b.firstChild.textContent=n?e.text+(size>1?`, ${n} of ${size} picked`:''):words})}
 else if(fight)marks.push(()=>{if(marked(e))b.setAttribute('aria-pressed',true);else b.removeAttribute('aria-pressed')})}
-if(taps.firstChild){const open=add(ch,'Tap lands yourself','',()=>{q.taps=!q.taps;taps.hidden=!q.taps;open.setAttribute('aria-expanded',q.taps);mark()});open.setAttribute('aria-expanded',q.taps);ch.append(taps)}
+if(taps.firstChild){const open=add(ch,'Tap lands yourself','',()=>{q.taps=!q.taps;tapping=q.taps?G.id:'';taps.hidden=!q.taps;open.setAttribute('aria-expanded',q.taps);mark()});open.setAttribute('aria-expanded',q.taps);ch.append(taps)}
 if(kind=='order'){const ol=el('ol');ol.id='picked';ch.append(ol);marks.push(()=>{ol.textContent='';ol.append(...q.picked.map(i=>el('li','',texts[i])))})}
 if(kind=='name'){const i=el('input');i.id='card';i.setAttribute('aria-label','Card name');i.value=q.picked[0]||'';i.oninput=()=>{q.picked=[i.value];panel()};i.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();if(!e.repeat)answer(null,reply(view,q.picked))}};ch.append(i)}
 if(!first)acts();
@@ -1009,7 +1029,7 @@ if(fight)marks.push(()=>{const n=new Set(q.picked.map(i=>cardOf.get(i))).size;$(
 refresh=()=>{for(const show of marks)show();for(const b of $('#moves').querySelectorAll('button'))b.setAttribute('aria-disabled',!!(lost||idle||q.sent||b.no&&b.no()));mark()};
 // a marked button is larger and can take a line more, and the window grows upward, under the buttons that act. So its
 // choices have from the start the height that they have with all of them marked
-if(first&&kind!='order')room=()=>{const was=q.picked,show=()=>{for(const m of marks)m()};ch.style.minHeight='';q.picked=offered.map(c=>c.id);show();ch.style.minHeight=Math.ceil(ch.getBoundingClientRect().height)+'px';q.picked=was;show()}}
+if(first)room=()=>{const was=q.picked,show=()=>{for(const m of marks)m()};ch.style.minHeight='';q.picked=offered.map(c=>c.id);show();ch.style.minHeight=Math.ceil(ch.getBoundingClientRect().height)+'px';q.picked=was;show()}}
 // Choices that the strip has no room for, a name to type and an order to make open as a window over the board, which
 // folds to one button. So does a list of which several are picked, or its Done would move as they are (spec 073)
 function pane(){const q=openQuestion(),ch=$('#ch'),fold=$('#fold'),top=ch.scrollTop;let win=false;ch.hidden=false;ch.classList.remove('win');ch.style.maxHeight=ch.style.minHeight='';
@@ -1098,14 +1118,17 @@ function openQuestion(){const q=G.q;return G.part&&!G.old&&live&&playing&&!stepp
 function suggestion(q){return q&&!q.sent&&!friend&&G.me&&advised(G.seatCoach,q.view,q.n).length?G.seatCoach.picks||[]:[]}
 // gives each card, player and stack entry of the board what a click on it does now
 function mark(){const q=openQuestion(),view=q&&q.view,offered=q?view.question.choices||[]:[],map=q?clicks(view):{},words={},entry=new Map(),block=q&&view.question.kind=='block';
-if(q){if(q.taps)for(const c of offered)if(c.kind=='tap'&&c.card){const x=map[c.card.id]=map[c.card.id]||{ids:[]};x.ids.push(c.id);x.list=true}
+const taps={};
+if(q){if(q.taps)for(const c of offered)if(c.kind=='tap'&&c.card)(taps[c.card.id]=taps[c.card.id]||[]).push(c.id);
+// only its taps, and a list only where there is a color to pick
+for(const id in taps)map[id]={ids:taps[id],list:taps[id].length>1};
 for(const e of choices(view))for(const i of e.ids){words[i]=[e.text,e.hint].filter(x=>x).join('. ');entry.set(i,e)}}
 const want=suggestion(q),cardOf=new Map(offered.map(c=>[c.id,c.card&&c.card.id]));
 let listed=null;const reached=new Set();
 for(const e of $('#table').querySelectorAll('[data-i],[data-who]')){
 let ids=[],act=null,pressed=null,list=false,card=0,mine=[];
 if(e.dataset.who){const c=offered.find(c=>c.kind=='player'&&c.label==e.dataset.who);if(c){ids=[c.id];pressed=q.picked.includes(c.id)}}
-else if(q){mine=e.dataset.i.split(',').map(Number);card=mine.find(i=>map[i]);
+else if(q){mine=e.dataset.i.split(',').map(Number);card=mine.find(i=>taps[i])||mine.find(i=>map[i]);
 if(card){ids=map[card].ids;list=map[card].list;pressed=block?q.from==card||ids.some(i=>q.picked.includes(i)):ids.some(i=>q.picked.includes(i));
 // a blocker is taken up first, and then the attacker
 if(block)act=()=>{q.from=q.from==card?0:card;mark()}}
@@ -1143,9 +1166,10 @@ for(const e of choices(q.view)){const id=e.ids.find(i=>ids.includes(i));if(id===
 const b=el('button');b.type='button';b.append(el('span','',e.text));if(e.hint)b.append(el('em','',e.hint));
 if(question(q.view).to>1||q.view.question.kind=='attack')b.setAttribute('aria-pressed',q.picked.includes(id));
 b.ids=e.ids;b.onclick=ev=>{if(!read()||q.sent||ev.detail>1||openQuestion()!==q)return;const back=listing&&listing.at;closeList();picks(id);if(back&&back.isConnected&&openQuestion()===q)back.focus()};
-box.append(b)}
+box.append(b);const c=(q.view.question.choices||[]).find(c=>c.id===id);
+if(c&&unusual(c,q.view)){const notes=costNotes(c,q.view);if(notes.length){const p=el('p','',notes.join('\n'));p.id='cost-'+box.children.length;b.setAttribute('aria-describedby',p.id);box.append(p)}}}
 listing={q,at,card:at.dataset.i,};box.hidden=false;tagList(at);placeList();box.firstChild.focus()}
-function tagList(at){for(const b of $('#opts').children)if((at.advice||[]).some(i=>b.ids.includes(i)))b.dataset.coach='Coach';else delete b.dataset.coach}
+function tagList(at){for(const b of $('#opts').children)if(!b.ids)continue;else if((at.advice||[]).some(i=>b.ids.includes(i)))b.dataset.coach='Coach';else delete b.dataset.coach}
 function placeList(){const box=$('#opts'),r=listing.at.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
 box.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';box.style.top=(r.bottom+4+h>innerHeight?Math.max(8,r.top-h-4):r.bottom+4)+'px'}
 function closeList(){listing=null;$('#opts').hidden=true;$('#opts').textContent=''}
@@ -1256,6 +1280,10 @@ for(const text of FORGE)$('#forge ul').append(el('li','',text));
 // tall when narrow would stay scrolled when wide.
 function hold(){const e=document.documentElement;e.style.minHeight=Math.ceil(Math.min(e.scrollTop+e.clientHeight,e.scrollHeight))+'px'}
 addEventListener('scroll',hold);addEventListener('resize',()=>{document.documentElement.style.minHeight='';hold()});
+const moved=e=>held087&&Math.hypot(e.clientX-held087.x,e.clientY-held087.y)>=5;
+addEventListener('mousemove',e=>{mouseAt={x:e.clientX,y:e.clientY};if(moved(e))held087=null},true);
+// a click of a finger or a key is as it was
+addEventListener('click',e=>{if(e.pointerType!='mouse'||!held087||moved(e))return;const on=aim(e.target);if(on&&on!==held087.aim){e.preventDefault();e.stopImmediatePropagation()}},true);
 // a key that is held down presses once
 addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#concede,#phases .go,#builder button,.pile,#heap'))e.preventDefault()},true);
 $('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked,...(O.coach&&{coach:$('#coach').parentNode.hidden?'':$('#coach').value})};$('#go').disabled=true;const r=await begin(b,()=>M.close());$('#go').disabled=false;if(r.error)$('#bad').textContent=r.error};
