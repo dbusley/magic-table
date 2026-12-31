@@ -1003,6 +1003,8 @@ $('#newlink').hidden=!!O.running&&(G.live&&G.pilots?names.includes('a friend'):m
 $('#rematch').hidden=!!friend||!(mine&&names.includes('a friend')&&G.result&&!G.live&&!O.running&&want=='live'&&!G.old&&!idle)}
 // one try. True when the answer is for another game, which is then asked for from its start
 async function ask(){const wanted=want,me=G.me,asked=G.q;let r;polled=Date.now();
+// after a start, the server had nothing running before this was asked
+const nothing=!!G.old&&!O.running;
 // only this may count as a failed try: an error while drawing says nothing about the server
 const has=asked&&!asked.done?asked.n:0,url=friend?`/game?from=${G.frames.length}&decision=${has}`:`/game?id=${encodeURIComponent(wanted)}&from=${G.frames.length}&feed=${G.feed.length}`+(me?`&as=${me}&decision=${has}`:'');
 try{const q=await fetch(url,{headers:proof||{},signal:AbortSignal.timeout(10000)});if(q.status==403)r=null;else{if(q.status!=200)throw 0;r=await q.json()}}
@@ -1024,6 +1026,8 @@ if(friend&&r.seat)G.me=r.seat.name;
 // the one person of a game is you: the game is asked for again, now as your seat
 const who=wanted=='live'&&!G.me&&r.people&&r.people.length==1&&r.people[0];
 if(who){if(r.live){G={id:r.id,frames:[],feed:[],cards:{},me:who};at=0;return true}G.me=who}
+// a start that was stopped or failed leaves the game before as the newest: it is the current one again
+const back=nothing&&G.old&&r.id==G.id&&!r.live;if(back)G.old=false;
 // a game that is over hides nothing, so all of it is asked for again
 if(!friend&&G.part&&!r.live){G={id:G.id,frames:[],feed:[],cards:{},me:G.me,q:G.q,old:G.old,shown:G.shown,queue:G.queue,seen:G.seen,t:G.t};return true}
 // between two games a friend is named no pictures, and keeps those of the last one
@@ -1036,7 +1040,7 @@ if(G.me&&!G.old&&(G.part||G.seen!=null)){const end=G.frames.length-1;
 if(G.seen!=null&&end>G.seen){const more=steps(G.frames,G.cards,G.seen,end,G.me);if(more.length){if(!(G.queue&&G.queue.length))G.t=Date.now();G.queue=(G.queue||[]).concat(more)}}
 G.seen=end}
 if(live&&playing)at=G.queue&&G.queue.length?G.queue[0].at:G.frames.length-1;
-if(more||changed||news)draw()}
+if(more||changed||news||back)draw()}
 else{G.live=false;if(changed)draw()}
 status()}
 async function list(){try{const g=await(await fetch('/games')).json(),s=$('#pick');s.textContent='';const o=el('option','','Current game');o.value='live';s.append(o);for(const x of g){const won=x.winner=='Ada'||x.winner=='Ben',on=(won||x.winner=='draw')&&x.on?' on '+x.on:'',o=el('option','',`${x.id.slice(4,6)}/${x.id.slice(6,8)} ${x.id.slice(9,11)}:${x.id.slice(11,13)} · ${x.winner}${won?' won':''}${on}`);o.value=x.id;s.append(o)}s.value=want}catch(e){}}
@@ -1170,13 +1174,15 @@ $('#format').onchange=()=>{$('#bad').textContent='';unpick();lists()};
 // a person plays one game at a time
 function alone(){const one=[$('#ada').value,$('#ben').value].some(p=>p=='me'||p=='friend');if(one)$('#games').value=1;$('#games').disabled=one;coachChoice()}
 // the link for a friend, while the server has one. It is put into the field's value and nowhere else
-function invite(link){const i=$('#link');if(i.value!=link){i.value=link;$('#copylink').textContent='Copy link';saidOfLink('');past=unfolded=used=false;first=''}fold();again()}
+function invite(link){const i=$('#link');if(i.value!=link){const replaced=!!i.value,f=G.frames[G.frames.length-1];i.value=link;$('#copylink').textContent='Copy link';saidOfLink('');
+// a game that was already past its opening hands when the link was replaced does not fold the new link's row
+was=replaced&&f&&f.turn>0?G.id:'';past=unfolded=used=false;first=''}fold();again()}
 function saidOfLink(error){$('#invite>span').textContent=error||'Send this link to your friend. It works until you close the app or make a new one.'}
 // from 861 pixels on, the row goes once the friend's game has left the opening hands, and a button in the header has it (spec 071).
 // It opens by itself for one game of a link only: the first with a friend (spec 080)
-let past=false,unfolded=false,first='',used=false;
+let past=false,unfolded=false,first='',used=false,was='';
 function spent(){if(first&&!used){used=true;unfolded=false}}
-function fold(){const link=$('#link').value,f=G.frames[G.frames.length-1];if(want=='live'&&!G.old&&f)past=f.turn>0;
+function fold(){const link=$('#link').value,f=G.frames[G.frames.length-1];if(want=='live'&&!G.old&&f&&G.id!=was)past=f.turn>0;
 if(link&&want=='live'&&G.live&&(G.pilots||[]).includes('a friend')){if(!first)first=G.id;else if(first!=G.id)spent()}
 const folds=!!link&&(used||past&&!matchMedia('(max-width:860px)').matches),b=$('#mylink');b.hidden=!folds;b.setAttribute('aria-expanded',unfolded);$('#invite').hidden=!link||folds&&!unfolded}
 $('#mylink').onclick=()=>{unfolded=!unfolded;fold()};
@@ -1203,7 +1209,7 @@ addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.targ
 $('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked,...(O.coach&&{coach:$('#coach').parentNode.hidden?'':$('#coach').value})};$('#go').disabled=true;const r=await begin(b,()=>M.close());$('#go').disabled=false;if(r.error)$('#bad').textContent=r.error};
 // starts a set, and keeps what was sent for Play again. `started` runs as soon as the server has taken it
 async function begin(b,started){let r;try{r=await send('/start',b)}catch(e){r={error:GONE}}if(r.error)return r;
-sent=b;spent();starts++;O.error=closed='';if(started)started();G.old=true;G.queue=[];panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options();return r}
+sent=b;spent();starts++;O.error=closed='';if(started)started();G.old=true;G.queue=[];O.running=true;panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options();return r}
 $('#rematch').onclick=async e=>{const b=$('#rematch');if(e&&e.detail>1||b.disabled)return;b.disabled=true;const r=await begin(sent);b.disabled=false;if(r.error){refused=r.error;panel()}};
 $('#newlink').onclick=()=>sureTo('Make a new link? The old one stops working.','New link',()=>!$('#newlink').hidden,async()=>{saidOfLink('');let r;try{r=await send('/link')}catch(e){r={error:'The server gave no answer.'}}if(r.error)saidOfLink(r.error);await options(false)});
 let wasOn=false;setInterval(async()=>{if(!O.launch||quit)return;await optionsQuiet()},1500);async function optionsQuiet(){const e=O.error;await options(false);if(O.running!=wasOn){wasOn=O.running;list()}}

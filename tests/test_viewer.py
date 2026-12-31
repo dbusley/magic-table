@@ -3008,6 +3008,8 @@ async linkRow(){
         await P.press(P.$('#mylink'));eq(see(),['row','button']);await P.press(P.$('#mylink'));eq(see(),['','button']);
         Object.assign(S,{live:false,running:false,result:'Ada wins on turn 1'});await P.pass(3000);
         // the new link has its row, and a refusal is told in it
+        // also when the game on the screen is past its opening hands
+        S.frames.push(later);await P.pass(3000);
         S.refuse='Start a game with a friend first.';await P.press(P.$('#newlink'));await P.pass(500);await P.press(P.$('#yes'));await P.pass(2000);
         eq([posts().length,posts()[0][1],P.$('#invite').textContent.includes(S.refuse)],[1,{},narrow?true:true]);
         S.refuse='';S.link=next;await P.press(P.$('#newlink'));await P.pass(500);await P.press(P.$('#yes'));await P.pass(2000);
@@ -3016,7 +3018,15 @@ async linkRow(){
         // the first game with the new link opens with the row again
         await P.press(P.$('#rematch'));
         Object.assign(S,{id:'g3',live:true,running:true,result:'',frames:[open()]});await P.pass(3000);
-        eq(see(),['row',''],'the first game of the new link')}
+        eq(see(),['row',''],'the first game of the new link');
+        // which then folds it as ever, and the button opens and closes it
+        S.frames.push(later);await P.pass(2000);eq(see(),narrow?['row','']:['','button'],'past its opening hands');
+        if(!narrow){await P.press(P.$('#mylink'));eq(see(),['row','button']);await P.press(P.$('#mylink'));eq(see(),['','button'])}
+        // the question goes by itself when a game with a friend starts elsewhere
+        Object.assign(S,{live:false,running:false,result:'Ada wins on turn 1'});await P.pass(3000);
+        await P.press(P.$('#newlink'));eq(P.$('#sure').open,true);const before=posts().length;
+        Object.assign(S,{id:'g4',live:true,running:true,result:'',frames:[open()]});await P.pass(3000);
+        eq([P.$('#sure').open,newlink(),posts().length],[false,false,before])}
     // a game that was started elsewhere: the button by what the game says, and shown in one without a friend
     const S=server({friends:true,link,pilots:['you','a friend'],frames:[open()]});const P=await page(S);
     eq(P.$('#newlink').hidden,true,'after a reload');
@@ -3047,8 +3057,28 @@ async playAgain(){
     // stopped
     await begins('g2',['you','a friend']);await over('Game not finished');eq(shown(),true,'stopped');
     await P.press(P.$('#rematch'));eq(starts()[3],starts()[0]);
+    // a double click starts once, and so does a second press while the first is on its way
+    await begins('g2a',['you','a friend']);await over();const had=starts().length;
+    await P.press(P.$('#rematch'),2);eq(starts().length,had,'the second click of a double click');
+    let free;S.hold=new Promise(r=>free=r);const b=P.$('#rematch');await P.press(b);await P.press(b);
+    eq(starts().length,had+1,'on its way');
+    // /game answers before /options has said that the table is getting ready
+    let late;S.slow=new Promise(r=>late=r);S.running=true;S.hold=null;free();await P.pass(2000);
+    eq([shown(),P.panel()],[false,false],'no old result before /options answers');S.slow=null;late();await P.pass(100);
+    // stopped before the table was ready: the game before is still the newest, and is shown with its button again
+    await P.pass(3000);eq([shown(),P.panel()],[false,false],'no old result while the table gets ready');
+    S.running=false;await P.pass(3000);eq([shown(),P.q()],[true,"Ada wins on Ada's turn 1"],'stopped before it was ready');
+    await P.press(P.$('#rematch'));eq(starts().at(-1),starts()[0]);
+    // the table did not start, and one closes the menu that says so
+    S.running=true;await P.pass(3000);eq(shown(),false);
+    Object.assign(S,{running:false,error:'The table did not start.'});await P.pass(3000);
+    eq([P.$('#menu').open,P.$('#bad').textContent],[true,'The table did not start.']);await P.press(P.$('#cancel'));await P.pass(2000);
+    eq([shown(),P.q()],[true,"Ada wins on Ada's turn 1"],'a start that failed');
+    S.error='';await P.press(P.$('#rematch'));eq(starts().at(-1),starts()[0]);
+    // and once the next game is on, nothing of the old result
+    await begins('g2b',['you','a friend']);eq([shown(),P.q().includes('wins')],[false,false]);
     // a reload does not know what was sent
-    await begins('g3',['you','a friend']);await over();const R=await page(S);await R.pass(3000);eq(shown(R),false,'after a reload');eq(shown(),true);
+    await over();await begins('g3',['you','a friend']);await over();const R=await page(S);await R.pass(3000);eq(shown(R),false,'after a reload');eq(shown(),true);
     // a start from the menu that is refused is not what was sent
     await P.press(P.$('#new'));P.$('#ada').value='me';P.$('#ben').value='ai';S.refuse='A game is already running. Stop it first.';
     await P.press(P.$('#go'));S.refuse='';await P.press(P.$('#cancel'));await P.press(P.$('#rematch'));eq(starts().at(-1),starts()[0]);
