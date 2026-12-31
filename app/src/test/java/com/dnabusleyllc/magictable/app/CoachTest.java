@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -219,6 +220,36 @@ class CoachTest {
     return game.seat().get("coach");
   }
 
+  /** Whether this game still goes on, or how it ended: a game that ends takes its coach along. */
+  private static String ended(PersonTest.Game game) throws IOException {
+    StringBuilder all = new StringBuilder();
+    if (!game.playing().isDone()) {
+      all.append("goes on, or writes its files");
+    } else {
+      try {
+        ObjectNode summary = game.playing().get();
+        all.append("ended: ");
+        all.append(
+            summary == null
+                ? "before the table was ready"
+                : summary.path("winner") + ", " + summary.path("detail"));
+      } catch (ExecutionException e) {
+        all.append("failed: ").append(e.getCause());
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+    for (Path folder : TableTest.games(game.folder())) {
+      for (String name : List.of("result.txt", "err.txt")) {
+        Path file = folder.resolve(name);
+        if (Files.exists(file)) {
+          all.append("\n").append(name).append(": ").append(Files.readString(file).strip());
+        }
+      }
+    }
+    return all.toString();
+  }
+
   /**
    * What the coach of this game is doing, for a wait that ran out. It takes no lock, because one
    * that is held may be the reason, and it leaves out the environment and what the seat was told.
@@ -237,6 +268,7 @@ class CoachTest {
         all.append("\nhas read its line: coach.py ").append(run.get("what").asString());
         all.append(", pid ").append(pid).append(alive(pid) ? ", alive" : ", gone");
       }
+      all.append("\ngame: ").append(ended(game));
       // Threads that read a process or wait for its line. Those of other games may be here too.
       Thread.getAllStackTraces()
           .forEach(
@@ -778,6 +810,18 @@ class CoachTest {
         ready(game, 3);
         won(game, folder);
       }
+    }
+  }
+
+  @Test
+  void aFailureSaysHowTheGameEnded() throws Exception {
+    Path folder = folder(temp, type(), type());
+    try (var game = play(folder, LOCAL)) {
+      said(game, 1, "ready");
+      assertTrue(doing(game).contains("\ngame: goes on"), doing(game));
+      game.table().stop();
+      game.end();
+      assertTrue(doing(game).contains("\ngame: ended: \"void\", \"stopped\""), doing(game));
     }
   }
 
