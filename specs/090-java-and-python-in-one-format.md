@@ -2,7 +2,7 @@
 id: "090-java-and-python-in-one-format"
 title: "The format of Java and Python is checked"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "016-java-tests"
   - "089-the-page-in-readable-files"
