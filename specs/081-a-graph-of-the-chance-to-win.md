@@ -2,7 +2,7 @@
 id: "081-a-graph-of-the-chance-to-win"
 title: "A graph of the chance to win"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "072-win-probability-on-the-page"
 produces: []
