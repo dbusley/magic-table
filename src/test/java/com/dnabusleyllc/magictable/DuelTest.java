@@ -223,6 +223,25 @@ class DuelTest {
     }
   }
 
+  /** A face-down card in play and in exile, on each side. */
+  private static String facedDown(String hidden, int thrownAway) {
+    Board b = new Board();
+    for (int i = 0; i < thrownAway; i++) b.nowhere(b.them, "Island");
+    b.faceDown(b.yours(hidden));
+    b.faceDown(b.theirs(hidden));
+    b.faceDown(b.yourExile(hidden));
+    b.faceDown(b.theirExile(hidden));
+    return Duel.spectate(b.game);
+  }
+
+  // A player's pictures, a friend's and the onlooker's are cut from this one.
+  @Test
+  void aFaceDownCardInPlayOrExileSaysNothingInThePicture() {
+    String one = facedDown("Grizzly Bears", 0);
+    for (String other : new String[] {"Serra Angel", "Fire // Ice", "Sheoldred, the Apocalypse"})
+      assertEquals(one, facedDown(other, 3), other);
+  }
+
   @Test
   void seedComesFromTheProperty() throws InterruptedException {
     String before = System.getProperty("seed");

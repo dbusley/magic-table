@@ -235,11 +235,17 @@ const entryLines=log=>log.flatMap(e=>{const k=(/^[A-Za-z ]+: /.exec(e)||[''])[0]
 const WENT=/^Zone Change: (.*) was put into (?:Graveyard|Exile) from Battlefield\.$/;
 // A sentence for each player who lost permanents since the last answer, yours first
 function losses(before,after){if(!before||!after)return[];
-const sides=v=>[v.you,...[v.them].flat()],field=v=>sides(v).flatMap(s=>s.battlefield||[]),here=new Set(field(after).map(c=>c.id)),named=new Map();let unnamed=0;
-for(const line of entryLines((after.said||[]).filter(x=>x.kind=='log').map(x=>x.text))){const m=WENT.exec(line),id=m&&/\((\d+)\)$/.exec(m[1]);if(id)named.set(+id[1],unnumbered(m[1]));else if(m)unnamed++}
-// the log gives a face-down card no number: it is told only when each one that left the battlefield can have died
-const down=field(before).filter(c=>(c.faceDown||!c.name)&&!here.has(c.id)&&!named.has(c.id)),hidden=down.length<=unnamed?down:[];
-return sides(before).flatMap((p,i)=>{const count=new Map();for(const c of p.battlefield||[]){const n=here.has(c.id)?'':named.get(c.id)||(hidden.includes(c)?'face-down card':'');if(n)count.set(n,(count.get(n)||0)+1)}
+const sides=v=>[v.you,...[v.them].flat()],field=v=>sides(v).flatMap(s=>s.battlefield||[]),here=new Set(field(after).map(c=>c.id)),was=new Set(field(before).map(c=>c.id)),named=new Map();let unnamed=0;
+// a face-down card's number is 1000000 and the H number that the log writes for it
+for(const line of entryLines((after.said||[]).filter(x=>x.kind=='log').map(x=>x.text))){const m=WENT.exec(line);if(!m)continue;const h=/ \(H(\d+)\)$/.exec(m[1]),id=/\((\d+)\)$/.exec(m[1]),n=h?1e6+ +h[1]:id?+id[1]:0;
+if(id||h&&was.has(n))named.set(n,h?m[1].replace(h[0],'').replace(/^Face-down card$/,'face-down card'):unnumbered(m[1]));else unnamed++}
+// one that was turned face up has its ordinary number again. It is in its owner's graveyard or exile, and takes the place of a face-down card
+let down=field(before).filter(c=>(c.faceDown||!c.name)&&!here.has(c.id)&&!named.has(c.id));
+const turned=sides(before).map((p,i)=>{const s=sides(after)[i]||{},pile=new Set([...s.graveyard||[],...s.exile||[]].map(c=>c.id)),gone=(p.battlefield||[]).filter(c=>down.includes(c)),up=[...named].filter(([id])=>pile.has(id)&&!was.has(id)&&!here.has(id)).slice(0,gone.length);
+down=down.filter(c=>!gone.slice(0,up.length).includes(c));return up.map(x=>x[1])});
+// the log may not say which face-down card died: it is told only when each one that left the battlefield can have died
+const hidden=down.length<=unnamed?down:[];
+return sides(before).flatMap((p,i)=>{const count=new Map();for(const n of [...(p.battlefield||[]).map(c=>here.has(c.id)?'':named.get(c.id)||(hidden.includes(c)?'face-down card':'')),...turned[i]])if(n)count.set(n,(count.get(n)||0)+1);
 let list=[...count].map(([n,k])=>k>1?`${k} ${n}s`:n=='face-down card'?'a '+n:n);if(!list.length)return[];
 if(list.length>5)list=[...list.slice(0,4),`${list.length-4} more`];
 return`${i?p.name:'You'} lost ${list.length>1?list.slice(0,-1).join(', ')+' and '+list[list.length-1]:list[0]}.`})}
