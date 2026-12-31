@@ -392,6 +392,20 @@ The formats are Standard, Pioneer, Modern, Historic, Any cards, Brawl and Comman
 
 The New game menu lists your decks under their format, such as `Burn (Standard)`: the 60-card decks under Constructed, and your Brawl and Commander decks under Brawl and Commander. Before it starts a game from the menu, it checks your own decks again and says why one does not fit. The command line plays your decks without that check, such as `--deck-a=mine/standard/Burn` or `--format=brawl --deck-a=mine/brawl/Mice`. In a set of several games, each game reads the file anew and only the first check is made, so do not change a deck while its set runs.
 
+### How the cards of a deck did
+
+After many games, this makes a table of one deck's cards:
+
+    python3 tools/deck_report.py Mono-Red
+
+For each card it shows how many copies were drawn, how many of those were played and how many were still in hand at the end. It also shows how often the deck won with the card drawn and without it, and the difference with its margin. With fewer than 30 games on either side it says `too few games`. Cards that are hardly ever played are listed again, because that is often about the pilot.
+
+What was cast comes from the game's `gamelog.txt`. A game without a whole one is counted from its replay, where some casts can be missing, and a line says how many such games there are.
+
+`--against DECK` takes only games against that deck. `--pilot TEXT` takes only games in which this deck's pilot has that text in its name, and `--label TEXT` only games whose label has it. `--games FOLDER` reads another folder than `games/`. It only reads.
+
+A long game shows more cards, so a card can look good or bad because of when games end. With many cards, one or two differences beyond their margin are normal by chance.
+
 ## Limitations
 
 - Small local models play badly. The help stops the worst mistakes, but it does not make them good. Expect them to lose to Forge's AI much of the time.
