@@ -496,3 +496,4 @@ Not specs yet. In the order that seems most useful.
 64. **Play again with a friend on the same link.** A friend tried the old link for the second game and could not join. One link for all games until the app is closed, and the friend's page goes on by itself. Drafted as spec 080.
 65. **A graph of the chance to win.** One line over all turns, from the numbers of spec 072, and a click goes to the turn. Drafted as spec 081.
 66. **See that the friend's page has gone away.** `Waiting for Ben` looks the same when Ben thinks and when Ben closed the browser. The server could notice that nobody has asked for a while. It needs a rule on what each side is told. From spec 085.
+68. **Name a card without knowing its exact name.** For cards such as Petrified Hamlet: names while typing, close enough counts, and a description such as "black blue land that becomes a 4/4 shark" finds it too. Drafted as spec 086.
