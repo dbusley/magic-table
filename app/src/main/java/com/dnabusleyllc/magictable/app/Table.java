@@ -66,6 +66,8 @@ final class Table {
     int decision;
     ObjectNode view;
     int pictures;
+    // What the table has taken. Written under the lock of the table.
+    boolean fullControl;
     final ArrayNode revealed = Games.JSON.createArrayNode();
     int revealedUpTo;
     // What is kept for the seat besides. Its own page is told all of it.
@@ -117,6 +119,7 @@ final class Table {
   private final CountDownLatch stopped = new CountDownLatch(1);
   private volatile Socket asking;
   private volatile Process process;
+  private volatile int port;
   // Ends the wait between two pictures: a question has come, or a stop.
   private final Semaphore wake = new Semaphore(0);
   private final Map<String, Sitter> sitters = new LinkedHashMap<>();
@@ -378,6 +381,7 @@ final class Table {
     }
     Map<String, String> keys = new LinkedHashMap<>();
     playing.forEach(p -> keys.put(p.name(), key()));
+    this.port = port;
     process = Engine.start(runtime, out, port, line(ada, keys) + line(ben, keys) + third + "\n");
     String reason = "";
     String result;
@@ -1039,7 +1043,8 @@ final class Table {
             .put("name", name)
             .put("decision", now)
             .put("pictures", sitter.pictures)
-            .put("problem", sitter.person.refused());
+            .put("problem", sitter.person.refused())
+            .put("fullControl", sitter.fullControl);
     seat.set("revealed", sitter.revealed.deepCopy());
     if (now != 0 && now != have) {
       seat.set("view", sitter.view);
@@ -1095,7 +1100,8 @@ final class Table {
 
   private static ObjectNode friendsSeat(ObjectNode all) {
     ObjectNode seat = Games.JSON.createObjectNode();
-    for (String field : List.of("name", "decision", "pictures", "problem", "revealed", "view")) {
+    for (String field :
+        List.of("name", "decision", "pictures", "problem", "fullControl", "revealed", "view")) {
       if (all.has(field)) {
         seat.set(field, all.get(field));
       }
@@ -1138,6 +1144,52 @@ final class Table {
         coach.answered();
       }
       return error;
+    }
+  }
+
+  /** Full control for this person, or not. The answer to POST /control. */
+  String control(String as, String game, boolean on) {
+    return friend.equals(as) ? NO_SEAT : hold(as, game, on);
+  }
+
+  /** The answer to the friend's POST /control, if `game` is this one. */
+  String controlFriend(boolean on) {
+    return hold(friend, id, on);
+  }
+
+  private String hold(String as, String game, boolean on) {
+    Sitter sitter;
+    synchronized (this) {
+      sitter = sitting(as, game);
+    }
+    if (sitter == null) {
+      return NO_SEAT;
+    }
+    // One line after the other, so that what is kept is what the table has last. Not under the
+    // lock of the table, which every page waits for.
+    synchronized (sitter) {
+      if (!send(sitter.key, on ? "control on" : "control off")) {
+        return "The table did not take it. Try again.";
+      }
+      synchronized (this) {
+        sitter.fullControl = on;
+      }
+    }
+    return "";
+  }
+
+  /** Whether the table has taken this line, which is no answer and gets one at once. */
+  private boolean send(String key, String line) {
+    try (Socket socket = new Socket()) {
+      socket.connect(new InetSocketAddress(ViewerApp.here(), port), 2000);
+      socket.setSoTimeout(2000);
+      socket
+          .getOutputStream()
+          .write((key + "\njson\n" + line + "\n\u0004\n").getBytes(StandardCharsets.UTF_8));
+      String said = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+      return said.startsWith("{\"fullControl\"");
+    } catch (IOException e) {
+      return false;
     }
   }
 

@@ -54,7 +54,8 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 .list{display:contents}#ask .list{position:absolute;inset:0 0 auto;height:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:safe center;gap:2px;padding:0 4px;overflow:hidden}#ask .list.cut{justify-content:flex-start}#ask>#mid>.list.cut:is(:hover,:focus-within){z-index:7;width:max-content;min-width:100%;max-width:min(340px,80vw);height:auto;min-height:100%;max-height:40vh;overflow:auto;background:var(--felt);box-shadow:0 8px 18px #0009}
 #ask .st{flex:none;display:flex;max-width:100%;padding:0 6px;font-size:12px;line-height:15px;white-space:pre}#ask .st>span{min-width:0;overflow:hidden;text-overflow:ellipsis}#ask .st>em{flex:none}#ask .list.roomy>.st{display:block;white-space:normal}#ask .st.out{visibility:hidden}#ask .list.cut:is(:hover,:focus-within)>.st{visibility:visible}
 #ask>#mid[data-more]::after{content:attr(data-more);position:absolute;left:10px;bottom:0;font-size:11px;line-height:12px;color:var(--gold);pointer-events:none}
-#words{flex:1 1 0;min-width:150px;height:calc(100% - 20px);display:flex;flex-direction:column;justify-content:safe center}#line{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;min-width:0;line-height:17px}#told,#went{display:inline;margin:0 12px 0 0}#said:is(:hover,:focus)>*{display:block}#told{color:#ffab98}#told:empty,#went:empty,#count:empty{display:none}#went{color:var(--gold)}#count{flex:none;font-size:12.5px;font-weight:650}
+#words{flex:1 1 0;min-width:150px;height:calc(100% - 20px);display:flex;flex-direction:column;justify-content:safe center}#line{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;min-width:0;line-height:17px}#told,#went{display:inline;margin:0 12px 0 0}
+#fullsaid{margin:0 12px 0 0;font-size:12.5px;color:var(--gold)}#said:is(:hover,:focus)>*{display:block}#told{color:#ffab98}#told:empty,#went:empty,#count:empty{display:none}#went{color:var(--gold)}#count{flex:none;font-size:12.5px;font-weight:650}
 #q{min-height:0;overflow:auto;margin:0;font-weight:650;font-size:15px;line-height:19px;overflow-wrap:anywhere}
 #later{min-height:0;overflow:auto;margin:4px 0 0;font-size:12.5px;line-height:16px;color:var(--dim)}#rematch{flex:none;align-self:flex-start;margin-top:6px}
 #moves{flex:0 1 auto;min-width:0;max-width:calc(100% - clamp(120px,13%,200px) - 174px);height:calc(100% - 20px);display:flex;gap:12px;align-items:center}#ch{display:flex;gap:6px;align-items:center;min-width:0;max-height:80px;overflow:auto;padding:4px;margin:-4px}#ch>*{flex:none}#ch:empty{display:none}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch button>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}/* what a player pays for is read in full */
@@ -64,7 +65,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #pass{display:flex;flex:0 100 auto;align-self:stretch;align-items:flex-start;gap:8px;justify-content:flex-end;min-width:0}#pass:empty{display:none}#pass>div{flex:0 1 auto;width:200px;min-width:0}#pass button{width:100%;font-weight:650;padding:3px 4px;white-space:nowrap}#pass p{margin:2px 0 0;font-size:10.5px;line-height:12px;color:var(--dim)}
 #since{flex:0 1 auto;min-width:0;font-size:12.5px;color:var(--dim)}#since summary{padding:0;font-size:12.5px}#since ul{position:absolute;right:8px;z-index:5;width:min(320px,calc(100% - 16px));max-height:min(22vh,130px);margin:0;padding:5px 8px 5px 24px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;background:var(--felt);border:1px solid var(--line);border-radius:8px}@media(min-width:861px){#since ul{position:fixed}}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}
 /* at the top of the page: its list lies over the board and moves nothing */
-#concede{padding:2px 10px;font-size:12.5px;color:var(--dim);background:none}#sound{padding:2px 10px;font-size:12.5px;white-space:nowrap}#forge{position:relative;font-size:12.5px;color:var(--dim)}#forge summary{padding:0;font-size:12.5px;white-space:nowrap}#forge ul{position:fixed;right:8px;z-index:10;box-sizing:border-box;width:min(360px,calc(100vw - 16px));white-space:normal;text-align:left;max-height:40vh;margin:0;padding:8px 12px 8px 28px;overflow:auto;background:var(--felt);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0009}
+#concede{padding:2px 10px;font-size:12.5px;color:var(--dim);background:none}#full{padding:2px 10px;font-size:12.5px;white-space:nowrap}#full[aria-pressed=false]{color:var(--dim);background:none}#sound{padding:2px 10px;font-size:12.5px;white-space:nowrap}#forge{position:relative;font-size:12.5px;color:var(--dim)}#forge summary{padding:0;font-size:12.5px;white-space:nowrap}#forge ul{position:fixed;right:8px;z-index:10;box-sizing:border-box;width:min(360px,calc(100vw - 16px));white-space:normal;text-align:left;max-height:40vh;margin:0;padding:8px 12px 8px 28px;overflow:auto;background:var(--felt);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0009}
 .seated header{white-space:nowrap}.seated #turn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.seated #notice{white-space:normal}
 .seated #big{display:none}.seated #table.lost{opacity:1}.seated #table.lost:not(:has(.c>img))>:not(#ask){opacity:.5}
 #table .can{cursor:pointer;box-shadow:0 0 0 3px var(--gold)}#table .can:focus-visible{outline:2px solid var(--ink);outline-offset:5px}#table .can[aria-pressed=true]{outline:3px dashed var(--gold);outline-offset:4px}#table #ask .st.can{box-shadow:inset 0 0 0 2px var(--gold)}#table #ask .st.can:is([aria-pressed=true],:focus-visible){outline-offset:-4px}.who.can,.st.can{border-radius:5px}.who.can{padding:0 4px}.c .zone{font-style:normal;font-size:11px;color:#6b6557}.c.from{border-style:dashed}
@@ -106,8 +107,13 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 @media(min-width:861px){#ask>#mid:has(>.ward){flex-basis:180px}}
 @media(max-width:860px){#ask>#mid>.list:has(~.ward){height:calc(100% - 15px)}#ask>#mid[data-more]:has(>.ward)::after{right:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* Full control (spec 094) takes no room, as the top had none to spare. Between 861 and 1099px it lies above Concede, both half as
+   high and in Concede's width. Narrower, it is on the first line, and its width and gap come out of the turn's share, so that every
+   line breaks where it did */
+@media(min-width:861px) and (max-width:1099px){.seated header:has(>#full:not([hidden]))>:is(#concede,#full){position:relative;box-sizing:border-box;width:74px;height:16px;margin-block:4px;padding:0;font-size:11px;line-height:14px}.seated header>#concede:has(+#full:not([hidden])){top:8px}.seated header>#full{top:-8px;margin-left:-88px}}
+@media(max-width:860px){.seated #title{order:-3}.seated #turn{order:-2}.seated header>#full{order:-1;width:87px;height:21px;padding:0}.seated header:has(>#full:not([hidden]))>#turn{flex-basis:calc(17em - 101px)}}
 </style>
-<div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><label hidden>Coach <select id="coaching"></select></label><button id="concede" type="button" hidden>Concede</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><button id="sound" type="button" hidden></button><p id="notice" role="status" hidden></p></header>
+<div id="top"><header><b id="title">Magic table</b><span id="turn">Waiting for a game to start</span><span id="rec"></span><button id="mylink" type="button" aria-expanded="false" hidden>Friend's link</button><details id="forge" hidden><summary>What Forge decides for you</summary><ul tabindex="0" aria-label="What Forge decides for you"></ul></details><label hidden>Coach <select id="coaching"></select></label><button id="concede" type="button" hidden>Concede</button><button id="full" type="button" aria-pressed="false" title="You are asked at every step at which you may act, also in the other player's turn. The game takes longer." hidden>Full control</button><button id="new" hidden>New game</button><button id="stop" hidden>Stop</button><select id="pick" aria-label="Choose a game"></select><button id="sound" type="button" hidden></button><p id="notice" role="status" hidden></p></header>
 <div id="invite" hidden><span>Send this link to your friend. It works until you close the app or make a new one.</span><label>Link for your friend <input id="link" readonly autocomplete="off" spellcheck="false"></label><button id="copylink" type="button">Copy link</button><button id="newlink" type="button">New link</button></div></div>
 <p id="nolink" role="alert" hidden>This link does not work.</p>
 <main id="table"><div id="foes"><div class="side them"></div></div>
@@ -120,7 +126,7 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 <button data-p="End" aria-label="End" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9"/></svg><span>End</span></button>
 </div>
 <div id="mid"></div>
-<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="msg"><div id="said"><div id="told" role="alert"></div><p id="went" role="status"></p></div></div><div id="advice" tabindex="0" hidden><p aria-live="polite"></p><small></small></div><div id="words"><div id="line"><span id="count" role="status"></span><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details></div><p id="q" role="status"></p><p id="later" role="status" hidden></p><button id="rematch" type="button" hidden>Play again</button></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
+<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="msg"><div id="said"><b id="fullsaid" hidden>Full control</b><div id="told" role="alert"></div><p id="went" role="status"></p></div></div><div id="advice" tabindex="0" hidden><p aria-live="polite"></p><small></small></div><div id="words"><div id="line"><span id="count" role="status"></span><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details></div><p id="q" role="status"></p><p id="later" role="status" hidden></p><button id="rematch" type="button" hidden>Play again</button></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
 <div class="side me"></div></main>
 <aside><section><h2>What happened</h2><div class="sc" id="acts" tabindex="0"></div></section><p id="note" hidden><span>Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</span><span>Card pictures from Scryfall</span></p><details><summary>Full game log</summary><div class="sc" id="log" tabindex="0"></div></details></aside>
 <footer><button id="prev" aria-label="Back one step">Back</button><button id="play">Pause</button><button id="next" aria-label="Forward one step">Next</button><input id="pos" type="range" min="0" max="0" value="0" aria-label="Position in the game"><span id="at"></span><button id="odds" type="button" aria-expanded="false" aria-controls="curve" hidden>Chance</button><select id="speed" aria-label="Replay speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="300">Fast</option></select><button id="hands" aria-pressed="true">Hands</button><button id="live" aria-pressed="true">Live</button></footer>
@@ -377,8 +383,13 @@ const top=(view.stack||[])[0];if(top)return id=='ok'?`${top.name} resolves.`:'Le
 const mine=view.yourTurn;
 const text=id=='next'?mine?'The same, and you are not asked again in this phase, unless something is on the stack.':'You can no longer play anything this turn, unless something is on the stack. You are still asked about blocks, triggers and targets.'
 :id=='turn'?'Skips everything you could still play this turn. You are still asked about attacking, and about triggers and targets.'
-:!mine?'Lets this step go. You may be asked again this turn.':{MAIN1:'Goes to combat. You can still play cards in your second main phase.',COMBAT_DECLARE_ATTACKERS:'Goes on to blocks.',MAIN2:'Ends your turn.'}[view.phase]||'Goes on to the next step.';
+:!mine?view.fullControl?`Goes on to ${nextStep(view)}.`:'Lets this step go. You may be asked again this turn.':{MAIN1:'Goes to combat. You can still play cards in your second main phase.',COMBAT_DECLARE_ATTACKERS:'Goes on to blocks.',MAIN2:'Ends your turn.'}[view.phase]||'Goes on to the next step.';
 return Object.keys(view.pool||{}).length?text+' Your floating mana is lost.':text}
+// The step that comes next in the other turn, for who is asked at each of them (spec 094).
+function nextStep(view){const p=view.phase;
+if(p=='UPKEEP')return view.turn==1?'the first main phase':'the draw step';
+if(p=='COMBAT_DECLARE_ATTACKERS')return(view.combat||[]).length?'blocks':'the end of combat';
+return{DRAW:'the first main phase',MAIN1:'combat',COMBAT_BEGIN:'attacks',COMBAT_DECLARE_BLOCKERS:'damage',COMBAT_FIRST_STRIKE_DAMAGE:'damage',COMBAT_DAMAGE:'the end of combat',COMBAT_END:'the second main phase',MAIN2:'the end step'}[p]||'your turn'}
 // Whether this choice ends your turn while you can still play a land.
 function landLeft(id,view){const main2=view.phase=='MAIN2';
 return!!view.yourTurn&&!(view.stack||[]).length&&(view.question.choices||[]).some(c=>c.kind=='play')&&(id=='turn'?main2||view.phase=='MAIN1':(id=='pass'||id=='next')&&main2)}
@@ -469,7 +480,7 @@ const FORGE=['Which lands and other mana pay, unless you tap them first.',
 'How combat damage is divided, colors, kinds of counters, new targets for a copy, and the order of cards you put back.',
 'Who begins: whoever wins the coin flip.',
 'When only one choice is legal, it is taken without asking.',
-'When you are asked: in your main phases and after your attack, and in the other turn after attacks, after blocks and at the end, and only if you have something to play. Always when you can respond to something on the stack.'];
+'When you are asked: in your main phases and after your attack, and in the other turn before the attack when something has just become a creature, after attacks, after blocks and at the end, and only if you have something to play. Always when you can respond to something on the stack. With Full control you are asked at every step at which you may act.'];
 // Whether this cast from your hand costs something else than what is printed at the top right of the card (spec 087).
 function unusual(c,view){if(c.kind!='cast'||(c.card||{}).zone!='Hand')return false;
 const printed=((view.cards||{})[c.card.name]||{}).cost,mana=(c.cost||'').split(', ').filter(p=>p[0]=='{').join(', ');
@@ -894,13 +905,18 @@ const aim=n=>{const x=n&&n.closest&&n.closest('#table [data-i],#table [data-who]
 function note087(){if(!held087&&mouseAt)held087={x:mouseAt.x,y:mouseAt.y,aim:aim(document.elementFromPoint(mouseAt.x,mouseAt.y))}}
 function go(i){at=Math.max(0,Math.min(G.frames.length-1,i));draw()}
 // a person's seat: one question, and what has been picked for it
-function seated(s){const q=G.q,n=s.decision||0;let news=(G.problem||'')!=(s.problem||'')||(G.shown||[]).length!=(s.revealed||[]).length;G.problem=s.problem;G.shown=s.revealed||[];
+function seated(s){const q=G.q,n=s.decision||0,full=!!s.fullControl;let news=(G.problem||'')!=(s.problem||'')||(G.shown||[]).length!=(s.revealed||[]).length||!!G.full!=full;G.problem=s.problem;G.shown=s.revealed||[];G.full=full;
 if(s.view){
 // what was answered here is what the next question is told against
 G.q={n,view:s.view,picked:[],done:0,had:0,gone:false,sent:false,why:'',before:q&&(q.done||q.sent)?[q.view,q.answer]:null,from:0,taps:false};news=true}
 // answered elsewhere, such as in another tab
 else if(q&&!n&&!q.done&&!q.sent&&!q.gone){q.gone=true;news=true}
+// the view of an open question is from before the switch
+if(G.q)G.q.view.fullControl=full;
 return news}
+let fullNo='';
+// the sentence under Pass, as the server has the switch
+function fullShow(){const q=G.q,p=$('#skip-pass');if(p&&q&&!q.view.error){const t=skips('pass',q.view);if(p.textContent!=t)p.textContent=t}}
 const other=()=>G.me=='Ben'?'Ada':'Ben';
 // built is when the question on the page changed: a press that soon after was meant for what was there before
 let built=0,key=null,sure=null,refused='',refresh=()=>{},room=()=>{};
@@ -923,7 +939,7 @@ function sureTo(text,yes,holds,then,offline){sure={holds,then,offline,at:Date.no
 function middle(on){const t=$('#table'),m=$('#mid'),box=$('#ask');if((m.parentNode===box)==on)return;
 if(on){box.insertBefore(m,$('#words'));t.append(box,$('#phases'),$('.me'),$('#foes'))}else t.append($('#foes'),$('#phases'),m,box,$('.me'))}
 function panel(){again();const box=$('#ask'),on=!!(G.me&&!G.old&&!idle&&(G.part||G.result||ended())),q=G.q;
-box.hidden=!on;box.classList.toggle('off',!!lost);const give=$('#concede'),onIt=document.activeElement==give||$('#sure').open&&$('#yes').textContent=='Concede';give.hidden=!on||!G.part;$('#forge').hidden=!on;document.body.classList.toggle('seated',on);middle(on);
+box.hidden=!on;box.classList.toggle('off',!!lost);const give=$('#concede'),onIt=document.activeElement==give||$('#sure').open&&$('#yes').textContent=='Concede';give.hidden=!on||!G.part;const full=$('#full'),onFull=document.activeElement==full;full.hidden=give.hidden;full.setAttribute('aria-pressed',!!G.full);$('#fullsaid').hidden=full.hidden||!G.full;$('#forge').hidden=!on;document.body.classList.toggle('seated',on);middle(on);
 if(sure&&!sure.holds()){sure=null;$('#sure').close()}
 if(!on){key=null;closeList();coachShow();return}
 const now=stepping()&&live&&playing?'steps':!G.part?'over':!(live&&playing)?'back':q&&!q.done&&!q.gone?q:'wait';
@@ -932,8 +948,8 @@ const fresh=now!==key;
 if(fresh){note087();const a=document.activeElement,had=box.contains(a)||!!(a&&a.classList&&a.classList.contains('can'));key=now;built=Date.now();refused='';build(now);if(had&&!onIt)box.focus({preventScroll:true});for(const x of ['#told','#q','#ch','#mid .list'])if($(x))$(x).scrollTop=0}
 const told=[lost&&'Lost the connection to the server. Trying to reconnect.',now===q&&q.why,refused,G.problem,...(now===q&&q.view.said||[]).map(x=>x.kind=='error'?failed(x.text,q.view):x.kind=='revealed'?shownLine(x,[q.view.them].flat()[0].name):'')].filter(x=>x).join('\n');
 if($('#told').textContent!=told)$('#told').textContent=$('#told').title=told;
-if(onIt&&give.hidden)box.focus({preventScroll:true});
-coachShow();refresh();if(fresh)newest();reach()}
+if((onIt||onFull)&&give.hidden)box.focus({preventScroll:true});
+coachShow();refresh();fullShow();if(fresh)newest();reach()}
 // The coach (spec 067): its select at the top, its words in the strip and its mark on the buttons. It changes nothing
 // else, and a friend and a watcher have none
 let coachPick=null,coachQueue=Promise.resolve(),coachNo='';
@@ -1105,7 +1121,7 @@ if(!friend&&G.part&&!r.live){G={id:G.id,frames:[],feed:[],cards:{},me:G.me,q:G.q
 // between two games a friend is named no pictures, and keeps those of the last one
 if(friend&&!r.live&&!r.pictures&&G.pictures)r.pictures=G.pictures;
 const fr=G.frames.concat(r.frames),fe=G.feed.concat(r.feed);// a friend's pictures can come when nothing else does, and the hand is then drawn for them
-const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live||!G.pictures!=!r.pictures;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe,me:G.me,q:G.q,old:G.old,shown:G.shown,problem:G.problem,queue:G.queue,seen:G.seen,t:G.t,seatCoach:(r.seat||{}).coach,part:!!(G.me&&r.live)});$('#title').textContent=heading(G);$('#rec').textContent=G.record||'';
+const more=r.frames.length||r.feed.length||G.result!=r.result||G.live!=r.live||!G.pictures!=!r.pictures;if(G.frames.length&&(G.live||r.live)&&live&&playing)for(const x of r.feed)if(reason(x)){held[x.who]={why:x.why,until:Date.now()+4000};setTimeout(draw,4050)}G=Object.assign({},r,{frames:fr,feed:fe,me:G.me,q:G.q,old:G.old,shown:G.shown,problem:G.problem,full:G.full,queue:G.queue,seen:G.seen,t:G.t,seatCoach:(r.seat||{}).coach,part:!!(G.me&&r.live)});$('#title').textContent=heading(G);$('#rec').textContent=G.record||'';
 const news=!!r.seat&&seated(r.seat);if(G.q)for(const[n,c]of Object.entries(G.q.view.cards||{}))if(!G.cards[n])G.cards[n]={cost:c.cost,type:c.type,text:c.text,col:c.colors};
 // the moves of pictures that are new here. The first pictures of a page are not news, so a reload has no steps
 if(G.me&&!G.old&&(G.part||G.seen!=null)){const end=G.frames.length-1;
@@ -1277,6 +1293,8 @@ $('#stop').onclick=async()=>{const id=G.id,shown=G.part,button=$('#stop');
 if(!shown){if(!O.person)return stop();button.disabled=true;let g;try{g=await(await fetch('/game?id=live&from=1000000&feed=0',{signal:AbortSignal.timeout(2000)})).json()}catch(e){}button.disabled=false;if(g&&!(g.live&&g.people&&g.people.length))return stop()}
 sureTo('Throw this game out? It counts for nobody.','Stop',shown?()=>G.id==id&&G.part:()=>true,stop)};
 $('#concede').onclick=()=>{const as=G.me,id=G.id;sureTo('Give up this game? It counts as a loss.','Concede',()=>G.id==id&&G.part,async()=>{let r;try{r=await send('/concede',friend?{game:id}:{as,game:id})}catch(e){r={error:'The server gave no answer.'}}if(r.error){refused=r.error;panel()}})};
+$('#full').onclick=async e=>{if(e&&e.detail>1)return;const as=G.me,id=G.id,on=!G.full;let r;try{r=await send('/control',friend?{game:id,on}:{as,game:id,on})}catch(x){r={error:'The server gave no answer.'}}
+if(G.id!=id)return;if(r.error)refused=fullNo=r.error;else if(refused==fullNo)refused='';panel();poll()};
 $('#back').onclick=()=>{sure=null;$('#sure').close()};
 $('#yes').onclick=e=>{const s=sure;if(!s||Date.now()-s.at<400||e.detail>1||!s.offline&&(lost||idle)||!s.holds())return;sure=null;$('#sure').close();s.then()};
 for(const text of FORGE)$('#forge ul').append(el('li','',text));
@@ -1291,7 +1309,7 @@ addEventListener('mousemove',e=>{mouseAt={x:e.clientX,y:e.clientY};if(moved(e))h
 // a click of a finger or a key is as it was
 addEventListener('click',e=>{if(e.pointerType!='mouse'||!held087||moved(e))return;const on=aim(e.target);if(on&&!stayed(on,held087.aim)){e.preventDefault();e.stopImmediatePropagation()}},true);
 // a key that is held down presses once
-addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#concede,#phases .go,#builder button,.pile,#heap'))e.preventDefault()},true);
+addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#full,#concede,#phases .go,#builder button,.pile,#heap'))e.preventDefault()},true);
 $('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked,...(O.coach&&{coach:$('#coach').parentNode.hidden?'':$('#coach').value})};$('#go').disabled=true;const r=await begin(b,()=>M.close());$('#go').disabled=false;if(r.error)$('#bad').textContent=r.error};
 // starts a set, and keeps what was sent for Play again. `started` runs as soon as the server has taken it
 async function begin(b,started){let r;try{r=await send('/start',b)}catch(e){r={error:GONE}}if(r.error)return r;

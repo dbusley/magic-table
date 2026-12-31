@@ -51,7 +51,8 @@ public record SeatView(
     List<SeatView.Said> said,
     SeatView.Question question,
     Map<String, SeatView.Info> cards,
-    SeatView.Worked worked) {
+    SeatView.Worked worked,
+    boolean fullControl) {
 
   /** One side of the table. It has no field for a hand, only for its size. */
   record Side(
@@ -185,7 +186,9 @@ public record SeatView(
         said,
         question,
         cards(tokens, asks, List.of(you, them), hand, stack, said, question),
-        pilot.worked(question.kind()));
+        pilot.worked(question.kind()),
+        // This seat's only: nothing tells the other one (spec 094).
+        pilot.seat.person && pilot.seat.fullControl);
   }
 
   private static Side side(Player p, Player viewer) {

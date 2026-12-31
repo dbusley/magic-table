@@ -334,7 +334,7 @@ final class Web implements Filter {
     String secret = null;
     if (friend) {
       // The path and then the link, both before anything of the body.
-      if (!path.equals("/answer") && !path.equals("/concede")) {
+      if (!List.of("/answer", "/concede", "/control").contains(path)) {
         refuse(answer, 404, "Not found.");
         return;
       }
@@ -366,6 +366,10 @@ final class Web implements Filter {
       }
       // viewer.py compares the path with its query. A friend's query is not read.
       boolean plain = asked.getQueryString() == null;
+      if (path.equals("/control") && (friend || plain) && !body.path("on").isBoolean()) {
+        refuse(answer, 400, "Bad request.");
+        return;
+      }
       if (deck && plain) {
         String format = body.path("format").stringValue("");
         String text = body.path("text").stringValue("");
@@ -384,11 +388,16 @@ final class Web implements Filter {
           friend
               ? path.equals("/concede")
                   ? launcher.concedeFriend(secret, body.path("game").stringValue(""))
-                  : launcher.answerFriend(
-                      secret,
-                      body.path("game").stringValue(""),
-                      Launcher.whole(body.path("decision")),
-                      body.path("answer").stringValue(null))
+                  : path.equals("/control")
+                      ? launcher.controlFriend(
+                          secret,
+                          body.path("game").stringValue(""),
+                          body.path("on").booleanValue(false))
+                      : launcher.answerFriend(
+                          secret,
+                          body.path("game").stringValue(""),
+                          Launcher.whole(body.path("decision")),
+                          body.path("answer").stringValue(null))
               : switch (plain ? path : "") {
                 case "/start" -> launcher.start(body);
                 case "/stop" -> launcher.stop();
@@ -404,6 +413,11 @@ final class Web implements Filter {
                         body.path("as").stringValue(""),
                         body.path("game").stringValue(""),
                         body.path("model").stringValue(null));
+                case "/control" ->
+                    launcher.control(
+                        body.path("as").stringValue(""),
+                        body.path("game").stringValue(""),
+                        body.path("on").booleanValue(false));
                 case "/concede" ->
                     launcher.concede(
                         body.path("as").stringValue(""), body.path("game").stringValue(""));

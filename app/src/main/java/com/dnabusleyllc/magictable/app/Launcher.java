@@ -312,6 +312,16 @@ final class Launcher {
     return playing == null ? Table.NO_SEAT : playing.concede(as, game);
   }
 
+  /** The answer to POST /control, for the game that is on. */
+  String control(String as, String game, boolean on) {
+    Table table;
+    synchronized (this) {
+      table = playing;
+    }
+    // Without the lock, as the table is talked to.
+    return table == null ? Table.NO_SEAT : table.control(as, game, on);
+  }
+
   synchronized boolean invited(String secret) {
     return invitation != null && invitation.opens(secret);
   }
@@ -390,6 +400,18 @@ final class Launcher {
     }
     Table table = friendsTurn(game);
     return table == null ? Table.NO_SEAT : table.concedeFriend();
+  }
+
+  /** The answer to the friend's POST /control, or null if the link does not work. */
+  String controlFriend(String secret, String game, boolean on) {
+    Table table;
+    synchronized (this) {
+      if (!invited(secret)) {
+        return null;
+      }
+      table = friendsTurn(game);
+    }
+    return table == null ? Table.NO_SEAT : table.controlFriend(on);
   }
 
   private synchronized boolean stopping() {

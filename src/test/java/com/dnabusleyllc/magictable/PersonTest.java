@@ -26,6 +26,7 @@ import forge.game.trigger.WrappedAbility;
 import forge.game.zone.ZoneType;
 import forge.util.MyRandom;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -1655,5 +1656,223 @@ class PersonTest {
   private static String brief(Map<String, Object> c) {
     return String.join(
         " ", str(c, "id"), str(c, "kind"), str(c, "label"), str(c, "cost"), str(c, "text"));
+  }
+
+  private static void switches(ClaudeController.Seat seat, boolean on) throws Exception {
+    assertEquals(
+        "{\"fullControl\":" + on + "}\n",
+        seat.requestView(List.of("control " + (on ? "on" : "off")), 0));
+  }
+
+  private static void libraries(Board b) {
+    for (int i = 0; i < 4; i++) {
+      b.yourLibrary("Wastes");
+      b.theirLibrary("Wastes");
+    }
+  }
+
+  /** Where a question came: whose turn, which step, and whose spell is on top. */
+  private static String where(Map<String, Object> view) {
+    List<?> stack = (List<?>) view.getOrDefault("stack", List.of());
+    return (Boolean.TRUE.equals(view.get("yourTurn")) ? "mine " : "theirs ")
+        + view.get("phase")
+        + (stack.isEmpty() ? "" : " on " + SeatText.map(stack.get(0)).get("by"));
+  }
+
+  /** Their turn and then yours, with their Juggernaut that attacks, and nothing in your hand. */
+  private static List<String> twoTurns(boolean full) throws Exception {
+    Board b = new Board(true);
+    libraries(b);
+    b.theirs("Juggernaut");
+    if (full) switches(b.seat, true);
+    List<String> asked = new ArrayList<>();
+    b.begin(PhaseType.END_OF_TURN, true);
+    b.play(
+        () -> b.at(PhaseType.CLEANUP, true) && b.game.getPhaseHandler().getTurn() == 5,
+        (seat, view) -> {
+          asked.add(where(view));
+          return "pass";
+        });
+    return asked;
+  }
+
+  private static List<String> steps(String whose, String... steps) {
+    return Stream.of(steps).map(s -> whose + " " + s).toList();
+  }
+
+  @Test
+  void fullControlAsksAtEveryStep() throws Exception {
+    List<String> every = new ArrayList<>();
+    every.addAll(
+        steps(
+            "theirs",
+            "UPKEEP",
+            "DRAW",
+            "MAIN1",
+            "COMBAT_BEGIN",
+            "COMBAT_DECLARE_ATTACKERS",
+            "COMBAT_DECLARE_BLOCKERS",
+            "COMBAT_DAMAGE",
+            "COMBAT_END",
+            "MAIN2",
+            "END_OF_TURN"));
+    every.addAll(
+        steps(
+            "mine",
+            "UPKEEP",
+            "DRAW",
+            "MAIN1",
+            "COMBAT_BEGIN",
+            "COMBAT_DECLARE_ATTACKERS",
+            "COMBAT_END",
+            "MAIN2",
+            "END_OF_TURN"));
+    assertEquals(every, twoTurns(true));
+    assertEquals(steps("mine", "MAIN1", "MAIN2"), twoTurns(false));
+
+    // A spell in their upkeep, and a question with it on the stack.
+    Board b = new Board(true);
+    libraries(b);
+    b.yours("Mountain");
+    b.inHand("Shock");
+    switches(b.seat, true);
+    List<String> asked = new ArrayList<>(), answers = new ArrayList<>();
+    answers.add("cast Shock");
+    answers.add("Them");
+    b.begin(PhaseType.END_OF_TURN, true);
+    b.play(
+        () -> b.at(PhaseType.DRAW, false),
+        (seat, view) -> {
+          asked.add(where(view));
+          return answers.isEmpty() ? "pass" : answers.remove(0);
+        });
+    // The second is for the target.
+    assertEquals(
+        List.of("theirs UPKEEP", "theirs UPKEEP", "theirs UPKEEP on You", "theirs UPKEEP"),
+        asked,
+        b.text());
+    assertEquals(18, b.them.getLife(), b.text());
+  }
+
+  /** The call that asks for priority, which must return without a question. */
+  private static void notAsked(Board b) throws Exception {
+    int before = b.seat.prompts;
+    assertNull(b.start(p -> p.chooseSpellAbilityToPlay()).get(5, TimeUnit.SECONDS), b.text());
+    assertEquals(before, b.seat.prompts, b.text());
+  }
+
+  /** The call that asks for priority, answered with this. */
+  private static void asked(Board b, String answer) throws Exception {
+    var result = b.start(p -> p.chooseSpellAbilityToPlay());
+    b.seat.requestView(List.of(), 5_000);
+    b.seat.requestView(List.of("D" + b.seat.prompts, answer), 0);
+    assertNull(result.get(5, TimeUnit.SECONDS), b.text());
+  }
+
+  @Test
+  void fullControlOnAndOff() throws Exception {
+    Board b = new Board(true);
+    // With no question: at once, and it counts from the next point at which the person could act.
+    b.step(PhaseType.UPKEEP, false);
+    notAsked(b);
+    switches(b.seat, true);
+    var result = b.start(p -> p.chooseSpellAbilityToPlay());
+    String open = b.seat.requestView(List.of(), 5_000);
+    assertTrue(open.contains("\"fullControl\":true"), open);
+    // With a question open: it stays, with its number, and takes its answer.
+    switches(b.seat, false);
+    switches(b.seat, true);
+    assertTrue(b.seat.waiting);
+    assertEquals(1, b.seat.prompts);
+    assertTrue(b.seat.in.isEmpty());
+    assertFalse(result.isDone());
+    switches(b.seat, false);
+    b.seat.requestView(List.of("D1", "pass"), 0);
+    assertNull(result.get(5, TimeUnit.SECONDS));
+    notAsked(b);
+    // What is queued keeps its place.
+    b.seat.in.addAll(List.of("view", "pass"));
+    switches(b.seat, true);
+    assertEquals(List.of("view", "pass"), List.copyOf(b.seat.in));
+    b.seat.in.clear();
+
+    // Pass until my turn skips, also with the question of an own spell, until your turn.
+    asked(b, "next");
+    b.step(PhaseType.DRAW, false);
+    notAsked(b);
+    b.step(PhaseType.END_OF_TURN, false);
+    notAsked(b);
+    b.step(PhaseType.UPKEEP, true);
+    asked(b, "pass");
+    // Next on your turn skips the rest of the step, and End turn the rest of the turn.
+    asked(b, "next");
+    notAsked(b);
+    b.step(PhaseType.DRAW, true);
+    asked(b, "turn");
+    b.step(PhaseType.MAIN1, true);
+    notAsked(b);
+    b.step(PhaseType.END_OF_TURN, true);
+    notAsked(b);
+    b.step(PhaseType.UPKEEP, false);
+    asked(b, "pass");
+
+    // Nobody but a person has the switch.
+    Board pilot = new Board(false);
+    String refused = pilot.seat.requestView(List.of("control on"), 0);
+    assertTrue(refused.startsWith("{\"rejected\""), refused);
+    assertFalse(pilot.seat.fullControl);
+  }
+
+  /** What one game tells the person in their seat, with your full control on or off. */
+  private static List<String> toldToThem(boolean full, List<String> yours) throws Exception {
+    forge.util.MyRandom.setRandom(new Random(7));
+    Board b = Board.twoPeople();
+    libraries(b);
+    b.yours("Mountain");
+    b.inHand("Shock");
+    b.theirs("Grizzly Bears");
+    b.theirHand("Island");
+    if (full) switches(b.seat, true);
+    List<String> told = new ArrayList<>();
+    boolean[] shocked = {false};
+    b.begin(PhaseType.END_OF_TURN, false);
+    b.play(
+        () -> b.at(PhaseType.CLEANUP, false) && b.game.getPhaseHandler().getTurn() > 4,
+        (seat, view) -> {
+          Map<String, Object> question = SeatText.map(view.get("question"));
+          if (seat == b.theirSeat) {
+            told.add(seat.views.get(seat.views.size() - 1));
+            told.add(Duel.spectate(b.game));
+          } else {
+            yours.add(where(view));
+            if ("TARGET".equals(String.valueOf(question.get("title")).split(" ")[0])) return "Them";
+          }
+          if (!"priority".equals(question.get("kind"))) return "none";
+          List<?> choices = (List<?>) question.get("choices");
+          for (Object o : choices) {
+            Map<String, Object> c = SeatText.map(o);
+            if (seat == b.theirSeat && "play".equals(c.get("kind"))) return (String) c.get("id");
+            if (seat == b.seat && "cast".equals(c.get("kind")) && !shocked[0]) {
+              shocked[0] = view.get("phase").equals("MAIN1");
+              if (shocked[0]) return (String) c.get("id");
+            }
+          }
+          return choices.stream().anyMatch(o -> "ok".equals(SeatText.map(o).get("id")))
+              ? "ok"
+              : "pass";
+        });
+    assertEquals(18, b.them.getLife(), b.text());
+    told.add(Duel.log(b.game));
+    return told;
+  }
+
+  @Test
+  void nobodyIsToldAboutFullControl() throws Exception {
+    List<String> without = new ArrayList<>(), with = new ArrayList<>();
+    List<String> off = toldToThem(false, without), on = toldToThem(true, with);
+    assertTrue(with.size() > without.size(), "full control asked no more: " + with);
+    assertTrue(off.size() > 5, "they were hardly asked: " + off);
+    assertEquals(off, on);
+    assertFalse(String.join("", on).contains("fullControl"));
   }
 }

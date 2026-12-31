@@ -3,8 +3,10 @@ package com.dnabusleyllc.magictable;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import forge.game.ability.AbilityKey;
 import forge.game.card.Card;
 import forge.game.card.CounterEnumType;
+import forge.game.phase.PhaseType;
 import forge.game.spellability.SpellAbility;
 import forge.game.zone.ZoneType;
 import java.nio.file.Path;
@@ -214,5 +216,117 @@ class EngineTest {
     assertEquals(4, b.text().lines().filter(l -> l.startsWith("!! ")).count(), b.text());
     assertEquals(2, dreadmaw.getDamage(), b.text());
     assertEquals(19, b.them.getLife());
+  }
+
+  private static final String REEF = "Restless Reef";
+
+  /** Your Swamps, a card to draw for both, and this in your hand. */
+  private static Board defending(boolean person, String... hand) {
+    Board b = new Board(person);
+    for (int i = 0; i < 3; i++) b.yours("Swamp");
+    for (int i = 0; i < 3; i++) {
+      b.yourLibrary("Wastes");
+      b.theirLibrary("Wastes");
+    }
+    for (String name : hand) b.inHand(name);
+    return b;
+  }
+
+  /**
+   * Plays from your end step through their main phase, where this happens, to their attack. Returns
+   * where you were asked on their turn.
+   */
+  private static List<String> beforeTheirAttack(Board b, Runnable inMain, String... answers)
+      throws Exception {
+    Deque<String> left = new ArrayDeque<>(List.of(answers));
+    List<String> asked = new ArrayList<>();
+    Board.Answers pass =
+        (seat, view) -> {
+          if (!Boolean.TRUE.equals(view.get("yourTurn"))) asked.add((String) view.get("phase"));
+          return left.isEmpty() ? "pass" : left.poll();
+        };
+    b.begin(PhaseType.END_OF_TURN, true);
+    b.play(() -> b.at(PhaseType.MAIN1, false), pass);
+    inMain.run();
+    b.play(() -> b.at(PhaseType.COMBAT_DECLARE_ATTACKERS, false), pass);
+    return asked;
+  }
+
+  @Test
+  void aStopBeforeALandAttacks() throws Exception {
+    Board b = defending(true, "Murder");
+    Card reef = b.theirs(REEF);
+    List<String> asked =
+        beforeTheirAttack(b, () -> b.animate(reef), "cast Murder", "id" + reef.getId());
+    assertEquals(List.of("COMBAT_BEGIN"), asked, b.text());
+    assertTrue(reef.getGame().getCardState(reef).isInZone(ZoneType.Graveyard), b.text());
+    assertEquals(20, b.you.getLife());
+  }
+
+  private static Card enters(Board b, String name) {
+    Card c = b.theirHand(name);
+    return b.game.getAction().moveToPlay(c, null, AbilityKey.newMap());
+  }
+
+  @Test
+  void noStopWithoutANewCreature() throws Exception {
+    List<String> none = List.of(), one = List.of("COMBAT_BEGIN");
+    // Nothing new: a creature, and a planeswalker that is one from the start of their turn.
+    Board old = defending(true, "Murder");
+    old.theirs("Grizzly Bears");
+    old.theirs("Gideon Blackblade");
+    assertEquals(none, beforeTheirAttack(old, () -> {}), old.text());
+    // One that came onto the battlefield this turn.
+    Board came = defending(true, "Murder");
+    assertEquals(none, beforeTheirAttack(came, () -> enters(came, "Grizzly Bears")), came.text());
+    // One that is a creature no longer.
+    Board over = defending(true, "Murder");
+    Card ended = over.theirs(REEF);
+    over.theirs("Grizzly Bears");
+    assertEquals(
+        none,
+        beforeTheirAttack(
+            over,
+            () -> {
+              over.animate(ended);
+              over.game.getEndOfTurn().executeUntil();
+              over.game.getAction().checkStaticAbilities();
+              assertFalse(ended.isCreature());
+            }),
+        over.text());
+    // Nothing to play.
+    Board empty = defending(true);
+    Card reef = empty.theirs(REEF);
+    assertEquals(none, beforeTheirAttack(empty, () -> empty.animate(reef)), empty.text());
+    // Pass until my turn, pressed at a spell of theirs in their upkeep.
+    Board skips = defending(true, "Murder", "Shock");
+    skips.yours("Mountain");
+    Card skipped = skips.theirs(REEF);
+    skips.begin(PhaseType.END_OF_TURN, true);
+    skips.play(() -> skips.at(PhaseType.UPKEEP, false), (seat, view) -> "pass");
+    skips.theyCast("Angel's Mercy");
+    List<String> pressed = new ArrayList<>();
+    Board.Answers next =
+        (seat, view) -> {
+          pressed.add((String) view.get("phase"));
+          return "next";
+        };
+    skips.play(() -> skips.at(PhaseType.MAIN1, false), next);
+    skips.animate(skipped);
+    skips.play(() -> skips.at(PhaseType.COMBAT_DECLARE_ATTACKERS, false), next);
+    assertEquals(List.of("UPKEEP"), pressed, skips.text());
+    // A pilot that is not a person.
+    Board pilot = defending(false, "Murder");
+    Card theirs = pilot.theirs(REEF);
+    assertEquals(none, beforeTheirAttack(pilot, () -> pilot.animate(theirs)), pilot.text());
+    // A vehicle with a crew, and a land that was played this turn as a land.
+    Board crew = defending(true, "Murder");
+    Card copter = crew.theirs("Smuggler's Copter");
+    assertEquals(one, beforeTheirAttack(crew, () -> crew.animate(copter)), crew.text());
+    Board played = defending(true, "Murder");
+    assertEquals(
+        one,
+        beforeTheirAttack(played, () -> played.animate(enters(played, "Mutavault"))),
+        played.text());
   }
 }

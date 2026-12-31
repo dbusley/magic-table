@@ -1206,6 +1206,52 @@ class WebTest {
     }
   }
 
+  @Test
+  @ResourceLock(Resources.SYSTEM_OUT)
+  void fullControl() throws Exception {
+    Path folder = personFolder(temp.resolve("folder"), 1, PersonTest.KEEP);
+    try (Running server = start(folder)) {
+      assertEquals(error(""), server.ask(post("/start", set("me", "ai"))).text());
+      String id = untilAsked(server, "Ada", 1).get("id").asString();
+      String on = "{\"as\": \"Ada\", \"game\": \"" + id + "\", \"on\": true}";
+      Path switched = folder.resolve("decks/control");
+      // Another game, a seat without a person, and no seat.
+      for (String body :
+          List.of(
+              on.replace(id, "g1"),
+              on.replace("Ada", "Ben"),
+              on.replace("\"as\": \"Ada\", ", ""))) {
+        assertEquals(error(PersonTest.NO_SEAT), server.ask(post("/control", body)).text(), body);
+      }
+      for (List<String> headers : otherSites()) {
+        Answer refused = server.ask(post("/control", on, headers));
+        assertNoPermission(refused, 403, "/control " + headers);
+        assertEquals("Forbidden.", refused.text());
+      }
+      for (String none :
+          List.of("[", "", "{}", on.replace("true", "1"), on.replace(", \"on\": true", ""))) {
+        assertEquals(400, server.ask(post("/control", none)).status(), none);
+      }
+      assertEquals(404, server.ask(post("/control?as=Ada", on)).status());
+      assertEquals(404, server.ask(get("/control")).status());
+      assertFalse(Files.exists(switched));
+      assertFalse(live(server, "&as=Ada").get("seat").get("fullControl").asBoolean(true));
+
+      Answer taken = server.ask(post("/control", on));
+      assertNoPermission(taken, 200, "control");
+      assertEquals(error(""), taken.text());
+      assertEquals("control on\n", Files.readString(switched));
+      // The question stays, and a page that has it is told of the switch too.
+      JsonNode seat = live(server, "&as=Ada&decision=1").get("seat");
+      assertEquals(1, seat.get("decision").asInt());
+      assertTrue(seat.get("fullControl").asBoolean(false));
+      assertEquals("", PersonTest.answers(folder));
+      assertEquals(error(""), server.ask(post("/control", on.replace("true", "false"))).text());
+      assertEquals("control on\ncontrol off\n", Files.readString(switched));
+      assertFalse(live(server, "&as=Ada").get("seat").get("fullControl").asBoolean(true));
+    }
+  }
+
   /** A friend game in which both have been asked. */
   private static FriendTest.Servers friendGame(Path folder, String address) throws Exception {
     FriendTest.friendly(folder);

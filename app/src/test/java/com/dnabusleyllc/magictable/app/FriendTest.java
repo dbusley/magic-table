@@ -822,6 +822,106 @@ class FriendTest {
     }
   }
 
+  // Spec 094
+
+  private static String control(String game, boolean on) {
+    return Games.JSON.createObjectNode().put("game", game).put("on", on).toString();
+  }
+
+  private static String own(String as, String game, boolean on) {
+    return Games.JSON.createObjectNode().put("as", as).put("game", game).put("on", on).toString();
+  }
+
+  private static String switched(Path folder, String name) throws IOException {
+    Path file = folder.resolve("decks/control-" + name);
+    return Files.exists(file) ? Files.readString(file) : "";
+  }
+
+  @Test
+  void fullControlForAFriend() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      String id = id(servers);
+      ObjectNode mine = json(servers.ask(get("/game?as=Ada")));
+      ObjectNode theirs = json(servers.friend(fget("/game", secret)));
+      assertFalse(mine.get("seat").get("fullControl").asBoolean(true));
+      assertFalse(theirs.get("seat").get("fullControl").asBoolean(true));
+
+      // The friend's switch, and nothing on the owner's page is another.
+      assertEquals(
+          error(""), servers.friend(fpost("/control", control("friend-1", true), secret)).text());
+      assertEquals("control on\n", switched(folder, "Ben"));
+      assertEquals(mine, json(servers.ask(get("/game?as=Ada"))));
+      ObjectNode on = theirs.deepCopy();
+      ((ObjectNode) on.get("seat")).put("fullControl", true);
+      assertEquals(on, json(servers.friend(fget("/game", secret))));
+      assertEquals(
+          error(""), servers.friend(fpost("/control", control("friend-1", false), secret)).text());
+      assertEquals(theirs, json(servers.friend(fget("/game", secret))));
+
+      // And the owner's, of which the friend's page shows nothing.
+      assertEquals(error(""), servers.ask(post("/control", own("Ada", id, true))).text());
+      assertEquals("control on\n", switched(folder, "Ada"));
+      assertEquals(theirs, json(servers.friend(fget("/game", secret))));
+      assertTrue(
+          json(servers.ask(get("/game?as=Ada"))).get("seat").get("fullControl").asBoolean(false));
+      String switches = switched(folder, "Ben");
+
+      // Another game, the other seat, and a seat that is named: only one's own.
+      for (String game : List.of("friend-2", id, "")) {
+        assertEquals(
+            error(PersonTest.NO_SEAT),
+            servers.friend(fpost("/control", control(game, true), secret)).text(),
+            game);
+      }
+      assertEquals(
+          error(PersonTest.NO_SEAT), servers.ask(post("/control", own("Ben", id, true))).text());
+      assertEquals(switches, switched(folder, "Ben"));
+      String claim = own("Ada", "friend-1", false);
+      assertEquals(error(""), servers.friend(fpost("/control", claim, secret)).text());
+      assertEquals("control on\n", switched(folder, "Ada"));
+      assertEquals(switches + "control off\n", switched(folder, "Ben"));
+      switches = switched(folder, "Ben");
+
+      // No secret, a wrong one, without the header, and with a body that is none.
+      String body = control("friend-1", true);
+      for (String with : new String[] {null, "x".repeat(43), secret + "x"}) {
+        Answer refused = servers.friend(fpost("/control", body, with));
+        assertEquals(403, refused.status(), with);
+        assertEquals(BAD, refused.text());
+      }
+      List<String> bare = friendsHeaders(secret);
+      bare.remove("X-Magic-Table: 1");
+      Answer refused = servers.friend(post("/control", body, bare));
+      assertEquals(403, refused.status());
+      assertEquals("Forbidden.", refused.text());
+      for (String none : List.of("[", "", "{}", "{\"game\":\"friend-1\",\"on\":\"true\"}")) {
+        assertEquals(400, servers.friend(fpost("/control", none, secret)).status(), none);
+      }
+      assertEquals(404, servers.friend(fget("/control", secret)).status());
+      assertEquals(switches, switched(folder, "Ben"));
+
+      // A table that does not take it.
+      tell(folder, "nocontrol", "");
+      assertEquals(
+          error("The table did not take it. Try again."),
+          servers.friend(fpost("/control", body, secret)).text());
+      assertFalse(
+          json(servers.friend(fget("/game", secret))).get("seat").get("fullControl").asBoolean());
+
+      // An old link.
+      assertEquals(error(""), servers.ask(post("/stop", "{}")).text());
+      untilOver(servers);
+      assertEquals(error(""), servers.ask(post("/link", "{}")).text());
+      assertNotEquals(secret, servers.secret());
+      Answer old = servers.friend(fpost("/control", body, secret));
+      assertEquals(403, old.status());
+      assertEquals(BAD, old.text());
+    }
+  }
+
   // AC-9
 
   @Test

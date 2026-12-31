@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.dnabusleyllc.magictable;
 
+import com.google.common.eventbus.Subscribe;
 import forge.LobbyPlayer;
 import forge.ai.*;
 import forge.card.mana.ManaCost;
@@ -11,6 +12,7 @@ import forge.game.ability.ApiType;
 import forge.game.card.*;
 import forge.game.combat.*;
 import forge.game.cost.*;
+import forge.game.event.GameEventPlayerPriority;
 import forge.game.keyword.*;
 import forge.game.mana.ManaCostBeingPaid;
 import forge.game.phase.*;
@@ -57,6 +59,9 @@ public class ClaudeController extends PlayerControllerAi {
 
     /** Whether a person plays this seat, and so is asked what Forge's AI decides for others. */
     public final boolean person;
+
+    /** Whether the person is asked each time the rules let them act (spec 094). */
+    volatile boolean fullControl;
 
     /** The line that ended the game. */
     private String result = "";
@@ -121,6 +126,11 @@ public class ClaudeController extends PlayerControllerAi {
     /** As request, but the answer is one line of JSON. cmds does not hold the word json. */
     public synchronized String requestView(List<String> cmds, long ms) throws InterruptedException {
       calls++;
+      // A switch and no answer: taken at once, and what is open or queued stays.
+      if (person && cmds.size() == 1 && cmds.get(0).matches("control (on|off)")) {
+        fullControl = cmds.get(0).endsWith("on");
+        return "{\"fullControl\":" + fullControl + "}\n";
+      }
       if (!over && !cmds.isEmpty()) {
         String why = refusal(cmds);
         if (why != null) {
@@ -240,6 +250,53 @@ public class ClaudeController extends PlayerControllerAi {
   public ClaudeController(Game g, Player p, LobbyPlayer lp, Seat st) {
     super(g, p, lp);
     seat = st;
+    // The first priority of a turn: static abilities are applied, and nothing has resolved.
+    if (st.person)
+      g.subscribeToEvents(
+          new Object() {
+            @Subscribe
+            void priority(GameEventPlayerPriority event) {
+              int turn = g.getPhaseHandler().getTurn();
+              if (turn == creaturesTurn) return;
+              creatures =
+                  g.getCardsIncludePhasingIn(ZoneType.Battlefield).stream()
+                      .filter(Card::isCreature)
+                      .map(Card::getId)
+                      .collect(Collectors.toSet());
+              creaturesTurn = turn;
+            }
+          });
+  }
+
+  /** The ids of what was a creature when the turn creaturesTurn began. */
+  private Set<Integer> creatures = Set.of();
+
+  private int creaturesTurn = 0;
+
+  /**
+   * Whether this player has a creature that became one this turn and did not enter as one, as an
+   * animated land or a crewed vehicle. False if that cannot be found out.
+   */
+  private boolean newCreature(Player p) {
+    Game g = getGame();
+    if (creaturesTurn != g.getPhaseHandler().getTurn()) return false;
+    try {
+      for (Card c : p.getCreaturesInPlay()) {
+        if (!c.enteredThisTurn()) {
+          if (!creatures.contains(c.getId())) return true;
+          continue;
+        }
+        // Forge keeps each card as it entered this turn, in the zone of who it entered under.
+        for (Player q : g.getPlayers())
+          for (Card was : q.getZone(ZoneType.Battlefield).getCardsAddedThisTurn(null))
+            if (was.getId() == c.getId()
+                && was.getGameTimestamp() == c.getGameTimestamp()
+                && !was.isCreature()) return true;
+      }
+    } catch (RuntimeException e) {
+      return false;
+    }
+    return false;
   }
 
   String next() {
@@ -1064,9 +1121,16 @@ public class ClaudeController extends PlayerControllerAi {
     PhaseType p = ph.getPhase();
     boolean mine = ph.getPlayerTurn() == player;
     boolean floating = player.getManaPool().totalMana() > 0;
+    // Whoever pressed Pass until my turn, End turn or Next wants to skip, with full control too.
+    boolean skips =
+        mine
+            ? skipTurn == ph.getTurn() || (nextTurn == ph.getTurn() && nextPh == ph.getPhase())
+            : untilMine;
+    boolean full = seat.person && seat.fullControl && !skips;
     if (!g.getStack().isEmpty()
         && g.getStack().peekAbility().getActivatingPlayer() == player
-        && !floating) return null;
+        && !floating
+        && !full) return null;
     List<SpellAbility> real = new ArrayList<>(), mana = new ArrayList<>();
     List<String> manaCol = new ArrayList<>();
     pending = null;
@@ -1181,14 +1245,15 @@ public class ClaudeController extends PlayerControllerAi {
                   && !untilMine
                   && (p == PhaseType.COMBAT_DECLARE_ATTACKERS
                       || p == PhaseType.COMBAT_DECLARE_BLOCKERS))
-              || (p == PhaseType.END_OF_TURN && !untilMine);
+              || (p == PhaseType.END_OF_TURN && !untilMine)
+              // Before something that was no creature attacks (spec 094).
+              || (p == PhaseType.COMBAT_BEGIN
+                  && !untilMine
+                  && seat.person
+                  && newCreature(ph.getPlayerTurn()));
     }
     if (mine) untilMine = false;
-    if (!stop
-        || (mine
-            && (skipTurn == ph.getTurn() || (nextTurn == ph.getTurn() && nextPh == ph.getPhase()))
-            && !floating
-            && g.getStack().isEmpty())) return null;
+    if (!full && (!stop || (mine && skips && !floating && g.getStack().isEmpty()))) return null;
     while (true) {
       state();
       List<SpellAbility> all = new ArrayList<>(real);
