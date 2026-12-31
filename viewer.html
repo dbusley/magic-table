@@ -113,7 +113,7 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 @media(max-width:1399px){.seated header:has(>#full:not([hidden]))>:is(#concede,#full){position:relative;box-sizing:border-box;height:16px;margin-block:3px;padding-block:0;line-height:14px}.seated header>#concede:has(+#full:not([hidden])){top:-9px}.seated header>#full{top:9px;flex:none;width:74px;margin-left:-88px;padding-inline:0;font-size:11px}}
 /* spec 085. The button stands under the title and takes no room: the pair is pulled into the padding of the top, above and
    below, and is no wider than the title. So the top is as high, and each line breaks where it did */
-.brand{display:flex;flex-direction:column;flex:none}.brand:has(>#read:not([hidden])){margin-block:-7px;gap:1px}.brand:has(>#read:not([hidden]))>b{line-height:18px}#read{height:16px;padding:0;font-size:11px;line-height:14px;white-space:nowrap}
+.brand{display:flex;flex-direction:column;align-items:flex-start}.brand:has(>#read:not([hidden])){margin-block:-8px}#read{height:16px;padding:0;font-size:11px;line-height:14px;white-space:nowrap}
 #waits{margin:0;font-size:12.5px;line-height:16px;color:var(--dim)}#waits:empty{display:none}
 #rows h2{padding:10px 0 4px;border-top:1px solid var(--line)}#rows h2+.pr{border-top:0;padding-top:2px}
 /* a word, and no gold: gold means that a card can be chosen. It lies on the edge and takes no room */
@@ -685,7 +685,9 @@ for(const seat of Object.values(coach||{})){const changes=seat.changes||[],under
 for(const d of seat.decisions||[]){if(d.state!='ready'||!d.seen)continue;given++;if(d.followed)followed++;
 // below the change that turned on the model that gave it
 let k=-1;changes.forEach((c,i)=>{if(c.pictures<=d.pictures&&c.model==d.model)k=i});
-if(k>=0)under[k].push({at:d.pictures,why:d.why||'',text:d.followed?`You followed the coach: ${words(d.suggested)}.`:`The coach suggested: ${words(d.suggested)}. You did: ${words(d.did)}.`})}
+// an order is saved as the table takes it, and is said as the page shows it
+const listed=l=>words(/^ORDER /.test(d.question)?[...l||[]].reverse():l);
+if(k>=0)under[k].push({at:d.pictures,why:d.why||'',text:d.followed?`You followed the coach: ${listed(d.suggested)}.`:`The coach suggested: ${listed(d.suggested)}. You did: ${listed(d.did)}.`})}
 let on='';changes.forEach((c,i)=>{out.push({at:c.pictures,why:'',text:`Coach ${c.model||on} was turned ${c.model?'on':'off'}.`},...under[i]);on=c.model;if(on&&!models.includes(on))models.push(on)})}
 if(models.length)out.unshift({at:0,why:'',text:`Coached by ${models.join(', ')}: you followed ${followed} of ${given} suggestion${given==1?'':'s'}.`});
 return out}
@@ -977,7 +979,7 @@ const failed=(text,view)=>{const m=/^engine could not play (.*) \(\d+\)/.exec(te
 return c&&(/\{X\}/.test(c.cost)||/(\{[WUBRGC]\}|at least \w+ \w+ mana) w(as|ere|asn't) spent to cast/.test(c.text))?'The game could not cast it.':text};
 function draw(){note087();if(G.id!=lastId){shutHeap();lastId=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
 // while a question is open the board is that of its view, which says more than a picture
-const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();$('#read').hidden=!f;if(!f)return;
+const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();$('#read').hidden=!f;if(!f)return waitShow();
 follow(f);
 const own=ownTurns(G.frames);$('#turn').textContent=f.turn?`${own[f.turn]||f.active+"'s turn"}: ${nice(f.phase)}`:'Opening hands';
 // a card with the focus is drawn again under it
@@ -1013,7 +1015,7 @@ if(G.q)G.q.view.fullControl=full;
 return news}
 let fullNo='';
 // written only when it changes, and not read out: 'Waiting for' is, once
-function waitShow(){const e=$('#waits'),t=key=='wait'&&onScreen?awaited(onScreen,G.me,other()):'';if(e.textContent!=t)e.textContent=t}
+function waitShow(){const e=$('#waits'),t=key=='wait'&&G.frames.length&&onScreen?awaited(onScreen,G.me,other()):'';if(e.textContent!=t)e.textContent=t}
 // the sentence under Pass, as the server has the switch
 function fullShow(){const q=G.q,p=$('#skip-pass');if(p&&q&&!q.view.error){const t=skips('pass',q.view);if(p.textContent!=t)p.textContent=t}}
 const other=()=>G.me=='Ben'?'Ada':'Ben';

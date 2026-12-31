@@ -46,7 +46,7 @@ const asks={main:ask(['pass','next','turn']),second:ask(['pass','next','turn'],{
 const frame={turn:7,phase:'MAIN1',active:'Ada',at:0,nlog:1,log:['Turn: Turn 7 (Ada)'],stack:[],players:[you,them].map(p=>({name:p.name,life:p.life,lib:p.library,
   hand:p==you?hand.map((n,i)=>({i:100+i,n})):[1,2,3,4].map(()=>({i:0,n:''})),gy:[],ex:[],bf:p.battlefield.map(c=>Object.assign({i:c.id,n:c.name},c.creature?{pt:'2/2'}:{l:1}))}))};
 // a server for each size, so that the sizes are measured at the same time
-const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null,full=false;const frames=[frame],posts=[];
+const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null,full=false,over=null;const frames=[frame],posts=[];
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   const send=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)},json=x=>send('application/json',JSON.stringify(x));
   if(u.pathname=='/')return send('text/html; charset=utf-8',page);
@@ -57,8 +57,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   if(u.pathname!='/game'){res.writeHead(404);return res.end()}
   const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
   if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[],fullControl:full};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
-  json(a)});
-return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c},set full(f){full=f}}};
+  json(Object.assign(a,over))});
+return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c},set full(f){full=f},set over(o){over=o}}};
 
 // Scroll bars that take room, or none, whatever is plugged in. A Mac shows them for good only with a mouse, unless the
 // program is told: the argument is for this browser alone and changes no setting. It takes the place of the first page,
@@ -509,6 +509,27 @@ FULL_PAGE_TASKS = (
 )
 
 
+# spec 085: a title of many words wraps as it did before the button to read the cards stood under it
+TITLE = r"""
+const LONG=["my friend's very own long deck name vs another quite long deck name",'Dimir Control with Lanterns vs 4-Color Reanimator'];
+// the page as it is and without the button, which is the page as it was before
+const BOTH=`(()=>{const b=document.querySelector('#read'),top=document.querySelector('#top'),turn=document.querySelector('#turn'),title=document.querySelector('#title');
+  const brand=document.querySelector('.brand');
+  const look=()=>({page:document.documentElement.scrollWidth,top:top.offsetHeight,turn:turn.clientWidth,lines:Math.round(title.offsetHeight/parseFloat(getComputedStyle(title).lineHeight==='normal'?18:getComputedStyle(title).lineHeight))});
+  const now=look(),read=b&&!b.hidden?b.offsetWidth:0;// without the button and its box, as the title stood before
+  if(b){b.hidden=true;brand.style.display='contents'}const before=look();if(b){b.hidden=false;brand.style.display=''}return{now,before,read,width:innerWidth}})()`;
+const titled=async([w,h,label])=>{const{T,at,run,until,check}=await open([w,h]);
+  const replay=label!=null;
+  if(replay)T.over={live:false,people:null,label:label||''};
+  await until(`!document.querySelector('#read').hidden`);
+  if(label)await until(`document.querySelector('#title').textContent===${JSON.stringify(label)}`);
+  await sleep(600);
+  const got=await run(BOTH),name=`${at} ${replay?'a replay':'a seat'} ${label||'Magic table'}: ${JSON.stringify(got)}`;
+  check(got.now.page<=got.width,`${name}: the page is wider than the window`);
+  check(got.read>0&&got.read<=100,`${name}: the button`);
+  if(!label)check(got.now.top==got.before.top&&got.now.turn>=got.before.turn,`${name}: the top`);
+  else check(got.now.lines==got.before.lines&&(w>400||got.now.lines>1),`${name}: the title does not wrap as before`)};
+"""
 def script(tasks):
     """The servers and windows of MEASURE, and these tasks."""
     return (
@@ -544,7 +565,8 @@ const waitsFit=async size=>{const{T,at,run,until,comes,check}=await open(size);
   await until(`document.querySelector('#waits').textContent=='Ben may answer Sheltered by Ghosts Bearer.'`);await sleep(300);
   check(await run(HALVES)==before,`${at} waiting: the heights ${await run(HALVES)} from ${before}`);
   const cut=await run(WHOLE);check(!cut.length,`${at} waiting: cut: ${cut}`)};
-// The button takes no room: with it and without it the top is as high, the turn text as wide and nothing more is cut
+// The button takes no room: with it and without it the top is as high, the turn text as wide and nothing more is cut.
+// Where a full top broke 'Magic table' in two, the button keeps it whole, and the turn text has a few pixels less
 const head=async([w,h])=>{const{at,run,comes,check}=await open([w,h]);await comes(asks.main);
   const got=await run(`(()=>{const $=s=>document.querySelector(s),read=$('#read'),coach=$('#coaching').parentNode,link=$('#mylink'),stop=$('#stop'),pick=$('#pick'),full=$('#full');
     const look=()=>({high:$('#top').offsetHeight,turn:$('#turn').clientWidth,cut:[...document.querySelectorAll('header *')].filter(e=>e.offsetParent&&!e.closest('ul,select')&&
@@ -554,8 +576,8 @@ const head=async([w,h])=>{const{at,run,comes,check}=await open([w,h]);await come
       $('#turn').textContent='Ben'+String.fromCharCode(39)+'s turn 12: combat first strike damage';
       coach.hidden=!has.includes('coach');link.hidden=!has.includes('link');stop.hidden=pick.hidden=has=='friend';
       full.hidden=$('#concede').hidden=has=='replay';document.body.classList.toggle('seated',has!='replay');
-      read.hidden=false;const now=look(),r=read.getBoundingClientRect(),t=$('#title').getBoundingClientRect();read.hidden=true;const today=look();read.hidden=false;
-      if(now.high!=today.high||now.turn!=today.turn||now.cut.join()!=today.cut.join()||JSON.stringify(now.at)!=JSON.stringify(today.at)||r.top<t.bottom-.5||r.top<0||!r.height)out.push({has,now,today,read:[r.top,r.height],title:t.bottom})}
+      read.hidden=false;const now=look(),r=read.getBoundingClientRect(),t=$('#title').getBoundingClientRect();read.hidden=true;$('.brand').style.display='contents';const today=look(),broken=$('#title').offsetHeight>30;$('.brand').style.display='';read.hidden=false;
+      if(now.high!=today.high||now.cut.join()!=today.cut.join()||(broken?now.turn<today.turn-12:now.turn!=today.turn||JSON.stringify(now.at)!=JSON.stringify(today.at))||r.top<t.bottom-.5||r.top<0||!r.height)out.push({has,now,today,read:[r.top,r.height],title:t.bottom})}
     return out})()`);
   check(!got.length,`${at} the top with the button: ${got.length} times, first ${JSON.stringify(got[0])}`)};
 // The tag of a new card changes no card's size or place
@@ -607,6 +629,11 @@ TURN_PAGE = script(
 )
 
 # the windows, the servers and the switch for the scroll bars of the script above, and these measurements
+TITLE_PAGE = script(
+    TITLE
+    + 'try{await Promise.all([375,390].flatMap(w=>[null,"",...LONG].map(l=>[w,844,l]))'
+    + '.concat([865,900,950,995].map(w=>[w,700,""])).map(titled))}'
+)
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
@@ -642,6 +669,11 @@ class Layout(unittest.TestCase):
 
     def test_the_end_and_waiting_fit(self):
         self.measure('permanent', WAIT_PAGE)
+
+    maxDiff = None
+
+    def test_a_long_title_wraps(self):
+        self.measure('permanent', TITLE_PAGE)
 
     def test_the_turn_text_blocks_nothing(self):
         self.measure('permanent', TURN_PAGE)

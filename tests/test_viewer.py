@@ -6040,6 +6040,10 @@ async waitsFor(){
                 eq([P.q(),P.$('#waits').textContent],['Waiting for '+foe,want])}
             // a question takes it away
             await comes(P,V('land'),5);eq(P.$('#waits').textContent,'')}}},
+async waitsNext(){
+    const S=server({people:['Ada'],frames:[picture({turn:1,active:'Ada',phase:'MAIN2'})],pilots:['you',"Forge's AI"]});const P=await page(S);
+    eq(P.$('#waits').textContent,'It is your second main phase.');
+    Object.assign(S,{id:'next',frames:[]});await P.pass(3000);eq([P.q(),P.$('#waits').textContent],['Waiting for Ben',''],'a new game with no picture')},
 async waitsHidden(){
     const told=[];
     for(const hands of[[[1,2],[3,4]],[[7,8],[9,10]]]){
@@ -6103,7 +6107,8 @@ async newCards(){
     const S=watched(dealt(0,0,[1,2],[20]),{cards:{}});const P=await page(S);
     const is=(want,how)=>eq(tagged(P),want,how);
     is([],'the first hand');
-    await arrives(P,dealt(1,0,[3,4],[20]));is([],'after a mulligan');
+    await soon(P,dealt(1,0,[3,4],[20]));is([],'after a mulligan');
+    eq(P.$('.me').querySelectorAll('.h>.fx-in'),[],'the new hand does not drop in');
     await arrives(P,dealt(2,1,[3,4],[20]));is([]);
     // the last picture before turn 1 can still hold the hand before the mulligan
     const M=watched(dealt(0,0,[8,9],[]),{cards:{}});const O=await page(M);await arrives(O,dealt(1,1,[1,2],[]));eq(tagged(O),[],'the first turn after a mulligan');
@@ -6149,6 +6154,11 @@ async turnText(){
             eq([box.children.map(e=>e.textContent),all.length],[["Ben's turn"],3],who+': the newer replaces the older');await P.pass(1300);eq(box.textContent,'');
             // a look back and Live are jumps
             await P.press(P.$('#prev'));await P.press(P.$('#live'));await P.pass(600);eq(all.length,3,who+': no jump')}}
+    // the question's board is a turn ahead of the pictures, and then they are behind it again
+    const A=server({frames:[dealt(0,1,[],[])]});const Q=await page(A),named=flights(Q);
+    await comes(Q,ask('priority',[way('pass')],{turn:2,yourTurn:false}),5,{pictures:1});await Q.pass(4000);eq(named,["Ben's turn"],'from the question');
+    await Q.press('Pass');await Q.pass(2000);
+    await arrives(Q,dealt(1,1,[],[]),3000);await arrives(Q,dealt(2,2,[],[],{active:'Ben'}),4000);eq(named,["Ben's turn"],'once');
     const frames=[dealt(0,0,[],[]),dealt(1,1,[],[]),dealt(2,1,[],[]),dealt(3,2,[],[],{active:'Ben'})];
     const S=server({people:null,live:false,frames});const P=await page(S),all=flights(P);
     eq(all,[],'a replay just loaded');
@@ -6738,7 +6748,7 @@ class Seat(unittest.TestCase):
         self.played('keepMulligan')
 
     def test_what_you_wait_for(self):
-        self.played('waitsFor')
+        self.played('waitsFor', 'waitsNext')
         # read out once: 'Waiting for' is a status, the second sentence is not
         self.assertIn('<p id="q" role="status"></p><p id="waits"></p>', HTML)
 
@@ -7335,6 +7345,14 @@ class Seat(unittest.TestCase):
         )
         self.assertEqual([x['why'] for x in got], ['', '', '', 'w', ''])
         self.assertEqual(pure(['reviewed', None], ['reviewed', {}]), [[], []])
+        # an order of triggers is saved as the table takes it, and said as the page shows it (spec 085)
+        order = dict(one, question='ORDER your triggers: the first resolves last', suggested=['Draw', 'Ping'])
+        order['did'] = ['Ping', 'Draw']
+        saved = dict(Ada=dict(changes=[change(4, 'b')], decisions=[order]))
+        self.assertEqual(
+            pure(['reviewed', saved])[0][-1]['text'],
+            'The coach suggested: Ping; Draw. You did: Draw; Ping.',
+        )
 
     def test_a_friend_in_the_menu(self):
         self.played('friendInTheMenu', 'menu')
