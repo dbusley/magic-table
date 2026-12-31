@@ -6337,6 +6337,10 @@ class Seat(unittest.TestCase):
             (seen([morph]), seen(log=[token]), []),
             # a card with a name of its own, face down
             (seen([morph]), seen(log=['Cyberman (H1)']), ['You lost Cyberman.']),
+            # nothing was face down: a card that came and went takes no one's place
+            (seen([20]), seen([20], log=['Elvish Mystic (90)'], mine=[90]), []),
+            # the one turned up is told once, not again for another that came down face down
+            (seen([morph]), seen(log=[died, dead], mine=[13]), ['You lost Skirk Commando.']),
         ]
         got = pure(*[('losses', a, b) for a, b, _ in rows])
         for i, (row, lines) in enumerate(zip(rows, got)):

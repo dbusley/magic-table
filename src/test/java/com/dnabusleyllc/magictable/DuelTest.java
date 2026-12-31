@@ -234,6 +234,22 @@ class DuelTest {
     return Duel.spectate(b.game);
   }
 
+  /** Face-down cards in exile and none in play, so that exile gives their text. */
+  private static String facedDownInExile(int thrownAway, String... hidden) {
+    Board b = new Board();
+    for (int i = 0; i < thrownAway; i++) b.nowhere(b.them, "Island");
+    b.faceDown(b.yourExile(hidden[0]));
+    for (String name : hidden) b.faceDown(b.theirExile(name));
+    return Duel.spectate(b.game);
+  }
+
+  @Test
+  void aFaceDownCardOnlyInExileSaysNothingInThePicture() {
+    String one = facedDownInExile(0, "Grizzly Bears", "Hill Giant");
+    assertEquals(one, facedDownInExile(3, "Serra Angel", "Fire // Ice"));
+    assertEquals(one, facedDownInExile(3, "Fire // Ice", "Sheoldred, the Apocalypse"));
+  }
+
   // A player's pictures, a friend's and the onlooker's are cut from this one.
   @Test
   void aFaceDownCardInPlayOrExileSaysNothingInThePicture() {
