@@ -546,7 +546,7 @@ new file mode 100644
 +        if (!c.getCounters().isEmpty()) b.append(",").append(c.getCounters());
 +        b.append("]");
 +      } else if (c.getZone() != null) b.append(" (").append(c.getZone().getZoneType()).append(")");
-+      return b.append(" id").append(c.getId()).toString();
++      return b.append(" id").append(SeatView.number(c)).toString();
 +    }
 +    if (o instanceof SpellAbility s) return s.getHostCard().getName() + ": " + s;
 +    return String.valueOf(o);
@@ -927,7 +927,7 @@ new file mode 100644
 +        if (sure >= o.getLife()) {
 +          to.accept("  FACT Attacking with everything WINS THE GAME unless they have a trick.");
 +          StringBuilder b = new StringBuilder("  LETHAL");
-+          for (Card c : at) b.append(" id").append(c.getId());
++          for (Card c : at) b.append(" id").append(SeatView.number(c));
 +          to.accept(b.toString());
 +        }
 +        for (Card a : at) {
@@ -946,7 +946,7 @@ new file mode 100644
 +                  + "/"
 +                  + a.getNetToughness()
 +                  + " id"
-+                  + a.getId()
++                  + SeatView.number(a)
 +                  + " attacking: "
 +                  + (q.size() < Math.max(need, 1)
 +                      ? "nothing they have can block it"
@@ -996,7 +996,7 @@ new file mode 100644
 +                    + "/"
 +                    + b.getNetToughness()
 +                    + " id"
-+                    + b.getId()
++                    + SeatView.number(b)
 +                    + " blocking "
 +                    + a.getName()
 +                    + " "
@@ -1004,7 +1004,7 @@ new file mode 100644
 +                    + "/"
 +                    + a.getNetToughness()
 +                    + " id"
-+                    + a.getId()
++                    + SeatView.number(a)
 +                    + ": "
 +                    + clash(b, a)
 +                    + ", saves you "
@@ -1324,7 +1324,7 @@ new file mode 100644
 +                + " "
 +                + (sa.isSpell() || sa.isLandAbility() ? "" : sa.toString())
 +                + " id"
-+                + sa.getHostCard().getId());
++                + SeatView.number(sa.getHostCard()));
 +      offered = real;
 +      offeredNames = n;
 +      for (int q = 0; q < mana.size(); q++)
@@ -1334,7 +1334,7 @@ new file mode 100644
 +                + " for "
 +                + manaCol.get(q)
 +                + " id"
-+                + mana.get(q).getHostCard().getId());
++                + SeatView.number(mana.get(q).getHostCard()));
 +      for (int i = 0; i < real.size(); i++) out.println("    #" + i + " " + n.get(i));
 +      if (showMana && !mana.isEmpty()) {
 +        StringBuilder b = new StringBuilder("    mana:");
@@ -2272,7 +2272,7 @@ new file mode 100644
 +                  "attack",
 +                  n.get(i),
 +                  SeatView.shown(cs.get(i), player, true),
-+                  ds.get(i) instanceof Card x ? x.getId() : 0,
++                  ds.get(i) instanceof Card x ? SeatView.number(x) : 0,
 +                  "",
 +                  "",
 +                  "",
@@ -2323,7 +2323,7 @@ new file mode 100644
 +                  "block",
 +                  n.get(i),
 +                  SeatView.shown(bs.get(i), player, true),
-+                  as.get(i).getId(),
++                  SeatView.number(as.get(i)),
 +                  "",
 +                  "",
 +                  "",

@@ -502,7 +502,7 @@ public class ClaudeController extends PlayerControllerAi {
         if (!c.getCounters().isEmpty()) b.append(",").append(c.getCounters());
         b.append("]");
       } else if (c.getZone() != null) b.append(" (").append(c.getZone().getZoneType()).append(")");
-      return b.append(" id").append(c.getId()).toString();
+      return b.append(" id").append(SeatView.number(c)).toString();
     }
     if (o instanceof SpellAbility s) return s.getHostCard().getName() + ": " + s;
     return String.valueOf(o);
@@ -883,7 +883,7 @@ public class ClaudeController extends PlayerControllerAi {
         if (sure >= o.getLife()) {
           to.accept("  FACT Attacking with everything WINS THE GAME unless they have a trick.");
           StringBuilder b = new StringBuilder("  LETHAL");
-          for (Card c : at) b.append(" id").append(c.getId());
+          for (Card c : at) b.append(" id").append(SeatView.number(c));
           to.accept(b.toString());
         }
         for (Card a : at) {
@@ -902,7 +902,7 @@ public class ClaudeController extends PlayerControllerAi {
                   + "/"
                   + a.getNetToughness()
                   + " id"
-                  + a.getId()
+                  + SeatView.number(a)
                   + " attacking: "
                   + (q.size() < Math.max(need, 1)
                       ? "nothing they have can block it"
@@ -952,7 +952,7 @@ public class ClaudeController extends PlayerControllerAi {
                     + "/"
                     + b.getNetToughness()
                     + " id"
-                    + b.getId()
+                    + SeatView.number(b)
                     + " blocking "
                     + a.getName()
                     + " "
@@ -960,7 +960,7 @@ public class ClaudeController extends PlayerControllerAi {
                     + "/"
                     + a.getNetToughness()
                     + " id"
-                    + a.getId()
+                    + SeatView.number(a)
                     + ": "
                     + clash(b, a)
                     + ", saves you "
@@ -1280,7 +1280,7 @@ public class ClaudeController extends PlayerControllerAi {
                 + " "
                 + (sa.isSpell() || sa.isLandAbility() ? "" : sa.toString())
                 + " id"
-                + sa.getHostCard().getId());
+                + SeatView.number(sa.getHostCard()));
       offered = real;
       offeredNames = n;
       for (int q = 0; q < mana.size(); q++)
@@ -1290,7 +1290,7 @@ public class ClaudeController extends PlayerControllerAi {
                 + " for "
                 + manaCol.get(q)
                 + " id"
-                + mana.get(q).getHostCard().getId());
+                + SeatView.number(mana.get(q).getHostCard()));
       for (int i = 0; i < real.size(); i++) out.println("    #" + i + " " + n.get(i));
       if (showMana && !mana.isEmpty()) {
         StringBuilder b = new StringBuilder("    mana:");
@@ -2228,7 +2228,7 @@ public class ClaudeController extends PlayerControllerAi {
                   "attack",
                   n.get(i),
                   SeatView.shown(cs.get(i), player, true),
-                  ds.get(i) instanceof Card x ? x.getId() : 0,
+                  ds.get(i) instanceof Card x ? SeatView.number(x) : 0,
                   "",
                   "",
                   "",
@@ -2279,7 +2279,7 @@ public class ClaudeController extends PlayerControllerAi {
                   "block",
                   n.get(i),
                   SeatView.shown(bs.get(i), player, true),
-                  as.get(i).getId(),
+                  SeatView.number(as.get(i)),
                   "",
                   "",
                   "",

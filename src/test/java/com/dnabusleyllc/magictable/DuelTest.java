@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import forge.deck.Deck;
 import forge.deck.DeckSection;
+import forge.game.card.Card;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -110,6 +111,29 @@ class DuelTest {
         assertThrows(Duel.Refused.class, () -> Duel.load(none)).getMessage());
     // Size and copies are not checked here.
     assertEquals(9, Duel.load(deck("9 Shock\n")).getMain().countAll());
+  }
+
+  /** As SeatViewTest's board, but for whoever watches: it attacks, or blocks. */
+  private static String pictures(String hidden, int thrownAway, boolean attacks) {
+    Board b = new Board();
+    Card aura = b.yours("Pacifism"), bears = b.yours("Grizzly Bears");
+    for (int i = 0; i < thrownAway; i++) b.nowhere(b.them, "Island");
+    Card down = b.faceDown(b.theirs(hidden));
+    aura.attachToEntity(down, null);
+    if (attacks) b.theyAttack(down).addBlocker(down, bears);
+    else b.youAttackWith(bears).addBlocker(bears, down);
+    return Duel.spectate(b.game);
+  }
+
+  @Test
+  void picturesOfAFaceDownCard() {
+    for (boolean attacks : new boolean[] {true, false}) {
+      String one = pictures("Grizzly Bears", 0, attacks);
+      assertEquals(one, pictures("Serra Angel", 3, attacks));
+      assertTrue(one.contains("{\"i\":1000001,"), one);
+      assertTrue(one.contains("\"on\":1000001"), one);
+      assertTrue(one.contains(attacks ? "\"b\":[1000001]" : "\"a\":"), one);
+    }
   }
 
   @Test

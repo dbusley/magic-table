@@ -9,10 +9,10 @@ import forge.card.mana.ManaCost;
 import forge.card.mana.ManaCostShard;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
-import forge.game.ability.AbilityFactory;
-import forge.game.ability.AbilityKey;
 import forge.game.GameEntityCounterTable;
 import forge.game.GameType;
+import forge.game.ability.AbilityFactory;
+import forge.game.ability.AbilityKey;
 import forge.game.card.Card;
 import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
@@ -242,8 +242,7 @@ class CommanderTest {
       assertEquals(List.of(DANITHA), offered(b), format.toString());
 
       // Partners have one each.
-      Board two =
-          mine(format, "Ardenn, Intrepid Archaeologist", "Prava of the Steel Legion");
+      Board two = mine(format, "Ardenn, Intrepid Archaeologist", "Prava of the Steel Legion");
       for (int i = 0; i < 6; i++) two.yours("Plains");
       assertEquals(
           List.of("Ardenn, Intrepid Archaeologist", "Prava of the Steel Legion"),
@@ -903,6 +902,31 @@ class CommanderTest {
     assertEquals(List.of(new SeatView.Commander(TORBRAN, 0, "")), SeatView.commanders(brawl.them));
     assertEquals(List.of(), SeatView.commanderDamage(brawl.you));
     assertEquals(List.of(), list(player(brawl, 0), "cd"));
+  }
+
+  @Test
+  void aFaceDownCommander() {
+    Board b = commanderBoard();
+    Card theirs = b.commander(b.them, TORBRAN);
+    int seen = num(map(list(side(view(b), "them"), "command").get(0)), "id");
+    move(b, theirs, b.them, ZoneType.Battlefield);
+    b.faceDown(theirs);
+    Map<String, Object> them = side(view(b), "them");
+    Map<String, Object> down = map(list(them, "battlefield").get(0));
+    assertEquals(1000001, num(down, "id"), them.toString());
+    assertNotEquals(seen, num(down, "id"));
+    assertFalse(down.containsKey("name"), down.toString());
+    assertEquals(List.of(Map.of("name", TORBRAN)), list(them, "commanders"));
+
+    hit(b, b.you, theirs, 3, true);
+    Map<String, Object> view = view(b);
+    assertEquals(
+        List.of(Map.of("by", "Them", "name", TORBRAN, "damage", 3)),
+        list(side(view, "you"), "commanderDamage"));
+    // The list of damage and the list of commanders, and nothing else.
+    assertEquals(3, b.views().get(2).split(TORBRAN, -1).length, b.views().get(2));
+    assertFalse(b.text().matches("(?s).*\\bid" + seen + "\\b.*"), b.text());
+    assertEquals(1000001, num(map(list(side(view, "them"), "battlefield").get(0)), "id"));
   }
 
   /** Their commander has been cast once, has hit you, and now lies in this zone. */

@@ -371,7 +371,8 @@ public class Duel {
     String n = c.getName();
     SeatView.Now now = SeatView.now(c, null);
     if (!info.containsKey(n)) {
-      // A copy and a prepared spell say in `now` what they are, and leave the name its printed card.
+      // A copy and a prepared spell say in `now` what they are, and leave the name its printed
+      // card.
       forge.card.ICardFace f =
           c.isToken() && now == null
               ? null
@@ -388,7 +389,7 @@ public class Duel {
               + q(String.valueOf(now == null || f == null ? c.getColor() : f.getColor()))
               + "}");
     }
-    StringBuilder b = new StringBuilder("{\"i\":" + c.getId() + ",\"n\":" + q(n));
+    StringBuilder b = new StringBuilder("{\"i\":" + SeatView.number(c) + ",\"n\":" + q(n));
     if (now != null)
       b.append(",\"now\":{\"as\":" + q(now.as()) + ",\"type\":" + q(now.type()))
           .append(",\"text\":" + q(now.text()) + "}");
@@ -402,7 +403,7 @@ public class Duel {
       if (c.isLand()) b.append(",\"l\":1");
       if (c.isToken()) b.append(",\"k\":1");
       forge.game.card.Card on = c.getAttachedTo();
-      if (on != null && on.isInPlay()) b.append(",\"on\":").append(on.getId());
+      if (on != null && on.isInPlay()) b.append(",\"on\":").append(SeatView.number(on));
       if (c.isTapped()) b.append(",\"t\":1");
       if (c.isCreature() && c.isSick()) b.append(",\"s\":1");
       if (c.isPlaneswalker()) b.append(",\"lo\":").append(c.getCurrentLoyalty());
@@ -421,7 +422,7 @@ public class Duel {
       if (cb != null && cb.isBlocking(c)) {
         StringBuilder z = new StringBuilder();
         for (forge.game.card.Card x : cb.getAttackersBlockedBy(c))
-          z.append(z.length() > 0 ? "," : "").append(x.getId());
+          z.append(z.length() > 0 ? "," : "").append(SeatView.number(x));
         b.append(",\"b\":[" + z + "]");
       }
     }
