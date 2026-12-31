@@ -5,6 +5,9 @@ import static com.dnabusleyllc.magictable.SeatText.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import forge.card.CardStateName;
+import forge.card.MagicColor;
+import forge.card.mana.ManaCost;
+import forge.game.GameActionUtil;
 import forge.game.GameLogEntryType;
 import forge.game.ability.AbilityFactory;
 import forge.game.ability.AbilityUtils;
@@ -41,6 +44,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -2105,7 +2110,8 @@ class SeatViewTest {
       assertNull(SeatView.now(c, b.you), c.getName());
     }
 
-    // a copy that reads as the card printed under its name, also with a type that another card gives
+    // a copy that reads as the card printed under its name, also with a type that another card
+    // gives
     b = new Board();
     b.theirs("Grizzly Bears");
     Card clone = cast(b, "Clone");
@@ -2182,7 +2188,8 @@ class SeatViewTest {
     now = map(pictured(b, b.you, "ex", under).get("now"));
     assertEquals("Instant", str(now, "type"));
     assertEquals("Target player draws three cards.", str(now, "text"));
-    // what is printed under the name stays the creature's, though the spell comes first in the picture
+    // what is printed under the name stays the creature's, though the spell comes first in the
+    // picture
     var printed = map(map(picture(b).get("cards")).get("Superior Spider-Man"));
     assertEquals("Legendary Creature - Spider Human Hero", str(printed, "type"));
     assertTrue(str(printed, "text").startsWith("Mind Swap"), str(printed, "text"));
@@ -2260,5 +2267,384 @@ class SeatViewTest {
     b.theirs("Serra Angel");
     copy = cast(b, "Sakashima the Impostor");
     assertEquals("Serra Angel", SeatView.now(copy, b.you).as());
+  }
+
+  /** The card in hand is cast by the line that the seat is offered for this cost. */
+  private static void castFor(Board b, Card card, String cost, String... answers) {
+    priority(b, "pass");
+    String id =
+        choices(b).stream()
+            .filter(c -> str(c, "kind").equals("cast") && str(c, "cost").equals(cost))
+            .filter(c -> num(map(c.get("card")), "id") == card.getId())
+            .map(c -> str(c, "id"))
+            .findFirst()
+            .orElseThrow(
+                () -> new AssertionError("no " + card + " for " + cost + " in " + view(b)));
+    SpellAbility sa = priority(b, id).get(0);
+    run(b, p -> p.playChosenSpellAbility(sa), answers);
+  }
+
+  /** The symbols of the mana that was spent on the spell on the stack, in alphabetical order. */
+  private static String spent(Board b) {
+    return b.game.getStack().peekAbility().getPayingMana().stream()
+        .map(m -> MagicColor.toShortString(m.getColor()))
+        .sorted()
+        .collect(Collectors.joining());
+  }
+
+  /** Resolves all there is, with the triggers that come of it. */
+  private static void resolveAll(Board b, String... answers) {
+    b.ask(
+        p -> {
+          while (!b.game.getStack().isEmpty()) {
+            b.game.getStack().resolveStack();
+            b.stackTriggers();
+          }
+          return null;
+        },
+        answers);
+  }
+
+  private static final String EVOKE = "{U/B}{U/B}", FULL = "{4}{U/B}{U/B}";
+
+  /** A board with these lands of yours, Deceit in your hand, and a card in theirs. */
+  private static Card deceit(Board b, String... lands) {
+    for (String land : lands) b.yours(land);
+    b.theirs("Grizzly Bears");
+    b.theirHand("Shock");
+    return b.inHand("Deceit");
+  }
+
+  private static boolean tappedLands(Board b) {
+    return b.you.getCardsIn(ZoneType.Battlefield).stream().anyMatch(Card::isTapped);
+  }
+
+  @Test
+  void evokeTurnsOnItsEffect() {
+    Board b = new Board();
+    Card card = deceit(b, "Swamp", "Watery Grave");
+    castFor(b, card, EVOKE);
+    assertEquals("BB", spent(b));
+    assertFalse(b.text().contains("PAY for"), b.text());
+    resolveAll(b);
+    assertTrue(b.them.getCardsIn(ZoneType.Hand).isEmpty(), b.text());
+
+    b = new Board();
+    card = deceit(b, "Island", "Watery Grave");
+    castFor(b, card, EVOKE);
+    assertEquals("UU", spent(b));
+    assertFalse(b.text().contains("PAY for"), b.text());
+    resolveAll(b, "#0", "#0", "#0");
+    assertTrue(b.them.getCardsIn(ZoneType.Battlefield).isEmpty(), b.text());
+    assertEquals(2, b.them.getCardsIn(ZoneType.Hand).size());
+  }
+
+  @Test
+  void whichEffectToPayFor() throws Exception {
+    String black =
+        "{B}{B}: When this creature enters, if {B}{B} was spent to cast it, target opponent"
+            + " reveals their hand. You choose a nonland card from it. That player discards that"
+            + " card.";
+    String blue =
+        "{U}{U}: When this creature enters, if {U}{U} was spent to cast it, return up to one other"
+            + " target nonland permanent to its owner's hand.";
+    for (int pick = 0; pick < 2; pick++) {
+      Board b = new Board();
+      Card card = deceit(b, "Watery Grave", "Watery Grave");
+      castFor(b, card, EVOKE, "#" + pick);
+      assertTrue(
+          b.text()
+              .contains(
+                  "? PAY for Deceit: which effect?  [choose 1]\n    #0 "
+                      + black
+                      + "\n    #1 "
+                      + blue
+                      + "\n"),
+          b.text());
+      Map<String, Object> asked =
+          b.views().stream()
+              .map(v -> map(map(Json.read(v)).get("question")))
+              .filter(q -> str(q, "title").startsWith("PAY"))
+              .findFirst()
+              .orElseThrow();
+      assertEquals("choose", str(asked, "kind"));
+      assertEquals(1, num(asked, "min"));
+      assertEquals(1, num(asked, "max"));
+      assertEquals(
+          List.of("text", "text"),
+          list(asked, "choices").stream().map(c -> str(map(c), "kind")).toList());
+      assertEquals(pick == 0 ? "BB" : "UU", spent(b));
+      resolveAll(b, "#0", "#0", "#0");
+      assertEquals(pick == 0 ? 0 : 2, b.them.getCardsIn(ZoneType.Hand).size(), b.text());
+    }
+
+    // a person may say no, and the question of what to do comes again
+    Board b = new Board(true);
+    Card card = deceit(b, "Watery Grave", "Watery Grave");
+    castFor(b, card, EVOKE, "none");
+    assertTrue(card.isInZone(ZoneType.Hand));
+    assertTrue(b.game.getStack().isEmpty());
+    assertFalse(tappedLands(b));
+    priority(b, "pass");
+    assertEquals("priority", str(question(b), "kind"));
+    assertTrue(kinds(b).contains("cast"), kinds(b).toString());
+  }
+
+  @Test
+  void bothEffectsWhenPossible() {
+    // Left to itself, Forge pays the other mana from the lands that could have paid for an effect
+    String[][] boards = {
+      {"Island", "Island", "Swamp", "Swamp", "Forest", "Forest", "Forest", "Forest"},
+      {"Watery Grave", "Watery Grave", "Watery Grave", "Watery Grave", "Forest", "Forest", "Forest"}
+    };
+    for (String[] lands : boards) {
+      Board b = new Board();
+      Card card = deceit(b, lands);
+      castFor(b, card, FULL);
+      assertFalse(b.text().contains("PAY for"), b.text());
+      assertEquals("BBGGUU", spent(b));
+      resolveAll(b, "#0", "#0", "#0");
+      // one card discarded, and their permanent back in their hand
+      assertEquals(1, b.them.getCardsIn(ZoneType.Graveyard).size(), b.text());
+      assertEquals(1, b.them.getCardsIn(ZoneType.Hand).size(), b.text());
+      assertTrue(b.them.getCardsIn(ZoneType.Battlefield).isEmpty(), b.text());
+    }
+  }
+
+  @Test
+  void evokeWithoutAnEffect() {
+    for (boolean person : List.of(false, true)) {
+      Board b = new Board(person);
+      Card card = deceit(b, "Island", "Swamp");
+      priority(b, "pass");
+      Map<String, Object> cast =
+          choices(b).stream().filter(c -> str(c, "kind").equals("cast")).findFirst().orElseThrow();
+      assertEquals(person ? "Evoke, idle" : "", str(cast, "text"));
+      castFor(b, card, EVOKE);
+      assertFalse(b.text().contains("PAY for"), b.text());
+      assertEquals("BU", spent(b));
+      resolveAll(b);
+      assertEquals(1, b.them.getCardsIn(ZoneType.Hand).size());
+      assertTrue(
+          card.getGame().getCardsIn(ZoneType.Battlefield).stream()
+              .noneMatch(c -> c.getName().equals("Deceit")));
+    }
+    // with a way to turn an effect on, nothing is said
+    Board b = new Board(true);
+    deceit(b, "Swamp", "Watery Grave");
+    priority(b, "pass");
+    assertTrue(
+        choices(b).stream().anyMatch(c -> str(c, "text").equals("Evoke")), view(b).toString());
+  }
+
+  @Test
+  void everyCardThatCountsColors() {
+    Map<String, String> cards = new LinkedHashMap<>();
+    cards.put("Catharsis", "R2 W2");
+    cards.put("Cauldron's Gift", "B3");
+    cards.put("Deceit", "B2 U2");
+    cards.put("Desecrate Reality", "C3");
+    cards.put("Drowner of Truth", "C1");
+    cards.put("Emptiness", "B2 W2");
+    cards.put("Foreboding Fruit", "B3");
+    cards.put("Once and Future", "G3");
+    cards.put("Outmuscle", "G3");
+    cards.put("Rally for the Throne", "W3");
+    cards.put("Searing Barrage", "R3");
+    cards.put("Silverflame Ritual", "W3");
+    cards.put("Slaying Fire", "R3");
+    cards.put("Sundering Stroke", "R7");
+    cards.put("Turn into a Pumpkin", "U3");
+    cards.put("Unexplained Vision", "U3");
+    cards.put("Vibrance", "G2 R2");
+    cards.put("Wistfulness", "G2 U2");
+    cards.put("Wumpus Aberration", "C1");
+    assertEquals(19, cards.size());
+    cards.forEach(
+        (name, expected) -> {
+          Board b = new Board();
+          for (String land : List.of("Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"))
+            for (int i = 0; i < 8; i++) b.yours(land);
+          Card card = b.inHand(name);
+          SpellAbility sa = card.getFirstSpellAbility();
+          sa.setActivatingPlayer(b.you);
+          assertEquals(
+              expected,
+              ClaudeController.conditions(sa).stream()
+                  .map(c -> c.symbol() + c.n())
+                  .sorted()
+                  .collect(Collectors.joining(" ")),
+              name);
+          List<SpellAbility> all =
+              new ArrayList<>(GameActionUtil.getAlternativeCosts(sa, b.you, false));
+          all.add(0, sa);
+          for (SpellAbility one : all) {
+            one.setActivatingPlayer(b.you);
+            ManaCost printed = one.getPayCosts().getCostMana().getManaCostFor(one);
+            SpellAbility paid = b.ask(p -> p.colored(one), "#0");
+            ManaCost cost = paid.getPayCosts().getCostMana().getManaCostFor(paid);
+            assertEquals(printed.getCMC(), cost.getCMC(), name + " " + cost);
+            // every condition that the cost has room for, else one of them
+            var conditions = ClaudeController.conditions(sa);
+            var written = conditions.stream().filter(c -> count(cost, c.symbol()) >= c.n()).count();
+            boolean room = conditions.stream().mapToInt(c -> c.n()).sum() <= printed.getCMC();
+            assertEquals(room ? conditions.size() : 1, written, name + " " + cost);
+          }
+        });
+    // a card without a condition is paid as before
+    Board b = new Board();
+    b.yours("Mountain");
+    SpellAbility shock = b.inHand("Shock").getFirstSpellAbility();
+    shock.setActivatingPlayer(b.you);
+    assertSame(shock, b.ask(p -> p.colored(shock)));
+
+    // a reduction still counts in full: seven red cannot be written into what a ruby leaves
+    for (boolean medallion : List.of(false, true)) {
+      b = new Board();
+      for (int i = 0; i < 8; i++) b.yours("Mountain");
+      if (medallion) b.yours("Ruby Medallion");
+      SpellAbility stroke = b.inHand("Sundering Stroke").getFirstSpellAbility();
+      stroke.setActivatingPlayer(b.you);
+      assertEquals(medallion, stroke == b.ask(p -> p.colored(stroke)));
+    }
+    b = new Board();
+    for (int i = 0; i < 4; i++) b.yours("Island");
+    b.yours("Sapphire Medallion");
+    Card vision = b.inHand("Unexplained Vision");
+    castFor(b, vision, "{4}{U}");
+    assertEquals("UUUU", spent(b));
+  }
+
+  private static long count(ManaCost cost, String symbol) {
+    return cost.toString().split("\\{" + symbol + "\\}", -1).length - 1;
+  }
+
+  /** The ids of the choices of the question of X, and what it takes, for a person. */
+  private static List<String> numbersOfX(Board b) {
+    Map<String, Object> asked =
+        b.views().stream()
+            .map(v -> map(map(Json.read(v)).get("question")))
+            .filter(q -> str(q, "title").startsWith("X for "))
+            .reduce((x, y) -> y)
+            .orElseThrow();
+    assertEquals(b.seat.person ? 0 : 1, num(asked, "min"));
+    return list(asked, "choices").stream().map(c -> str(map(c), "label")).toList();
+  }
+
+  private static List<String> upTo(int n) {
+    return IntStream.rangeClosed(0, n).mapToObj(String::valueOf).toList();
+  }
+
+  @Test
+  void xThatCanBePaid() {
+    for (int top : List.of(0, 2, 12)) {
+      Board b = new Board(true);
+      for (int i = 0; i <= top; i++) b.yours("Mountain");
+      Card fire = b.inHand("Banefire");
+      castFor(b, fire, "{X}{R}", String.valueOf(top), "Them");
+      assertEquals(upTo(top), numbersOfX(b));
+      assertEquals(top + 1, spent(b).length());
+    }
+    // a Treasure and floating mana count too
+    Board b = new Board(true);
+    b.yours("Mountain");
+    Card floating = b.yours("Mountain");
+    Card treasure =
+        TokenInfo.getProtoType("c_a_treasure_sac", ability(floating, "DB$ Pump"), b.you, false);
+    b.you.getZone(ZoneType.Battlefield).add(treasure);
+    b.yours("Mountain");
+    tapForMana(b, floating);
+    Card fire = b.inHand("Banefire");
+    castFor(b, fire, "{X}{R}", "3", "Them");
+    assertEquals(upTo(3), numbersOfX(b));
+    assertEquals(4, spent(b).length());
+
+    // none casts nothing
+    b = new Board(true);
+    b.yours("Mountain");
+    b.yours("Mountain");
+    fire = b.inHand("Banefire");
+    castFor(b, fire, "{X}{R}", "none");
+    assertTrue(fire.isInZone(ZoneType.Hand));
+    assertTrue(b.game.getStack().isEmpty());
+    assertFalse(tappedLands(b));
+
+    // where the number is not what is paid, there is no highest one to find
+    for (String name : List.of("Voodoo Doll", "Stir the Grave")) {
+      Board one = new Board(true);
+      for (int i = 0; i < 3; i++) one.yours("Swamp");
+      one.yourGraveyard("Grizzly Bears");
+      boolean spell = name.startsWith("Stir");
+      Card card = spell ? one.inHand(name) : one.yours(name);
+      priority(one, "pass");
+      String id =
+          choices(one).stream()
+              .filter(c -> !str(c, "kind").equals("tap") && c.get("card") != null)
+              .filter(c -> num(map(c.get("card")), "id") == card.getId())
+              .map(c -> str(c, "id"))
+              .findFirst()
+              .orElseThrow(() -> new AssertionError(view(one).toString()));
+      SpellAbility sa = priority(one, id).get(0);
+      run(one, p -> p.playChosenSpellAbility(sa), "none");
+      assertEquals(upTo(10), numbersOfX(one), name);
+    }
+
+    // a model is asked as before
+    b = new Board();
+    b.yours("Mountain");
+    fire = b.inHand("Banefire");
+    castFor(b, fire, "{X}{R}", "0", "Them");
+    assertEquals(upTo(10), numbersOfX(b));
+  }
+
+  @Test
+  void aReductionOfColorsIsNeverPaidShort() {
+    for (String cost : List.of(EVOKE, FULL)) {
+      Board b = new Board();
+      Card card = deceit(b, "Watery Grave", "Watery Grave", "Forest", "Forest", "Forest", "Forest");
+      Card morophon = b.yours("Morophon, the Boundless");
+      morophon.setChosenType("Elemental");
+      b.game.getAction().checkStateEffects(true);
+      // {U/B}{U/B} is taken off, so there is nothing to choose and no color to promise
+      castFor(b, card, cost);
+      assertFalse(b.text().contains("PAY for"), b.text());
+      assertEquals(cost.equals(EVOKE) ? 0 : 4, spent(b).length(), b.text());
+      assertEquals(1, b.game.getStack().size(), b.text());
+    }
+  }
+
+  @Test
+  void aRefusedSpellKeepsItsName() {
+    Board b = new Board(true);
+    for (int i = 0; i < 3; i++) b.yours("Mountain");
+    Card bear = b.theirs("Grizzly Bears");
+    Card ball = b.inHand("Fireball");
+    priority(b, "pass");
+    SpellAbility sa = priority(b, "cast Fireball").get(0);
+    // X is 2, and the second target costs one more than is left
+    run(b, p -> p.playChosenSpellAbility(sa), "#2", "#1;#2");
+    assertEquals(
+        List.of(ball.getId()), b.you.getCardsIn(ZoneType.Hand).stream().map(Card::getId).toList());
+    assertFalse(tappedLands(b));
+    priority(b, "pass");
+    assertTrue(
+        view(b).toString().contains("engine could not play Fireball (" + ball.getId() + ")"),
+        view(b) + b.text());
+    assertTrue(kinds(b).contains("cast"), b.text());
+    assertEquals(0, bear.getDamage());
+  }
+
+  @Test
+  void payingGoesOnAfterAnError() {
+    for (boolean person : List.of(false, true)) {
+      Board b = new Board(person);
+      Card card = deceit(b, "Watery Grave", "Watery Grave");
+      // a number that is too large to be read
+      card.setSVar("Broken", "Count$Adamant_99999999999.Blue.1.0");
+      castFor(b, card, EVOKE);
+      assertFalse(b.text().contains("PAY for"), b.text());
+      assertEquals(2, spent(b).length());
+      assertEquals(1, b.game.getStack().size());
+    }
   }
 }

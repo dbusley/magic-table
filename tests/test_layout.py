@@ -46,19 +46,19 @@ const asks={main:ask(['pass','next','turn']),second:ask(['pass','next','turn'],{
 const frame={turn:7,phase:'MAIN1',active:'Ada',at:0,nlog:1,log:['Turn: Turn 7 (Ada)'],stack:[],players:[you,them].map(p=>({name:p.name,life:p.life,lib:p.library,
   hand:p==you?hand.map((n,i)=>({i:100+i,n})):[1,2,3,4].map(()=>({i:0,n:''})),gy:[],ex:[],bf:p.battlefield.map(c=>Object.assign({i:c.id,n:c.name},c.creature?{pt:'2/2'}:{l:1}))}))};
 // a server for each size, so that the sizes are measured at the same time
-const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null;const frames=[frame];
+const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null;const frames=[frame],posts=[];
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   const send=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)},json=x=>send('application/json',JSON.stringify(x));
   if(u.pathname=='/')return send('text/html; charset=utf-8',page);
   if(/^\/(picture\/|ada|ben)/.test(u.pathname))return send('image/svg+xml','<svg xmlns="http://www.w3.org/2000/svg" width="244" height="340"><rect width="244" height="340" fill="#57675f"/></svg>');
   if(u.pathname=='/games')return json([]);
   if(u.pathname=='/options')return json({launch:true,running:true,person:true,note:'',error:'',decks:[],models:[]});
-  if(req.method=='POST'){req.resume();return req.on('end',()=>{if(!refuse)decision=0;json({error:refuse})})}
+  if(req.method=='POST'){let body='';req.on('data',d=>body+=d);return req.on('end',()=>{if(req.url=='/answer')posts.push(JSON.parse(body).answer);if(!refuse)decision=0;json({error:refuse})})}
   if(u.pathname!='/game'){res.writeHead(404);return res.end()}
   const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
   if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[]};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
   json(a)});
-return{server,frames,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c}}};
+return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c}}};
 
 // Scroll bars that take room, or none, whatever is plugged in. A Mac shows them for good only with a mouse, unless the
 // program is told: the argument is for this browser alone and changes no setting. It takes the place of the first page,
@@ -380,6 +380,106 @@ try{await Promise.all([...[[1440,813],[1280,720],[861,700],[390,844],[360,740]].
 finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
 process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
 """
+# spec 087, with the engine's own views. The mouse, a finger and a key, each at the same place before and after a change
+SLIDE = r"""
+const asked=JSON.parse(fs.readFileSync(require('path').join(require('path').dirname(file),'tests','engine_views_087.json'))),
+  saved=JSON.parse(fs.readFileSync(require('path').join(require('path').dirname(file),'tests','seat_views.json')));
+const E=n=>JSON.parse(JSON.stringify(asked[n][0]));
+const mouse=async(cdp,type,[x,y])=>cdp('Input.dispatchMouseEvent',{type,x,y,button:type=='mouseMoved'?'none':'left',clickCount:type=='mouseMoved'?0:1});
+const press=async(cdp,at)=>{await mouse(cdp,'mousePressed',at);await mouse(cdp,'mouseReleased',at);await sleep(300)};
+const spot=(run,e)=>run(`(()=>{const r=(${e}).getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
+const card=n=>`[...document.querySelectorAll('.me>.h>.c')].find(e=>e.dataset.n=='${n}')`;
+const slide=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
+  // the board is that of the view, so the hand is the one the page was told
+  const sent=()=>T.posts.length;
+  await comes(E('hand'));const first=await spot(run,card('Duress'));await mouse(cdp,'mouseMoved',first);
+  // a card that stays takes a click without a move
+  await comes(E('hand'));await press(cdp,first);check(sent()==1,`${at}: the same card: ${T.posts}`);
+  await comes(E('hand'));await mouse(cdp,'mouseMoved',first);await comes(E('less'));
+  check(await run(`(()=>{const e=document.elementFromPoint(${first[0]},${first[1]}).closest('.c');return e&&e.dataset.n})()`)=='Requiting Hex',`${at}: no other card slid there`);
+  await press(cdp,first);check(sent()==1,`${at}: a card that slid under the mouse was cast: ${T.posts}`);
+  await mouse(cdp,'mouseMoved',[first[0]+4,first[1]]);await press(cdp,[first[0]+4,first[1]]);check(sent()==1,`${at}: after 4 pixels: ${T.posts}`);
+  await mouse(cdp,'mouseMoved',[first[0]+5,first[1]]);await press(cdp,[first[0]+5,first[1]]);check(sent()==2,`${at}: after 5 pixels: ${T.posts}`);
+  // a finger
+  await comes(E('hand'));await mouse(cdp,'mouseMoved',first);await comes(E('less'));
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:true});
+  await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:first[0],y:first[1]}]});await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await sleep(500);
+  check(sent()==3,`${at}: a touch waits for nothing: ${T.posts}`);await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
+  // a key
+  await comes(E('hand'));await mouse(cdp,'mouseMoved',first);await comes(E('less'));
+  await run(`(${card('Requiting Hex')}).focus()`);
+  await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r'});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});await sleep(300);
+  check(sent()==4,`${at}: Enter waits for nothing: ${T.posts}`);
+  // the buttons of the strip and of the window: with three numbers in place of thirteen, another button is there
+  const few=E('x');few.question.choices.splice(3,10);
+  const RECTS=`[...document.querySelectorAll('#ch button')].map(b=>{const r=b.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2,r.left,r.right,r.top,r.bottom,b.textContent]})`;
+  await comes(E('x'));const before=await run(RECTS);await comes(few);
+  const there=(await run(RECTS)).find(x=>before.some(y=>x[0]>y[2]+2&&x[0]<y[3]-2&&x[1]>y[4]+2&&x[1]<y[5]-2&&x[6]!=y[6]));
+  check(!!there,`${at}: no place where another button comes`);if(!there)return;
+  await comes(E('x'));await mouse(cdp,'mouseMoved',there);await comes(few);
+  await press(cdp,there);check(sent()==4,`${at}: a button that slid under the mouse was pressed: ${there[6]} ${T.posts}`);
+  await mouse(cdp,'mouseMoved',[there[0],there[1]+5]);await press(cdp,[there[0],there[1]+5]);check(sent()==5,`${at}: the button after a move: ${T.posts}`);
+  // the board can change while nothing is asked, and the next question comes later
+  const hand=E('hand').hand,picture=h=>Object.assign({},T.frames[0],{at:T.frames.length,players:T.frames[0].players.map((p,i)=>i?p:Object.assign({},p,{hand:h.map(c=>({i:c.id,n:c.name}))}))});
+  T.frames.push(picture(hand));await comes(E('hand'));await press(cdp,await spot(run,`document.querySelector('#pass button')`));
+  const asked_=sent();await mouse(cdp,'mouseMoved',first);T.frames.push(picture(E('less').hand));await sleep(1200);await comes(E('less'));
+  await press(cdp,first);check(sent()==asked_,`${at}: a card that slid while nothing was asked was cast: ${T.posts}`);
+  // equal lands are one card under the mouse: with one of them gone, the one that is left was there before
+  const two=E('lands'),one=E('lands');one.you.battlefield=one.you.battlefield.filter(c=>c.id!=6);
+  one.question.choices=one.question.choices.filter(c=>!(c.card&&c.card.id==6));
+  await comes(two);await press(cdp,await spot(run,`[...document.querySelectorAll('#ch button')].find(b=>b.textContent=='Tap lands yourself')`));
+  const swamp=`[...document.querySelectorAll('.me .ld')].find(e=>e.textContent.includes('Swamp'))`,here=await spot(run,swamp);
+  check(/2/.test(await run(`(${swamp}).textContent`)),`${at}: the Swamps are not one group`);
+  const had=sent();await mouse(cdp,'mouseMoved',here);await comes(one);await press(cdp,here);
+  check(sent()==had+1,`${at}: the land that was there before takes no click: ${T.posts}`);
+  // Pass stays where it is
+  await comes(E('hand'));const pass=await spot(run,`document.querySelector('#pass button')`);await mouse(cdp,'mouseMoved',pass);await comes(E('less'));
+  await press(cdp,pass);check(T.posts.at(-1)=='pass',`${at}: Pass stayed where it was: ${T.posts}`)};
+// Done in the window for the order of triggers
+const done=async size=>{const{T,at,cdp,run,comes,check}=await open(size);await comes(saved.order[0]);
+  const DONE=`(()=>{const b=[...document.querySelectorAll('#ch button')].find(b=>b.firstChild.textContent=='Done');const r=b.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top)]})()`;
+  const was=await run(DONE),seen=[String(was)];
+  check(await run(`!!document.querySelector('#ch.win')`),`${at}: the order is not asked in a window`);
+  const n=await run(`[...document.querySelectorAll('#ch button')].filter(b=>b.answers).length`);
+  for(let i=0;i<n;i++){const b=await spot(run,`[...document.querySelectorAll('#ch button')].filter(b=>b.answers)[${i}]`);
+    await mouse(cdp,'mouseMoved',b);await press(cdp,b);seen.push(String(await run(DONE)))}
+  check(await run(`document.querySelectorAll('#picked li').length`)==n&&n>1,`${at}: not all picked`);
+  check(seen.every(p=>p==seen[0]),`${at}: Done moved: ${seen.join(' ')}`)};
+"""
+
+
+# what the player has to choose between is all there, in a window that never scrolls sideways
+PAY = r"""
+const whole=async size=>{const{at,run,comes,check}=await open(size);
+  await comes(E('pay'));
+  const got=await run(`(()=>{const ch=document.querySelector('#ch'),all=[...ch.querySelectorAll('button')];
+    const cut=all.filter(b=>[b,...b.querySelectorAll('*')].some(e=>e.scrollHeight>e.clientHeight&&e.clientHeight||e.scrollWidth>e.clientWidth&&e.clientWidth)).map(b=>b.textContent.slice(0,12));
+    const no=all.at(-1);no.scrollIntoView({block:'nearest'});const r=no.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return{n:all.length,cut,wide:ch.scrollWidth-ch.clientWidth,no:no.textContent,reach:no.contains(hit)}})()`);
+  check(got.n==3&&!got.cut.length,`${at}: cut: ${got.n} ${got.cut.join(' / ')}`);
+  check(got.wide<=0,`${at}: the window scrolls sideways by ${got.wide}`);
+  check(got.no=='Do not cast it'&&got.reach,`${at}: ${got.no} is out of reach`)};
+"""
+
+
+def script(tasks):
+    """The servers and windows of MEASURE, and these tasks."""
+    return (
+        MEASURE.split('try{await Promise.all(')[0]
+        + SLIDE
+        + PAY
+        + tasks
+        + r"""
+finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();for(const s of servers){s.closeAllConnections();s.close()}}
+process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);process.exit(1)});
+"""
+    )
+
+
+SLIDE_PAGE = script('try{await slide([1440,813])}')
+PAY_PAGE = script('try{await Promise.all([[1440,813],[900,700],[390,844]].map(whole))}')
+DONE_PAGE = script('try{await Promise.all([[1440,813],[900,700]].map(done))}')
+
 # the windows, the servers and the switch for the scroll bars of the script above, and these measurements
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
@@ -401,6 +501,15 @@ class Layout(unittest.TestCase):
 
     def test_the_curve_takes_no_room_when_closed_with_bars_that_take_no_room(self):
         self.measure('none', CURVE_PAGE)
+
+    def test_nothing_slides_under_the_mouse(self):
+        self.measure('permanent', SLIDE_PAGE)
+
+    def test_the_effects_to_pay_for_are_whole(self):
+        self.measure('permanent', PAY_PAGE)
+
+    def test_done_stays_at_its_place(self):
+        self.measure('permanent', DONE_PAGE)
 
     def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:

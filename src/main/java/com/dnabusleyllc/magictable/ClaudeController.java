@@ -3,6 +3,8 @@ package com.dnabusleyllc.magictable;
 
 import forge.LobbyPlayer;
 import forge.ai.*;
+import forge.card.mana.ManaCost;
+import forge.card.mana.ManaCostShard;
 import forge.game.*;
 import forge.game.ability.AbilityKey;
 import forge.game.ability.ApiType;
@@ -10,6 +12,7 @@ import forge.game.card.*;
 import forge.game.combat.*;
 import forge.game.cost.*;
 import forge.game.keyword.*;
+import forge.game.mana.ManaCostBeingPaid;
 import forge.game.phase.*;
 import forge.game.player.*;
 import forge.game.replacement.*;
@@ -26,6 +29,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 
 /**
@@ -1097,7 +1101,9 @@ public class ClaudeController extends PlayerControllerAi {
             if (seat.person)
               extras.put(
                   w,
-                  Stream.concat(Stream.of(alternative(w)), set.stream().map(String::valueOf))
+                  Stream.concat(
+                          Stream.of(alternative(w), idle(w) ? "idle" : ""),
+                          set.stream().map(String::valueOf))
                       .filter(x -> !x.isEmpty())
                       .collect(Collectors.joining(", ")));
           }
@@ -1542,19 +1548,176 @@ public class ClaudeController extends PlayerControllerAi {
     }
     if (sa.costHasManaX()) {
       String title = "X for " + sa.getHostCard().getName();
-      List<String> numbers = List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
-      sa.setXManaCostPaid(
-          Integer.parseInt(about(sa, () -> ask(title, numbers, 1, 1)).get(0).toString()));
+      // A person gets what can be paid, and may say no. Others are asked as before.
+      int top = seat.person ? highestX(sa) : 10;
+      List<String> numbers = IntStream.rangeClosed(0, top).mapToObj(String::valueOf).toList();
+      List<Integer> x = about(sa, () -> ask(title, numbers, seat.person ? 0 : 1, 1));
+      if (x.isEmpty()) return true;
+      sa.setXManaCostPaid(x.get(0));
     }
+    SpellAbility paid = colored(sa);
+    if (paid == null) return true;
     paying = true;
     boolean ok;
     try {
-      ok = playWithRollback(sa, a -> askTargets(a));
+      ok = playWithRollback(paid, a -> askTargets(a));
     } finally {
       paying = false;
     }
     if (!ok) err("engine could not play " + sa.getHostCard());
     return true;
+  }
+
+  /** The highest X that Forge says can be paid, or 10 if it cannot say. */
+  private int highestX(SpellAbility sa) {
+    Integer was = sa.getXManaCostPaid();
+    int top = 0;
+    try {
+      // Some cards work their X out themselves. Then no number costs more, and none is the highest.
+      sa.setXManaCostPaid(0);
+      int none = unpaid(sa).getConvertedManaCost();
+      sa.setXManaCostPaid(999);
+      if (unpaid(sa).getConvertedManaCost() == none) return 10;
+      while (top < 999) {
+        sa.setXManaCostPaid(top + 1);
+        if (!ComputerUtilCost.canPayCost(sa, player, false)) break;
+        top++;
+      }
+    } catch (RuntimeException e) {
+      note("(no highest X for " + sa.getHostCard() + ": " + e + ")");
+      top = 10;
+    } finally {
+      sa.setXManaCostPaid(was);
+    }
+    return top;
+  }
+
+  // ---- paying for a card that counts colors
+  /** So much of one kind of mana, spent on a card, turns on what the text says. */
+  record Spent(String symbol, int n, String text) {}
+
+  private static final Pattern ADAMANT = Pattern.compile("Count\\$Adamant(?:_(\\d+))?\\.(\\w+)\\.");
+
+  static List<Spent> conditions(SpellAbility sa) {
+    Map<String, Spent> r = new LinkedHashMap<>();
+    var state = sa.getHostCard().getCurrentState();
+    // The triggers go first: they have the words of the effect.
+    Stream<String[]> all =
+        Stream.concat(
+            StreamSupport.stream(state.getTriggers().spliterator(), false)
+                .map(
+                    t ->
+                        new String[] {
+                          t.getParamOrDefault("CheckSVar", ""),
+                          t.getParamOrDefault("TriggerDescription", "")
+                        }),
+            state.getSVars().values().stream().map(v -> new String[] {v, ""}));
+    all.forEach(
+        x -> {
+          var m = ADAMANT.matcher(x[0]);
+          if (!m.find()) return;
+          int n = m.group(1) == null ? 3 : Integer.parseInt(m.group(1));
+          String symbol = forge.card.MagicColor.toShortString(m.group(2));
+          r.putIfAbsent(symbol + n, new Spent(symbol, n, x[1]));
+        });
+    return List.copyOf(r.values());
+  }
+
+  /**
+   * The ways to pay that turn on as much as can be turned on together, by their words. Each is the
+   * spell with the colors written into its cost.
+   */
+  private Map<String, SpellAbility> ways(SpellAbility sa, List<Spent> all) {
+    Map<List<Spent>, SpellAbility> can = new LinkedHashMap<>();
+    for (List<Spent> set : sets(all)) {
+      SpellAbility w = set.isEmpty() ? null : written(sa, set);
+      if (w != null) can.put(set, w);
+    }
+    Map<String, SpellAbility> r = new TreeMap<>();
+    can.forEach(
+        (set, w) -> {
+          if (can.keySet().stream().anyMatch(o -> o.size() > set.size() && o.containsAll(set)))
+            return;
+          r.put(
+              set.stream()
+                  .map(c -> ("{" + c.symbol() + "}").repeat(c.n()) + ": " + c.text())
+                  .collect(Collectors.joining(" ")),
+              w);
+        });
+    return r;
+  }
+
+  /** The spell with what these need written into its cost, or null if it cannot be paid so. */
+  private SpellAbility written(SpellAbility sa, List<Spent> set) {
+    Map<String, Integer> need = new LinkedHashMap<>();
+    for (Spent c : set) need.merge(c.symbol(), c.n(), Math::max);
+    ManaCost mana = sa.getPayCosts().getCostMana().getManaCostFor(sa);
+    List<String> cost = new ArrayList<>();
+    for (ManaCostShard shard : mana) {
+      String own = shard.toString().replaceAll("[{}/]", "");
+      // A hybrid symbol takes the color that is needed most.
+      String color =
+          Arrays.stream(own.split(""))
+              .filter(x -> need.getOrDefault(x, 0) > 0)
+              .max(Comparator.comparing(need::get))
+              .orElse(null);
+      if (color != null) need.merge(color, -1, Integer::sum);
+      cost.add(color == null ? own : color);
+    }
+    int generic = mana.getGenericCost(), left = 0;
+    for (int n : need.values()) left += n;
+    if (left > generic) return null;
+    need.forEach((color, n) -> cost.addAll(Collections.nCopies(n, color)));
+    if (generic > left) cost.add(0, String.valueOf(generic - left));
+    SpellAbility w = sa.copyWithManaCostReplaced(player, new Cost(String.join(" ", cost), false));
+    // Reductions, of colored mana too, must leave as much to pay as before, the colors included.
+    ManaCostBeingPaid after = unpaid(w);
+    if (after.getConvertedManaCost() != unpaid(sa).getConvertedManaCost()) return null;
+    for (Spent c : set)
+      if (StreamSupport.stream(after.toManaCost().spliterator(), false)
+              .filter(x -> x.toString().equals("{" + c.symbol() + "}"))
+              .count()
+          < c.n()) return null;
+    return ComputerUtilCost.canPayCost(w, player, false) ? w : null;
+  }
+
+  private ManaCostBeingPaid unpaid(SpellAbility sa) {
+    return ComputerUtilMana.calculateManaCost(sa.getPayCosts(), sa, player, true, 0, false);
+  }
+
+  /** Whether a spell with another cost than the printed one can turn on none of its effects. */
+  private boolean idle(SpellAbility sa) {
+    if (alternative(sa).isEmpty()) return false;
+    try {
+      List<Spent> all = conditions(sa);
+      return !all.isEmpty() && ways(sa, all).isEmpty();
+    } catch (RuntimeException e) {
+      note("(no ways to pay for " + sa.getHostCard() + ": " + e + ")");
+      return false;
+    }
+  }
+
+  /**
+   * The spell as it is to be paid: with colors in its cost where a card counts them, and as it is
+   * where nothing is to be chosen. null if the person does not cast it after all.
+   */
+  SpellAbility colored(SpellAbility sa) {
+    if (!sa.isSpell()) return sa;
+    Map<String, SpellAbility> ways;
+    try {
+      List<Spent> all = conditions(sa);
+      if (all.isEmpty()) return sa;
+      ways = ways(sa, all);
+    } catch (RuntimeException e) {
+      note("(no ways to pay for " + sa.getHostCard() + ": " + e + ")");
+      return sa;
+    }
+    if (ways.isEmpty()) return sa;
+    List<String> words = List.copyOf(ways.keySet());
+    if (words.size() == 1) return ways.get(words.get(0));
+    String title = "PAY for " + sa.getHostCard().getName() + ": which effect?";
+    List<Integer> i = about(sa, () -> ask(title, words, seat.person ? 0 : 1, 1));
+    return i.isEmpty() ? null : ways.get(words.get(i.get(0)));
   }
 
   @Override
@@ -1818,7 +1981,8 @@ public class ClaudeController extends PlayerControllerAi {
       String title = "Pay optional cost " + o + " for " + sa.getHostCard() + "?";
       if (ComputerUtilCost.canPayCost(w, player, true) && about(w, () -> yesNo(title))) sa = w;
     }
-    if (!askTargets(sa)) return false;
+    sa = colored(sa);
+    if (sa == null || !askTargets(sa)) return false;
     paying = true;
     try {
       return ComputerUtil.playStack(sa, player, getGame());
