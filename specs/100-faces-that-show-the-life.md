@@ -72,17 +72,17 @@ Two new functions between `// pure:start` and `// pure:end`:
   Check: tests/test_viewer.py::Page.test_the_look_at_each_life
 - **AC-2** The page shows the look of each player for the picture it is at: when life is lost, when it is gained, when looking back, and in a replay. Another name than Ada and Ben has no picture.
   Check: tests/test_viewer.py::Page.test_faces_follow_the_life
-- **AC-7** `struck` takes the highest of several commanders and never their sum. With 30 life, 11 damage gives today's look, 12 and 16 the worried one, 17 and 20 the beaten one, 21 the skeleton. With 4 life and 12 damage it is the beaten one.
+- **AC-3** `struck` takes the highest of several commanders and never their sum. With 30 life, 11 damage gives today's look, 12 and 16 the worried one, 17 and 20 the beaten one, 21 the skeleton. With 4 life and 12 damage it is the beaten one.
   Check: tests/test_viewer.py::Page.test_the_look_after_commander_damage
-- **AC-8** The ring, its number and its text are there from the first point of damage, follow the picture, and are missing without damage and in a game that is not Commander. A commander's name with HTML in it stays text.
+- **AC-4** The ring, its number and its text are there from the first point of damage, follow the picture, and are missing without damage and in a game that is not Commander. A commander's name with HTML in it stays text.
   Check: tests/test_viewer.py::Page.test_a_ring_for_commander_damage
-- **AC-3** In the browser, as the server sends them, each file gives four different pictures, and without `#` the picture is the same as before, pixel by pixel.
+- **AC-5** In the browser, as the server sends them, each file gives four different pictures, and without `#` the picture is the same as before, pixel by pixel.
   Check: tests/test_layout.py::Layout.test_four_looks_in_one_file
-- **AC-4** Nothing on the page moves when the look changes or the ring comes, at 1440x813 and 390x844, and the number is not cut off.
+- **AC-6** Nothing on the page moves when the look changes or the ring comes, at 1440x813 and 390x844, and the number is not cut off.
   Check: tests/test_layout.py::Layout.test_a_new_look_moves_nothing
-- **AC-5** The two files have no script, no event attribute and no address of another server.
+- **AC-7** The two files have no script, no event attribute and no address of another server.
   Check: tests/test_viewer.py::Page.test_faces_are_only_drawings
-- **AC-6** By hand: they look right on the owner's page and on a friend's.
+- **AC-8** By hand: they look right on the owner's page and on a friend's.
   Check: manual: look at both faces in a real game, over 9 life, under 10, under 5, and at the end of the game. In a game of Commander look at the ring
 
 ## 6. Context files
