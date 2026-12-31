@@ -1,7 +1,7 @@
 ---
 id: "093-lands-at-a-glance"
 title: "Lands: what is untapped, and which mana it gives"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "075-see-what-a-card-really-is"
@@ -58,7 +58,12 @@ An empty one is left out. Both are public, so they are there for both players. A
 
 ### What a land looks like
 
-- A land is a tile, about 96 by 38 pixels, with its name on the first line and its mana on the second. The name is cut with `…`, and the whole name is in the window for the card.
+**Changed in version 2, on the owner's yes of 2026-12-30:** a second friend asked for the art of nonbasic lands on the board.
+
+- **A nonbasic land is a card with its picture**, as large as a creature's card on this board, with its mana below the picture. Where creatures have no picture because the cards are small, or where the picture is missing, it is a tile like a basic one. So a low window loses no room.
+- A basic land is a tile. A snow-covered one and Wastes are basic too.
+- What stands below about mana, groups, `tapped`, the star and equal lands holds for cards and tiles alike. Cards and tiles stand in the same two groups, the cards first.
+- A tile is about 96 by 38 pixels, with its name on the first line and its mana on the second. The name is cut with `…`, and the whole name is in the window for the card.
 - **Mana** is one round sign for each letter in `m`, in the colors that the page has for them, with the letter in it. One for `mo` is an empty ring with a gray letter. A land that makes no mana has none.
 - Equal lands are one tile with their number, such as `3`, large at the left. **Tapped and untapped ones are never in one tile.**
 - **Untapped lands stand first, then the tapped ones, with a gap between.** A tapped tile leans by 6 degrees, is dimmed and gray, and says `tapped` in place of its mana.
@@ -109,7 +114,7 @@ If the table cannot work out the mana of a land, both fields are left out for it
   Check: tests/test_viewer.py::Seat.test_how_many_lands_are_left
 - **AC-7** `landNotes` gives the sentences of section 4 for a real card of each row, and none for a basic land and for five complicated lands that fit no row.
   Check: tests/test_viewer.py::Seat.test_land_notes
-- **AC-8** With 10 lands, 8 creatures and 7 cards in hand on each side, no tile covers anything, the leaning ones included, and the hand is as visible as before, at 1440x813, 1280x720, 900x700 and 390x844.
+- **AC-8** With 10 lands, 6 of them nonbasic and all different, 8 creatures and 7 cards in hand on each side, no tile covers anything, the leaning ones included, and the hand is as visible as before, at 1440x813, 1280x720, 900x700 and 390x844.
   Check: tests/test_layout.py::Layout.test_many_lands
 - **AC-9** An old replay opens and shows its lands.
   Check: tests/test_viewer.py::Seat.test_lands_of_an_old_replay
@@ -117,6 +122,8 @@ If the table cannot work out the mana of a land, both fields are left out for it
   Check: tests/test_prompts.py::Prompts.test_saved_prompts
 - **AC-11** One sees at a glance what is untapped.
   Check: manual: play with decks/dimir.txt, which has many kinds of lands. Look at the board for one second and say how much mana you have. Best with a new player again
+- **AC-12** A nonbasic land is a card with its picture, for both players and for a friend. It is a tile in a low window and without a picture. Basic lands are tiles.
+  Check: tests/test_viewer.py::Seat.test_nonbasic_lands_have_their_picture
 
 ## 6. Context files
 
@@ -126,7 +133,7 @@ If the table cannot work out the mana of a land, both fields are left out for it
 
 If spec 089 is built first, the page is in `page/`.
 
-About 220 lines of code are expected, 50 of them in Java.
+About 260 lines of code are expected, 50 of them in Java.
 
 ## 7. Open questions
 
