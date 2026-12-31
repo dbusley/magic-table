@@ -122,6 +122,4 @@ About 200 lines of code are expected, 15 of them in Java.
 
 ## 7. Open questions
 
-1. **Does everybody get the automatic order at the start, you and your friend too?** A single click changes it, and the browser remembers it. Suggestion: yes, automatic for all.
-2. **A sad sound also when you concede?** Suggestion: yes, it is a loss like any other.
-3. **When is it built?** It needs 085 and 088. Suggestion: right after 088 and before the reformatting of 089, because it came from a real player.
+None

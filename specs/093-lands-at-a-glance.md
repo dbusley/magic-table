@@ -130,6 +130,4 @@ About 220 lines of code are expected, 50 of them in Java.
 
 ## 7. Open questions
 
-1. **Tiles, or real cards with pictures?** Pictures of ten lands need much height, and the art says little about the mana. Suggestion: tiles with colored signs. The picture is in the window for the card, as today.
-2. **Leaning, or turned by 90 degrees as at a real table?** Turned tiles are twice as high as they are now. Suggestion: leaning, dimmed and in a group of their own.
-3. **When is it built?** Suggestion: right after 092, also before the reformatting of 089.
+None
