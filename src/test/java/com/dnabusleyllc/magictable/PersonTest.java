@@ -401,7 +401,8 @@ class PersonTest {
     String mode = "Mode$ Continuous | Affected$ Card.Self | MayPlay$ True | ";
     String zones = "EffectZone$ " + from + " | AffectedZone$ " + from;
     c.getCurrentState()
-        .addStaticAbility(StaticAbility.create(mode + zones + more, c, c.getCurrentState(), true));
+        .addStaticAbility(
+            StaticAbility.create(mode + zones + more, c, c.getCurrentState(), true));
     c.getGame().getAction().checkStaticAbilities();
     return c;
   }
@@ -571,7 +572,8 @@ class PersonTest {
         back.setPayCosts(front.getPayCosts().copy());
       }
       b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
-      assertEquals(2, kinds(b, 0).stream().filter("cast"::equals).count(), alike + " " + b.text());
+      assertEquals(
+          2, kinds(b, 0).stream().filter("cast"::equals).count(), alike + " " + b.text());
     }
 
     Board sets = with(true, 3, "Forest");
@@ -799,9 +801,7 @@ class PersonTest {
     b.theirs("Hill Giant");
     Card kite = b.nowhere(b.you, "Nova Hellkite");
     Trigger t =
-        kite.getTriggers().stream()
-            .filter(x -> x.getMode() == TriggerType.ChangesZone)
-            .findFirst()
+        kite.getTriggers().stream().filter(x -> x.getMode() == TriggerType.ChangesZone).findFirst()
             .get();
     Card there = place.apply(b);
     SpellAbility sa = t.ensureAbility().copy(there, b.you, false);

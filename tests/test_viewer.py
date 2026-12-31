@@ -6124,16 +6124,36 @@ class Seat(unittest.TestCase):
             v['question']['title'] = 'SHARE for Arc Lightning: %s to %s, 3 left' % (what, target)
             return v
 
+        # the targets as ClaudeController writes them
         bears = 'Grizzly Bears 2/2 [theirs] id7'
         rows = [
             (asked('damage', bears), 'How much damage to Grizzly Bears 2/2? 3 left.'),
             (asked('damage', 'Ben'), 'How much damage to Ben? 3 left.'),
             (
-                asked('counters', 'Hill Giant 3/3 [mine,tapped,{P1P1=1}] id12'),
-                'How many counters on Hill Giant 3/3? 3 left.',
+                asked('counters', 'Hill Giant 4/4 [theirs,[P1P1]] id1'),
+                'How many counters on Hill Giant 4/4? 3 left.',
             ),
-            (asked('prevention', bears), 'How much damage to prevent for Grizzly Bears 2/2? 3 left.'),
-            (asked('amount', bears), 'How much for Grizzly Bears 2/2? 3 left.'),
+            (
+                asked('counters', 'Colossal Dreadmaw 8/8 [mine,sick,[P1P1 x 2, STUN]] id2'),
+                'How many counters on Colossal Dreadmaw 8/8? 3 left.',
+            ),
+            (
+                asked('prevention', 'Colossal Dreadmaw 6/6 (dmg 1) [theirs,tapped] id3'),
+                'How much damage to prevent for Colossal Dreadmaw 6/6, 1 damage? 3 left.',
+            ),
+            (
+                asked('damage', 'Chandra, Torch of Defiance loyalty 4 [theirs,[LOYALTY x 4]] id4'),
+                'How much damage to Chandra, Torch of Defiance loyalty 4? 3 left.',
+            ),
+            (
+                asked('amount', 'Goblin Token 1/1 [mine,sick] id9'),
+                'How much for Goblin Token 1/1? 3 left.',
+            ),
+            # a name with parentheses of its own stays whole
+            (
+                asked('damage', 'B.O.B. (Bevy of Beebles) 1/1 [mine,[P1P1]] id5'),
+                'How much damage to B.O.B. (Bevy of Beebles) 1/1? 3 left.',
+            ),
         ]
         got = pure(*[('question', v) for v, _ in rows])
         self.assertEqual([q['text'] for q in got], [want for _, want in rows])
