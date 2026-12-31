@@ -122,6 +122,4 @@ About 170 lines of code are expected, 90 of them in Java.
 
 ## 7. Open questions
 
-1. **Does full control ask even when you have nothing to play?** Arena does, and otherwise a wait gives away that you hold something. But you press `Pass` very often. Suggestion: yes, always ask.
-2. **Does it stay on until you turn it off, or only for one turn?** Suggestion: until you turn it off, and each new game starts without it.
-3. **Is the other player told that it is on?** A slow game may puzzle them. Suggestion: no. They see that the game waits for you, as today.
+None

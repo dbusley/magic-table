@@ -161,5 +161,4 @@ About 370 lines of code are expected, 70 of them in Java.
 
 ## 7. Open questions
 
-1. **Does a click on a large card send it at once if there is one to pick?** That saves a click, but a wrong click cannot be taken back. Suggestion: no, `Done` sends it.
-2. **Your own hand as backs too?** It is open in front of you. Suggestion: no, only hands that are not shown.
+None
