@@ -2,7 +2,7 @@
 id: "067-the-coach-on-the-page"
 title: "The page shows the coach's move and reason, and coached games are told apart"
 version: 2
-status: approved
+status: implemented
 depends_on:
   - "045-play-in-the-browser"
   - "046-click-cards-and-follow-the-game"
