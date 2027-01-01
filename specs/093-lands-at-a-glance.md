@@ -1,7 +1,7 @@
 ---
 id: "093-lands-at-a-glance"
 title: "Lands: what is untapped, and which mana it gives"
-version: 2
+version: 4
 status: approved
 depends_on:
   - "075-see-what-a-card-really-is"
@@ -14,6 +14,9 @@ touches:
   - "src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java"
   - "src/test/java/com/dnabusleyllc/magictable/Board.java"
   - "runtime.zip"
+  - "app/src/main/java/com/dnabusleyllc/magictable/app/Table.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/WebTest.java"
   - "viewer.html"
   - "tests/test_viewer.py"
   - "tests/test_layout.py"
@@ -49,6 +52,8 @@ It serves "The engine does rules and arithmetic" in `INTENT.md`: the table says 
 
 An empty one is left out. Both are public, so they are there for both players. A face-down land has neither.
 
+**The app** (`Table.java`) passes on only the fields of a card that it knows. In a game with a person it now passes on `m` and `mo` too, for cards on the battlefield only. (Added in version 3, on the owner's yes of 2027-01-01.)
+
 **In `viewer.html`**, between `// pure:start` and `// pure:end`:
 
     // What is special about a land, in plain sentences, from its rules text. [] for an ordinary one
@@ -61,12 +66,13 @@ An empty one is left out. Both are public, so they are there for both players. A
 **Changed in version 2, on the owner's yes of 2026-12-30:** a second friend asked for the art of nonbasic lands on the board.
 
 - **A nonbasic land is a card with its picture**, as large as a creature's card on this board, with its mana below the picture. Where creatures have no picture because the cards are small, or where the picture is missing, it is a tile like a basic one. So a low window loses no room.
+- **When a half is full, its nonbasic lands become tiles first.** Only if that is not enough do its creatures lose their pictures. So lands never cost a creature its picture where it would have one without them. (Added in version 4, on the owner's yes of 2027-01-01.)
 - A basic land is a tile. A snow-covered one and Wastes are basic too.
 - What stands below about mana, groups, `tapped`, the star and equal lands holds for cards and tiles alike. Cards and tiles stand in the same two groups, the cards first.
 - A tile is about 96 by 38 pixels, with its name on the first line and its mana on the second. The name is cut with `…`, and the whole name is in the window for the card.
 - **Mana** is one round sign for each letter in `m`, in the colors that the page has for them, with the letter in it. One for `mo` is an empty ring with a gray letter. A land that makes no mana has none.
 - Equal lands are one tile with their number, such as `3`, large at the left. **Tapped and untapped ones are never in one tile.**
-- **Untapped lands stand first, then the tapped ones, with a gap between.** A tapped tile leans by 6 degrees, is dimmed and gray, and says `tapped` in place of its mana.
+- **Untapped lands stand first, then the tapped ones, with a gap between.** A tapped tile leans by 6 degrees, is dimmed and gray, and says `tapped` in place of its mana. The picture of a card is never changed, so on a tapped land only the rest of the card is dimmed and gray.
 - Lands that can do more than make mana have a small star after the name.
 - Lands are the row next to the hand, on a line of their own below the creatures where there is room. In low windows they follow in the same line, as today.
 - What a click on a land does, the gold edge, the tag `Coach` and the movement of spec 077 are as before. A question about one of several equal lands works as today.
@@ -124,6 +130,11 @@ If the table cannot work out the mana of a land, both fields are left out for it
   Check: manual: play with decks/dimir.txt, which has many kinds of lands. Look at the board for one second and say how much mana you have. Best with a new player again
 - **AC-12** A nonbasic land is a card with its picture, for both players and for a friend. It is a tile in a low window and without a picture. Basic lands are tiles.
   Check: tests/test_viewer.py::Seat.test_nonbasic_lands_have_their_picture
+
+- **AC-13** In a game with a person the app passes `m` and `mo` on for a land on the battlefield, to both seats and to who watches, and for no card in another zone.
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java::manaOfALandIsPassedOn
+- **AC-14** At 1440x813, 4 creatures keep their pictures beside 2 nonbasic lands, and 5 beside 3, with the lands as tiles. With 2 creatures and 3 nonbasic lands both have pictures.
+  Check: tests/test_layout.py::Layout.test_lands_make_room_for_creatures
 
 ## 6. Context files
 

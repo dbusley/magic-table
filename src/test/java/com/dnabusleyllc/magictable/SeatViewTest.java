@@ -4,6 +4,8 @@ package com.dnabusleyllc.magictable;
 import static com.dnabusleyllc.magictable.SeatText.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import forge.StaticData;
+import forge.card.CardFacePredicates;
 import forge.card.CardStateName;
 import forge.card.MagicColor;
 import forge.card.mana.ManaCost;
@@ -13,6 +15,7 @@ import forge.game.ability.AbilityFactory;
 import forge.game.ability.AbilityKey;
 import forge.game.ability.AbilityUtils;
 import forge.game.ability.ApiType;
+import forge.game.ability.effects.CharmEffect;
 import forge.game.card.Card;
 import forge.game.card.CardCollection;
 import forge.game.card.CounterEnumType;
@@ -37,10 +40,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -876,6 +881,196 @@ class SeatViewTest {
     assertEquals(0, b.game.getStack().size());
   }
 
+  /** What a player would be asked now, made from their side. */
+  private static Map<String, Object> viewOf(Player p) {
+    return map(
+        Json.read(
+            SeatView.of(
+                    (ClaudeController) p.getController(),
+                    0,
+                    List.of(),
+                    new SeatView.Question("priority", "", 1, 1, List.of()))
+                .json()));
+  }
+
+  /** The first entry of the stack in both seats' views and in the picture. */
+  private static List<Map<String, Object>> onTop(Board b) {
+    return List.of(
+        map(list(viewOf(b.you), "stack").get(0)),
+        map(list(viewOf(b.them), "stack").get(0)),
+        map(list(picture(b), "stack").get(0)));
+  }
+
+  /** This spell of theirs on the stack, with these of its modes, counted from 0. */
+  private static SpellAbility modal(Board b, String name, int... picks) {
+    Card c = Card.fromPaperCard(StaticData.instance().getCommonCards().getCard(name), b.them);
+    b.game.getStackZone().add(c);
+    SpellAbility sa = c.getFirstSpellAbility();
+    sa.setActivatingPlayer(b.them);
+    sa.getAdditionalAbilityList("Choices").forEach(x -> x.setActivatingPlayer(b.them));
+    List<AbilitySub> all = CharmEffect.makePossibleOptions(sa);
+    List<AbilitySub> chosen = new ArrayList<>();
+    for (int i : picks) chosen.add(all.get(i));
+    CharmEffect.chainAbilities(sa, chosen);
+    for (SpellAbility x = sa.getSubAbility(); x != null; x = x.getSubAbility()) {
+      if (x.getApi() == ApiType.Counter) {
+        x.getTargets().add(b.game.getStack().peek().getSpellAbility());
+      } else if (x.getApi() == ApiType.CopyPermanent) {
+        x.getTargets().add(b.them.getCreaturesInPlay().get(0));
+      }
+    }
+    b.game.getStack().add(sa);
+    return sa;
+  }
+
+  private static void assertModes(Board b, String... texts) {
+    List<Map<String, Object>> entries = onTop(b);
+    List<String> want = List.of(texts);
+    assertEquals(want, entries.get(0).getOrDefault("modes", List.of()));
+    assertEquals(want, entries.get(1).getOrDefault("modes", List.of()));
+    assertEquals(want, entries.get(2).getOrDefault("mo", List.of()));
+    // Left out, not empty.
+    assertEquals(!want.isEmpty(), entries.get(0).containsKey("modes"));
+    assertEquals(!want.isEmpty(), entries.get(2).containsKey("mo"));
+  }
+
+  @Test
+  void chosenModesOnTheStack() {
+    String counter = "Counter target spell.",
+        copy = "Create a token that's a copy of target artifact or creature you control.",
+        loot = "Draw two cards, then discard a card.";
+    for (int[] picks : new int[][] {{2}, {2, 0}, {1, 2, 0}}) {
+      Board b = Board.twoPeople();
+      b.theirs("Grizzly Bears");
+      b.theyCast("Lightning Strike", b.you);
+      modal(b, "Three Steps Ahead", picks);
+      String[] want =
+          Arrays.stream(picks)
+              .sorted()
+              .mapToObj(i -> List.of(counter, copy, loot).get(i))
+              .toArray(String[]::new);
+      assertModes(b, want);
+    }
+
+    // A mode chosen twice is two lines.
+    Board b = Board.twoPeople();
+    b.theirs("Grizzly Bears");
+    b.theyCast("Lightning Strike", b.you);
+    modal(b, "Mystic Confluence", 2, 0, 2);
+    assertModes(
+        b, "Counter target spell unless its controller pays {3}.", "Draw a card.", "Draw a card.");
+
+    b = Board.twoPeople();
+    b.theyCast("Lightning Strike", b.you);
+    assertModes(b);
+
+    // A mode that cannot be read: the field is left out, and the game goes on.
+    b = Board.twoPeople();
+    modal(b, "Three Steps Ahead", 0).getSubAbility().removeParam("SpellDescription");
+    assertModes(b);
+    assertEquals("Three Steps Ahead", str(onTop(b).get(0), "name"));
+  }
+
+  @Test
+  void spellAbilityOrTrigger() {
+    Board b = Board.twoPeople();
+    b.theyCast("Seasoned Cryomancer");
+    assertKind(b, "spell");
+
+    b = Board.twoPeople();
+    b.yourLibrary("Wastes");
+    b.enters("Seasoned Cryomancer");
+    assertEquals(List.of("Seasoned Cryomancer"), b.stackTriggers());
+    assertKind(b, "trigger");
+
+    b = Board.twoPeople();
+    Card cryomancer = b.yourGraveyard("Seasoned Cryomancer");
+    SpellAbility used =
+        cryomancer.getSpellAbilities().stream()
+            .filter(SpellAbility::isActivatedAbility)
+            .findFirst()
+            .orElseThrow();
+    used.setActivatingPlayer(b.you);
+    b.game.getStack().add(used);
+    assertKind(b, "ability");
+
+    // An ability of a token.
+    b = Board.twoPeople();
+    Card food = b.token("c_a_food_sac");
+    SpellAbility eat =
+        food.getSpellAbilities().stream()
+            .filter(SpellAbility::isActivatedAbility)
+            .findFirst()
+            .orElseThrow();
+    eat.setActivatingPlayer(b.you);
+    b.game.getStack().add(eat);
+    assertKind(b, "ability");
+
+    // A copy of a spell.
+    b = Board.twoPeople();
+    SpellAbility strike = b.theyCast("Lightning Strike", b.you);
+    b.theyCast("Reverberate", strike);
+    b.game.getStack().resolveStack();
+    assertTrue(b.game.getStack().peekAbility().isCopied(), b.text());
+    assertKind(b, "spell");
+  }
+
+  private static void assertKind(Board b, String kind) {
+    List<Map<String, Object>> entries = onTop(b);
+    assertEquals(kind, str(entries.get(0), "kind"));
+    assertEquals(kind, str(entries.get(1), "kind"));
+    assertEquals(kind, str(entries.get(2), "kd"));
+  }
+
+  /** The card in this zone, in a view of the one it belongs to and of the other one. */
+  private static Map<String, Object> seenBy(Map<String, Object> view, String side, Card c) {
+    return cards(map(view.get(side)), "battlefield").stream()
+        .filter(x -> num(x, "id") == SeatView.number(c))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static void assertChosen(Board b, Card c, String type, String name, String colors) {
+    for (Map<String, Object> seen :
+        List.of(seenBy(viewOf(b.you), "them", c), seenBy(viewOf(b.them), "you", c))) {
+      assertEquals(type, seen.getOrDefault("chosenType", ""));
+      assertEquals(name, seen.getOrDefault("chosenName", ""));
+      assertEquals(colors, seen.getOrDefault("chosenColors", ""));
+    }
+    Map<String, Object> drawn = pictured(b, b.them, "bf", c);
+    assertEquals(type, drawn.getOrDefault("ct", ""));
+    assertEquals(name, drawn.getOrDefault("cn", ""));
+    assertEquals(colors, drawn.getOrDefault("cc", ""));
+  }
+
+  @Test
+  void chosenNamesAndColors() {
+    Board b = Board.twoPeople();
+    Card hamlet = b.theirs("Petrified Hamlet"),
+        needle = b.theirs("Pithing Needle"),
+        heart = b.theirs("Coldsteel Heart"),
+        none = b.theirs("Sol Ring"),
+        secret = b.theirs("A Killer Among Us"),
+        down = b.faceDown(b.theirs("Serra Angel"));
+    hamlet.addNamedCard("Watery Grave");
+    // The last name counts.
+    needle.setNamedCards(new ArrayList<>(List.of("Shock", "Sol Ring")));
+    heart.setChosenColors(new ArrayList<>(List.of("green", "white")));
+    secret.setSecretChosenType("Goblin");
+    down.addNamedCard("Opt");
+    down.setChosenType("Angel");
+    down.setChosenColors(new ArrayList<>(List.of("blue")));
+    // Also not to one who may look at it.
+    down.addMayLookAt(1, List.of(b.you));
+
+    assertChosen(b, hamlet, "", "Watery Grave", "");
+    assertChosen(b, needle, "", "Sol Ring", "");
+    assertChosen(b, heart, "", "", "WG");
+    assertChosen(b, none, "", "", "");
+    assertChosen(b, secret, "", "", "");
+    assertChosen(b, down, "", "", "");
+  }
+
   @Test
   void holdsEveryField() {
     Board b = new Board();
@@ -960,7 +1155,7 @@ class SeatViewTest {
         card(b, "them", "battlefield", walker));
     assertJson("{'type':'Creature - Goblin','colors':'R'}", info(b, "Goblin Token"));
     Map<String, Object> spell = map(list(v, "stack").get(0));
-    assertEquals(List.of("card", "name", "by", "text"), List.copyOf(spell.keySet()));
+    assertEquals(List.of("card", "name", "by", "text", "kind"), List.copyOf(spell.keySet()));
     assertEquals(b.game.getStack().peekAbility().getHostCard().getId(), num(spell, "card"));
     assertEquals("Lightning Strike", str(spell, "name"));
     assertEquals("Them", str(spell, "by"));
@@ -3124,5 +3319,113 @@ class SeatViewTest {
         "pass");
     Map<String, Object> said = map(list(view(b), "said").get(0));
     assertJson("[{'id':1000001,'name':'Grizzly Bears'}]", list(said, "cards"));
+  }
+
+  // Spec 086: the names for a question that asks a person for a card's name.
+
+  private static SpellAbility hamlet(Board b) {
+    return b.yours("Petrified Hamlet").getSpellAbilities().get(0);
+  }
+
+  /** The table's answer while a person is asked to name a land, which is then `answer`. */
+  private static String askedToName(Board b, String answer) throws Exception {
+    SpellAbility sa = hamlet(b);
+    var named = b.start(p -> p.chooseCardName(sa, CardFacePredicates.valid("Land"), "Land", ""));
+    String open = b.seat.requestView(List.of(), 10_000);
+    b.seat.requestView(List.of("D" + b.seat.prompts, answer), 0);
+    assertEquals(answer, named.get(10, TimeUnit.SECONDS));
+    return open;
+  }
+
+  private static List<Object> names(String open, String field) {
+    return list(map(map(Json.read(open)).get("names")), field);
+  }
+
+  private static void deck(Player player, String... names) {
+    for (String name : names)
+      player
+          .getRegisteredPlayer()
+          .getDeck()
+          .getMain()
+          .add(StaticData.instance().getCommonCards().getCard(name), 2);
+  }
+
+  @Test
+  void theNamesThatCount() throws Exception {
+    List<String> all =
+        names(askedToName(new Board(true), "Island"), "all").stream().map(x -> (String) x).toList();
+    assertTrue(all.contains("Hallowed Fountain"));
+    assertTrue(all.contains("Barad-d\u00fbr"));
+    assertFalse(all.contains("Shock"));
+    assertEquals(all.size(), Set.copyOf(all).size());
+    assertEquals(all.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(), all);
+    Board b = new Board();
+    SpellAbility sa = hamlet(b);
+    for (int i = 0; i < all.size(); i += 50) {
+      String name = all.get(i);
+      // A name that is refused would be asked again, and the test would wait.
+      assertEquals(
+          name,
+          b.ask(p -> p.chooseCardName(sa, CardFacePredicates.valid("Land"), "Land", ""), name));
+    }
+  }
+
+  @Test
+  void theNamesOfYourDeck() throws Exception {
+    Board b = new Board(true);
+    deck(b.you, "Restless Reef", "Island", "Shock", "Hallowed Fountain", "Hengegate Pathway");
+    deck(b.them, "Barad-d\u00fbr");
+    b.inHand("Island");
+    b.yours("Hallowed Fountain");
+    b.yours("Mountain");
+    assertEquals(
+        List.of(
+            "Hallowed Fountain",
+            "Hengegate Pathway",
+            "Island",
+            "Mistgate Pathway",
+            "Restless Reef"),
+        names(askedToName(b, "Island"), "mine"));
+  }
+
+  @Test
+  void theNamesSayNothingHidden() throws Exception {
+    Board one = new Board(true), two = new Board(true);
+    for (Board b : List.of(one, two)) deck(b.you, "Island");
+    one.theirHand("Hallowed Fountain");
+    one.theirLibrary("Barad-d\u00fbr");
+    deck(one.them, "Restless Reef", "Hallowed Fountain");
+    two.theirHand("Shock");
+    two.theirLibrary("Mountain");
+    deck(two.them, "Mountain");
+    String first = askedToName(one, "Island"), second = askedToName(two, "Island");
+    assertEquals(
+        first.substring(first.indexOf(",\"names\":")),
+        second.substring(second.indexOf(",\"names\":")));
+  }
+
+  @Test
+  void whatIsPrintedOnThem() throws Exception {
+    Board b = new Board(true);
+    String open = askedToName(b, "Island");
+    List<Object> all = names(open, "all"), about = names(open, "about");
+    assertEquals(all.size(), about.size());
+    String reef = (String) about.get(all.indexOf("Restless Reef"));
+    assertTrue(reef.startsWith("Land"), reef);
+    assertTrue(reef.contains("\nblue black\n"), reef);
+    // One line for each thing and for each ability.
+    assertTrue(reef.contains("\n{T}: Add {U} or {B}.\n"), reef);
+    assertFalse(reef.contains("\\n"), reef);
+    assertTrue(reef.contains("4/4") && reef.contains("Shark"), reef);
+    assertEquals(
+        "Basic Land - Island\nblue", ((String) about.get(all.indexOf("Island"))).substring(0, 24));
+    // Its colors are those of its basic land types: no mana sign is printed on it.
+    String garden = (String) about.get(all.indexOf("Fetching Garden"));
+    assertTrue(garden.contains("\nwhite green\n"), garden);
+    // A creature on the battlefield now, and still a land in print.
+    Board changed = new Board(true);
+    changed.animate(changed.yours("Restless Reef"));
+    String later = askedToName(changed, "Island");
+    assertEquals(reef, names(later, "about").get(names(later, "all").indexOf("Restless Reef")));
   }
 }
