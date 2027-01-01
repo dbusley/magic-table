@@ -428,7 +428,10 @@ public class Duel {
       if (c.isCreature() && c.isSick()) b.append(",\"s\":1");
       if (c.isPlaneswalker()) b.append(",\"lo\":").append(c.getCurrentLoyalty());
       if (c.getDamage() > 0) b.append(",\"d\":").append(c.getDamage());
-      if (c.hasChosenType()) b.append(",\"ct\":").append(q(c.getChosenType()));
+      List<String> chosen = SeatView.chosen(c);
+      if (!chosen.get(0).isEmpty()) b.append(",\"ct\":").append(q(chosen.get(0)));
+      if (!chosen.get(1).isEmpty()) b.append(",\"cn\":").append(q(chosen.get(1)));
+      if (!chosen.get(2).isEmpty()) b.append(",\"cc\":").append(q(chosen.get(2)));
       StringBuilder k = new StringBuilder();
       c.getCounters()
           .forEach(
@@ -508,6 +511,8 @@ public class Duel {
         b.append("],\"stack\":[");
         boolean f = true;
         for (var si : g.getStack()) {
+          var modes = new StringJoiner(",", ",\"mo\":[", "]").setEmptyValue("");
+          SeatView.modes(si.getSpellAbility()).forEach(m -> modes.add(q(m)));
           b.append(f ? "" : ",")
               .append(
                   "{\"n\":"
@@ -516,6 +521,9 @@ public class Duel {
                       + q(String.valueOf(si.getActivatingPlayer()))
                       + ",\"d\":"
                       + q(si.getStackDescription())
+                      + ",\"kd\":"
+                      + q(SeatView.kind(si.getSpellAbility()))
+                      + modes
                       + "}");
           f = false;
         }

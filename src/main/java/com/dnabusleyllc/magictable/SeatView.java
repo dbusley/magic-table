@@ -5,6 +5,7 @@ import com.google.common.collect.Multiset;
 import forge.StaticData;
 import forge.ai.PlayerControllerAi;
 import forge.card.CardStateName;
+import forge.card.MagicColor;
 import forge.card.mana.ManaAtom;
 import forge.card.mana.ManaCost;
 import forge.card.mana.ManaCostShard;
@@ -93,6 +94,8 @@ public record SeatView(
       boolean faceDown,
       String under,
       String chosenType,
+      String chosenName,
+      String chosenColors,
       int attachedTo,
       Map<String, Integer> counters,
       List<String> keywords,
@@ -106,7 +109,8 @@ public record SeatView(
    */
   record Fight(int attacker, int attacked, List<Integer> blockers) {}
 
-  record OnStack(int card, String name, String by, String text) {}
+  /** kind: "spell", "ability" for one that a player activated, or "trigger". */
+  record OnStack(int card, String name, String by, String text, String kind, List<String> modes) {}
 
   record Said(String kind, String text, String zone, List<Shown> cards, int of) {}
 
@@ -179,7 +183,9 @@ public record SeatView(
               number(host),
               host.getName(),
               String.valueOf(si.getActivatingPlayer()),
-              si.getStackDescription()));
+              si.getStackDescription(),
+              kind(si.getSpellAbility()),
+              modes(si.getSpellAbility())));
     }
     for (Player p : List.of(o, player))
       for (Card c : p.getCardsIn(ZoneType.Battlefield)) if (c.isToken()) tokens.put(c.getName(), c);
@@ -210,6 +216,46 @@ public record SeatView(
         pilot.worked(question.kind()),
         // This seat's only: nothing tells the other one (spec 094).
         pilot.seat.person && pilot.seat.fullControl);
+  }
+
+  static String kind(SpellAbility sa) {
+    return sa.isSpell() ? "spell" : sa.isTrigger() ? "trigger" : "ability";
+  }
+
+  /** The texts of the chosen modes in the order of the card, or [] (spec 095). */
+  static List<String> modes(SpellAbility sa) {
+    try {
+      String name = sa.getHostCard().getName();
+      List<String> r = new ArrayList<>();
+      for (SpellAbility s = sa.getSubAbility(); s != null; s = s.getSubAbility())
+        // The modes are numbered from 1. What a mode leads to has the number of its mode.
+        if (String.valueOf(r.size() + 1).equals(s.getSVars().get("CharmOrder")))
+          r.add(s.getParam("SpellDescription").replace("CARDNAME", name).replace("NICKNAME", name));
+      return r;
+    } catch (RuntimeException e) {
+      return List.of();
+    }
+  }
+
+  /**
+   * The type, the name and the colors, as letters of WUBRG, that were chosen for a card, or "".
+   * From the public view: the card's own fields also hold what was chosen in secret. A card that is
+   * face down has none: what was chosen before would tell what it is.
+   */
+  static List<String> chosen(Card c) {
+    if (c.isFaceDown()) return List.of("", "", "");
+    var view = c.getView();
+    List<String> names = view.getNamedCard(), colors = view.getChosenColors();
+    StringBuilder letters = new StringBuilder();
+    if (colors != null)
+      // Forge keeps the names in the order in which they were picked.
+      for (char letter : "WUBRG".toCharArray())
+        if (colors.stream().anyMatch(n -> MagicColor.toShortString(n).charAt(0) == letter))
+          letters.append(letter);
+    return List.of(
+        Objects.toString(view.getChosenType(), ""),
+        names == null || names.isEmpty() ? "" : names.get(names.size() - 1),
+        letters.toString());
   }
 
   static Side side(Player p, Player viewer) {
@@ -368,7 +414,8 @@ public record SeatView(
     if (unknown && !offered)
       return new Shown(
           0, "", "", false, "", false, false, false, false, 0, 0, 0, 0, false, false, true, "", "",
-          0, Map.of(), List.of(), null);
+          "", "", 0, Map.of(), List.of(), null);
+    List<String> chosen = chosen(c);
     boolean creature = c.isCreature(), field = zone == ZoneType.Battlefield;
     Card on = c.getAttachedTo();
     return new Shown(
@@ -389,10 +436,10 @@ public record SeatView(
         field && creature && c.hasSickness(),
         down,
         down && look ? c.getState(CardStateName.Original).getName() : "",
-        // From the public view: the card's own field also holds a type chosen in secret. Yours is
-        // left out too, because the card can change control. A type chosen before it was turned
-        // face down would tell what it is.
-        look ? Objects.toString(c.getView().getChosenType(), "") : "",
+        // A choice in secret is left out even for who made it, because the card can change control.
+        chosen.get(0),
+        chosen.get(1),
+        chosen.get(2),
         on == null ? 0 : number(on),
         unknown ? Map.of() : counts(c.getCounters()),
         field ? keywords(c) : List.of(),
@@ -458,6 +505,8 @@ public record SeatView(
         false,
         false,
         false,
+        "",
+        "",
         "",
         "",
         0,
