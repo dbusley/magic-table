@@ -1,7 +1,7 @@
 ---
 id: "092-easier-for-a-new-player"
 title: "Triggers by themselves, clearer words, a clear sign for your turn, and a sound at the end"
-version: 2
+version: 3
 status: approved
 depends_on:
   - "078-sounds-for-spells-and-damage"
@@ -39,7 +39,7 @@ On 2026-12-30 a newer player tried the page without help. Putting triggers in or
 
 **The order question** (`kind: "order"`) keeps its form. New is only the order in which its choices stand: the one that Forge's AI would use, the first being the one that goes on the stack first. An answer with all choices as they stand is therefore the answer of Forge's AI.
 
-**The browser** keeps one more choice in `localStorage`, under `triggers`: `auto` or `own`. Nothing there means `auto`. It is the second value after `sound`, and there is no other.
+**The browser** keeps one more choice in `localStorage`, under `triggers`: `auto` or `own`. Nothing there means `auto`. Besides it there are only `sound` and, on the owner's page, `menu` from spec 088. A friend's page never keeps `menu`.
 
 **In `viewer.html`:** the class `turn` stands on the half of the player whose turn it is, and `yours` on `#ask` while the game waits for an answer from this page.
 
@@ -98,7 +98,7 @@ The text of spec 085 flies by once. This stays:
   Check: tests/test_viewer.py::Seat.test_triggers_by_themselves
 - **AC-3** Both buttons and the box change the setting, it is there after a reload, and a friend's page has its own. A refused answer shows the question.
   Check: tests/test_viewer.py::Seat.test_the_setting_for_triggers
-- **AC-4** The page keeps nothing in the browser but `sound` and `triggers`, each with one of its two words, also on a friend's page.
+- **AC-4** The page keeps nothing in the browser but `sound` and `triggers`, each with one of its two words, and on the owner's page `menu`, as spec 088 has it. A friend's page keeps only the first two.
   Check: tests/test_viewer.py::Seat.test_two_values_in_the_browser
 - **AC-5** The edge, the badge, `Your move:` and the tab's title are right in your turn and in Ben's, each with and without a question for you, for a friend, for who watches and in a replay.
   Check: tests/test_viewer.py::Seat.test_whose_turn_and_whose_move
