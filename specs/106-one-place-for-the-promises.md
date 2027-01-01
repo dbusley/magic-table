@@ -2,7 +2,7 @@
 id: "106-one-place-for-the-promises"
 title: "One place says what Magic Table does today"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "000-baseline"
   - "089-the-page-in-readable-files"
