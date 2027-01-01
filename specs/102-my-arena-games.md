@@ -38,7 +38,7 @@ On 2026-12-31 an agent read the owner's Arena games of four days and found somet
 
 - Anything during a match: no live view, no advice, no watching of the file. It reads when the person presses a button.
 - Replays of Arena games, moments worth another look, practice against a matchup, and written reasons. Each would be a spec of its own.
-- A guess at the kind of deck the opponent played. The page shows colors and cards, and the person types the kind.
+- A guess of the page at the kind of deck the opponent played. Here the page shows colors and cards, and the person types the kind. See open question 6.
 - Draft and sealed, and a login, an upload or any request to Arena or to another website.
 - Matches of more than one game as one result. Each game counts by itself. No such match was in the logs seen so far.
 - A model, and any use of these games for training.
@@ -155,3 +155,4 @@ Every row shows wins and losses as numbers. A percentage stands beside them only
 3. **On which computer?** Arena and its logs are on the PC, the app usually runs on the Mac. Arena deletes old logs, so reading soon after playing matters. Suggestion: run the app on the PC for this, with `--arena=` and Arena's folder. A copy of the logs and the card file in a folder on the Mac works as well, with the same option.
 4. **When are two decks the same?** A deck changes by a few cards from day to day. Suggestion: the same commander, or two thirds of the cards in common. The agent used more than 40 common cards, which is nearly the same for a deck of 60.
 5. **From how many games on is there a percentage?** Under that, the page shows only wins and losses. Suggestion: 20. With fewer, one game moves it by more than five points.
+6. **Should the page name the opponent's deck itself, and say so when it disagrees?** The idea: "You thought that was green landfall, but it was really Selesnya tokens." It needs rules for what makes a deck one kind or another, about 100 lines more, which does not fit here. Suggestion: yes, in a spec of its own right after this one. This spec already saves what it needs, the colors and the cards seen. Then: the guess and the person's word are two fields, and neither replaces the other. The guess comes from the colors and from what the cards seen do, such as landfall, tokens or one creature type, and shows these cards as its reason. It speaks up only when the cards contradict the person's word, and with few cards it says that it has not seen enough.
