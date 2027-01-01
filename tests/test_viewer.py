@@ -5406,7 +5406,6 @@ Object.assign(SCENARIOS,{
 async facesFollowTheLife(){
     const at=(ada,ben,more)=>{const f=picture(more);f.players[0].life=ada;f.players[1].life=ben;return f};
     const shows=(P,ada,ben,say)=>eq([faceOf(P,'.me').img.src,faceOf(P,'.them').img.src],['/ada.svg'+ada,'/ben.svg'+ben],say);
-    const looks=(P,say)=>eq([P.$('.me .life').textContent,P.$('.them .life').textContent].length,2,say);
     // a finished game, looked at from its last picture back to its first
     const frames=[at(20,20),at(9,4,{at:1,nlog:1}),at(14,0,{at:2,nlog:2})];
     const S=watched(frames[0],{frames,live:false,result:'Ada wins on turn 1',ended:0});const P=await page(S);await P.pass(3000);
@@ -5429,12 +5428,14 @@ async ringForCommanderDamage(){
     const name='<img src=x onerror=a()> Danitha',hit=(d,more)=>[{by:'Ben',n:name,d}].concat(more||[]);
     const at=(n,cd)=>{const f=picture({at:n,nlog:n});Object.assign(f.players[0],{life:30,cz:[],cmd:[],cd});return f};
     const shows=(P,d,look,say)=>{const{face,img,ring,num}=faceOf(P,'.me'),said=d?`${d} of 21 damage from ${name}`:'';
-        eq([ring.hidden,num.hidden,face.title,img.src],[!d,!d,said,'/ada.svg'+look],say);
-        if(d)eq([ring.getAttribute('role'),ring.getAttribute('aria-label'),num.textContent,ring.style['--full'],ring.children.length],
-            ['img',said,`${d}/21`,`${d/21*360}deg`,0],say)};
-    const frames=[at(0,[]),at(1,hit(11,[{by:'Ben',n:'Other',d:3}])),at(2,hit(18,[{by:'Ben',n:'Other',d:18-1}])),at(3,hit(21))];
+        // the text is given once: on the ring, and for a mouse on the number, which no screen reader reads
+        eq([ring.hidden,num.hidden,ring.title,num.title,face.title,img.src],[!d,!d,said,said,undefined,'/ada.svg'+look],say);
+        if(d)eq([ring.getAttribute('role'),ring.getAttribute('aria-label'),num.getAttribute('aria-hidden'),num.textContent,ring.style['--full'],ring.children.length],
+            ['img',said,'true',`${d}/21`,`${Math.min(d,21)/21*360}deg`,0],say)};
+    // the commander with the most damage is not always the first
+    const frames=[at(0,[]),at(1,[{by:'Ben',n:'Other',d:3},...hit(11)]),at(2,hit(18,[{by:'Ben',n:'Other',d:17}])),at(3,hit(25))];
     const S=watched(frames[0],{frames,live:false,result:'Ben wins on turn 1',ended:0});const P=await page(S);await P.pass(3000);
-    shows(P,21,'#skeleton','the last picture');
+    shows(P,25,'#skeleton','the last picture, with the ring full');
     await P.press(P.$('#prev'));shows(P,18,'#beaten','back');
     await P.press(P.$('#prev'));shows(P,11,'','the highest, not the sum');
     eq(P.$('.me .face').all().filter(e=>e.tagName=='IMG').length,1,'the name stays text');

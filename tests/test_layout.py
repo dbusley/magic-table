@@ -956,7 +956,9 @@ const RING=`(()=>[...document.querySelectorAll('.side')].map(side=>{const face=s
     const hits=[[n.left+2,n.top+n.height/2],[n.left+n.width/2,n.top+2],[n.left+n.width/2,n.top+n.height/2],[n.left+n.width/2,n.bottom-2],[n.right-2,n.top+n.height/2]];
     for(const[x,y]of hits)if(document.elementFromPoint(x,y)!=num)out.push('number covered at '+[x,y]+' by '+document.elementFromPoint(x,y).outerHTML.slice(0,80));
     for(const[x,y]of[[o.left+1,o.top+o.height/2],[o.right-1,o.top+o.height/2],[o.left+o.width/2,o.top+1]])if(!face.contains(document.elementFromPoint(x,y)))out.push('ring covered at '+[x,y])}
-  return{size:img.offsetWidth+'x'+img.offsetHeight,look:img.getAttribute('src'),turn:side.classList.contains('turn'),num:num.hidden?'':num.textContent,title:face.title,out}}))()`;
+  // what a mouse that rests on the middle of the picture is told
+  face.scrollIntoView({block:'center'});const m=img.getBoundingClientRect(),under=document.elementFromPoint(m.left+m.width/2,m.top+m.height/2).closest('[title]');
+  return{size:img.offsetWidth+'x'+img.offsetHeight,look:img.getAttribute('src'),turn:side.classList.contains('turn'),num:num.hidden?'':num.textContent,title:under?under.title:'',out}}))()`;
 const faced=async size=>{const{at,run,comes,check}=await open(size),narrow=size[0]<861,want=narrow?'30x30':'52x52';
   const by=damage=>[{by:'Ben',name:'Danitha Capashen, Paragon',damage}];
   const board=(a,b,hit,yourTurn)=>ask(['pass','next','turn'],{yourTurn,you:Object.assign({},you,{life:a},hit&&{commanderDamage:by(hit)}),them:Object.assign({},them,{life:b},hit&&{commanderDamage:by(hit)})});
@@ -979,8 +981,40 @@ const faced=async size=>{const{at,run,comes,check}=await open(size),narrow=size[
         const ringed=await run(FACEBOXES);await run(plainly);const bare=await run(FACEBOXES);
         check(ringed==bare,`${at} ${hit} damage${tight?', tight':''}: the ring moves something: ${ringed} from ${bare}`);
         await comes(board(17,12,hit,yourTurn));await sleep(900)}}}};
+// a narrow page keeps its footer and the open graph at the bottom: a face that is scrolled behind them is behind them,
+// as the life beside it is, and takes no click from Back. This is the page of somebody who watches
+const behind=async size=>{const{T,at,cdp,run,until,check}=await open(size);
+  // the lower hand is long, so that the table has to be scrolled to its foot. Two turns, for the graph and for Back
+  const turn=n=>Object.assign({},frame,{turn:n,at:n-6,players:frame.players.map((p,k)=>Object.assign({},p,{cz:[],cmd:[],cd:[{by:'Ben',n:'Danitha Capashen, Paragon',d:18}]},
+    !k&&{hand:Array.from({length:30},(_,i)=>({i:400+i,n:'Mountain'}))}))});
+  T.frames.splice(0,1,turn(6),turn(7));
+  T.over={people:undefined,pilots:["Forge's AI","Forge's AI"]};
+  await cdp('Page.navigate',{url:'about:blank'});await cdp('Page.navigate',{url:`http://127.0.0.1:${T.server.address().port}/`});
+  await until(`document.querySelectorAll('.face>b:not([hidden])').length==2&&document.querySelector('#pos').value=='1'`);await sleep(900);
+  // the table scrolls by itself here: this brings the part of your half to where the bar at the bottom lies over the table
+  const BRING=`const bring=(e,bar)=>{const t=document.querySelector('#table');scrollTo(0,0);t.scrollTop=0;
+    const b=bar.getBoundingClientRect(),c=t.getBoundingClientRect(),y=(Math.max(b.top,c.top)+Math.min(b.bottom,c.bottom))/2,a=e.getBoundingClientRect();
+    t.scrollTop=a.top+a.height/2-y;
+    // and the window, for what the table cannot scroll: the bar stays at its place
+    const m=e.getBoundingClientRect();scrollBy(0,Math.max(0,m.top+m.height/2-y));return e.getBoundingClientRect()};`;
+  const held=async bar=>{const got=await run(`(()=>{${BRING}const out=[];let seen=0;const bar=document.querySelector('${bar}');
+    for(const sel of['.face>.av','.face>b','.life']){const a=bring(document.querySelector('.me '+sel),bar),x=a.left+a.width/2,y=a.top+a.height/2,c=bar.getBoundingClientRect();
+      if(!c.height||y<c.top||y>c.bottom)continue;seen++;const top=document.elementFromPoint(x,y);if(!bar.contains(top))out.push(sel+' lies over it: '+top.outerHTML.slice(0,80))}
+    return{seen,out}})()`);check(got.seen==3&&!got.out.length,`${at} behind ${bar}: ${JSON.stringify(got)}`)};
+  await held('footer');
+  // a click on Back, at a place where your face is behind it
+  const spot=await run(`(()=>{${BRING}const back=document.querySelector('#prev'),a=bring(document.querySelector('.me .face'),back),b=back.getBoundingClientRect(),
+    l=Math.max(a.left,b.left),r=Math.min(a.right,b.right),t=Math.max(a.top,b.top),d=Math.min(a.bottom,b.bottom,document.querySelector('#table').getBoundingClientRect().bottom);
+    return r-l>3&&d-t>3?[(l+r)/2,(t+d)/2]:null})()`);
+  check(spot,`${at}: the face does not come behind Back`);
+  if(spot){for(const type of['mousePressed','mouseReleased'])await cdp('Input.dispatchMouseEvent',{type,x:spot[0],y:spot[1],button:'left',clickCount:1});
+    await sleep(500);check(await run(`document.querySelector('#pos').value=='0'`),`${at}: a click on Back at the place of the face did not reach it`)}
+  await run(`scrollTo(0,0);document.querySelector('#table').scrollTop=0;document.querySelector('#odds').click()`);await sleep(500);
+  await held('#curve')};
 """
-FACES_PAGE = script(FACES + 'try{await Promise.all([[1440,813],[390,844]].map(faced))}')
+FACES_PAGE = script(
+    FACES + 'try{await Promise.all([...[[1440,813],[390,844]].map(faced),...[[375,667],[700,600],[390,844],[800,600]].map(behind)])}'
+)
 
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
