@@ -528,3 +528,4 @@ Not specs yet. In the order that seems most useful.
 79. **Brawl and Commander with a friend.** A friend can take a seat in both formats, and gets the pictures of two 100-card decks. The owner picks both decks. Built in spec 097.
 80. **Take a spell back.** A person can take back a spell at the question for its target, X or mode, is asked also when there is only one legal target, and no click fails without a word. Drafted as spec 099.
 81. **Faces that show the life.** Ada and Ben look worried under 10 life, beaten up under 5, and are skeletons at 0. In Commander the damage from one commander counts too, with a ring that is full at 21. Drafted as spec 100.
+82. **Commander in plain sight.** Why a game ended after 21 damage, the real cost on the card, a bar that keeps its height, lines for what the log leaves out, and refusals with a reason. From a match in Brawl and Commander. Drafted as spec 101.
