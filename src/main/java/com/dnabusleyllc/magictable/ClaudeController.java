@@ -8,12 +8,14 @@ import forge.card.mana.ManaCost;
 import forge.card.mana.ManaCostShard;
 import forge.game.*;
 import forge.game.ability.AbilityKey;
+import forge.game.ability.AbilityUtils;
 import forge.game.ability.ApiType;
 import forge.game.card.*;
 import forge.game.combat.*;
 import forge.game.cost.*;
 import forge.game.event.GameEventPlayerPriority;
 import forge.game.keyword.*;
+import forge.game.mana.ManaConversionMatrix;
 import forge.game.mana.ManaCostBeingPaid;
 import forge.game.phase.*;
 import forge.game.player.*;
@@ -22,6 +24,7 @@ import forge.game.spellability.*;
 import forge.game.staticability.*;
 import forge.game.trigger.*;
 import forge.game.zone.*;
+import forge.util.Lang;
 import forge.util.collect.*;
 import java.io.*;
 import java.nio.file.*;
@@ -402,6 +405,19 @@ public class ClaudeController extends PlayerControllerAi {
     return ask("choose", title, opts, min, max, i -> choice("#" + i, "text", opts.get(i)));
   }
 
+  /**
+   * Who is asked while the other one pays a spell sees the board as it is. Run the return after.
+   */
+  private Runnable othersLive() {
+    for (Player p : getGame().getPlayers())
+      if (p != player && p.getController() instanceof ClaudeController c && c.held != null) {
+        Held was = c.held;
+        c.held = null;
+        return () -> c.held = was;
+      }
+    return () -> {};
+  }
+
   private static SeatView.Choice choice(String id, String kind, String label) {
     return new SeatView.Choice(id, kind, label, null, 0, "", "", "", 0);
   }
@@ -419,6 +435,7 @@ public class ClaudeController extends PlayerControllerAi {
       out.println("? " + title + "  [choose " + min + (max != min ? ".." + max : "") + "]");
       if (opts.size() > 45) out.println("    (" + opts.size() + " options; type the name)");
       else for (int i = 0; i < opts.size(); i++) out.println("    #" + i + " " + opts.get(i));
+      Runnable held = othersLive();
       show(
           () ->
               new SeatView.Question(
@@ -437,6 +454,7 @@ public class ClaudeController extends PlayerControllerAi {
         return new ArrayList<>(z.subList(0, min + (hi > min ? RND.nextInt(hi - min + 1) : 0)));
       }
       String s = next();
+      held.run();
       if (takesBack && s.equalsIgnoreCase("none")) throw new TakenBack(false);
       if (s.equalsIgnoreCase("pass") && (title.startsWith("ATTACK") || title.startsWith("BLOCKS")))
         continue;
@@ -1717,8 +1735,7 @@ public class ClaudeController extends PlayerControllerAi {
       int top = otherX >= 0 ? otherX : seat.person ? highestX(sa) : 10;
       int least =
           otherX >= 0 && sa.hasParam("XMin")
-              ? forge.game.ability.AbilityUtils.calculateAmount(
-                  sa.getHostCard(), sa.getParam("XMin"), sa)
+              ? AbilityUtils.calculateAmount(sa.getHostCard(), sa.getParam("XMin"), sa)
               : 0;
       List<Integer> may =
           IntStream.rangeClosed(least, top)
@@ -1739,7 +1756,7 @@ public class ClaudeController extends PlayerControllerAi {
       // A person is not playWithRollback's: what it could not play is not tried again that turn.
       ok =
           seat.person
-              ? asking(paid, false, () -> casts(paid), back(paid))
+              ? asking(paid, paid.getPayCosts(), false, () -> casts(paid), back(paid))
               : Boolean.valueOf(playWithRollback(paid, a -> askTargets(a)));
     } finally {
       paying = false;
@@ -1786,21 +1803,22 @@ public class ClaudeController extends PlayerControllerAi {
   /** The board as the others saw it before a spell left its place for the stack. */
   record Held(SeatView.Side side, String picture) {}
 
-  /** Set while a cost of that spell is asked, and shown to the others in place of the board. */
+  /** Set from before a person's spell moves until it is paid or back, and shown to the others. */
   volatile Held held;
 
   /** A payment whose costs a person is asked about. */
   private static final class Payment {
     final Card host;
     final boolean must;
-    final Held before;
-    final CardCollection given = new CardCollection();
+    final CardCollection given = new CardCollection(), tapping = new CardCollection();
     boolean asked, mana;
 
-    Payment(Card host, boolean must, Held before) {
+    final Cost cost;
+
+    Payment(Card host, Cost cost, boolean must) {
       this.host = host;
+      this.cost = cost;
       this.must = must;
-      this.before = before;
     }
   }
 
@@ -1815,19 +1833,16 @@ public class ClaudeController extends PlayerControllerAi {
    * Runs this, asking a person for what its costs take. null if the person took it back, or was
    * told that it could not be paid.
    */
-  private Boolean asking(SpellAbility sa, boolean must, BooleanSupplier pay, Runnable back) {
+  private Boolean asking(
+      SpellAbility sa, Cost cost, boolean must, BooleanSupplier pay, Runnable back) {
     if (!seat.person) return pay.getAsBoolean();
     Payment before = payment;
-    Card host = sa.getHostCard();
-    boolean tapped = host.isTapped();
-    int waiting = getGame().getTriggerHandler().getWaitingTriggerCount();
-    payment = new Payment(host, must, sa.isSpell() ? seen() : null);
+    Held was = held;
+    if (sa.isSpell()) held = seen();
+    payment = new Payment(sa.getHostCard(), cost, must);
     try {
       if (pay.getAsBoolean()) return true;
       if (!payment.asked) return false;
-      // Forge leaves a {T} that it paid before it found that it could not go on.
-      host.setTapped(tapped);
-      getGame().getTriggerHandler().clearWaitingTriggersFrom(waiting);
       err("The game could not pay this.");
     } catch (TakenBack e) {
       if (back != null) back.run();
@@ -1835,6 +1850,7 @@ public class ClaudeController extends PlayerControllerAi {
     } finally {
       for (Card c : payment.given) c.setUsedToPay(false);
       payment = before;
+      held = was;
     }
     return null;
   }
@@ -1876,15 +1892,25 @@ public class ClaudeController extends PlayerControllerAi {
       CostPartMana part,
       SpellAbility sa,
       String prompt,
-      forge.game.mana.ManaConversionMatrix matrix,
+      ManaConversionMatrix matrix,
       boolean effect) {
+    BooleanSupplier pay = () -> super.payManaCost(toPay, part, sa, prompt, matrix, effect);
+    return payment == null ? pay.getAsBoolean() : withMana(pay);
+  }
+
+  /** Runs this, in which Forge chooses what pays mana and asks nothing. */
+  private boolean withMana(BooleanSupplier mana) {
     Payment now = payment;
-    // What pays mana is Forge's to choose.
-    if (now != null) now.mana = true;
+    // What is tapped for the cost cannot be tapped for mana too, by convoke or a Springleaf Drum.
+    List<Card> down = now.tapping.stream().filter(c -> !c.isTapped()).toList();
+    down.forEach(c -> c.setTapped(true));
+    boolean was = now.mana;
+    now.mana = true;
     try {
-      return super.payManaCost(toPay, part, sa, prompt, matrix, effect);
+      return mana.getAsBoolean();
     } finally {
-      if (now != null) now.mana = false;
+      now.mana = was;
+      down.forEach(c -> c.setTapped(false));
     }
   }
 
@@ -1897,6 +1923,7 @@ public class ClaudeController extends PlayerControllerAi {
     if (canSetupTargets) getAi().doTrigger(sa, true);
     asking(
         sa,
+        sa.getPayCosts(),
         sa.getPayCosts().isMandatory(),
         () -> ComputerUtil.playNoStack(player, sa, getGame(), true),
         null);
@@ -1908,6 +1935,7 @@ public class ClaudeController extends PlayerControllerAi {
     return Boolean.TRUE.equals(
         asking(
             sa,
+            sa.getPayCosts(),
             false,
             () -> ComputerUtil.playNoStack(c.getController(), sa, getGame(), true),
             null));
@@ -1930,10 +1958,7 @@ public class ClaudeController extends PlayerControllerAi {
         top = top < 0 ? most : Math.min(top, most);
       }
       if (top >= 0 && sa.hasParam("XMax"))
-        top =
-            Math.min(
-                top,
-                forge.game.ability.AbilityUtils.calculateAmount(card, sa.getParam("XMax"), sa));
+        top = Math.min(top, AbilityUtils.calculateAmount(card, sa.getParam("XMax"), sa));
     } catch (RuntimeException e) {
       note("(no highest X for " + sa.getHostCard().getName() + ": " + e + ")");
     }
@@ -1965,13 +1990,44 @@ public class ClaudeController extends PlayerControllerAi {
     Payment now = c.payment;
     if (now == null || now.mana || !sa.getHostCard().equals(now.host)) return null;
     try {
-      return c.picked(sa, part, effect);
+      PaymentDecision picked = c.picked(sa, part, effect);
+      if (picked != null) c.affordable(sa, effect);
+      return picked;
     } catch (TakenBack e) {
       throw e;
     } catch (RuntimeException e) {
       c.note("(could not work out a cost of " + sa.getHostCard().getName() + ")");
       return null;
     }
+  }
+
+  /**
+   * Refuses the picks, before anything is paid, where the mana cannot be paid with them set aside.
+   */
+  private void affordable(SpellAbility sa, boolean effect) {
+    // To work these out, Forge asks which creature to sacrifice.
+    if (sa.isEmerge() || sa.isOffering()) return;
+    CardCollection aside = CardLists.filter(payment.given, Card::isUsedToPay);
+    if (payment.cost.hasTapCost()) {
+      aside.add(sa.getHostCard());
+      payment.tapping.add(sa.getHostCard());
+    }
+    boolean payable =
+        withMana(
+            () ->
+                ComputerUtilMana.getManaAbilitiesToPayCost(
+                        ComputerUtilMana.calculateManaCost(
+                            payment.cost, sa, player, true, 0, effect),
+                        sa,
+                        player,
+                        effect,
+                        aside,
+                        null,
+                        aside,
+                        aside,
+                        0)
+                    != null);
+    if (!payable) throw new TakenBack(true);
   }
 
   private PaymentDecision picked(SpellAbility sa, CostPart part, boolean effect) {
@@ -2079,6 +2135,7 @@ public class ClaudeController extends PlayerControllerAi {
           || c.getManaAbilities().stream()
               .anyMatch(m -> m.getPayCosts().hasSpecificCostType(CostSacrifice.class)))
         c.setUsedToPay(true);
+    if (part instanceof CostTapType) payment.tapping.addAll(picked);
     return PaymentDecision.card(picked);
   }
 
@@ -2154,7 +2211,6 @@ public class ClaudeController extends PlayerControllerAi {
       payment.asked = true;
       takesBack = !payment.must;
       total = need;
-      held = payment.before;
       List<Integer> r;
       try {
         int most = need == 0 ? n : from.size();
@@ -2162,7 +2218,6 @@ public class ClaudeController extends PlayerControllerAi {
       } finally {
         takesBack = false;
         total = 0;
-        held = null;
       }
       List<Card> picked = r.stream().distinct().map(from::get).toList();
       if (picked.size() < r.size()) err("need each one once");
@@ -2177,7 +2232,7 @@ public class ClaudeController extends PlayerControllerAi {
     String words = part.getDescriptiveType();
     // A script's own filter is put into words.
     if (words.equals(part.getType()))
-      words = forge.util.Lang.getInstance().describeValidList(part.getType().replace(';', ','));
+      words = Lang.getInstance().describeValidList(part.getType().replace(';', ','));
     return words
         .replaceFirst("^(an?|another) ", "")
         .replace("other ", "")
@@ -2192,7 +2247,7 @@ public class ClaudeController extends PlayerControllerAi {
 
   private static String counted(int n, String noun) {
     // Not Lang.nounWithNumeral, which spells the number out.
-    return n + " " + (n == 1 ? noun : forge.util.Lang.getPlural(noun));
+    return n + " " + (n == 1 ? noun : Lang.getPlural(noun));
   }
 
   // ---- paying for a card that counts colors
@@ -2397,6 +2452,7 @@ public class ClaudeController extends PlayerControllerAi {
     return Boolean.TRUE.equals(
         asking(
             sa,
+            cost,
             false,
             () -> new CostPayment(cost, sa).payComputerCosts(new AiCostDecision(player, sa, true)),
             null));
@@ -2602,6 +2658,7 @@ public class ClaudeController extends PlayerControllerAi {
       return Boolean.TRUE.equals(
           asking(
               spell,
+              spell.getPayCosts(),
               spell.getPayCosts().isMandatory(),
               () -> ComputerUtil.playStack(spell, player, getGame()),
               back));
