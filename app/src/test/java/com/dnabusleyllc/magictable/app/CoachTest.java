@@ -986,6 +986,34 @@ class CoachTest {
     return said.put("why", "Why.").toString();
   }
 
+  // Spec 088: in the other player's end step the page has no Pass until my turn, so Pass is that.
+  @Test
+  void passStandsForNextInTheirEndStep() throws Exception {
+    Path folder =
+        folder(
+            temp.resolve("folder"),
+            priority(false).replace("MAIN1", "END_OF_TURN"),
+            priority(false),
+            type());
+    tell(folder, "coach-ask", picks("next"));
+    try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
+      Table table = table(folder, new Pilots(folder, server.url()), LOCAL);
+      try (var game = play(folder, table)) {
+        for (int decision = 1; decision <= 2; decision++) {
+          game.waitFor(decision);
+          said(game, decision, "ready");
+          assertEquals("", game.answer(decision, "pass"));
+        }
+        game.waitFor(3);
+        assertEquals("", game.answer(3, "#0"));
+        game.end();
+      }
+    }
+    JsonNode replay = TableTest.replayOf(game(folder));
+    assertTrue(entry(replay, 1).get("followed").asBoolean(), entry(replay, 1).toString());
+    assertFalse(entry(replay, 2).get("followed").asBoolean(), entry(replay, 2).toString());
+  }
+
   @Test
   void savesWhatWasSaidAndDone() throws Exception {
     Path folder =
