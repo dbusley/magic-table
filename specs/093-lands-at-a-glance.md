@@ -131,10 +131,10 @@ If the table cannot work out the mana of a land, both fields are left out for it
 - **AC-12** A nonbasic land is a card with its picture, for both players and for a friend. It is a tile in a low window and without a picture. Basic lands are tiles.
   Check: tests/test_viewer.py::Seat.test_nonbasic_lands_have_their_picture
 
-- **AC-14** At 1440x813, 4 creatures keep their pictures beside 2 nonbasic lands, and 5 beside 3, with the lands as tiles. With 2 creatures and 3 nonbasic lands both have pictures.
-  Check: tests/test_layout.py::Layout.test_lands_make_room_for_creatures
 - **AC-13** In a game with a person the app passes `m` and `mo` on for a land on the battlefield, to both seats and to who watches, and for no card in another zone.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java::manaOfALandIsPassedOn
+- **AC-14** At 1440x813, 4 creatures keep their pictures beside 2 nonbasic lands, and 5 beside 3, with the lands as tiles. With 2 creatures and 3 nonbasic lands both have pictures.
+  Check: tests/test_layout.py::Layout.test_lands_make_room_for_creatures
 
 ## 6. Context files
 
