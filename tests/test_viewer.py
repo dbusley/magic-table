@@ -849,6 +849,81 @@ class Page(unittest.TestCase):
     def test_an_older_replay_looks_as_before(self):
         self.assertEqual(played()['olderReplay'], 'ok', played()['olderReplay'])
 
+    def names_of(self, all, mine=(), about=None):
+        return dict(all=sorted(all), mine=sorted(mine), about=about or ['Land'] * len(all))
+
+    def test_find_a_card_name(self):
+        names = self.names_of(
+            ['Barad-d\u00fbr', 'Hallowed Fountain', 'Barn Owl', 'Scalding Tarn', 'Starnheim', 'Tarn']
+            + ['Tarnished Citadel', "Urza's Saga"]
+        )
+
+        def find(typed, shown=(), of=names):
+            return pure(('findNames', typed, of, list(shown)))[0]
+
+        self.assertEqual(pure(('plainName', "  Lim-D\u00fbl's  Vault! ")), ['lim duls vault'])
+        self.assertEqual(find('barad dur'), ['Barad-d\u00fbr'])
+        self.assertEqual(find('urzas saga'), ["Urza's Saga"])
+        self.assertEqual(find('foun hal'), ['Hallowed Fountain'])
+        self.assertEqual(find('ountai'), ['Hallowed Fountain'])
+        self.assertEqual(find('halowed fontain'), ['Hallowed Fountain'])
+        # one name for each group, in the order of the groups
+        want = ['Tarn', 'Tarnished Citadel', 'Scalding Tarn', 'Starnheim', 'Barn Owl']
+        self.assertEqual(find('tarn'), want)
+        # in a group: shown, then of the own deck, then the others, each in alphabetical order
+        caves = self.names_of([f'Cave {x}' for x in 'ABCDEFGHIJ'], ['Cave H', 'Cave D'])
+        want = [f'Cave {x}' for x in 'JDHABCEF']
+        self.assertEqual(find('cave', ['Cave J'], caves), want)
+        self.assertEqual(find('', ['Cave J', 'Nothing'], caves), ['Cave J', 'Cave D', 'Cave H'])
+        self.assertEqual(find('?!', ['Cave J'], caves), [])
+        # a better group stands before one that is shown
+        self.assertEqual(find('tarn', ['Barn Owl'])[0], 'Tarn')
+
+    def test_a_name_that_is_nearly_right(self):
+        names = self.names_of(['Reef', 'Shark', 'Fountain'])
+
+        def find(typed):
+            return pure(('findNames', typed, names, []))[0]
+
+        # words of 4 and 5 letters: one letter wrong, missing, too many, or two that changed places
+        for typed in ('reaf', 'shzrk', 'shrk', 'reeef', 'shrak', 'eref'):
+            self.assertTrue(find(typed), typed)
+        for typed in ('rzaf', 'shzzk', 'shk', 'zhrak', 'rzzef'):
+            self.assertEqual(find(typed), [], typed)
+        # longer words: two
+        for typed in ('fzuntain', 'funtain', 'foountain', 'fuontain', 'fzuntzin', 'funtin'):
+            self.assertEqual(find(typed), ['Fountain'], typed)
+        for typed in ('fzuntzzn', 'fntin', 'fooountainn'):
+            self.assertEqual(find(typed), [], typed)
+
+    def test_a_card_by_its_description(self):
+        def reef(name, colors, creature):
+            text = f'{{T}}: Add mana.\n{name} becomes a 4/4 {creature} creature. It\'s still a land.'
+            return name, f'Land\n{colors}\n{text}'
+
+        cards = dict(
+            [
+                reef('Restless Reef', 'blue black', 'blue and black Shark'),
+                reef('Restless Spire', 'blue red', 'blue and red Elemental'),
+                reef('Restless Cottage', 'black green', 'black and green Horror'),
+                ('Darkslick Shores', 'Land\nblue black\n{T}: Add {U} or {B}.'),
+                ('Shark Typhoon', 'Enchantment\nblue\nCycling {X}{1}{U}'),
+            ]
+            + [(f'Cave {x}', 'Land\n{T}: Add {C}.') for x in 'ABCDEFGHIJKL']
+        )
+        names = self.names_of(cards, about=[cards[n] for n in sorted(cards)])
+        want = dict(names=['Restless Reef'], count=1)
+        for typed in ('shark land', 'that black blue land that can become a 4/4 shark'):
+            self.assertEqual(pure(('describedNames', typed, names, [])), [want], typed)
+        for typed in ('shark zebra', 'that can become a', ''):
+            got = pure(('describedNames', typed, names, []))
+            self.assertEqual(got, [dict(names=[], count=0)], typed)
+        # an s at the end of a long word does not matter
+        self.assertEqual(pure(('describedNames', 'sharks creatures', names, [])), [want])
+        got = pure(('describedNames', 'add land', names, ['Cave L']))[0]
+        self.assertEqual(got['count'], 16)
+        self.assertEqual(got['names'], ['Cave L'] + [f'Cave {x}' for x in 'ABCDEFG'])
+
     @staticmethod
     def call(name, *args):
         block = re.search(r'(?s)// pure:start\n(.*?)// pure:end', HTML)[1]
@@ -2333,7 +2408,8 @@ const calls = JSON.parse(SENT());
 const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE: () => FORGE,
     clicks, steps, since, wentBy, seatKey, checked, problem, result, lives, actions, losses, onStack,
     costsAfter, needsButton, phaseMoves, sounds, wearing, pile, textOf, wardNote, logLine, aim, targeted, keywords,
-    coaching, advised, reviewed, sorted, drawn, struck, look};
+    coaching, advised, reviewed, sorted, drawn, struck, look, plainName, findNames, describedNames,
+    shownByThem};
 const plain = (k, v) => v instanceof Map ? Object.fromEntries(v) : v;
 process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args)), plain));
 """
@@ -2469,7 +2545,8 @@ async function friendsPort(S,url,o,json){
     if(S.decks)a.decks=S.decks;
     if(S.ended!=null)a.ended=S.ended;
     if(S.decision&&S.decision!=+q.get('decision')){const view=a.seat.view=JSON.parse(JSON.stringify(S.view));
-        if(view.you){view.you.name=seat;view.them.name=seat=='Ben'?'Ada':'Ben'}}
+        if(view.you){view.you.name=seat;view.them.name=seat=='Ben'?'Ada':'Ben'}
+        if(S.names)a.seat.names=S.names}
     return json(a)}
 async function serve(S,url,o){
     (S.all=S.all||[]).push([url,(o&&o.headers)||{},(o&&o.body)||'',o&&o.signal&&o.signal.ms]);
@@ -2519,7 +2596,9 @@ async function serve(S,url,o){
         if(S.coach)a.seat.coach=S.coach;
         if(S.decision&&S.decision!=+q.get('decision')){a.seat.view=JSON.parse(JSON.stringify(S.view));
             // a saved view may be of the other seat
-            if(a.seat.view.you){a.seat.view.you.name=as;a.seat.view.them.name=as=='Ben'?'Ada':'Ben'}}}
+            if(a.seat.view.you){a.seat.view.you.name=as;a.seat.view.them.name=as=='Ben'?'Ada':'Ben'}
+            // the card names of a question that asks for one (spec 086)
+            if(S.names)a.seat.names=S.names}}
     return json(a)}
 
 const settle=()=>new Promise(r=>setImmediate(()=>setImmediate(r)));
@@ -2656,6 +2735,8 @@ const WORDS=[
     "theirs CLEANUP | Ben has an ability of Bone Miser on the stack. | Bone Miser resolves.",
     "theirs CLEANUP | Ben's turn: cleanup step. | Goes on to your turn."];
 const V=name=>JSON.parse(JSON.stringify(INPUT.views[name][0])),eq=assert.deepStrictEqual;
+// the card names of a question (spec 086)
+const NAMED=(all,mine,about)=>({all,mine:mine||[],about:about||all.map(()=>'Land\n{T}: Add {C}.')});
 // a small question made by hand
 const ask=(kind,choices,more)=>Object.assign({phase:'MAIN1',yourTurn:true,you:{name:'Ada'},them:{name:'Ben'},
     question:{kind,title:'',min:1,max:1,choices}},more);
@@ -2701,6 +2782,77 @@ async answers(){
     assert(!P.off(P.button('Let it resolve')));
     await P.press('Let it resolve');
     eq(P.posts().at(-1),{as:'Ada',game:'g1',decision:6,answer:'ok'})},
+async pickACardName(){
+    const names=NAMED(['Barad-d\u00fbr','Hallowed Fountain','Island',"Urza's Saga"]);
+    const S=server({decision:5,view:V('name'),names});const P=await page(S);let box=P.$('#card');
+    const rows=()=>P.$('#names').children,marked=()=>rows().filter(r=>r.getAttribute('aria-selected')=='true').map(r=>r.own);
+    const type=t=>{box.value=t;box.oninput()};
+    eq([box.getAttribute('role'),box.getAttribute('aria-controls'),P.$('#names').getAttribute('role')],['combobox','names','listbox']);
+    type('fount');eq(rows().map(r=>r.own),['Hallowed Fountain']);assert(P.off(P.button('Done')));
+    await P.press(rows()[0]);eq([box.value,S.posts],['Hallowed Fountain',[]]);
+    assert(!P.off(P.button('Done')));await P.press('Done');eq(P.posts().map(x=>x.answer),['Hallowed Fountain']);
+    await comes(P,V('name'),6,{names});box=P.$('#card');type('a');
+    const all=rows().map(r=>r.own);assert(all.length>2,all.join());
+    await P.type(box,'ArrowDown');await P.type(box,'ArrowDown');
+    eq([marked(),box.getAttribute('aria-activedescendant')],[[all[1]],'name-1']);
+    await P.type(box,'ArrowUp');eq(marked(),[all[0]]);
+    await P.type(box,'Escape');eq([marked(),box.getAttribute('aria-activedescendant')],[[],null]);
+    await P.type(box,'ArrowDown');await P.type(box,'Enter');eq([box.value,S.posts.length,marked()],[all[0],1,[]]);
+    await P.type(box,'Enter',true);eq(S.posts.length,1,'held down');
+    await P.type(box,'Enter');eq(P.posts().map(x=>x.answer),['Hallowed Fountain',all[0]]);
+    await comes(P,V('name'),7,{names});box=P.$('#card');type('BARAD dur');await P.type(box,'Enter');
+    eq(P.posts().at(-1).answer,'Barad-d\u00fbr')},
+async noName(){
+    const names=NAMED(['Hallowed Fountain',"Urza's Saga"]),WRONG='No card has exactly this name. Pick one from the list.';
+    const S=server({decision:5,view:V('name'),names});const P=await page(S);let box=P.$('#card');
+    const type=t=>{box.value=t;box.oninput()},said=()=>P.$('#wrong').textContent;
+    eq(said(),'');
+    for(const text of['halowed fontain','Hallowed','saga']){type(text);eq(said(),WRONG,text);
+        assert(P.off(P.button('Done')),text);await P.press('Done');await P.type(box,'Enter');eq(S.posts,[],text)}
+    type('qqqq');eq(said(),'No card like this can be named here.');
+    type(' urzas saga ');eq(said(),'');await P.type(box,'Enter');eq(P.posts().map(x=>x.answer),["Urza's Saga"]);
+    await comes(P,V('name'),6,{names:NAMED([])});eq(said(),'No card like this can be named here.')},
+async boxWithoutNames(){
+    const S=server({decision:5,view:V('name')});const P=await page(S);const box=P.$('#card');
+    eq([P.$('#names'),box.getAttribute('role')],[null,null]);
+    box.value=' Anything at all ';box.oninput();assert(!P.off(P.button('Done')));await P.type(box,'Enter');
+    eq(P.posts().map(x=>x.answer),['Anything at all'])},
+async namesAsText(){
+    const bad='<img src=x onerror=alert(1)>';
+    const S=server({decision:5,view:V('name'),names:NAMED([bad],[bad],['Land\n<b>{T}</b> img'])});
+    const P=await page(S);const box=P.$('#card'),row=()=>P.$('#names').children[0];
+    eq([row().own,row().children.map(c=>c.tagName)],[bad,['EM']]);
+    box.value='img land';box.oninput();eq(row().children[0].textContent,'In your deck \u00b7 <b>{T}</b> img');
+    eq(P.$('#ch').all().filter(e=>/^(IMG|B)$/.test(e.tagName)),[]);
+    await P.press(row());eq(box.value,bad)},
+async namesShown(){
+    const names=NAMED(['Blood Crypt','Breeding Pool','Hallowed Fountain','Island','Sacred Foundry','Steam Vents','Temple Garden'],['Blood Crypt','Temple Garden']);
+    const view=V('name');view.them.name='Ben';view.them.hand=[{name:'Island'}];
+    view.them.battlefield=[{id:901,name:'Sacred Foundry',faceDown:true,zone:'Battlefield'}];
+    view.said=[{kind:'revealed',zone:'Hand',cards:[{name:'Breeding Pool'}],of:1}];
+    const first=picture();first.players[1].gy=[{i:902,n:'Hallowed Fountain'}];first.players[0].gy=[{i:903,n:'Island'}];
+    const S=server({decision:5,view,names,frames:[first],revealed:[{pictures:1,zone:'Hand',cards:['Steam Vents'],of:1}]});
+    const P=await page(S);const box=P.$('#card'),rows=()=>P.$('#names').children.map(r=>r.textContent);
+    eq(rows(),['Breeding PoolBen has shown it','Hallowed FountainBen has shown it','Steam VentsBen has shown it','Blood CryptIn your deck','Temple GardenIn your deck']);
+    box.value='e';box.oninput();
+    eq(rows(),['Breeding PoolBen has shown it','Hallowed FountainBen has shown it','Steam VentsBen has shown it','Temple GardenIn your deck','Sacred Foundry'])},
+async pickADescribedCard(){
+    const reef='Land\nblue black\n{T}: Add {U} or {B}.\n{2}{U}{B}: Until end of turn, Restless Reef becomes a 4/4 blue and black Shark creature. It\'s still a land.';
+    const lands=[...'ABCDEFGHIJKL'].map(x=>'Cave '+x);
+    const all=[...lands,'Restless Reef','Shark Typhoon'];
+    const about=all.map(n=>n=='Restless Reef'?reef:n=='Shark Typhoon'?'Enchantment\nblue\nCycling {X}{1}{U}':'Land\n{T}: Add {C}.');
+    const names=NAMED(all,[],about);
+    const S=server({decision:5,view:V('name'),names});const P=await page(S);let box=P.$('#card');
+    const rows=()=>P.$('#names').children,type=t=>{box.value=t;box.oninput()};
+    type('shark');eq(rows().map(r=>r.own),['Shark Typhoon','Restless Reef']);
+    assert(rows()[1].textContent.startsWith('Restless Reef{2}{U}{B}: Until end of turn'),rows()[1].textContent);
+    type('add land');eq([rows().length,P.$('#fits').textContent],[8,'13 cards fit. Add a word.']);
+    type('shark land');eq([rows().map(r=>r.own),P.$('#fits').textContent],[['Restless Reef'],'']);
+    assert(P.off(P.button('Done')));await P.type(box,'Enter');await P.press('Done');eq(S.posts,[],'a description is never sent');
+    await P.press(rows()[0]);eq([box.value,S.posts],['Restless Reef',[]]);await P.type(box,'Enter');
+    await comes(P,V('name'),6,{names});box=P.$('#card');type('shark land');
+    await P.type(box,'ArrowDown');await P.type(box,'Enter');eq([box.value,S.posts.length],['Restless Reef',1]);
+    await P.type(box,'Enter');eq(P.posts().map(x=>x.answer),['Restless Reef','Restless Reef'])},
 async soon(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
     await P.press('Pass');S.asked=[];await P.pass(1900);
@@ -7779,6 +7931,36 @@ class Seat(unittest.TestCase):
         got = played()
         for name in names:
             self.assertEqual(got[name], 'ok', name + ': ' + got[name])
+
+    def test_names_the_opponent_has_shown(self):
+        self.played('namesShown')
+        # the page's own reading of it, with the opponent's hand in the data
+        face = dict(name='Sacred Foundry', faceDown=True)
+        them = dict(name='Ben', battlefield=[face], hand=[dict(name='Island')], exile=[face])
+        token = dict(i=2, n='Shark', k=1)
+        side = dict(hand=[dict(i=3, n='Island')], gy=[], ex=[dict(i=0, n='')], bf=[token])
+        ben = dict(side, name='Ben', gy=[dict(i=4, n='Fire // Ice')])
+        ada = dict(side, name='Ada', bf=[dict(i=5, n='Forest')])
+        frames = [dict(players=[ada, ben], stack=[dict(n='Opt', by='Ben'), dict(n='Duress', by='Ada')])]
+        revealed = [dict(zone='Hand', cards=['Steam Vents'])]
+        asked = view('name', them=them, said=[dict(kind='revealed', cards=[dict(name='Swamp')])])
+        got = pure(('shownByThem', frames, asked, revealed, 'Ada'))
+        self.assertEqual(got, [['Fire', 'Ice', 'Opt', 'Steam Vents', 'Swamp']])
+
+    def test_pick_a_card_name(self):
+        self.played('pickACardName')
+
+    def test_a_text_that_is_no_name(self):
+        self.played('noName')
+
+    def test_a_box_without_names(self):
+        self.played('boxWithoutNames')
+
+    def test_names_are_text(self):
+        self.played('namesAsText')
+
+    def test_pick_a_described_card(self):
+        self.played('pickADescribedCard')
 
     def test_paying_a_cost(self):
         self.played('payingACost')

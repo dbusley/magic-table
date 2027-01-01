@@ -554,6 +554,40 @@ class PersonTest {
     return with;
   }
 
+  /** A view of the stand-in, and after it the card names that the table sends with it. */
+  static String named(String view, String mark) {
+    return view + ",\"names\":{\"all\":[\"" + mark + "\"],\"mine\":[],\"about\":[\"Land\"]}";
+  }
+
+  // Spec 086, AC-5
+  @Test
+  void namesComeWithTheQuestion() throws Exception {
+    Path folder = asks(temp.resolve("names"), KEEP);
+    tell(folder, "views-Ada", named(KEEP, "Zzname") + "\n" + PRIORITY + "\n");
+    tell(folder, "views-Ben", KEEP + "\n");
+    try (Game game = play(folder, "me", "me")) {
+      JsonNode seat = game.waitFor(1);
+      assertEquals("[\"Zzname\"]", seat.get("names").get("all").toString());
+      assertEquals("[\"Land\"]", seat.get("names").get("about").toString());
+      assertTrue(seat.has("view"));
+      assertFalse(seat.get("view").has("names"));
+      // A page that has the question already, the other seat and a page that watches.
+      assertFalse(game.table().shown("live", 0, 0, "Ada", 1).toString().contains("Zzname"));
+      until(
+          "Ben's question",
+          () ->
+              game.table().shown("live", 0, 0, "Ben", 0).path("seat").path("decision").asInt()
+                  == 1);
+      assertFalse(game.table().shown("live", 0, 0, "Ben", 0).toString().contains("Zzname"));
+      assertFalse(game.table().shown("live", 0, 0).toString().contains("Zzname"));
+      assertEquals("", game.answer(1, "#0"));
+      // The next question has none.
+      JsonNode next = game.waitFor(2);
+      assertTrue(next.has("view"));
+      assertFalse(next.has("names"));
+    }
+  }
+
   @Test
   void reloadComesBack() throws Exception {
     String hand = revealing(PRIORITY, "Hand", 4, "Duress").toString();
