@@ -2,6 +2,7 @@
 
 import functools, gzip, json, os, re, shutil, subprocess, sys, tempfile, unittest
 from html.parser import HTMLParser
+from xml.etree import ElementTree
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1685,6 +1686,61 @@ class Page(unittest.TestCase):
         self.assertIn("el('span','meta',x.text)", side)
         self.assertIn('dataset.n=x.name', side)
 
+    def test_the_look_at_each_life(self):
+        lives = [40, 20, 10, 9, 5, 4, 1, 0, -3]
+        got = pure(*[('look', dict(life=n)) for n in lives], ('look', {}), ('look', dict(life=None)))
+        worried, beaten, dead = '#worried', '#beaten', '#skeleton'
+        self.assertEqual(
+            got, ['', '', '', worried, worried, beaten, beaten, dead, dead, '', '']
+        )
+
+    @unittest.skipUnless(NODE, 'Node is not installed: check AC-2 of spec 100 by hand')
+    def test_faces_follow_the_life(self):
+        self.assertEqual(played()['facesFollowTheLife'], 'ok')
+
+    def test_the_look_after_commander_damage(self):
+        def of(*damage, life=30):
+            cd = [dict(by='Ben', n=f'Commander {i}', d=d) for i, d in enumerate(damage)]
+            return dict(life=life, cd=cd)
+
+        self.assertEqual(
+            pure(('struck', {}), ('struck', of()), ('struck', of(3, 11)), ('struck', of(11, 3))),
+            [0, 0, 11, 11],
+        )
+        # never the sum of two
+        self.assertEqual(pure(('struck', of(11, 11)), ('look', of(11, 11))), [11, ''])
+        cases = [of(11), of(12), of(16), of(17), of(20), of(21), of(12, life=4), of(17, life=9)]
+        cases += [of(2, 21), of(21, life=0)]
+        self.assertEqual(
+            pure(*[('look', p) for p in cases]),
+            ['', '#worried', '#worried', '#beaten', '#beaten', '#skeleton', '#beaten', '#beaten']
+            + ['#skeleton', '#skeleton'],
+        )
+
+    @unittest.skipUnless(NODE, 'Node is not installed: check AC-4 of spec 100 by hand')
+    def test_a_ring_for_commander_damage(self):
+        self.assertEqual(played()['ringForCommanderDamage'], 'ok')
+
+    def test_faces_are_only_drawings(self):
+        for name in ('ada.svg', 'ben.svg'):
+            root = ElementTree.parse(os.path.join(ROOT, name)).getroot()
+            ids = [e.get('id') for e in root.iter() if e.get('id')]
+            for look in ('worried', 'beaten', 'skeleton'):
+                self.assertIn(look, ids, name)
+            for e in root.iter():
+                tag = e.tag.rsplit('}', 1)[-1]
+                self.assertNotIn(
+                    tag, ('script', 'foreignObject', 'image', 'a', 'use', 'animate', 'set'), name
+                )
+                said = list(e.attrib.values()) + ([e.text or ''] if tag == 'style' else [])
+                for key in e.attrib:
+                    key = key.rsplit('}', 1)[-1]
+                    self.assertFalse(key.startswith('on'), (name, key))
+                    self.assertNotIn(key, ('href', 'src'), name)
+                for value in said:
+                    self.assertNotRegex(value, r'(?i)//|@import|javascript:|data:', name)
+                    self.assertNotRegex(value, r'url\((?!#)', name)
+
     def test_casting_a_commander(self):
         danitha, ardenn = 'Danitha Capashen, Paragon', 'Ardenn, Intrepid Archaeologist'
 
@@ -2277,7 +2333,7 @@ const calls = JSON.parse(SENT());
 const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE: () => FORGE,
     clicks, steps, since, wentBy, seatKey, checked, problem, result, lives, actions, losses, onStack,
     costsAfter, needsButton, phaseMoves, sounds, wearing, pile, textOf, wardNote, logLine, aim, targeted, keywords,
-    coaching, advised, reviewed, sorted, drawn};
+    coaching, advised, reviewed, sorted, drawn, struck, look};
 const plain = (k, v) => v instanceof Map ? Object.fromEntries(v) : v;
 process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args)), plain));
 """
@@ -5344,6 +5400,56 @@ const layer=P=>P.$('#fx').children.map(e=>e.className+' '+e.textContent);
 const push=async(P,f)=>{P.S.frames.push(f);const n=P.S.frames.length;for(let i=0;i<200&&+P.$('#pos').max!=n-1;i++)await P.pass(10);assert.strictEqual(+P.$('#pos').max,n-1)};
 // a live game that someone watches
 const watched=(first,more)=>server(Object.assign({people:null,person:false,frames:[first],cards:CARDS},more));
+// spec 100: the picture of one half, and the parts of its ring
+const faceOf=(P,half)=>{const face=P.$(half+' .face'),[img,ring,num]=face.children;return{face,img,ring,num}};
+Object.assign(SCENARIOS,{
+async facesFollowTheLife(){
+    const at=(ada,ben,more)=>{const f=picture(more);f.players[0].life=ada;f.players[1].life=ben;return f};
+    const shows=(P,ada,ben,say)=>eq([faceOf(P,'.me').img.src,faceOf(P,'.them').img.src],['/ada.svg'+ada,'/ben.svg'+ben],say);
+    const looks=(P,say)=>eq([P.$('.me .life').textContent,P.$('.them .life').textContent].length,2,say);
+    // a finished game, looked at from its last picture back to its first
+    const frames=[at(20,20),at(9,4,{at:1,nlog:1}),at(14,0,{at:2,nlog:2})];
+    const S=watched(frames[0],{frames,live:false,result:'Ada wins on turn 1',ended:0});const P=await page(S);await P.pass(3000);
+    shows(P,'','#skeleton','the last picture of a finished game');
+    await P.press(P.$('#prev'));shows(P,'#worried','#beaten','looking back');
+    await P.press(P.$('#prev'));shows(P,'','','the first');
+    await P.press(P.$('#next'));shows(P,'#worried','#beaten','a replay goes on');
+    await P.press(P.$('#next'));shows(P,'','#skeleton','life gained is a better look');
+    eq(faceOf(P,'.me').img.alt,'');eq(faceOf(P,'.me').face.hidden,false);
+    // live, and with a question: the look follows the life beside it
+    const view=V('land');view.you.life=4;view.them.life=0;
+    const live=await page(server({decision:5,view,frames:[at(20,20)]}));
+    shows(live,'#beaten','#skeleton','the view of a question');
+    eq([live.$('.me .life').textContent,live.$('.them .life').textContent],['4','0']);
+    // another name has no picture
+    const other=at(3,3);other.players[0].name='Cat';other.players[1].name='Dog';
+    const Q=await page(watched(other));
+    eq([faceOf(Q,'.me').face.hidden,faceOf(Q,'.them').face.hidden,faceOf(Q,'.me').img.src],[true,true,undefined])},
+async ringForCommanderDamage(){
+    const name='<img src=x onerror=a()> Danitha',hit=(d,more)=>[{by:'Ben',n:name,d}].concat(more||[]);
+    const at=(n,cd)=>{const f=picture({at:n,nlog:n});Object.assign(f.players[0],{life:30,cz:[],cmd:[],cd});return f};
+    const shows=(P,d,look,say)=>{const{face,img,ring,num}=faceOf(P,'.me'),said=d?`${d} of 21 damage from ${name}`:'';
+        eq([ring.hidden,num.hidden,face.title,img.src],[!d,!d,said,'/ada.svg'+look],say);
+        if(d)eq([ring.getAttribute('role'),ring.getAttribute('aria-label'),num.textContent,ring.style['--full'],ring.children.length],
+            ['img',said,`${d}/21`,`${d/21*360}deg`,0],say)};
+    const frames=[at(0,[]),at(1,hit(11,[{by:'Ben',n:'Other',d:3}])),at(2,hit(18,[{by:'Ben',n:'Other',d:18-1}])),at(3,hit(21))];
+    const S=watched(frames[0],{frames,live:false,result:'Ben wins on turn 1',ended:0});const P=await page(S);await P.pass(3000);
+    shows(P,21,'#skeleton','the last picture');
+    await P.press(P.$('#prev'));shows(P,18,'#beaten','back');
+    await P.press(P.$('#prev'));shows(P,11,'','the highest, not the sum');
+    eq(P.$('.me .face').all().filter(e=>e.tagName=='IMG').length,1,'the name stays text');
+    // the line in the bar stays
+    assert(P.$('.me .bar').textContent.includes(`11 commander damage from ${name} (Ben)`));
+    await P.press(P.$('#prev'));shows(P,0,'','before any damage');
+    eq([faceOf(P,'.them').ring.hidden,faceOf(P,'.them').num.hidden],[true,true],'none for who was not hit');
+    // a game that is not Commander has none
+    const plain=await page(watched(picture()));shows(plain,0,'','no commanders');
+    // a person's seat, from the view of a question, for both halves
+    const view=V('land');view.you.life=view.them.life=30;
+    view.you.commanderDamage=[{by:'Ben',name,damage:13}];view.them.commanderDamage=[{by:'Ada',name,damage:1}];
+    const seat=await page(server({decision:5,view}));
+    shows(seat,13,'#worried','the seat');
+    eq([faceOf(seat,'.them').num.textContent,faceOf(seat,'.them').img.src],['1/21','/ben.svg'])}});
 // a question whose board has these creatures of yours, each of which can attack
 const attackers=(bf,theirs)=>{const v=ask('attack',bf.map((c,i)=>({id:'#'+i,kind:'attack',label:'#'+i,card:c})),{phase:'COMBAT_DECLARE_ATTACKERS',cards:CARDS});
     Object.assign(v.question,{min:0,max:bf.length});v.you.battlefield=bf;v.them.battlefield=theirs||[];v.you.life=v.them.life=20;return v};
