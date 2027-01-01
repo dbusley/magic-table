@@ -687,6 +687,44 @@ class SeatViewTest {
         told, list(view(b), "said").stream().map(o -> str(map(o), "text")).toList(), b.text());
   }
 
+  // Spec 088, AC-3
+  @Test
+  void aFizzledSpellIsTold() {
+    Board b = new Board();
+    var bear = b.yours("Grizzly Bears");
+    b.theyCast("Bitter Triumph", bear);
+    // Its target is gone when it resolves.
+    b.game.getAction().moveToGraveyard(bear, null);
+    b.game.getStack().resolveStack();
+    // A spell that resolves, and a line of this type that names a card in a hand, reach no seat.
+    b.theyCast("Shock", b.you);
+    b.game.getStack().resolveStack();
+    var log = b.game.getGameLog();
+    log.add(GameLogEntryType.STACK_RESOLVE, "Colossal Dreadmaw (55) - returned to Hand.");
+    assertTrue(
+        log.getLogEntries(null).stream()
+            .anyMatch(e -> e.toString().startsWith("Resolve Stack: Shock")));
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+    String fizzled = "Resolve Stack: Bitter Triumph ability fizzles.";
+    var told = list(view(b), "said").stream().map(o -> str(map(o), "text")).toList();
+    assertTrue(told.contains(fizzled), told.toString());
+    assertEquals(
+        List.of(fizzled), told.stream().filter(l -> l.startsWith("Resolve Stack:")).toList());
+    assertFalse(b.text().contains("Colossal Dreadmaw"), b.text());
+    assertEquals(1, b.text().split("Resolve Stack:", -1).length - 1, b.text());
+    assertTrue(OpenLog.open(fizzled));
+    for (String hidden :
+        List.of(
+            "Resolve Stack: Shock (3) - Shock (3) deals 2 damage to Ben.",
+            "Resolve Stack: Bitter Triumph (3) ability fizzles.",
+            fizzled + "\nBen draws Duress (5).",
+            "Ben draws Duress (5).\n" + fizzled,
+            fizzled + " Ben draws Duress.",
+            "Add To Stack: " + fizzled)) {
+      assertFalse(OpenLog.open(hidden), hidden);
+    }
+  }
+
   @Test
   void cardTextOpensNoLine() {
     assertFalse(OpenLog.open("Add To Stack: AI cast of card #12 was taken back"));

@@ -254,6 +254,34 @@ class PersonTest {
     assertEquals(List.of(), seatThreads(id));
   }
 
+  // Spec 088, AC-1
+  @Test
+  void theFirstHandCanBeRead() throws Exception {
+    // The first picture of a game: nothing is on a battlefield, and Ben has not been asked yet.
+    Path folder = asks(temp.resolve("game"));
+    ObjectNode first = object(EARLY);
+    for (JsonNode player : first.get("players")) {
+      ((ObjectNode) player).putArray("bf");
+    }
+    tell(folder, "pictures", first + "\n");
+    tell(folder, "views-Ada", KEEP + "\n");
+    Files.delete(folder.resolve("decks/views"));
+    try (Game game = play(folder, "me", "me")) {
+      until("Ada's question and Ben's picture", () -> game.seat().path("decision").asInt() == 1);
+      JsonNode theirs = game.table().shown("live", 0, 0, "Ben", 0);
+      JsonNode hand = theirs.at("/frames/0/players/1/hand");
+      assertFalse(hand.isEmpty(), theirs.toString());
+      for (JsonNode card : hand) {
+        String name = card.get("n").asString();
+        JsonNode text = theirs.get("cards").path(name);
+        JsonNode printed = first.get("cards").get(name);
+        for (String field : List.of("cost", "type", "text", "col")) {
+          assertEquals(printed.get(field), text.get(field), name + " " + field);
+        }
+      }
+    }
+  }
+
   @Test
   void playsAGame() throws Exception {
     ObjectNode kept = object(PRIORITY);

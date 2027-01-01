@@ -1054,12 +1054,14 @@ final class Table {
             ? picks.equals(did)
             : picks.stream().sorted().toList().equals(did.stream().sorted().toList());
     if (!same && kind.equals("priority") && picks.size() == 1 && did.size() == 1) {
-      // Two Mountains are the same move, and so are these two in the person's own turn.
+      // Two Mountains are the same move, and so are these two in the person's own turn and in the
+      // other player's end step, where the page has only Pass (spec 088).
       String one = Coach.withoutId(label(choices, picks.get(0)));
       String other = Coach.withoutId(label(choices, did.get(0)));
       same =
           one.equals(other)
-              || view.path("yourTurn").asBoolean(false)
+              || (view.path("yourTurn").asBoolean(false)
+                      || view.path("phase").asString("").equals("END_OF_TURN"))
                   && Set.of(picks.get(0), did.get(0)).equals(Set.of("pass", "next"));
     }
     return entry.put("followed", told && same);

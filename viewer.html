@@ -26,6 +26,8 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 .bar .pile{padding:0;border:0;background:none;color:var(--dim);text-decoration:underline dotted}
 #heap{padding:0;width:min(560px,94vw);overflow:hidden}#heap>div{max-height:84vh;overflow:auto;scroll-padding-top:72px;padding:0 18px 16px}#heap h1{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:17px;margin:0;padding:16px 0 8px}.pr{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.pr>img{flex:none;width:122px;height:170px;object-fit:contain}.pr b{display:block}.pr i{display:block;font-style:normal;color:var(--dim)}.pr p{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 #mid .ward{margin:0;font-size:11px;line-height:13px;color:var(--gold)}
+.c>.fight{position:absolute;left:-4px;right:1px;bottom:-7px;display:flex;justify-content:center;height:11px;padding:0 3px;border-radius:3px;background:var(--cink);color:var(--card);font-size:9px;line-height:11px;white-space:pre;pointer-events:none}.fight>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.fight>b{flex:none}.them .c>.fight{bottom:-4px;height:9px;line-height:9px}.them .small .c:has(>.kw):has(>.fight){padding-block:0 4px}.small .c:has(>.kw){padding-block:1px 3px}.small .c:has(>.kw)>.f{margin-top:0}
+.c .kw{display:block;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4d483d}.c.p:has(>.kw){grid-template-rows:auto auto minmax(0,1fr)}.c.p:has(>.kw)>img{grid-row:1/4}.small .c .kw{font-size:9px;line-height:11px}
 .h .c{width:104px;min-height:44px}.h .c.x{width:34px;background:#3a4f48;border-left-color:#4b635b;box-shadow:0 0 0 1px var(--edge)}.ld{background:var(--felt);border-left:5px solid var(--k,#a9a392);box-shadow:0 0 0 1px var(--edge);border-radius:6px;padding:4px 10px 4px 9px;font-size:12.5px;cursor:default}.ld em{font-style:normal;color:var(--dim)}
 .field.small{gap:6px}.small .row,.row.small{gap:6px 5px}.small .c{width:100px;min-height:54px;border-left-width:5px;font-size:11px}.small .c .f{flex-wrap:wrap}.small .c .f i{flex:1 1 0;min-width:min-content}.small .c .pt{font-size:12px;white-space:nowrap}.me .small .c.a{transform:translateY(-3px)}.them .small .c.a{transform:translateY(3px)}.small .ld{font-size:11.5px}
 .h.small .c{flex:1 0 76px;width:76px;max-width:104px;min-height:0;height:26px;justify-content:center}.h.small .c .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.h.small .c .f{display:none}.h.small .c.x{flex:0 0 22px;width:22px}/* a card from a pile keeps its name over the mark of the pile */.h.small .c.from{height:auto;min-width:90px}
@@ -63,7 +65,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #ch [aria-pressed=true]>span::before{content:"\2713  "}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#paying{display:flex;gap:6px;align-items:center}#paying>p{margin:0 6px 0 0;font-weight:650;white-space:nowrap}#ch.win>#paying{position:sticky;top:-8px;z-index:1;width:100%;margin:-8px 0 0;padding:8px 0;background:var(--felt)}#ch.win>#paying~button{max-width:100%}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}#ch>p{margin:0 6px 0 0;color:var(--dim)}
 #ch.win,#taps{position:absolute;right:8px;bottom:100%;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start;width:min(640px,calc(100% - 16px));margin:0;padding:8px;overflow:auto;background:var(--felt);border:1px solid var(--gold);border-radius:8px 8px 0 0;box-shadow:0 -6px 24px #0009}#taps{max-height:40vh}#ch.win #taps{position:static;width:100%;padding:0;border:0;box-shadow:none}#fold{flex:none}
 #pass{display:flex;flex:0 100 auto;align-self:stretch;align-items:flex-start;gap:8px;justify-content:flex-end;min-width:0}#pass:empty{display:none}#pass>div{flex:0 1 auto;width:200px;min-width:0}#pass button{width:100%;font-weight:650;padding:3px 4px;white-space:nowrap}#pass p{margin:2px 0 0;font-size:10.5px;line-height:12px;color:var(--dim)}
-#since{flex:0 1 auto;min-width:0;font-size:12.5px;color:var(--dim)}#since summary{padding:0;font-size:12.5px}#since ul{position:absolute;right:8px;z-index:5;width:min(320px,calc(100% - 16px));max-height:min(22vh,130px);margin:0;padding:5px 8px 5px 24px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;background:var(--felt);border:1px solid var(--line);border-radius:8px}@media(min-width:861px){#since ul{position:fixed}}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}
+#since{flex:0 1 auto;min-width:0;font-size:12.5px;color:var(--dim)}#since summary{padding:0;font-size:12.5px}#since ul{position:absolute;right:8px;z-index:5;width:min(320px,calc(100% - 16px));max-height:min(22vh,130px);margin:0;padding:5px 8px 5px 24px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;background:var(--felt);border:1px solid var(--line);border-radius:8px}aside>#since{flex:none;padding:7px 8px 6px;border-bottom:1px solid var(--line)}aside>#since ul{position:static;width:auto;margin-top:4px}@media(min-width:861px){.seated aside{overflow-y:auto}.seated aside>section{min-height:110px}}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}
 /* at the top of the page: its list lies over the board and moves nothing */
 #concede{padding:2px 10px;font-size:12.5px;color:var(--dim);background:none}#full{padding:2px 10px;font-size:12.5px;white-space:nowrap}#full[aria-pressed=false]{color:var(--dim);background:none}#sound{padding:2px 10px;font-size:12.5px;white-space:nowrap}#forge{position:relative;font-size:12.5px;color:var(--dim)}#forge summary{padding:0;font-size:12.5px;white-space:nowrap}#forge ul{position:fixed;right:8px;z-index:10;box-sizing:border-box;width:min(360px,calc(100vw - 16px));white-space:normal;text-align:left;max-height:40vh;margin:0;padding:8px 12px 8px 28px;overflow:auto;background:var(--felt);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0009}
 .seated header{white-space:nowrap}.seated #turn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.seated #notice{white-space:normal}
@@ -83,7 +85,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 #builder input,#b_text{display:block;width:100%;margin-top:4px;font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}#b_text{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;line-height:20px;height:40vh;min-height:172px;resize:vertical}
 #b_said{margin:10px 0 0}#b_said:empty{margin:0}#b_problems{margin:6px 0 0;padding-left:18px;max-height:22vh;overflow:auto;color:#ffab98;overflow-wrap:anywhere}#b_problems:empty{display:none}#b_problems button{text-align:left;margin:2px 0}#builder .end{flex-wrap:wrap;align-items:center}
 #invite{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}#invite label{flex:1 1 20em;display:flex;gap:8px;align-items:center;min-width:0;color:var(--dim)}#link{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}#nolink{grid-column:1/-1;margin:0;padding:16px}
-[hidden]{display:none!important}@media(max-width:560px){.two,.opts{grid-template-columns:1fr}#whose{flex-basis:100%;margin:0;text-align:center}#phases button{flex:1 1 0;max-width:58px}}
+[hidden],.dead{display:none!important}@media(max-width:560px){.two,.opts{grid-template-columns:1fr}#whose{flex-basis:100%;margin:0;text-align:center}#phases button{flex:1 1 0;max-width:58px}}
 @media(max-width:860px){/* here the page scrolls, and what is at its top must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}html,body{height:auto}body{grid-template:auto auto auto auto auto/minmax(0,1fr)}main,aside,footer{grid-column:1}aside{grid-row:3}footer{grid-row:5}#curve{grid-row:4;position:sticky;bottom:var(--foot,0);padding-inline:10px}.seated #curve{position:relative;bottom:auto}/* the button's room comes from the three buttons before it and the gaps between them, to the pixel: each gives up 14px and each gap 5px, which is 53px and one gap of 9px. So up to the slider the row is as wide as without it, the slider is as wide, and every line breaks where it did */footer:has(>#odds:not([hidden]))>:is(#prev,#play,#next){padding-inline:4px;margin-right:-5px}footer:has(>#odds:not([hidden]))>#odds{flex:none;width:53px;padding-inline:0;margin-right:-5px}footer:has(>#odds:not([hidden]))>:is(#pos,#at,#speed,#hands,#live){order:1}.seated footer{position:static}.seated header{white-space:normal}#ask{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;height:350px;padding-inline:10px}#msg{flex:none}#ask>#mid{flex:none;height:auto;max-height:36px;flex-direction:row;overflow:auto}#ask>#mid:has(>.list){height:50px;max-height:none;overflow:visible}#words{flex:none;height:auto;max-height:58px}#words:has(>#later:not([hidden]),>#rematch:not([hidden])){max-height:none}#moves{flex:1 1 0;max-width:none;height:auto;min-height:0;flex-wrap:wrap;align-content:center;justify-content:flex-end}#pass{flex:0 0 100%;flex-direction:column;align-self:auto;align-items:stretch}#pass>div{width:auto;display:flex;gap:8px;align-items:flex-start}#pass button{width:136px;flex:none}#pass p{flex:1;margin:0}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
 /* the coach (spec 067). The strip and its padding grow by the same, so all below the advice is as without one. The word on a
    suggested button lies on its edge and takes no room */
@@ -217,8 +219,13 @@ const blow=why=='life'&&lastBlow(frames,name);if(blow)out.push(`The last damage:
 return out}
 // The title at the top for an answer of /game. The decks are named only when the game is over.
 function heading(game){return game.live===false&&game.label||'Magic table'}
+// A spell whose target was gone when its turn came, in words, or ''. The page has no two z's in a row: a test
+// of the friend's page looks for them in everything that it is sent
+function wasted(line){const m=/^Resolve Stack: ([^()\n]+) ability fiz{2}les\.$/.exec(line);return m?`${m[1]} did nothing: its target was gone or could not be chosen any more.`:''}
+// Forge's notes to itself, which its texts have in brackets
+const unmarked=x=>x.replace(/ ?\[(?:Zone Changer|Added once):[^\]]*\]/g,'');
 // A line of Forge's log as a person reads it: 'Turn: Turn 7 (Ben)' gives "Ben's turn 4". Other lines are unchanged.
-function logLine(line,turns){const m=TURN.exec(line);return m?turns[+m[1]]||m[2]+"'s turn":line}
+function logLine(line,turns){const m=TURN.exec(line);return m?turns[+m[1]]||m[2]+"'s turn":wasted(line)||unmarked(line)}
 function phaseOf(frame){return Object.prototype.hasOwnProperty.call(STEPS,frame.phase)?STEPS[frame.phase]:''}
 function frameOf(frames,x){for(let i=frames.length-1;i>0;i--)if(frames[i].at<=x.at)return i;return 0}
 function thought(frames,feed,at,name){for(let i=feed.length-1;i>=0;i--){const x=feed[i];if(x.who!=name||!reason(x))continue;const f=frameOf(frames,x);if(f<=at)return frames[f].turn==frames[at].turn?x.why:''}return''}
@@ -245,19 +252,36 @@ const turned=sides(before).map((p,i)=>{const s=sides(after)[i]||{},pile=new Set(
 down=down.filter(c=>!gone.slice(0,up.length).includes(c));return up.map(x=>x[1])});
 // the log may not say which face-down card died: it is told only when each one that left the battlefield can have died
 const hidden=down.length<=unnamed?down:[];
-return sides(before).flatMap((p,i)=>{const count=new Map();for(const n of [...(p.battlefield||[]).map(c=>here.has(c.id)?'':named.get(c.id)||(hidden.includes(c)?'face-down card':'')),...turned[i]])if(n)count.set(n,(count.get(n)||0)+1);
+// a Saga that had its last chapter, or got it since, was not lost
+const lines=entryLines((after.said||[]).filter(x=>x.kind=='log').map(x=>x.text)),done=[];
+const ended=c=>{if(!/\bSaga\b/.test(c.type||''))return false;const text=(((before.cards||{})[c.name]||(after.cards||{})[c.name]||{}).text||'').replace(/\\n/g,'\n');
+const last=Math.max(0,...(text.match(/^[IV, ]+(?= \u2014)/gm)||[]).flatMap(x=>x.split(', ')).map(x=>['I','II','III','IV','V','VI'].indexOf(x.trim())+1)),lore=(c.counters||{}).LORE||0;
+return!!last&&(lore>=last||lore==last-1&&lines.some(l=>/^Add To Stack: \S+ triggered /.test(l)&&unnumbered(l).split(' triggered ')[1].split(' targeting ')[0]==c.name))};
+const out=sides(before).flatMap((p,i)=>{const count=new Map();for(const n of [...(p.battlefield||[]).map(c=>{if(here.has(c.id))return'';const n=named.get(c.id)||(hidden.includes(c)?'face-down card':'');if(!n||!ended(c))return n;done.push(`${n} is finished.`);return''}),...turned[i]])if(n)count.set(n,(count.get(n)||0)+1);
 let list=[...count].map(([n,k])=>k>1?`${k} ${n}s`:n=='face-down card'?'a '+n:n);if(!list.length)return[];
 if(list.length>5)list=[...list.slice(0,4),`${list.length-4} more`];
-return`${i?p.name:'You'} lost ${list.length>1?list.slice(0,-1).join(', ')+' and '+list[list.length-1]:list[0]}.`})}
+return`${i?p.name:'You'} lost ${list.length>1?list.slice(0,-1).join(', ')+' and '+list[list.length-1]:list[0]}.`});
+return[...done,...out]}
 // the log's lines, with a cost that was paid below the line it was paid for
-function costsAfter(lines){const out=[...lines],shown=l=>result(l)||/^(Turn|Add To Stack|Land|Discard|Mulligan): |^Combat: .* assigned /.test(l)&&!/ triggered (?!.* targeting \[[^\]])/.test(l);
+function costsAfter(lines){const out=[...lines],shown=l=>result(l)||/^(Turn|Add To Stack|Land|Discard|Mulligan): |^Combat: .* assigned /.test(l)&&!/ triggered (?!.* targeting (?:\[\] )*\[[^\]])/.test(l);
 for(let i=0;i<out.length;i++){const went=WENT.exec(out[i]);if(!went)continue;
 let j=i+1;while(j<out.length&&!shown(out[j]))j++;
 const used=/^Add To Stack: \S+ activated (.*?)(?: targeting \[.*)?$/.exec(out[j]||'');
 if(used&&unnumbered(used[1])==unnumbered(went[1])){[out[i],out[j]]=[out[j],out[i]];i=j}}
 return out}
 function nextPhase(frames,at,phase){for(let i=at+1;i<frames.length;i++){const f=frames[i],was=frames[i-1];if(phaseOf(f)==phase&&(was.turn!=f.turn||phaseOf(was)!=phase))return i}return-1}
-function actions(frames,feed,cards,at){
+// For each picture, what its log calls the creatures that attack: ' (1)' by id, or '' where no other has its name.
+// A creature keeps its number while its combat lasts. Where no picture shows the fight, the lines say who attacked,
+// and the picture before has their order
+function called(pictures){let nth={},was=[],turn,before=[];return pictures.map(f=>{
+const on=f.players.flatMap(p=>p.bf),now=on.filter(c=>c.a),held=f.turn==turn?was:[];nth=Object.assign({},nth);
+const note=list=>{const n=numbered(list.map(c=>[c.i,c.n]));for(const c of list)nth[c.i]=n[c.i]||''};
+const told=entryLines(f.log).flatMap(l=>{const m=/^Combat: \S+ assigned (.*) to attack /.exec(l);return m?[...m[1].matchAll(/\((\d+)\)/g)].map(x=>+x[1]):[]});
+const same=now.every(c=>held.includes(c.i));if(!same)note(now);
+if(told.some(i=>!held.includes(i)&&!now.some(c=>c.i==i))){for(const i of told)nth[i]='';
+const list=[before,on].map(board=>board.filter(c=>told.includes(c.i))).find(x=>x.length==told.length);if(list)note(list)}
+was=!now.length?[]:same?held:now.map(c=>c.i);turn=f.turn;before=on;return nth})}
+function actions(frames,feed,cards,at,numbers=(t=>i=>t[i])(called(frames))){
 const out=[],used=new Set(),owner={},names=Object.keys(cards).sort((a,b)=>b.length-a.length),bare=s=>s.replace(/ \(\d+\)/g,'');
 let turn=0,active='',open=[];
 for(let i=0;i<=at&&i<frames.length;i++){const f=frames[i],players=f.players.map(p=>p.name);let j=0;
@@ -273,22 +297,25 @@ if(i&&f.nlog-frames[i-1].nlog>40)add('','Some moves here may be missing','',-1);
 if(!f.log.some(l=>l.startsWith('Turn: '))){turn=f.turn;active=f.turn?f.active:''}
 for(const full of costsAfter(entryLines(f.log))){const kind=(/^([A-Za-z ]+): /.exec(full)||['',''])[1],line=full.slice(kind?kind.length+2:0),n=j++;let m;const said=result(full);
 if(said)add('','= '+said,'',n).res=1;
+else if(wasted(full))add('',wasted(full),'',n).res=1;
 else if(kind=='Turn'&&(m=/^Turn (\d+) \((.*)\)/.exec(line))){turn=+m[1];active=m[2]}
 else if(kind=='Damage'&&(m=/^(.*?)(?: \(\d+\))? deals \d+ (non-combat |combat )?damage to (.*?)\.?$/.exec(line))){
 if(m[2]=='combat ')continue;const id=(/\((\d+)\)$/.exec(m[3])||[])[1];
 for(const o of open)if(o.card==m[1]&&(id?owner[id]==o.who&&o.target.includes('('+id+')'):m[3]==o.who&&o.target.split(', ').includes(o.who)))o.line.label='hit own side'}
 else if(kind=='Add To Stack'&&(m=/^(\S+) (cast|activated|triggered) (.*?)(?: targeting \[(.*?)\]?)?$/.exec(line))&&players.includes(m[1])){
-const[,who,verb,,target='']=m,card=bare(m[3]);open=open.filter(o=>o.who!=who||o.card!=card);
+const[,who,verb]=m,target=groups(m[4]).join(', '),card=bare(m[3]);open=open.filter(o=>o.who!=who||o.card!=card);
 if(verb=='triggered'&&!target)continue;
 // a spell on the stack is named by its rules text: show the card's name instead
 const to=!target?'':/\(\d+\)(, |$)/.test(target)?bare(target):target.split(', ').every(t=>players.includes(t))?target:names.find(c=>target.startsWith(c))||'a spell';
 let why=verb=='triggered'?'':take(who,chose((verb=='cast'?'cast ':'activate ')+card));
+// a trigger says at what only where that is a name, and not its own once more
+const named=aimedAt(m[4]),said=named.length?listed(named):to=='a spell'?'':to,at=said&&said!=card?' at '+said:'';
 if(to)why=[why,take(who,asked('TARGET for '+card+':'))].filter(x=>x).join('\n');
-const a=add(who,(verb=='triggered'?`${who}'s ${card} triggered`:`${who} ${verb=='cast'?'cast':'used'} ${card}`)+(to?' -> '+to:''),why,n);
+const a=add(who,verb=='triggered'?`${who}'s ${card} triggered${at}.`:`${who} ${verb=='cast'?'cast':'used'} ${card}`+(to?' -> '+to:''),why,n);
 if(to)open.push({who,card,target,line:a})}
 else if(kind=='Land'&&(m=/^(\S+) played (.*)$/.exec(line))){const card=bare(m[2]);add(m[1],`${m[1]} played ${card}`,take(m[1],chose('play '+card)),n)}
 else if(kind=='Combat'&&(m=/^(\S+) assigned (.*) to (attack|block) (.*?)\.?$/.exec(line))){const list=bare(m[2]),other=bare(m[4]),hit=m[3]=='attack';
-add(m[1],hit?`${m[1]} attacked ${other} with ${list}`:`${m[1]} blocked ${other} with ${list}`,take(m[1],asked(hit?'ATTACK':'BLOCKS',hit?list:list+' '+other)),n)}
+add(m[1],hit?`${m[1]} attacked ${other} with ${list}`:`${m[1]} blocked ${other}${numbers(i,full)[(/\((\d+)\)$/.exec(m[4])||[])[1]]||''} with ${list}`,take(m[1],asked(hit?'ATTACK':'BLOCKS',hit?list:list+' '+other)),n)}
 else if(kind=='Discard'&&(m=/^(\S+) discards (.*?)\.?$/.exec(line))){const list=bare(m[2]);add(m[1],`${m[1]} discarded ${list}`,take(m[1],asked('DISCARD',list)),n)}
 else if(kind=='Mulligan'&&(m=/^(\S+) has (kept a hand of|mulliganed down to) (\d+) cards/.exec(line)))add(m[1],`${m[1]} ${m[2][0]=='k'?'kept':'mulliganed to'} ${m[3]} cards`,take(m[1],asked('KEEP?')),n)}}
 return out}
@@ -304,8 +331,47 @@ const all=new Set(one);for(const s of two)if(!s.some(x=>one.has(x)))for(const x 
 return [...'WUBRG'].filter(x=>all.has(x)).join('')}
 // The CSS background for those colors.
 function backdrop(colors){const t=[...colors].map(c=>`var(--tint-${c.toLowerCase()})`);return t.length>1?`linear-gradient(90deg,${t.join(',')})`:t[0]||'var(--tint-n)'}
-// A card's counters as text: 'P1P1, P1P1, LORE' gives '2 +1/+1, LORE'.
-function counters(text){const n=new Map();for(const k of text?text.split(', '):[])n.set(k,(n.get(k)||0)+1);return [...n].map(([k,x])=>(x>1?x+' ':'')+(k=='P1P1'?'+1/+1':k)).join(', ')}
+// A card's counters as text: 'P1P1, P1P1, LORE' gives '2 +1/+1, LORE 1'. A Saga's lore is its chapter, so its number comes after
+function counters(text){const n=new Map();for(const k of text?text.split(', '):[])n.set(k,(n.get(k)||0)+1);return [...n].map(([k,x])=>k=='LORE'?k+' '+x:x+' '+(k=='P1P1'?'+1/+1':k)).join(', ')}
+// ' (1)', ' (2)' by id for those of [id, name] pairs, from the left, whose name another one has too
+function numbered(list){const all=new Map(),out={};for(const[id,n]of list)all.set(n,[...all.get(n)||[],id]);
+for(const ids of all.values())if(ids.length>1)ids.forEach((id,i)=>out[id]=` (${i+1})`);return out}
+// A picture that says on its creatures who blocks whom. picked has a blocker's attackers before Done, by its id
+function fights(f,picked){
+const field=new Map(f.players.flatMap(p=>p.bf.map(c=>[c.i,c]))),blocks=c=>picked[c.i]||c.b||[],nth=numbered([...field.values()].filter(c=>c.a).map(c=>[c.i,c.n]));
+const name=id=>((field.get(id)||{}).n||'a face-down card')+(nth[id]||''),by=new Map();for(const c of field.values())for(const id of blocks(c))by.set(id,[...by.get(id)||[],c.i]);
+return Object.assign({},f,{players:f.players.map(p=>Object.assign({},p,{bf:p.bf.map(c=>{const o=Object.assign({},c);
+if(blocks(c).length){o.b=blocks(c);o.blocks='blocks '+o.b.map(name).join(' and ')}if(by.has(c.i))o.by='blocked by '+by.get(c.i).map(name).join(' and ');if(nth[c.i])o.nth=nth[c.i];return o})}))})}
+const KEYWORDS=['flying','first strike','double strike','deathtouch','lifelink','trample','menace','reach','vigilance','hexproof','ward'];
+// The words of the keywords that a creature has now, from its rules text: flying, first strike, double strike and so on.
+// card: {n, text: its own rules, worn: the rules of what is attached to it}. kw is Forge's list, where a view has it
+function keywords(card){if(!card.n||card.faceDown)return[];const found=new Set(),add=x=>{const word=x.toLowerCase();if(KEYWORDS.includes(word))found.add(word)},lines=t=>(t||'').replace(/\\n/g,'\n').replace(/ ?\([^)]*\)/g,'').split('\n');
+if(card.kw)for(const k of card.kw)add((/^(first strike|double strike|\w+)/i.exec(k)||[''])[0]);
+else{
+// a line of keywords ends with no full stop. Ward with a cost in words does
+for(const line of lines(card.text))if(/^Ward\u2014/.test(line))add('ward');else if(!/\.$/.test(line))for(const part of line.split(/[,;] /))add(part.replace(/ (\{.*|\d+)$/,''));
+// what is attached gives it without a condition
+for(const text of card.worn||[])for(const sentence of lines(text).join('. ').split('. ')){const m=/^(?:Enchanted|Equipped) creature\b[^"]*?\b(?:has|gains) ([^."]*)/.exec(sentence);
+if(m&&!/\b(as long as|during|if|until)\b/i.test(sentence))for(const word of m[1].match(new RegExp(KEYWORDS.join('|'),'gi'))||[])add(word)}}
+return KEYWORDS.filter(k=>found.has(k))}
+// Forge writes the groups of targets side by side, and many of them are empty
+const groups=text=>(text||'').split('] [').filter(x=>x);
+// The names in what a line of the log says that something targets, or [] where one of them cannot be read
+function aimedAt(text){const out=[];for(const one of groups(text).flatMap(x=>x.split(/(?<=\((?:H?\d+)\)|(?:^|, )(?:Ada|Ben)), /))){
+const name=/\(H\d+\)$/.test(one)?'a face-down card':/^(Ada|Ben)$/.test(one)?one:/ - /.test(one)?unnumbered(one.split(' - ')[0]):/\(\d+\)$/.test(one)?unnumbered(one):'';
+if(!name)return[];out.push(name)}return out}
+const listed=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0];
+// What an entry of the stack says besides its name: its targets and X. entry.to is what the log's line says it targets
+function aim(entry){const to=aimedAt(entry.to),x=/\(X=(\d+)\)/.exec(entry.d||'');
+return[to.length?'at '+listed(to):'',x?'X = '+x[1]:''].filter(y=>y).join(', ')}
+// The targeting text of each entry of the last picture's stack. Forge says it in the line that puts an entry there, so
+// the pictures are followed: an entry keeps its line while it stands
+function targeted(pictures){let was=[];for(const f of pictures){
+const lines=entryLines(f.log).map(l=>/^Add To Stack: (\S+) (?:cast|activated|triggered) (.*?)(?: targeting \[(.*?)\]?)?$/.exec(l)).filter(x=>x),old=[...was],now=[];
+// new entries are at the top, so the old ones are matched from the bottom
+for(let i=f.stack.length-1;i>=0;i--){const s=f.stack[i],key=[s.by,s.n,s.d].join('\n'),k=old.map(o=>o.key).lastIndexOf(key);now[i]={key,s,old:k<0?null:old.splice(k,1)[0]}}
+was=now.map(x=>{if(x.old)return x.old;const k=lines.map(m=>m[1]==x.s.by&&unnumbered(m[2])==x.s.n).lastIndexOf(true);return{key:x.key,to:k<0?'':lines.splice(k,1)[0][3]||''}})}
+return was.map(x=>x.to)}
 // What to say about a player's commanders: [{text, name}], or [] without any.
 function commanders(player){const own=player.cmd||[],mine=new Set(own.map(c=>c.n));
 return[...own.map(c=>({text:`Commander: ${c.n}`+(c.cost?`, ${c.cost} to cast`:''),name:c.n})),
@@ -324,7 +390,8 @@ return''}
 function pictured(view){
 const you=view.you,sides=[you,...[view.them].flat()],field={},on=sides.flatMap(s=>s.battlefield||[]),fights=view.combat||[];
 for(const c of on)field[c.id]=c;
-const named=ids=>ids.map(i=>(field[i]||{}).name||'a face-down card').join(', '),plain=c=>Object.assign({i:c.id||0,n:c.name||''},c.now&&{now:c.now});
+const nth=numbered(on.filter(c=>fights.some(f=>f.attacker==c.id)).map(c=>[c.id,c.name||'a face-down card']));
+const named=ids=>ids.map(i=>((field[i]||{}).name||'a face-down card')+(nth[i]||'')).join(', '),plain=c=>Object.assign({i:c.id||0,n:c.name||''},c.now&&{now:c.now});
 const inPlay=(c,side)=>{const o=plain(c),has=on.filter(a=>a.attachedTo==c.id).map(a=>a.id),h=[(c.keywords||[]).join(', ')];
 if(c.creature)o.pt=`${c.power||0}/${c.toughness||0}`;if(c.attachedTo)o.on=c.attachedTo;
 for(const[k,x]of[['l',c.land],['k',c.token],['t',c.tapped],['s',c.sick]])if(x)o[k]=1;
@@ -337,14 +404,16 @@ if(c.attachedTo)h.push('Attached to '+named([c.attachedTo]));
 if(hit&&(hit.blockers||[]).length)h.push('Blocked by '+named(hit.blockers));
 if(has.length)h.push('Has '+named(has));
 if(h.some(x=>x))o.h=h.filter(x=>x).join('\n');return o};
+// what only a view tells of a card: its type and keywords now, and the size of a creature in your hand
+const more={};for(const c of on)more[c.id]={ty:c.type,kw:c.keywords||[]};for(const c of view.hand||[])if(c.creature)more[c.id]={size:`${c.power||0}/${c.toughness||0}`};
 const players=sides.map(s=>({name:s.name,life:s.life||0,lib:s.library||0,hand:s==you?(view.hand||[]).map(plain):Array.from({length:s.handSize||0},()=>({i:0,n:''})),gy:(s.graveyard||[]).map(plain),ex:(s.exile||[]).map(plain),bf:(s.battlefield||[]).map(c=>inPlay(c,s))}));
 // the command zone, the commanders and their damage, as the recorder has them (spec 041)
 if(sides.some(s=>s.command||s.commanders||s.commanderDamage))sides.forEach((s,i)=>Object.assign(players[i],{cz:(s.command||[]).map(plain),
 cmd:(s.commanders||[]).map(c=>({n:c.name,cast:c.cast||0,cost:c.cost||''})),cd:(s.commanderDamage||[]).map(d=>({by:d.by,n:d.name,d:d.damage}))}));
-return{turn:view.turn||0,phase:view.phase||'',active:view.yourTurn?you.name:sides[1].name,players,stack:(view.stack||[]).map(s=>({n:s.name,by:s.by,d:s.text})),log:(view.said||[]).filter(s=>s.kind=='log').map(s=>s.text)}}
+return{turn:view.turn||0,phase:view.phase||'',active:view.yourTurn?you.name:sides[1].name,players,stack:(view.stack||[]).map(s=>({n:s.name,by:s.by,d:s.text})),log:(view.said||[]).filter(s=>s.kind=='log').map(s=>s.text),more}}
 const PARTS={UPKEEP:'upkeep',DRAW:'draw step',MAIN1:'first main phase',COMBAT_BEGIN:'start of combat',COMBAT_DECLARE_ATTACKERS:'after attacks',COMBAT_DECLARE_BLOCKERS:'after blocks',COMBAT_FIRST_STRIKE_DAMAGE:'first strike damage',COMBAT_DAMAGE:'combat damage',COMBAT_END:'end of combat',MAIN2:'second main phase',END_OF_TURN:'end step',CLEANUP:'cleanup step'};
 // the table's titles that read badly as they are
-const TITLES=[[/^KEEP\? \(on the (\w+)\) bottom 0 .*$/,'Keep this hand? You are on the $1.'],[/^KEEP\? \(on the (\w+)\) bottom (\d+) .*$/,'Keep this hand? You are on the $1. $2 of these cards would go to the bottom.'],
+const TITLES=[[/^Apply\? copy a creature with Spider-Man$/,'Copy a creature with Superior Spider-Man?'],[/^KEEP\? \(on the (\w+)\) bottom 0 .*$/,'Keep this hand? You are on the $1.'],[/^KEEP\? \(on the (\w+)\) bottom (\d+) .*$/,'Keep this hand? You are on the $1. $2 of these cards would go to the bottom.'],
 // a target's state goes: all from [mine or [theirs to its number, with the brackets of the counters in it
 [/^SHARE for [^:]+: (damage|counters|prevention|amount) to (.*?)(?: \(dmg (\d+)\))?( loyalty \d+)?(?: \[(?:mine|theirs)(?:,.*)?\])?(?: id\d+)?, (\d+) left$/,(all,what,to,hurt,loyalty,left)=>`${{damage:'How much damage to',counters:'How many counters on',prevention:'How much damage to prevent for',amount:'How much for'}[what]} ${to}${hurt?`, ${hurt} damage`:''}${loyalty||''}? ${left} left.`],
 [/^TARGET for ([^:]+): (?:CARDNAME)?$/,'Choose a target for $1.'],[/^Use trigger\? ([^:]+): *$/,'Use the trigger of $1?'],[/^TARGET for ([^:]+): /,'Choose a target for $1: '],[/^MODE for ([^:]+): $/,'Choose a mode for $1.'],
@@ -395,7 +464,7 @@ if(pool.length)text+=` Floating: ${pool.map(m=>`{${m}}`).join('')}. It is gone w
 else if(q.kind=='attack')text='Which creatures attack?';
 else if(q.kind=='block')text='Which creatures block?';
 else if(costs(view))text=costWords(view,text);
-else{const name=about(text);text=text.replace(`DISCARD from ${view.you.name} - `,'DISCARD ');const rule=TITLES.find(([re])=>re.test(text));if(rule)text=text.replace(...rule);text=unnumbered(text.replace(/CARDNAME|NICKNAME/g,name))}
+else{const name=about(text);text=text.replace(`DISCARD from ${view.you.name} - `,'DISCARD ');const rule=TITLES.find(([re])=>re.test(text));if(rule)text=text.replace(...rule);text=unnumbered(unmarked(text).replace(/CARDNAME|NICKNAME/g,name))}
 return{text,from:q.min||0,to:q.max||0}}
 // The choices in words, in the table's order. Only those that the view says the same about are one entry.
 function choices(view){
@@ -411,17 +480,22 @@ const own=c=>[c.name,c.under,c.faceDown,c.zone,c.mine,c.type,c.creature,c.land,c
 const facts=c=>{const f=hit(c);return[own(c),c.attachedTo,inOrder(attached(c).map(own)),f&&[f.attacked,inOrder((f.blockers||[]).map(i=>own(field[i]||{})))],blocks(c).sort()]};
 // what may set apart two cards of one name. An attacker to block is tapped and attacking as they all are
 // told: the damage stands beside the name already
-const state=(c,attacker,tapped,told)=>{const f=hit(c);return[tapped&&c.tapped?'tapped':'',!attacker&&f?'attacking'+(f.attacked>0?' '+named([f.attacked]):''):'',!attacker&&f&&(f.blockers||[]).length?'blocked by '+named(f.blockers):'',blocks(c).length?'blocking '+named(blocks(c)):'',
+const state=(c,attacker,tapped,told)=>{const f=hit(c);return[tapped&&c.tapped?'tapped':'',!attacker&&f?'attacking'+(f.attacked>0?' '+named([f.attacked]):''):'',!attacker&&f&&(f.blockers||[]).length?'blocked by '+named(f.blockers):'',blocks(c).length?'blocking '+blocks(c).map(i=>name(field[i]||{})+(nth[i]||'')).join(' and '):'',
 c.sick?'new':'',c.token&&!/Token/.test(c.name)?'token':'',c.damage&&!(told&&c.creature)?c.damage+' damage':'',counters(Object.entries(c.counters||{}).flatMap(([k,n])=>k=='LOYALTY'?[]:Array(n).fill(k)).join(', ')),c.planeswalker&&c.zone=='Battlefield'?'loyalty '+(c.loyalty||0):'',(c.keywords||[]).join(', '),c.chosenType,
 ...attached(c).map(a=>'with '+name(a)),c.attachedTo&&field[c.attachedTo]?'on '+name(field[c.attachedTo]):'',...stacked(c).map(i=>c.zone=='Stack'?stack[i].text:stack[i].card==c.id?`${stack[i].name} on the stack`:`named by ${stack[i].name} on the stack`)].filter(x=>x).join(', ')};
 // attackers and planeswalkers that are called the same are numbered: blocking one is not blocking another
 const targets=[...new Set((q.choices||[]).map(c=>c.other).filter(x=>x))],called=c=>name(c)+pt(c);
+// attackers of one name have numbers, from the left as they lie
+const nth=numbered(on.filter(c=>hit(c)||q.kind=='block'&&targets.includes(c.id)).map(c=>[c.id,name(c)]));
+// a land that may enter untapped says what yes and no do
+const pays=/^Pay (?:Pay )?(\d+ life) for (.+?): \?$/.exec(q.title||''),shock=pays&&/If you don.t, it enters tapped/.test(((view.cards||{})[pays[2]]||{}).text||'');
 const target=c=>{const same=targets.filter(i=>field[i]&&called(field[i])==called(c));return called(c)+(same.length>1?` (${same.indexOf(c.id)+1} of ${same.length})`:'')};
 const places={Hand:'in hand',Graveyard:'in the graveyard',Exile:'in exile',Library:'in the library',Stack:'on the stack'};
 for(const c of q.choices||[]){const card=c.card||{},n=c.card?name(card):about(q.title||''),other=field[c.other]||{};let text=c.label,hint=c.card?state(card,false,c.kind!='card',/^(attack|block|card|activate|tap|trigger)$/.test(c.kind)):'';
 const hurt=card.creature&&card.damage?n+pt(card):n;
 // yes and no do not answer whether to keep a hand
 if(c.kind=='text'&&/^KEEP\? /.test(q.title||''))text={yes:'Keep',no:'Mulligan'}[c.label]||text;
+if(c.kind=='text'&&shock)text={yes:'Pay '+pays[1],no:'It enters tapped'}[c.label]||text;
 if(c.kind=='play'||c.kind=='cast'){const way=(c.text||'').replace(/(^|, )idle$/,'');text=c.kind=='play'?`Play ${n}`:`Cast ${n}`+(way?' with '+way:'')+(c.cost?', '+c.cost:'');hint=card.zone=='Hand'?'':`From ${card.mine?'your':foe+"'s"} ${(card.zone||'').toLowerCase()}`.replace(/From .* exile/,'From exile')
 // a commander costs {2} more for each time it was cast from the command zone
 if(card.zone=='Command'){hint+=' zone';const cast=c.kind=='cast'&&card.mine&&((view.you.commanders||[]).find(x=>x.name==card.name)||{}).cast;
@@ -429,11 +503,13 @@ if(cast){text+=` plus {${2*cast}}`;hint+=`. You cast it from there ${cast==1?'on
 else if(c.kind=='activate')text=`Use ${hurt}: ${c.text||c.cost}`;
 else if(c.kind=='tap')text=`Tap ${hurt} for ${c.color}`;
 else if(c.kind=='attack')text=`${n}${pt(card)}${card.creature&&card.damage?',':''} attacks `+(c.other?target(other)+(other.planeswalker?` (loyalty ${other.loyalty||0})`:''):foe);
-else if(c.kind=='block'){text=`${n}${pt(card)}${card.creature&&card.damage?',':''} blocks ${target(other)}`+(c.needs>1?`, needs ${c.needs} blockers`:'');const its=state(other,true,false,true);hint=[hint,its&&`${name(other)}: ${its}`].filter(x=>x).join('; ')}
+else if(c.kind=='block'){text=`${n}${pt(card)}${card.creature&&card.damage?',':''} blocks ${nth[c.other]?name(other)+pt(other)+'\u0001':target(other)}`+(c.needs>1?`, needs ${c.needs} blockers`:'');const its=state(other,true,false,true);hint=[hint,its&&`${name(other)}: ${its}`].filter(x=>x).join('; ')}
 else if(c.kind=='card'){text=`${n}${pt(card)}, ${card.mine?'yours':foe+"'s"}`+(card.zone=='Battlefield'?card.tapped?', tapped':'':places[card.zone]?', '+places[card.zone]:'');if(q.total)hint=[hint,'counts '+c.text].filter(x=>x).join('. ')}
 else if(c.kind=='trigger'){text=`${hurt}: ${c.text}`;hint=''}
 else if(c.id=='pass'||c.id=='next'||c.id=='turn'||c.id=='ok'){text={pass:'Pass',next:view.yourTurn?'Pass this phase':'Pass until my turn',turn:'End turn',ok:'Let it resolve'}[c.id];hint=skips(c.id,view)}
-text=unnumbered(text.replace(/CARDNAME|NICKNAME/g,n));hint=unnumbered(hint.replace(/CARDNAME|NICKNAME/g,n));
+text=unnumbered(unmarked(text).replace(/CARDNAME|NICKNAME/g,n)).replace('\u0001',nth[c.other]);hint=unnumbered(unmarked(hint).replace(/CARDNAME|NICKNAME/g,n));
+// in the other player's end step it does what Pass does
+if(c.id=='next'&&!view.yourTurn&&view.phase=='END_OF_TURN')continue;
 // cards on the stack and in exile can differ in ways that no field tells
 const base=JSON.stringify([c.kind,c.cost,(c.text||'').split(`(${card.id})`).join(''),c.color,c.needs,c.other,c.card?[facts(card),/Stack|Exile/.test(card.zone)&&card.id]:c.label]);
 // two choices about one card are never one
@@ -558,7 +634,7 @@ return out}
 function textOf(card,texts){const n=card.n||'',c=Object.prototype.hasOwnProperty.call(texts,n)?texts[n]:{},now=card.now;
 // a prepared spell's cost is not that of the card under whose name it lies
 const cost=now&&now.type!=c.type&&/Instant|Sorcery/.test(now.type)?'':c.cost||'';
-return{name:n,as:now&&now.as||'',cost,type:now?now.type:c.type||'',text:((now?now.text:c.text)||'').replace(/\\n/g,'\n').replace(/CARDNAME/g,n)}}
+return{name:n,as:now&&now.as||'',cost,type:now?now.type:card.ty||c.type||'',text:unmarked((now?now.text:c.text)||'').replace(/\\n/g,'\n').replace(/CARDNAME/g,n)}}
 // the rows of a pile's window, newest first
 function pile(cards,texts){return[...cards].reverse().map(c=>c.n?textOf(c,texts):{name:'A face-down card',as:'',cost:'',type:'',text:''})}
 // The note for a ward of the other player on the stack, or ''. own is your name. Forge writes 'Ward {2} (...)' and 'Ward—...'
@@ -613,8 +689,10 @@ return out}
 const shownLine=(x,name)=>`You were shown ${name}'s ${(x.zone||'').toLowerCase()}: ${(x.cards||[]).map(c=>c.name||c).join(', ')}`+(x.of>(x.cards||[]).length?` (${x.cards.length} of ${x.of} cards)`:'');
 // What happened since the last question, in lines, from what the table told the seat.
 // A line that begins a turn stays as Forge wrote it, for logLine.
-function since(view){
-const said=view.said||[],moves=new Map(actions([pictured(view)],[],view.cards||{},0).map(a=>[a.key,a.text])),out=[];let n=0;
+// frames has the pictures of the game so far: after combat only they say who attacked
+function since(view,frames=[]){
+const said=view.said||[],now=pictured(view),tables=called([...frames,now]),drawn=new Map(frames.flatMap((f,i)=>entryLines(f.log).map(l=>[l,tables[i]])));
+const moves=new Map(actions([now],[],view.cards||{},0,(_,line)=>drawn.get(line)||tables[frames.length]).map(a=>[a.key,a.text])),out=[];let n=0;
 for(const x of said){if(x.kind=='revealed')out.push(shownLine(x,[view.them].flat()[0].name));
 else if(x.kind=='log')for(const line of x.text.split('\n')){const move=moves.get('0:'+n++);if(TURN.test(line))out.push(line);else if(move)out.push(move)}}
 return out}
@@ -699,8 +777,10 @@ return{at,turn:own[n],odds:chances(game,frames,at)}})}
 // The entries of choices(view) that the advice picks: [{id, n}]. In an order they stand as they are picked
 function advised(coach,view,n){
 if(!coach||coach.state!='ready'||!n||coach.decision!=n||!view||view.error)return[];
-const picks=coach.picks||[];if(!picks.length)return[{id:'none',n:1}];
+let picks=coach.picks||[];if(!picks.length)return[{id:'none',n:1}];
 const all=choices(view);
+// Pass stands for the pass that is not there
+if(!all.some(e=>e.id=='next'))picks=picks.map(p=>p=='next'?'pass':p);
 if(view.question.kind!='order')return all.flatMap(e=>{const k=e.ids.filter(i=>picks.includes(i)).length;return k?[{id:e.id,n:k}]:[]});
 const out=[];
 // the coach answers in the table's order, and a person picks the other way round
@@ -723,7 +803,7 @@ return said}
 // The saved decisions in words, for "What happened": [{at, text, why}]. at counts pictures
 function reviewed(coach){
 // Forge puts braces around a whole cost, as in {{1}{B}, Pay 3 life}
-const plain=l=>unnumbered(l).replace(/\{(\{[^{}]*\}(?:[^{}]|\{[^{}]*\})*)\}/g,'$1').replace(/CARDNAME/g,'this').replace(/  +/g,' ').trim(),words=l=>(l||[]).map(plain).join('; ')||'nothing';
+const plain=l=>unmarked(unnumbered(l)).replace(/\{(\{[^{}]*\}(?:[^{}]|\{[^{}]*\})*)\}/g,'$1').replace(/CARDNAME/g,'this').replace(/  +/g,' ').trim(),words=l=>(l||[]).map(plain).join('; ')||'nothing';
 const out=[],models=[];let given=0,followed=0;
 for(const seat of Object.values(coach||{})){const changes=seat.changes||[],under=changes.map(()=>[]);
 for(const d of seat.decisions||[]){if(d.state!='ready'||!d.seen)continue;given++;if(d.followed)followed++;
@@ -741,14 +821,20 @@ const friend=seatKey(location.hash),proof=friend&&{'X-Magic-Seat':friend};
 const COL={W:'#d9c98c',U:'#4f8fc4',B:'#5a4f63',R:'#cf5a3f',G:'#4f8f5b'};
 function tint(n,ct){const c=ct?{type:'Land '+ct}:G.cards[n]||{};let s=((c.cost||'').match(/[WUBRG]/g)||[]);if(!s.length&&/Land/.test(c.type||'')){s=((c.text||'').match(/\{[WUBRG]\}/g)||[]).map(x=>x[1]);const b={Plains:'W',Island:'U',Swamp:'B',Mountain:'R',Forest:'G'};for(const k in b)if((c.type||'').includes(k))s.push(b[k])}s=[...new Set(s)];if(!s.length)return'#a9a392';if(s.length==1)return COL[s[0]];return s.length>2?'#c9a24b':null||`linear`+s.slice(0,2).join('')}
 function paint(e,n,ct){const k=tint(n,ct);if(k.startsWith('linear')){const[a,b]=k.slice(6);e.style.borderImage=`linear-gradient(${COL[a]} 50%,${COL[b]} 50%) 1`}else e.style.setProperty('--k',k);e.dataset.n=n}
-function card(c,note){const e=el('div',c.n?'c'+(c.t?' t':'')+(c.a?' a':'')+(c.b?' b':'')+(c.s?' sick':''):'c x');if(c.i)e.dataset.i=c.i;if(!c.n)return e;paint(e,c.n,G.me&&c.l&&c.ct);if(c.h)e.dataset.more=c.h;e.now=c.now;e.append(el('span','n',c.n+(c.k&&!/Token/.test(c.n)?' (token)':'')));
+function card(c,note){const e=el('div',c.n?'c'+(c.t?' t':'')+(c.a?' a':'')+(c.b?' b':'')+(c.s?' sick':''):'c x');if(c.i)e.dataset.i=c.i;if(!c.n)return e;paint(e,c.n,G.me&&c.l&&c.ct);if(c.h){
+// the tag already says who blocks whom, with the numbers
+const h=c.h.split('\n').filter(l=>!(c.blocks&&l.startsWith('Blocks '))&&!(c.by&&l.startsWith('Blocked by '))).join('\n');if(h)e.dataset.more=h}e.now=c.now;e.ty=c.ty;e.size=c.size;e.append(el('span','n',c.n+(c.k&&!/Token/.test(c.n)?' (token)':'')+(c.nth||'')));if(c.words&&c.words.length)e.append(el('span','kw',c.words.join(', ')));
 const f=el('span','f'),i=[],s=strength(c),state=[],spoken=(x,words)=>{x.setAttribute('role','img');x.setAttribute('aria-label',words);return x};
-if(c.a)i.push('attacking');if(c.b)i.push('blocking');if(c.t&&!c.a)i.push('tapped');if(c.c)i.push(counters(c.c).replace(/\//g,'/\u2060'));if(c.now&&c.now.as)i.push('copy of '+c.now.as);if(note)i.push(note);if(!c.pt&&c.lo==null&&!i.length&&!c.s)i.push((G.cards[c.n]||{}).cost||'');
+// who blocks whom hangs below the card, where it takes no room: a pick moves no card. A number is never cut off
+const fight=c.by||c.blocks;if(fight){const tag=el('span','fight');tag.append(...fight.split(/( \(\d+\))/).filter(x=>x).map(x=>el(/^ \(\d+\)$/.test(x)?'b':'span','',x)));e.append(tag);state.push(fight)}
+if(c.a&&!c.by)i.push('attacking');if(c.b&&!c.blocks)i.push('blocking');if(c.t&&!c.a)i.push('tapped');if(c.c)i.push(counters(c.c).replace(/\//g,'/\u2060'));if(c.now&&c.now.as)i.push('copy of '+c.now.as);if(note)i.push(note);if(!c.pt&&c.lo==null&&!i.length&&!c.s)i.push((G.cards[c.n]||{}).cost||'');
+// what the card's own rules do not say, such as a keyword from an Aura
+const rules=c.words&&!c.h?textOf(c,G.cards).text.toLowerCase():'',given=(c.h?[]:c.words||[]).filter(w=>!rules.includes(w));if(given.length)state.push(given.join(', '));
 if(c.s){f.append(spoken(el('span','sk','\u{1F4AB}'),'summoning sick'));state.push('Came this turn: it cannot attack or use abilities with the tap symbol yet.')}
 f.append(el('i','',i.join(', ')));
 if(s&&s.hurt){const x=el('span','pt',s.power+'/'),had=`${c.pt} with ${s.hurt} damage`;x.append(el('b','',s.toughness));f.append(spoken(x,`${had}, ${s.toughness} left`));state.unshift(had)}else if(c.pt)f.append(el('span','pt',c.pt));
-if(c.lo!=null)f.append(el('span','pt',c.lo+' loyalty'));if(state.length)e.dataset.state=state.join('\n');e.append(f);return e}
-function lands(L){const m={},q=openQuestion(),apart=!!q&&costs(q.view);for(const c of L){const k=c.n+'|'+(c.ct||'')+(c.now?'|'+c.now.text:'')+(apart?[c.t,c.s,c.c,c.d].join('|'):'');(m[k]=m[k]||{c,n:0,t:0,ids:[]}).n++;m[k].ids.push(c.i);if(c.t)m[k].t++}const r=el('div','row');for(const k in m){const x=m[k],e=el('span','ld',(x.n>1?x.n+' ':'')+x.c.n+(x.c.ct?' ('+x.c.ct+')':''));if(x.t)e.append(el('em','',x.t==x.n?' tapped':` ${x.t} tapped`));const more=apart?[x.c.s?'new':'',x.c.c?counters(x.c.c):''].filter(y=>y):[];if(more.length)e.append(el('em','',' '+more.join(', ')));paint(e,x.c.n,G.me&&x.c.ct);e.dataset.i=x.ids.join();if(x.c.h)e.dataset.more=x.c.h;e.now=x.c.now;r.append(e)}return r}
+if(c.size)f.append(el('span','pt',c.size));if(c.lo!=null)f.append(el('span','pt',c.lo+' loyalty'));if(state.length)e.dataset.state=state.join('\n');e.append(f);return e}
+function lands(L){const m={},q=openQuestion(),apart=!!q&&costs(q.view);for(const c of L){const k=c.n+'|'+(c.ct||'')+(c.now?'|'+c.now.text:'')+(apart?[c.t,c.s,c.c,c.d].join('|'):'');(m[k]=m[k]||{c,n:0,t:0,ids:[]}).n++;m[k].ids.push(c.i);if(c.t)m[k].t++}const r=el('div','row');for(const k in m){const x=m[k],e=el('span','ld',(x.n>1?x.n+' ':'')+x.c.n+(x.c.ct?' ('+x.c.ct+')':''));if(x.t)e.append(el('em','',x.t==x.n?' tapped':` ${x.t} tapped`));const more=apart?[x.c.s?'new':'',x.c.c?counters(x.c.c):''].filter(y=>y):[];if(more.length)e.append(el('em','',' '+more.join(', ')));paint(e,x.c.n,G.me&&x.c.ct);e.dataset.i=x.ids.join();if(x.c.h)e.dataset.more=x.c.h;e.now=x.c.now;e.ty=x.c.ty;r.append(e)}return r}
 // the lines on a card for what is attached to it, a card on a card below the one it is on. More than three become two
 // and a count, unless a choice is to be made with one of those that would go
 function wornLines(c,p,on,players,asked){const all=[],under=id=>{for(const a of on.get(id)||[]){all.push(a);under(a.i)}};under(c.i);
@@ -806,7 +892,7 @@ if(tight){share(t);for(const s of t.querySelectorAll('.side'))place(s)}}
 // a redraw calls fit itself. The table is what changes size between redraws, for example with the window
 new ResizeObserver(()=>{fit();if(G.part)$('#table').scrollTop=$('#table').scrollHeight}).observe($('#table'));
 function side(box,p,f,first,piles,odds){if(!box.firstChild){const bar=el('div','bar'),say=el('button','say'),field=el('div','field');say.type='button';say.append(el('span'));bar.append(el('img','av'),say,el('div','info'));box.append(bar,el('div','row h'),field);field.tabIndex=0;field.setAttribute('role','group');field.away=box.away=0;field.onscroll=()=>scrolled(field);box.onscroll=()=>scrolled(box);const zone=el('div','cz');zone.hidden=true;box.append(zone)}
-const[bar,h,field]=box.children,[img,say,b]=bar.children;b.textContent='';h.textContent='';field.textContent='';field.setAttribute('aria-label',p.name+"'s battlefield");bar.className='bar'+(f.active==p.name?' on':'');box.dataset.side=p.name;
+const[bar,h,field]=box.children,[img,say,b]=bar.children;b.textContent='';h.textContent='';field.textContent='';field.setAttribute('aria-label',p.name+"'s battlefield");bar.className='bar'+(f.turn&&f.active==p.name?' on':'');box.dataset.side=p.name;
 // your own hand in your own game has pictures (spec 077)
 h.className='row h'+(G.pictures&&p.name==G.me&&want=='live'&&!G.old?' pics':'');
 // the bubble stays in the page between redraws, so focus and an open reason survive them
@@ -1021,7 +1107,7 @@ else if(e.turn!=null)e.setAttribute('class',e.turn>now?'later':'')}
 // #end is one element: in the place of the question for who has a seat, and in the row of the stack for who only
 // watches. Whether it says something is the answer
 let END=null;
-function showEnd(last){const seated=document.body.classList.contains('seated'),over=seated?key=='over':last,lines=over?epilogue(G.frames,G.result,G.ended,seated?G.me:''):[];
+function showEnd(last){const seated=document.body.classList.contains('seated'),over=seated?key=='over'&&at==G.frames.length-1:last,lines=over?epilogue(G.frames,G.result,G.ended,seated?G.me:''):[];
 if(seated&&over){const q=lines.length?'':ending(G.result,ownTurns(G.frames))||'The game is over.';if($('#q').textContent!=q)$('#q').textContent=q}
 if(!lines.length){if(END)END.remove();END=null;return false}
 if(!END){END=el('div');END.id='end';END.setAttribute('role','status')}
@@ -1032,10 +1118,11 @@ return true}
 // for a spell with an X or with colors to pay, the table's words are not the player's
 const failed=(text,view)=>{const m=/^engine could not play (.*) \(\d+\)/.exec(text),c=m&&(view.cards||{})[m[1]];
 return c&&(/\{X\}/.test(c.cost)||/(\{[WUBRGC]\}|at least \w+ \w+ mana) w(as|ere|asn't) spent to cast/.test(c.text))?'The game could not cast it.':text};
-function draw(){note087();if(G.id!=lastId){shutHeap();lastId=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
+function draw(){note087();if(G.id!=lastId){shutHeap();sizes={};lastId=G.id;held={};pin=foc=null;hide();$('#acts').textContent='';for(const x of document.querySelectorAll('.field,.side'))x.away=0}if(!(live&&playing))held={};drop();
 // while a question is open the board is that of its view, which says more than a picture
-const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone),f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();$('#read').hidden=!f;if(!f)return waitShow();
-follow(f);
+const q=G.q,asked=G.part&&live&&playing&&!stepping()&&q&&!q.view.error&&(q.done?G.frames.length<=q.had:!q.gone);let f=asked?pictured(q.view):G.frames[at];$('#pos').max=Math.max(0,G.frames.length-1);$('#pos').value=at;$('#at').textContent=G.frames.length?`${at+1} of ${G.frames.length}`:'';$('#play').textContent=playing?'Pause':'Play';status();$('#read').hidden=!f;if(!f)return waitShow();
+const to=f.stack.length?targeted(asked?[...G.frames,f]:G.frames.slice(0,at+1)):[];
+follow(f);f=dressed(f,asked);
 const own=ownTurns(G.frames);$('#turn').textContent=f.turn?`${own[f.turn]||f.active+"'s turn"}: ${nice(f.phase)}`:'Opening hands';
 // a card with the focus is drawn again under it
 const a=document.activeElement,focused=a&&a.classList&&(a.classList.contains('can')||a.classList.contains('worn'))?a.dataset.i||a.dataset.who:'',piles=openQuestion()?clicks(q.view):{};
@@ -1043,20 +1130,30 @@ const a=document.activeElement,focused=a&&a.classList&&(a.classList.contains('ca
 const[near,...far]=G.me?[...f.players].sort((a,b)=>(b.name==G.me)-(a.name==G.me)):f.players,odds=chances(G,G.frames,at);far.forEach((p,i)=>side(i?$('#foes').children[i]||$('#foes').appendChild(el('div','side them')):$('.them'),p,f,false,piles,odds));side($('.me'),near,f,true,piles,odds);
 // kept on G, which is replaced whenever frames arrive or another game is picked: a finished game has the id and length of the live one
 if(!G.tints)G.tints=[near,...far].map(p=>backdrop(deckColors(G.frames,G.cards,p.name)));[$('.me').style.background,$('.them').style.background]=G.tints;
-const m=$('#mid');m.textContent='';const end=!asked&&at==G.frames.length-1&&!!G.result,said=showEnd(end);if(end&&!said)m.append(el('span','',null)),m.lastChild.id='big',m.lastChild.textContent=ending(G.result,own);else if(!end&&!f.stack.length)m.append(el('span','meta','Nothing on the stack'));const into=f.stack.length?el('div','list'):m;if(into!==m)m.append(into);f.stack.forEach((s,i)=>{const e=el('div','st'),x=asked&&(q.view.stack||[])[i];
+const m=$('#mid');m.textContent='';const end=!asked&&at==G.frames.length-1&&!!G.result,said=showEnd(end);if(end&&!said)m.append(el('span','',null)),m.lastChild.id='big',m.lastChild.textContent=ending(G.result,own);else if(!end&&!f.stack.length)m.append(el('span','meta',asked&&/^TARGET for [^:]+: (?:[^.]*\u2014 )?(When|Whenever|At |[IV]+\b)/.test(q.view.question.title||'')?'A trigger is on its way.':'Nothing on the stack'));const into=f.stack.length?el('div','list'):m;if(into!==m)m.append(into);f.stack.forEach((s,i)=>{const e=el('div','st'),x=asked&&(q.view.stack||[])[i];
 // an ability has the id of its source, which is elsewhere: only a card on the stack is clicked there
-if(x&&(q.view.question.choices||[]).some(c=>c.card&&c.card.id==x.card&&c.card.zone=='Stack'))e.dataset.i=x.card;e.append(el('span','',s.n),el('em','',` by ${s.by}`));e.dataset.n=s.n;into.append(e)});
+if(x&&(q.view.question.choices||[]).some(c=>c.card&&c.card.id==x.card&&c.card.zone=='Stack'))e.dataset.i=x.card;const says=aim(Object.assign({to:to[i]},s));e.append(el('span','',s.n+(says?' '+says:'')),el('em','',` by ${s.by}`));e.dataset.n=s.n;into.append(e)});
 const note=G.part&&live&&playing?wardNote(f.stack,G.me):'';if(note)m.append(el('p','ward',note));
 onScreen=f;drawHeap();waitShow();
 phases(f);happened(own);
 const O=$('#log'),was=O.scrollTop,tall=O.scrollHeight;O.textContent='';for(let i=at;i>=0;i--)for(const l of [...G.frames[i].log].reverse()){const t=l.startsWith('Turn:');if(/^(Player Control|Match Result|Replacement Effect)|Match Duration/.test(l))continue;O.append(el('div','l'+(t?' T':''),logLine(l,own).replace(/^(Add To Stack|Turn|Land|Combat|Zone Change|Resolve Stack|Life|Mulligan): (Life: )?/,(_,k)=>k=='Resolve Stack'?'Resolves: ':'')))}if(was)O.scrollTop=was+O.scrollHeight-tall;
 graph();fit();sync();if(G.part)$('#table').scrollTop=$('#table').scrollHeight;mark();move();
 if(focused&&!a.isConnected){const e=[...$('#table').querySelectorAll('.can,.worn')].find(e=>(e.dataset.i||e.dataset.who)==focused);(e||$('#ask')).focus()}}
+// the sizes of the creatures that a view has shown in your hand, by id: a picture does not have them
+var sizes={};
+// The picture as it is drawn: who blocks whom, also what is picked on this page, and what its creatures can do
+function dressed(f,asked){const picked={},q=G.q,more=f.more||{};
+if(asked&&q.view.question.kind=='block')for(const c of q.view.question.choices||[])if(q.picked.includes(c.id))(picked[c.card.id]=picked[c.card.id]||[]).push(c.other);
+for(const id in more)if(more[id].size)sizes[id]=more[id].size;
+const shown=fights(f,picked),worn=new Map(),text=c=>textOf(c,G.cards).text;for(const p of shown.players)for(const c of p.bf)if(c.on)worn.set(c.on,[...worn.get(c.on)||[],text(c)]);
+for(const p of shown.players)p.hand=p.hand.map(c=>sizes[c.i]?Object.assign({},c,{size:sizes[c.i]}):c);
+for(const p of shown.players)for(const c of p.bf){Object.assign(c,more[c.i]);if(c.pt)c.words=keywords(Object.assign({},c,{text:text(c),worn:worn.get(c.i)}))}
+return shown}
 // Nothing slides under the mouse (spec 087). What a click would have been aimed at is noted before the board changes,
 // until the mouse moves by 5 pixels
 let mouseAt=null,held087=null;
-const aim=n=>{const x=n&&n.closest&&n.closest('#table [data-i],#table [data-who],#ask button');return x?x.dataset.i||x.dataset.who||x.dataset.aim||(x.firstChild||x).textContent:''};
-function note087(){if(!held087&&mouseAt)held087={x:mouseAt.x,y:mouseAt.y,aim:aim(document.elementFromPoint(mouseAt.x,mouseAt.y))}}
+const aimedBy=n=>{const x=n&&n.closest&&n.closest('#table [data-i],#table [data-who],#ask button');return x?x.dataset.i||x.dataset.who||x.dataset.aim||(x.firstChild||x).textContent:''};
+function note087(){if(!held087&&mouseAt)held087={x:mouseAt.x,y:mouseAt.y,aim:aimedBy(document.elementFromPoint(mouseAt.x,mouseAt.y))}}
 function go(i){at=Math.max(0,Math.min(G.frames.length-1,i));draw()}
 // a person's seat: one question, and what has been picked for it
 function seated(s){const q=G.q,n=s.decision||0,full=!!s.fullControl;let news=(G.problem||'')!=(s.problem||'')||(G.shown||[]).length!=(s.revealed||[]).length||!!G.full!=full;G.problem=s.problem;G.shown=s.revealed||[];G.full=full;
@@ -1098,7 +1195,7 @@ if(on){box.insertBefore(m,$('#words'));t.append(box,$('#phases'),$('.me'),$('#fo
 function panel(){again();const box=$('#ask'),on=!!(G.me&&!G.old&&!idle&&(G.part||G.result||ended())),q=G.q;
 box.hidden=!on;box.classList.toggle('off',!!lost);const give=$('#concede'),onIt=document.activeElement==give||$('#sure').open&&$('#yes').textContent=='Concede';give.hidden=!on||!G.part;const full=$('#full'),onFull=document.activeElement==full;full.hidden=give.hidden;full.setAttribute('aria-pressed',!!G.full);$('#fullsaid').hidden=full.hidden||!G.full;$('#forge').hidden=!on;document.body.classList.toggle('seated',on);middle(on);
 if(sure&&!sure.holds()){sure=null;$('#sure').close()}
-if(!on){key=null;closeList();coachShow();return}
+if(!on){key=null;$('#since').hidden=true;closeList();coachShow();return}
 const now=stepping()&&live&&playing?'steps':!G.part?'over':!(live&&playing)?'back':q&&!q.done&&!q.gone?q:'wait';
 // a new question takes the focus from no one, and a button that goes leaves it on the panel
 const fresh=now!==key;
@@ -1170,7 +1267,7 @@ const answer=(e,a)=>{if(read()&&!(e&&e.detail>1))respond(q,a)};
 const change=picked=>{if(!read()||q.sent)return;
 // the last trigger has only one place left
 if(kind=='order'&&picked.length>q.picked.length&&picked.length==offered.length-1)picked=picked.concat(offered.map(c=>c.id).filter(i=>!picked.includes(i)));
-q.picked=picked;panel()};
+q.picked=picked;if(kind=='block')draw();else panel()};
 // a press picks one more of those that read the same, and after the last takes them back. A creature attacks or blocks once
 function toggle(e){if(cost&&to==1)return change(q.picked.some(i=>e.ids.includes(i))?[]:[e.ids[0]]);if(kind=='order'){const next=e.ids.find(i=>!q.picked.includes(i));return change(next?q.picked.concat(next):q.picked)}
 const mine=new Set(q.picked.filter(i=>e.ids.includes(i)).map(i=>cardOf.get(i))),taken=new Set(q.picked.map(i=>cardOf.get(i))),free=i=>!mine.has(cardOf.get(i));
@@ -1202,6 +1299,8 @@ const b=add(w,e.text,'',ev=>{if(read()&&!(ev.detail>1))passOn(q,e.id)});b.setAtt
 w.append(p);pass.append(w);continue}
 const words=e.text+(e.count>1?' ×'+e.count:''),b=add(e.kind=='tap'?taps:ch,words,e.hint,ev=>many?toggle(e):fight&&marked(e)?!(ev&&ev.detail>1)&&change([]):answer(ev,e.id));b.dataset.aim=e.text;
 b.answers={ids:e.ids,need:needsButton(e,view),all:many};b.advice=e.id;
+// the text of its card at the mouse, also where the card is not on the board
+const its=e.kind=='card'&&(offered.find(c=>c.id===e.id)||{}).card;if(its&&its.name){b.dataset.n=its.name;b.now=its.now;b.ty=its.type}
 if(many){const size=new Set(e.ids.map(i=>cardOf.get(i))).size;marks.push(()=>{const n=e.ids.filter(i=>q.picked.includes(i)).length;b.setAttribute('aria-pressed',n>0);b.firstChild.textContent=n?e.text+(size>1?`, ${n} of ${size} picked`:''):words})}
 else if(fight)marks.push(()=>{if(marked(e))b.setAttribute('aria-pressed',true);else b.removeAttribute('aria-pressed')})}
 if(taps.firstChild){const open=add(ch,'Tap lands yourself','',()=>{q.taps=!q.taps;tapping=q.taps?G.id:'';taps.hidden=!q.taps;open.setAttribute('aria-expanded',q.taps);mark()});open.setAttribute('aria-expanded',q.taps);ch.append(taps)}
@@ -1229,22 +1328,32 @@ function tellSince(q){const went=$('#went'),box=$('#since'),list=box.querySelect
 const before=q&&q.before;let told=before?wentBy(before[0],q.view,before[1]):[];
 // the pictures count each turn. A sentence with another number is not told
 if(told.length){const real=own.slice(before[0].turn||0,q.view.turn||0);told=told.filter(x=>!x.includes(' went by')||real.some(t=>t&&x.startsWith(t+' ')))}
-went.textContent=went.title=[...lives(before&&before[0],q&&q.view),...losses(before&&before[0],q&&q.view),...told].join('\n');
-const lines=q?since(q.view):[];list.textContent='';list.append(...lines.map(l=>el('li','',logLine(l,own))));box.hidden=!lines.length;box.open=shut!==G.id}
+const nothing=q?entryLines((q.view.said||[]).filter(x=>x.kind=='log').map(x=>x.text)).map(wasted).filter(x=>x):[];
+went.textContent=went.title=[...lives(before&&before[0],q&&q.view),...losses(before&&before[0],q&&q.view),...nothing,...told].join('\n');
+const lines=q?since(q.view,G.frames):[];list.textContent='';list.append(...lines.map(l=>el('li','',logLine(l,own))));box.hidden=!lines.length;box.open=shut!==G.id}
 // the game in which the player closed the list
 let shut=null;
 // the newest line says what the question is about, so it is the one in sight. The title tells of the others
 // how far above the strip their bar ends: what opens over the board leaves their name and life in sight
 const above=()=>Math.max(0,$('#ask').offsetTop-$('#foes').offsetTop-(($('.them').firstChild||{}).offsetHeight||0)-4);
-// a wide window lays the list over the log, where it covers no card. A narrow one has it under their bar
-function newest(){const b=$('#since ul');b.style.top=(matchMedia('(max-width:860px)').matches?-above():$('#foes').getBoundingClientRect().top)+'px';b.scrollTop=b.scrollHeight;cut()}
+// a wide window has the list above the log, which it pushes down. A narrow one has it under their bar
+function newest(){const s=$('#since'),b=$('#since ul'),narrow=matchMedia('(max-width:860px)').matches,home=$(narrow?'#line':'aside');
+if(s.parentNode!==home)home.insertBefore(s,narrow?null:home.firstChild);b.style.top=narrow?-above()+'px':'';b.scrollTop=b.scrollHeight;cut();seeNewest()}
+// the list takes room from the log: its newest line, the last of the newest turn, which is first, stays in sight
+var sawAt=0;
+function seeNewest(){const box=$('#acts'),rows=[...box.children],n=rows.findIndex((e,i)=>i&&e.classList.contains('T')),last=rows[(n<0?rows.length:n)-1];if(!last)return;
+const over=last.getBoundingClientRect().bottom-box.getBoundingClientRect().bottom;
+// and back up when there is room again, unless the player has scrolled since
+if(over>0||box.scrollTop==sawAt){box.scrollTop=Math.max(0,box.scrollTop+over);sawAt=box.scrollTop}}
 function cut(){const s=$('#since'),b=$('#since ul'),up=s.open&&b.scrollTop>1,down=s.open&&b.scrollTop+b.clientHeight<b.scrollHeight-1;s.dataset.cut=up?down?'both':'up':down?'down':''}
-$('#since ul').onscroll=cut;$('#since').ontoggle=()=>{shut=$('#since').open?null:G.id;newest()};new ResizeObserver(newest).observe($('#since ul'));
+$('#since ul').onscroll=cut;$('#since').ontoggle=()=>{shut=$('#since').open?null:G.id;newest()};new ResizeObserver(newest).observe($('#since ul'));new ResizeObserver(seeNewest).observe($('#acts'));
 // what the page knows about its server: the notice, the dimmed board and the Live button
 function status(){const n=$('#notice'),t=notice(lost,idle,heard,over),off=lost||idle;
 // written only when it changes, so a screen reader does not repeat it
 if(n.textContent!=t){n.textContent=t;n.hidden=!t;$('header').classList.toggle('told',!!t)}
-$('#table').classList.toggle('lost',lost);$('#live').setAttribute('aria-pressed',live&&!off);$('#live').disabled=off||!G.live;panel()}
+$('#table').classList.toggle('lost',lost);
+// a link is no good while the app does not answer
+for(const x of['#invite','#mylink'])$(x).classList.toggle('dead',off);$('#live').setAttribute('aria-pressed',live&&!off);$('#live').disabled=off||!G.live;panel()}
 async function poll(){if(busy||quit||ended()&&Date.now()-polled<2000)return;busy=true;let again;try{again=await ask()}finally{busy=false}if(again)return poll()}
 // a friend's page that has shown how its game ended, and waits for the next one (spec 080)
 const ended=()=>!!(friend&&G.id&&G.live===false);
@@ -1299,6 +1408,9 @@ if(live&&playing)at=G.queue&&G.queue.length?G.queue[0].at:G.frames.length-1;
 if(more||changed||news||back)draw()}
 else{G.live=false;if(changed)draw()}
 status()}
+// The choices of the last game that this browser started. A broken one, or no storage, is none
+function recall(){try{const x=JSON.parse(localStorage.getItem('menu'));return x&&typeof x=='object'?x:{}}catch(e){return{}}}
+function remember(b){try{localStorage.setItem('menu',JSON.stringify({format:b.format||'',deck_a:b.deck_a,deck_b:b.deck_b,ada:b.ada,ben:b.ben}))}catch(e){}}
 async function list(){try{const g=await(await fetch('/games')).json(),s=$('#pick');s.textContent='';const o=el('option','','Current game');o.value='live';s.append(o);for(const x of g){const won=x.winner=='Ada'||x.winner=='Ben',on=(won||x.winner=='draw')&&x.on?' on '+x.on:'',o=el('option','',`${x.id.slice(4,6)}/${x.id.slice(6,8)} ${x.id.slice(9,11)}:${x.id.slice(11,13)} · ${x.winner}${won?' won':''}${on}`);o.value=x.id;s.append(o)}s.value=want}catch(e){}}
 $('#pick').onfocus=list;$('#pick').onchange=e=>{want=e.target.value;live=want=='live';playing=true;G={id:'',frames:[],feed:[],cards:{}};at=0;lastLife={};idle=false;heard=over='';status();history.replaceState(0,'',live?'#':'#'+want);poll()};
 // the question that the board can answer: it is open, and the board is that of its view
@@ -1395,7 +1507,7 @@ for(const b of document.querySelectorAll('#phases button'))b.onclick=e=>{if(G.pa
 const q=openQuestion(),move=q&&phaseMoves(q.view)[b.dataset.p];
 if(move&&!(q.view.question.kind=='attack'&&q.picked.length)){if(read()&&!q.sent)passOn(q,move.id);return}
 const i=nextPhase(G.frames,at,b.dataset.p);if(i>=0){live=playing=false;go(i)}};
-addEventListener('keydown',e=>{if(B.open)return;if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)&&e.key==' '||e.target.closest&&e.target.closest('#ask,#opts,#forge,#heap')||e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;if(e.key=='ArrowLeft')$('#prev').click();if(e.key=='ArrowRight')$('#next').click();if(e.key==' '){e.preventDefault();$('#play').click()}});
+addEventListener('keydown',e=>{if(B.open)return;if(/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)&&e.key==' '||e.target.closest&&e.target.closest('#ask,#opts,#forge,#heap,#since')||e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;if(e.key=='ArrowLeft')$('#prev').click();if(e.key=='ArrowRight')$('#next').click();if(e.key==' '){e.preventDefault();$('#play').click()}});
 // a reason opens on hover or focus, and a click pins it
 let pin=null,foc=null,shown=null;
 // the card text goes with a click, an answer and a new drawing, and the mouse resting where it was does not bring it back. A reason stays (spec 071)
@@ -1415,7 +1527,7 @@ addEventListener('click',e=>{const n=e.target.closest('[data-why]');if(n&&n!=pin
 addEventListener('keydown',e=>{if(e.key=='Escape'){pin=foc=null;hide()}});
 addEventListener('scroll',()=>{if(shown)tell(shown)},true);
 function point(at){const t=$('#tip'),x=at.x,n=at.n;hide();t.textContent='';const k=n?keyOf(n):'',shows=pics[k]===true,box=shows?el('div'):t;
-if(n){const now=x.now,c=textOf({n,now},G.cards);box.append(el('b','',n+(c.cost?'  '+c.cost:'')),el('i','',c.type),el('span','',c.text));
+if(n){const now=x.now,c=textOf({n,now,ty:x.ty},G.cards);box.append(el('b','',n+(c.cost?'  '+c.cost:'')),el('i','',c.type+(x.size?' \u00b7 '+x.size:'')),el('span','',c.text));
 // a prepared spell is its own card, and not the one under whose name it lies
 if(now&&!/Instant|Sorcery/.test(now.type))box.append(el('i','',`Now a copy${c.as?' of '+c.as:''}. Printed: `),el('span','',textOf({n},G.cards).text));for(const more of[x.dataset.state,x.dataset.more])if(more)box.append(el('i','',more))}else box.append(el('b','',x.dataset.h),el('span','',x.dataset.list));
 if(shows){t.className='p';t.append(picture(k),box)}hover=k?at:null;t.style.display=shows?'grid':'block';const w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(8,Math.min(innerWidth-w-8,at.left+14))+'px';t.style.top=(at.top+16+h>innerHeight?Math.max(8,at.top-h-12):at.top+16)+'px'}
@@ -1425,12 +1537,12 @@ const M=$('#menu'),B=$('#builder'),T=$('#b_text'),GONE='Magic Table is not runni
 function fill(s,items,def){const was=s.value;s.textContent='';for(const[v,n]of items){const o=el('option','',n);o.value=v;s.append(o)}const has=v=>items.some(x=>x[0]==v);s.value=touched&&has(was)?was:has(def)?def:items[0]?items[0][0]:''}
 async function options(refill){const n=starts;let o;try{o=await(await fetch('/options')).json()}catch(e){return}if(n!=starts)return;O=o;invite(o.link||'');if(O.running)closed='';$('#decks').hidden=!O.builder;$('#new').hidden=!O.launch||O.running;$('#stop').hidden=!O.launch||!O.running;if(!O.launch)return;
 $('#format_row').hidden=!O.formats;if(!O.formats)$('#format').value='';
-if(refill)lists();
+if(refill){if(!touched&&(O.formats||[]).some(f=>f.id===recall().format))$('#format').value=recall().format;lists()}
 if(O.error&&!O.running&&!M.open&&!B.open&&O.error!=closed){$('#bad').textContent=O.error;M.showModal();asked=true;$('#coach').value='';if(!touched)options(true)}if(O.running&&!G.live)$('#turn').textContent=O.note||'Starting';if(!asked&&!O.running&&!G.id&&want=='live'){asked=true;menu()}}
 // the decks and pilots of the format. With a commander only people and Forge's AI can play (specs 062 and 097)
 function lists(){const f=(O.formats||[]).find(x=>x.id==$('#format').value),models=f?[]:O.models,offered=f||O;
-const d=offered.decks.map(x=>[x.id,x.name]),p=(O.person?[['me','Me']]:[]).concat(O.friends?[['friend','A friend']]:[],models.map(m=>['local:'+m,m]),[['ai',"Forge's AI"]]);
-const gem=models.find(m=>/gemma/i.test(m))||models[0];fill($('#deck_a'),d,f?'':'control_lantern');fill($('#deck_b'),d,f?'':'red');fill($('#ada'),p,gem?'local:'+gem:'ai');fill($('#ben'),p,'ai');
+const kept=touched?{}:recall(),was=(items,k,def)=>items.some(x=>x[0]===kept[k])?kept[k]:def,d=offered.decks.map(x=>[x.id,x.name]),p=(O.person?[['me','Me']]:[]).concat(O.friends?[['friend','A friend']]:[],models.map(m=>['local:'+m,m]),[['ai',"Forge's AI"]]);
+const gem=models.find(m=>/gemma/i.test(m))||models[0];fill($('#deck_a'),d,was(d,'deck_a',f?'':'control_lantern'));fill($('#deck_b'),d,was(d,'deck_b',f?'':'red'));fill($('#ada'),p,was(p,'ada',gem?'local:'+gem:'ai'));fill($('#ben'),p,was(p,'ben','ai'));
 const no=$('#nomodel span');no.dataset.old=no.dataset.old||no.textContent;no.textContent=O.nomodel||no.dataset.old;$('#nomodel').hidden=!!f||O.models.length>0;touched=true;alone()}
 // The coach, for one person against an AI in Constructed (spec 067). What is hidden is sent as ''
 function coachChoice(){const s=$('#coach'),seats=[$('#ada').value,$('#ben').value],models=O.models||[];
@@ -1478,13 +1590,13 @@ const stayed=(a,b)=>a===b||/^\d+(,\d+)*$/.test(a)&&a.split(',').some(i=>b.split(
 const moved=e=>held087&&Math.hypot(e.clientX-held087.x,e.clientY-held087.y)>=5;
 addEventListener('mousemove',e=>{mouseAt={x:e.clientX,y:e.clientY};if(moved(e))held087=null},true);
 // a click of a finger or a key is as it was
-addEventListener('click',e=>{if(e.pointerType!='mouse'||!held087||moved(e))return;const on=aim(e.target);if(on&&!stayed(on,held087.aim)){e.preventDefault();e.stopImmediatePropagation()}},true);
+addEventListener('click',e=>{if(e.pointerType!='mouse'||!held087||moved(e))return;const on=aimedBy(e.target);if(on&&!stayed(on,held087.aim)){e.preventDefault();e.stopImmediatePropagation()}},true);
 // a key that is held down presses once
 addEventListener('keydown',e=>{if(e.repeat&&(e.key=='Enter'||e.key==' ')&&e.target.closest&&e.target.closest('#ask,#sure,#opts,.can,#full,#concede,#phases .go,#builder button,.pile,#read,#heap'))e.preventDefault()},true);
 $('#go').onclick=async()=>{const f=$('#format').value,b={...(f&&{format:f}),deck_a:$('#deck_a').value,deck_b:$('#deck_b').value,ada:$('#ada').value,ben:$('#ben').value,games:+$('#games').value,votes:+$('#votes').value,help:$('#help').checked,...(O.coach&&{coach:$('#coach').parentNode.hidden?'':$('#coach').value})};$('#go').disabled=true;const r=await begin(b,()=>M.close());$('#go').disabled=false;if(r.error)$('#bad').textContent=r.error};
 // starts a set, and keeps what was sent for Play again. `started` runs as soon as the server has taken it
 async function begin(b,started){let r;try{r=await send('/start',b)}catch(e){r={error:GONE}}if(r.error)return r;
-sent=b;spent();starts++;O.error=closed='';if(started)started();G.old=true;G.queue=[];O.running=true;panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options();return r}
+sent=b;remember(b);spent();starts++;O.error=closed='';if(started)started();G.old=true;G.queue=[];O.running=true;panel();want='live';live=playing=true;history.replaceState(0,'','#');$('#pick').value='live';options();return r}
 $('#rematch').onclick=async e=>{const b=$('#rematch');if(e&&e.detail>1||b.disabled)return;b.disabled=true;const r=await begin(sent);b.disabled=false;if(r.error){refused=r.error;panel()}};
 $('#newlink').onclick=()=>sureTo('Make a new link? The old one stops working.','New link',()=>!$('#newlink').hidden,async()=>{saidOfLink('');let r;try{r=await send('/link')}catch(e){r={error:'The server gave no answer.'}}if(r.error)saidOfLink(r.error);await options(false)});
 let wasOn=false;setInterval(async()=>{if(!O.launch||quit)return;await optionsQuiet()},1500);async function optionsQuiet(){const e=O.error;await options(false);if(O.running!=wasOn){wasOn=O.running;list()}}

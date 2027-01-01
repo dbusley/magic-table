@@ -547,7 +547,7 @@ public class ClaudeController extends PlayerControllerAi {
     for (int i = n - 1 - logSeen; i >= 0; i--) {
       String s = l.get(i).toString();
       if (!s.matches(
-              "(?s)(Phase|Mana|Resolve Stack|Replacement Effect|Damage|Game Outcome|Match"
+              "(?s)(Phase|Mana|Replacement Effect|Damage|Game Outcome|Match"
                   + " Result|Player Control):?.*|.* didn.t block .*")
           && OpenLog.open(s)) {
         out.println("  | " + s);
