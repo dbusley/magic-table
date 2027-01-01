@@ -175,7 +175,7 @@ class App(unittest.TestCase):
 
 class JavaTests(unittest.TestCase):
     def test_time_limit(self):
-        for path in (('build.gradle.kts',), ('app', 'build.gradle.kts')):
+        for path, seconds in ((('build.gradle.kts',), 180), (('app', 'build.gradle.kts'), 300)):
             # Strings are kept, so that "**/*Test.class" does not start a comment.
             code = re.sub(
                 r'("(?:\\.|[^"\\\n])*")|//[^\n]*|/\*(?s:.*?)\*/', lambda m: m[1] or '', read(*path)
@@ -183,7 +183,7 @@ class JavaTests(unittest.TestCase):
             tests = [b for b in blocks(code) if b.startswith('tasks.test ')]
             self.assertEqual(len(tests), 1, path)
             # Four spaces: the task's own setting, not one of a block inside it.
-            self.assertRegex(tests[0], r'(?m)^ {4}timeout *= *Duration\.ofSeconds\(180\) *$')
+            self.assertRegex(tests[0], rf'(?m)^ {{4}}timeout *= *Duration\.ofSeconds\({seconds}\) *$')
             self.assertEqual(len(re.findall(r'(?i)\b(?:set)?timeout\b', code)), 1, path)
 
 

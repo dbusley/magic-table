@@ -47,7 +47,8 @@ tasks.test {
     maxParallelForks = 8
     // Gradle deals the classes to the JVMs in turn, helpers too. Without this, two slow ones can share.
     include("**/*Test.class")
-    timeout = Duration.ofSeconds(180)
+    // On a slow day GitHub needs about 180 seconds for these.
+    timeout = Duration.ofSeconds(300)
     // The tests serve these and compare with app.py, viewer.py and play.py.
     listOf(
             "app.py",
