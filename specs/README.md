@@ -533,4 +533,5 @@ Not specs yet. In the order that seems most useful.
 83. **No card ends the game, and what is offered can be played.** Cards that conjure, costs with X energy and payments without a fitting color no longer end a game, and a person is not offered what the engine then refuses. From 1,800 random games. Drafted as spec 103.
 85. **Nothing vanishes without a word.** A countered spell is told, no block is left out of the list, each card with too many copies is named, and a new game starts with you in a seat. From an agent's games through the page. Drafted as spec 105.
 86. **One place for what holds today.** `000-baseline.md` written again by topic, with the spec that each rule comes from, and this backlog split into what is open and what is done. Drafted as spec 106.
-87. **Big answers reach a friend faster.** The list for naming any card is 7.5 MB. Packed it is 1.7 MB. From the tests of spec 086. Drafted as spec 107.
+87. **Big answers reach a friend faster.** The list for naming any card is 7.5 MB. Packed it is 1.7 MB. From the tests of spec 086. Built in spec 107.
+88. **See what the other player put down, and what it does.** A card of the other player has its text at once, both halves of a card have a name, and the line about what happened says the important things first. From the friend match of 2027-01-01. Drafted as spec 108.
