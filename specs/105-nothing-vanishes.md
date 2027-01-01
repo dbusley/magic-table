@@ -113,5 +113,4 @@ About 170 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Should Ada start as `Me`, also for somebody who mostly watches two AIs?** They would have to change it once. Suggestion: yes, because the menu remembers the last choice after that.
-2. **Should blocks be added to what models read too?** They miss the same blocks today. It would change their prompts and the results so far could not be compared. Suggestion: no, not in this spec.
+None
