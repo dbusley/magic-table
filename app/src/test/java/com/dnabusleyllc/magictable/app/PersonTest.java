@@ -355,6 +355,30 @@ class PersonTest {
     assertFalse(Person.fits(object("{}").path("question"), "none"));
   }
 
+  /** Spec 096: `Go back` is none, and the table takes it although a cost has a minimum. */
+  @Test
+  void aCostCanBeTakenBack() throws Exception {
+    ObjectNode cost = object(KEEP);
+    ((ObjectNode) cost.get("question")).put("title", "COST for Village Rites: Sacrifice a creature");
+    Path folder = asks(temp.resolve("cost"), cost.toString(), cost.toString(), KEEP);
+    try (Game game = play(folder)) {
+      game.waitFor(1);
+      for (String answer : new String[] {null, "", "#9", "#0;#1", "#0;none", "none;none", "None"}) {
+        assertEquals(UNFIT, game.answer(1, answer), answer);
+      }
+      assertEquals("", game.answer(1, "none"));
+      game.waitFor(2);
+      assertEquals("", game.answer(2, "#1"), "and it can still be paid");
+      game.waitFor(3);
+      assertEquals(UNFIT, game.answer(3, "none"), "no cost");
+      assertEquals("", game.answer(3, "#0"));
+      game.end();
+      assertEquals("1 none\n2 #1\n3 #0\n", answers(folder));
+    }
+    // The coach has no such answer.
+    assertFalse(Person.fits(cost.get("question"), "none"));
+  }
+
   @Test
   void refusesWrongRequests() throws Exception {
     Path folder = asks(temp.resolve("wrong"), KEEP, PRIORITY);
