@@ -2,7 +2,7 @@
 id: "113-card-pictures-on-the-stack"
 title: "Card pictures on the stack"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "056-card-pictures"
   - "095-see-what-you-choose"
