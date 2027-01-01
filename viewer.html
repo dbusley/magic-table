@@ -158,8 +158,9 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 @media(max-width:860px){#ask>#mid:has(.mo,.st.ab){height:112px;max-height:none}}
 /* here the buttons take the foot of the strip, so the stack stands beside all of it */
 @media(min-width:861px) and (max-width:1239px){#ask:has(#mid .mo,#mid .st.ab){padding-left:216px}#ask:has(#mid .mo,#mid .st.ab)>#mid{position:absolute;left:6px;top:4px;width:204px;height:calc(100% - 8px)}}
-.named{display:block;min-width:0;font-style:normal;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}/* a land with a chosen name is wider, and no taller: the name stands beside its signs */
-.ld:has(.named){width:150px}.ld.t:has(.named),.field.snug .ld.t:has(.named){margin-block:7px}.ld .named{flex:1 1 0;margin-left:3px}.ld .type{flex:0 1 auto}.c.p:has(>.named){grid-template-rows:none;grid-auto-rows:auto}.c.p:has(>.named)>img{grid-row:1/span 5}
+.named{display:block;min-width:0;font-style:normal;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}/* a land with a chosen name is wider, and no taller: the name stands beside its signs. Tapped it has no signs and is narrower:
+   the corners of a wide one lean onto what is above it, and room for them is height that creatures need */
+.ld:has(.named){width:150px}.ld.t:has(.named){width:104px}.ld .named{flex:1 1 0;margin-left:3px}.ld .type{flex:0 1 auto}.c.p:has(>.named){grid-template-rows:none;grid-auto-rows:auto}.c.p:has(>.named)>img{grid-row:1/span 5}
 .backs{display:inline-flex;align-items:center;vertical-align:-3px}.backs>i{width:11px;height:15px;margin-right:-6px;border:1px solid var(--edge);border-radius:2px;background:#3a4f48}.backs>b{margin-left:9px;font-weight:600}
 .fx-used{position:relative}.fx-used::after{content:"";position:absolute;inset:-4px;border:3px solid var(--block);border-radius:9px;pointer-events:none;animation:fade .6s forwards}
 #end p{margin:0;font-size:12.5px;line-height:16px;overflow-wrap:anywhere}#end p:first-child{font-size:19px;line-height:23px;font-weight:700;color:var(--gold)}#words>#end{min-height:0;overflow:auto}

@@ -72,7 +72,7 @@ const way=bars=='none'?['--hide-scrollbars','about:blank']:process.platform=='da
 const BAR=`(()=>{const d=document.createElement('div');d.style.cssText='width:100px;overflow:scroll';document.body.append(d);const w=d.offsetWidth-d.clientWidth;d.remove();return w})()`;
 
 (async()=>{
-const child=spawn(shell,['--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--disable-background-networking',
+const child=spawn(shell,['--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--mute-audio','--disable-background-networking',
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',...way],{stdio:['ignore','ignore','ignore','pipe','pipe']});
 let n=0,buf='';const waiting=new Map(),wrong=[];
 child.stdio[4].on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\0'))>=0){const m=JSON.parse(buf.slice(0,i));buf=buf.slice(i+1);
@@ -1008,7 +1008,7 @@ const server=http.createServer((req,res)=>{const path=new URL(req.url,'http://x'
   res.writeHead(404);res.end()});
 (async()=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const child=spawn(shell,['--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--disable-background-networking',
+const child=spawn(shell,['--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--mute-audio','--disable-background-networking',
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe']});
 let n=0,buf='';const waiting=new Map();
 child.stdio[4].on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\0'))>=0){const m=JSON.parse(buf.slice(0,i));buf=buf.slice(i+1);
@@ -1206,12 +1206,32 @@ const named=async size=>{const{T,at,cdp,run,comes,check}=await open(size);T.over
       e.style.transform='none';const r=e.getBoundingClientRect(),n=e.querySelector('.named'),b=n.getBoundingClientRect();e.style.transform='';
       return{text:n.textContent,wide:Math.round(b.width),inside:b.left>=r.left&&b.right<=r.right+.5&&b.top>=r.top&&b.bottom<=r.bottom+.5,high:e.offsetHeight}})`);
     const what=`${at} ${others.length?'a full half':'two lands'}, named: ${JSON.stringify(got)}`;
-    check(got.length==2&&got.every(x=>x.wide>=60&&x.inside&&(x.high==35||x.high==81)),what);
+    check(got.length==2&&got.every((x,i)=>x.wide>=(picks[i][1]?45:60)&&x.inside&&(x.high==35||x.high==81)),what);
     for(const[i,x]of got.entries()){const[sx,sy]=await run(`(()=>{const e=[...document.querySelectorAll('.me .field .ld')].filter(e=>e.dataset.n=='Petrified Hamlet')[${i}];e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
       await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:sx,y:sy});await sleep(700);
       const tip=await run(`(()=>{const t=document.querySelector('#tip'),r=t.getBoundingClientRect();return[t.textContent,r.width>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight]})()`);
       check(tip[0].includes('Chosen name: '+x.text.slice(7)+'.')&&tip[1],`${what}: the window is ${JSON.stringify(tip)}`);
       await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:2});await sleep(300)}}};
+// a tapped land takes no more height than it must: beside 4 creatures a Cavern with its type costs no picture. A tapped card on a
+// line of its own covers no creature
+const leaning=async size=>{const{T,at,run,comes,check}=await open(size);T.over={pictures:pics};let first=true;
+  const low=size[1]==800,cavern=Object.assign(land(700,'Cavern of Souls',true),{makes:'WUBRGC',chosenType:'Shapeshifter'}),more={'Cavern of Souls':{cost:'',type:'Land',text:'{T}: Add {C}.'}};
+  for(const tapped of[false,true]){
+    const lands=low?[Object.assign({},cavern,tapped&&{tapped}),...landsOf(30,true).filter((c,i)=>[1,6,8].includes(i))]
+      :[Object.assign({},landsOf(30,true)[1],tapped&&{tapped}),landsOf(30,true)[6]];
+    if(low&&tapped)lands[2]=Object.assign({},lands[2],{tapped});
+    await comes(ask(['pass','next','turn'],{cards:Object.assign({},cards,landCards,more),
+      you:Object.assign({},you,{battlefield:[...eight(10,mine,true).slice(0,low?4:2),...lands]}),them:Object.assign({},them,{battlefield:[]})}));
+    await sleep(first?3000:1200);first=false;
+    const got=await run(HALF),what=`${at}${tapped?' tapped':''}: ${JSON.stringify(got)}`;
+    check(got.pictured==(low?4:2)&&!got.covered&&got.over<=0&&(low||got.cards==1),what)}};
+// how deep two lands lie in each other as they are drawn: turned ones by their corners, and not by the upright boxes around them
+const TURNED=`(()=>{const corners=e=>{const r=e.getBoundingClientRect(),a=e.matches('.ld.t')?Math.PI/30:0,w=e.offsetWidth/2,h=e.offsetHeight/2;
+    return[[-w,-h],[w,-h],[w,h],[-w,h]].map(([x,y])=>[r.left+r.width/2+x*Math.cos(a)-y*Math.sin(a),r.top+r.height/2+x*Math.sin(a)+y*Math.cos(a)])};
+  const deep=(P,Q)=>Math.min(...[P,Q].flatMap(R=>[0,1].map(i=>{const[x,y]=R[i],[u,v]=R[i+1],l=Math.hypot(u-x,v-y),on=S=>S.map(([p,q])=>(p*(v-y)-q*(u-x))/l),a=on(P),b=on(Q);
+    return Math.min(Math.max(...a),Math.max(...b))-Math.max(Math.min(...a),Math.min(...b))})));
+  const all=[...document.querySelector('.me .field').querySelectorAll('.c,.ld')],out=[];
+  all.forEach((a,i)=>{for(const b of all.slice(i+1)){const d=deep(corners(a),corners(b));if(d>.5)out.push([a.dataset.n,b.dataset.n,d])}});return out})()`;
 // and so is a chosen type, which tells two Caverns apart. A leaning land covers nothing, with its corners
 const typed=async size=>{const{T,at,cdp,run,comes,check}=await open(size);T.over={pictures:pics};let first=true;
   // one with a name too, which no card of the game has: both are whole in the window
@@ -1223,8 +1243,7 @@ const typed=async size=>{const{T,at,cdp,run,comes,check}=await open(size);T.over
     await comes(ask(['pass','next','turn'],{cards:Object.assign({},cards,landCards,more),you:Object.assign({},you,{battlefield:[...others,...lands]}),them:Object.assign({},them,{battlefield:[]})}));
     await sleep(first?3000:1200);first=false;
     const got=await run(`${LANDS}.map(e=>{const n=e.querySelector('.named');return{text:n.textContent,whole:n.clientWidth>0&&n.scrollWidth<=n.clientWidth,one:e.querySelectorAll('.named').length==1}})`);
-    const covered=await run(`(()=>{const f=document.querySelector('.me .field'),all=[...f.querySelectorAll('.c,.ld')],out=[];all.forEach((a,i)=>{for(const b of all.slice(i+1)){const x=a.getBoundingClientRect(),y=b.getBoundingClientRect(),
-      w=Math.min(x.right,y.right)-Math.max(x.left,y.left),h=Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top);if(w>.5&&h>.5)out.push([a.dataset.n,b.dataset.n,w,h])}});return out})()`);
+    const covered=await run(TURNED);
     const what=`${at} ${others.length?'a full half':'four lands'}, typed: ${JSON.stringify([got,covered])}`;
     check(got.length==4&&got.filter(x=>x.one).every(x=>x.whole)&&got.map(x=>x.text).filter(x=>/Goblin|Human|Mountain/.test(x)).length==3&&!covered.length,what);
     for(const[i,x]of got.entries()){const[sx,sy]=await run(`(()=>{const e=${LANDS}[${i}];e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
@@ -1240,7 +1259,7 @@ MANY_PAGE = script(
     + UNDER
     + 'try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844],[1440,600]].map(many),under(),...[[1440,813],[1280,720],[900,700],[390,844],[1440,600]].map(named),...[[1440,813],[390,844]].map(typed)])}'
 )
-ROOM_PAGE = script(MANY + ROOM + 'try{await Promise.all([[1440,813],[1440,821]].map(room))}')
+ROOM_PAGE = script(MANY + ROOM + 'try{await Promise.all([...[[1440,813],[1440,821]].map(room),...[[1440,800],[1440,1000]].map(leaning)])}')
 
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
