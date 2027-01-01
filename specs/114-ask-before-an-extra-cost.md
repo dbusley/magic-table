@@ -120,5 +120,4 @@ If the question cannot be built for a keyword, the cost is not paid, the spell i
 
 ## 7. Open questions
 
-1. **Should the no stand first?** The button that costs nothing is then the one nearest at hand, and nobody sacrifices a creature by a quick click. Suggestion: yes.
-2. **Should it be built before everything else that waits?** The table breaks a rule here, and a friend would lose a creature or mana by it. Suggestion: yes, first after the switch to the new watcher, before spec 109.
+None
