@@ -596,6 +596,32 @@ const noted=async size=>{const{at,run,comes,check}=await open(size);
 NAMES_PAGE = script(NAMES + 'try{await Promise.all([[1440,813],[390,844]].map(noted))}')
 
 
+# spec 086: a press anywhere in the list of names keeps the focus in the box, so that Enter sends what was clicked
+PRESS = r"""
+const NAMED={all:['Restless Anchorage','Restless Bivouac','Restless Cottage','Restless Fortress','Restless Prairie','Restless Reef','Restless Spire','Restless Vents'],mine:[]};
+NAMED.about=NAMED.all.map(()=>'Land');
+const pressed=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
+  await comes(Object.assign({},asks.main,{offers:NAMED,question:{kind:'name',title:'NAME a card for Petrified Hamlet: Land',min:1,max:1,choices:[]}}));
+  const mouse=(type,x,y,more)=>cdp('Input.dispatchMouseEvent',Object.assign({type,x,y,button:'left',clickCount:1},more));
+  const box=()=>run(`[document.activeElement.id,document.querySelector('#card').value]`);
+  await run(`document.querySelector('#card').focus()`);await cdp('Input.insertText',{text:'rest'});await sleep(300);
+  // the scroll bar of a low window's list is still dragged
+  const bar=await run(`(()=>{const n=document.querySelector('#names'),r=n.getBoundingClientRect();return{x:r.left+(n.offsetWidth+n.clientWidth)/2,y:r.top+8,scrolls:n.scrollHeight>n.clientHeight,wide:n.offsetWidth-n.clientWidth}})()`);
+  if(size[1]<800){check(bar.scrolls&&bar.wide>=10,`${at}: no scroll bar to drag: ${JSON.stringify(bar)}`);
+    await mouse('mousePressed',bar.x,bar.y,{buttons:1});for(let i=1;i<9;i++)await mouse('mouseMoved',bar.x,bar.y+i*8,{buttons:1});await mouse('mouseReleased',bar.x,bar.y+64);await sleep(200);
+    const top=await run(`document.querySelector('#names').scrollTop`),got=await box();
+    check(top>0&&got[0]=='card',`${at}: after a drag of the scroll bar: scrolled ${top}, ${got}`);
+    await run(`document.querySelector('#names').scrollTop=0`)}
+  // a double click: the first picks and the list shrinks, so the second lands where no name is
+  const p=await run(`(()=>{const r=document.querySelectorAll('#names>div')[2].getBoundingClientRect();return[r.left+20,r.top+r.height/2,document.querySelectorAll('#names>div')[2].textContent]})()`);
+  for(const clickCount of[1,2]){await mouse('mousePressed',p[0],p[1],{clickCount});await mouse('mouseReleased',p[0],p[1],{clickCount});await sleep(100)}
+  const got=await box();check(got[0]=='card'&&got[1]==p[2],`${at}: after a double click on ${p[2]}: ${got}`);
+  for(const type of['keyDown','keyUp'])await cdp('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13,...type=='keyDown'&&{text:'\r'}});
+  await sleep(600);check(JSON.stringify(T.posts)==JSON.stringify([p[2]]),`${at}: sent ${JSON.stringify(T.posts)}, not ${p[2]} once`)};
+"""
+PRESS_PAGE = script(PRESS + 'try{await Promise.all([[1440,813],[900,700]].map(pressed))}')
+
+
 # spec 085: waiting, the header with the button to read the cards, the tag on a new card, and the turn text
 WAIT = r"""
 const LIB={'Sheltered by Ghosts Bearer':{type:'Creature',cost:'{R}',text:'x'}};
@@ -1061,6 +1087,9 @@ class Layout(unittest.TestCase):
 
     def test_the_words_behind_a_name_are_in_sight(self):
         self.measure('permanent', NAMES_PAGE)
+
+    def test_a_press_in_the_list_keeps_the_box(self):
+        self.measure('permanent', PRESS_PAGE)
 
     def test_the_effects_to_pay_for_are_whole(self):
         self.measure('permanent', PAY_PAGE)

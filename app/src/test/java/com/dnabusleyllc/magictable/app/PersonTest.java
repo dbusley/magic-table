@@ -563,7 +563,10 @@ class PersonTest {
   @Test
   void namesComeWithTheQuestion() throws Exception {
     Path folder = asks(temp.resolve("names"), KEEP);
-    tell(folder, "views-Ada", named(KEEP, "Zzname") + "\n" + PRIORITY + "\n");
+    tell(
+        folder,
+        "views-Ada",
+        named(KEEP, "Zzname") + "\nREJECT not an answer: deck\n" + PRIORITY + "\n");
     tell(folder, "views-Ben", KEEP + "\n");
     try (Game game = play(folder, "me", "me")) {
       JsonNode seat = game.waitFor(1);
@@ -580,6 +583,10 @@ class PersonTest {
                   == 1);
       assertFalse(game.table().shown("live", 0, 0, "Ben", 0).toString().contains("Zzname"));
       assertFalse(game.table().shown("live", 0, 0).toString().contains("Zzname"));
+      // Refused: the same question is open again, and has its names.
+      assertEquals("", game.answer(1, "#0"));
+      until("the reason", () -> !game.seat().get("problem").asString().isEmpty());
+      assertEquals("[\"Zzname\"]", game.waitFor(1).get("names").get("all").toString());
       assertEquals("", game.answer(1, "#0"));
       // The next question has none.
       JsonNode next = game.waitFor(2);

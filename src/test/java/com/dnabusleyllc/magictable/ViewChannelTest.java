@@ -153,11 +153,18 @@ class ViewChannelTest {
               return p.chooseSpellAbilityToPlay();
             });
     assertTrue(ask(b).contains(",\"names\":{\"all\":["));
-    String next = ask(b, "D1", "Island");
-    assertEquals(open(b, 2, 1), next);
+    // The same question again, after either kind of refusal: by the table, and by the game.
+    String unsent = ask(b, "D1", "deck");
+    assertTrue(unsent.startsWith("{\"rejected\""), unsent);
+    assertTrue(unsent.contains(",\"names\":{\"all\":["));
+    String asked = ask(b, "D1", "No Such Card");
+    assertTrue(asked.startsWith("{\"decision\":2,"), asked);
+    assertTrue(asked.contains(",\"names\":{\"all\":["));
+    String next = ask(b, "D2", "Island");
+    assertEquals(open(b, 3, 2), next);
     assertFalse(next.contains("\"names\""), next);
     assertFalse(b.views().toString().contains("\"names\""));
-    b.seat.requestView(List.of("D2", "pass"), 0);
+    b.seat.requestView(List.of("D3", "pass"), 0);
     game.get(10, TimeUnit.SECONDS);
 
     // A seat without a person: no list is made.

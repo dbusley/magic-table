@@ -1456,6 +1456,8 @@ wrong.id='wrong';fits.id='fits';list.id='names';ch.append(wrong,list,fits);
 for(const[e,k,v]of[[wrong,'role','status'],[fits,'role','status'],[list,'role','listbox'],[list,'aria-label','Card names'],[box,'role','combobox'],[box,'aria-expanded','true'],[box,'aria-controls','names'],[box,'aria-autocomplete','list'],[box,'autocomplete','off'],[box,'spellcheck','false']])e.setAttribute(k,v);
 const pick=name=>{box.value=name;q.picked=[name];q.marked='';box.focus({preventScroll:true});panel()};
 const enter=box.onkeydown;
+// a press on a name, beside one or on the scroll bar leaves the focus in the box
+list.onmousedown=e=>e.preventDefault();
 box.onkeydown=e=>{const at=lines.findIndex(x=>x.name==q.marked);
 if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();q.marked=(lines[e.key=='ArrowDown'?Math.min(at+1,lines.length-1):Math.max(at-1,-1)]||{}).name||'';show()}
 else if(e.key=='Escape'){e.preventDefault();q.marked='';show()}
@@ -1466,8 +1468,7 @@ if(was!==now){was=now;const got=nameLines(typed,names,shown,other());lines=got.l
 wrong.textContent=!names.all.length||typed.trim()&&!lines.length?'No card like this can be named here.':typed.trim()&&!exactName(typed,names)?'No card has exactly this name. Pick one from the list.':'';
 fits.textContent=got.count?`${got.count} ${got.count==1?'card fits':'cards fit'}. Add a word.`:'';
 list.textContent='';lines.forEach((x,i)=>{const row=el('div','',x.name);row.id='name-'+i;row.setAttribute('role','option');if(x.note)row.append(el('em','',x.note));
-// the focus stays in the box
-row.onmousedown=e=>e.preventDefault();row.onclick=e=>{if(!(e&&e.detail>1))pick(x.name)};list.append(row)})}
+row.onclick=e=>{if(!(e&&e.detail>1))pick(x.name)};list.append(row)})}
 box.removeAttribute('aria-activedescendant');
 lines.forEach((x,i)=>{const row=list.children[i],on=x.name==q.marked;row.setAttribute('aria-selected',on);
 if(on){box.setAttribute('aria-activedescendant',row.id);if(row.offsetTop<list.scrollTop)list.scrollTop=row.offsetTop;else if(row.offsetTop+row.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=row.offsetTop+row.offsetHeight-list.clientHeight}})}

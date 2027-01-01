@@ -944,6 +944,22 @@ class Page(unittest.TestCase):
         got = pure(('describedNames', '4/4', fours, []))
         self.assertEqual(got, [dict(names=['Giant'], count=1)])
 
+    def test_how_many_cards_fit(self):
+        def got(typed, cards):
+            names = self.names_of(list(cards), about=[cards[n] for n in sorted(cards)])
+            r = pure(('nameLines', typed, names, [], 'Ben'))[0]
+            return [x['name'] for x in r['lines']], r['count']
+
+        # fewer than nine fit the description, and the names that were found leave room for two
+        cards = {f'Cave {x}': 'Land' for x in 'ABCDEF'}
+        cards.update({n: 'Creature\nAn avenger.' for n in ('Gnoll', 'Ibex', 'Lynx')})
+        found = [f'Cave {x}' for x in 'ABCDEF']
+        self.assertEqual(got('ave', cards), (found + ['Gnoll', 'Ibex'], 3))
+        # two words search the descriptions also when eight names were found
+        cards = {f'Sea Cave {x}': 'Land' for x in 'ABCDEFGH'}
+        cards['Gnoll'] = 'Creature\nIt lives in a sea cave.'
+        self.assertEqual(got('sea cave', cards), ([f'Sea Cave {x}' for x in 'ABCDEFGH'], 9))
+
     def test_the_line_of_rules_text(self):
         about = ['Creature Fish\n4/4\nblue black\nIt swims.', 'Land\nblue\nTap for blue.']
         names = self.names_of(['Angler', 'Cove'], about=about)
@@ -2832,6 +2848,10 @@ async pickACardName(){
     eq([marked(),box.getAttribute('aria-activedescendant')],[[all[1]],'name-1']);
     await P.type(box,'ArrowUp');eq(marked(),[all[0]]);
     await P.type(box,'Escape');eq([marked(),box.getAttribute('aria-activedescendant')],[[],null]);
+    // a held Enter neither picks a marked name nor sends one
+    await P.type(box,'ArrowDown');await P.type(box,'Enter',true);eq([box.value,S.posts.length,marked()],['a',1,[all[0]]]);
+    // typing takes the mark away
+    type('al');type('a');eq([marked(),box.getAttribute('aria-activedescendant')],[[],null]);
     await P.type(box,'ArrowDown');await P.type(box,'Enter');eq([box.value,S.posts.length,marked()],[all[0],1,[]]);
     await P.type(box,'Enter',true);eq(S.posts.length,1,'held down');
     await P.type(box,'Enter');eq(P.posts().map(x=>x.answer),['Hallowed Fountain',all[0]]);
