@@ -1041,7 +1041,8 @@ class FriendTest {
           startFriend(servers, friend);
           String secret = servers.secret();
           JsonNode mine = json(servers.ask(get("/game?as=" + SEATS[owner])));
-          assertEquals(hand + " Text", mine.get("cards").path(hand + " Card").path("text").asString());
+          assertEquals(
+              hand + " Text", mine.get("cards").path(hand + " Card").path("text").asString());
           Answer theirs = servers.friend(fget("/game", secret));
           String card = mark(friend) + " Card";
           assertEquals(

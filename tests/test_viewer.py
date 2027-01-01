@@ -4582,7 +4582,8 @@ async blocksBeforeDone(){
     view.them.battlefield=[8,9].map(id=>({id,name:'Goblin',creature:true,power:1,toughness:1,zone:'Battlefield'}));
     view.you.life=view.them.life=20;Object.assign(view.question,{min:0,max:2});
     const S=server({decision:5,view});const P=await page(S);
-    const foot=(side,i)=>onBoard(P,side=='me'?'Wall':'Goblin')[i||0].querySelector('.f').textContent;
+    // who blocks whom hangs below the card (spec 088), so the whole card is read
+    const foot=(side,i)=>onBoard(P,side=='me'?'Wall':'Goblin')[i||0].textContent;
     const names=()=>onBoard(P,'Goblin').map(e=>e.querySelector('.n').textContent);
     // the two of one name are numbered from the left
     eq(names(),['Goblin (1)','Goblin (2)']);
@@ -4599,7 +4600,7 @@ async blocksAfterDone(){
     const f=boardOf([{i:1,n:'Wall',pt:'0/4',b:[9]}],[{i:8,n:'Goblin',pt:'1/1',a:'Ada'},{i:9,n:'Goblin',pt:'1/1',a:'Ada'}]);
     f.log=['Combat: Ada assigned Wall (1) to block Goblin (9).'];f.nlog=1;f.players[1].name='Ben';
     const S=watched(f);const P=await page(S);
-    const foot=(name,i)=>onBoard(P,name)[i||0].querySelector('.f').textContent;
+    const foot=(name,i)=>onBoard(P,name)[i||0].textContent;
     assert(foot('Wall').includes('blocks Goblin (2)'),foot('Wall'));assert(foot('Goblin',1).includes('blocked by Wall'),foot('Goblin',1));
     assert(foot('Goblin').includes('attacking'),foot('Goblin'));
     assert(P.$('#acts').textContent.includes('Ada blocked Goblin (2) with Wall'),P.$('#acts').textContent)},

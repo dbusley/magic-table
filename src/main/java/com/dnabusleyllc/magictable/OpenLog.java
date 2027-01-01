@@ -13,7 +13,8 @@ public final class OpenLog {
   // Forge puts other lines under Add To Stack too, which name a card in a hand.
   private static final Pattern ADDED =
       Pattern.compile("(?s)Add To Stack: (Ada|Ben) (cast|activated|triggered) .*");
-  // The spell stood on the stack for all to see. The other lines of this type may name a hidden card.
+  // The spell stood on the stack for all to see. The other lines of this type may name a hidden
+  // card.
   private static final Pattern FIZZLED =
       Pattern.compile("Resolve Stack: [^()\\n]+ ability fizzles\\.");
   private static final List<Pattern> MOVED =

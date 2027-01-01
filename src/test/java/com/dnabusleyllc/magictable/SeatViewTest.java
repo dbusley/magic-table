@@ -696,10 +696,22 @@ class SeatViewTest {
     // Its target is gone when it resolves.
     b.game.getAction().moveToGraveyard(bear, null);
     b.game.getStack().resolveStack();
+    // A spell that resolves, and a line of this type that names a card in a hand, reach no seat.
+    b.theyCast("Shock", b.you);
+    b.game.getStack().resolveStack();
+    var log = b.game.getGameLog();
+    log.add(GameLogEntryType.STACK_RESOLVE, "Colossal Dreadmaw (55) - returned to Hand.");
+    assertTrue(
+        log.getLogEntries(null).stream()
+            .anyMatch(e -> e.toString().startsWith("Resolve Stack: Shock")));
     b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
     String fizzled = "Resolve Stack: Bitter Triumph ability fizzles.";
     var told = list(view(b), "said").stream().map(o -> str(map(o), "text")).toList();
     assertTrue(told.contains(fizzled), told.toString());
+    assertEquals(
+        List.of(fizzled), told.stream().filter(l -> l.startsWith("Resolve Stack:")).toList());
+    assertFalse(b.text().contains("Colossal Dreadmaw"), b.text());
+    assertEquals(1, b.text().split("Resolve Stack:", -1).length - 1, b.text());
     assertTrue(OpenLog.open(fizzled));
     for (String hidden :
         List.of(

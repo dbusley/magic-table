@@ -204,7 +204,9 @@ const measure=async([w,h])=>{const{T,at,cdp,run,comes,check,SENTENCES,SAID}=awai
   await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1});
   // a list with more above says so beside its name, and not under a button
   await comes(Object.assign({},asks.main,{said:Array.from({length:30},()=>({kind:'log',text:'Land: Ben played Swamp (3)'}))}));
-  check(await run(`(()=>{const s=document.querySelector('#since summary'),b=s.getBoundingClientRect(),w=document.querySelector('#words').getBoundingClientRect();
+  check(await run(`(()=>{const s=document.querySelector('#since summary'),b=s.getBoundingClientRect(),
+    // a wide window has it above the log (spec 088)
+    w=(document.querySelector('#since').closest('aside')||document.querySelector('#words')).getBoundingClientRect();
     return document.querySelector('#since').dataset.cut=='up'&&s.scrollWidth<=s.clientWidth&&b.right<=w.right+.5&&
       [...document.querySelectorAll('#ch button,#pass button')].filter(x=>x.offsetParent).every(x=>{const a=x.getBoundingClientRect();return a.left>=b.right||a.right<=b.left||a.top>=b.bottom||a.bottom<=b.top})})()`),`${at}: more above is under a button`);
   // what Forge decides wraps, and stays in the window
@@ -743,6 +745,75 @@ COMMANDERS_PAGE = script(
     + "try{await Promise.all([[1440,813],[1280,720],[390,844],[375,700]]"
     + ".flatMap(([w,h])=>['the owner','a friend'].map(who=>[w,h,who])).map(commandedBoard))}"
 )
+# spec 088: "Since your last choice" stands above the log and covers no line of it, and the new lines on the cards
+# change no size
+LOG = r"""
+const NAMES=['Goblin Guide','Monastery Swiftspear','Hired Claw','Heartfire Hero','Manifold Mouse'];
+const words={'Heartfire Hero':'Flying, first strike, vigilance, trample, lifelink, deathtouch, menace','Manifold Mouse':'Reach',
+  'Goblin Guide':'Haste','Monastery Swiftspear':'Vigilance'};
+const told=Object.fromEntries(Object.entries(cards).map(([n,c])=>[n,Object.assign({},c,{text:words[n]||c.text})]));
+told['Cat Token']=told['Cat Token']||{cost:'',type:'Creature',text:''};
+const attackers=['Monastery Swiftspear','Monastery Swiftspear','Aven Interrupter'].map((n,i)=>Object.assign(creature(50+i,n,false),{tapped:true}));
+const plain=ask(['pass','next','turn'],{cards,you:Object.assign({},you,{battlefield:[...mine.map((n,i)=>creature(10+i,n,true)),land(30,'Mountain',true)]}),
+  them:Object.assign({},them,{battlefield:[...attackers.map(c=>Object.assign({},c)),land(70,'Plains',false)]})});
+const rich=ask(['pass','next','turn'],{cards:told,combat:[{attacker:50,blockers:[10,11]},{attacker:51,blockers:[12]},{attacker:52,blockers:[]}],
+  you:Object.assign({},plain.you,{battlefield:plain.you.battlefield.map(c=>Object.assign({},c,
+    c.id==10||c.id==13?{counters:{P1P1:1},keywords:words[c.name].split(', ').map(k=>k[0].toUpperCase()+k.slice(1))}:
+    words[c.name]?{keywords:words[c.name].split(', ').map(k=>k[0].toUpperCase()+k.slice(1))}:{}))}),
+  them:plain.them,said:Array.from({length:14},(_,i)=>({kind:'log',text:`Land: Ben played Swamp (${i+1})`}))});
+const history=Array.from({length:12},(_,i)=>Object.assign({},frame,{turn:i+1,at:i,nlog:1,log:[`Turn: Turn ${i+1} (${i%2?'Ben':'Ada'})`,
+  `Land: ${i%2?'Ben':'Ada'} played Mountain (${i+3})`,`Add To Stack: ${i%2?'Ben':'Ada'} cast Lightning Strike targeting [Hired Claw (12)]`,
+  'Resolve Stack: Lightning Strike ability fizzles.']}));
+// what of the list lies over what of the log, and whether the newest line of the log is there to be read
+const SEEN088=`(()=>{const q=s=>document.querySelector(s),box=e=>e.getBoundingClientRect(),since=q('#since'),
+  parts=[since.querySelector('summary'),...(since.open?[since.querySelector('ul')]:[])],log=[q('#acts').closest('section'),q('#log').closest('details')];
+  const over=parts.flatMap(p=>log.filter(l=>{const a=box(p),b=box(l);return a.width&&b.width&&a.left<b.right-.5&&b.left<a.right-.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5}).map(l=>l.tagName));
+  // the newest turn is first, and its newest line is its last
+  const rows=[...q('#acts').children],next=rows.findIndex((e,i)=>i&&e.classList.contains('T')),last=rows[(next<0?rows.length:next)-1],a=box(last),b=box(q('#acts')),hit=document.elementFromPoint(a.left+a.width/2,Math.min(a.bottom-3,b.bottom-3));
+  const ul=since.querySelector('ul');
+  return{over:over.join(),home:since.parentNode.tagName,open:since.open,shown:!since.hidden,list:since.open?box(ul).height:0,
+    below:!since.open||box(ul).top>=box(since.querySelector('summary')).bottom-.5,
+    newest:a.height>0&&a.bottom<=b.bottom+1.5&&a.top>=b.top-1.5,onTop:innerWidth<861||last.contains(hit),last:last.textContent}})()`;
+const CARDSIZES=`JSON.stringify([...document.querySelectorAll('#table .field .c')].map(c=>[c.dataset.i,c.offsetWidth,c.offsetHeight]))`;
+// each name, life total and power is there to be read, and nothing on a card runs out of it
+const READ=`(()=>{const out=[],box=e=>e.getBoundingClientRect();
+  for(const c of document.querySelectorAll('#table .field .c')){const f=c.closest('.field');c.scrollIntoView({block:'nearest'});const r=box(c);
+    for(const x of c.querySelectorAll('.n,.pt,.kw,.f,.f i')){const a=box(x),hit=document.elementFromPoint(a.left+Math.min(a.width/2,20),a.top+a.height/2);
+      if(!x.textContent)continue;
+      if(!a.height||a.bottom>r.bottom+.5||a.top<r.top-.5||a.right>r.right+.5||a.left<r.left-.5)out.push(c.dataset.n+' out: '+x.className+' '+x.tagName+' '+x.textContent);
+      else if(x.matches('.pt')&&!c.contains(hit))out.push(c.dataset.n+' hidden: '+x.textContent);
+      else if(x.matches('.f i')&&(x.scrollWidth>x.clientWidth+1&&x.clientWidth||x.scrollHeight>x.clientHeight+1&&x.clientHeight))out.push(c.dataset.n+' cut: '+x.textContent)}}
+  // what hangs below a card for a block keeps its numbers, and leaves the power in sight
+  for(const x of document.querySelectorAll('#table .field .c>.fight')){const c=x.parentNode,r=box(c),a=box(x),p=c.querySelector('.pt');c.scrollIntoView({block:'nearest'});
+    for(const n of x.querySelectorAll('b')){const b=box(n),t=box(x);if(!b.width||b.left<t.left-.5||b.right>t.right+.5||n.scrollWidth>n.clientWidth+1&&n.clientWidth)out.push(c.dataset.n+' number cut: '+x.textContent)}
+    if(a.left<r.left-.5||a.right>r.right+.5)out.push(c.dataset.n+' tag too wide');
+    if(p&&box(x).top<box(p).bottom-4.5)out.push(c.dataset.n+' tag over the power')}
+  for(const x of document.querySelectorAll('.life,.who')){const a=box(x);if(!a.height||a.width<1||x.scrollWidth>x.clientWidth+1&&x.clientWidth)out.push('bar: '+x.textContent)}
+  return out})()`;
+const logged=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size),wide=size[0]>860;
+  T.frames.splice(0,T.frames.length,...history);
+  await cdp('Page.navigate',{url:'about:blank'});await cdp('Page.navigate',{url:`http://127.0.0.1:${T.server.address().port}/`});await until(`!!document.querySelector('#q')`);
+  await comes(plain);await until(`document.querySelectorAll('#table .field .c').length==8&&document.querySelectorAll('#acts>*').length>8`);
+  const sizes=await run(CARDSIZES);
+  await comes(rich);await until(`!document.querySelector('#since').hidden&&!!document.querySelector('#table .kw')`);await sleep(900);
+  check(await run(CARDSIZES)==sizes,`${at}: a card changed its size: ${sizes} then ${await run(CARDSIZES)}`);
+  const read=await run(READ);check(!read.length,`${at}: ${JSON.stringify(read)}`);
+  const said=await run(`document.querySelector('#table').textContent`);
+  for(const want of[/blocks Monastery Swiftspear \(1\)/,/blocks Monastery Swiftspear \(2\)/,/blocked by /,/1 \+1\/\u2060?\+1/,/flying, first strike/])check(want.test(said),`${at}: no ${want}: ${said}`);
+  for(const full of[false,true]){await run(`document.querySelector('#log').closest('details').open=${full}`);
+    for(const open of[true,false,true]){await run(`(s=>{if(s.open!=${open})s.querySelector('summary').click()})(document.querySelector('#since'))`);await sleep(300);
+      const got=await run(SEEN088),what=`${at} ${open?'open':'closed'}${full?' with the full log':''}: ${JSON.stringify(got)}`;
+      check(got.shown&&got.open==open&&got.home==(wide?'ASIDE':'DIV'),`${what}: where it is`);
+      check(!got.over,`${what}: it covers the log`);check((!wide||got.below)&&(!open||got.list>20),`${what}: the list`);
+      if(wide)check(got.newest&&got.onTop,`${what}: the newest line is not in sight`)}}
+  // with room again, the newest turn is back at the top of the log, under its name
+  await run(`document.querySelector('#log').closest('details').open=false;scrollTo(0,0)`);await sleep(300);
+  if(wide)check(await run(`(()=>{const a=document.querySelector('#acts');return a.firstElementChild.getBoundingClientRect().top>=a.getBoundingClientRect().top-1})()`),`${at}: the log stays scrolled`);
+  const shot=process.env.SHOTS;
+  if(shot){
+    fs.writeFileSync(`${shot}/${at}.png`,Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'))}};
+"""
+LOG_PAGE = script(LOG + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[860,700]].map(logged))}')
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
@@ -782,6 +853,9 @@ class Layout(unittest.TestCase):
 
     def test_the_end_and_waiting_fit(self):
         self.measure('permanent', WAIT_PAGE)
+
+    def test_nothing_covers_the_log(self):
+        self.measure('permanent', LOG_PAGE)
 
     maxDiff = None
 
