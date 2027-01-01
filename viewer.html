@@ -263,21 +263,29 @@ if(list.length>5)list=[...list.slice(0,4),`${list.length-4} more`];
 return`${i?p.name:'You'} lost ${list.length>1?list.slice(0,-1).join(', ')+' and '+list[list.length-1]:list[0]}.`});
 return[...done,...out]}
 // the log's lines, with a cost that was paid below the line it was paid for
-function costsAfter(lines){const out=[...lines],shown=l=>result(l)||/^(Turn|Add To Stack|Land|Discard|Mulligan): |^Combat: .* assigned /.test(l)&&!/ triggered (?!.* targeting \[[^\]])/.test(l);
+function costsAfter(lines){const out=[...lines],shown=l=>result(l)||/^(Turn|Add To Stack|Land|Discard|Mulligan): |^Combat: .* assigned /.test(l)&&!/ triggered (?!.* targeting (?:\[\] )*\[[^\]])/.test(l);
 for(let i=0;i<out.length;i++){const went=WENT.exec(out[i]);if(!went)continue;
 let j=i+1;while(j<out.length&&!shown(out[j]))j++;
 const used=/^Add To Stack: \S+ activated (.*?)(?: targeting \[.*)?$/.exec(out[j]||'');
 if(used&&unnumbered(used[1])==unnumbered(went[1])){[out[i],out[j]]=[out[j],out[i]];i=j}}
 return out}
 function nextPhase(frames,at,phase){for(let i=at+1;i<frames.length;i++){const f=frames[i],was=frames[i-1];if(phaseOf(f)==phase&&(was.turn!=f.turn||phaseOf(was)!=phase))return i}return-1}
-// The number of each creature that attacks in this picture, or '' where no other has its name, noted in nth by its id
-function attacking(f,nth){const all=f.players.flatMap(p=>p.bf.filter(c=>c.a)),n=numbered(all.map(c=>[c.i,c.n]));for(const c of all)nth[c.i]=n[c.i]||'';return nth}
-function actions(frames,feed,cards,at,nth={}){
+// For each picture, what its log calls the creatures that attack: ' (1)' by id, or '' where no other has its name.
+// A creature keeps its number while its combat lasts. Where no picture shows the fight, the lines say who attacked,
+// and the picture before has their order
+function called(pictures){let nth={},was=[],turn,before=[];return pictures.map(f=>{
+const on=f.players.flatMap(p=>p.bf),now=on.filter(c=>c.a),held=f.turn==turn?was:[];nth=Object.assign({},nth);
+const note=list=>{const n=numbered(list.map(c=>[c.i,c.n]));for(const c of list)nth[c.i]=n[c.i]||''};
+const told=entryLines(f.log).flatMap(l=>{const m=/^Combat: \S+ assigned (.*) to attack /.exec(l);return m?[...m[1].matchAll(/\((\d+)\)/g)].map(x=>+x[1]):[]});
+const same=now.every(c=>held.includes(c.i));if(!same)note(now);
+if(told.some(i=>!held.includes(i)&&!now.some(c=>c.i==i))){for(const i of told)nth[i]='';
+const list=[before,on].map(board=>board.filter(c=>told.includes(c.i))).find(x=>x.length==told.length);if(list)note(list)}
+was=!now.length?[]:same?held:now.map(c=>c.i);turn=f.turn;before=on;return nth})}
+function actions(frames,feed,cards,at,numbers=(t=>i=>t[i])(called(frames))){
 const out=[],used=new Set(),owner={},names=Object.keys(cards).sort((a,b)=>b.length-a.length),bare=s=>s.replace(/ \(\d+\)/g,'');
 let turn=0,active='',open=[];
 for(let i=0;i<=at&&i<frames.length;i++){const f=frames[i],players=f.players.map(p=>p.name);let j=0;
 for(const p of f.players)for(const c of p.bf)owner[c.i]=p.name;
-attacking(f,nth);
 const add=(who,text,why,n)=>{const a={key:i+':'+n,turn,active,who,text,why,label:''};out.push(a);return a};
 // made since the previous frame, or in the line's own turn. Times are rounded: at the same time, the choice came before the frame
 const current=x=>{let k=i-1;if(k<0||x.at>frames[k].at)return true;while(k>0&&frames[k].at>=x.at)k--;return frames[k].turn==turn};
@@ -295,8 +303,7 @@ else if(kind=='Damage'&&(m=/^(.*?)(?: \(\d+\))? deals \d+ (non-combat |combat )?
 if(m[2]=='combat ')continue;const id=(/\((\d+)\)$/.exec(m[3])||[])[1];
 for(const o of open)if(o.card==m[1]&&(id?owner[id]==o.who&&o.target.includes('('+id+')'):m[3]==o.who&&o.target.split(', ').includes(o.who)))o.line.label='hit own side'}
 else if(kind=='Add To Stack'&&(m=/^(\S+) (cast|activated|triggered) (.*?)(?: targeting \[(.*?)\]?)?$/.exec(line))&&players.includes(m[1])){
-// Forge writes two groups of targets side by side
-const[,who,verb]=m,target=(m[4]||'').split('] [').join(', '),card=bare(m[3]);open=open.filter(o=>o.who!=who||o.card!=card);
+const[,who,verb]=m,target=groups(m[4]).join(', '),card=bare(m[3]);open=open.filter(o=>o.who!=who||o.card!=card);
 if(verb=='triggered'&&!target)continue;
 // a spell on the stack is named by its rules text: show the card's name instead
 const to=!target?'':/\(\d+\)(, |$)/.test(target)?bare(target):target.split(', ').every(t=>players.includes(t))?target:names.find(c=>target.startsWith(c))||'a spell';
@@ -308,7 +315,7 @@ const a=add(who,verb=='triggered'?`${who}'s ${card} triggered${at}.`:`${who} ${v
 if(to)open.push({who,card,target,line:a})}
 else if(kind=='Land'&&(m=/^(\S+) played (.*)$/.exec(line))){const card=bare(m[2]);add(m[1],`${m[1]} played ${card}`,take(m[1],chose('play '+card)),n)}
 else if(kind=='Combat'&&(m=/^(\S+) assigned (.*) to (attack|block) (.*?)\.?$/.exec(line))){const list=bare(m[2]),other=bare(m[4]),hit=m[3]=='attack';
-add(m[1],hit?`${m[1]} attacked ${other} with ${list}`:`${m[1]} blocked ${other}${nth[(/\((\d+)\)$/.exec(m[4])||[])[1]]||''} with ${list}`,take(m[1],asked(hit?'ATTACK':'BLOCKS',hit?list:list+' '+other)),n)}
+add(m[1],hit?`${m[1]} attacked ${other} with ${list}`:`${m[1]} blocked ${other}${numbers(i,full)[(/\((\d+)\)$/.exec(m[4])||[])[1]]||''} with ${list}`,take(m[1],asked(hit?'ATTACK':'BLOCKS',hit?list:list+' '+other)),n)}
 else if(kind=='Discard'&&(m=/^(\S+) discards (.*?)\.?$/.exec(line))){const list=bare(m[2]);add(m[1],`${m[1]} discarded ${list}`,take(m[1],asked('DISCARD',list)),n)}
 else if(kind=='Mulligan'&&(m=/^(\S+) has (kept a hand of|mulliganed down to) (\d+) cards/.exec(line)))add(m[1],`${m[1]} ${m[2][0]=='k'?'kept':'mulliganed to'} ${m[3]} cards`,take(m[1],asked('KEEP?')),n)}}
 return out}
@@ -347,8 +354,10 @@ for(const line of lines(card.text))if(/^Ward\u2014/.test(line))add('ward');else 
 for(const text of card.worn||[])for(const sentence of lines(text).join('. ').split('. ')){const m=/^(?:Enchanted|Equipped) creature\b[^"]*?\b(?:has|gains) ([^."]*)/.exec(sentence);
 if(m&&!/\b(as long as|during|if|until)\b/i.test(sentence))for(const word of m[1].match(new RegExp(KEYWORDS.join('|'),'gi'))||[])add(word)}}
 return KEYWORDS.filter(k=>found.has(k))}
+// Forge writes the groups of targets side by side, and many of them are empty
+const groups=text=>(text||'').split('] [').filter(x=>x);
 // The names in what a line of the log says that something targets, or [] where one of them cannot be read
-function aimedAt(text){const out=[];for(const one of text?text.split('] [').flatMap(x=>x.split(/(?<=\((?:H?\d+)\)|(?:^|, )(?:Ada|Ben)), /)):[]){
+function aimedAt(text){const out=[];for(const one of groups(text).flatMap(x=>x.split(/(?<=\((?:H?\d+)\)|(?:^|, )(?:Ada|Ben)), /))){
 const name=/\(H\d+\)$/.test(one)?'a face-down card':/^(Ada|Ben)$/.test(one)?one:/ - /.test(one)?unnumbered(one.split(' - ')[0]):/\(\d+\)$/.test(one)?unnumbered(one):'';
 if(!name)return[];out.push(name)}return out}
 const listed=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0];
@@ -682,7 +691,8 @@ const shownLine=(x,name)=>`You were shown ${name}'s ${(x.zone||'').toLowerCase()
 // A line that begins a turn stays as Forge wrote it, for logLine.
 // frames has the pictures of the game so far: after combat only they say who attacked
 function since(view,frames=[]){
-const said=view.said||[],now=pictured(view),nth=[...frames,now].reduce((x,f)=>attacking(f,x),{}),moves=new Map(actions([now],[],view.cards||{},0,nth).map(a=>[a.key,a.text])),out=[];let n=0;
+const said=view.said||[],now=pictured(view),tables=called([...frames,now]),drawn=new Map(frames.flatMap((f,i)=>entryLines(f.log).map(l=>[l,tables[i]])));
+const moves=new Map(actions([now],[],view.cards||{},0,(_,line)=>drawn.get(line)||tables[frames.length]).map(a=>[a.key,a.text])),out=[];let n=0;
 for(const x of said){if(x.kind=='revealed')out.push(shownLine(x,[view.them].flat()[0].name));
 else if(x.kind=='log')for(const line of x.text.split('\n')){const move=moves.get('0:'+n++);if(TURN.test(line))out.push(line);else if(move)out.push(move)}}
 return out}
@@ -811,7 +821,9 @@ const friend=seatKey(location.hash),proof=friend&&{'X-Magic-Seat':friend};
 const COL={W:'#d9c98c',U:'#4f8fc4',B:'#5a4f63',R:'#cf5a3f',G:'#4f8f5b'};
 function tint(n,ct){const c=ct?{type:'Land '+ct}:G.cards[n]||{};let s=((c.cost||'').match(/[WUBRG]/g)||[]);if(!s.length&&/Land/.test(c.type||'')){s=((c.text||'').match(/\{[WUBRG]\}/g)||[]).map(x=>x[1]);const b={Plains:'W',Island:'U',Swamp:'B',Mountain:'R',Forest:'G'};for(const k in b)if((c.type||'').includes(k))s.push(b[k])}s=[...new Set(s)];if(!s.length)return'#a9a392';if(s.length==1)return COL[s[0]];return s.length>2?'#c9a24b':null||`linear`+s.slice(0,2).join('')}
 function paint(e,n,ct){const k=tint(n,ct);if(k.startsWith('linear')){const[a,b]=k.slice(6);e.style.borderImage=`linear-gradient(${COL[a]} 50%,${COL[b]} 50%) 1`}else e.style.setProperty('--k',k);e.dataset.n=n}
-function card(c,note){const e=el('div',c.n?'c'+(c.t?' t':'')+(c.a?' a':'')+(c.b?' b':'')+(c.s?' sick':''):'c x');if(c.i)e.dataset.i=c.i;if(!c.n)return e;paint(e,c.n,G.me&&c.l&&c.ct);if(c.h)e.dataset.more=c.h;e.now=c.now;e.ty=c.ty;e.size=c.size;e.append(el('span','n',c.n+(c.k&&!/Token/.test(c.n)?' (token)':'')+(c.nth||'')));if(c.words&&c.words.length)e.append(el('span','kw',c.words.join(', ')));
+function card(c,note){const e=el('div',c.n?'c'+(c.t?' t':'')+(c.a?' a':'')+(c.b?' b':'')+(c.s?' sick':''):'c x');if(c.i)e.dataset.i=c.i;if(!c.n)return e;paint(e,c.n,G.me&&c.l&&c.ct);if(c.h){
+// the tag already says who blocks whom, with the numbers
+const h=c.h.split('\n').filter(l=>!(c.blocks&&l.startsWith('Blocks '))&&!(c.by&&l.startsWith('Blocked by '))).join('\n');if(h)e.dataset.more=h}e.now=c.now;e.ty=c.ty;e.size=c.size;e.append(el('span','n',c.n+(c.k&&!/Token/.test(c.n)?' (token)':'')+(c.nth||'')));if(c.words&&c.words.length)e.append(el('span','kw',c.words.join(', ')));
 const f=el('span','f'),i=[],s=strength(c),state=[],spoken=(x,words)=>{x.setAttribute('role','img');x.setAttribute('aria-label',words);return x};
 // who blocks whom hangs below the card, where it takes no room: a pick moves no card. A number is never cut off
 const fight=c.by||c.blocks;if(fight){const tag=el('span','fight');tag.append(...fight.split(/( \(\d+\))/).filter(x=>x).map(x=>el(/^ \(\d+\)$/.test(x)?'b':'span','',x)));e.append(tag);state.push(fight)}

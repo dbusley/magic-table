@@ -1819,6 +1819,14 @@ class Page(unittest.TestCase):
         ]
         self.assertEqual(pure(['targeted', frames])[0], ['', 'Ada', 'Ox (4)'])
         self.assertEqual(pure(['targeted', frames + [picture(['Shock'])]])[0], ['Ox (4)'])
+        # many groups are empty, as Forge wrote it in a real game
+        for groups, want in (
+            ('[] [] [Deceit (66)] [] [] [] [] []', 'at Deceit'),
+            ('[] [] [] [] [] [] [] []', ''),
+        ):
+            line = 'triggered Soul Warden targeting ' + groups
+            (to,) = pure(['targeted', [picture(['Soul Warden'], line)]])[0]
+            self.assertEqual(pure(['aim', dict(to=to)])[0], want)
 
     def test_what_happened_in_words(self):
         nothing = 'Bitter Triumph did nothing: its target was gone or could not be chosen any more.'
@@ -1852,6 +1860,41 @@ class Page(unittest.TestCase):
             self.assertNotIn('->', text)
             self.assertNotIn('a spell', text)
             self.assertNotIn('Ox triggered at Ox', text)
+
+        # empty groups of targets, in lines of real games: every target that is left is named
+        theorix = (
+            'Add To Stack: Ada triggered Uldaros Theorix targeting '
+            '[] [] [Deceit (66)] [] [Theorix Charm (112)] [] [] [Stock Up (97)]'
+        )
+        spider = (
+            'Add To Stack: Ada triggered Superior Spider-Man targeting '
+            '[] [] [Deceit (66)] [] [] [] [] []'
+        )
+        none = ' targeting [] [] [] [] [] [] [] []'
+        got = run(
+            [
+                [
+                    theorix,
+                    spider,
+                    'Add To Stack: Ada triggered Deceit' + none,
+                    'Add To Stack: Ada cast Shock' + none,
+                ]
+            ]
+        )
+        self.assertEqual(
+            [a['text'] for a in got],
+            [
+                "Ada's Uldaros Theorix triggered at Deceit, Theorix Charm and Stock Up.",
+                "Ada's Superior Spider-Man triggered at Deceit.",
+                'Ada cast Shock',
+            ],
+        )
+        # a trigger with a target after empty groups is a line of its own, and one with none is not
+        went = 'Zone Change: Wall (1) was put into Graveyard from Battlefield.'
+        used = 'Add To Stack: Ada activated Wall'
+        for line, moved in ((theorix, False), ('Add To Stack: Ada triggered Deceit' + none, True)):
+            want = [used, line, went] if moved else [went, line, used]
+            self.assertEqual(pure(['costsAfter', [went, line, used]])[0], want)
 
         # a Saga that had its last chapter is finished. One that was destroyed before is lost
         text = '(As this Saga enters, add a lore counter.)\\nI \u2014 A.\\nII \u2014 B.\\nIII \u2014 C.'
@@ -4627,6 +4670,26 @@ async blocksAfterCombat(){
     const view=ask('priority',[way('pass')],{phase:'MAIN2',turn:1,combat:[],said:[{kind:'log',text:log}],cards:CARDS});view.you.life=view.them.life=20;
     const P=await page(server({decision:5,view,frames:[fight,after],cards:CARDS}));
     for(const where of['#acts','#since'])assert(P.$(where).textContent.includes('Ada blocked Goblin (2) with Wall'),where+': '+P.$(where).textContent)},
+async blocksAfterADeath(){
+    // three attack and are blocked, one dies, and both lists number them as they attacked
+    const gob=i=>({i,n:'Goblin',pt:'1/1',a:'Ada'}),quiet=i=>({i,n:'Goblin',pt:'1/1'});
+    const log='Combat: Ada assigned Wall (1) to block Goblin (8).\nAda assigned Ox (2) to block Goblin (9).\nAda assigned Elk (3) to block Goblin (10).';
+    const me=b=>['Wall','Ox','Elk'].map((n,k)=>({i:k+1,n,pt:'0/4',b:b?[8+k]:undefined}));
+    const fight=boardOf(me(1),[gob(8),gob(9),gob(10)]);fight.log=[log];fight.nlog=1;
+    const damage=boardOf(me(0),[gob(9),gob(10)],{phase:'COMBAT_DAMAGE',at:1,nlog:1});
+    const after=boardOf(me(0),[quiet(9),quiet(10)],{phase:'MAIN2',at:2,nlog:1});
+    const view=ask('priority',[way('pass')],{phase:'MAIN2',turn:1,combat:[],said:[{kind:'log',text:log}],cards:CARDS});view.you.life=view.them.life=20;
+    const P=await page(server({decision:5,view,frames:[fight,damage,after],cards:CARDS}));
+    for(const where of['#acts','#since'])for(const[k,n]of['Wall','Ox','Elk'].entries()){const want=`Ada blocked Goblin (${k+1}) with ${n}`;assert(P.$(where).textContent.includes(want),where+': '+P.$(where).textContent)}},
+async blocksSaidOnce(){
+    // the tag says who blocks whom, so the text at the mouse does not say it again
+    const card=(id,name,more)=>Object.assign({id,name,creature:true,power:1,toughness:1,zone:'Battlefield',keywords:['Flying']},more);
+    const view=ask('priority',[way('pass')],{combat:[{attacker:8,attacked:0,blockers:[1,2]}],cards:CARDS});
+    view.you.battlefield=[card(1,'Wall'),card(2,'Ox')];view.them.battlefield=[card(8,'Bear')];view.you.life=view.them.life=20;
+    const P=await page(server({decision:5,view}));
+    for(const[name,want]of[['Wall','blocks Bear'],['Bear','blocked by Wall and Ox']]){
+        await pointAt(P,onBoard(P,name)[0]);const text=P.$('#tip').textContent;
+        eq(text.match(/blocks |blocked by /gi).length,1,text);assert(text.includes(want)&&text.includes('Flying'),text)}},
 async smallWords(){
     const cards={Bear:{cost:'{G}',type:'Creature - Bear',text:'Vigilance'},'Origin of Spider-Man':{type:'Enchantment - Saga',text:'I \u2014 A.'},
         Elk:{type:'Creature - Elk',text:'[Zone Changer: this is a note] Trample'}};
@@ -6674,7 +6737,58 @@ def played(only=None):
 @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 045 by hand')
 class Seat(unittest.TestCase):
     def test_who_blocks_whom(self):
-        self.played('blocksBeforeDone', 'blocksAfterDone', 'blocksAfterCombat')
+        self.played(
+            'blocksBeforeDone',
+            'blocksAfterDone',
+            'blocksAfterCombat',
+            'blocksAfterADeath',
+            'blocksSaidOnce',
+        )
+
+        def creatures(*ids, a=None):
+            return [dict(i=i, n='Goblin', **(dict(a=a) if a else {})) for i in ids]
+
+        def blocked(*frames):
+            got = Page.call('actions', frames, [], {}, len(frames) - 1)
+            return [a['text'] for a in got if ' blocked ' in a['text']]
+
+        lines = (
+            'Combat: Ben assigned Goblin (8) and Goblin (9) to attack Ada.\n'
+            'Ada assigned Wall (1) to block Goblin (8).'
+        )
+        wall = [dict(i=1, n='Wall')]
+
+        def board(at, *ids, log=(), a=None, turn=2):
+            bf = dict(Ada=wall, Ben=creatures(*ids, a=a))
+            return frame(at, log, turn=turn, phase='MAIN2', bf=bf)
+
+        # no picture shows the fight: the picture before has the order, which is not the line's
+        got = blocked(board(0, 9, 8), board(1, 9, 8, log=[lines]))
+        self.assertEqual(got, ['Ada blocked Goblin (2) with Wall'])
+        # or the line's own picture, where the one before lacks one of them
+        got = blocked(board(0, 9), board(1, 9, 8, log=[lines]))
+        self.assertEqual(got, ['Ada blocked Goblin (2) with Wall'])
+        # where neither has them all, there is no number
+        got = blocked(board(0, 9), board(1, 9, log=[lines]))
+        self.assertEqual(got, ['Ada blocked Goblin with Wall'])
+
+        # the block is told after one of three has died: the others keep their numbers
+        two = lines.replace('to block Goblin (8)', 'to block Goblin (9)')
+        got = blocked(board(0, 8, 9, 10, a='Ada'), board(1, 9, 10, a='Ada', log=[two]))
+        self.assertEqual(got, ['Ada blocked Goblin (2) with Wall'])
+
+        # a creature that had a number has none when it attacks alone later, with or without a picture
+        # of that fight
+        alone = (
+            'Combat: Ben assigned Goblin (8) to attack Ada.\nAda assigned Wall (1) to block Goblin (8).'
+        )
+        first = board(0, 8, 9, a='Ada')
+        for between in ([board(1, 8, 9)], []):
+            for seen in ('Ada', None):
+                bf = dict(Ada=wall, Ben=creatures(8, a=seen) + creatures(9))
+                later = frame(2, [alone], turn=4, bf=bf)
+                got = blocked(first, *between, later)
+                self.assertEqual(got, ['Ada blocked Goblin with Wall'], (between, seen))
 
     def test_small_words(self):
         self.played('smallWords', 'smallChoices', 'lookingBack', 'aTriggerOnItsWay', 'deadLink')
