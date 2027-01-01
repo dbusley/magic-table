@@ -266,7 +266,7 @@ const name=m[1].replace(/ ?\(\d+\)$/,'').trim();return`${/^(Face-down card \(H\d
 function lives(before,after){const sides=v=>v&&v.you?[v.you,...[v.them].flat()]:[],was=new Map(sides(before).map(p=>[p.name,p.life||0])),out=[];
 sides(after).forEach((p,i)=>{const from=was.get(p.name),to=p.life||0;if(from!==undefined&&from!=to)out.push(`${i?p.name+"'s":'Your'} life went from ${from} to ${to}.`)});return out}
 // the log's entries as lines, each with its kind
-const entryLines=log=>log.flatMap(e=>{const k=(/^[A-Za-z ]+: /.exec(e)||[''])[0];return e.slice(k.length).split('\n').map(l=>k+l)});
+const entryLines=log=>log.flatMap(e=>{const k=(/^[A-Za-z ]+: /.exec(e)||[''])[0];return e.slice(k.length).split(/\r?\n/).map(l=>k+l)});
 const WENT=/^Zone Change: (.*) was put into (?:Graveyard|Exile) from Battlefield\.$/;
 // A sentence for each player who lost permanents since the last answer, yours first
 function losses(before,after){if(!before||!after)return[];
@@ -331,12 +331,14 @@ const chose=pick=>x=>!x.q&&(x.pick==pick||x.pick.startsWith(pick+' {')||x.pick.s
 const asked=(q,list)=>x=>x.q.startsWith(q)&&(list==null||x.pick.split('; ').some(s=>{const n=s.replace(/( -?\d+\/-?\d+| -> | blocks | loyalty | \().*$/,'');return n&&list.includes(n)}));
 if(i&&f.nlog-frames[i-1].nlog>40)add('','Some moves here may be missing','',-1);
 if(!f.log.some(l=>l.startsWith('Turn: '))){turn=f.turn;active=f.turn?f.active:''}
-// a countered spell stands where Forge says that it went, and what no line says of comes after the lines
+// a countered spell stands where Forge says that it went, an ability where what counters it resolves, as Forge has no
+// line for it. What no line says of comes after the lines
 const countered=[...f.countered||[]],tell=(x,n)=>{countered.splice(countered.indexOf(x),1);add('',counteredWords(x,me),'',n).res=1};
 for(const full of costsAfter(entryLines(f.log))){const kind=(/^([A-Za-z ]+): /.exec(full)||['',''])[1],line=full.slice(kind?kind.length+2:0),n=j++;let m;const said=result(full);
 if(said)add('','= '+said,'',n).res=1;
 else if(wasted(full))add('',wasted(full),'',n).res=1;
 else if(kind=='Zone Change'&&/^Send countered spell to /.test(line)){const x=countered.find(x=>!x.ability);if(x)tell(x,n)}
+else if(kind=='Resolve Stack'&&/ - Counter |\bcounter (it|that)\b/.test(line)&&countered.some(x=>x.ability))tell(countered.find(x=>x.ability),n)
 else if(kind=='Turn'&&(m=/^Turn (\d+) \((.*)\)/.exec(line))){turn=+m[1];active=m[2]}
 else if(kind=='Damage'&&(m=/^(.*?)(?: \(\d+\))? deals \d+ (non-combat |combat )?damage to (.*?)\.?$/.exec(line))){
 if(m[2]=='combat ')continue;const id=(/\((\d+)\)$/.exec(m[3])||[])[1];
@@ -885,7 +887,7 @@ for(const x of said){if(x.kind=='countered'){const m=/^(\S+) (ability of )?(.*)$
 else if(x.kind=='chose'){const[head,...mo]=x.text.split('\n'),m=/^(\S+) (.*)$/.exec(head);chose.push({by:m[1],n:m[2],mo})}
 else if(x.kind=='revealed')out.push(shownLine(x,[view.them].flat()[0].name));
 else if(x.kind=='ordered')out.push(`Forge put your ${x.n} triggers in order.`);
-else if(x.kind=='log')for(const line of x.text.split('\n')){const move=moves.get('0:'+n++);if(TURN.test(line))out.push(line);else if(move)out.push(move)}}
+else if(x.kind=='log')for(const line of x.text.split(/\r?\n/)){const move=moves.get('0:'+n++);if(TURN.test(line))out.push(line);else if(move)out.push(move)}}
 if(before){const was=pictured(before),lay=new Set(was.players.flatMap(p=>p.bf.map(c=>c.i))),dead=new Set(was.players.flatMap(p=>[...p.gy||[],...p.ex||[]].map(c=>c.i)));
 for(const x of choosing(was,now)){let to=out.length,own=-1;const next=out.findIndex(l=>TURN.test(l));
 // only a card that came since has its line here, and a token has none
@@ -1370,8 +1372,9 @@ if(x&&(q.view.question.choices||[]).some(c=>c.card&&c.card.id==x.card&&c.card.zo
 // an ability is a flat box: who uses what, and what it does as the large text
 if(flat)e.append(el('em','',source(s,cameFrom(asked?[...G.frames,f]:G.frames.slice(0,at+1),s))+(says?', '+says:'')),el('span','',effect(s,G.cards)));else{e.append(el('span','',s.n+(says?' '+says:'')),el('em','',` by ${s.by}`));for(const text of s.mo||[])e.append(el('b','mo',unmarked(text)))}
 e.dataset.n=s.n;into.append(e)});
-// while the payment is asked for, there is nothing left to keep ready
-const note=G.part&&live&&playing&&!(asked&&/^Pay .*: \?/.test(q.view.question.title||''))?wardNote(f.stack,G.me):'';if(note)m.append(el('p','ward',note));
+// while the payment is asked for, or what pays it, there is nothing left to keep ready
+const title=asked&&q.view.question.title||'',paying=/^Pay .*: \?/.test(title)||f.stack.some(s=>/^Ward/.test(s.d||'')&&title.startsWith(`COST for ${s.n}: `));
+const note=G.part&&live&&playing&&!paying?wardNote(f.stack,G.me):'';if(note)m.append(el('p','ward',note));
 onScreen=f;drawHeap();waitShow();
 phases(f);happened(own);
 const O=$('#log'),was=O.scrollTop,tall=O.scrollHeight;O.textContent='';for(let i=at;i>=0;i--)for(const l of [...G.frames[i].log].reverse()){const t=l.startsWith('Turn:');if(/^(Player Control|Match Result|Replacement Effect)|Match Duration/.test(l))continue;O.append(el('div','l'+(t?' T':''),logLine(l,own).replace(/^(Add To Stack|Turn|Land|Combat|Zone Change|Resolve Stack|Life|Mulligan): (Life: )?/,(_,k)=>k=='Resolve Stack'?'Resolves: ':'')))}if(was)O.scrollTop=was+O.scrollHeight-tall;

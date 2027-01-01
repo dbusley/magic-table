@@ -7188,6 +7188,11 @@ async payingForWard(){
         const P=await page(server({decision:5,view:yesNo(`Pay ${cost} for Tomakul Honor Guard: ? If not, your Doom Blade is countered.`),cards:CARDS}));
         eq([P.q(),labels(P)],[`${yes} for Tomakul Honor Guard? If not, your Doom Blade is countered.`,[yes,'Do not pay']]);
         eq(P.$('#mid').querySelectorAll('.ward').length,0,'nothing is left to keep ready')}
+    // nor while what pays it is picked, but a cost of another card leaves it
+    for(const[title,notes]of[['COST for Emeritus of Ideation: discard a card',0],['COST for Doom Blade: discard a card',1]]){
+        const v=yesNo(title);v.question.kind='choose';v.question.choices=[{id:'#0',kind:'card',label:'Shock',card:{id:9,name:'Shock',zone:'Hand',mine:true}}];
+        const C=await page(server({decision:5,view:v,cards:CARDS}));
+        eq(C.$('#mid').querySelectorAll('.ward').length,notes,title)}
     // what counts on nothing of yours asks as before
     const Q=await page(server({decision:5,view:yesNo('Pay {2} for Tomakul Honor Guard: ?'),cards:CARDS}));
     eq(labels(Q),['yes','no'])},
@@ -8867,6 +8872,37 @@ class Seat(unittest.TestCase):
             self.assertEqual(
                 pure(['losses', board(name, name), after]), [['You lost %s (2).' % name]]
             )
+
+    def test_a_countered_ability_stands_after_what_countered_it(self):
+        news = [dict(n='Sedgemoor Witch', by='Ben', ability=True)]
+        attack = 'Combat: Ben assigned Sedgemoor Witch (164) to attack Ada.'
+        for resolved in (
+            "Resolve Stack: Disallow (5) - Counter Sedgemoor Witch (164)'s ability.",
+            'Resolve Stack: Ward\u2014Pay 3 life. (Whenever this permanent becomes the target of a '
+            'spell or ability an opponent controls, counter it unless that player pays 3 life.)',
+        ):
+            log = ['Add To Stack: Ada cast Disallow targeting [Bear (3)]', resolved, attack]
+            told = [a['text'] for a in pure(['actions', [frame(0, log, countered=news)], [], {}, 0])[0]]
+            at = told.index("Ben's ability of Sedgemoor Witch was countered.")
+            self.assertTrue(told[at - 1].startswith('Ada cast Disallow'), told)
+            self.assertTrue(told[at + 1].startswith('Ben attacked'), told)
+        # a counter on a permanent is not a counter of anything
+        log = ['Resolve Stack: Put a +1/+1 counter on it.', attack]
+        told = pure(['actions', [frame(0, log, countered=news)], [], {}, 0])[0]
+        self.assertEqual(told[-1]['text'], "Ben's ability of Sedgemoor Witch was countered.")
+
+    def test_a_target_of_many_lines_keeps_its_cast(self):
+        # Forge ends the lines of a card's text with both signs
+        entry = (
+            'Add To Stack: Ada cast Counterspell targeting [Choose one \u2014\r\n'
+            '\u2022 Exile all cards.\r\n\r\n Jund Charm deals 2 damage to each creature.]'
+        )
+        v = view(turn=1, you=dict(name='Ada', battlefield=[]), them=dict(name='Ben', battlefield=[]))
+        v['said'] = [dict(kind='log', text=entry), dict(kind='countered', text='Ben Jund Charm')]
+        told = pure(['since', v])[0]
+        self.assertEqual(
+            told, ['Ada cast Counterspell -> a spell', "Ben's Jund Charm was countered."]
+        )
 
     def test_whose_graveyard(self):
         def asked(what, *mine):
