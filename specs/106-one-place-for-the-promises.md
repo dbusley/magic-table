@@ -122,7 +122,4 @@ About 40 lines of test code and no product code are expected.
 
 ## 7. Open questions
 
-1. **One file, or one for each part?** One file can be searched and read at a stretch, but is long. Several are shorter, and each needs a place and a name. Suggestion: one file, at most 400 lines for the rules.
-2. **Shall "What has been measured" leave `specs/README.md`?** It is about 380 of its 534 lines and has nothing to do with how specs work. Suggestion: yes, word for word to `docs/measured.md`.
-3. **Shall the baseline be changed with every finished spec, instead of after about 25?** Then it would always be true, but every spec would touch the same file, and two specs in the works would often be in conflict. Suggestion: after about 25, as the owner asked on 2026-12-31.
-4. **Shall built entries stay in the backlog's file?** They could also be deleted, since the specs have them. Suggestion: keep one line for each, so that a number in an old text can be looked up.
+None
