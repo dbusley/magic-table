@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import com.dnabusleyllc.magictable.app.WebTest.Answer;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -38,6 +39,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
+import java.util.zip.GZIPInputStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -1140,6 +1142,197 @@ class FriendTest {
       for (String as : List.of("", "Ben")) {
         assertNothing(servers.ask(get("/game?as=" + as)), List.of("ZzAda", "ZzBen"), as);
       }
+    }
+  }
+
+  // Spec 107
+
+  // What the browsers send, and other ways to say the same.
+  private static final List<List<String>> ALLOWS_GZIP =
+      List.of(
+          List.of("gzip, deflate, br, zstd"),
+          List.of("gzip"),
+          List.of("GZip"),
+          List.of("x-gzip"),
+          List.of("deflate ,  gzip ; Q = 0.5 "),
+          List.of("gzip;q=0.001"),
+          List.of("gzip;q=1.000"),
+          List.of("*"),
+          List.of("br;q=1, *;q=0.1"),
+          List.of("*;q=0, gzip"),
+          List.of("br", "gzip"));
+
+  // No gzip, or not clearly, so the answer goes as it always has.
+  private static final List<List<String>> NO_GZIP =
+      List.of(
+          List.of(),
+          List.of(""),
+          List.of(","),
+          List.of("identity"),
+          List.of("br, deflate"),
+          List.of("xgzip, gzipped"),
+          List.of("gzip;q=0"),
+          List.of("gzip; q=0.000"),
+          List.of("x-gzip;q=0, *"),
+          List.of("*;q=0"),
+          List.of("*, *;q=0"),
+          List.of("gzip;q=abc"),
+          List.of("gzip;q=2"),
+          List.of("gzip;level=9"),
+          List.of("gzip;"),
+          List.of("gzip, gzip;q=0"),
+          List.of("gzip", "gzip;q=0"));
+
+  private static String[] accepting(List<String> values) {
+    return values.stream().map(value -> "Accept-Encoding: " + value).toArray(String[]::new);
+  }
+
+  /** A question with a list of card names that has `length` letters and a few more. */
+  private static void longList(Path folder, int length) throws IOException {
+    for (int seat = 0; seat < 2; seat++) {
+      ObjectNode names = Games.JSON.createObjectNode();
+      names.putArray("all").add("Zz" + "n".repeat(length));
+      names.putArray("mine");
+      names.putArray("about").add("Land");
+      tell(folder, "views-" + SEATS[seat], view(seat, 1) + ",\"names\":" + names + "\n");
+    }
+  }
+
+  private static byte[] unpacked(byte[] body) throws IOException {
+    try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(body))) {
+      return in.readAllBytes();
+    }
+  }
+
+  /** All but the date and the length, which may differ between two answers that are alike. */
+  private static Map<String, List<String>> headers(Answer answer) {
+    Map<String, List<String>> headers = new TreeMap<>(answer.headers());
+    headers.remove("Date");
+    headers.remove("Content-Length");
+    return headers;
+  }
+
+  // AC-1
+
+  @Test
+  void aBigAnswerIsPacked() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    longList(folder, 200_000);
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      Answer plain = servers.friend(fget("/game", secret));
+      assertTrue(plain.body().length > 200_000);
+      for (List<String> values : ALLOWS_GZIP) {
+        Answer packed = servers.friend(fget("/game", secret, accepting(values)));
+        assertEquals(200, packed.status(), values.toString());
+        assertEquals("gzip", packed.header("Content-Encoding"), values.toString());
+        assertEquals("Accept-Encoding", packed.header("Vary"), values.toString());
+        assertEquals("" + packed.body().length, packed.header("Content-Length"));
+        assertTrue(packed.body().length < plain.body().length / 10, "" + packed.body().length);
+        assertArrayEquals(plain.body(), unpacked(packed.body()), values.toString());
+      }
+    }
+  }
+
+  // AC-2
+
+  @Test
+  void otherAnswersAreNotPacked() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    longList(folder, 200_000);
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      Answer plain = servers.friend(fget("/game", secret));
+      for (List<String> values : NO_GZIP) {
+        Answer sent = servers.friend(fget("/game", secret, accepting(values)));
+        assertNull(sent.header("Content-Encoding"), values.toString());
+        assertEquals("" + plain.body().length, sent.header("Content-Length"), values.toString());
+        assertArrayEquals(plain.body(), sent.body(), values.toString());
+        // Another request could get it packed, and a store on the way has to know that.
+        assertEquals("Accept-Encoding", sent.header("Vary"), values.toString());
+      }
+      String gzip = "Accept-Encoding: gzip";
+
+      // Without the question, which is what a page asks for every half second.
+      Answer small = servers.friend(fget("/game?decision=1", secret, gzip));
+      assertTrue(small.body().length < 100_000);
+      assertNotPacked(servers.friend(fget("/game?decision=1", secret)), small);
+
+      // Refusals, which look the same whatever was sent.
+      for (String with : new String[] {null, "x".repeat(43)}) {
+        Answer refused = servers.friend(fget("/game", with, gzip));
+        assertEquals(403, refused.status());
+        assertEquals(BAD, refused.text());
+        assertNotPacked(servers.friend(fget("/game", with)), refused);
+      }
+
+      // The owner's port, and on the friends' port the page, which is long too.
+      Answer owners = servers.ask(get("/game?as=Ada", gzip));
+      assertTrue(owners.body().length > 200_000);
+      assertNotPacked(servers.ask(get("/game?as=Ada")), owners);
+      Answer page = servers.friend(fget("/", null, gzip));
+      assertTrue(page.body().length > 100_000);
+      assertNotPacked(servers.friend(fget("/", null)), page);
+      assertNotPacked(servers.ask(get("/")), servers.ask(get("/", gzip)));
+    }
+  }
+
+  private static void assertNotPacked(Answer without, Answer with) {
+    assertEquals(without.status(), with.status());
+    assertEquals(headers(without), headers(with));
+    assertNull(with.header("Content-Encoding"));
+    assertNull(with.header("Vary"));
+    assertArrayEquals(without.body(), with.body());
+  }
+
+  // Spec 107, section 4: larger than 100,000 bytes, and no less.
+  @Test
+  void packedFromOneByteOver() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    int length = 90_000;
+    try (Servers servers = serve(folder)) {
+      // The first game shows how much there is beside the name.
+      for (int size : new int[] {0, 100_000, 100_001}) {
+        longList(folder, length);
+        startFriend(servers, 1);
+        String secret = servers.secret();
+        Answer sent = servers.friend(fget("/game", secret, "Accept-Encoding: gzip"));
+        boolean packed = sent.header("Content-Encoding") != null;
+        int is = packed ? unpacked(sent.body()).length : sent.body().length;
+        if (size != 0) {
+          assertEquals(size, is);
+          assertEquals(size > 100_000, packed, "" + size);
+        }
+        length += (size == 0 ? 100_000 : 100_001) - is;
+        assertEquals(error(""), servers.ask(post("/stop", "{}")).text());
+        untilOver(servers);
+      }
+    }
+  }
+
+  // AC-3
+
+  @Test
+  void aPackedAnswerKeepsItsHeaders() throws Exception {
+    Path folder = friendly(temp.resolve("folder"));
+    longList(folder, 200_000);
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      // The short answer is the one that has not changed.
+      Answer small = servers.friend(fget("/game?decision=1", secret));
+      Answer plain = servers.friend(fget("/game", secret));
+      Answer packed = servers.friend(fget("/game", secret, "Accept-Encoding: gzip"));
+      assertEquals("no-store", small.header("Cache-Control"));
+      assertTrue(small.header("Content-Security-Policy").startsWith("default-src 'none'"));
+
+      Map<String, List<String>> expected = headers(small);
+      expected.put("Vary", List.of("Accept-Encoding"));
+      assertEquals(expected, headers(plain));
+      expected.put("Content-Encoding", List.of("gzip"));
+      assertEquals(expected, headers(packed));
     }
   }
 

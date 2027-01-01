@@ -116,7 +116,7 @@ The friends' port has these and no others. Every other path is a 404:
 | Request | Needs `X-Magic-Seat` | What it does |
 | --- | --- | --- |
 | `GET /`, `/ada.svg`, `/ben.svg` | No | The same files |
-| `GET /game?from=N&decision=N` | Yes | The friend's own view: `id` (`friend-N`), `live`, `result`, `ended`, `pilots`, `frames`, `feed`, `cards`, `seat` and maybe `format`. Between games that of the last game with a friend. `pictures` only during one |
+| `GET /game?from=N&decision=N` | Yes | The friend's own view: `id` (`friend-N`), `live`, `result`, `ended`, `pilots`, `frames`, `feed`, `cards`, `seat` and maybe `format`. Between games that of the last game with a friend. `pictures` only during one. An answer over 100,000 bytes, such as one with the list for naming any card, goes as gzip to a browser that takes it (spec 107). Nothing on the owner's port is packed |
 | `POST /answer`, `/concede` | Yes | An answer, or the end of the game as lost. Both name the `game`, and count only for the one that is on |
 | `POST /control` | Yes | `{"game", "on"}`: full control for the friend's own seat, or not (spec 094) |
 
