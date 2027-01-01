@@ -58,9 +58,9 @@ In `viewer.html`, between `// pure:start` and `// pure:end`:
 
 ### The two new faces
 
-- Cleo and Dan are drawn in the style of Ada and Ben, and can be told apart from them and from each other at 30 pixels, also without color: by hair and outline.
+- Cleo is a black mage and Dan a green mage, on the owner's word. They are drawn in the style of Ada and Ben, and can be told apart from them and from each other at 30 pixels, also without color: by hair and outline.
 - Their looks follow the life and the commander damage by the rules of spec 100. With up to three commanders that hit one player, the worst one counts.
-- The drawings are made before the spec is built and shown to the owner. Whoever starts the builder hands them over.
+- The drawings of all four looks were made on 2027-01-01 and shown to the owner. Whoever starts the builder hands them over.
 
 ### One of them large
 
