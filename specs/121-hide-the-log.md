@@ -2,7 +2,7 @@
 id: "121-hide-the-log"
 title: "Hide the log, and give its room to the board"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "111-both-commanders-in-sight"
   - "117-a-done-button-you-cannot-miss"
