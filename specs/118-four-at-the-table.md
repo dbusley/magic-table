@@ -119,4 +119,4 @@ About 350 lines of code. Past 450, stop and follow rule 8.
 
 ## 7. Open questions
 
-1. **Three players too, or only four?** If a friend cannot come, three can still play, and the table does not care. Suggestion: three and four.
+None

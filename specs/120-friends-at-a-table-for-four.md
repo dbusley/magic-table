@@ -123,4 +123,4 @@ About 430 lines of code. That is close to the limit of 450. If it gets there, st
 
 ## 7. Open questions
 
-1. **What if a friend does not come back?** One missing player stops the game for three others. Suggestion: after 3 minutes the owner can go on without them, and they are out. Forge's AI taking over the seat would be kinder, but it would see the friend's hand and play their deck in a way they may not like.
+None

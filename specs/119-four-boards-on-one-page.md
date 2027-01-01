@@ -123,4 +123,4 @@ About 400 lines of code. If it grows past 450, stop: then attacking and blocking
 
 ## 7. Open questions
 
-1. **Card pictures on the small boards?** A small card is about 86 by 54 pixels. At that size a name can be read and a picture only guessed. Suggestion: names on the small boards, pictures on the large one and at the mouse.
+None

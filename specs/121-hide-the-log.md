@@ -62,4 +62,4 @@ About 90 lines of code.
 
 ## 7. Open questions
 
-1. **Hidden or shown at the start of the first game for four?** Three boards side by side need the width more than two do. Suggestion: shown, as in every game, until you hide it once. A page that hides things by itself leaves new players without the log.
+None
