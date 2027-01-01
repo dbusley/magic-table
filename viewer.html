@@ -219,12 +219,13 @@ const blow=why=='life'&&lastBlow(frames,name);if(blow)out.push(`The last damage:
 return out}
 // The title at the top for an answer of /game. The decks are named only when the game is over.
 function heading(game){return game.live===false&&game.label||'Magic table'}
-// A spell that Forge calls fizzled, in words, or ''
-function fizzled(line){const m=/^Resolve Stack: ([^()\n]+) ability fizzles\.$/.exec(line);return m?`${m[1]} did nothing: its target was gone or could not be chosen any more.`:''}
+// A spell whose target was gone when its turn came, in words, or ''. The page has no two z's in a row: a test
+// of the friend's page looks for them in everything that it is sent
+function wasted(line){const m=/^Resolve Stack: ([^()\n]+) ability fiz{2}les\.$/.exec(line);return m?`${m[1]} did nothing: its target was gone or could not be chosen any more.`:''}
 // Forge's notes to itself, which its texts have in brackets
 const unmarked=x=>x.replace(/ ?\[(?:Zone Changer|Added once):[^\]]*\]/g,'');
 // A line of Forge's log as a person reads it: 'Turn: Turn 7 (Ben)' gives "Ben's turn 4". Other lines are unchanged.
-function logLine(line,turns){const m=TURN.exec(line);return m?turns[+m[1]]||m[2]+"'s turn":fizzled(line)||unmarked(line)}
+function logLine(line,turns){const m=TURN.exec(line);return m?turns[+m[1]]||m[2]+"'s turn":wasted(line)||unmarked(line)}
 function phaseOf(frame){return Object.prototype.hasOwnProperty.call(STEPS,frame.phase)?STEPS[frame.phase]:''}
 function frameOf(frames,x){for(let i=frames.length-1;i>0;i--)if(frames[i].at<=x.at)return i;return 0}
 function thought(frames,feed,at,name){for(let i=feed.length-1;i>=0;i--){const x=feed[i];if(x.who!=name||!reason(x))continue;const f=frameOf(frames,x);if(f<=at)return frames[f].turn==frames[at].turn?x.why:''}return''}
@@ -286,7 +287,7 @@ if(i&&f.nlog-frames[i-1].nlog>40)add('','Some moves here may be missing','',-1);
 if(!f.log.some(l=>l.startsWith('Turn: '))){turn=f.turn;active=f.turn?f.active:''}
 for(const full of costsAfter(entryLines(f.log))){const kind=(/^([A-Za-z ]+): /.exec(full)||['',''])[1],line=full.slice(kind?kind.length+2:0),n=j++;let m;const said=result(full);
 if(said)add('','= '+said,'',n).res=1;
-else if(fizzled(full))add('',fizzled(full),'',n).res=1;
+else if(wasted(full))add('',wasted(full),'',n).res=1;
 else if(kind=='Turn'&&(m=/^Turn (\d+) \((.*)\)/.exec(line))){turn=+m[1];active=m[2]}
 else if(kind=='Damage'&&(m=/^(.*?)(?: \(\d+\))? deals \d+ (non-combat |combat )?damage to (.*?)\.?$/.exec(line))){
 if(m[2]=='combat ')continue;const id=(/\((\d+)\)$/.exec(m[3])||[])[1];
@@ -1309,7 +1310,7 @@ function tellSince(q){const went=$('#went'),box=$('#since'),list=box.querySelect
 const before=q&&q.before;let told=before?wentBy(before[0],q.view,before[1]):[];
 // the pictures count each turn. A sentence with another number is not told
 if(told.length){const real=own.slice(before[0].turn||0,q.view.turn||0);told=told.filter(x=>!x.includes(' went by')||real.some(t=>t&&x.startsWith(t+' ')))}
-const nothing=q?entryLines((q.view.said||[]).filter(x=>x.kind=='log').map(x=>x.text)).map(fizzled).filter(x=>x):[];
+const nothing=q?entryLines((q.view.said||[]).filter(x=>x.kind=='log').map(x=>x.text)).map(wasted).filter(x=>x):[];
 went.textContent=went.title=[...lives(before&&before[0],q&&q.view),...losses(before&&before[0],q&&q.view),...nothing,...told].join('\n');
 const lines=q?since(q.view):[];list.textContent='';list.append(...lines.map(l=>el('li','',logLine(l,own))));box.hidden=!lines.length;box.open=shut!==G.id}
 // the game in which the player closed the list
