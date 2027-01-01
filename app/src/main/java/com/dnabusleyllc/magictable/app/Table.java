@@ -67,6 +67,8 @@ final class Table {
     // The question that the page is told. Read and written under the lock of the table.
     int decision;
     ObjectNode view;
+    // The card names of that question, or null.
+    JsonNode names;
     int pictures;
     // What the table has taken. Written under the lock of the table.
     boolean fullControl;
@@ -593,6 +595,7 @@ final class Table {
           }
         });
     sitter.view = view;
+    sitter.names = question.names();
     sitter.pictures = frames.size();
     sitter.decision = question.decision();
     if (coach != null) {
@@ -1142,6 +1145,9 @@ final class Table {
     seat.set("revealed", sitter.revealed.deepCopy());
     if (now != 0 && now != have) {
       seat.set("view", sitter.view);
+      if (sitter.names != null) {
+        seat.set("names", sitter.names);
+      }
     }
     if (coach != null) {
       seat.set("coach", coach.shown(now));
@@ -1201,7 +1207,15 @@ final class Table {
   private static ObjectNode friendsSeat(ObjectNode all) {
     ObjectNode seat = Games.JSON.createObjectNode();
     for (String field :
-        List.of("name", "decision", "pictures", "problem", "fullControl", "revealed", "view")) {
+        List.of(
+            "name",
+            "decision",
+            "pictures",
+            "problem",
+            "fullControl",
+            "revealed",
+            "view",
+            "names")) {
       if (all.has(field)) {
         seat.set(field, all.get(field));
       }

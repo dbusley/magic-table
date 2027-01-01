@@ -4,6 +4,7 @@ room for the coach's tag of spec 067."""
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -58,6 +59,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   if(down)return req.socket.destroy();
   const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
   if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[],fullControl:full};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
+  if(a.seat&&a.seat.view&&a.seat.view.offers)a.seat.names=a.seat.view.offers;
   json(Object.assign(a,over))});
 return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set down(d){down=d},refusal:()=>refuse,set coach(c){coach=c},set full(f){full=f},set over(o){over=o}}};
 
@@ -577,6 +579,84 @@ DONE_PAGE = script('try{await Promise.all([[1440,813],[900,700]].map(done))}')
 FULL_PAGE = script(FULL + FULL_PAGE_TASKS)
 
 
+# spec 086: the words behind a name are on its line, inside its row and in sight
+NAMES = r"""
+const OFFERS={all:['Adorned Pouncer','Glimpse of Wonders','Lightning Strike'],mine:['Lightning Strike'],
+  about:['Adorned Pouncer\nCreature Cat','Glimpse of Wonders\nSorcery\nblue\nLook at the top seven cards of your library, then draw a card.','Lightning Strike\nInstant']};
+const NOTES=`[...document.querySelectorAll('#names>div')].map(row=>{const em=row.querySelector('em'),r=row.getBoundingClientRect();if(!em)return null;
+  const e=em.getBoundingClientRect(),x=e.left+Math.min(e.width,r.right-e.left)/2,y=e.top+e.height/2;
+  return{name:row.firstChild.textContent,note:em.textContent,inside:e.top>=r.top-.5&&e.bottom<=r.bottom+.5,wide:Math.min(e.right,r.right)-e.left,seen:document.elementFromPoint(x,y)===em,
+    cut:getComputedStyle(row).textOverflow}}).filter(x=>x)`;
+const noted=async size=>{const{at,run,comes,check}=await open(size);
+  await comes(Object.assign({},asks.main,{offers:OFFERS,question:{kind:'name',title:'NAME a card for Petrified Hamlet: Land',min:1,max:1,choices:[]}}));
+  const typed=async text=>{await run(`(()=>{const b=document.querySelector('#card');b.value=${JSON.stringify(text)};b.dispatchEvent(new Event('input'))})()`);await sleep(300);return run(NOTES)};
+  const got=[...await typed(''),...await typed('draw')];
+  for(const want of['Ben has shown it','In your deck','draw a card']){const x=got.find(x=>x.note.includes(want));
+    check(x&&x.inside&&x.wide>=30&&x.seen&&x.cut=='ellipsis',`${at} ${want}: ${JSON.stringify(x||got)}`)}};
+"""
+NAMES_PAGE = script(NAMES + 'try{await Promise.all([[1440,813],[390,844]].map(noted))}')
+
+
+# spec 086: a press anywhere in the list of names keeps the focus in the box, so that Enter sends what was clicked
+PRESS = r"""
+const NAMED={all:['Restless Anchorage','Restless Bivouac','Restless Cottage','Restless Fortress','Restless Prairie','Restless Reef','Restless Spire','Restless Vents'],mine:[]};
+NAMED.about=NAMED.all.map(()=>'Land');
+const pressed=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
+  await comes(Object.assign({},asks.main,{offers:NAMED,question:{kind:'name',title:'NAME a card for Petrified Hamlet: Land',min:1,max:1,choices:[]}}));
+  const mouse=(type,x,y,more)=>cdp('Input.dispatchMouseEvent',Object.assign({type,x,y,button:'left',clickCount:1},more));
+  const box=()=>run(`[document.activeElement.id,document.querySelector('#card').value]`);
+  await run(`document.querySelector('#card').focus()`);await cdp('Input.insertText',{text:'rest'});await sleep(300);
+  // the scroll bar of a low window's list is still dragged
+  const bar=await run(`(()=>{const n=document.querySelector('#names'),r=n.getBoundingClientRect();return{x:r.left+(n.offsetWidth+n.clientWidth)/2,y:r.top+8,scrolls:n.scrollHeight>n.clientHeight,wide:n.offsetWidth-n.clientWidth}})()`);
+  if(size[1]<800){check(bar.scrolls&&bar.wide>=10,`${at}: no scroll bar to drag: ${JSON.stringify(bar)}`);
+    await mouse('mousePressed',bar.x,bar.y,{buttons:1});for(let i=1;i<9;i++)await mouse('mouseMoved',bar.x,bar.y+i*8,{buttons:1});await mouse('mouseReleased',bar.x,bar.y+64);await sleep(200);
+    const top=await run(`document.querySelector('#names').scrollTop`),got=await box();
+    check(top>0&&got[0]=='card',`${at}: after a drag of the scroll bar: scrolled ${top}, ${got}`);
+    await run(`document.querySelector('#names').scrollTop=0`)}
+  // a double click: the first picks and the list shrinks, so the second lands where no name is
+  const p=await run(`(()=>{const r=document.querySelectorAll('#names>div')[2].getBoundingClientRect();return[r.left+20,r.top+r.height/2,document.querySelectorAll('#names>div')[2].textContent]})()`);
+  for(const clickCount of[1,2]){await mouse('mousePressed',p[0],p[1],{clickCount});await mouse('mouseReleased',p[0],p[1],{clickCount});await sleep(100)}
+  const got=await box();check(got[0]=='card'&&got[1]==p[2],`${at}: after a double click on ${p[2]}: ${got}`);
+  for(const type of['keyDown','keyUp'])await cdp('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13,...type=='keyDown'&&{text:'\r'}});
+  await sleep(600);check(JSON.stringify(T.posts)==JSON.stringify([p[2]]),`${at}: sent ${JSON.stringify(T.posts)}, not ${p[2]} once`)};
+"""
+PRESS_PAGE = script(PRESS + 'try{await Promise.all([[1440,813],[900,700]].map(pressed))}')
+
+
+# spec 086: a scrolled list of names stays where it is until there is a new list
+KEPT = r"""
+const MANY={all:[...'ABCDEFGH'].map(x=>'Remote '+x),mine:[]};MANY.about=MANY.all.map(()=>'Land');
+const kept=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
+  T.frames.push(Object.assign({},frame,{nlog:1,log:[]}));
+  await comes(Object.assign({},asks.main,{offers:MANY,question:{kind:'name',title:'NAME a card for Petrified Hamlet: Land',min:1,max:1,choices:[]}}));
+  const polls=()=>sleep(1300),top=()=>run(`Math.round(document.querySelector('#names').scrollTop)`);
+  const click=async sel=>{await run(`document.querySelector('${sel}').click()`);await sleep(300)};
+  const type=async()=>{await run(`(()=>{const b=document.querySelector('#card');b.focus();b.select()})()`);await cdp('Input.insertText',{text:'re'});await sleep(300)};
+  await type();
+  const p=await run(`(()=>{const n=document.querySelector('#names'),r=n.getBoundingClientRect();return{x:r.left+30,y:r.top+36,more:n.scrollHeight-n.clientHeight}})()`);
+  check(p.more>20,`${at}: the list is not low: ${p.more}`);
+  await cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x:p.x,y:p.y,deltaX:0,deltaY:p.more});await sleep(300);
+  const under=()=>run(`document.elementFromPoint(${p.x},${p.y}).textContent`),was=[await top(),await under()];
+  check(was[0]>20,`${at}: the wheel did not scroll: ${was[0]}`);
+  const same=async what=>{const now=[await top(),await under()];check(`${now}`==`${was}`,`${at} ${what}: ${now} from ${was}`)};
+  await polls();await same('after two polls');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:size[0],height:size[1]-6,deviceScaleFactor:1,mobile:false});await sleep(300);
+  await cdp('Emulation.setDeviceMetricsOverride',{width:size[0],height:size[1],deviceScaleFactor:1,mobile:false});await polls();await same('after a resize');
+  await click('#fold');await polls();await click('#fold');await polls();await same('hidden and shown');
+  await click('#prev');await polls();await click('#live');await polls();await same('back and live');
+  for(const type of['mousePressed','mouseReleased'])await cdp('Input.dispatchMouseEvent',{type,x:p.x,y:p.y,button:'left',clickCount:1});await sleep(200);
+  const box=await run(`document.querySelector('#card').value`);check(box==was[1],`${at}: a click on ${was[1]} wrote ${box}`);
+  // a new list begins at its top, and a name marked with the arrow keys stays in sight
+  await type();check(await top()==0,`${at}: a new list begins at ${await top()}`);
+  for(let i=0;i<8;i++)for(const type of['keyDown','keyUp'])await cdp('Input.dispatchKeyEvent',{type,key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});
+  const seen=()=>run(`(()=>{const n=document.querySelector('#names'),m=n.querySelector('[aria-selected=true]'),r=n.getBoundingClientRect(),b=m&&m.getBoundingClientRect();
+    return m&&b.top>=r.top-1&&b.bottom<=r.bottom+1?m.textContent:'out of sight'})()`);
+  await sleep(100);check(await seen()=='Remote H',`${at}: marked: ${await seen()}`);
+  await polls();check(await seen()=='Remote H',`${at} marked, after two polls: ${await seen()}`)};
+"""
+KEPT_PAGE = script(KEPT + 'try{await Promise.all([[1280,720],[900,700]].map(kept))}')
+
+
 # spec 085: waiting, the header with the button to read the cards, the tag on a new card, and the turn text
 WAIT = r"""
 const LIB={'Sheltered by Ghosts Bearer':{type:'Creature',cost:'{R}',text:'x'}};
@@ -906,6 +986,116 @@ FORGE_PAGE = script(
     FORGE + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(forged))}'
 )
 
+# spec 100: the four looks of a face. Each file is drawn large, as the server sends it, and so is the one it replaces.
+# All are on the page at once, as two looks of one file may be there, and each is shot at the same place, where a
+# gradient comes out the same
+LOOKS = r"""
+const http=require('http'),fs=require('fs'),{spawn}=require('child_process');
+const[,,shell,profile,root,policy]=process.argv;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const page='<!doctype html><style>img{position:absolute;left:0;top:0;width:200px;height:200px;visibility:hidden}</style>'+
+  ['ada','ben'].flatMap(n=>['/tests/faces_before/'+n+'.svg','/'+n+'.svg','/'+n+'.svg#worried','/'+n+'.svg#beaten','/'+n+'.svg#skeleton']).map(s=>`<img src="${s}">`).join('');
+const server=http.createServer((req,res)=>{const path=new URL(req.url,'http://x').pathname,
+  send=(type,body)=>{res.writeHead(200,{'Content-Type':type,'Content-Security-Policy':policy,'X-Content-Type-Options':'nosniff'});res.end(body)};
+  if(path=='/')return send('text/html; charset=utf-8',page);
+  if(/^\/(tests\/faces_before\/)?(ada|ben)\.svg$/.test(path))return send('image/svg+xml',fs.readFileSync(root+path));
+  res.writeHead(404);res.end()});
+(async()=>{
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const child=spawn(shell,['--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--disable-background-networking',
+  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe']});
+let n=0,buf='';const waiting=new Map();
+child.stdio[4].on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\0'))>=0){const m=JSON.parse(buf.slice(0,i));buf=buf.slice(i+1);
+  if(m.id&&waiting.has(m.id)){const[ok,no]=waiting.get(m.id);waiting.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result)}}});
+const send=(method,params={},sessionId)=>new Promise((ok,no)=>{const id=++n;waiting.set(id,[ok,no]);child.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0')});
+try{
+const{targetId}=await send('Target.createTarget',{url:'about:blank'}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
+const cdp=(m,p)=>send(m,p,sessionId);await cdp('Runtime.enable');
+const run=async code=>(await cdp('Runtime.evaluate',{expression:code,returnByValue:true})).result.value;
+await cdp('Emulation.setDeviceMetricsOverride',{width:1000,height:400,deviceScaleFactor:1,mobile:false});
+await cdp('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`});
+for(let i=0;!await run(`document.images.length==10&&[...document.images].every(i=>i.complete&&i.naturalWidth)`).catch(()=>false);i++){if(i>100)throw Error('no pictures');await sleep(100)}
+await sleep(500);
+const shots=[];for(let i=0;i<10;i++){await run(`[...document.images].forEach((e,k)=>e.style.visibility=k==${i}?'visible':'hidden')`);await sleep(100);
+  shots.push((await cdp('Page.captureScreenshot',{format:'png',clip:{x:0,y:0,width:200,height:200,scale:1}})).data)}
+process.stdout.write(JSON.stringify(shots))}
+finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();server.closeAllConnections();server.close()}
+})().catch(e=>{console.error(e);process.exit(1)});
+"""
+
+# spec 100: a new look and the ring move nothing, and the ring and its number are there to be read
+FACES = r"""
+const FACEBOXES=`JSON.stringify([...document.querySelectorAll('#table .c,#table .ld,#table .side,#table .bar,#table .bar>*,#table .field,#table .h,#table .av,#ask,#phases,header,footer')].map(e=>{const r=e.getBoundingClientRect();return[r.x,r.y+scrollY,r.width,r.height]}).concat([[document.documentElement.scrollWidth]]))`;
+// for each half: the size of its picture, what is wrong with its ring and number, and whether they are there
+const RING=`(()=>[...document.querySelectorAll('.side')].map(side=>{const face=side.querySelector('.face'),[img,ring,num]=face.children,out=[];
+  if(!num.hidden){face.scrollIntoView({block:'center'});const n=num.getBoundingClientRect(),o=ring.getBoundingClientRect(),s=side.getBoundingClientRect(),
+    // the edge of the half whose turn it is lies inside it
+    edge=side.classList.contains('turn')?3:0;
+    for(const[what,r]of[['number',n],['ring',o]])if(!r.width||r.left<s.left+edge-.5||r.right>s.right-edge+.5||r.top<s.top+edge-.5||r.bottom>s.bottom-edge+.5)out.push(what+' at the edge: '+[r.left,r.top,r.right,r.bottom]+' in '+[s.left,s.top,s.right,s.bottom]);
+    if(num.scrollWidth>num.clientWidth+1||n.height<9)out.push('number cut');
+    const hits=[[n.left+2,n.top+n.height/2],[n.left+n.width/2,n.top+2],[n.left+n.width/2,n.top+n.height/2],[n.left+n.width/2,n.bottom-2],[n.right-2,n.top+n.height/2]];
+    for(const[x,y]of hits)if(document.elementFromPoint(x,y)!=num)out.push('number covered at '+[x,y]+' by '+document.elementFromPoint(x,y).outerHTML.slice(0,80));
+    for(const[x,y]of[[o.left+1,o.top+o.height/2],[o.right-1,o.top+o.height/2],[o.left+o.width/2,o.top+1]])if(!face.contains(document.elementFromPoint(x,y)))out.push('ring covered at '+[x,y])}
+  // what a mouse that rests on the middle of the picture is told
+  face.scrollIntoView({block:'center'});const m=img.getBoundingClientRect(),under=document.elementFromPoint(m.left+m.width/2,m.top+m.height/2).closest('[title]');
+  return{size:img.offsetWidth+'x'+img.offsetHeight,look:img.getAttribute('src'),turn:side.classList.contains('turn'),num:num.hidden?'':num.textContent,title:under?under.title:'',out}}))()`;
+const faced=async size=>{const{at,run,comes,check}=await open(size),narrow=size[0]<861,want=narrow?'30x30':'52x52';
+  const by=damage=>[{by:'Ben',name:'Danitha Capashen, Paragon',damage}];
+  const board=(a,b,hit,yourTurn)=>ask(['pass','next','turn'],{yourTurn,you:Object.assign({},you,{life:a},hit&&{commanderDamage:by(hit)}),them:Object.assign({},them,{life:b},hit&&{commanderDamage:by(hit)})});
+  const plainly=`(()=>{for(const f of document.querySelectorAll('.face')){const[img,ring,num]=f.children;ring.hidden=num.hidden=true;img.src=img.getAttribute('src').split('#')[0]}})()`;
+  for(const yourTurn of[true,false]){
+    // the look alone, by life
+    let first='';
+    for(const[a,b,la,lb]of[[17,12,'',''],[9,4,'#worried','#beaten'],[0,-3,'#skeleton','#skeleton']]){
+      await comes(board(a,b,0,yourTurn));await sleep(900);const got=await run(RING),now=await run(FACEBOXES),what=`${at} life ${a} ${b}: ${JSON.stringify(got)}`;
+      check(got.every(x=>x.size==want&&!x.num&&!x.out.length)&&got.map(x=>x.look).sort().join()==['/ada.svg'+la,'/ben.svg'+lb].join(),what);
+      if(!first)first=now;else check(now==first,`${at} life ${a} ${b}: moved: ${first} then ${now}`)}
+    // and the ring, with the line about the damage that is there without it too
+    for(const hit of[1,18,21]){
+      await comes(board(17,12,hit,yourTurn));await sleep(900);
+      for(const tight of[false,true]){
+        // a half that scrolls holds its bar at the top or the bottom
+        await run(`document.querySelector('#table').classList.toggle('tight',${tight})`);
+        const got=await run(RING),what=`${at} ${hit} damage${tight?', tight':''}: ${JSON.stringify(got)}`;
+        check(got.length==2&&got.filter(x=>x.turn).length==1&&got.every(x=>x.size==want&&x.num==hit+'/21'&&x.title==hit+' of 21 damage from Danitha Capashen, Paragon'&&!x.out.length),what);
+        const ringed=await run(FACEBOXES);await run(plainly);const bare=await run(FACEBOXES);
+        check(ringed==bare,`${at} ${hit} damage${tight?', tight':''}: the ring moves something: ${ringed} from ${bare}`);
+        await comes(board(17,12,hit,yourTurn));await sleep(900)}}}};
+// a narrow page keeps its footer and the open graph at the bottom: a face that is scrolled behind them is behind them,
+// as the life beside it is, and takes no click from Back. This is the page of somebody who watches
+const behind=async size=>{const{T,at,cdp,run,until,check}=await open(size);
+  // the lower hand is long, so that the table has to be scrolled to its foot. Two turns, for the graph and for Back
+  const turn=n=>Object.assign({},frame,{turn:n,at:n-6,players:frame.players.map((p,k)=>Object.assign({},p,{cz:[],cmd:[],cd:[{by:'Ben',n:'Danitha Capashen, Paragon',d:18}]},
+    !k&&{hand:Array.from({length:30},(_,i)=>({i:400+i,n:'Mountain'}))}))});
+  T.frames.splice(0,1,turn(6),turn(7));
+  T.over={people:undefined,pilots:["Forge's AI","Forge's AI"]};
+  await cdp('Page.navigate',{url:'about:blank'});await cdp('Page.navigate',{url:`http://127.0.0.1:${T.server.address().port}/`});
+  await until(`document.querySelectorAll('.face>b:not([hidden])').length==2&&document.querySelector('#pos').value=='1'`);await sleep(900);
+  // the table scrolls by itself here: this brings the part of your half to where the bar at the bottom lies over the table
+  const BRING=`const bring=(e,bar)=>{const t=document.querySelector('#table');scrollTo(0,0);t.scrollTop=0;
+    const b=bar.getBoundingClientRect(),c=t.getBoundingClientRect(),y=(Math.max(b.top,c.top)+Math.min(b.bottom,c.bottom))/2,a=e.getBoundingClientRect();
+    t.scrollTop=a.top+a.height/2-y;
+    // and the window, for what the table cannot scroll: the bar stays at its place
+    const m=e.getBoundingClientRect();scrollBy(0,Math.max(0,m.top+m.height/2-y));return e.getBoundingClientRect()};`;
+  const held=async bar=>{const got=await run(`(()=>{${BRING}const out=[];let seen=0;const bar=document.querySelector('${bar}');
+    for(const sel of['.face>.av','.face>b','.life']){const a=bring(document.querySelector('.me '+sel),bar),x=a.left+a.width/2,y=a.top+a.height/2,c=bar.getBoundingClientRect();
+      if(!c.height||y<c.top||y>c.bottom)continue;seen++;const top=document.elementFromPoint(x,y);if(!bar.contains(top))out.push(sel+' lies over it: '+top.outerHTML.slice(0,80))}
+    return{seen,out}})()`);check(got.seen==3&&!got.out.length,`${at} behind ${bar}: ${JSON.stringify(got)}`)};
+  await held('footer');
+  // a click on Back, at a place where your face is behind it
+  const spot=await run(`(()=>{${BRING}const back=document.querySelector('#prev'),a=bring(document.querySelector('.me .face'),back),b=back.getBoundingClientRect(),
+    l=Math.max(a.left,b.left),r=Math.min(a.right,b.right),t=Math.max(a.top,b.top),d=Math.min(a.bottom,b.bottom,document.querySelector('#table').getBoundingClientRect().bottom);
+    return r-l>3&&d-t>3?[(l+r)/2,(t+d)/2]:null})()`);
+  check(spot,`${at}: the face does not come behind Back`);
+  if(spot){for(const type of['mousePressed','mouseReleased'])await cdp('Input.dispatchMouseEvent',{type,x:spot[0],y:spot[1],button:'left',clickCount:1});
+    await sleep(500);check(await run(`document.querySelector('#pos').value=='0'`),`${at}: a click on Back at the place of the face did not reach it`)}
+  await run(`scrollTo(0,0);document.querySelector('#table').scrollTop=0;document.querySelector('#odds').click()`);await sleep(500);
+  await held('#curve')};
+"""
+FACES_PAGE = script(
+    FACES + 'try{await Promise.all([...[[1440,813],[390,844]].map(faced),...[[375,667],[700,600],[390,844],[800,600]].map(behind)])}'
+)
+
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
@@ -929,16 +1119,19 @@ const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
     if(!ch.classList.contains('large')||ch.hidden)out.push('no window');
     if(w.left<-.5||w.right>innerWidth+.5||w.top<-.5||w.bottom>innerHeight+.5)out.push('window outside: '+[w.left,w.top,w.right,w.bottom]);
     if(ch.scrollWidth>ch.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1)out.push('too wide');
-    for(const b of ch.querySelectorAll('.big')){const r=b.getBoundingClientRect(),f=b.querySelector('.face').getBoundingClientRect();
+    for(const b of ch.querySelectorAll('.big')){const r=b.getBoundingClientRect(),f=b.querySelector('.cf').getBoundingClientRect();
       if(r.left<w.left-.5||r.right>w.right+.5||f.left<r.left-.5||f.right>r.right+.5)out.push('cut: '+b.textContent.slice(0,30));
       if(Math.round(f.width)!=(innerWidth<900?120:150))out.push('card '+f.width+' wide')}
     if(!ch.querySelector('.what').textContent)out.push('no question');
+    // a player's face (spec 100) is a layer of its own, and goes below the window
+    for(const e of document.querySelectorAll('.side .face')){const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+      if(x>w.left&&x<w.right&&y>w.top&&y<w.bottom&&e.contains(document.elementFromPoint(x,y)))out.push('a face over the window')}
     for(const b of ch.querySelectorAll('#paying button')){const r=b.getBoundingClientRect();if(b.scrollWidth>b.clientWidth+1||r.bottom>w.bottom+.5||r.right>w.right+.5)out.push('button '+b.textContent)}
     return out})()`;
   await comes(asks.main);const high=`document.querySelector('#ask').offsetHeight`,before=await run(high);
   // in the normal window a surveil of 2, 3 or 5 and a look at 7 are seen whole: headings, cards and button, with no scroll
   const WHOLE=`(()=>{const ch=document.querySelector('#ch'),all=[...ch.querySelectorAll('.big')];all.at(-1).focus();const w=ch.getBoundingClientRect();
-    return{scrolled:ch.scrollTop,high:[ch.scrollHeight,ch.clientHeight],cut:[...ch.querySelectorAll('h3,.pile2 p:not([hidden]),.big,.face,#paying button')].filter(e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+2);
+    return{scrolled:ch.scrollTop,high:[ch.scrollHeight,ch.clientHeight],cut:[...ch.querySelectorAll('h3,.pile2 p:not([hidden]),.big,.cf,#paying button')].filter(e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+2);
       return r.top<w.top||r.bottom>w.bottom+.5||!h||!e.contains(h)}).map(e=>e.textContent.slice(0,30))}})()`;
   const GRAVE='Put into GRAVEYARD (rest stays on top)';
   if(size[0]==1440)for(const[n,title]of[[2,GRAVE],[3,GRAVE],[5,GRAVE],[7,'Which card?']]){
@@ -1063,6 +1256,15 @@ class Layout(unittest.TestCase):
     def test_nothing_slides_under_the_mouse(self):
         self.measure('permanent', SLIDE_PAGE)
 
+    def test_the_words_behind_a_name_are_in_sight(self):
+        self.measure('permanent', NAMES_PAGE)
+
+    def test_a_press_in_the_list_keeps_the_box(self):
+        self.measure('permanent', PRESS_PAGE)
+
+    def test_a_scrolled_list_of_names_stays(self):
+        self.measure('permanent', KEPT_PAGE)
+
     def test_the_effects_to_pay_for_are_whole(self):
         self.measure('permanent', PAY_PAGE)
 
@@ -1108,6 +1310,30 @@ class Layout(unittest.TestCase):
     def test_cards_to_choose_fit(self):
         for bars in ('permanent', 'none'):
             self.measure(bars, CHOOSE_PAGE)
+
+    def test_a_new_look_moves_nothing(self):
+        self.measure('permanent', FACES_PAGE)
+
+    def test_four_looks_in_one_file(self):
+        # the policy that the server sends with each file
+        with open(os.path.join(ROOT, 'viewer.py'), encoding='utf-8') as f:
+            policy = re.search(r"'Content-Security-Policy': f\"([^\"]*)\"", f.read())[1]
+        with tempfile.TemporaryDirectory() as folder:
+            script = os.path.join(folder, 'looks.js')
+            with open(script, 'w', encoding='utf-8') as f:
+                f.write(LOOKS)
+            r = subprocess.run(
+                [NODE, script, SHELL, os.path.join(folder, 'profile'), ROOT, policy],
+                capture_output=True,
+                text=True,
+                encoding='utf-8',
+                timeout=150,
+            )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        shots = json.loads(r.stdout)
+        for name, (before, plain, *looks) in zip(('ada', 'ben'), (shots[:5], shots[5:])):
+            self.assertTrue(plain == before, name + ': without # it is another picture than before')
+            self.assertEqual(len({plain, *looks}), 4, name + ': four different pictures')
 
     def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:

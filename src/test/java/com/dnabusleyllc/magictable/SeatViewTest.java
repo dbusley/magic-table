@@ -5,6 +5,7 @@ import static com.dnabusleyllc.magictable.SeatText.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import forge.StaticData;
+import forge.card.CardFacePredicates;
 import forge.card.CardStateName;
 import forge.card.MagicColor;
 import forge.card.mana.ManaCost;
@@ -44,6 +45,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -3317,5 +3319,113 @@ class SeatViewTest {
         "pass");
     Map<String, Object> said = map(list(view(b), "said").get(0));
     assertJson("[{'id':1000001,'name':'Grizzly Bears'}]", list(said, "cards"));
+  }
+
+  // Spec 086: the names for a question that asks a person for a card's name.
+
+  private static SpellAbility hamlet(Board b) {
+    return b.yours("Petrified Hamlet").getSpellAbilities().get(0);
+  }
+
+  /** The table's answer while a person is asked to name a land, which is then `answer`. */
+  private static String askedToName(Board b, String answer) throws Exception {
+    SpellAbility sa = hamlet(b);
+    var named = b.start(p -> p.chooseCardName(sa, CardFacePredicates.valid("Land"), "Land", ""));
+    String open = b.seat.requestView(List.of(), 10_000);
+    b.seat.requestView(List.of("D" + b.seat.prompts, answer), 0);
+    assertEquals(answer, named.get(10, TimeUnit.SECONDS));
+    return open;
+  }
+
+  private static List<Object> names(String open, String field) {
+    return list(map(map(Json.read(open)).get("names")), field);
+  }
+
+  private static void deck(Player player, String... names) {
+    for (String name : names)
+      player
+          .getRegisteredPlayer()
+          .getDeck()
+          .getMain()
+          .add(StaticData.instance().getCommonCards().getCard(name), 2);
+  }
+
+  @Test
+  void theNamesThatCount() throws Exception {
+    List<String> all =
+        names(askedToName(new Board(true), "Island"), "all").stream().map(x -> (String) x).toList();
+    assertTrue(all.contains("Hallowed Fountain"));
+    assertTrue(all.contains("Barad-d\u00fbr"));
+    assertFalse(all.contains("Shock"));
+    assertEquals(all.size(), Set.copyOf(all).size());
+    assertEquals(all.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(), all);
+    Board b = new Board();
+    SpellAbility sa = hamlet(b);
+    for (int i = 0; i < all.size(); i += 50) {
+      String name = all.get(i);
+      // A name that is refused would be asked again, and the test would wait.
+      assertEquals(
+          name,
+          b.ask(p -> p.chooseCardName(sa, CardFacePredicates.valid("Land"), "Land", ""), name));
+    }
+  }
+
+  @Test
+  void theNamesOfYourDeck() throws Exception {
+    Board b = new Board(true);
+    deck(b.you, "Restless Reef", "Island", "Shock", "Hallowed Fountain", "Hengegate Pathway");
+    deck(b.them, "Barad-d\u00fbr");
+    b.inHand("Island");
+    b.yours("Hallowed Fountain");
+    b.yours("Mountain");
+    assertEquals(
+        List.of(
+            "Hallowed Fountain",
+            "Hengegate Pathway",
+            "Island",
+            "Mistgate Pathway",
+            "Restless Reef"),
+        names(askedToName(b, "Island"), "mine"));
+  }
+
+  @Test
+  void theNamesSayNothingHidden() throws Exception {
+    Board one = new Board(true), two = new Board(true);
+    for (Board b : List.of(one, two)) deck(b.you, "Island");
+    one.theirHand("Hallowed Fountain");
+    one.theirLibrary("Barad-d\u00fbr");
+    deck(one.them, "Restless Reef", "Hallowed Fountain");
+    two.theirHand("Shock");
+    two.theirLibrary("Mountain");
+    deck(two.them, "Mountain");
+    String first = askedToName(one, "Island"), second = askedToName(two, "Island");
+    assertEquals(
+        first.substring(first.indexOf(",\"names\":")),
+        second.substring(second.indexOf(",\"names\":")));
+  }
+
+  @Test
+  void whatIsPrintedOnThem() throws Exception {
+    Board b = new Board(true);
+    String open = askedToName(b, "Island");
+    List<Object> all = names(open, "all"), about = names(open, "about");
+    assertEquals(all.size(), about.size());
+    String reef = (String) about.get(all.indexOf("Restless Reef"));
+    assertTrue(reef.startsWith("Land"), reef);
+    assertTrue(reef.contains("\nblue black\n"), reef);
+    // One line for each thing and for each ability.
+    assertTrue(reef.contains("\n{T}: Add {U} or {B}.\n"), reef);
+    assertFalse(reef.contains("\\n"), reef);
+    assertTrue(reef.contains("4/4") && reef.contains("Shark"), reef);
+    assertEquals(
+        "Basic Land - Island\nblue", ((String) about.get(all.indexOf("Island"))).substring(0, 24));
+    // Its colors are those of its basic land types: no mana sign is printed on it.
+    String garden = (String) about.get(all.indexOf("Fetching Garden"));
+    assertTrue(garden.contains("\nwhite green\n"), garden);
+    // A creature on the battlefield now, and still a land in print.
+    Board changed = new Board(true);
+    changed.animate(changed.yours("Restless Reef"));
+    String later = askedToName(changed, "Island");
+    assertEquals(reef, names(later, "about").get(names(later, "all").indexOf("Restless Reef")));
   }
 }

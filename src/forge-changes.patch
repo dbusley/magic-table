@@ -137,7 +137,7 @@ diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,2855 @@
+@@ -0,0 +1,2925 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -194,6 +194,9 @@ new file mode 100644
 +
 +    /** One line of JSON for each question, in order. */
 +    final List<String> views = new ArrayList<>();
++
++    /** The names for the open question that asks a person for a card's name, as JSON, or "". */
++    volatile String names = "";
 +
 +    /** Lines in the transcript so far. */
 +    private int lines = 0;
@@ -308,7 +311,11 @@ new file mode 100644
 +
 +    /** The open question: its number and its view. */
 +    private String open() {
-+      return "\"decision\":" + prompts + ",\"view\":" + views.get(views.size() - 1);
++      return "\"decision\":"
++          + prompts
++          + ",\"view\":"
++          + views.get(views.size() - 1)
++          + (names.isEmpty() ? "" : ",\"names\":" + names);
 +    }
 +
 +    synchronized String take() {
@@ -1219,18 +1226,81 @@ new file mode 100644
 +  }
 +
 +  private String askCardName(SpellAbility sa, Predicate<forge.card.ICardFace> cpp, String valid) {
++    String names = seat.person ? names(cpp) : "";
 +    while (true) {
 +      printLog();
 +      out.println("? NAME a card for " + src(sa) + valid);
 +      show(
 +          () ->
 +              new SeatView.Question("name", "NAME a card for " + src(sa) + valid, 1, 1, List.of()));
++      seat.names = names;
 +      String s =
 +          FUZZ ? (RND.nextBoolean() ? "Bringer of the Last Gift" : "Cavern of Souls") : next();
++      seat.names = "";
 +      forge.card.ICardFace c = forge.StaticData.instance().getCommonCards().getFaceByName(s);
 +      if (c != null && cpp.test(c)) return c.getName();
 +      err("not a legal name: " + s);
 +    }
++  }
++
++  /**
++   * For a person's page (spec 086): every name that the question takes, those of them that are in
++   * the own deck, and what is printed on each. Nothing of it comes from a card of the game, so it
++   * tells nothing of hidden ones. "" if it cannot be made.
++   */
++  private String names(Predicate<forge.card.ICardFace> cpp) {
++    try {
++      var db = forge.StaticData.instance().getCommonCards();
++      Map<String, forge.card.ICardFace> all = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
++      for (forge.card.ICardFace face : db.getAllFaces()) {
++        forge.card.ICardFace c = db.getFaceByName(face.getName());
++        if (c != null && cpp.test(c)) all.put(c.getName(), c);
++      }
++      Set<String> mine = new HashSet<>();
++      for (var card : player.getRegisteredPlayer().getDeck().getMain())
++        for (forge.card.ICardFace face : card.getKey().getAllFaces()) mine.add(face.getName());
++      return "{\"all\":"
++          + array(all.keySet().stream())
++          + ",\"mine\":"
++          + array(all.keySet().stream().filter(mine::contains))
++          + ",\"about\":"
++          + array(all.values().stream().map(ClaudeController::printed))
++          + "}";
++    } catch (Throwable e) {
++      // An Error too: a list is no reason to end a game.
++      return "";
++    }
++  }
++
++  private static String array(Stream<String> items) {
++    return items.map(SeatView::text).collect(Collectors.joining(",", "[", "]"));
++  }
++
++  private static final Pattern SIGN = Pattern.compile("\\{[^}]*\\}");
++
++  /** The type line, the power and toughness, the colors and the rules text, one to a line. */
++  private static String printed(forge.card.ICardFace face) {
++    // A face keeps its line breaks as a backslash and an n.
++    String text = Objects.toString(face.getOracleText(), "").replace("\\n", "\n");
++    String signs =
++        SIGN.matcher(face.getManaCost() + text)
++            .results()
++            .map(m -> m.group())
++            .collect(Collectors.joining());
++    List<String> lands = List.of("Plains", "Island", "Swamp", "Mountain", "Forest");
++    List<String> words = List.of("white", "blue", "black", "red", "green");
++    String colors =
++        IntStream.range(0, 5)
++            .filter(
++                i ->
++                    signs.indexOf("WUBRG".charAt(i)) >= 0
++                        || face.getType().hasSubtype(lands.get(i)))
++            .mapToObj(words::get)
++            .collect(Collectors.joining(" "));
++    String size = face.getPower() == null ? "" : face.getPower() + "/" + face.getToughness();
++    return Stream.of(face.getType().toString(), size, colors, text)
++        .filter(x -> !x.isEmpty())
++        .collect(Collectors.joining("\n"));
 +  }
 +
 +  private boolean flip = false, untilMine = false;

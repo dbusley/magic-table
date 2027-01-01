@@ -1118,6 +1118,31 @@ class FriendTest {
     }
   }
 
+  // Spec 086, AC-6
+  @Test
+  void namesForAFriend() throws Exception {
+    Path folder = friendly(temp.resolve("names"));
+    for (String seat : SEATS) {
+      tell(
+          folder,
+          "views-" + seat,
+          PersonTest.named(view(seat.equals("Ada") ? 0 : 1, 1), "Zz" + seat));
+    }
+    try (Servers servers = serve(folder)) {
+      startFriend(servers, 1);
+      String secret = servers.secret();
+      Answer theirs = servers.friend(fget("/game", secret));
+      assertEquals("[\"ZzBen\"]", json(theirs).get("seat").get("names").get("all").toString());
+      assertNothing(theirs, List.of("ZzAda"), "the friend");
+      Answer mine = servers.ask(get("/game?as=Ada"));
+      assertEquals("[\"ZzAda\"]", json(mine).get("seat").get("names").get("all").toString());
+      assertNothing(mine, List.of("ZzBen"), "the owner");
+      for (String as : List.of("", "Ben")) {
+        assertNothing(servers.ask(get("/game?as=" + as)), List.of("ZzAda", "ZzBen"), as);
+      }
+    }
+  }
+
   // Spec 094
 
   private static String control(String game, boolean on) {

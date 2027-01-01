@@ -136,6 +136,67 @@ class ViewChannelTest {
         b.seat.requestView(List.of("D2", "pass"), 0));
   }
 
+  // Spec 086, AC-4
+  @Test
+  void namesOnlyWithTheirQuestion() throws Exception {
+    Board b = new Board(true);
+    var sa = b.yours("Petrified Hamlet").getSpellAbilities().get(0);
+    var land = forge.card.CardFacePredicates.valid("Land");
+    // Something to do at the next question, so that there is one.
+    b.yours("Mountain");
+    b.inHand("Shock");
+    b.theirs("Hill Giant");
+    Future<?> game =
+        b.start(
+            p -> {
+              p.chooseCardName(sa, land, "Land", "");
+              return p.chooseSpellAbilityToPlay();
+            });
+    assertTrue(ask(b).contains(",\"names\":{\"all\":["));
+    // The same question again, after either kind of refusal: by the table, and by the game.
+    String unsent = ask(b, "D1", "deck");
+    assertTrue(unsent.startsWith("{\"rejected\""), unsent);
+    assertTrue(unsent.contains(",\"names\":{\"all\":["));
+    String asked = ask(b, "D1", "No Such Card");
+    assertTrue(asked.startsWith("{\"decision\":2,"), asked);
+    assertTrue(asked.contains(",\"names\":{\"all\":["));
+    String next = ask(b, "D2", "Island");
+    assertEquals(open(b, 3, 2), next);
+    assertFalse(next.contains("\"names\""), next);
+    assertFalse(b.views().toString().contains("\"names\""));
+    b.seat.requestView(List.of("D3", "pass"), 0);
+    game.get(10, TimeUnit.SECONDS);
+
+    // A seat without a person: no list is made.
+    Board other = new Board();
+    var theirs = other.yours("Petrified Hamlet").getSpellAbilities().get(0);
+    Future<?> model = other.start(p -> p.chooseCardName(theirs, land, "Land", ""));
+    String plain = ask(other);
+    assertEquals(open(other, 1, 0), plain);
+    assertEquals("", other.seat.names);
+    other.seat.requestView(List.of("D1", "Island"), 0);
+    model.get(10, TimeUnit.SECONDS);
+
+    // A list that cannot be made: the question comes without it, and is answered as ever.
+    Board broken = new Board(true);
+    var its = broken.yours("Petrified Hamlet").getSpellAbilities().get(0);
+    Future<String> named =
+        broken.start(
+            p ->
+                p.chooseCardName(
+                    its,
+                    face -> {
+                      if (face.getName().equals("Shock")) throw new StackOverflowError();
+                      return true;
+                    },
+                    "Land",
+                    ""));
+    String without = ask(broken);
+    assertEquals(open(broken, 1, 0), without);
+    broken.seat.requestView(List.of("D1", "Island"), 0);
+    assertEquals("Island", named.get(10, TimeUnit.SECONDS));
+  }
+
   @Test
   void waitsAndEnds() throws Exception {
     Board b = board();
