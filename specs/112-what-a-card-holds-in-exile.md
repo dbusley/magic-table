@@ -2,7 +2,7 @@
 id: "112-what-a-card-holds-in-exile"
 title: "What a card holds in exile, such as Portable Hole"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "093-lands-at-a-glance"
   - "101-commander-and-the-board-in-view"
