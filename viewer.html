@@ -70,7 +70,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #moves{flex:0 1 auto;min-width:0;max-width:calc(100% - clamp(120px,13%,200px) - 174px);height:calc(100% - 20px);display:flex;gap:12px;align-items:center}#ch{display:flex;gap:6px;align-items:center;min-width:0;max-height:80px;overflow:auto;padding:4px;margin:-4px}#ch>*{flex:none}#ch:empty{display:none}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch button>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}/* what a player pays for is read in full */
 #ch.whole button{max-width:min(360px,100%)}#ch.whole button>span{display:block}
 #ch [aria-pressed=true]>span::before{content:"\2713  "}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#paying{display:flex;gap:6px;align-items:center}#paying>p{margin:0 6px 0 0;font-weight:650;white-space:nowrap}#ch.win>#paying{position:sticky;top:-8px;z-index:1;width:100%;margin:-8px 0 0;padding:8px 0;background:var(--felt)}#ch.win>#paying~button{max-width:100%}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}#ch>p{margin:0 6px 0 0;color:var(--dim)}
-#ch.win,#taps{position:absolute;right:8px;bottom:100%;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start;width:min(640px,calc(100% - 16px));margin:0;padding:8px;overflow:auto;background:var(--felt);border:1px solid var(--gold);border-radius:8px 8px 0 0;box-shadow:0 -6px 24px #0009}#taps{max-height:40vh}#ch>#wrong,#ch>#fits{flex:0 0 100%;margin:0;overflow:hidden;font-size:12.5px;line-height:16px}#ch>#wrong{height:32px;color:#ffab98}@media(min-width:861px){#ch>#wrong{height:16px}}#ch>#fits{height:16px}#names{flex:0 0 100%;position:relative;height:192px;overflow:auto}#names>div{height:24px;line-height:24px;padding:0 8px;border-radius:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}#names>div:hover{background:var(--bg)}#names>[aria-selected=true],#names>[aria-selected=true] em{background:var(--gold);color:#241a06}#names em{font-style:normal;font-size:11px;color:var(--dim);margin-left:10px}#ch.win #taps{position:static;width:100%;padding:0;border:0;box-shadow:none}#fold{flex:none}
+#ch.win,#taps{position:absolute;right:8px;bottom:100%;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start;width:min(640px,calc(100% - 16px));margin:0;padding:8px;overflow:auto;background:var(--felt);border:1px solid var(--gold);border-radius:8px 8px 0 0;box-shadow:0 -6px 24px #0009}#taps{max-height:40vh}#ch>#wrong,#ch>#fits{flex:0 0 100%;margin:0;overflow:hidden;font-size:12.5px;line-height:16px}#ch>#wrong{height:32px;color:#ffab98}@media(min-width:861px){#ch>#wrong{height:16px}}#ch>#fits{height:16px}#names{flex:0 0 100%;position:relative;height:192px;overflow:auto}#names>div{height:24px;line-height:24px;padding:0 8px;border-radius:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}#names>div:hover{background:var(--bg)}#names>[aria-selected=true],#names>[aria-selected=true] em{background:var(--gold);color:#241a06}#names em{display:inline;font-style:normal;font-size:11px;color:var(--dim);margin-left:10px}#ch.win #taps{position:static;width:100%;padding:0;border:0;box-shadow:none}#fold{flex:none}
 #pass{display:flex;flex:0 100 auto;align-self:stretch;align-items:flex-start;gap:8px;justify-content:flex-end;min-width:0}#pass:empty{display:none}#pass>div{flex:0 1 auto;width:200px;min-width:0}#pass button{width:100%;font-weight:650;padding:3px 4px;white-space:nowrap}#pass p{margin:2px 0 0;font-size:10.5px;line-height:12px;color:var(--dim)}
 #since{flex:0 1 auto;min-width:0;font-size:12.5px;color:var(--dim)}#since summary{padding:0;font-size:12.5px}#since ul{position:absolute;right:8px;z-index:5;width:min(320px,calc(100% - 16px));max-height:min(22vh,130px);margin:0;padding:5px 8px 5px 24px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;background:var(--felt);border:1px solid var(--line);border-radius:8px}aside>#since{flex:none;padding:7px 8px 6px;border-bottom:1px solid var(--line)}aside>#since ul{position:static;width:auto;margin-top:4px}@media(min-width:861px){.seated aside{overflow-y:auto}.seated aside>section{min-height:110px}}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}
 /* at the top of the page: its list lies over the board and moves nothing */
@@ -1467,7 +1467,7 @@ wrong.textContent=!names.all.length||typed.trim()&&!lines.length?'No card like t
 fits.textContent=got.count?`${got.count} ${got.count==1?'card fits':'cards fit'}. Add a word.`:'';
 list.textContent='';lines.forEach((x,i)=>{const row=el('div','',x.name);row.id='name-'+i;row.setAttribute('role','option');if(x.note)row.append(el('em','',x.note));
 // the focus stays in the box
-row.onmousedown=e=>e.preventDefault();row.onclick=()=>pick(x.name);list.append(row)})}
+row.onmousedown=e=>e.preventDefault();row.onclick=e=>{if(!(e&&e.detail>1))pick(x.name)};list.append(row)})}
 box.removeAttribute('aria-activedescendant');
 lines.forEach((x,i)=>{const row=list.children[i],on=x.name==q.marked;row.setAttribute('aria-selected',on);
 if(on){box.setAttribute('aria-activedescendant',row.id);if(row.offsetTop<list.scrollTop)list.scrollTop=row.offsetTop;else if(row.offsetTop+row.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=row.offsetTop+row.offsetHeight-list.clientHeight}})}
@@ -1534,13 +1534,21 @@ line.hidden=!ended();const said=unheard=='gone'?'This link does not work any mor
 if(!line.hidden&&line.textContent!=said)line.textContent=said;
 $('#newlink').hidden=!!O.running&&(G.live&&G.pilots?names.includes('a friend'):mine);
 $('#rematch').hidden=!!friend||!(mine&&names.includes('a friend')&&G.result&&!G.live&&!O.running&&want=='live'&&!G.old&&!idle)}
+// The answer to a try, or null for a 403. A try ends when nothing has arrived for 10 seconds: a list of every card
+// takes a slow line far longer (spec 086)
+async function heardOut(url,headers){const stop=new AbortController();let t;const wait=()=>{clearTimeout(t);t=setTimeout(()=>stop.abort(),10000)};
+try{wait();const q=await fetch(url,{headers,signal:stop.signal});if(q.status==403)return null;if(q.status!=200)throw 0;
+if(!q.body)return await q.json();
+const read=q.body.getReader(),text=new TextDecoder();let all='';
+for(;;){wait();const x=await read.read();if(x.done)return JSON.parse(all+text.decode());all+=text.decode(x.value,{stream:true})}}
+finally{clearTimeout(t)}}
 // one try. True when the answer is for another game, which is then asked for from its start
 async function ask(){const wanted=want,me=G.me,asked=G.q;let r;polled=Date.now();
 // after a start, the server had nothing running before this was asked
 const nothing=!!G.old&&!O.running;
 // only this may count as a failed try: an error while drawing says nothing about the server
 const has=asked&&!asked.done?asked.n:0,url=friend?`/game?from=${G.frames.length}&decision=${has}`:`/game?id=${encodeURIComponent(wanted)}&from=${G.frames.length}&feed=${G.feed.length}`+(me?`&as=${me}&decision=${has}`:'');
-try{const q=await fetch(url,{headers:proof||{},signal:AbortSignal.timeout(10000)});if(q.status==403)r=null;else{if(q.status!=200)throw 0;r=await q.json()}}
+try{r=await heardOut(url,proof||{})}
 // what comes after a loss is a jump: nothing moves
 // after the result there is nothing to lose: the owner may just have closed the app
 catch(e){if(++fails>1){if(ended())unheard='down';else{lost=true;before.live=false}status()}return}

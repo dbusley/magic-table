@@ -58,6 +58,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   if(u.pathname!='/game'){res.writeHead(404);return res.end()}
   const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
   if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[],fullControl:full};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
+  if(a.seat&&a.seat.view&&a.seat.view.offers)a.seat.names=a.seat.view.offers;
   json(Object.assign(a,over))});
 return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c},set full(f){full=f},set over(o){over=o}}};
 
@@ -577,6 +578,24 @@ DONE_PAGE = script('try{await Promise.all([[1440,813],[900,700]].map(done))}')
 FULL_PAGE = script(FULL + FULL_PAGE_TASKS)
 
 
+# spec 086: the words behind a name are on its line, inside its row and in sight
+NAMES = r"""
+const OFFERS={all:['Adorned Pouncer','Glimpse of Wonders','Lightning Strike'],mine:['Lightning Strike'],
+  about:['Adorned Pouncer\nCreature Cat','Glimpse of Wonders\nSorcery\nblue\nLook at the top seven cards of your library, then draw a card.','Lightning Strike\nInstant']};
+const NOTES=`[...document.querySelectorAll('#names>div')].map(row=>{const em=row.querySelector('em'),r=row.getBoundingClientRect();if(!em)return null;
+  const e=em.getBoundingClientRect(),x=e.left+Math.min(e.width,r.right-e.left)/2,y=e.top+e.height/2;
+  return{name:row.firstChild.textContent,note:em.textContent,inside:e.top>=r.top-.5&&e.bottom<=r.bottom+.5,wide:Math.min(e.right,r.right)-e.left,seen:document.elementFromPoint(x,y)===em,
+    cut:getComputedStyle(row).textOverflow}}).filter(x=>x)`;
+const noted=async size=>{const{at,run,comes,check}=await open(size);
+  await comes(Object.assign({},asks.main,{offers:OFFERS,question:{kind:'name',title:'NAME a card for Petrified Hamlet: Land',min:1,max:1,choices:[]}}));
+  const typed=async text=>{await run(`(()=>{const b=document.querySelector('#card');b.value=${JSON.stringify(text)};b.dispatchEvent(new Event('input'))})()`);await sleep(300);return run(NOTES)};
+  const got=[...await typed(''),...await typed('draw')];
+  for(const want of['Ben has shown it','In your deck','draw a card']){const x=got.find(x=>x.note.includes(want));
+    check(x&&x.inside&&x.wide>=30&&x.seen&&x.cut=='ellipsis',`${at} ${want}: ${JSON.stringify(x||got)}`)}};
+"""
+NAMES_PAGE = script(NAMES + 'try{await Promise.all([[1440,813],[390,844]].map(noted))}')
+
+
 # spec 085: waiting, the header with the button to read the cards, the tag on a new card, and the turn text
 WAIT = r"""
 const LIB={'Sheltered by Ghosts Bearer':{type:'Creature',cost:'{R}',text:'x'}};
@@ -1039,6 +1058,9 @@ class Layout(unittest.TestCase):
 
     def test_nothing_slides_under_the_mouse(self):
         self.measure('permanent', SLIDE_PAGE)
+
+    def test_the_words_behind_a_name_are_in_sight(self):
+        self.measure('permanent', NAMES_PAGE)
 
     def test_the_effects_to_pay_for_are_whole(self):
         self.measure('permanent', PAY_PAGE)

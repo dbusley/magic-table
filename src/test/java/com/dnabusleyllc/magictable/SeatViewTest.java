@@ -3181,13 +3181,18 @@ class SeatViewTest {
   @Test
   void theNamesOfYourDeck() throws Exception {
     Board b = new Board(true);
-    deck(b.you, "Restless Reef", "Island", "Shock", "Hallowed Fountain");
+    deck(b.you, "Restless Reef", "Island", "Shock", "Hallowed Fountain", "Hengegate Pathway");
     deck(b.them, "Barad-d\u00fbr");
     b.inHand("Island");
     b.yours("Hallowed Fountain");
     b.yours("Mountain");
     assertEquals(
-        List.of("Hallowed Fountain", "Island", "Restless Reef"),
+        List.of(
+            "Hallowed Fountain",
+            "Hengegate Pathway",
+            "Island",
+            "Mistgate Pathway",
+            "Restless Reef"),
         names(askedToName(b, "Island"), "mine"));
   }
 
@@ -3222,6 +3227,9 @@ class SeatViewTest {
     assertTrue(reef.contains("4/4") && reef.contains("Shark"), reef);
     assertEquals(
         "Basic Land - Island\nblue", ((String) about.get(all.indexOf("Island"))).substring(0, 24));
+    // Its colors are those of its basic land types: no mana sign is printed on it.
+    String garden = (String) about.get(all.indexOf("Fetching Garden"));
+    assertTrue(garden.contains("\nwhite green\n"), garden);
     // A creature on the battlefield now, and still a land in print.
     Board changed = new Board(true);
     changed.animate(changed.yours("Restless Reef"));
