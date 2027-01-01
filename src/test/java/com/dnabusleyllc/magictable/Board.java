@@ -194,6 +194,15 @@ final class Board {
     return c;
   }
 
+  /** A token of yours on the battlefield, from Forge's script of that name. */
+  Card token(String script) {
+    Card c = Card.fromPaperCard(StaticData.instance().getAllTokens().getToken(script), you);
+    c.setGamePieceType(GamePieceType.TOKEN);
+    you.getZone(ZoneType.Battlefield).add(c);
+    c.setSickness(false);
+    return c;
+  }
+
   /** Turns the card face down where it is. */
   Card faceDown(Card c) {
     // Forge gives the card its hidden number only this way.

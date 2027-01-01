@@ -60,7 +60,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #later{min-height:0;overflow:auto;margin:4px 0 0;font-size:12.5px;line-height:16px;color:var(--dim)}#rematch{flex:none;align-self:flex-start;margin-top:6px}
 #moves{flex:0 1 auto;min-width:0;max-width:calc(100% - clamp(120px,13%,200px) - 174px);height:calc(100% - 20px);display:flex;gap:12px;align-items:center}#ch{display:flex;gap:6px;align-items:center;min-width:0;max-height:80px;overflow:auto;padding:4px;margin:-4px}#ch>*{flex:none}#ch:empty{display:none}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch button>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}/* what a player pays for is read in full */
 #ch.whole button{max-width:min(360px,100%)}#ch.whole button>span{display:block}
-#ch [aria-pressed=true]>span::before{content:"\2713  "}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}#ch>p{margin:0 6px 0 0;color:var(--dim)}
+#ch [aria-pressed=true]>span::before{content:"\2713  "}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#paying{display:flex;gap:6px;align-items:center}#paying>p{margin:0 6px 0 0;font-weight:650;white-space:nowrap}#ch.win>#paying{position:sticky;top:-8px;z-index:1;width:100%;margin:-8px 0 0;padding:8px 0;background:var(--felt)}#ch.win>#paying~button{max-width:100%}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}#ch>p{margin:0 6px 0 0;color:var(--dim)}
 #ch.win,#taps{position:absolute;right:8px;bottom:100%;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start;width:min(640px,calc(100% - 16px));margin:0;padding:8px;overflow:auto;background:var(--felt);border:1px solid var(--gold);border-radius:8px 8px 0 0;box-shadow:0 -6px 24px #0009}#taps{max-height:40vh}#ch.win #taps{position:static;width:100%;padding:0;border:0;box-shadow:none}#fold{flex:none}
 #pass{display:flex;flex:0 100 auto;align-self:stretch;align-items:flex-start;gap:8px;justify-content:flex-end;min-width:0}#pass:empty{display:none}#pass>div{flex:0 1 auto;width:200px;min-width:0}#pass button{width:100%;font-weight:650;padding:3px 4px;white-space:nowrap}#pass p{margin:2px 0 0;font-size:10.5px;line-height:12px;color:var(--dim)}
 #since{flex:0 1 auto;min-width:0;font-size:12.5px;color:var(--dim)}#since summary{padding:0;font-size:12.5px}#since ul{position:absolute;right:8px;z-index:5;width:min(320px,calc(100% - 16px));max-height:min(22vh,130px);margin:0;padding:5px 8px 5px 24px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;background:var(--felt);border:1px solid var(--line);border-radius:8px}@media(min-width:861px){#since ul{position:fixed}}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}
@@ -69,7 +69,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 .seated header{white-space:nowrap}.seated #turn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.seated #notice{white-space:normal}
 .seated #big{display:none}.seated #table.lost{opacity:1}.seated #table.lost:not(:has(.c>img))>:not(#ask){opacity:.5}
 #table .can{cursor:pointer;box-shadow:0 0 0 3px var(--gold)}#table .can:focus-visible{outline:2px solid var(--ink);outline-offset:5px}#table .can[aria-pressed=true]{outline:3px dashed var(--gold);outline-offset:4px}#table #ask .st.can{box-shadow:inset 0 0 0 2px var(--gold)}#table #ask .st.can:is([aria-pressed=true],:focus-visible){outline-offset:-4px}.who.can,.st.can{border-radius:5px}.who.can{padding:0 4px}.c .zone{font-style:normal;font-size:11px;color:#6b6557}.c.from{border-style:dashed}
-#opts{position:fixed;z-index:8;display:flex;flex-direction:column;gap:5px;max-width:min(340px,94vw);max-height:60vh;overflow:auto;padding:8px;background:var(--felt);border:1px solid var(--gold);border-radius:8px;box-shadow:0 8px 28px #0009}#opts button{text-align:left;overflow-wrap:anywhere}#opts em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#opts p{margin:0;font-size:11px;line-height:14px;color:var(--dim);white-space:pre-line}#opts [aria-pressed=true]{color:#241a06}#opts [aria-pressed=true] em{color:#241a06}
+#opts{position:fixed;z-index:8;display:flex;flex-direction:column;gap:5px;max-width:min(340px,94vw);max-height:60vh;overflow:auto;padding:8px;background:var(--felt);border:1px solid var(--gold);border-radius:8px;box-shadow:0 8px 28px #0009}#opts button{text-align:left;overflow-wrap:anywhere}#opts em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#opts p{margin:0;font-size:11px;line-height:14px;color:var(--dim);white-space:pre-line}#opts p.closed{font-size:13px;line-height:18px;border:1px solid var(--line);border-radius:6px;padding:5px 11px;opacity:.7}#opts [aria-pressed=true]{color:#241a06}#opts [aria-pressed=true] em{color:#241a06}
 /* where the window is too low for both names, each half scrolls below its bar */
 @media(min-width:861px){#table.tight .field{contain:none;flex:1 0 auto;overflow:visible;padding-block:4px}#table.tight .side{min-height:0;overflow:hidden auto;padding-block:0}#table.tight .bar{position:sticky;top:0;z-index:2;background:inherit;padding-top:9px}#table.tight .me>.bar{top:auto;bottom:0;padding:0 0 9px}}
 /* beside the panel on the right there is no room for one line: the buttons stand below the question */
@@ -351,6 +351,13 @@ const TITLES=[[/^KEEP\? \(on the (\w+)\) bottom 0 .*$/,'Keep this hand? You are 
 [/^DISCARD to hand size$/,'Discard down to your hand size.'],[/^DISCARD (\d+), or 1 of type (.*)$/,'Discard $1 cards, or 1 $2.'],[/^DISCARD from (\w+) - (.*?): $/,'Choose what $1 discards for $2.'],[/^DISCARD (.*?): $/,'Choose what to discard for $1.'],
 [/^BOTTOM after mulligan$/,'Choose what goes to the bottom of your library.'],[/^Put into BOTTOM.*$/,'Choose what goes to the bottom. The rest stays on top.'],[/^Put into GRAVEYARD.*$/,'Choose what goes to your graveyard. The rest stays on top.'],
 [/^ORDER your triggers.*$/,'Which of your triggers happens first? Pick them in that order.'],[/^NAME a card for ([^:]+): .*$/,'Name a card for $1.'],[/^X for (.*)$/,'Choose X for $1.'],[/^PAY for (.*): which effect\?$/,'Which effect of $1 do you pay for?'],[/^Pay (?=(?:Pay|Sacrifice|Discard|Return|Exile|Tap|Reveal|Remove) )(.*?) for (.+?): \?$/,'$1 for $2?'],[/^(Pay .*?) for (.+?): \?$/,'$1 for $2?'],[/^: /,''],[/^(?:[^:]*: )?([^:]*): If a commander is in a graveyard or in exile .*$/,'$1 was put into your graveyard or into exile. Put it into the command zone?']];
+// what a person gives up to pay a cost (spec 096)
+const costs=view=>/^COST for /.test((view.question||{}).title||'');
+// 'sacrifice 1 token' for Fountainport is 'Sacrifice a token for Fountainport.'
+function costWords(view,title){const[,name,what]=/^COST for ([^:]+): (.*)$/.exec(title),cards=(view.question.choices||[]).map(c=>c.card||{});
+let text=/^collect evidence /.test(what)?'Exile cards from your graveyard':what.replace(/^(\w+) 1 (?=(\S))/,(all,verb,first)=>`${verb} ${/[aeiou]/i.test(first)?'an':'a'} `);
+if(cards.length&&cards.every(c=>c.mine===false))text=text.replace(/from (your|a) (graveyard|hand|library)/,`from ${[view.them].flat()[0].name}'s $2`);
+return`${text[0].toUpperCase()+text.slice(1)} for ${name}.`}
 // the card that a title names, or words for it
 const about=title=>(/^(?:TARGET for |MODE for |Use trigger\? )?([^:?]+): /.exec(title)||['','this card'])[1];
 const unnumbered=x=>x.replace(/ \(\d+\)| id\d+/g,'');
@@ -386,6 +393,7 @@ text=top?onStack(view):!view.yourTurn?`${foe}'s turn: ${part}.`:quiet||full&&/BL
 if(pool.length)text+=` Floating: ${pool.map(m=>`{${m}}`).join('')}. It is gone when this step ends.`}
 else if(q.kind=='attack')text='Which creatures attack?';
 else if(q.kind=='block')text='Which creatures block?';
+else if(costs(view))text=costWords(view,text);
 else{const name=about(text);text=text.replace(`DISCARD from ${view.you.name} - `,'DISCARD ');const rule=TITLES.find(([re])=>re.test(text));if(rule)text=text.replace(...rule);text=unnumbered(text.replace(/CARDNAME|NICKNAME/g,name))}
 return{text,from:q.min||0,to:q.max||0}}
 // The choices in words, in the table's order. Only those that the view says the same about are one entry.
@@ -421,21 +429,21 @@ else if(c.kind=='activate')text=`Use ${hurt}: ${c.text||c.cost}`;
 else if(c.kind=='tap')text=`Tap ${hurt} for ${c.color}`;
 else if(c.kind=='attack')text=`${n}${pt(card)}${card.creature&&card.damage?',':''} attacks `+(c.other?target(other)+(other.planeswalker?` (loyalty ${other.loyalty||0})`:''):foe);
 else if(c.kind=='block'){text=`${n}${pt(card)}${card.creature&&card.damage?',':''} blocks ${target(other)}`+(c.needs>1?`, needs ${c.needs} blockers`:'');const its=state(other,true,false,true);hint=[hint,its&&`${name(other)}: ${its}`].filter(x=>x).join('; ')}
-else if(c.kind=='card')text=`${n}${pt(card)}, ${card.mine?'yours':foe+"'s"}`+(card.zone=='Battlefield'?card.tapped?', tapped':'':places[card.zone]?', '+places[card.zone]:'');
+else if(c.kind=='card'){text=`${n}${pt(card)}, ${card.mine?'yours':foe+"'s"}`+(card.zone=='Battlefield'?card.tapped?', tapped':'':places[card.zone]?', '+places[card.zone]:'');if(q.total)hint=[hint,'counts '+c.text].filter(x=>x).join('. ')}
 else if(c.kind=='trigger'){text=`${hurt}: ${c.text}`;hint=''}
 else if(c.id=='pass'||c.id=='next'||c.id=='turn'||c.id=='ok'){text={pass:'Pass',next:view.yourTurn?'Pass this phase':'Pass until my turn',turn:'End turn',ok:'Let it resolve'}[c.id];hint=skips(c.id,view)}
-if(forgePays(c.cost))hint=[hint,'Forge picks what pays'].filter(x=>x).join('. ');
 text=unnumbered(text.replace(/CARDNAME|NICKNAME/g,n));hint=unnumbered(hint.replace(/CARDNAME|NICKNAME/g,n));
 // cards on the stack and in exile can differ in ways that no field tells
 const base=JSON.stringify([c.kind,c.cost,(c.text||'').split(`(${card.id})`).join(''),c.color,c.needs,c.other,c.card?[facts(card),/Stack|Exile/.test(card.zone)&&card.id]:c.label]);
 // two choices about one card are never one
 const mine=base+card.id,k=c.card?seen[mine]=(seen[mine]||0)+1:0,key=base+k,same=found.get(key);
-if(same){same.ids.push(c.id);same.count++}else found.set(key,{id:c.id,ids:[c.id],kind:c.kind,text,hint,count:1,base,card})}
+if(same){same.ids.push(c.id);same.count++}else found.set(key,{id:c.id,ids:[c.id],kind:c.kind,text,hint,count:1,base,card,last:!!q.total&&c.text=='0'})}
 // entries that still read the same get their type and zone, and a number
 const reads=new Map();for(const e of found.values()){const k=e.kind+'\n'+e.text+'\n'+e.hint;reads.set(k,[...reads.get(k)||[],e])}
 for(const group of reads.values())if(group.length>1){const differs=f=>new Set(group.map(e=>e.card[f])).size>1,why=new Set(group.map(e=>e.base)).size<group.length;
 const extra=['type','zone'].filter(differs);group.forEach((e,i)=>{e.hint=[e.hint,...extra.map(f=>e.card[f]),why?'The table does not tell these apart':''].filter(x=>x).join('. ');e.text+=` (${i+1} of ${group.length})`})}
-return[...found.values()].map(({base,card,...e})=>e)}
+// what counts nothing stands last
+return[...found.values()].sort((a,b)=>a.last-b.last).map(({base,card,last,...e})=>e)}
 // What this pass will do now.
 function skips(id,view){
 const top=(view.stack||[])[0];if(top)return id=='ok'?`${top.name} resolves.`:`Lets ${{spell:'your spell',ability:'your ability','':'it'}[view.fullControl?kindOnTop(view):'spell']} resolve.`;
@@ -466,18 +474,22 @@ const q=view.question||{},from=q.min||0,to=q.max||0;
 if(view.error)return'';
 if(q.kind=='name'){const name=(picked[0]||'').trim();return[...name].length<=200&&!/[\u0000-\u001f\u007f-\u009f]/.test(name)?name:''}
 const ids=new Set((q.choices||[]).map(c=>c.id));
-if(picked.length<from||picked.length>to||new Set(picked).size<picked.length||!picked.every(i=>ids.has(i)))return'';
+if(picked.length<from||picked.length>to||new Set(picked).size<picked.length||!picked.every(i=>ids.has(i))||counted(view,picked)<(q.total||0))return'';
 // the table wants the trigger that resolves first at the end
 return(q.kind=='order'?[...picked].reverse():picked).join(';')||(from?'':'none')}
+// what these picks count towards the total of a cost
+function counted(view,picked){return(view.question.choices||[]).reduce((sum,c)=>sum+(picked.includes(c.id)?+c.text||0:0),0)}
 // Whether Forge's AI picks what pays this cost: not when a card pays with itself.
 function forgePays(cost){return(cost||'').split(', ').some(p=>/^(sacrifice|exile|tap|return|reveal|remove)\b/i.test(p)&&!/^\w+ (CARDNAME|this \w+)\b|from (CARDNAME|this \w+)$/i.test(p))}
+// a card that pays from a graveyard, from exile or from a library is picked in the window for choices
+const piled=(c,view)=>costs(view)&&!/^(Hand|Battlefield)$/.test(c.card.zone);
 // Whether an entry of choices(view) needs a button of its own, because no card or name on the page answers it (spec 076).
 function needsButton(choice,view){
 const q=view.question||{},sides=[view.you,...[view.them].flat()],ids=list=>(list||[]).map(c=>c.id),field=sides.flatMap(s=>ids(s.battlefield));
 if(q.kind=='order'||q.kind=='name')return true;
 const here=new Set([...field,...ids(view.hand),...sides.flatMap(s=>[...ids(s.graveyard),...ids(s.exile),...ids(s.command)])]);
 const there=c=>{if(c.kind=='player')return sides.some(s=>s.name==c.label);
-if(!c.card||!/^(play|cast|activate|attack|block|card)$/.test(c.kind)||c.kind=='block'&&!field.includes(c.other))return false;
+if(!c.card||!/^(play|cast|activate|attack|block|card)$/.test(c.kind)||c.kind=='block'&&!field.includes(c.other)||piled(c,view))return false;
 return c.card.zone=='Stack'?(view.stack||[]).some(s=>s.card==c.card.id):here.has(c.card.id)};
 return!choice.ids.every(i=>(q.choices||[]).some(c=>c.id==i&&there(c)))}
 // The power and toughness of a picture's card as they are now: damage comes off the toughness (spec 077). null without one
@@ -564,7 +576,6 @@ if(view.phase=='MAIN1'){move('Attack','pass');move('End','turn')}else if(view.ph
 return out}
 // What Forge's AI still decides for you (spec 038).
 const FORGE=['Which lands and other mana pay, unless you tap them first.',
-'What you sacrifice, exile, tap, return or reveal to pay a cost, and which counters you remove. You choose what to discard.',
 'Convoke, improvise and delve, and how often to pay a cost that can be paid many times. X goes up to 10.',
 'How combat damage is divided, colors, kinds of counters, new targets for a copy, and the order of cards you put back.',
 'Who begins: whoever wins the coin flip.',
@@ -584,10 +595,10 @@ return out}
 // list: a click opens the list. Otherwise it does or picks the one choice. Tapping for mana is not in it.
 function clicks(view){
 const q=view.question||{},out={};
-for(const c of view.error?[]:q.choices||[]){if(!c.card||!c.card.id||c.kind=='tap')continue;
+for(const c of view.error?[]:q.choices||[]){if(!c.card||!c.card.id||c.kind=='tap'||piled(c,view))continue;
 const x=out[c.card.id]=out[c.card.id]||{ids:[],list:false};x.ids.push(c.id);
 // a wrong click on a permanent could sacrifice it, so only a card in hand with one choice acts at once
-x.list=q.kind=='priority'?c.card.zone!='Hand'||x.ids.length>1||unusual(c,view):q.kind!='block'&&x.ids.length>1}
+x.list=q.kind=='priority'?c.card.zone!='Hand'||x.ids.length>1||unusual(c,view)||(q.closed||[]).some(y=>y.card==c.card.id):q.kind!='block'&&x.ids.length>1}
 return out}
 // The steps to show for the pictures after `from`, up to `to`: [{at, text}].
 // One for each move and each new turn of anyone but `me`, in order.
@@ -736,7 +747,7 @@ if(c.s){f.append(spoken(el('span','sk','\u{1F4AB}'),'summoning sick'));state.pus
 f.append(el('i','',i.join(', ')));
 if(s&&s.hurt){const x=el('span','pt',s.power+'/'),had=`${c.pt} with ${s.hurt} damage`;x.append(el('b','',s.toughness));f.append(spoken(x,`${had}, ${s.toughness} left`));state.unshift(had)}else if(c.pt)f.append(el('span','pt',c.pt));
 if(c.lo!=null)f.append(el('span','pt',c.lo+' loyalty'));if(state.length)e.dataset.state=state.join('\n');e.append(f);return e}
-function lands(L){const m={};for(const c of L){const k=c.n+'|'+(c.ct||'')+(c.now?'|'+c.now.text:'');(m[k]=m[k]||{c,n:0,t:0,ids:[]}).n++;m[k].ids.push(c.i);if(c.t)m[k].t++}const r=el('div','row');for(const k in m){const x=m[k],e=el('span','ld',(x.n>1?x.n+' ':'')+x.c.n+(x.c.ct?' ('+x.c.ct+')':''));if(x.t)e.append(el('em','',x.t==x.n?' tapped':` ${x.t} tapped`));paint(e,x.c.n,G.me&&x.c.ct);e.dataset.i=x.ids.join();if(x.c.h)e.dataset.more=x.c.h;e.now=x.c.now;r.append(e)}return r}
+function lands(L){const m={},q=openQuestion(),apart=!!q&&costs(q.view);for(const c of L){const k=c.n+'|'+(c.ct||'')+(c.now?'|'+c.now.text:'')+(apart?[c.t,c.s,c.c,c.d].join('|'):'');(m[k]=m[k]||{c,n:0,t:0,ids:[]}).n++;m[k].ids.push(c.i);if(c.t)m[k].t++}const r=el('div','row');for(const k in m){const x=m[k],e=el('span','ld',(x.n>1?x.n+' ':'')+x.c.n+(x.c.ct?' ('+x.c.ct+')':''));if(x.t)e.append(el('em','',x.t==x.n?' tapped':` ${x.t} tapped`));const more=apart?[x.c.s?'new':'',x.c.c?counters(x.c.c):''].filter(y=>y):[];if(more.length)e.append(el('em','',' '+more.join(', ')));paint(e,x.c.n,G.me&&x.c.ct);e.dataset.i=x.ids.join();if(x.c.h)e.dataset.more=x.c.h;e.now=x.c.now;r.append(e)}return r}
 // the lines on a card for what is attached to it, a card on a card below the one it is on. More than three become two
 // and a count, unless a choice is to be made with one of those that would go
 function wornLines(c,p,on,players,asked){const all=[],under=id=>{for(const a of on.get(id)||[]){all.push(a);under(a.i)}};under(c.i);
@@ -1143,7 +1154,7 @@ l.onmouseleave=l.onfocusout=e=>{if(!l.contains(e.relatedTarget))l.scrollTop=0}}
 function wording(view){const w=question(view),kind=view.question.kind,all=choices(view);
 // where no button shows what to do, the question does
 const click=kind!='priority'&&all.length&&all.every(e=>!needsButton(e,view))?kind=='block'?' Click a creature, then what it blocks.':` Click ${w.to>1||kind=='attack'?'them':'it'}.`:'';
-return w.text+(click&&!/[.?!:]$/.test(w.text)?'.':'')+click+(w.to>1&&!/attack|block|order/.test(kind)?w.from==w.to?` Pick ${w.to}.`:w.from?` Pick ${w.from} to ${w.to}.`:` Pick up to ${w.to}.`:'')}
+return w.text+(click&&!/[.?!:]$/.test(w.text)?'.':'')+click+(w.to>1&&!view.question.total&&!/attack|block|order/.test(kind)?w.from==w.to?` Pick ${w.to}.`:w.from?` Pick ${w.from} to ${w.to}.`:` Pick up to ${w.to}.`:'')}
 function build(q){const ch=$('#ch'),pass=$('#pass');ch.textContent='';pass.textContent='';$('#count').textContent='';ch.style.minHeight='';refresh=room=()=>{};picks=null;ch.classList.toggle('whole',!!q.view&&!q.view.error&&/^PAY for /.test(q.view.question.title||''));
 tellSince(typeof q=='string'||q.view.error?null:q);
 // the opponent's moves one by one, and no choice until they had their time
@@ -1152,7 +1163,7 @@ refresh=()=>{const n=G.queue.length-1,line=G.queue[0].text,rest=n?`${n} more aft
 if($('#q').textContent!=line)$('#q').textContent=line;if(left.textContent!=rest)left.textContent=rest};return refresh()}
 $('#q').textContent=q=='over'?'':q=='back'?'You are looking back. The game waits. Press Live to go on.':q=='wait'?`Waiting for ${other()}`:q.view.error?`Forge could not describe this question. Only ${friend?'Concede is':'Stop and Concede are'} left.`:wording(q.view);
 if(typeof q=='string'||q.view.error)return;
-const view=q.view,{from,to}=question(view),kind=view.question.kind,many=to>1||kind=='order',offered=view.question.choices||[],cardOf=new Map(offered.map(c=>[c.id,c.card?c.card.id:c.id])),marks=[],texts={},fight=/^(attack|block)$/.test(kind);
+const view=q.view,{from,to}=question(view),kind=view.question.kind,cost=costs(view),total=view.question.total||0,many=to>1||kind=='order'||cost,offered=view.question.choices||[],cardOf=new Map(offered.map(c=>[c.id,c.card?c.card.id:c.id])),marks=[],texts={},fight=/^(attack|block)$/.test(kind);
 const add=(box,text,hint,act)=>{const b=el('button');b.type='button';b.append(el('span','',text));if(hint)b.append(el('em','',hint));b.onclick=act;box.append(b);return b};
 const answer=(e,a)=>{if(read()&&!(e&&e.detail>1))respond(q,a)};
 const change=picked=>{if(!read()||q.sent)return;
@@ -1160,24 +1171,27 @@ const change=picked=>{if(!read()||q.sent)return;
 if(kind=='order'&&picked.length>q.picked.length&&picked.length==offered.length-1)picked=picked.concat(offered.map(c=>c.id).filter(i=>!picked.includes(i)));
 q.picked=picked;panel()};
 // a press picks one more of those that read the same, and after the last takes them back. A creature attacks or blocks once
-function toggle(e){if(kind=='order'){const next=e.ids.find(i=>!q.picked.includes(i));return change(next?q.picked.concat(next):q.picked)}
+function toggle(e){if(cost&&to==1)return change(q.picked.some(i=>e.ids.includes(i))?[]:[e.ids[0]]);if(kind=='order'){const next=e.ids.find(i=>!q.picked.includes(i));return change(next?q.picked.concat(next):q.picked)}
 const mine=new Set(q.picked.filter(i=>e.ids.includes(i)).map(i=>cardOf.get(i))),taken=new Set(q.picked.map(i=>cardOf.get(i))),free=i=>!mine.has(cardOf.get(i));
 const next=e.ids.find(i=>free(i)&&!taken.has(cardOf.get(i)))||e.ids.find(free);
 change(next?q.picked.filter(i=>cardOf.get(i)!==cardOf.get(next)).concat(next):q.picked.filter(i=>!e.ids.includes(i)))}
 q.taps=tapping===G.id;const taps=el('div');taps.id='taps';taps.hidden=!q.taps;
 // with more than one to pick, and for attackers and blockers, the buttons that act stand first: a pick never moves them
-const first=many||fight,acts=()=>{
+const first=many||fight,bar=cost?el('div'):ch,acts=()=>{
+// the total and the buttons of a cost stay in sight while its cards scroll
+if(cost){bar.id='paying';ch.append(bar);if(total){const p=el('p');bar.append(p);marks.push(()=>{p.textContent=`${counted(view,q.picked)} of ${total}`})}}
 if(kind=='attack'&&many)add(ch,'Attack with all','',()=>{const seen=new Set();change(offered.filter(c=>!c.other&&!seen.has(c.card.id)&&seen.add(c.card.id)).map(c=>c.id))});
-if(first||kind=='name'){const done=add(ch,'Done','',e=>answer(e,reply(view,q.picked)));done.no=()=>!reply(view,q.picked);
+if(first||kind=='name'){const done=add(bar,'Done','',e=>answer(e,reply(view,q.picked)));done.no=()=>!reply(view,q.picked);
 // with one to pick the buttons send at once, and only a card that was clicked waits for Done. It keeps its place
 if(fight&&!many)marks.push(()=>{done.style.visibility=q.picked.length?'':'hidden'})}
-if(!from&&offered.length)add(ch,kind=='attack'?'No attack':kind=='block'?'No block':/^(X|PAY) for /.test(view.question.title)?'Do not cast it':'None','',e=>answer(e,'none')).advice='none'};
+if(cost)add(bar,'Go back','Nothing has been paid yet.',e=>answer(e,'none')).advice='none';
+else if(!from&&offered.length)add(ch,kind=='attack'?'No attack':kind=='block'?'No block':/^(X|PAY) for /.test(view.question.title)?'Do not cast it':'None','',e=>answer(e,'none')).advice='none'};
 // picked by a click on the board: then its button takes it back, as with several, and does not send it
 const marked=e=>e.ids.some(i=>q.picked.includes(i));
 // a click on a card: an attacker, a blocker and one of several are picked or taken back, and Done sends
 // them. Otherwise the click is the answer
 picks=id=>{if(!first)return respond(q,id);const card=cardOf.get(id);
-change(q.picked.includes(id)?q.picked.filter(i=>i!==id):q.picked.filter(i=>kind=='order'||many&&cardOf.get(i)!==card).concat(id))};
+change(q.picked.includes(id)?q.picked.filter(i=>i!==id):q.picked.filter(i=>kind=='order'||to>1&&cardOf.get(i)!==card).concat(id))};
 if(first)acts();
 // the taps are in the order of the names and then of the colors, so that a tapped land goes and no other button moves
 const all=choices(view),tapOf=e=>offered.find(c=>c.id===e.id),color=e=>'WUBRGC'.indexOf(tapOf(e).color);
@@ -1204,7 +1218,9 @@ if(first)room=()=>{const was=q.picked,show=()=>{for(const m of marks)m()};ch.sty
 function pane(){const q=openQuestion(),ch=$('#ch'),fold=$('#fold'),top=ch.scrollTop;let win=false;ch.hidden=false;ch.classList.remove('win');ch.style.maxHeight=ch.style.minHeight='';
 if(q){const kind=q.view.question.kind,many=question(q.view).to>1;
 win=kind=='name'||kind=='order'||many&&[...ch.querySelectorAll('button')].some(b=>b.answers&&!b.hidden)||ch.scrollWidth>ch.clientWidth+1||ch.scrollHeight>ch.clientHeight+1;
-if(win){ch.classList.add('win');ch.style.maxHeight=Math.max(120,above())+'px';if(q.folded)ch.hidden=true;else room();ch.scrollTop=top}}
+if(win){ch.classList.add('win');let high=Math.max(120,above());
+// the total of a cost must not go under the header, which a scrolled narrow page keeps over the board
+if(costs(q.view))high=Math.min(high,Math.max(100,ch.getBoundingClientRect().bottom-$('header').getBoundingClientRect().bottom));ch.style.maxHeight=high+'px';if(q.folded)ch.hidden=true;else room();ch.scrollTop=top}}
 fold.hidden=!win;fold.textContent=win&&q.folded?'Show the choices':'Hide the choices';fold.setAttribute('aria-expanded',win&&!q.folded)}
 $('#fold').onclick=e=>{const q=openQuestion();if(!q||e&&e.detail>1)return;q.folded=!q.folded;pane()};
 // Since your last choice, and what went by without a question
@@ -1316,7 +1332,7 @@ const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.querySelector('.f
 e.setAttribute('role','button');e.setAttribute('tabindex','0');e.setAttribute('aria-label',name);e.setAttribute('aria-disabled',!!(lost||idle||q.sent));
 if(list)e.setAttribute('aria-haspopup','true');else e.removeAttribute('aria-haspopup');
 // where a click is the answer there is nothing to show as pressed
-if(question(view).to>1||/^(attack|block|order)$/.test(view.question.kind))e.setAttribute('aria-pressed',pressed);else e.removeAttribute('aria-pressed');
+if(question(view).to>1||costs(view)||/^(attack|block|order)$/.test(view.question.kind))e.setAttribute('aria-pressed',pressed);else e.removeAttribute('aria-pressed');
 const does=act||(list?()=>openList(e,q,ids):()=>picks(ids[0]));
 const press=detail=>{drop();if(read()&&!q.sent&&!(detail>1)&&openQuestion()===q)does()};
 e.onclick=ev=>{const inner=ev.target&&ev.target.closest&&ev.target.closest('.can');if(!inner||inner===e)press(ev.detail)};
@@ -1340,6 +1356,9 @@ if(question(q.view).to>1||q.view.question.kind=='attack')b.setAttribute('aria-pr
 b.ids=e.ids;b.onclick=ev=>{if(!read()||q.sent||ev.detail>1||openQuestion()!==q)return;const back=listing&&listing.at;closeList();picks(id);if(back&&back.isConnected&&openQuestion()===q)back.focus()};
 box.append(b);const c=(q.view.question.choices||[]).find(c=>c.id===id);
 if(c&&unusual(c,q.view)){const notes=costNotes(c,q.view);if(notes.length){const p=el('p','',notes.join('\n'));p.id='cost-'+box.children.length;b.setAttribute('aria-describedby',p.id);box.append(p)}}}
+// what cannot be paid stands there, and is no choice
+const cards=(q.view.question.choices||[]).filter(c=>ids.includes(c.id)&&c.card).map(c=>c.card.id);
+for(const x of q.view.question.closed||[])if(cards.includes(x.card)){const p=el('p','',x.text);p.className='closed';box.append(p)}
 listing={q,at,card:at.dataset.i,};box.hidden=false;tagList(at);placeList();box.firstChild.focus()}
 function tagList(at){for(const b of $('#opts').children)if(!b.ids)continue;else if((at.advice||[]).some(i=>b.ids.includes(i)))b.dataset.coach='Coach';else delete b.dataset.coach}
 function placeList(){const box=$('#opts'),r=listing.at.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;

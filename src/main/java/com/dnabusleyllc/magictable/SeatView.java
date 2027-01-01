@@ -110,7 +110,22 @@ public record SeatView(
 
   record Said(String kind, String text, String zone, List<Shown> cards, int of) {}
 
-  record Question(String kind, String title, int min, int max, List<Choice> choices) {}
+  /** total: what the picks of a cost must reach, or 0. closed: what a card cannot pay now. */
+  record Question(
+      String kind,
+      String title,
+      int min,
+      int max,
+      List<Choice> choices,
+      int total,
+      List<Closed> closed) {
+    Question(String kind, String title, int min, int max, List<Choice> choices) {
+      this(kind, title, min, max, choices, 0, List.of());
+    }
+  }
+
+  /** An optional cost of the card with this number that cannot be paid, and why. */
+  record Closed(int card, String text) {}
 
   record Choice(
       String id,

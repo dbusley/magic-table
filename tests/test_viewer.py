@@ -2879,7 +2879,7 @@ async sameError(){
     eq(M.open,false,'over the game that was started')},
 async forge(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
-    eq(P.$('#forge').querySelectorAll('li').length,7);
+    eq(P.$('#forge').querySelectorAll('li').length,6);
     eq(P.$('#forge').querySelector('summary').textContent,'What Forge decides for you')},
 async twoPeople(){
     const S=server({people:['Ada','Ben'],decision:5,view:V('land')});const P=await page(S);await P.pass(1000);
@@ -6008,6 +6008,73 @@ SCENARIOS.sharesOfDamage=async()=>{
     await P.press('2');
     eq(P.posts(),[{as:'Ada',game:'g1',decision:5,answer:'#1'}])};
 
+// spec 096: what a person gives up to pay a cost
+const costAsk=(what,cards,more,side)=>{const v=ask('choose',cards.map((card,i)=>Object.assign({id:'#'+i,kind:'card',label:card.name,card},(more||{}).texts&&{text:more.texts[i]})),
+    {you:Object.assign({name:'Ada'},side)});
+    Object.assign(v.question,{title:'COST for '+what,min:1,max:1},more&&more.q);return v};
+SCENARIOS.payingACost=async()=>{
+    // a token, of which one is new: each is a tile, and nothing is paid at once
+    const fish=[3,4,5].map(i=>({id:i,name:'Fish Token',zone:'Battlefield',mine:true,token:true,creature:true,power:1,toughness:1,sick:i==5}));
+    const view=costAsk('Fountainport: sacrifice 1 token',fish,null,{battlefield:fish});
+    const S=server({decision:5,view});const P=await page(S);
+    eq(P.q(),'Sacrifice a token for Fountainport. Click it.');
+    eq(P.names('#ch'),['Done','Go back']);
+    assert(P.button('Go back').textContent.includes('Nothing has been paid yet.'));
+    const tiles=()=>P.can();
+    eq(tiles().length,3);
+    assert(P.label(tiles()[2]).includes('new')&&!P.label(tiles()[0]).includes('new'),P.label(tiles()[2]));
+    eq(P.off(P.button('Done')),true);
+    await P.click(tiles()[0]);eq([P.pressed().length,S.posts,P.off(P.button('Done'))],[1,[],false]);
+    // one is to pick: another takes its place, and a second click takes it back
+    await P.click(tiles()[2]);eq(tiles().map(e=>e.getAttribute('aria-pressed')),['false','false','true']);
+    await P.click(tiles()[2]);eq([P.pressed(),P.off(P.button('Done'))],[[],true]);
+    await P.click(tiles()[2]);await P.press('Done');
+    eq(P.posts(),[{as:'Ada',game:'g1',decision:5,answer:'#2'}]);
+    await comes(P,view,6);await P.press('Go back');
+    eq(P.posts()[1],{as:'Ada',game:'g1',decision:6,answer:'none'});
+    // two lands of one name, one of them tapped, are two tiles while the cost is asked
+    const forests=[7,8].map(i=>({id:i,name:'Forest',zone:'Battlefield',mine:true,land:true,tapped:i==7}));
+    const back=costAsk('Quirion Ranger: return 1 Forest you control to your hand',forests,null,{battlefield:forests});
+    await comes(P,back,7);
+    eq(P.q(),'Return a Forest you control to your hand for Quirion Ranger. Click it.');
+    eq(P.can().map(e=>e.textContent),['Forest tapped','Forest']);
+    await P.click(P.can()[1]);await P.press('Done');eq(P.posts()[2].answer,'#1');
+    const other=ask('priority',[way('pass')],{you:{name:'Ada',battlefield:forests}});
+    await comes(P,other,8);eq(P.$('.me').querySelectorAll('.ld').map(e=>e.textContent),['2 Forest 1 tapped']);
+    // evidence: a window of cards, lands last, and a total that counts along
+    const yard=['Mountain','Hill Giant','Grizzly Bears','Shock'].map((name,i)=>({id:11+i,name,zone:'Graveyard',mine:true}));
+    const evidence=costAsk('Deadly Cover-Up: collect evidence 6',yard,{texts:['0','4','2','1'],q:{total:6,max:4}},{graveyard:yard});
+    await comes(P,evidence,9);
+    eq(P.q(),'Exile cards from your graveyard for Deadly Cover-Up.');
+    const named=n=>n+', yours, in the graveyard';
+    eq(P.names('#ch'),['Done','Go back',...['Hill Giant','Grizzly Bears','Shock','Mountain'].map(named)]);
+    assert(P.button(named('Hill Giant')).textContent.includes('counts 4'));
+    assert(P.button(named('Mountain')).textContent.includes('counts 0'));
+    assert(!inHand(P).includes('Hill Giant'),'the cards are in the window and not on the board');
+    const total=()=>P.$('#paying').firstChild.textContent;
+    eq([total(),P.off(P.button('Done'))],['0 of 6',true]);
+    await P.press(named('Hill Giant'));eq([total(),P.off(P.button('Done'))],['4 of 6',true]);
+    await P.press(P.buttons('#ch').find(b=>P.words(b).startsWith('Shock')));
+    eq([total(),P.off(P.button('Done'))],['5 of 6',true]);
+    await P.press(P.buttons('#ch').find(b=>P.words(b).startsWith('Grizzly')));
+    eq([total(),P.off(P.button('Done'))],['7 of 6',false]);
+    await P.press('Done');eq(P.posts()[3].answer,'#1;#3;#2')};
+SCENARIOS.costNotPayable=async()=>{
+    const cast=(id,card,name)=>({id,kind:'cast',label:name,cost:'{3}{B}{B}',card:{id:card,name,zone:'Hand',mine:true}});
+    const view=ask('priority',[cast('#0',21,'Deadly Cover-Up'),cast('#1',22,'Burst Lightning'),way('pass')],
+        {hand:[{id:21,name:'Deadly Cover-Up'},{id:22,name:'Burst Lightning'}]});
+    view.question.closed=[{card:21,text:'Collect evidence 6: your graveyard has only 4.'}];
+    const S=server({decision:5,view});const P=await page(S);
+    await P.click(P.card('Deadly Cover-Up'));
+    eq([S.posts,P.list()],[[],['Cast Deadly Cover-Up, {3}{B}{B}']]);
+    const shut=P.$('#opts').querySelector('.closed');
+    eq([shut.tagName,shut.textContent,!!shut.onclick],['P','Collect evidence 6: your graveyard has only 4.',false]);
+    await P.click(shut);eq(S.posts,[],'it is no answer');
+    await P.option('Cast Deadly Cover-Up, {3}{B}{B}');eq(P.posts().map(p=>p.answer),['#0']);
+    // without an entry a click casts at once, whatever else could not be paid, as a kicker
+    await comes(P,view,6);await P.click(P.card('Burst Lightning'));
+    eq([P.posts().map(p=>p.answer),P.list()],[['#0','#1'],null])};
+
 // spec 085
 const triggers=n=>{const v=ask('order',['Draw.','Ping.','Gain.'].slice(0,n).map((text,i)=>({id:'#'+i,kind:'trigger',label:'t',text,card:bear(1,'Ox')})));
     v.you.battlefield=[bear(1,'Ox')];Object.assign(v.question,{title:'ORDER your triggers: the first resolves last',min:n,max:n});return v};
@@ -6431,7 +6498,7 @@ class Seat(unittest.TestCase):
         says('flashback', ('Cast Think Twice with Flashback, {2}{U}', 'From your graveyard', 1))
         web = "{W}, Return a Creature.tapped you control to its owner's hand"
         text = 'Cast Spider-Man, Web-Slinger with Web Slinging, ' + web
-        says('web', (text, 'Forge picks what pays', 1))
+        says('web', (text, '', 1))
         says('words', ('Cast Bitter Triumph, {1}{B}, Pay 3 life', '', 1))
         says('words', ('Cast Bitter Triumph, {1}{B}, Discard a card', '', 1))
         firebrand = 'Use Fanatical Firebrand: {T}, Sacrifice Fanatical Firebrand: It deals 1 damage'
@@ -6764,7 +6831,7 @@ class Seat(unittest.TestCase):
         got = pure(*[('forgePays', cost) for cost in yes + no])
         self.assertEqual(got, [True] * len(yes) + [False] * len(no))
         forge = pure(('FORGE',))[0]
-        self.assertEqual(len(forge), 7)
+        self.assertEqual(len(forge), 6)
         self.assertEqual(forge[0], 'Which lands and other mana pay, unless you tap them first.')
         self.assertIn('Forge picks', 'Forge picks what pays')
 
@@ -6880,6 +6947,47 @@ class Seat(unittest.TestCase):
         got = played()
         for name in names:
             self.assertEqual(got[name], 'ok', name + ': ' + got[name])
+
+    def test_paying_a_cost(self):
+        self.played('payingACost')
+        card = dict(id=1, name='Hill Giant', zone='Graveyard', mine=True)
+        asked = view('choose', [dict(id='#0', kind='card', label='x', text='4', card=card)])
+        asked['question'].update(title='COST for Deadly Cover-Up: collect evidence 6', total=6)
+        # too little cannot be sent
+        self.assertEqual(pure(['reply', asked, ['#0']]), [''])
+
+    def test_a_cost_that_cannot_be_paid(self):
+        self.played('costNotPayable')
+
+    def test_whose_graveyard(self):
+        def asked(what, *mine):
+            cards = [
+                dict(id='#%d' % i, kind='card', label='x', card=dict(id=i + 1, name='N', mine=m))
+                for i, m in enumerate(mine)
+            ]
+            v = view('choose', cards, you=dict(name='Ada'), them=dict(name='Ben'))
+            v['question']['title'] = 'COST for Soul Trap: ' + what
+            return ['question', v]
+
+        got = pure(
+            asked('exile 1 card from your graveyard', False),
+            asked('exile 2 cards from a graveyard', False, False),
+            asked('exile 1 card from your graveyard', True),
+            asked('exile 2 cards from a graveyard', True, False),
+            asked('exile 1 card from your hand', False),
+            asked('put 1 card from your library into your library', False),
+        )
+        self.assertEqual(
+            [q['text'] for q in got],
+            [
+                "Exile a card from Ben's graveyard for Soul Trap.",
+                "Exile 2 cards from Ben's graveyard for Soul Trap.",
+                'Exile a card from your graveyard for Soul Trap.',
+                'Exile 2 cards from a graveyard for Soul Trap.',
+                "Exile a card from Ben's hand for Soul Trap.",
+                "Put a card from Ben's library into your library for Soul Trap.",
+            ],
+        )
 
     def test_the_first_trigger_picked_happens_first(self):
         self.played('firstTrigger', 'coachTrigger')
