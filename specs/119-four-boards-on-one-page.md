@@ -2,7 +2,7 @@
 id: "119-four-boards-on-one-page"
 title: "Commander for four: the page"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "111-both-commanders-in-sight"
   - "117-a-done-button-you-cannot-miss"
