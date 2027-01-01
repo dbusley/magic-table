@@ -163,7 +163,11 @@ final class Person {
     if (open == null || open.decision() != decision) {
       return "That question is no longer open.";
     }
-    if (!fits(open.view().path("question"), answer)) {
+    JsonNode question = open.view().path("question");
+    // A cost has a minimum and can still be taken back. The table says if this one cannot.
+    boolean back =
+        "none".equals(answer) && question.path("title").asString("").startsWith("COST for ");
+    if (!back && !fits(question, answer)) {
       return "That is not an answer to this question.";
     }
     this.answer = answer;
