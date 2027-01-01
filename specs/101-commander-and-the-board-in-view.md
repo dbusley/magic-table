@@ -189,6 +189,4 @@ If spec 089 is built first, the page is in `page/`.
 
 ## 7. Open questions
 
-1. **May the list of commander damage leave the bar?** Spec 100 is approved and keeps it. It is what made the bar grow and took the room from your board, and the ring says the same with `18/21`. Suggestion: yes, it goes, and the whole text is at the ring.
-2. **When should this be built?** It changes `viewer.html` and the table, and needs the ring of spec 100. Suggestion: right after 100 and before 086. That moves 086 and everything after it by about two and a half hours.
-3. **Should your own commander show what the next cast will cost while it is in play?** Forge can only say the exact cost in the command zone. The page could say `cast 2 times, so {4} more` from what is public. Suggestion: yes, in these words.
+None
