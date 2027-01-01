@@ -2,7 +2,7 @@
 id: "107-smaller-answers-for-a-friend"
 title: "Big answers reach a friend faster"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "086-find-a-card-by-part-of-its-name"
   - "097-commanders-with-a-friend"
