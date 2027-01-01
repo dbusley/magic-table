@@ -537,3 +537,4 @@ Not specs yet. In the order that seems most useful.
 88. **See what the other player put down, and what it does.** A card of the other player has its text at once, both halves of a card have a name, and the line about what happened says the important things first. From the friend match of 2027-01-01. Drafted as spec 108.
 89. **Faster tests.** GitHub runs the Python tests and the Java tests at the same time and the Java tests once, and the slowest Java tests do their parts side by side. No test is dropped. Drafted as spec 109.
 90. **Both commanders in sight.** In Brawl and Commander both commanders stand at the top of the right column as whole cards, the whole game. The owner's wish after a game on 2027-01-01. Drafted as spec 111.
+92. **Card pictures on the stack.** The top of the stack shows its card, and what lies below has a small picture. The owner's wish during a game on 2027-01-01. Drafted as spec 113.
