@@ -3,6 +3,7 @@ package com.dnabusleyllc.magictable;
 
 import forge.StaticData;
 import forge.deck.Deck;
+import forge.deck.DeckFormat;
 import forge.deck.DeckSection;
 import forge.game.GameFormat;
 import forge.game.GameType;
@@ -152,13 +153,54 @@ public final class DeckCheck {
     return why;
   }
 
+  /** An entry for each card of which there are more than the format allows, at its first copy. */
+  private static List<Problem> copies(Read read, GameType type) {
+    var cards = StaticData.instance().getCommonCards();
+    Map<String, Integer> all = new LinkedHashMap<>(), main = new HashMap<>(), first = new HashMap<>();
+    List<Line> lines = tidy(read.entries());
+    for (int i = 0; i < lines.size(); i++) {
+      Entry e = lines.get(i).entry();
+      if (e == null || e.section().equals("Companion")) continue;
+      String name = cards.getNormalizedName(e.card());
+      all.merge(name, e.count(), Integer::sum);
+      if (e.section().equals("Deck")) main.merge(name, e.count(), Integer::sum);
+      first.putIfAbsent(name, i + 1);
+    }
+    List<Problem> problems = new ArrayList<>();
+    all.forEach(
+        (name, count) -> {
+          PaperCard card = cards.getCard(name);
+          int allowed = type.getDeckFormat().getMaxCardCopies(card);
+          // Forge counts a card with a number of its own in the deck alone.
+          int has =
+              DeckFormat.canHaveSpecificNumberInDeck(card) == null
+                  ? count
+                  : main.getOrDefault(name, 0);
+          if (has > allowed)
+            problems.add(
+                new Problem(
+                    first.get(name),
+                    has
+                        + " copies of "
+                        + name
+                        + ", and "
+                        + allowed
+                        + (allowed == 1 ? " is allowed" : " are allowed")));
+        });
+    return problems;
+  }
+
   /** What is wrong with a deck that was read without problems. `format` is one of FORMATS. */
   static List<Problem> check(Read read, String format) {
     if (!FORMATS.contains(format))
       throw new IllegalArgumentException("there is no format " + format);
     List<Problem> problems = new ArrayList<>();
     String whole = rules(read.deck("deck"), Duel.named(format));
-    if (whole != null) problems.add(new Problem(0, whole));
+    List<Problem> copies = copies(read, Duel.named(format));
+    // Forge names one such card. Each has its own entry here (spec 105).
+    if (whole != null && !(whole.startsWith("must not contain more than") && !copies.isEmpty()))
+      problems.add(new Problem(0, whole));
+    problems.addAll(copies);
     if (format.equals("any")) return problems;
     GameFormat legal = lists().get(format);
     var cards = StaticData.instance().getCommonCards();

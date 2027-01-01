@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.dnabusleyllc.magictable.Duel;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -1049,6 +1050,145 @@ class TableTest {
         }
       }
       assertFalse(seen.toString().contains("SECRET"), viewer);
+    }
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void whatWasCounteredIsPassedOn() throws Exception {
+    String countered = "[{\"n\":\"Shock\",\"by\":\"Ben\",\"ability\":true,\"top\":\"SECRET\"}]";
+    String chose = "[{\"n\":\"\",\"by\":\"Ada\",\"mo\":[\"Draw a card.\"],\"top\":\"SECRET\"}]";
+    ObjectNode picture = PersonTest.object(PersonTest.EARLY);
+    picture.set("countered", Games.JSON.readTree(countered));
+    picture.set("chose", Games.JSON.readTree(chose));
+    picture.put("feed", "SECRET");
+    String told = "[{\"n\":\"Shock\",\"by\":\"Ben\",\"ability\":true}]";
+    String modes = "[{\"n\":\"\",\"by\":\"Ada\",\"mo\":[\"Draw a card.\"]}]";
+    for (String viewer : List.of("", "Ada", "Ben")) {
+      ObjectNode seen = Table.seen(picture, viewer);
+      assertEquals(Games.JSON.readTree(told), seen.get("countered"), viewer);
+      assertEquals(Games.JSON.readTree(modes), seen.get("chose"), viewer);
+      assertFalse(seen.toString().contains("SECRET"), viewer);
+    }
+    // In a game: both kinds reach the seat and who watches. The coach is asked without them.
+    ObjectNode view = PersonTest.object(PersonTest.PRIORITY);
+    // A question with something to choose, so that the coach is asked.
+    ObjectNode question = view.putObject("question").put("kind", "priority").put("title", "Act");
+    question.put("min", 1).put("max", 1);
+    for (String id : List.of("#0", "pass", "next")) {
+      question.withArray("choices").addObject().put("id", id).put("kind", "cast").put("label", id);
+    }
+    ArrayNode said = view.putArray("said");
+    for (String kind : List.of("log", "countered", "chose")) {
+      said.addObject().put("kind", kind).put("text", kind.equals("log") ? "Turn: x" : "Ben Shock");
+    }
+    Path folder = PersonTest.asks(temp.resolve("news"), view.toString());
+    CoachTest.standIn(folder);
+    // A picture that differs from the one before only in one of these is kept too.
+    ObjectNode same = picture.deepCopy();
+    same.remove("countered");
+    same.remove("chose");
+    ObjectNode one = picture.deepCopy();
+    one.remove("chose");
+    ObjectNode other = picture.deepCopy();
+    other.remove("countered");
+    tell(folder, "pictures", same + "\n" + one + "\n" + other + "\n");
+    Table table =
+        PersonTest.table(folder, "me", "ai")
+            .with(new Pilots(folder, "http://127.0.0.1:9"), Map.of(), 1, true)
+            .coach(CoachTest.LOCAL);
+    ExecutorService pool = Executors.newCachedThreadPool();
+    try (PersonTest.Game game =
+        new PersonTest.Game(folder, table, pool, pool.submit(() -> play(table, folder)))) {
+      game.waitFor(1);
+      for (String as : List.of("Ada", "")) {
+        until(
+            "the three pictures for " + as,
+            () -> table.shown("live", 0, 0, as, 0).get("frames").size() == 3);
+        JsonNode frames = table.shown("live", 0, 0, as, 0).get("frames");
+        assertEquals(Games.JSON.readTree(told), frames.get(1).get("countered"), as);
+        assertEquals(Games.JSON.readTree(modes), frames.get(2).get("chose"), as);
+      }
+      assertEquals(said, game.seat().get("view").get("said"));
+      until(
+          "the coach is asked",
+          () -> {
+            try {
+              return CoachTest.runs(folder).stream()
+                  .anyMatch(r -> r.get("what").asString().equals("ask"));
+            } catch (IOException e) {
+              throw new UncheckedIOException(e);
+            }
+          });
+      for (JsonNode run : CoachTest.runs(folder)) {
+        if (run.get("what").asString().equals("ask")) {
+          JsonNode asked = Games.JSON.readTree(run.get("stdin").asString()).path("view");
+          assertEquals(1, asked.path("said").size(), asked.toString());
+          assertEquals("log", asked.path("said").get(0).path("kind").asString(""));
+        }
+      }
+    }
+  }
+
+  @Test
+  void aCounteredAbilityIsPlacedByAFixedText() {
+    String cast = "Add To Stack: Ben cast Disallow targeting [Ada's ability]";
+    String disallow = "Resolve Stack: Disallow (5) - Counter Sedgemoor Witch (164)'s ability.";
+    String ward =
+        "Resolve Stack: Ward\u2014Pay 3 life. (Whenever this permanent becomes the target of a spell"
+            + " or ability an opponent controls, counter it unless that player pays 3 life.)"
+            + " [Source: Cryptic Command (19), Target: Sedgemoor Witch (151)]";
+    String spell = "Resolve Stack: Counterspell (9) - Counter Llanowar Elves (153).";
+    String draw = "Resolve Stack: Opt (3) - Scry 1. Draw a card.";
+    String attack = "Combat: Ben assigned Bear (1) to attack Ada.";
+    ObjectNode picture = PersonTest.object(PersonTest.EARLY);
+    ArrayNode log = picture.putArray("log");
+    List.of(cast, disallow, ward, spell, draw, attack).forEach(log::add);
+    String text = "Resolve Stack: An ability is countered.";
+    // Ada, Ben, who may be a friend, and who watches.
+    for (String viewer : List.of("Ada", "Ben", "")) {
+      picture.remove("countered");
+      assertEquals(List.of(cast, attack), lines(Table.seen(picture, viewer)), viewer);
+      // A countered spell has its line from Forge.
+      picture.putArray("countered").addObject().put("n", "Llanowar Elves").put("by", "Ada");
+      assertEquals(List.of(cast, attack), lines(Table.seen(picture, viewer)), viewer);
+      picture.withArray("countered").addObject().put("n", "Witch").put("by", "Ada").put("ability", true);
+      ObjectNode seen = Table.seen(picture, viewer);
+      assertEquals(List.of(cast, text, text, attack), lines(seen), viewer);
+      assertFalse(seen.toString().contains("Disallow (5)"), viewer);
+      assertFalse(seen.toString().contains("Cryptic Command (19)"), viewer);
+    }
+  }
+
+  private static List<String> lines(ObjectNode seen) {
+    return seen.get("log").valueStream().map(JsonNode::asString).toList();
+  }
+
+  @Test
+  void theCoachReadsWhatItReadBefore() {
+    String unblocked = "{\"kind\":\"log\",\"text\":\"Combat: x\",\"zone\":\"unblocked\"}";
+    String log = "{\"kind\":\"log\",\"text\":\"Turn: x\",\"zone\":\"\"}";
+    String view = "{\"question\":{\"title\":\"%s\"},\"said\":[%s]}";
+    String news = "{\"kind\":\"countered\",\"text\":\"Ben Shock\"},{\"kind\":\"chose\",\"text\":\"x\"}";
+    for (List<String> title :
+        List.of(
+            List.of(
+                "Pay {2} for Tolarian Terror: ? If not, your Shock is countered.",
+                "Pay {2} for Tolarian Terror: ?"),
+            List.of(
+                "Pay Pay 3 life for Sedgemoor Witch: ? If not, your ability of Deceit is countered.",
+                "Pay Pay 3 life for Sedgemoor Witch: ?"),
+            List.of(
+                "Pay {2} for a face-down card: ? If not, your Shock is countered.",
+                "Pay {2} for : ?"),
+            List.of("Pay {1} for Rhystic Study: ?", "Pay {1} for Rhystic Study: ?"))) {
+      ObjectNode shown =
+          PersonTest.object(
+              view.formatted(title.get(0), String.join(",", log, unblocked, news)));
+      ObjectNode before = PersonTest.object(view.formatted(title.get(1), log));
+      assertEquals(before, Table.forCoach(shown));
+      // The person's own view keeps all of it.
+      assertEquals(4, shown.get("said").size());
     }
   }
 

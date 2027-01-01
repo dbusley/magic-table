@@ -56,6 +56,8 @@ final class SeatText {
         }
         case "note" -> line(b, text);
         case "revealed" -> line(b, revealed(s));
+        // Only a person is told these, and the text has no line for them (spec 105).
+        case "countered", "chose" -> {}
         default -> throw new AssertionError("said " + s);
       }
     }
