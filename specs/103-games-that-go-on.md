@@ -2,7 +2,7 @@
 id: "103-games-that-go-on"
 title: "No card ends the game, and what is offered can be played"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "096-pay-costs-yourself"
   - "101-commander-and-the-board-in-view"
