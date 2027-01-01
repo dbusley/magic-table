@@ -132,6 +132,57 @@ class SeatViewTest {
     return b.ask(p -> p.chooseSpellAbilityToPlay(), answers);
   }
 
+  /** A trigger of a card of yours that is nowhere. */
+  private static SpellAbility triggerOf(Board b, String name) {
+    var trigger = b.nowhere(b.you, name).getTriggers().iterator().next();
+    return new WrappedAbility(trigger, trigger.ensureAbility(), b.you);
+  }
+
+  private static List<String> hosts(List<SpellAbility> l) {
+    return l.stream().map(sa -> sa.getHostCard().getName()).toList();
+  }
+
+  /** Spec 092: the choices stand as Forge's AI would put them on the stack. */
+  @Test
+  void triggersStandInForgesOrder() throws Exception {
+    // Forge's AI puts what only hurts the other player on the stack last, so it resolves first.
+    Board ai = new Board();
+    List<String> forges =
+        hosts(
+            ai.ask(
+                p ->
+                    p.orderSimultaneousSa(
+                        new ArrayList<>(
+                            List.of(
+                                triggerOf(ai, "Impact Tremors"), triggerOf(ai, "Soul Warden"))))));
+    assertEquals(List.of("Soul Warden", "Impact Tremors"), forges);
+    Board b = new Board(true);
+    List<SpellAbility> given =
+        List.of(triggerOf(b, "Impact Tremors"), triggerOf(b, "Soul Warden"));
+    List<String> top = hosts(b.talk(p -> p.orderSimultaneousSa(given), "#0;#1"));
+    assertEquals(
+        forges,
+        choices(b).stream().map(c -> str(map(c.get("card")), "name")).toList(),
+        b.views().get(0));
+    assertEquals(forges, top);
+
+    // Where Forge's AI fails, the choices stand as they came.
+    Board broken = new Board(true);
+    var trigger = broken.nowhere(broken.you, "Impact Tremors").getTriggers().iterator().next();
+    SpellAbility fails =
+        new WrappedAbility(trigger, trigger.ensureAbility(), broken.you) {
+          @Override
+          public forge.game.ability.ApiType getApi() {
+            throw new IllegalStateException("no order");
+          }
+        };
+    List<SpellAbility> as = List.of(fails, triggerOf(broken, "Soul Warden"));
+    List<String> kept = hosts(broken.talk(p -> p.orderSimultaneousSa(as), "#0;#1"));
+    assertEquals(List.of("Impact Tremors", "Soul Warden"), kept);
+    assertEquals(
+        kept, choices(broken).stream().map(c -> str(map(c.get("card")), "name")).toList());
+  }
+
   private static <T> T run(Board b, Consumer<ClaudeController> call, String... answers) {
     return b.ask(
         p -> {

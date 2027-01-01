@@ -383,6 +383,26 @@ class PersonTest {
     assertFalse(Person.fits(object("{}").path("question"), "none"));
   }
 
+  /** Spec 092: the page answers the question about the order itself, with the choices as they are. */
+  @Test
+  void theOrderAsItStandsIsAnAnswer() throws Exception {
+    ObjectNode order = object(KEEP);
+    ((ObjectNode) order.get("question"))
+        .setAll(
+            object(
+                "{\"kind\":\"order\",\"title\":\"ORDER your triggers\",\"min\":3,\"max\":3,"
+                    + "\"choices\":[{\"id\":\"#0\"},{\"id\":\"#1\"},{\"id\":\"#2\"}]}"));
+    Path folder = asks(temp.resolve("as-it-stands"), order.toString(), KEEP);
+    try (Game game = play(folder)) {
+      game.waitFor(1);
+      assertEquals("", game.answer(1, "#0;#1;#2"));
+      game.waitFor(2);
+      assertEquals("", game.answer(2, "#0"));
+      game.end();
+      assertEquals("1 #0;#1;#2\n2 #0\n", answers(folder));
+    }
+  }
+
   /** Spec 096: `Go back` is none, and the table takes it although a cost has a minimum. */
   @Test
   void aCostCanBeTakenBack() throws Exception {

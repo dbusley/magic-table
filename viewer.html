@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Magic table</title><link rel="icon" href="data:,">
 <style>
-:root{--bg:#15201d;--felt:#1b2a26;--line:#2f433d;--ink:#e9ece4;--dim:#9db0a8;--gold:#e2b45c;--red:#e2674f;--card:#f3eee1;--cink:#22201b;--tint-w:#423c26;--tint-u:#16344f;--tint-b:#30203f;--tint-r:#4a211b;--tint-g:#1b3d25;--tint-n:#2b2f31;--edge:#8ea39a;--hit:#ff8a73;--up:#8fd19a;--block:#6fa8dc}
+:root{--bg:#15201d;--felt:#1b2a26;--line:#2f433d;--ink:#e9ece4;--dim:#9db0a8;--gold:#e2b45c;--red:#e2674f;--card:#f3eee1;--cink:#22201b;--tint-w:#423c26;--tint-u:#16344f;--tint-b:#30203f;--tint-r:#4a211b;--tint-g:#1b3d25;--tint-n:#2b2f31;--edge:#8ea39a;--hit:#ff8a73;--up:#8fd19a;--block:#6fa8dc;--turn:#c3a6f2}
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) 340px;height:100vh}
 main{grid-column:1;grid-row:2}aside{grid-column:2;grid-row:2}footer{grid-row:4}
 button,select{font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}button:hover,select:hover{border-color:var(--dim)}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button[aria-pressed=true]{background:var(--gold);color:#241a06;border-color:var(--gold)}
@@ -12,7 +12,7 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 .side{display:flex;flex-direction:column;padding:9px 16px 0}.side.me{flex-direction:column-reverse;padding:0 16px 9px}.side>*{flex-shrink:0}.h{margin-top:7px}.me .h{margin:0 0 7px}
 .field{flex:1 1 0;min-height:76px;contain:size;display:flex;flex-direction:column;gap:7px;margin:0 -16px;padding:10px 16px;overflow:hidden auto;overscroll-behavior:contain;overflow-anchor:none}.field>*{flex-shrink:0}.them .field>:first-child{margin-top:auto}.field:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .field::-webkit-scrollbar,.side::-webkit-scrollbar{width:6px}.field::-webkit-scrollbar-thumb,.side::-webkit-scrollbar-thumb{background:var(--edge);border-radius:3px}@supports not selector(::-webkit-scrollbar){.field,.side{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}}
-.bar{display:flex;align-items:center;gap:13px;flex-wrap:wrap}.av{width:52px;height:52px;border-radius:50%;margin:-4px 0}.who{font-weight:650;font-size:15px}.life{font-size:25px;font-weight:700;font-variant-numeric:tabular-nums;min-width:36px;transition:color .15s;transform-origin:left center}.life.hit{color:var(--hit)}.life.up{color:var(--up)}.meta{color:var(--dim)}.on .who::after{content:"active";margin-left:8px;font-size:11px;font-weight:600;color:#241a06;background:var(--gold);padding:1px 7px;border-radius:9px;vertical-align:2px}
+.bar{display:flex;align-items:center;gap:13px;flex-wrap:wrap}.av{width:52px;height:52px;border-radius:50%;margin:-4px 0}.who{font-weight:650;font-size:15px}.life{font-size:25px;font-weight:700;font-variant-numeric:tabular-nums;min-width:36px;transition:color .15s;transform-origin:left center}.life.hit{color:var(--hit)}.life.up{color:var(--up)}.meta{color:var(--dim)}.on .who::after{content:attr(data-badge);margin-left:8px;font-size:11px;font-weight:600;color:#241a06;background:var(--turn);padding:1px 7px;border-radius:9px;vertical-align:2px}
 .row{display:flex;flex-wrap:wrap;gap:7px;min-height:26px}.row:empty{display:none}
 .c{position:relative;width:118px;min-height:68px;border-radius:7px;background:var(--card);color:var(--cink);padding:5px 7px 6px;border-left:7px solid var(--k,#a9a392);font-size:12px;line-height:1.22;display:flex;flex-direction:column;justify-content:space-between;cursor:default;transition:transform .2s,opacity .2s}
 .c .n{font-weight:620}.c .f{display:flex;justify-content:space-between;align-items:end;gap:4px;margin-top:4px}.c .f i{font-style:normal;font-size:11px;color:#6b6557}.c .pt{font-weight:750;font-size:15px;font-variant-numeric:tabular-nums;margin-left:auto}
@@ -50,16 +50,18 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 /* the strip between the halves (spec 076). Its height is one for every question, so the halves do not jump. What does not
    fit opens over the board, against the strip */
 #ask{position:relative;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:2px 12px;min-width:0;height:128px;padding:3px 12px;border-block:1px solid var(--gold);background:var(--felt)}#ask.off{opacity:.6}
-#msg{flex:0 0 100%;position:relative;height:18px}#said{position:absolute;inset:0 0 auto;z-index:7;max-height:18px;font-size:12.5px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#said:is(:hover,:focus){max-height:40vh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere;background:var(--felt);box-shadow:0 8px 18px #0009}
+/* whose turn it is, and that the game waits for you (spec 092). An outline takes no room, and is not gold */
+.side.turn,#ask.yours{outline:3px solid var(--turn);outline-offset:-3px}
+#msg{flex:0 0 100%;position:relative;height:18px}#said{position:absolute;inset:0 0 auto;z-index:7;max-height:18px;font-size:12.5px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#said:is(:hover,:focus){max-height:40vh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere;background:var(--felt);box-shadow:0 8px 18px #0009}/* with the gold line, open, it ends above what can be clicked (spec 092): --room is measured */#said:is(:hover,:focus):has(#went:not(:empty)){max-height:max(var(--room),18px);white-space:normal}#said:is(:hover,:focus):has(#went:not(:empty))>#told{white-space:pre-line}
 #ask>#mid{flex:0 0 clamp(120px,13%,200px);flex-direction:column;align-items:flex-start;justify-content:safe center;gap:4px;min-height:0;height:calc(100% - 20px);padding:0 4px;border:0;background:none;position:relative;overflow:visible}#ask>#mid>*{flex:none;max-width:100%}
 /* one line for each entry of the stack. What has no room is counted, and the list opens downward, which moves no entry */
 .list{display:contents}#ask .list{position:absolute;inset:0 0 auto;height:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:safe center;gap:2px;padding:0 4px;overflow:hidden}#ask .list.cut{justify-content:flex-start}#ask>#mid>.list.cut:is(:hover,:focus-within){z-index:7;width:max-content;min-width:100%;max-width:min(340px,80vw);height:auto;min-height:100%;max-height:40vh;overflow:auto;background:var(--felt);box-shadow:0 8px 18px #0009}
 #ask .st{flex:none;display:flex;max-width:100%;padding:0 6px;font-size:12px;line-height:15px;white-space:pre}#ask .st>span{min-width:0;overflow:hidden;text-overflow:ellipsis}#ask .st>em{flex:none}#ask .list.roomy>.st{display:block;white-space:normal}#ask .st.out{visibility:hidden}#ask .list.cut:is(:hover,:focus-within)>.st{visibility:visible}
 #ask>#mid[data-more]::after{content:attr(data-more);position:absolute;left:10px;bottom:0;font-size:11px;line-height:12px;color:var(--gold);pointer-events:none}
 #words{flex:1 1 0;min-width:150px;height:calc(100% - 20px);display:flex;flex-direction:column;justify-content:safe center}#line{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;min-width:0;line-height:17px}#told,#went{display:inline;margin:0 12px 0 0}
-#fullsaid{margin:0 12px 0 0;font-size:12.5px;color:var(--gold)}#said:is(:hover,:focus)>*{display:block}#told{color:#ffab98}#told:empty,#went:empty,#count:empty{display:none}#went{color:var(--gold)}#count{flex:none;font-size:12.5px;font-weight:650}
+#fullsaid{margin:0 12px 0 0;font-size:12.5px;color:var(--gold)}#said:is(:hover,:focus)>*{display:block}#told{color:#ffab98}#told:empty,#went:empty,#count:empty{display:none}#went{color:var(--gold)}#went b{font-weight:400;color:var(--ink)}#count{flex:none;font-size:12.5px;font-weight:650}
 #q{min-height:0;overflow:auto;margin:0;font-weight:650;font-size:15px;line-height:19px;overflow-wrap:anywhere}
-#later{min-height:0;overflow:auto;margin:4px 0 0;font-size:12.5px;line-height:16px;color:var(--dim)}#rematch{flex:none;align-self:flex-start;margin-top:6px}
+#later{min-height:0;overflow:auto;margin:4px 0 0;font-size:12.5px;line-height:16px;color:var(--dim)}#rematch,#forgeit{flex:none;align-self:flex-start;margin-top:6px}#forgeit{padding:1px 10px;font-size:12.5px}#since li button{margin-left:8px;padding:0 8px;font-size:12px}
 #moves{flex:0 1 auto;min-width:0;max-width:calc(100% - clamp(120px,13%,200px) - 174px);height:calc(100% - 20px);display:flex;gap:12px;align-items:center}#ch{display:flex;gap:6px;align-items:center;min-width:0;max-height:80px;overflow:auto;padding:4px;margin:-4px}#ch>*{flex:none}#ch:empty{display:none}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch button>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}/* what a player pays for is read in full */
 #ch.whole button{max-width:min(360px,100%)}#ch.whole button>span{display:block}
 #ch [aria-pressed=true]>span::before{content:"\2713  "}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#paying{display:flex;gap:6px;align-items:center}#paying>p{margin:0 6px 0 0;font-weight:650;white-space:nowrap}#ch.win>#paying{position:sticky;top:-8px;z-index:1;width:100%;margin:-8px 0 0;padding:8px 0;background:var(--felt)}#ch.win>#paying~button{max-width:100%}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}#ch>p{margin:0 6px 0 0;color:var(--dim)}
@@ -68,7 +70,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #since{flex:0 1 auto;min-width:0;font-size:12.5px;color:var(--dim)}#since summary{padding:0;font-size:12.5px}#since ul{position:absolute;right:8px;z-index:5;width:min(320px,calc(100% - 16px));max-height:min(22vh,130px);margin:0;padding:5px 8px 5px 24px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;background:var(--felt);border:1px solid var(--line);border-radius:8px}aside>#since{flex:none;padding:7px 8px 6px;border-bottom:1px solid var(--line)}aside>#since ul{position:static;width:auto;margin-top:4px}@media(min-width:861px){.seated aside{overflow-y:auto}.seated aside>section{min-height:110px}}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}
 /* at the top of the page: its list lies over the board and moves nothing */
 #concede{padding:2px 10px;font-size:12.5px;color:var(--dim);background:none}#full{padding:2px 10px;font-size:12.5px;white-space:nowrap}#full[aria-pressed=false]{color:var(--dim);background:none}#sound{padding:2px 10px;font-size:12.5px;white-space:nowrap}#forge{position:relative;font-size:12.5px;color:var(--dim)}#forge summary{padding:0;font-size:12.5px;white-space:nowrap}#forge ul{position:fixed;right:8px;z-index:10;box-sizing:border-box;width:min(360px,calc(100vw - 16px));white-space:normal;text-align:left;max-height:40vh;margin:0;padding:8px 12px 8px 28px;overflow:auto;background:var(--felt);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0009}
-.seated header{white-space:nowrap}.seated #turn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.seated #notice{white-space:normal}
+.seated header{white-space:nowrap}#forge label{display:flex;gap:8px;align-items:center;white-space:normal;color:var(--ink)}#forge input{accent-color:var(--gold)}.seated #turn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.seated #notice{white-space:normal}
 .seated #big{display:none}.seated #table.lost{opacity:1}.seated #table.lost:not(:has(.c>img))>:not(#ask){opacity:.5}
 #table .can{cursor:pointer;box-shadow:0 0 0 3px var(--gold)}#table .can:focus-visible{outline:2px solid var(--ink);outline-offset:5px}#table .can[aria-pressed=true]{outline:3px dashed var(--gold);outline-offset:4px}#table #ask .st.can{box-shadow:inset 0 0 0 2px var(--gold)}#table #ask .st.can:is([aria-pressed=true],:focus-visible){outline-offset:-4px}.who.can,.st.can{border-radius:5px}.who.can{padding:0 4px}.c .zone{font-style:normal;font-size:11px;color:#6b6557}.c.from{border-style:dashed}
 #opts{position:fixed;z-index:8;display:flex;flex-direction:column;gap:5px;max-width:min(340px,94vw);max-height:60vh;overflow:auto;padding:8px;background:var(--felt);border:1px solid var(--gold);border-radius:8px;box-shadow:0 8px 28px #0009}#opts button{text-align:left;overflow-wrap:anywhere}#opts em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#opts p{margin:0;font-size:11px;line-height:14px;color:var(--dim);white-space:pre-line}#opts p.closed{font-size:13px;line-height:18px;border:1px solid var(--line);border-radius:6px;padding:5px 11px;opacity:.7}#opts [aria-pressed=true]{color:#241a06}#opts [aria-pressed=true] em{color:#241a06}
@@ -76,7 +78,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 @media(min-width:861px){#table.tight .field{contain:none;flex:1 0 auto;overflow:visible;padding-block:4px}#table.tight .side{min-height:0;overflow:hidden auto;padding-block:0}#table.tight .bar{position:sticky;top:0;z-index:2;background:inherit;padding-top:9px}#table.tight .me>.bar{top:auto;bottom:0;padding:0 0 9px}}
 /* beside the panel on the right there is no room for one line: the buttons stand below the question */
 @media(min-width:861px) and (max-width:1239px){#ask{height:160px;padding-inline:6px}#pass{gap:6px}#ask>#mid{flex-basis:130px}#ask>#mid,#words{height:calc(100% - 60px)}#q{font-size:14px}#moves{flex:0 0 100%;max-width:none;height:36px;justify-content:flex-end}#ch{max-height:40px}#ask:not(:has(#ch>*,#pass>*))>:is(#mid,#words){height:calc(100% - 20px)}#ask:not(:has(#ch>*,#pass>*)) #moves{display:none}#ask:has(#pass>*){row-gap:1px}#ask:has(#pass>*)>:is(#mid,#words){height:50px}#ask:has(#pass>*) #q{font-size:13px;line-height:16px}#ask:has(#pass>*) #moves{display:contents}#ask:has(#pass>*) #ch:not(.win){max-width:150px;max-height:50px}#pass{flex:0 0 100%;align-self:auto;height:calc(100% - 74px)}#pass p{font-size:10px;line-height:11px}#pass>div:has(#skip-pass,#skip-ok){width:140px;min-width:124px;flex-shrink:2}#pass>div:has(#skip-turn){width:184px;flex-shrink:0}}
-@media(min-width:1240px){#ask{height:138px;flex-wrap:nowrap;padding:35px 6px 3px}#msg{position:absolute;top:3px;left:6px;right:6px;height:30px}#fold{position:absolute;right:12px;top:4px;z-index:8;padding:2px 10px}#ask:has(#fold:not([hidden])) #msg{right:170px}#said{max-height:30px;line-height:15px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#said:is(:hover,:focus){display:block}#ask>#mid,#words,#moves{height:100%}#pass{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(136px,200px);min-width:auto}#pass>div{width:auto}}
+@media(min-width:1240px){#ask{height:138px;flex-wrap:nowrap;padding:35px 6px 3px}#msg{position:absolute;top:3px;left:6px;right:6px;height:30px}#fold{position:absolute;right:12px;top:4px;z-index:8;padding:2px 10px}#ask:has(#fold:not([hidden])) #msg{right:170px}#said{max-height:30px;line-height:15px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#said:is(:hover,:focus){display:block}#said:is(:hover,:focus):has(#went:not(:empty)){max-height:max(var(--room),30px)}#ask>#mid,#words,#moves{height:100%}#pass{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(136px,200px);min-width:auto}#pass>div{width:auto}}
 /* up to here a column gets the line it needs from the button for the lands, which takes two lines for it */
 @media(min-width:1240px) and (max-width:1279px){#ask:has(#pass>*) #ch:not(.win)>button:has(+#taps){max-width:112px}}
 #tip{position:fixed;z-index:9;max-width:310px;background:var(--card);color:var(--cink);border-radius:8px;padding:10px 12px;font-size:13px;box-shadow:0 8px 28px #0009;pointer-events:none;display:none;white-space:pre-line}#tip b{display:block}#tip i{font-style:normal;color:#6b6557;display:block;margin-bottom:5px}
@@ -86,7 +88,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 #b_said{margin:10px 0 0}#b_said:empty{margin:0}#b_problems{margin:6px 0 0;padding-left:18px;max-height:22vh;overflow:auto;color:#ffab98;overflow-wrap:anywhere}#b_problems:empty{display:none}#b_problems button{text-align:left;margin:2px 0}#builder .end{flex-wrap:wrap;align-items:center}
 #invite{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}#invite label{flex:1 1 20em;display:flex;gap:8px;align-items:center;min-width:0;color:var(--dim)}#link{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}#nolink{grid-column:1/-1;margin:0;padding:16px}
 [hidden],.dead{display:none!important}@media(max-width:560px){.two,.opts{grid-template-columns:1fr}#whose{flex-basis:100%;margin:0;text-align:center}#phases button{flex:1 1 0;max-width:58px}}
-@media(max-width:860px){/* here the page scrolls, and what is at its top must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}html,body{height:auto}body{grid-template:auto auto auto auto auto/minmax(0,1fr)}main,aside,footer{grid-column:1}aside{grid-row:3}footer{grid-row:5}#curve{grid-row:4;position:sticky;bottom:var(--foot,0);padding-inline:10px}.seated #curve{position:relative;bottom:auto}/* the button's room comes from the three buttons before it and the gaps between them, to the pixel: each gives up 14px and each gap 5px, which is 53px and one gap of 9px. So up to the slider the row is as wide as without it, the slider is as wide, and every line breaks where it did */footer:has(>#odds:not([hidden]))>:is(#prev,#play,#next){padding-inline:4px;margin-right:-5px}footer:has(>#odds:not([hidden]))>#odds{flex:none;width:53px;padding-inline:0;margin-right:-5px}footer:has(>#odds:not([hidden]))>:is(#pos,#at,#speed,#hands,#live){order:1}.seated footer{position:static}.seated header{white-space:normal}#ask{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;height:350px;padding-inline:10px}#msg{flex:none}#ask>#mid{flex:none;height:auto;max-height:36px;flex-direction:row;overflow:auto}#ask>#mid:has(>.list){height:50px;max-height:none;overflow:visible}#words{flex:none;height:auto;max-height:58px}#words:has(>#later:not([hidden]),>#rematch:not([hidden])){max-height:none}#moves{flex:1 1 0;max-width:none;height:auto;min-height:0;flex-wrap:wrap;align-content:center;justify-content:flex-end}#pass{flex:0 0 100%;flex-direction:column;align-self:auto;align-items:stretch}#pass>div{width:auto;display:flex;gap:8px;align-items:flex-start}#pass button{width:136px;flex:none}#pass p{flex:1;margin:0}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
+@media(max-width:860px){/* here the page scrolls, and what is at its top must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}html,body{height:auto}body{grid-template:auto auto auto auto auto/minmax(0,1fr)}main,aside,footer{grid-column:1}aside{grid-row:3}footer{grid-row:5}#curve{grid-row:4;position:sticky;bottom:var(--foot,0);padding-inline:10px}.seated #curve{position:relative;bottom:auto}/* the button's room comes from the three buttons before it and the gaps between them, to the pixel: each gives up 14px and each gap 5px, which is 53px and one gap of 9px. So up to the slider the row is as wide as without it, the slider is as wide, and every line breaks where it did */footer:has(>#odds:not([hidden]))>:is(#prev,#play,#next){padding-inline:4px;margin-right:-5px}footer:has(>#odds:not([hidden]))>#odds{flex:none;width:53px;padding-inline:0;margin-right:-5px}footer:has(>#odds:not([hidden]))>:is(#pos,#at,#speed,#hands,#live){order:1}.seated footer{position:static}.seated header{white-space:normal}#ask{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;height:350px;padding-inline:10px}#msg{flex:none}#ask>#mid{flex:none;height:auto;max-height:36px;flex-direction:row;overflow:auto}#ask>#mid:has(>.list){height:50px;max-height:none;overflow:visible}#words{flex:none;height:auto;max-height:58px}#words:has(>#later:not([hidden]),>#rematch:not([hidden]),>#forgeit:not([hidden])){max-height:none}#moves{flex:1 1 0;max-width:none;height:auto;min-height:0;flex-wrap:wrap;align-content:center;justify-content:flex-end}#pass{flex:0 0 100%;flex-direction:column;align-self:auto;align-items:stretch}#pass>div{width:auto;display:flex;gap:8px;align-items:flex-start}#pass button{width:136px;flex:none}#pass p{flex:1;margin:0}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
 /* the coach (spec 067). The strip and its padding grow by the same, so all below the advice is as without one. The word on a
    suggested button lies on its edge and takes no room */
 #ask.coached{--adv:62px;height:calc(128px + var(--adv));padding-top:calc(3px + var(--adv))}#ask.coached>#msg{margin:calc(0px - var(--adv)) 0 var(--adv)}
@@ -142,7 +144,7 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 <button data-p="End" aria-label="End" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9"/></svg><span>End</span></button>
 </div>
 <div id="mid"></div>
-<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="msg"><div id="said"><b id="fullsaid" hidden>Full control</b><div id="told" role="alert"></div><p id="went" role="status"></p></div></div><div id="advice" tabindex="0" hidden><p aria-live="polite"></p><small></small></div><div id="words"><div id="line"><span id="count" role="status"></span><details id="since" hidden><summary>Since your last choice</summary><ul tabindex="0" aria-label="Since your last choice"></ul></details></div><p id="q" role="status"></p><p id="waits"></p><p id="later" role="status" hidden></p><button id="rematch" type="button" hidden>Play again</button></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
+<section id="ask" aria-label="Your move" tabindex="-1" hidden><div id="msg"><div id="said"><b id="fullsaid" hidden>Full control</b><div id="told" role="alert"></div><p id="went" role="status"></p></div></div><div id="advice" tabindex="0" hidden><p aria-live="polite"></p><small></small></div><div id="words"><div id="line"><span id="count" role="status"></span><details id="since" hidden><summary>Since your last action</summary><ul tabindex="0" aria-label="Since your last action"></ul></details></div><p id="q" role="status"></p><p id="waits"></p><button id="forgeit" type="button" hidden>Let Forge do it</button><p id="later" role="status" hidden></p><button id="rematch" type="button" hidden>Play again</button></div><button id="fold" type="button" hidden></button><div id="moves"><div id="ch"></div><div id="pass"></div></div></section>
 <div class="side me"></div></main>
 <aside><section><h2>What happened</h2><div class="sc" id="acts" tabindex="0"></div></section><p id="note" hidden><span>Magic Table is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</span><span>Card pictures from Scryfall</span></p><details><summary>Full game log</summary><div class="sc" id="log" tabindex="0"></div></details></aside>
 <footer><button id="prev" aria-label="Back one step">Back</button><button id="play">Pause</button><button id="next" aria-label="Forward one step">Next</button><input id="pos" type="range" min="0" max="0" value="0" aria-label="Position in the game"><span id="at"></span><button id="odds" type="button" aria-expanded="false" aria-controls="curve" hidden>Chance</button><select id="speed" aria-label="Replay speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="300">Fast</option></select><button id="hands" aria-pressed="true">Hands</button><button id="live" aria-pressed="true">Live</button></footer>
@@ -694,12 +696,13 @@ function since(view,frames=[]){
 const said=view.said||[],now=pictured(view),tables=called([...frames,now]),drawn=new Map(frames.flatMap((f,i)=>entryLines(f.log).map(l=>[l,tables[i]])));
 const moves=new Map(actions([now],[],view.cards||{},0,(_,line)=>drawn.get(line)||tables[frames.length]).map(a=>[a.key,a.text])),out=[];let n=0;
 for(const x of said){if(x.kind=='revealed')out.push(shownLine(x,[view.them].flat()[0].name));
+else if(x.kind=='ordered')out.push(`Forge put your ${x.n} triggers in order.`);
 else if(x.kind=='log')for(const line of x.text.split('\n')){const move=moves.get('0:'+n++);if(TURN.test(line))out.push(line);else if(move)out.push(move)}}
 return out}
-// What went by without a question, in sentences. `sent` is the last answer.
+// The sentence for an attack that did not happen, as no question said so. `sent` is the last answer.
 function wentBy(before,after,sent){
 if(!before||!after)return[];
-const q=before.question||{},from=before.turn||0,to=after.turn||0,mine=!!before.yourTurn,me=(after.you||{}).name,foes=[after.them].flat(),out=[];
+const q=before.question||{},from=before.turn||0,to=after.turn||0,mine=!!before.yourTurn,me=(after.you||{}).name,out=[];
 const lines=(after.said||[]).filter(x=>x.kind=='log').map(x=>x.text),priority=q.kind=='priority',passed=/^(pass|next|turn)$/.test(sent);
 // with full control the question after your main phase is at the start of combat, and only the one after that can tell
 const full=!!before.fullControl,late=full&&before.phase=='COMBAT_BEGIN';
@@ -707,15 +710,29 @@ if(priority&&mine&&passed&&!(before.stack||[]).length&&(after.question||{}).kind
 &&!lines.some(l=>l.startsWith(`Combat: ${me} assigned `)&&l.includes(' to attack '))
 &&(before.phase=='MAIN1'&&(to>from||to==from&&/^(MAIN2|END_OF_TURN|CLEANUP)$/.test(after.phase))
 ||late&&(to>from||after.phase!='COMBAT_BEGIN'&&!(after.combat||[]).length)))out.push('There was no attack: none of your creatures could.');
-if(priority&&mine&&to>from&&(sent=='turn'||passed&&(before.phase=='MAIN2'||full&&/^(END_OF_TURN|CLEANUP)$/.test(before.phase))))out.push('Your turn ended.');
-// Players take turns, so Forge's turn n is its player's turn n/2, rounded up. A view cannot tell of
-// extra turns: where the two views show one, no turn is named
-if(from&&mine==!!after.yourTurn!=((to-from)%2==0))return out;
-const title=(who,n)=>`${who}'s turn ${Math.ceil(n/2)}`,owner={};
-for(const l of lines){const m=TURN.exec(l);if(m)owner[m[1]]=m[2]}
-if(priority&&!mine&&sent=='next'&&to>from&&from&&foes.length==1)out.push(`${title(foes[0].name,from)} went by, as you asked.`);
-for(let n=from+1;n<to;n++)if(owner[n]&&owner[n]!=me)out.push(`${title(owner[n],n)} went by without a question. You are only asked when you have something to play.`);
 return out}
+// The line of the list for triggers that Forge put in order (spec 092)
+const ORDERED=/^Forge put your (\d+) triggers in order\.$/;
+// What the gold line says (spec 092), in sentences, in the order in which it happened. list is since(view), own is ownTurns
+function goldLine(before,view,sent,list,own){
+if(!view)return[];
+const me=(view.you||{}).name,out=[],add=(at,text)=>out.push({at,text}),last=re=>{for(let i=list.length-1;i>=0;i--)if(re.test(list[i]))return i;return list.length};
+// what the other player did in a whole turn of theirs, from the last action to now
+let turn=0,whole=null;const things=[];
+list.forEach((x,at)=>{const m=TURN.exec(x);
+if(m){turn=0;if(before&&m[2]!=me&&+m[1]>(before.turn||0)&&+m[1]<view.turn){turn=+m[1];whole={at,n:turn,who:m[2]}}}
+else if(turn&&!/^You were shown /.test(x)&&!ORDERED.test(x))things.push([at,x])});
+if(whole&&!things.length)add(whole.at,`${whole.who} did nothing on ${own[whole.n]||whole.who+"'s turn"}.`);
+// the cards that went and what did nothing have sentences of their own
+const shown=things.filter(([,x])=>!/^= .* went to (the graveyard|exile)$| did nothing: /.test(x)).slice(-3);
+for(const[at,x]of shown)add(at,x.replace(/^= /,'').replace(new RegExp(`^${me} went `),'You went ')+'.');
+// a life total that the things already tell from end to end is not told twice
+for(const s of lives(before,view)){const name=s.startsWith('Your ')?me:s.split("'s life")[0],line=new RegExp(`^= ${name} went from (-?\\d+) to (-?\\d+) life$`),l=shown.map(([,x])=>line.exec(x)).filter(x=>x),m=/from (-?\d+) to (-?\d+)\.$/.exec(s);
+if(!(l.length&&l[0][1]==m[1]&&l[l.length-1][2]==m[2]))add(last(new RegExp(`^= ${name} went from `)),s)}
+for(const s of losses(before,view))add(last(/^= .* went to (the graveyard|exile)$/),s);
+list.forEach((x,at)=>{if(/ did nothing: /.test(x))add(at,x)});
+for(const s of wentBy(before,view,sent))add(-1,s);
+return out.sort((a,b)=>a.at-b.at).map(x=>x.text)}
 // The sentence about an answer of /check or /save, for a format's name.
 function checked(answer,format){
 if(answer.error)return answer.error;
@@ -892,12 +909,12 @@ if(tight){share(t);for(const s of t.querySelectorAll('.side'))place(s)}}
 // a redraw calls fit itself. The table is what changes size between redraws, for example with the window
 new ResizeObserver(()=>{fit();if(G.part)$('#table').scrollTop=$('#table').scrollHeight}).observe($('#table'));
 function side(box,p,f,first,piles,odds){if(!box.firstChild){const bar=el('div','bar'),say=el('button','say'),field=el('div','field');say.type='button';say.append(el('span'));bar.append(el('img','av'),say,el('div','info'));box.append(bar,el('div','row h'),field);field.tabIndex=0;field.setAttribute('role','group');field.away=box.away=0;field.onscroll=()=>scrolled(field);box.onscroll=()=>scrolled(box);const zone=el('div','cz');zone.hidden=true;box.append(zone)}
-const[bar,h,field]=box.children,[img,say,b]=bar.children;b.textContent='';h.textContent='';field.textContent='';field.setAttribute('aria-label',p.name+"'s battlefield");bar.className='bar'+(f.turn&&f.active==p.name?' on':'');box.dataset.side=p.name;
+const[bar,h,field]=box.children,[img,say,b]=bar.children;b.textContent='';h.textContent='';field.textContent='';field.setAttribute('aria-label',p.name+"'s battlefield");const turn=!!f.turn&&f.active==p.name;bar.className='bar'+(turn?' on':'');box.classList.toggle('turn',turn);box.dataset.side=p.name;
 // your own hand in your own game has pictures (spec 077)
 h.className='row h'+(G.pictures&&p.name==G.me&&want=='live'&&!G.old?' pics':'');
 // the bubble stays in the page between redraws, so focus and an open reason survive them
 const why=bubble(p.name);say.hidden=!G.feed.some(x=>x.who==p.name&&reason(x));say.style.visibility=why?'':'hidden';say.firstChild.textContent=why;say.dataset.why=why;const l=el('span','life',p.life),was=lastLife[p.name];if(was!=null&&was!=p.life){l.classList.add(p.life<was?'hit':'up');setTimeout(()=>l.classList.remove('hit','up'),600)}lastLife[p.name]=p.life;
-img.hidden=!/^(Ada|Ben)$/.test(p.name);img.alt='';if(!img.hidden&&img.getAttribute('src')!='/'+p.name.toLowerCase()+'.svg')img.src='/'+p.name.toLowerCase()+'.svg';const meta=el('span','meta',(G.pilots?G.pilots[p.name=='Ben'?1:0]+' · ':'')+`${p.hand.length} in hand · ${p.lib} in library`);b.append(l,el('span','who',p.name),meta);
+img.hidden=!/^(Ada|Ben)$/.test(p.name);img.alt='';if(!img.hidden&&img.getAttribute('src')!='/'+p.name.toLowerCase()+'.svg')img.src='/'+p.name.toLowerCase()+'.svg';const meta=el('span','meta',(G.pilots?G.pilots[p.name=='Ben'?1:0]+' · ':'')+`${p.hand.length} in hand · ${p.lib} in library`);b.append(l,el('span','who',p.name),meta);if(turn)b.children[1].dataset.badge=G.part&&p.name==G.me?'Your turn':p.name+"'s turn";
 // while a person plays, the note goes by their own deck alone: it would else say something about the other (spec 072)
 const you=(G.pilots||[]).indexOf('you'),own=you>=0&&(G.live!==false||!G.result),note=()=>{const unseen=!(own?[G.decks[p.name=='Ben'?1:0]]:G.decks).every(d=>CHANCE.known.includes(d));
 return`An estimate from what ${p.name} can see at the start of this turn: life, lands, creatures and cards in hand. It learned from games between Forge's AI and small local models, so it takes a person to play like Forge's AI.`+(unseen?` It has never seen ${own?'your deck':'one of these decks'}, so take it as a rough guess.`:'')};
@@ -999,7 +1016,10 @@ function wake(){try{ears=ears||new AudioContext();if(ears.state!='running')retur
 for(const t of['click','keydown'])addEventListener(t,wake,true);
 // each as [wave or 'noise', first and last pitch, start, length, loudest]
 const TUNES={mine:[['noise',500,2400,0,.32,.25]],theirs:[['noise',1100,220,0,.32,.25]],hurt:[['triangle',220,90,0,.16,.11]],
-life:[['triangle',140,55,0,.38,.13]],turn:[['sine',660,660,0,.24,.09],['sine',880,880,.13,.26,.09]]};
+life:[['triangle',140,55,0,.38,.13]],turn:[['sine',660,660,0,.24,.09],['sine',880,880,.13,.26,.09]],
+// the end of a game (spec 092): four notes up for a win, and three softer ones down for a loss
+win:[['triangle',523,523,0,.22,.16],['triangle',659,659,.17,.22,.16],['triangle',784,784,.34,.22,.16],['triangle',1047,1047,.51,.75,.18]],
+lose:[['sine',392,392,0,.4,.1],['sine',330,330,.35,.4,.1],['sine',262,262,.7,.7,.1]]};
 // puts one sound into an AudioContext, from the time t on
 function tone(c,name,t){for(const[wave,from,to,late,long,loud]of TUNES[name]){
 const noise=wave=='noise',source=noise?c.createBufferSource():c.createOscillator(),gain=c.createGain(),start=t+late,end=start+long;
@@ -1014,9 +1034,12 @@ pitched.frequency.setValueAtTime(from,start);pitched.frequency.exponentialRampTo
 gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(loud,start+(noise?long/2:.01));gain.gain.exponentialRampToValueAtTime(.001,end);
 last.connect(gain).connect(c.destination);source.start(start);source.stop(end)}}
 // plays them one after another, and leaves out one that would follow its own kind too soon. Nothing is saved for later
+// until is when the last sound ends, and final when the game's own does: nothing is put over that one
+let until=0,final=0;
+const lasts=name=>Math.max(...TUNES[name].map(x=>x[3]+x[4]));
 function ring(names){if(muted||!ears||ears.state!='running')return;
 try{let k=0;for(const name of names){const kind=name=='mine'||name=='theirs'?'spell':name=='turn'?'turn':'damage',when=ears.currentTime+.15*k;
-if(when-rang[kind]<.2)continue;rang[kind]=when;k++;tone(ears,name,when)}}catch(e){}}
+if(when-rang[kind]<.2||when<final)continue;rang[kind]=when;k++;tone(ears,name,when);until=Math.max(until,when+lasts(name))}}catch(e){}}
 // the lines of all pictures since the last one that was drawn, also of those that were passed over
 function hear(from){try{const last=G.frames[at];ring(sounds(G.frames[from],{players:last.players,log:G.frames.slice(from+1,at+1).flatMap(f=>f.log)},G.me||''))}catch(e){}}
 // the button is for those who see the game live, where the browser has sound
@@ -1158,14 +1181,22 @@ function go(i){at=Math.max(0,Math.min(G.frames.length-1,i));draw()}
 // a person's seat: one question, and what has been picked for it
 function seated(s){const q=G.q,n=s.decision||0,full=!!s.fullControl;let news=(G.problem||'')!=(s.problem||'')||(G.shown||[]).length!=(s.revealed||[]).length||!!G.full!=full;G.problem=s.problem;G.shown=s.revealed||[];G.full=full;
 if(s.view){
-// what was answered here is what the next question is told against
-G.q={n,view:s.view,picked:[],done:0,had:0,gone:false,sent:false,why:'',before:q&&(q.done||q.sent)?[q.view,q.answer]:null,from:0,taps:false};news=true}
+// what was answered here is what the next question is told against. An order of Forge is no action of yours, so what
+// was told with it is told again
+const forge=q&&q.auto?q:null,view=s.view;if(forge&&forge.n!=n)view.said=[...(forge.view.said||[]).filter(x=>x.kind!='error'),...view.said||[]];
+G.q={n,view,picked:[],done:0,had:0,gone:false,sent:false,why:'',before:forge?forge.before:q&&(q.done||q.sent)?[q.view,q.answer]:null,from:0,taps:false};news=true;
+// not where the table says that it refused an answer
+G.q.auto=!ownOrder&&!view.error&&view.question.kind=='order'&&!s.problem&&!(s.view.said||[]).some(x=>x.kind=='error')&&!!G.part&&!G.old&&!tried.has(G.id+' '+n)}
+// an answer of Forge that was refused, and the question still waits: the person answers it
+else if(q&&q.refused&&n==q.n){q.auto=q.refused=false;news=true}
 // answered elsewhere, such as in another tab
 else if(q&&!n&&!q.done&&!q.sent&&!q.gone){q.gone=true;news=true}
 // the view of an open question is from before the switch
 if(G.q)G.q.view.fullControl=full;
 return news}
 let fullNo='';
+// the edge of the strip, and the name of the tab, while the game waits for you (spec 092)
+function yours(strip,tab){$('#ask').classList.toggle('yours',strip);const t=tab?'Your move - Magic table':'Magic table';if(document.title!==t)document.title=t}
 // written only when it changes, and not read out: 'Waiting for' is, once
 function waitShow(){const e=$('#waits'),t=key=='wait'&&G.frames.length&&onScreen?awaited(onScreen,G.me,other()):'';if(e.textContent!=t)e.textContent=t}
 // the sentence under Pass, as the server has the switch
@@ -1182,6 +1213,21 @@ if((q.view.question.choices||[]).some(c=>c.id===answer&&/^(cast|pass|next|turn|o
 try{r=await send('/answer',body)}catch(e){r={error:'The server gave no answer.'}}
 q.sent=false;if(r.error){q.why=r.error;panel();return}
 q.done=Date.now();q.had=G.frames.length;draw();soon(q)}
+// Who orders their triggers (spec 092): Forge, unless this browser says otherwise
+let ownOrder=false;
+try{ownOrder=localStorage.getItem('triggers')=='own'}catch(e){}
+function setOrder(own){ownOrder=own;try{localStorage.setItem('triggers',own?'own':'auto')}catch(e){}$('#myorder').checked=!own}
+// the decisions that this page has answered by itself: never twice
+const tried=new Set();
+// the choices of the order as they stand are the answer of Forge's AI
+async function byForge(q){if(q!==G.q||q.sent||q.done||q.gone)return;
+const answer=q.view.question.choices.map(c=>c.id).join(';'),body=friend?{game:G.id,decision:q.n,answer}:{as:G.me,game:G.id,decision:q.n,answer},said=q.view.said;
+tried.add(G.id+' '+q.n);q.auto=q.sent=true;q.answer=answer;q.why='';q.view.said=[...said||[],{kind:'ordered',n:q.view.question.choices.length}];drop();panel();
+let r;try{r=await send('/answer',body,AbortSignal.timeout(10000))}catch(e){}
+q.sent=false;if(r&&!r.error){q.done=Date.now();q.had=G.frames.length;key=null;draw();soon(q);return}
+// without an answer the question is shown. One that was refused, only if it still waits: another tab may have answered
+q.view.said=said;if(r)q.refused=true;else{q.auto=false;draw()}}
+$('#forgeit').onclick=e=>{const q=openQuestion();if(!q||!read()||q.sent||e&&e.detail>1)return;setOrder(false);byForge(q)};
 // what follows an answer comes quickly
 function soon(q){setTimeout(()=>{if(G.q!==q||Date.now()-q.done>2000)return;poll();soon(q)},150)}
 // a pass, or no attack. The same from its button and from a phase
@@ -1195,14 +1241,18 @@ if(on){box.insertBefore(m,$('#words'));t.append(box,$('#phases'),$('.me'),$('#fo
 function panel(){again();const box=$('#ask'),on=!!(G.me&&!G.old&&!idle&&(G.part||G.result||ended())),q=G.q;
 box.hidden=!on;box.classList.toggle('off',!!lost);const give=$('#concede'),onIt=document.activeElement==give||$('#sure').open&&$('#yes').textContent=='Concede';give.hidden=!on||!G.part;const full=$('#full'),onFull=document.activeElement==full;full.hidden=give.hidden;full.setAttribute('aria-pressed',!!G.full);$('#fullsaid').hidden=full.hidden||!G.full;$('#forge').hidden=!on;document.body.classList.toggle('seated',on);middle(on);
 if(sure&&!sure.holds()){sure=null;$('#sure').close()}
-if(!on){key=null;$('#since').hidden=true;closeList();coachShow();return}
-const now=stepping()&&live&&playing?'steps':!G.part?'over':!(live&&playing)?'back':q&&!q.done&&!q.gone?q:'wait';
+if(!on){key=null;$('#since').hidden=true;closeList();coachShow();yours(false,false);return}
+// a question that Forge answers is not shown
+const open=!!q&&!q.done&&!q.gone&&!q.auto,now=stepping()&&live&&playing?'steps':!G.part?'over':!(live&&playing)?(q&&q.auto?'wait':'back'):open?q:'wait';
 // a new question takes the focus from no one, and a button that goes leaves it on the panel
 const fresh=now!==key;
 if(fresh){note087();const a=document.activeElement,had=box.contains(a)||!!(a&&a.classList&&a.classList.contains('can'));key=now;built=Date.now();refused='';build(now);if(had&&!onIt)box.focus({preventScroll:true});for(const x of ['#told','#q','#ch','#mid .list'])if($(x))$(x).scrollTop=0}
 const told=[lost&&'Lost the connection to the server. Trying to reconnect.',now===q&&q.why,refused,G.problem,...(now===q&&q.view.said||[]).map(x=>x.kind=='error'?failed(x.text,q.view):x.kind=='revealed'?shownLine(x,[q.view.them].flat()[0].name):'')].filter(x=>x).join('\n');
 if($('#told').textContent!=told)$('#told').textContent=$('#told').title=told;
 if((onIt||onFull)&&give.hidden)box.focus({preventScroll:true});
+// also while their steps are shown, or an older picture: the game waits for you all the same
+const waits=!!G.part&&!G.old&&open&&!q.view.error;yours(waits&&now!='steps',waits);
+if(now=='back'){const t=waits?yourMove(BACK):BACK;if($('#q').textContent!=t)$('#q').textContent=t}$('#forgeit').hidden=!(now===q&&q&&!q.view.error&&q.view.question.kind=='order');
 coachShow();refresh();fullShow();waitShow();showEnd();if(fresh)newest();reach()}
 // The coach (spec 067): its select at the top, its words in the strip and its mark on the buttons. It changes nothing
 // else, and a friend and a watcher have none
@@ -1214,7 +1264,7 @@ if(coachPick&&(coachPick.id!=G.id||coachPick.done&&coachPick.done!==G.seatCoach)
 label.hidden=!coach;if(had&&!coach)box.focus({preventScroll:true});
 if(coach)coachList(pick,O.models||[],coachPick?coachPick.model:on?'local:'+coach.model:'');
 if(box.classList.contains('coached')!=on){box.classList.toggle('coached',on);fit();if(G.part)$('#table').scrollTop=$('#table').scrollHeight}
-const q=G.q,here=live&&playing&&!stepping(),open=here&&q&&!q.done&&!q.gone&&!q.sent,n=open?q.n:0,advice=$('#advice'),[line,small]=advice.children;
+const q=G.q,here=live&&playing&&!stepping(),open=here&&q&&!q.done&&!q.gone&&!q.sent&&!q.auto,n=open?q.n:0,advice=$('#advice'),[line,small]=advice.children;
 // the advice can be read with the keyboard, and goes: the focus is not left to the page
 if(!on&&document.activeElement==advice)(coach?pick:box).focus({preventScroll:true});
 advice.hidden=!on;advice.style.visibility=here?'':'hidden';
@@ -1238,8 +1288,13 @@ $('#coaching').onchange=()=>{const model=$('#coaching').value,as=G.me,id=G.id,pi
 coachQueue=coachQueue.then(async()=>{let r;try{r=await send('/coach',{as,game:id,model})}catch(e){r={error:'The server gave no answer.'}}
 if(r.error){if(coachPick===pick)coachPick=null;if(G.id==id)refused=coachNo=r.error}else{pick.done=G.seatCoach;if(refused==coachNo)refused=''}panel()})};
 $('#coaching').onfocus=async()=>{await options(false);panel()};
+// the open line ends above the first thing below it that can be clicked (spec 092)
+function room092(){const s=$('#said'),top=s.getBoundingClientRect(),under=$('#ask').getBoundingClientRect();let end=Math.min(under.bottom,top.top+innerHeight*.4);
+for(const e of $('#ask').querySelectorAll('button,summary,input,select,.can,.worn')){const b=e.getBoundingClientRect();if(b.width&&b.height&&b.top>top.top&&b.left<top.right&&b.right>top.left)end=Math.min(end,b.top-3)}
+s.style.setProperty('--room',end-top.top+'px')}
+$('#said').onmouseenter=$('#said').onfocus=room092;
 // a message longer than its line opens under the pointer, and Tab must get there too
-function reach(){stacks();const s=$('#said');if(s.scrollWidth>s.clientWidth+1||s.scrollHeight>s.clientHeight+1)s.tabIndex=0;else if(document.activeElement!==s)s.removeAttribute('tabindex')}
+function reach(){stacks();room092();const s=$('#said');if(s.scrollWidth>s.clientWidth+1||s.scrollHeight>s.clientHeight+1)s.tabIndex=0;else if(document.activeElement!==s)s.removeAttribute('tabindex')}
 // the entries of the stack that have no room whole, and how many they are
 function stacks(){const m=$('#mid'),l=m.querySelector('.list');delete m.dataset.more;if(!l)return;const all=l.querySelectorAll('.st');l.classList.remove('cut');for(const e of all)e.classList.remove('out');
 // names are written out on two lines where all the entries have the height for it
@@ -1249,17 +1304,20 @@ const room=l.clientHeight-(l.scrollHeight>l.clientHeight+1&&!(l.clientHeight<40&
 if(out.length||[...all].some(e=>e.firstChild.scrollWidth>e.firstChild.clientWidth)){l.classList.add('cut');l.tabIndex=0}
 // closed again, it shows its top
 l.onmouseleave=l.onfocusout=e=>{if(!l.contains(e.relatedTarget))l.scrollTop=0}}
+const BACK='You are looking back. The game waits. Press Live to go on.';
+// A card's name at the start keeps its capital
+const yourMove=t=>'Your move: '+t.replace(/^(Your|You|Which|Choose|Keep|Use|Discard|Pay|Name|How|Copy|Sacrifice|Exile|Return|Tap|Reveal|Remove) /,x=>x.toLowerCase());
 function wording(view){const w=question(view),kind=view.question.kind,all=choices(view);
 // where no button shows what to do, the question does
 const click=kind!='priority'&&all.length&&all.every(e=>!needsButton(e,view))?kind=='block'?' Click a creature, then what it blocks.':` Click ${w.to>1||kind=='attack'?'them':'it'}.`:'';
 return w.text+(click&&!/[.?!:]$/.test(w.text)?'.':'')+click+(w.to>1&&!view.question.total&&!/attack|block|order/.test(kind)?w.from==w.to?` Pick ${w.to}.`:w.from?` Pick ${w.from} to ${w.to}.`:` Pick up to ${w.to}.`:'')}
 function build(q){const ch=$('#ch'),pass=$('#pass');ch.textContent='';pass.textContent='';$('#count').textContent='';ch.style.minHeight='';refresh=room=()=>{};picks=null;ch.classList.toggle('whole',!!q.view&&!q.view.error&&/^PAY for /.test(q.view.question.title||''));
-tellSince(typeof q=='string'||q.view.error?null:q);
+const ordered=q=='wait'&&G.q&&G.q.auto&&G.q.done?G.q:null;tellSince(ordered||(typeof q=='string'||q.view.error?null:q),!!ordered);
 // the opponent's moves one by one, and no choice until they had their time
 if(q=='steps'){const left=el('p');ch.append(left);const b=el('button','','Skip');b.type='button';b.onclick=e=>{if(!(e&&e.detail>1))skip()};ch.append(b);
 refresh=()=>{const n=G.queue.length-1,line=G.queue[0].text,rest=n?`${n} more after this.`:'This is the last one.';
 if($('#q').textContent!=line)$('#q').textContent=line;if(left.textContent!=rest)left.textContent=rest};return refresh()}
-$('#q').textContent=q=='over'?'':q=='back'?'You are looking back. The game waits. Press Live to go on.':q=='wait'?`Waiting for ${other()}`:q.view.error?`Forge could not describe this question. Only ${friend?'Concede is':'Stop and Concede are'} left.`:wording(q.view);
+$('#q').textContent=q=='over'?'':q=='back'?BACK:q=='wait'?`Waiting for ${other()}`:q.view.error?`Forge could not describe this question. Only ${friend?'Concede is':'Stop and Concede are'} left.`:yourMove(wording(q.view));
 if(typeof q=='string'||q.view.error)return;
 const view=q.view,{from,to}=question(view),kind=view.question.kind,cost=costs(view),total=view.question.total||0,many=to>1||kind=='order'||cost,offered=view.question.choices||[],cardOf=new Map(offered.map(c=>[c.id,c.card?c.card.id:c.id])),marks=[],texts={},fight=/^(attack|block)$/.test(kind);
 const add=(box,text,hint,act)=>{const b=el('button');b.type='button';b.append(el('span','',text));if(hint)b.append(el('em','',hint));b.onclick=act;box.append(b);return b};
@@ -1323,14 +1381,14 @@ if(win){ch.classList.add('win');let high=Math.max(120,above());
 if(costs(q.view))high=Math.min(high,Math.max(100,ch.getBoundingClientRect().bottom-$('header').getBoundingClientRect().bottom));ch.style.maxHeight=high+'px';if(q.folded)ch.hidden=true;else room();ch.scrollTop=top}}
 fold.hidden=!win;fold.textContent=win&&q.folded?'Show the choices':'Hide the choices';fold.setAttribute('aria-expanded',win&&!q.folded)}
 $('#fold').onclick=e=>{const q=openQuestion();if(!q||e&&e.detail>1)return;q.folded=!q.folded;pane()};
-// Since your last choice, and what went by without a question
-function tellSince(q){const went=$('#went'),box=$('#since'),list=box.querySelector('ul'),own=q?ownTurns(G.frames):[];
-const before=q&&q.before;let told=before?wentBy(before[0],q.view,before[1]):[];
-// the pictures count each turn. A sentence with another number is not told
-if(told.length){const real=own.slice(before[0].turn||0,q.view.turn||0);told=told.filter(x=>!x.includes(' went by')||real.some(t=>t&&x.startsWith(t+' ')))}
-const nothing=q?entryLines((q.view.said||[]).filter(x=>x.kind=='log').map(x=>x.text)).map(wasted).filter(x=>x):[];
-went.textContent=went.title=[...lives(before&&before[0],q&&q.view),...losses(before&&before[0],q&&q.view),...nothing,...told].join('\n');
-const lines=q?since(q.view,G.frames):[];list.textContent='';list.append(...lines.map(l=>el('li','',logLine(l,own))));box.hidden=!lines.length;box.open=shut!==G.id}
+// Since your last action: the gold line, and the list. While the game waits after an order of Forge, the list alone
+function tellSince(q,listOnly){const went=$('#went'),box=$('#since'),list=box.querySelector('ul'),own=q?ownTurns(G.frames):[];
+const before=q&&q.before,lines=q?since(q.view,G.frames):[];
+const told=q&&!listOnly?goldLine(before&&before[0],q.view,before&&before[1],lines,own).join('\n'):'';
+went.textContent=went.title='';if(told){went.title='Since your last action: '+told;went.append(el('b','','Since your last action: '),el('span','',told))}
+list.textContent='';list.append(...lines.map(l=>{const li=el('li','',logLine(l,own));
+if(ORDERED.test(l)&&!ownOrder){const b=el('button','','Order them myself');b.type='button';b.onclick=()=>{setOrder(true);b.remove()};li.append(b)}return li}));
+box.hidden=!lines.length;box.open=shut!==G.id}
 // the game in which the player closed the list
 let shut=null;
 // the newest line says what the question is about, so it is the one in sight. The title tells of the others
@@ -1357,6 +1415,13 @@ for(const x of['#invite','#mylink'])$(x).classList.toggle('dead',off);$('#live')
 async function poll(){if(busy||quit||ended()&&Date.now()-polled<2000)return;busy=true;let again;try{again=await ask()}finally{busy=false}if(again)return poll()}
 // a friend's page that has shown how its game ended, and waits for the next one (spec 080)
 const ended=()=>!!(friend&&G.id&&G.live===false);
+// the id of the game that this page saw run with its seat. Its end has a sound, once
+let playedIn='';
+function atEnd(r){if(r.live){if(G.me&&!G.old)playedIn=r.id;return}
+if(r.id!=playedIn||!r.result||want!='live')return;playedIn='';
+const m=/^(\w+) wins on turn \d+$/.exec(r.result);if(!m||m[1]=='draw'||r.ended=='stopped'||muted||!ears||ears.state!='running')return;
+// after the last hit
+try{const name=m[1]==G.me?'win':'lose',when=Math.max(ears.currentTime,until);tone(ears,name,when);final=when+lasts(name)}catch(e){}}
 // what stands under a result: a line on a friend's page, the buttons on the owner's
 function again(){const line=$('#later'),names=G.pilots||[],mine=!!sent&&[sent.ada,sent.ben].includes('friend');
 line.hidden=!ended();const said=unheard=='gone'?'This link does not work any more. Ask your friend for a new one.':unheard?'The table does not answer. Trying again.':'Keep this page open. If your friend starts another game, it begins here.';
@@ -1407,14 +1472,15 @@ G.seen=end}
 if(live&&playing)at=G.queue&&G.queue.length?G.queue[0].at:G.frames.length-1;
 if(more||changed||news||back)draw()}
 else{G.live=false;if(changed)draw()}
-status()}
+if(r.id)atEnd(r);status();
+if(G.q&&G.q.auto&&!tried.has(G.id+' '+G.q.n))byForge(G.q)}
 // The choices of the last game that this browser started. A broken one, or no storage, is none
 function recall(){try{const x=JSON.parse(localStorage.getItem('menu'));return x&&typeof x=='object'?x:{}}catch(e){return{}}}
 function remember(b){try{localStorage.setItem('menu',JSON.stringify({format:b.format||'',deck_a:b.deck_a,deck_b:b.deck_b,ada:b.ada,ben:b.ben}))}catch(e){}}
 async function list(){try{const g=await(await fetch('/games')).json(),s=$('#pick');s.textContent='';const o=el('option','','Current game');o.value='live';s.append(o);for(const x of g){const won=x.winner=='Ada'||x.winner=='Ben',on=(won||x.winner=='draw')&&x.on?' on '+x.on:'',o=el('option','',`${x.id.slice(4,6)}/${x.id.slice(6,8)} ${x.id.slice(9,11)}:${x.id.slice(11,13)} · ${x.winner}${won?' won':''}${on}`);o.value=x.id;s.append(o)}s.value=want}catch(e){}}
 $('#pick').onfocus=list;$('#pick').onchange=e=>{want=e.target.value;live=want=='live';playing=true;G={id:'',frames:[],feed:[],cards:{}};at=0;lastLife={};idle=false;heard=over='';status();history.replaceState(0,'',live?'#':'#'+want);poll()};
 // the question that the board can answer: it is open, and the board is that of its view
-function openQuestion(){const q=G.q;return G.part&&!G.old&&live&&playing&&!stepping()&&!idle&&q&&!q.done&&!q.gone&&!q.view.error?q:null}
+function openQuestion(){const q=G.q;return G.part&&!G.old&&live&&playing&&!stepping()&&!idle&&q&&!q.done&&!q.gone&&!q.auto&&!q.view.error?q:null}
 // the choices that the coach suggests for the open question, when the page may mark them
 function suggestion(q){return q&&!q.sent&&!friend&&G.me&&advised(G.seatCoach,q.view,q.n).length?G.seatCoach.picks||[]:[]}
 // gives each card, player and stack entry of the board what a click on it does now
@@ -1493,7 +1559,7 @@ if(!spaced){if(e.repeat||B.open||!(stepping()||Date.now()-ran<400)||!live||!play
 e.preventDefault();e.stopImmediatePropagation()},true);
 addEventListener('keyup',e=>{if(e.key==' '&&spaced){spaced=false;e.preventDefault()}},true);
 // a link that does not work: the page empties itself and stops asking
-function unlinked(){quit=true;const n=$('#nolink');shelf.append(...[...document.body.children].filter(e=>e!=n));n.hidden=false}
+function unlinked(){quit=true;yours(false,false);const n=$('#nolink');shelf.append(...[...document.body.children].filter(e=>e!=n));n.hidden=false}
 // another link pasted into this tab changes only the part after #, which loads nothing
 addEventListener('hashchange',()=>{if(friend||quit)location.reload()});
 // as after a change of the window's size: the board measures itself again
@@ -1569,7 +1635,7 @@ $('#mylink').onclick=()=>{unfolded=!unfolded;fold()};
 $('#copylink').onclick=async()=>{const i=$('#link'),b=$('#copylink');try{await navigator.clipboard.writeText(i.value);b.textContent='Copied.'}catch(e){i.focus();i.select();b.textContent='Press Cmd+C or Ctrl+C'}};
 $('#ada').onchange=$('#ben').onchange=alone;
 async function menu(){$('#bad').textContent='';await options(true);$('#coach').value='';if(!M.open&&!B.open)M.showModal()}
-async function send(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Magic-Table':'1',...proof},body:JSON.stringify(body||{})});return r.json()}
+async function send(path,body,signal){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Magic-Table':'1',...proof},body:JSON.stringify(body||{}),signal});return r.json()}
 $('#new').onclick=menu;$('#again').onclick=()=>options(true);$('#cancel').onclick=()=>M.close();const stop=async()=>{$('#stop').disabled=true;try{await send('/stop')}catch(e){}$('#stop').disabled=false;options()};
 $('#stop').onclick=async()=>{const id=G.id,shown=G.part,button=$('#stop');
 // a saved game may be on the screen, so the server says what is on. Without an answer the page asks to be safe
@@ -1581,6 +1647,7 @@ if(G.id!=id)return;if(r.error)refused=fullNo=r.error;else if(refused==fullNo)ref
 $('#back').onclick=()=>{sure=null;$('#sure').close()};
 $('#yes').onclick=e=>{const s=sure;if(!s||Date.now()-s.at<400||e.detail>1||!s.offline&&(lost||idle)||!s.holds())return;sure=null;$('#sure').close();s.then()};
 for(const text of FORGE)$('#forge ul').append(el('li','',text));
+{const label=el('label'),box=el('input'),li=el('li');box.type='checkbox';box.id='myorder';box.checked=!ownOrder;box.onchange=()=>setOrder(!box.checked);label.append(box,el('span','','Put my triggers in order for me'));li.append(label);$('#forge ul').append(li)}
 // A page that got shorter would be scrolled back, and in a narrow window that slides the panel down, Concede into where a
 // button was. So the page is never shorter than what is on the screen. A window of a new size starts over, or a page that was
 // tall when narrow would stay scrolled when wide.

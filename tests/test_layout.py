@@ -438,7 +438,9 @@ const slide=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
   await comes(E('hand'));const pass=await spot(run,`document.querySelector('#pass button')`);await mouse(cdp,'mouseMoved',pass);await comes(E('less'));
   await press(cdp,pass);check(T.posts.at(-1)=='pass',`${at}: Pass stayed where it was: ${T.posts}`)};
 // Done in the window for the order of triggers
-const done=async size=>{const{T,at,cdp,run,comes,check}=await open(size);await comes(saved.order[0]);
+const done=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
+  // the person orders, as they chose to (spec 092)
+  await run(`(()=>{const b=document.querySelector('#myorder');b.checked=false;b.onchange()})()`);await comes(saved.order[0]);
   const DONE=`(()=>{const b=[...document.querySelectorAll('#ch button')].find(b=>b.firstChild.textContent=='Done');const r=b.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top)]})()`;
   const was=await run(DONE),seen=[String(was)];
   check(await run(`!!document.querySelector('#ch.win')`),`${at}: the order is not asked in a window`);
@@ -817,6 +819,73 @@ const logged=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
     fs.writeFileSync(`${shot}/${at}.png`,Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'))}};
 """
 LOG_PAGE = script(LOG + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[860,700]].map(logged))}')
+# spec 092: the edges round the half and the strip, the badge and the words before a question take no room
+EDGE = r"""
+const LOOKS=`JSON.stringify([...document.querySelectorAll('#table .c,#table .ld,#table .side,#table .bar,#table .field,#table .h,#ask,#phases,header,footer')].map(e=>{const r=e.getBoundingClientRect();return[r.x,r.y+scrollY,r.width,r.height]}).concat([[document.documentElement.scrollWidth]]))`;
+const edges=async size=>{const{T,at,run,comes,check}=await open(size);
+  const order=Object.assign({},asks.main,{question:{kind:'order',title:'ORDER your triggers: the first resolves last',min:2,max:2,
+    choices:[0,1].map(i=>({id:'#'+i,kind:'trigger',label:'t',text:'Draw a card.',card:creature(10+i,mine[i],true)}))}});
+  await comes(asks.main);await run(`(()=>{const b=document.querySelector('#myorder');b.checked=false;b.onchange()})()`);
+  const strip=new Set();
+  for(const[name,v]of[['your turn',asks.main],["Ben's turn",asks.theirs],['the order',order],['no question',null]]){
+    if(v)await comes(v);else{await comes(asks.main);await run(`document.querySelector('#pass button').click()`);await sleep(800)}
+    const got=await run(`(()=>{const q=s=>[...document.querySelectorAll(s)];return{edges:q('.side.turn,#ask.yours').map(e=>getComputedStyle(e).outlineWidth),badge:q('.side.turn .who').map(e=>e.dataset.badge),q:document.querySelector('#q').textContent}})()`);
+    check(got.edges.length==(v?2:1)&&got.edges.every(x=>x=='3px')&&got.badge.length==1&&/turn$/.test(got.badge[0])&&got.q.startsWith('Your move: ')==!!v,`${at} ${name}: ${JSON.stringify(got)}`);
+    strip.add(await run(`document.querySelector('#ask').offsetHeight`));
+    // and as the page was before
+    const now=await run(LOOKS);
+    await run(`(()=>{document.querySelector('.side.turn .who').dataset.badge='active';for(const e of document.querySelectorAll('.side,#ask'))e.classList.remove('turn','yours');
+      const t=document.querySelector('#q');t.textContent=t.textContent.replace('Your move: ','')})()`);
+    const before=await run(LOOKS);
+    check(now==before,`${at} ${name}: moved: ${now} from ${before}`)}
+  check(strip.size==1,`${at}: the strip has more than one height: ${[...strip]}`)};
+"""
+EDGE_PAGE = script(EDGE + 'try{await Promise.all([[1440,813],[1280,720],[390,844],[375,700]].map(edges))}')
+
+# spec 092: the open gold line covers no button and no card that can be clicked. The mouse really moves, as the line
+# opens when it is crossed on the way
+GOLD = r"""
+const gold=async([w,h,count])=>{const{T,at,cdp,run,comes,check}=await open([w,h]),name=`${at}, ${count} sentences:`;
+  const cards=['Bitter Triumph','Shock','Opt','Lightning Helix','Murder','Duress','Negate','Essence Scatter'];
+  const told=Object.assign({},asks.main,{said:cards.slice(0,count).map(c=>({kind:'log',text:`Resolve Stack: ${c} ability fizzles.`}))});
+  const move=(x,y)=>cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+  await comes(asks.main);await run(`document.querySelector('#pass button').click()`);await sleep(500);await comes(told);
+  const all=`[...document.querySelectorAll('#ask button,#ask summary,#table .can,#phases button')].filter(e=>e.offsetParent&&!e.disabled&&!e.closest('#said'))`;
+  const many=await run(`${all}.length`);check(many>6,`${name} only ${many} to click`);
+  let opened=0;
+  for(let i=0;i<many;i++){
+    const p=await run(`(()=>{const e=${all}[${i}];if(!e)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect(),x=r.left+Math.min(r.width/2,20),y=r.top+Math.min(r.height/2,12),f=e.closest('.field'),b=f&&f.getBoundingClientRect();
+      if(!r.width||b&&(y<b.top||y>b.bottom)||!e.contains(document.elementFromPoint(x,y)))return null;
+      return{x,y,phase:!!e.closest('#phases'),what:e.dataset.n||e.textContent,said:document.querySelector('#said').getBoundingClientRect().top}})()`);
+    if(!p)continue;
+    // up to a phase from your half, and down to all else from the other player's; through the line where that is its way
+    const from=p.phase?h-2:2,step=p.y>from?9:-9;await move(1,from);
+    for(let y=from;(p.y-y)*step>0;y+=step)await move(p.x,y);
+    await move(p.x,p.y);await sleep(30);
+    const got=await run(`(()=>{const e=${all}[${i}],s=document.querySelector('#said'),a=s.getBoundingClientRect(),r=e.getBoundingClientRect();
+      return{hit:e.contains(document.elementFromPoint(${p.x},${p.y})),under:document.elementFromPoint(${p.x},${p.y}).id,open:s.matches(':hover')||a.height>32}})()`);
+    check(got.hit,`${name} ${p.what} is covered: ${JSON.stringify(got)}`)}
+  // under the pointer it is open, over nothing that can be clicked, and all of it can be read
+  const spot=await run(`(()=>{const s=document.querySelector('#said');s.scrollIntoView({block:'nearest'});const b=s.getBoundingClientRect();return[b.left+30,b.top+8]})()`);
+  await move(1,2);await move(spot[0],spot[1]);await sleep(100);
+  const got=await run(`(()=>{const s=document.querySelector('#said'),a=s.getBoundingClientRect(),css=getComputedStyle(s);
+    return{height:a.height,all:s.scrollHeight<=s.clientHeight+1||css.overflowY=='auto',text:document.querySelector('#went').textContent,
+      over:${all}.filter(e=>{const r=e.getBoundingClientRect();return a.left<r.right-.5&&r.left<a.right-.5&&a.top<r.bottom-.5&&r.top<a.bottom-.5}).map(e=>e.dataset.n||e.textContent)}})()`);
+  check(!got.over.length,`${name} open, it lies over ${got.over}`);
+  check(got.all&&got.height>=15&&got.text.startsWith('Since your last action: ')&&cards.slice(0,count).every(c=>got.text.includes(c)),`${name} not all can be read: ${JSON.stringify(got)}`);
+  // and the button under it takes a click
+  await move(1,2);const end=await run(`(()=>{const e=[...document.querySelectorAll('#pass button')].pop();e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
+  for(let y=2;y<end[1];y+=9)await move(end[0],y);
+  await move(end[0],end[1]);const sent=T.posts.length;
+  for(const type of['mousePressed','mouseReleased'])await cdp('Input.dispatchMouseEvent',{type,x:end[0],y:end[1],button:'left',clickCount:1});
+  await sleep(500);const asked=await run(`document.querySelector('#sure').open`);
+  check(T.posts.length==sent+1||asked,`${name} the click on End turn did nothing`)};
+"""
+GOLD_PAGE = script(
+    GOLD
+    + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]]'
+    '.flatMap(([w,h])=>[1,4,8].map(n=>[w,h,n])).map(gold))}'
+)
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
@@ -870,6 +939,12 @@ class Layout(unittest.TestCase):
 
     def test_commanders_with_a_friend(self):
         self.measure('permanent', COMMANDERS_PAGE)
+
+    def test_the_edge_moves_nothing(self):
+        self.measure('permanent', EDGE_PAGE)
+
+    def test_the_gold_line_covers_no_button(self):
+        self.measure('permanent', GOLD_PAGE)
 
     def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:
