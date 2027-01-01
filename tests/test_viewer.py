@@ -1262,7 +1262,7 @@ class Page(unittest.TestCase):
             (
                 before,
                 seen(gone=[claw, spider, came_and_went, other, nova]),
-                ['You lost Hired Claw and 2 Spider Tokens.', 'Ben lost Nova Hellkite.'],
+                ['You lost Hired Claw and Spider Token (2).', 'Ben lost Nova Hellkite.'],
             ),
             (before, seen(gone=[nova], zone='Exile'), ['Ben lost Nova Hellkite.']),
             # gone, and the log names no way to the graveyard or to exile
@@ -3353,7 +3353,7 @@ async asBen(){
 async menu(){
     const S=server({id:'',people:null,frames:[],running:false});const P=await page(S);
     for(const pilot of ['#ada','#ben'])eq(P.$(pilot).children.map(o=>[o.value,o.textContent]),[['me','Me'],['ai',"Forge's AI"]]);
-    eq([P.$('#ada').value,P.$('#ben').value,P.$('#games').disabled],['ai','ai',false],'as before');
+    eq([P.$('#ada').value,P.$('#ben').value,P.$('#games').disabled],['me','ai',true],'where a person can sit, I do');
     for(const pilot of ['#ada','#ben']){
         P.$('#games').value='7';P.$(pilot).value='me';P.$(pilot).onchange();
         eq([String(P.$('#games').value),P.$('#games').disabled],['1',true]);
@@ -5138,7 +5138,7 @@ async menuRemembers(){
     const menu=more=>server(Object.assign({id:'',people:null,frames:[],running:false,models:['gemma','qwen'],formats:FORMAT_DECKS,menuDecks:decks,store},more));
     const picked=P=>['#format','#deck_a','#deck_b','#ada','#ben'].map(q=>P.$(q).value);
     const pick=async(P,q,v)=>{const e=P.$(q);e.value=v;if(e.onchange)await e.onchange();await settle()};
-    const first=['','control_lantern','red','local:gemma','ai'];
+    const first=['','control_lantern','red','me','ai'];
     const S=menu();const P=await page(S);eq(picked(P),first);eq(Object.keys(store.all),[]);
     await pick(P,'#deck_a','auras');await pick(P,'#deck_b','auras');await pick(P,'#ada','me');await pick(P,'#ben','local:qwen');
     // nothing is kept before Start
@@ -5152,7 +5152,7 @@ async menuRemembers(){
     eq(picked(await page(menu())),['brawl','torbran','mine/brawl/Mice','me','ai']);
     // a deck or a seat that is gone falls back to today's choice, and so does a broken memory or none
     store.all.menu=JSON.stringify({format:'',deck_a:'gone',deck_b:'auras',ada:'local:gone',ben:'ai'});
-    eq(picked(await page(menu())),['','control_lantern','auras','local:gemma','ai']);
+    eq(picked(await page(menu())),['','control_lantern','auras','me','ai']);
     for(const broken of ['{','null','7','"x"']){store.all.menu=broken;eq(picked(await page(menu())),first,broken)}
     eq(picked(await page(menu({store:undefined}))),first);
     const shut={getItem(){throw Error('refused')},setItem(){throw Error('refused')}};
@@ -5184,13 +5184,13 @@ async menuFormats(){
     const picked=()=>['#format','#deck_a','#deck_b','#ada','#ben'].map(q=>P.$(q).value);
     const pick=async(q,v)=>{const e=P.$(q);e.value=v;if(e.onchange)await e.onchange();await settle()};
     eq(P.$('#format').children.map(o=>[o.value,o.textContent]),[['','Constructed'],['brawl','Brawl'],['commander','Commander']]);
-    eq([seen(P.$('#format')),picked()],[true,['','control_lantern','red','local:gemma','ai']]);
+    eq([seen(P.$('#format')),picked()],[true,['','control_lantern','red','me','ai']]);
     await pick('#ben','local:qwen');await pick('#deck_a','auras');
     // only the decks of the format, the first for both, and no model
     await pick('#format','brawl');
     for(const seat of ['#deck_a','#deck_b'])eq(ids(seat),['torbran','red','mine/brawl/Mice']);
     for(const seat of ['#ada','#ben'])eq(P.$(seat).children.map(o=>[o.value,o.textContent]),[['me','Me'],['ai',"Forge's AI"]]);
-    eq(picked(),['brawl','torbran','torbran','ai','ai']);
+    eq(picked(),['brawl','torbran','torbran','me','ai']);
     // the words about models are for Constructed
     eq(P.$('#nomodel').hidden,true);
     await pick('#ada','me');eq([String(P.$('#games').value),P.$('#games').disabled],['1',true]);
@@ -5588,7 +5588,7 @@ async builderPlaysLate(){
     await P.press(P.$('#back'));
     // closed meanwhile: the menu keeps what it had
     await P.write('#b_text','y');await late(async()=>{await P.hit('#b_close');await P.yes()});
-    eq([P.shown(),P.$('#deck_a').value,P.$('#ada').value],[[false,true,false],'red','ai'])},
+    eq([P.shown(),P.$('#deck_a').value,P.$('#ada').value],[[false,true,false],'red','me'])},
 async builderKeepsChanges(){
     const S=decks();const P=await building(S);
     const asks=yes=>eq([P.shown(),P.$('#st').textContent,P.$('#yes').textContent],[[true,false,true],'Close without saving this deck?',yes]);
@@ -6303,7 +6303,7 @@ async coachMenu(){
     const seats=(a,b)=>{for(const[x,v]of[['#ada',a],['#ben',b]]){P.$(x).value=v;P.$(x).onchange()}};
     const start=async()=>{await P.press(P.$('#go'));return S.posts.at(-1)[1].coach};
     const again=async()=>{await P.press(P.$('#new'));await P.pass(100)};
-    eq([P.$('#menu').open,there()],[true,false],'a model against Forge');
+    eq([P.$('#menu').open,there()],[true,true],'me against Forge');
     seats('me','ai');
     eq([there(),c.value,c.children.map(o=>[o.value,o.textContent])],[true,'',[['','Off'],['local:google/gemma-3-4b','google/gemma-3-4b']]]);
     eq(await start(),'');
@@ -7129,6 +7129,87 @@ const forgeLine=n=>`Forge put your ${n} triggers in order.`;
 // what a person sees of a question about the order
 const noQuestion=(P,why)=>eq([P.$('#q').textContent.startsWith('Your move'),P.$('#ch').children,P.$('#ask').classList.contains('yours'),P.document.title,P.$('#fold').hidden,P.$('#forgeit').hidden],
     [false,[],false,'Magic table',true,true],why);
+// spec 105: what was countered, which modes, and what paying for ward buys
+{
+const DOOM=['Turn: Turn 2 (Ben)','Add To Stack: Ada cast Doom Blade targeting [Bear (3)]','Add To Stack: Ben cast Counterspell targeting [Doom Blade (4)]',
+    'Zone Change: Send countered spell to graveyard','Land: Ben played Island (9)'];
+const NEWS=[{n:'Doom Blade',by:'Ada'},{n:'Deceit',by:'Ada',ability:true},{n:'',by:'Ben'}];
+const SAID=[...turns(...DOOM),{kind:'countered',text:'Ada Doom Blade'},{kind:'countered',text:'Ada ability of Deceit'},{kind:'countered',text:'Ben '},...turns('Turn: Turn 3 (Ada)')];
+const inLog=P=>P.$('#acts').querySelectorAll('.act').map(e=>[e.firstChild.textContent,...e.children.filter(c=>c.className=='mo').map(c=>c.textContent)]);
+const went=P=>P.$('#went').textContent;
+const first=asked(1,true,[]),then=said=>asked(3,true,said);
+const pictures=(log,news)=>[picture(),picture(Object.assign({turn:2,active:'Ben',at:1,log,nlog:log.length},news))];
+// the same table for either seat: the person's page, or the friend's
+async function table(seat,log,news,said){
+    const S=seat=='Ada'?server({decision:5,view:first,frames:[picture()]}):friend('Ben',{ready:true,decision:5,view:first,frames:[picture()]});
+    const P=await page(S);await P.press('Pass');
+    await comes(P,then(said),6,{frames:pictures(log,news),pictures:2});await P.pass(8000);return P}
+Object.assign(SCENARIOS,{
+async whatWasCountered(){
+    for(const[seat,words]of[['Ada',['Your Doom Blade was countered.','Your ability of Deceit was countered.',"Ben's face-down card was countered."]],
+        ['Ben',["Ada's Doom Blade was countered.","Ada's ability of Deceit was countered.",'Your face-down card was countered.']]]){
+        const P=await table(seat,DOOM,{countered:NEWS},SAID),mine=l=>l.endsWith(' was countered.');
+        // the log, where the spell stands after what countered it
+        const lines=inLog(P).map(l=>l[0]);eq(lines.filter(mine),words,seat);
+        const at=lines.indexOf(words[0]);
+        assert(at>lines.findIndex(l=>l.startsWith('Ben cast Counterspell'))&&at<lines.indexOf('Ben played Island'),lines.join('\n'));
+        const told=since(P);eq(told.filter(mine),words,seat+' since');
+        assert(told.indexOf(words[0])>told.findIndex(l=>l.startsWith('Ben cast Counterspell')),told.join('\n'));
+        // the gold line, each once
+        eq(went(P).split('\n').map(l=>l.replace('Since your last action: ','')).filter(mine),words,seat+' gold')}
+    // an old replay has Forge's line and no more
+    const R=await page(watched(picture(),{frames:pictures(DOOM,{}),live:false,hash:'#g1'}));await R.pass(100);
+    eq(inLog(R).filter(l=>/countered/.test(l[0])),[])},
+async whichModes(){
+    const cast='Add To Stack: Ben cast Three Steps Ahead',log=['Turn: Turn 2 (Ben)',cast,cast];
+    const one=['Draw a card.','Draw a card.'],two=['Counter target spell.'];
+    const news={chose:[{n:'Three Steps Ahead',by:'Ben',mo:one},{n:'Three Steps Ahead',by:'Ben',mo:two}]};
+    const chose=mo=>({kind:'chose',text:['Ben Three Steps Ahead',...mo].join('\n')});
+    const said=[...turns(log[0],cast),chose(one),...turns(cast),chose(two),...turns('Turn: Turn 3 (Ada)')],line='Ben cast Three Steps Ahead';
+    for(const seat of['Ada','Ben']){
+        const P=await table(seat,log,news,said);
+        eq(inLog(P).filter(l=>l[0]==line),[[line,...one],[line,...two]],seat);
+        eq(since(P).slice(1,-1),[line,...one.map(m=>'\u2003'+m),line,...two.map(m=>'\u2003'+m)],seat+' since');
+        assert(!/Draw a card|Counter target/.test(went(P)),went(P))}
+    // who watches, with each spell in a picture of its own, and an old replay
+    const at=(n,chose)=>picture({turn:2,active:'Ben',at:n,log:n==1?log.slice(0,2):[cast],chose});
+    const W=await page(watched(picture(),{frames:[picture(),at(1,[news.chose[0]]),at(2,[news.chose[1]])],live:false,hash:'#g1'}));await W.pass(100);
+    W.$('#pos').value=2;W.$('#pos').oninput({target:W.$('#pos')});await W.pass(100);
+    eq(inLog(W).filter(l=>l[0]==line),[[line,...one],[line,...two]],'watched');
+    const R=await page(watched(picture(),{frames:pictures(log,{}),live:false,hash:'#g1'}));await R.pass(100);
+    eq(inLog(R).filter(l=>l.length>1),[]);
+    // news that come a picture after the cast line go to the latest such line, not to an older one without modes
+    const later=(n,log,more)=>picture(Object.assign({turn:2,active:'Ben',at:n,log},more));
+    const L=await page(watched(picture(),{frames:[picture(),later(1,[log[0],cast]),later(2,[cast]),later(3,[],{chose:[news.chose[0]]})],live:false,hash:'#g1'}));await L.pass(100);
+    L.$('#pos').value=3;L.$('#pos').oninput({target:L.$('#pos')});await L.pass(100);
+    eq(inLog(L).filter(l=>l[0]==line),[[line],[line,...one]],'a picture later')},
+async payingForWard(){
+    const yesNo=title=>{const v=ask('yesno',[{id:'yes',kind:'text',label:'yes'},{id:'no',kind:'text',label:'no'}],{cards:CARDS,
+        stack:[{card:4,name:'Emeritus of Ideation',by:'Ben',text:'Ward {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)'},
+        {card:3,name:'Doom Blade',by:'Ada',text:'Doom Blade (3) - Destroy Emeritus of Ideation (4).'}]});v.question.title=title;v.you.life=v.them.life=20;return v};
+    const labels=P=>P.names('#ch').length?P.names('#ch'):P.names();
+    for(const[cost,yes]of[['{2}','Pay {2}'],['Pay 3 life','Pay 3 life']]){
+        const P=await page(server({decision:5,view:yesNo(`Pay ${cost} for Tomakul Honor Guard: ? If not, your Doom Blade is countered.`),cards:CARDS}));
+        eq([P.q(),labels(P)],[`${yes} for Tomakul Honor Guard? If not, your Doom Blade is countered.`,[yes,'Do not pay']]);
+        eq(P.$('#mid').querySelectorAll('.ward').length,0,'nothing is left to keep ready')}
+    // nor while what pays it is picked, but a cost of another card leaves it
+    for(const[title,notes]of[['COST for Emeritus of Ideation: discard a card',0],['COST for Doom Blade: discard a card',1]]){
+        const v=yesNo(title);v.question.kind='choose';v.question.choices=[{id:'#0',kind:'card',label:'Shock',card:{id:9,name:'Shock',zone:'Hand',mine:true}}];
+        const C=await page(server({decision:5,view:v,cards:CARDS}));
+        eq(C.$('#mid').querySelectorAll('.ward').length,notes,title)}
+    // what counts on nothing of yours asks as before
+    const Q=await page(server({decision:5,view:yesNo('Pay {2} for Tomakul Honor Guard: ?'),cards:CARDS}));
+    eq(labels(Q),['yes','no'])},
+async startsWithMe(){
+    const decks=['control_lantern','red'],store=keeps();
+    const menu=more=>server(Object.assign({id:'',people:null,frames:[],running:false,decks,store},more));
+    const seats=P=>[P.$('#ada').value,P.$('#ben').value];
+    const S=menu(),P=await page(S);eq(seats(P),['me','ai']);
+    P.$('#ada').value='ai';P.$('#ada').onchange();await P.press(P.$('#go'));
+    eq(seats(await page(menu())),['ai','ai'],'what was chosen comes first');
+    // where nobody can sit down, there is no Me to start with
+    const old=await page(menu({person:false,store:keeps()}));
+    eq([old.$('#ada').children.map(o=>o.value).includes('me'),old.$('#ada').value],[false,'ai'])}})}
 Object.assign(SCENARIOS,{
 async triggersByForge(){
     const S=server({decision:5,view:triggers(3)});
@@ -8942,10 +9023,118 @@ class Seat(unittest.TestCase):
     def test_a_cost_that_cannot_be_paid(self):
         self.played('costNotPayable')
 
+    def test_what_was_countered(self):
+        self.played('whatWasCountered')
+
+    def test_paying_for_ward(self):
+        self.played('payingForWard')
+
+    def test_which_modes_were_chosen(self):
+        self.played('whichModes')
+
+    def test_a_new_game_starts_with_me(self):
+        self.played('startsWithMe')
+
+    def test_whose_cards_and_how_many(self):
+        def asked(title, *mine, zone=None):
+            zone = zone or ('Hand' if 'hand' in title else 'Graveyard')
+            cards = [
+                dict(
+                    id='#%d' % i,
+                    kind='card',
+                    label='x',
+                    card=dict(id=i + 1, name='N', mine=m, zone=zone),
+                )
+                for i, m in enumerate(mine)
+            ]
+            v = view('choose', cards, you=dict(name='Ada'), them=dict(name='Ben'))
+            v['question']['title'] = title
+            return ['question', v]
+
+        titles = [
+            ('Select a card from your graveyard', False),
+            ('Choose a card from their hand', False, False),
+            ('Select a card from your graveyard', True),
+            ('Select a card from your graveyard', True, False),
+        ]
+        self.assertEqual(
+            [q['text'] for q in pure(*[asked(*t) for t in titles])],
+            [
+                "Select a card from Ben's graveyard",
+                "Choose a card from Ben's hand",
+                'Select a card from your graveyard',
+                'Select a card from your graveyard',
+            ],
+        )
+
+        # a card's own text, asked about creatures of the other player: it is not about their cards
+        for text in (
+            'Fire Prophecy deals 3 damage to target creature. You may put a card from your hand '
+            'on the bottom of your library.',
+            'Heated Argument deals 6 damage to target creature. You may exile a card from your '
+            'graveyard.',
+            'Exile this card from your graveyard: Put two +1/+1 counters on target creature.',
+        ):
+            title = 'TARGET for Card: ' + text
+            got = pure(asked(title, False, False, zone='Battlefield'))[0]['text']
+            self.assertNotIn("Ben's", got)
+
+        def board(*names):
+            bf = [dict(id=i, name=n) for i, n in enumerate(names)]
+            return dict(you=dict(name='Ada', battlefield=bf), them=dict(name='Ben'))
+
+        gone = ['Zone Change: %s (%d) was put into Graveyard from Battlefield.']
+        for name in ('Grizzly Bears', 'Soldier Token'):
+            after = board()
+            after['said'] = [dict(kind='log', text=gone[0] % (name, i)) for i in range(2)]
+            self.assertEqual(
+                pure(['losses', board(name, name), after]), [['You lost %s (2).' % name]]
+            )
+
+    def test_a_countered_ability_stands_after_what_countered_it(self):
+        news = [dict(n='Sedgemoor Witch', by='Ben', ability=True)]
+        attack = 'Combat: Ben assigned Sedgemoor Witch (164) to attack Ada.'
+        for resolved in (
+            "Resolve Stack: Disallow (5) - Counter Sedgemoor Witch (164)'s ability.",
+            'Resolve Stack: Ward\u2014Pay 3 life. (Whenever this permanent becomes the target of a '
+            'spell or ability an opponent controls, counter it unless that player pays 3 life.)',
+            # what Table.seen gives in place of both while a person plays
+            # (TableTest.aCounteredAbilityIsPlacedByAFixedText)
+            'Resolve Stack: An ability is countered.',
+        ):
+            log = ['Add To Stack: Ada cast Disallow targeting [Bear (3)]', resolved, attack]
+            told = [a['text'] for a in pure(['actions', [frame(0, log, countered=news)], [], {}, 0])[0]]
+            at = told.index("Ben's ability of Sedgemoor Witch was countered.")
+            self.assertTrue(told[at - 1].startswith('Ada cast Disallow'), told)
+            self.assertTrue(told[at + 1].startswith('Ben attacked'), told)
+        # a counter on a permanent is not a counter of anything
+        log = ['Resolve Stack: Put a +1/+1 counter on it.', attack]
+        told = pure(['actions', [frame(0, log, countered=news)], [], {}, 0])[0]
+        self.assertEqual(told[-1]['text'], "Ben's ability of Sedgemoor Witch was countered.")
+
+    def test_a_target_of_many_lines_keeps_its_cast(self):
+        # Forge ends the lines of a card's text with both signs
+        entry = (
+            'Add To Stack: Ada cast Counterspell targeting [Choose one \u2014\r\n'
+            '\u2022 Exile all cards.\r\n\r\n Jund Charm deals 2 damage to each creature.]'
+        )
+        v = view(turn=1, you=dict(name='Ada', battlefield=[]), them=dict(name='Ben', battlefield=[]))
+        v['said'] = [dict(kind='log', text=entry), dict(kind='countered', text='Ben Jund Charm')]
+        told = pure(['since', v])[0]
+        self.assertEqual(
+            told, ['Ada cast Counterspell -> a spell', "Ben's Jund Charm was countered."]
+        )
+
     def test_whose_graveyard(self):
         def asked(what, *mine):
+            zone = next((z for z in ('hand', 'library') if 'your ' + z in what), 'graveyard')
             cards = [
-                dict(id='#%d' % i, kind='card', label='x', card=dict(id=i + 1, name='N', mine=m))
+                dict(
+                    id='#%d' % i,
+                    kind='card',
+                    label='x',
+                    card=dict(id=i + 1, name='N', mine=m, zone=zone.title()),
+                )
                 for i, m in enumerate(mine)
             ]
             v = view('choose', cards, you=dict(name='Ada'), them=dict(name='Ben'))

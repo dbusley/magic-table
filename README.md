@@ -15,7 +15,7 @@ Forge is an open-source rules engine. It deals the cards and enforces the rules.
 For Windows 10 and 11. You play against Forge's AI in your browser. You need no Java, no Python and no Git.
 
 1. Open [the latest release](https://github.com/dbusley/magic-table/releases/latest) and download `Magic-Table-VERSION-windows.exe`.
-2. Open the file. It is not signed, so Windows may say `Windows protected your PC` because it does not know the publisher. Press `More info`, then `Run anyway`. Do this only for a file that you got from the page above. Beside it is its SHA-256, in the file that ends in `.sha256`.
+2. Open the file. It is not signed, so Windows may say `Windows protected your PC` because it does not know the publisher. Press `More info`, then `Run anyway`. Or it says `The publisher could not be verified`: press `Run`. Do this only for a file that you got from the page above. Beside it is its SHA-256, in the file that ends in `.sha256`.
 3. It installs for you alone and asks for no administrator's password. There is an entry `Magic Table` in the Start menu and on the desktop.
 4. Start it. A window with text opens, and then your browser with the New game window. The first start, and the first one after an update, takes about a minute, because it unpacks the cards.
 5. To stop, close the window with the text. A running game stops too, and is not in the list of games then. Finished games stay.
@@ -86,7 +86,7 @@ On a Mac, double-click `magic-table-java.command`. On Linux, run it in this fold
 
     ./magic-table-java.command
 
-It finds the JDK, unpacks the card data if needed and starts the app, which opens a menu in your browser. Pick a deck and a pilot for Ada and Ben, and press Start. To play yourself, pick `Me` for one seat. Leave the Terminal window open while you play. Ctrl+C stops the app.
+It finds the JDK, unpacks the card data if needed and starts the app, which opens a menu in your browser. Pick a deck and a pilot for Ada and Ben, and press Start. The first time, Ada is `Me`, which is you, and Ben is Forge's AI. Leave the Terminal window open while you play. Ctrl+C stops the app.
 
 The first start needs a network and can take a few minutes. Without a JDK 21 it asks before it installs one with Homebrew. For a local model, start LM Studio's server first, because this file does not.
 

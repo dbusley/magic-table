@@ -8,14 +8,23 @@ import forge.card.*;
 import forge.deck.*;
 import forge.game.*;
 import forge.game.card.*;
+import forge.game.ability.effects.CounterEffect;
+import forge.game.event.GameEvent;
 import forge.game.event.GameEventPlayerPriority;
+import forge.game.event.GameEventSpellAbilityCast;
+import forge.game.event.GameEventSpellRemovedFromStack;
 import forge.game.player.*;
+import forge.game.spellability.SpellAbility;
+import forge.game.spellability.SpellAbilityView;
+import forge.game.zone.MagicStack;
 import forge.util.*;
 import java.io.*;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Consumer;
 import java.util.zip.GZIPOutputStream;
 
 public class Duel {
@@ -149,6 +158,66 @@ public class Duel {
         });
   }
 
+  /** Something countered, or the modes of a spell put on the stack. Both are public (spec 105). */
+  record News(boolean countered, String name, String by, boolean ability, List<String> modes) {}
+
+  static void tell(Game g, Consumer<News> to) {
+    g.subscribeToEvents(
+        new Object() {
+          private final Map<SpellAbilityView, News> stacked = new HashMap<>();
+
+          // Not the events' own classes: Forge's log listens for GameEvent, and what is subscribed
+          // for it later hears after the log has its line.
+          @Subscribe
+          void event(GameEvent event) {
+            if (event instanceof GameEventSpellAbilityCast cast) {
+              for (var on : g.getStack()) {
+                SpellAbility sa = on.getSpellAbility();
+                if (!sa.getView().equals(cast.sa())) continue;
+                var host = sa.getHostCard();
+                String name = host.isFaceDown() ? "" : host.getName();
+                String by = sa.getActivatingPlayer().getName();
+                List<String> modes = sa.isSpell() ? SeatView.modes(sa) : List.of();
+                stacked.put(cast.sa(), new News(true, name, by, !sa.isSpell(), List.of()));
+                if (!modes.isEmpty()) to.accept(new News(false, name, by, false, modes));
+              }
+            } else if (event instanceof GameEventSpellRemovedFromStack gone
+                && gone.sa() != null
+                && countering()) {
+              News was = stacked.get(gone.sa());
+              if (was != null) to.accept(was);
+            }
+          }
+        });
+  }
+
+  /**
+   * Whether it is CounterEffect that takes something off the stack. Forge's event does not say so,
+   * its log names no card, and it says nothing of an ability.
+   */
+  private static boolean countering() {
+    String stack = MagicStack.class.getName();
+    return StackWalker.getInstance()
+        .walk(
+            frames ->
+                frames
+                    .dropWhile(f -> !f.getClassName().equals(stack))
+                    .dropWhile(f -> f.getClassName().equals(stack))
+                    .findFirst()
+                    .filter(f -> f.getClassName().equals(CounterEffect.class.getName()))
+                    .isPresent());
+  }
+
+  /** What the pictures have still to tell, for each game. */
+  private static final Map<Game, Queue<News>> NEWS =
+      Collections.synchronizedMap(new WeakHashMap<>());
+
+  static void gather(Game g) {
+    Queue<News> news = new ConcurrentLinkedQueue<>();
+    NEWS.put(g, news);
+    tell(g, news::add);
+  }
+
   /** Loads Forge's card data. For main and for DeckCheck. */
   static void cards() {
     Lang.createInstance("en-US");
@@ -212,6 +281,7 @@ public class Duel {
     Game g = m.createGame();
     g.setNoGUIUser();
     if (commanders) watch(g);
+    gather(g);
     if (ai1 || ai2) {
       g.AI_FLAT_MONTE_CARLO = true;
       g.AI_FLAT_MONTE_CARLO_MAX = true;
@@ -248,7 +318,7 @@ public class Duel {
                               else if (key.equals(admin))
                                 rep =
                                     c.contains("spectate")
-                                        ? spectate(g)
+                                        ? picture(g)
                                         : c.contains("full")
                                             ? log(g)
                                                 + "\n=====SEAT1\n"
@@ -461,6 +531,32 @@ public class Duel {
     for (forge.game.card.Card c : new ArrayList<>(p.getCardsIn(z)))
       b.append(b.length() > 1 ? "," : "").append(js(c, cb, info));
     return b.append(']').toString();
+  }
+
+  /** The picture that is asked for, with what was countered or chosen since the one before. */
+  static String picture(Game g) {
+    Queue<News> news = NEWS.get(g);
+    // While a cost is asked the board is an old one, so what is new waits.
+    boolean held =
+        g.getPlayers().stream()
+            .anyMatch(p -> p.getController() instanceof ClaudeController c && c.held != null);
+    // Counted first, so that the log of the picture has all that led to them.
+    int n = news == null || held ? 0 : news.size();
+    String picture = spectate(g);
+    if (n == 0 || picture.equals("{}")) return picture;
+    StringJoiner countered = new StringJoiner(",", ",\"countered\":[", "]").setEmptyValue("");
+    StringJoiner chose = new StringJoiner(",", ",\"chose\":[", "]").setEmptyValue("");
+    for (; n > 0; n--) {
+      News x = news.remove();
+      String who = "{\"n\":" + q(x.name()) + ",\"by\":" + q(x.by());
+      if (x.countered()) countered.add(who + (x.ability() ? ",\"ability\":true}" : "}"));
+      else {
+        StringJoiner modes = new StringJoiner(",", ",\"mo\":[", "]}");
+        x.modes().forEach(m -> modes.add(q(m)));
+        chose.add(who + modes);
+      }
+    }
+    return picture.substring(0, picture.length() - 1) + countered + chose + "}";
   }
 
   /**

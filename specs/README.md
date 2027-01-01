@@ -503,7 +503,7 @@ Not specs yet. In the order that seems most useful.
 54. **Two permissions that the page cannot name.** With Karador, Ghost Chieftain and Lurrus of the Dream-Den, a card in the graveyard is offered twice, once for each permission. Which one is used matters, and the page only calls them `(1 of 2)` and `(2 of 2)`. The view would have to say which card permits each. From spec 070.
 55. **A download for the Mac.** Spec 069 is the download for Windows. The Mac follows in a spec of its own: what is in it, how it is built without a warning that stops people, and how it is updated. From spec 069.
 56. **Models on Windows.** The download plays Forge's AI only. Local models, cloud models and the coach need Python, and Windows needs work of its own for it. From spec 069.
-57. **Host a friend from the Windows download.** It needs Tailscale Serve on Windows and a way to give `--friends` to the installed app. From spec 069.
+57. **Host a friend from the Windows download.** It needs Tailscale Serve on Windows and a way to give `--friends` to the installed app. From spec 069. Drafted as spec 110.
 58. **Card pictures for a friend.** A friend sees only names and text. The first one who played asked for the art. Built in spec 074: the app fetches the pictures of all cards of both decks when such a game starts, and the friend gets them all at the same moment, so that how fast one comes says nothing about a hand.
 59. **See what a card is on, what it copied, and what lies in the piles.** From the first game with a person as the friend. Built in spec 075.
 60. **Play from the middle.** From the third game with a friend: no panel at the bottom, and phases that can be clicked. Drafted as spec 076.
@@ -535,3 +535,13 @@ Not specs yet. In the order that seems most useful.
 86. **One place for what holds today.** `000-baseline.md` written again by topic, with the spec that each rule comes from, and this backlog split into what is open and what is done. Drafted as spec 106.
 87. **Big answers reach a friend faster.** The list for naming any card is 7.5 MB. Packed it is 1.7 MB. From the tests of spec 086. Built in spec 107.
 88. **See what the other player put down, and what it does.** A card of the other player has its text at once, both halves of a card have a name, and the line about what happened says the important things first. From the friend match of 2027-01-01. Drafted as spec 108.
+89. **Faster tests.** GitHub runs the Python tests and the Java tests at the same time and the Java tests once, and the slowest Java tests do their parts side by side. No test is dropped. Drafted as spec 109.
+90. **Both commanders in sight.** In Brawl and Commander both commanders stand at the top of the right column as whole cards, the whole game. The owner's wish after a game on 2027-01-01. Drafted as spec 111.
+91. **What a card holds in exile.** Portable Hole says on the board what it took, and the exiled card says what holds it. Noticed by the owner in a game on 2027-01-01. Drafted as spec 112.
+92. **Card pictures on the stack.** The top of the stack shows its card, and what lies below has a small picture. The owner's wish during a game on 2027-01-01. Drafted as spec 113.
+93. **Ask before an extra cost.** Casualty, conspire, offspring, multikicker, replicate, squad and harmonize are a choice for a person. Until then Forge's AI answers, and always pays. Found by the owner in a game on 2027-01-01. Drafted as spec 114.
+94. **Put a card where it goes.** For scry and surveil a card is dragged to the other pile, or the empty place there is clicked. From the owner's game on 2027-01-01. Drafted as spec 115.
+95. **Scry in any order, and what a Charm is aimed at.** A person orders the cards that stay on top or go to the bottom. The modes of a spell name their targets. From games on 2027-01-01. Drafted as spec 116.
+96. **A Done button you cannot miss.** The button that finishes a choice is large, gold and always at one place. From the owner's game on 2027-01-01. Drafted as spec 117.
+97. **Commander for four.** Three or four players at one table, the owner and up to three friends, with Forge's AI in the other seats. The owner's wish of 2027-01-01. Drafted as specs 118 (the table), 119 (the page) and 120 (the menu and the links).
+98. **Hide the log.** The column at the right can be hidden, and the board takes its room. From the owner on 2027-01-01. Drafted as spec 121.

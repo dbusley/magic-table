@@ -58,7 +58,7 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 .info{display:contents}.say{flex:1 1 calc(300px - var(--odds,0px));max-width:300px;min-width:150px;height:44px;padding:6px 10px;border:0;box-shadow:0 0 0 1px var(--edge);border-radius:12px 12px 12px 2px;text-align:left;font-size:12px;line-height:16px}.say span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #phases{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;padding:3px 16px;border-top:1px solid var(--line)}#whose{color:var(--dim);margin-right:8px}#phases button{flex:0 1 58px;min-width:0;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px 0 1px;background:none;border:0;color:var(--dim)}#phases svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}#phases span{font-size:11px;line-height:13px;white-space:nowrap;visibility:hidden}#phases button:hover span,#phases button:focus-visible span{visibility:visible}#phases button[aria-disabled=true]{cursor:default}#phases button[aria-disabled=true]:not([aria-current]){opacity:.55}#phases button[aria-current]{color:var(--gold)}#phases button[aria-current] svg{transform:scale(1.3)}#phases button[aria-current] span{visibility:visible;font-weight:700;text-decoration:underline}#phases button.go{box-shadow:0 0 0 2px var(--gold);border-radius:8px;color:var(--ink)}#phases button.go span{visibility:visible}
 aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}aside section{display:flex;flex-direction:column;flex:1;min-height:0;border-bottom:1px solid var(--line)}h2,summary{font-size:13px;margin:0;padding:9px 14px 5px;color:var(--dim);font-weight:600}summary{cursor:pointer}summary:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}.sc{overflow:auto;padding:0 14px 10px;flex:1;overflow-anchor:none}#log{max-height:40vh}
-.act{display:block;width:100%;padding:3px 2px;border:0;background:none;text-align:left;font-size:13px}.act:focus-visible{outline-offset:-2px}.why,.tag{font-style:normal;font-size:11px;margin-left:6px}.why{color:var(--gold);border-bottom:1px dotted}.tag{border:1px solid var(--red);border-radius:4px;padding:0 5px;white-space:nowrap}.l{font-size:12.5px;padding:2px 0;color:var(--dim)}.l.T{color:var(--ink);font-weight:650;padding-top:8px}
+.act{display:block;width:100%;padding:3px 2px;border:0;background:none;text-align:left;font-size:13px}.act>.mo{display:block;padding-left:1em}.act:focus-visible{outline-offset:-2px}.why,.tag{font-style:normal;font-size:11px;margin-left:6px}.why{color:var(--gold);border-bottom:1px dotted}.tag{border:1px solid var(--red);border-radius:4px;padding:0 5px;white-space:nowrap}.l{font-size:12.5px;padding:2px 0;color:var(--dim)}.l.T{color:var(--ink);font-weight:650;padding-top:8px}
 footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px;border-top:1px solid var(--line)}
 /* the graph of the chance to win (spec 081) */
 #curve{grid-column:1/-1;grid-row:3;position:relative;display:flex;gap:12px;height:72px;padding:6px 16px;border-top:1px solid var(--line);background:var(--bg)}#curve>div{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;line-height:12px;color:var(--dim);white-space:nowrap}#curve>svg{flex:1;min-width:0;height:100%;overflow:visible;cursor:pointer}#curve>p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -281,7 +281,7 @@ const name=m[1].replace(/ ?\(\d+\)$/,'').trim();return`${/^(Face-down card \(H\d
 function lives(before,after){const sides=v=>v&&v.you?[v.you,...[v.them].flat()]:[],was=new Map(sides(before).map(p=>[p.name,p.life||0])),out=[];
 sides(after).forEach((p,i)=>{const from=was.get(p.name),to=p.life||0;if(from!==undefined&&from!=to)out.push(`${i?p.name+"'s":'Your'} life went from ${from} to ${to}.`)});return out}
 // the log's entries as lines, each with its kind
-const entryLines=log=>log.flatMap(e=>{const k=(/^[A-Za-z ]+: /.exec(e)||[''])[0];return e.slice(k.length).split('\n').map(l=>k+l)});
+const entryLines=log=>log.flatMap(e=>{const k=(/^[A-Za-z ]+: /.exec(e)||[''])[0];return e.slice(k.length).split(/\r?\n/).map(l=>k+l)});
 const WENT=/^Zone Change: (.*) was put into (?:Graveyard|Exile) from Battlefield\.$/;
 // A sentence for each player who lost permanents since the last answer, yours first
 function losses(before,after){if(!before||!after)return[];
@@ -301,7 +301,8 @@ const ended=c=>{if(!/\bSaga\b/.test(c.type||''))return false;const text=(((befor
 const last=Math.max(0,...(text.match(/^[IV, ]+(?= \u2014)/gm)||[]).flatMap(x=>x.split(', ')).map(x=>['I','II','III','IV','V','VI'].indexOf(x.trim())+1)),lore=(c.counters||{}).LORE||0;
 return!!last&&(lore>=last||lore==last-1&&lines.some(l=>/^Add To Stack: \S+ triggered /.test(l)&&unnumbered(l).split(' triggered ')[1].split(' targeting ')[0]==c.name))};
 const out=sides(before).flatMap((p,i)=>{const count=new Map();for(const n of [...(p.battlefield||[]).map(c=>{if(here.has(c.id))return'';const n=named.get(c.id)||(hidden.includes(c)?'face-down card':'');if(!n||!ended(c))return n;done.push(`${n} is finished.`);return''}),...turned[i]])if(n)count.set(n,(count.get(n)||0)+1);
-let list=[...count].map(([n,k])=>k>1?`${k} ${n}s`:n=='face-down card'?'a '+n:n);if(!list.length)return[];
+// a name has no plural
+let list=[...count].map(([n,k])=>n=='face-down card'?k>1?`${k} ${n}s`:'a '+n:k>1?`${n} (${k})`:n);if(!list.length)return[];
 if(list.length>5)list=[...list.slice(0,4),`${list.length-4} more`];
 return`${i?p.name:'You'} lost ${list.length>1?list.slice(0,-1).join(', ')+' and '+list[list.length-1]:list[0]}.`});
 return[...done,...out]}
@@ -324,7 +325,11 @@ const same=now.every(c=>held.includes(c.i));if(!same)note(now);
 if(told.some(i=>!held.includes(i)&&!now.some(c=>c.i==i))){for(const i of told)nth[i]='';
 const list=[before,on].map(board=>board.filter(c=>told.includes(c.i))).find(x=>x.length==told.length);if(list)note(list)}
 was=!now.length?[]:same?held:now.map(c=>c.i);turn=f.turn;before=on;return nth})}
-function actions(frames,feed,cards,at,numbers=(t=>i=>t[i])(called(frames))){
+// What was countered (spec 105), as me reads it. x: {n,by,ability}. A face-down card has no name
+const counteredWords=(x,me)=>`${x.by==me?'Your':x.by+"'s"} ${x.ability?'ability of '+(x.n||'a face-down card'):x.n||'face-down card'} was countered.`;
+// The line of the cast that modes were chosen for: the earliest from `from` on without any, else the latest before it
+function modalLine(out,from,x){const fits=a=>!a.modes&&a.cast==x.by+' '+x.n;return out.slice(from).find(fits)||out.slice(0,from).reverse().find(fits)}
+function actions(frames,feed,cards,at,numbers=(t=>i=>t[i])(called(frames)),me=''){
 const out=[],used=new Set(),owner={},names=Object.keys(cards).sort((a,b)=>b.length-a.length),bare=s=>s.replace(/ \(\d+\)/g,'');
 let turn=0,active='',open=[];const came={};
 for(let i=0;i<=at&&i<frames.length;i++){const f=frames[i],players=f.players.map(p=>p.name);let j=0;const chosenNow=i?choosing(frames[i-1],f):[];
@@ -341,9 +346,14 @@ const chose=pick=>x=>!x.q&&(x.pick==pick||x.pick.startsWith(pick+' {')||x.pick.s
 const asked=(q,list)=>x=>x.q.startsWith(q)&&(list==null||x.pick.split('; ').some(s=>{const n=s.replace(/( -?\d+\/-?\d+| -> | blocks | loyalty | \().*$/,'');return n&&list.includes(n)}));
 if(i&&f.nlog-frames[i-1].nlog>40)add('','Some moves here may be missing','',-1);
 if(!f.log.some(l=>l.startsWith('Turn: '))){turn=f.turn;active=f.turn?f.active:''}
+// a countered spell stands where Forge says that it went, an ability where what counters it resolves, as Forge has no
+// line for it. What no line says of comes after the lines
+const countered=[...f.countered||[]],tell=(x,n)=>{countered.splice(countered.indexOf(x),1);add('',counteredWords(x,me),'',n).res=1};
 for(const full of costsAfter(entryLines(f.log))){const kind=(/^([A-Za-z ]+): /.exec(full)||['',''])[1],line=full.slice(kind?kind.length+2:0),n=j++;let m;const said=result(full);
 if(said)add('','= '+said,'',n).res=1;
 else if(wasted(full))add('',wasted(full),'',n).res=1;
+else if(kind=='Zone Change'&&/^Send countered spell to /.test(line)){const x=countered.find(x=>!x.ability);if(x)tell(x,n)}
+else if(kind=='Resolve Stack'&&/ - Counter |\bcounter (it|that)\b|^An ability is countered\.$/.test(line)&&countered.some(x=>x.ability))tell(countered.find(x=>x.ability),n)
 else if(kind=='Turn'&&(m=/^Turn (\d+) \((.*)\)/.exec(line))){turn=+m[1];active=m[2]}
 else if(kind=='Damage'&&(m=/^(.*?)(?: \(\d+\))? deals \d+ (non-combat |combat )?damage to (.*?)\.?$/.exec(line))){
 if(m[2]=='combat ')continue;const id=(/\((\d+)\)$/.exec(m[3])||[])[1];
@@ -359,12 +369,15 @@ const named=aimedAt(m[4]),said=named.length?listed(named):to=='a spell'?'':to,at
 if(to)why=[why,take(who,asked('TARGET for '+card+':'))].filter(x=>x).join('\n');
 const used=verb=='activated'&&f.stack.find(s=>s.kd=='ability'&&s.by==who&&s.n==card);
 const a=add(who,verb=='triggered'?`${who}'s ${card} triggered${at}.`:`${who} ${verb=='cast'?'cast':'used'} ${card}`+(to?' -> '+to:'')+(used?': '+effect(used,cards):''),why,n);
+if(verb=='cast')a.cast=who+' '+card;
 if(to)open.push({who,card,target,line:a})}
 else if(kind=='Land'&&(m=/^(\S+) played (.*)$/.exec(line))){const card=bare(m[2]);add(m[1],`${m[1]} played ${card}`,take(m[1],chose('play '+card)),n)}
 else if(kind=='Combat'&&(m=/^(\S+) assigned (.*) to (attack|block) (.*?)\.?$/.exec(line))){const list=bare(m[2]),other=bare(m[4]),hit=m[3]=='attack';
 add(m[1],hit?`${m[1]} attacked ${other} with ${list}`:`${m[1]} blocked ${other}${numbers(i,full)[(/\((\d+)\)$/.exec(m[4])||[])[1]]||''} with ${list}`,take(m[1],asked(hit?'ATTACK':'BLOCKS',hit?list:list+' '+other)),n)}
 else if(kind=='Discard'&&(m=/^(\S+) discards (.*?)\.?$/.exec(line))){const list=bare(m[2]);add(m[1],`${m[1]} discarded ${list}`,take(m[1],asked('DISCARD',list)),n)}
 else if(kind=='Mulligan'&&(m=/^(\S+) has (kept a hand of|mulliganed down to) (\d+) cards/.exec(line)))add(m[1],`${m[1]} ${m[2][0]=='k'?'kept':'mulliganed to'} ${m[3]} cards`,take(m[1],asked('KEEP?')),n)}
+countered.slice().forEach((x,k)=>tell(x,'k'+k));
+for(const x of f.chose||[]){const a=modalLine(out,start,x);if(a)a.modes=x.mo}
 // a card that is cast or played takes that line for itself, so that another of its name has its own. A token has none
 for(const[who,c]of arrived){const dead=i&&frames[i-1].players.some(p=>[...p.gy||[],...p.ex||[]].some(x=>x.i==c.i));let by;
 if(!c.k)for(let n=out.length-1;n>=0&&!by&&out[n].turn>=startTurn&&!(dead&&n<start);n--)if(!out[n].claimed&&castLine({who,card:c.n}).test(out[n].text))(by=out[n]).claimed=true;
@@ -534,15 +547,18 @@ const TITLES=[[/^Apply\? copy a creature with Spider-Man$/,'Copy a creature with
 [/^TARGET for ([^:]+): (?:CARDNAME)?$/,'Choose a target for $1.'],[/^Use trigger\? ([^:]+): *$/,'Use the trigger of $1?'],[/^TARGET for ([^:]+): /,'Choose a target for $1: '],[/^MODE for ([^:]+): $/,'Choose a mode for $1.'],
 [/^DISCARD to hand size$/,'Discard down to your hand size.'],[/^DISCARD (\d+), or 1 of type (.*)$/,'Discard $1 cards, or 1 $2.'],[/^DISCARD from (\w+) - (.*?): $/,'Choose what $1 discards for $2.'],[/^DISCARD (.*?): $/,'Choose what to discard for $1.'],
 [/^BOTTOM after mulligan$/,'Choose what goes to the bottom of your library.'],[/^Put into BOTTOM.*$/,'Choose what goes to the bottom. The rest stays on top.'],[/^Put into GRAVEYARD.*$/,'Choose what goes to your graveyard. The rest stays on top.'],
-[/^ORDER your triggers.*$/,'Which of your triggers happens first? Pick them in that order.'],[/^NAME a card for ([^:]+): .*$/,'Name a card for $1.'],[/^X for (.*)$/,'Choose X for $1.'],[/^PAY for (.*): which effect\?$/,'Which effect of $1 do you pay for?'],[/^Pay (?=(?:Pay|Sacrifice|Discard|Return|Exile|Tap|Reveal|Remove) )(.*?) for (.+?): \?$/,'$1 for $2?'],[/^(Pay .*?) for (.+?): \?$/,'$1 for $2?'],[/^: /,''],[/^(?:[^:]*: )?([^:]*): If a commander is in a graveyard or in exile .*$/,'$1 was put into your graveyard or into exile. Put it into the command zone?']];
+[/^ORDER your triggers.*$/,'Which of your triggers happens first? Pick them in that order.'],[/^NAME a card for ([^:]+): .*$/,'Name a card for $1.'],[/^X for (.*)$/,'Choose X for $1.'],[/^PAY for (.*): which effect\?$/,'Which effect of $1 do you pay for?'],[/^Pay (?=(?:Pay|Sacrifice|Discard|Return|Exile|Tap|Reveal|Remove) )(.*?) for (.+?): \?( If not, .*)?$/,'$1 for $2?$3'],[/^(Pay .*?) for (.+?): \?( If not, .*)?$/,'$1 for $2?$3'],[/^: /,''],[/^(?:[^:]*: )?([^:]*): If a commander is in a graveyard or in exile .*$/,'$1 was put into your graveyard or into exile. Put it into the command zone?']];
 // what a person gives up to pay a cost (spec 096)
 const costs=view=>/^COST for /.test((view.question||{}).title||'');
 // 'sacrifice 1 token' for Fountainport is 'Sacrifice a token for Fountainport.'
 function costWords(view,title){const[,name,what]=/^COST for ([^:]*): (.*)$/.exec(title),cards=(view.question.choices||[]).map(c=>c.card||{});
 let text=/^collect evidence /.test(what)?'Exile cards from your graveyard':what.replace(/^(\w+) 1 (?=(\S))/,(all,verb,first)=>`${verb} ${/[aeiou]/i.test(first)?'an':'a'} `);
-if(cards.length&&cards.every(c=>c.mine===false))text=text.replace(/from (your|a) (graveyard|hand|library)/,`from ${[view.them].flat()[0].name}'s $2`);
 // a face-down card has no name
 return`${text[0].toUpperCase()+text.slice(1)} for ${name||'a face-down card'}.`}
+// Forge's words for whose cards a question is about can be wrong. A view leaves `mine` out where it is false.
+// The words may be a card's text about something else, so the cards that are offered must lie where they say
+function whose(view,text){const cards=(view.question.choices||[]).map(c=>c.card),words=/\bfrom (?:your|a|their|the|an opponent's|[Oo]pponent's) (graveyard|hand|library)\b/,zone=(words.exec(text)||[])[1];
+return zone&&cards.length&&cards.every(c=>c&&!c.mine&&(c.zone||'').toLowerCase()==zone)?text.replace(words,`from ${[view.them].flat()[0].name}'s $1`):text}
 // the card that a title names, or words for it
 const about=title=>(/^(?:TARGET for |MODE for |Use trigger\? )?([^:?]+): /.exec(title)||['','this card'])[1];
 const unnumbered=x=>x.replace(/ \(\d+\)| id\d+/g,'');
@@ -584,7 +600,7 @@ else if(q.kind=='block')text='Which creatures block?';
 else if(shape(view)=='piles')text=`${piled2(view).word} ${q.choices.length}: which cards do you keep on top?`;
 else if(costs(view))text=costWords(view,text);
 else{const name=about(text);text=text.replace(`DISCARD from ${view.you.name} - `,'DISCARD ');const rule=TITLES.find(([re])=>re.test(text));if(rule)text=text.replace(...rule);text=unnumbered(unmarked(text).replace(/CARDNAME|NICKNAME/g,name))}
-return{text,from:q.min||0,to:q.max||0}}
+return{text:whose(view,text),from:q.min||0,to:q.max||0}}
 // The choices in words, in the table's order. Only those that the view says the same about are one entry.
 function choices(view){
 const q=view.question||{},sides=[view.you,...[view.them].flat()],foe=sides[1].name,field={},found=new Map(),seen={},on=sides.flatMap(s=>s.battlefield||[]),fights=view.combat||[],stack=view.stack||[];
@@ -615,6 +631,9 @@ const hurt=card.creature&&card.damage?n+pt(card):n;
 // yes and no do not answer whether to keep a hand
 if(c.kind=='text'&&/^KEEP\? /.test(q.title||''))text={yes:'Keep',no:'Mulligan'}[c.label]||text;
 if(c.kind=='text'&&shock)text={yes:'Pay '+pays[1],no:'It enters tapped'}[c.label]||text;
+// ward, and other counters unless they are paid for: the table says what happens without paying
+const unless=c.kind=='text'&&/^Pay (.*?) for .+?: \? If not, /.exec(q.title||'');
+if(unless)text={yes:(/^[A-Z]/.test(unless[1])?'':'Pay ')+unless[1],no:'Do not pay'}[c.label]||text;
 if(c.kind=='play'||c.kind=='cast'){const way=(c.text||'').replace(/(^|, )idle$/,'');text=c.kind=='play'?`Play ${n}`:`Cast ${n}`+(way?' with '+way:'')+(c.cost?', '+c.cost:'');hint=card.zone=='Hand'?'':`From ${card.mine?'your':foe+"'s"} ${(card.zone||'').toLowerCase()}`.replace(/From .* exile/,'From exile')
 // a commander costs {2} more for each time it was cast from the command zone
 if(card.zone=='Command'){hint+=' zone';const cast=c.kind=='cast'&&card.mine&&((view.you.commanders||[]).find(x=>x.name==card.name)||{}).cast;
@@ -878,10 +897,12 @@ const shownLine=(x,name)=>`You were shown ${name}'s ${(x.zone||'').toLowerCase()
 // frames has the pictures of the game so far: after combat only they say who attacked
 function since(view,frames=[],before){
 const said=view.said||[],now=pictured(view),tables=called([...frames,now]),drawn=new Map(frames.flatMap((f,i)=>entryLines(f.log).map(l=>[l,tables[i]])));
-const moves=new Map(actions([now],[],view.cards||{},0,(_,line)=>drawn.get(line)||tables[frames.length]).map(a=>[a.key,a.text])),out=[];let n=0;
-for(const x of said){if(x.kind=='revealed')out.push(shownLine(x,[view.them].flat()[0].name));
+const moves=new Map(actions([now],[],view.cards||{},0,(_,line)=>drawn.get(line)||tables[frames.length]).map(a=>[a.key,a.text])),out=[],chose=[];let n=0;
+for(const x of said){if(x.kind=='countered'){const m=/^(\S+) (ability of )?(.*)$/.exec(x.text);out.push(counteredWords({by:m[1],ability:m[2],n:m[3]},now.players[0].name))}
+else if(x.kind=='chose'){const[head,...mo]=x.text.split('\n'),m=/^(\S+) (.*)$/.exec(head);chose.push({by:m[1],n:m[2],mo})}
+else if(x.kind=='revealed')out.push(shownLine(x,[view.them].flat()[0].name));
 else if(x.kind=='ordered')out.push(`Forge put your ${x.n} triggers in order.`);
-else if(x.kind=='log')for(const line of x.text.split('\n')){const move=moves.get('0:'+n++);if(TURN.test(line))out.push(line);else if(move)out.push(move)}}
+else if(x.kind=='log')for(const line of x.text.split(/\r?\n/)){const move=moves.get('0:'+n++);if(TURN.test(line))out.push(line);else if(move)out.push(move)}}
 if(before){const was=pictured(before),lay=new Set(was.players.flatMap(p=>p.bf.map(c=>c.i))),dead=new Set(was.players.flatMap(p=>[...p.gy||[],...p.ex||[]].map(c=>c.i)));
 for(const x of choosing(was,now)){let to=out.length,own=-1;const next=out.findIndex(l=>TURN.test(l));
 // only a card that came since has its line here, and a token has none
@@ -890,6 +911,9 @@ if(!x.token&&!lay.has(x.id)&&!dead.has(x.id))for(let i=out.length-1;i>=0&&own<0;
 // already, only what is its own tells of it
 if(own>=0)to=own+1;else if(lay.has(x.id)?(before.stack||[]).some(s=>s.card==x.id):was.stack.length){if(next>=0)to=next}
 else if(x.token&&!lay.has(x.id))for(let i=out.length-1;i>=0;i--)if(USED_LINE.test(out[i])){to=i+1;break}out.splice(to,0,x.text)}}
+// each spell's modes go below its own cast line, set in. Last, as what is put in above looks for the cast line
+const taken=new Set();for(const x of chose){const i=out.findIndex((l,i)=>!taken.has(i)&&castLine({who:x.by,card:x.n}).test(l));if(i<0)continue;let j=i+1;
+out.splice(j,0,...x.mo.map(t=>'\u2003'+t));for(const t of[...taken].sort((a,b)=>b-a))if(t>i){taken.delete(t);taken.add(t+x.mo.length)}taken.add(i)}
 return out}
 // The sentence for an attack that did not happen, as no question said so. `sent` is the last answer.
 function wentBy(before,after,sent){
@@ -913,17 +937,17 @@ const me=(view.you||{}).name,out=[],add=(at,text)=>out.push({at,text}),last=re=>
 let turn=0,whole=null;const things=[];
 list.forEach((x,at)=>{const m=TURN.exec(x);
 if(m){turn=0;if(before&&m[2]!=me&&+m[1]>(before.turn||0)&&+m[1]<view.turn){turn=+m[1];whole={at,n:turn,who:m[2]}}}
-else if(turn&&!/^You were shown /.test(x)&&!ORDERED.test(x))things.push([at,x])});
+else if(turn&&!/^You were shown |^\u2003/.test(x)&&!ORDERED.test(x))things.push([at,x])});
 if(whole&&!things.length)add(whole.at,`${whole.who} did nothing on ${own[whole.n]||whole.who+"'s turn"}.`);
 // the cards that went and what did nothing have sentences of their own
 const chose=before?choosing(pictured(before),pictured(view)).map(x=>x.text):[];
-let shown=things.filter(([,x])=>!/^= .* went to (the graveyard|exile)$| did nothing: /.test(x)&&!chose.includes(x)).slice(-3);
+let shown=things.filter(([,x])=>!/^= .* went to (the graveyard|exile)$| did nothing: | was countered\.$/.test(x)&&!chose.includes(x)).slice(-3);
 // a life total is told once: by the things if they tell it from end to end, else as one sentence
 for(const s of lives(before,view)){const name=s.startsWith('Your ')?me:s.split("'s life")[0],line=new RegExp(`^= ${name} went from (-?\\d+) to (-?\\d+) life$`),l=shown.map(([,x])=>line.exec(x)).filter(x=>x),m=/from (-?\d+) to (-?\d+)\.$/.exec(s);
 if(l.length&&l[0][1]==m[1]&&l[l.length-1][2]==m[2])continue;shown=shown.filter(([,x])=>!line.test(x));add(last(new RegExp(`^= ${name} went from `)),s)}
 for(const[at,x]of shown)add(at,x.replace(/^= /,'').replace(new RegExp(`^${me} went `),'You went ').replace(/([^.!?])$/,'$1.'));
 for(const s of losses(before,view))add(last(/^= .* went to (the graveyard|exile)$/),s);
-list.forEach((x,at)=>{if(/ did nothing: /.test(x))add(at,x)});
+list.forEach((x,at)=>{if(/ did nothing: | was countered\.$/.test(x))add(at,x)});
 for(const s of wentBy(before,view,sent))add(-1,s);
 for(const x of chose)add(list.includes(x)?list.indexOf(x):list.length,x);
 return out.sort((a,b)=>a.at-b.at).map(x=>x.text)}
@@ -1223,14 +1247,14 @@ for(const e of [...box.children])if(!want.has(e))e.remove();nodes.forEach((e,i)=
 if(ref&&box.scrollTop)box.scrollTop+=ref.getBoundingClientRect().top-y}
 function happened(own){const box=$('#acts'),have=new Map([...box.children].map(e=>[e.dataset.key,e])),turns=new Map(),nodes=[];
 const node=(key,tag,cls,sig,fill)=>{let e=have.get(key);if(!e||e.tagName!=tag){e=el(tag.toLowerCase(),cls);e.dataset.key=key;if(tag=='BUTTON')e.type='button'}if(e.sig!==sig){e.sig=sig;e.textContent='';fill(e)}return e};
-const list=actions(G.frames,G.feed,G.cards,at);
+const list=actions(G.frames,G.feed,G.cards,at,undefined,G.me);
 // what the person was shown has no line in the log
 for(const[i,x]of(G.shown||[]).entries()){const f=G.frames[x.pictures-1];if(!f||x.pictures>at+1)continue;const k=list.findIndex(a=>parseInt(a.key)>=x.pictures);list.splice(k<0?list.length:k,0,{key:'r'+i,turn:f.turn,active:f.active,text:shownLine(x,other()),why:'',label:''})}
 // how the coach did, once the game is over. The first of these lines is the first of the game
 for(const[i,x]of(G.live?[]:reviewed(G.coach)).entries()){const f=G.frames[Math.max(0,x.at-1)];if(!f||x.at>at+1)continue;const k=list.findIndex(a=>parseInt(a.key)>=x.at);list.splice(k<0?list.length:k,0,{key:'c'+i,turn:x.at?f.turn:0,active:f.active,text:x.text,why:x.why,label:''})}
 for(const a of list){if(!turns.has(a.turn))turns.set(a.turn,[]);turns.get(a.turn).push(a)}
 for(const[turn,lines]of [...turns].reverse()){const title=turn?own[turn]||`${lines[0].active}'s turn`:'Opening hands';nodes.push(node('h'+turn,'DIV','l T',title,e=>e.textContent=title));
-for(const a of lines)nodes.push(node(a.key,a.why?'BUTTON':'DIV','act',[a.text,a.why,a.label].join('\n'),e=>{e.append(el('span','',a.text));if(a.why){e.dataset.why=a.why;e.append(el('i','why','why'))}if(a.label)e.append(el('em','tag',a.label))}))}
+for(const a of lines)nodes.push(node(a.key,a.why?'BUTTON':'DIV','act',[a.text,a.why,a.label,...a.modes||[]].join('\n'),e=>{e.append(el('span','',a.text));for(const t of a.modes||[])e.append(el('span','mo',unmarked(t)));if(a.why){e.dataset.why=a.why;e.append(el('i','why','why'))}if(a.label)e.append(el('em','tag',a.label))}))}
 keep(box,nodes)}
 function phases(f){const now=f.turn?phaseOf(f):'';$('#whose').textContent=f.turn?`${f.active}'s turn`:'Opening hands';
 for(const b of document.querySelectorAll('#phases button')){if(b.dataset.p==now)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');b.setAttribute('aria-disabled',nextPhase(G.frames,at,b.dataset.p)<0)}}
@@ -1420,7 +1444,9 @@ if(x&&(q.view.question.choices||[]).some(c=>c.card&&c.card.id==x.card&&c.card.zo
 // an ability is a flat box: who uses what, and what it does as the large text
 if(flat)e.append(el('em','',source(s,cameFrom(asked?[...G.frames,f]:G.frames.slice(0,at+1),s))+(says?', '+says:'')),el('span','',effect(s,G.cards)));else{e.append(el('span','',s.n+(says?' '+says:'')),el('em','',` by ${s.by}`));for(const text of s.mo||[])e.append(el('b','mo',unmarked(text)))}
 e.dataset.n=s.n;into.append(e)});
-const note=G.part&&live&&playing?wardNote(f.stack,G.me):'';if(note)m.append(el('p','ward',note));
+// while the payment is asked for, or what pays it, there is nothing left to keep ready
+const title=asked&&q.view.question.title||'',paying=/^Pay .*: \?/.test(title)||f.stack.some(s=>/^Ward/.test(s.d||'')&&title.startsWith(`COST for ${s.n}: `));
+const note=G.part&&live&&playing&&!paying?wardNote(f.stack,G.me):'';if(note)m.append(el('p','ward',note));
 onScreen=f;drawHeap();waitShow();
 phases(f);happened(own);
 const O=$('#log'),was=O.scrollTop,tall=O.scrollHeight;O.textContent='';for(let i=at;i>=0;i--)for(const l of [...G.frames[i].log].reverse()){const t=l.startsWith('Turn:');if(/^(Player Control|Match Result|Replacement Effect)|Match Duration/.test(l))continue;O.append(el('div','l'+(t?' T':''),logLine(l,own).replace(/^(Add To Stack|Turn|Land|Combat|Zone Change|Resolve Stack|Life|Mulligan): (Life: )?/,(_,k)=>k=='Resolve Stack'?'Resolves: ':'')))}if(was)O.scrollTop=was+O.scrollHeight-tall;
@@ -1910,6 +1936,8 @@ addEventListener('keyup',e=>{if(e.key==' '&&spaced){spaced=false;e.preventDefaul
 function unlinked(){quit=true;yours(false,false);const n=$('#nolink');shelf.append(...[...document.body.children].filter(e=>e!=n));n.hidden=false}
 // another link pasted into this tab changes only the part after #, which loads nothing
 addEventListener('hashchange',()=>{if(friend||quit)location.reload()});
+// the open graph stands above the footer, also when a narrower window has made that higher
+new ResizeObserver(()=>$('#curve').style.setProperty('--foot',$('footer').offsetHeight+'px')).observe($('footer'));
 // as after a change of the window's size: the board measures itself again
 $('#odds').onclick=()=>{opened=!opened;draw();pane();newest();reach();document.documentElement.style.minHeight='';hold()};
 // a click goes to the nearest turn, as the slider would. It pins no box of words
@@ -1961,7 +1989,7 @@ if(O.error&&!O.running&&!M.open&&!B.open&&O.error!=closed){$('#bad').textContent
 // the decks and pilots of the format. With a commander only people and Forge's AI can play (specs 062 and 097)
 function lists(){const f=(O.formats||[]).find(x=>x.id==$('#format').value),models=f?[]:O.models,offered=f||O;
 const kept=touched?{}:recall(),was=(items,k,def)=>items.some(x=>x[0]===kept[k])?kept[k]:def,d=offered.decks.map(x=>[x.id,x.name]),p=(O.person?[['me','Me']]:[]).concat(O.friends?[['friend','A friend']]:[],models.map(m=>['local:'+m,m]),[['ai',"Forge's AI"]]);
-const gem=models.find(m=>/gemma/i.test(m))||models[0];fill($('#deck_a'),d,was(d,'deck_a',f?'':'control_lantern'));fill($('#deck_b'),d,was(d,'deck_b',f?'':'red'));fill($('#ada'),p,was(p,'ada',gem?'local:'+gem:'ai'));fill($('#ben'),p,was(p,'ben','ai'));
+const gem=models.find(m=>/gemma/i.test(m))||models[0];fill($('#deck_a'),d,was(d,'deck_a',f?'':'control_lantern'));fill($('#deck_b'),d,was(d,'deck_b',f?'':'red'));fill($('#ada'),p,was(p,'ada',O.person?'me':gem?'local:'+gem:'ai'));fill($('#ben'),p,was(p,'ben','ai'));
 const no=$('#nomodel span');no.dataset.old=no.dataset.old||no.textContent;no.textContent=O.nomodel||no.dataset.old;$('#nomodel').hidden=!!f||O.models.length>0;touched=true;alone()}
 // The coach, for one person against an AI in Constructed (spec 067). What is hidden is sent as ''
 function coachChoice(){const s=$('#coach'),seats=[$('#ada').value,$('#ben').value],models=O.models||[];
