@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
@@ -876,6 +877,167 @@ class SeatViewTest {
     assertEquals(0, b.game.getStack().size());
   }
 
+  /** "makes/couldMake" of a land as the view has it, with nothing for a field that is left out. */
+  private static String mana(Map<String, Object> card) {
+    return Objects.toString(card.get("makes"), "") + "/" + Objects.toString(card.get("couldMake"), "");
+  }
+
+  private static String mana(Board b, Card land) {
+    priority(b, "pass");
+    return mana(card(b, "you", "battlefield", land));
+  }
+
+  @Test
+  void whichManaALandMakes() {
+    Board b = new Board();
+    Map<String, String> basics =
+        Map.of("Plains", "W", "Island", "U", "Swamp", "B", "Mountain", "R", "Forest", "G");
+    for (Map.Entry<String, String> e : basics.entrySet()) {
+      Board one = new Board();
+      assertEquals(e.getValue() + "/", mana(one, one.yours(e.getKey())), e.getKey());
+    }
+    assertEquals("C/", mana(b, b.yours("Wastes")));
+    assertEquals("UB/", mana(b, b.yours("Watery Grave")));
+    assertEquals("WUBRG/", mana(b, b.yours("City of Brass")));
+    assertEquals("C/", mana(b, b.yours("Mutavault")));
+    Card tapped = b.yours("Watery Grave");
+    tapped.setTapped(true);
+    assertEquals("UB/", mana(b, tapped));
+
+    b = new Board();
+    Card verge = b.yours("Gloomlake Verge");
+    assertEquals("U/B", mana(b, verge));
+    verge.setTapped(true);
+    assertEquals("U/B", mana(b, verge));
+    Card island = b.yours("Island");
+    assertEquals("UB/", mana(b, verge));
+    b.game.getAction().exile(island, null, null);
+    assertEquals("U/B", mana(b, verge));
+    b.yours("Swamp");
+    assertEquals("UB/", mana(b, verge));
+    // Their Island is not one that you control.
+    b = new Board();
+    verge = b.yours("Gloomlake Verge");
+    b.theirs("Island");
+    assertEquals("U/B", mana(b, verge));
+
+    // Petrified Hamlet gives the lands of the chosen name its {C}.
+    b = new Board();
+    Card mountain = b.yours("Mountain");
+    Card hamlet = b.yours("Petrified Hamlet");
+    assertEquals("R/", mana(b, mountain));
+    hamlet.setNamedCards(List.of("Mountain"));
+    b.game.getAction().checkStaticAbilities();
+    assertEquals("RC/", mana(b, mountain));
+    assertEquals("C/", mana(b, hamlet));
+
+    // A cost that the card itself cannot pay is a condition that is not met.
+    b = new Board();
+    Card vivid = b.yours("Vivid Creek");
+    assertEquals("U/WBRG", mana(b, vivid));
+    vivid.setCounters(CounterEnumType.CHARGE, 2);
+    assertEquals("WUBRG/", mana(b, vivid));
+    Card hub = b.yours("Aether Hub");
+    assertEquals("C/WUBRG", mana(b, hub));
+    b.you.setCounters(CounterEnumType.ENERGY, 3, b.you, false);
+    assertEquals("WUBRGC/", mana(b, hub));
+
+    // Nothing that a creature is, and no card that is not on the battlefield, has the fields.
+    b = new Board();
+    b.yours("Llanowar Elves");
+    b.inHand("Mountain");
+    b.yourGraveyard("Watery Grave");
+    priority(b, "pass");
+    assertEquals("/", mana(cards(side(b, "you"), "battlefield").get(0)));
+    assertEquals("/", mana(cards(view(b), "hand").get(0)));
+    assertEquals("/", mana(cards(side(b, "you"), "graveyard").get(0)));
+  }
+
+  private static List<Map<String, Object>> pictured(Board b, int player) {
+    Map<String, Object> picture = SeatText.map(Json.read(Duel.spectate(b.game)));
+    return cards(map(list(picture, "players").get(player)), "bf");
+  }
+
+  private static String pictured(Board b, int player, Card c) {
+    Map<String, Object> card =
+        pictured(b, player).stream()
+            .filter(x -> num(x, "i") == SeatView.number(c))
+            .findFirst()
+            .orElseThrow();
+    return Objects.toString(card.get("m"), "") + "/" + Objects.toString(card.get("mo"), "");
+  }
+
+  @Test
+  void landsInThePicture() {
+    Board b = new Board();
+    Card verge = b.yours("Gloomlake Verge");
+    Card grave = b.theirs("Watery Grave");
+    Card vivid = b.theirs("Vivid Creek");
+    b.yours("Reflecting Pool");
+    b.theirs("Exotic Orchard");
+    grave.setTapped(true);
+    Card down = b.faceDown(b.yours("Island"));
+    // As one that Yedora returns: face down, and a Forest.
+    down.getState(CardStateName.FaceDown).addType("Land");
+    down.getState(CardStateName.FaceDown).addType("Forest");
+    down.updateStateForView();
+    b.game.getAction().checkStaticAbilities();
+    assertTrue(down.isFaceDown() && down.isLand() && !down.getManaAbilities().isEmpty());
+    priority(b, "pass");
+    String said = b.text();
+    List<SpellAbility> printed = new ArrayList<>();
+    for (Card c : b.game.getCardsIn(ZoneType.Battlefield))
+      for (SpellAbility sa : c.getManaAbilities()) printed.add(sa);
+    int id = printed.get(0).copy(b.you).getId();
+    MyRandom.setRandom(new Random(5));
+
+    assertEquals("U/B", pictured(b, 0, verge));
+    assertEquals("UB/", pictured(b, 1, grave));
+    assertEquals("U/WBRG", pictured(b, 1, vivid));
+    assertEquals("/", pictured(b, 0, down));
+    for (String side : List.of("you", "them"))
+      for (Map<String, Object> c : cards(side(b, side), "battlefield")) {
+        int at = side.equals("you") ? 0 : 1;
+        Map<String, Object> same =
+            pictured(b, at).stream().filter(x -> num(x, "i") == num(c, "id")).findFirst().get();
+        assertEquals(
+            mana(c),
+            Objects.toString(same.get("m"), "") + "/" + Objects.toString(same.get("mo"), ""),
+            c.toString());
+      }
+    // Face down it has neither, also for the one who may look at it.
+    assertEquals("/", mana(card(b, "you", "battlefield", down)));
+
+    assertEquals(new Random(5).nextLong(), MyRandom.getRandom().nextLong());
+    assertEquals(id + 1, printed.get(0).copy(b.you).getId(), "no number of the game is used up");
+    assertEquals(said, b.text(), "nothing is asked");
+    assertTrue(b.game.getStack().isEmpty());
+    assertTrue(b.you.getManaPool().isEmpty() && b.them.getManaPool().isEmpty());
+    assertTrue(grave.isTapped() && !verge.isTapped() && !vivid.isTapped());
+    assertEquals(0, vivid.getCounters(CounterEnumType.CHARGE));
+  }
+
+  @Test
+  void aLandThatCannotBeWorkedOut() {
+    for (String condition :
+        List.of(
+            // an exception, and an error that is no exception
+            "IsPresent$ Card | PresentCompare$ G", "CheckSVar$ Loop | SVarCompare$ GE1")) {
+      Board b = new Board();
+      Card broken = b.yours("City of Brass");
+      Card fine = b.yours("Gloomlake Verge");
+      broken.setSVar("Loop", "SVar$Loop");
+      broken.addSpellAbility(
+          AbilityFactory.getAbility("AB$ Mana | Cost$ T | Produced$ W | " + condition, broken));
+      assertEquals("/", pictured(b, 0, broken), condition);
+      assertEquals("U/B", pictured(b, 0, fine), condition);
+      SeatView.Shown shown = SeatView.shown(broken, b.you, false);
+      assertEquals("/", shown.makes() + "/" + shown.couldMake(), condition);
+      assertEquals("City of Brass", shown.name());
+      assertFalse(b.game.isGameOver());
+    }
+  }
+
   @Test
   void holdsEveryField() {
     Board b = new Board();
@@ -937,7 +1099,7 @@ class SeatViewTest {
         "{'id':"
             + cavern.getId()
             + ",'name':'Cavern of Souls','zone':'Battlefield','mine':true,'type':'Land',"
-            + "'land':true,'tapped':true,'chosenType':'Goblin'}",
+            + "'land':true,'tapped':true,'chosenType':'Goblin','makes':'WUBRGC'}",
         card(b, "you", "battlefield", cavern));
     assertJson(
         "{'id':"
@@ -1377,7 +1539,7 @@ class SeatViewTest {
             + "'faceDown':true"
             + (yours ? ",'under':'Serra Angel'" : "")
             + "},"
-            + "{'id':CAVERN,'name':'Cavern of Souls',FIELD,'type':'Land','land':true,"
+            + "{'id':CAVERN,'name':'Cavern of Souls','makes':'WUBRGC',FIELD,'type':'Land','land':true,"
             + "'chosenType':'Goblin'}],"
             + "'graveyard':["
             + "{'id':SHOCK,'name':'Shock','zone':'Graveyard'MINE,'type':'Instant'},"

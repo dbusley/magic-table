@@ -1013,6 +1013,35 @@ class TableTest {
             .toString());
   }
 
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void manaOfALandIsPassedOn() {
+    // A picture that says it of a card in every zone, which Duel never does off the battlefield.
+    String cards = "[{\"i\":%d,\"n\":\"Gloomlake Verge\",\"m\":\"U\",\"mo\":\"B\"}]";
+    StringBuilder players = new StringBuilder();
+    int i = 0;
+    for (String name : List.of("Ada", "Ben")) {
+      players.append(i == 0 ? "" : ",").append("{\"name\":\"").append(name).append('"');
+      for (String zone : List.of("hand", "gy", "ex", "bf", "cz")) {
+        players.append(",\"").append(zone).append("\":").append(cards.formatted(++i));
+      }
+      players.append('}');
+    }
+    ObjectNode picture =
+        (ObjectNode) Games.JSON.readTree("{\"players\":[" + players + "]}");
+    for (String viewer : List.of("Ada", "Ben", "")) {
+      for (JsonNode player : Table.seen(picture, viewer).path("players")) {
+        JsonNode field = player.path("bf").get(0);
+        assertEquals("U", field.path("m").asString(""), viewer);
+        assertEquals("B", field.path("mo").asString(""), viewer);
+        for (String zone : List.of("hand", "gy", "ex", "cz")) {
+          JsonNode card = player.path(zone).get(0);
+          assertFalse(card.has("m") || card.has("mo"), viewer + " " + zone + " " + card);
+        }
+      }
+    }
+  }
+
   /** `on` and `now` as Duel writes them, on the cards of the picture of a game. */
   @Test
   @Execution(ExecutionMode.CONCURRENT)

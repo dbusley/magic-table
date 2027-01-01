@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
 import tools.jackson.databind.JsonNode;
@@ -88,6 +89,9 @@ final class Table {
   private static final Set<String> ZONES = Set.of("hand", "gy", "ex", "bf", "cz");
   private static final Set<String> CARD =
       Set.of("i", "n", "pt", "l", "k", "t", "s", "lo", "d", "c", "a", "b", "on", "now");
+  // And the mana of a land on the battlefield, which is public.
+  private static final Set<String> PERMANENT =
+      Stream.concat(CARD.stream(), Stream.of("m", "mo")).collect(Collectors.toUnmodifiableSet());
   private static final Set<String> NOW = Set.of("as", "type", "text");
 
   // viewer.NAMES.
@@ -837,7 +841,7 @@ final class Table {
               || name.equals("ex") && card.path("n").asString("").isEmpty()) {
             zone.addObject().put("i", 0).put("n", "");
           } else if (card instanceof ObjectNode one) {
-            ObjectNode copy = only(one, CARD);
+            ObjectNode copy = only(one, name.equals("bf") ? PERMANENT : CARD);
             if (copy.get("now") instanceof ObjectNode now) {
               copy.set("now", only(now, NOW));
             } else {

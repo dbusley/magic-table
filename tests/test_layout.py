@@ -35,6 +35,7 @@ const mine=['Goblin Guide','Monastery Swiftspear','Hired Claw','Heartfire Hero',
 const theirs=['Aven Interrupter','Adorned Pouncer','Resolute Reinforcements','Sheltered by Ghosts Bearer','Cat Token'];
 const hand=['Mountain','Burst Lightning','Burst Lightning','Kumano Faces Kakkazan','Emberheart Challenger','Mountain','Lightning Strike'];
 const cards={},keys={};[...mine,...theirs,...hand,'Plains'].forEach((n,i)=>{cards[n]={cost:'{R}',type:'Creature',text:'Haste'};keys[n]=(i+1).toString(16).padStart(32,'0')});
+for(const n of['Mountain','Plains'])cards[n]={cost:'',type:'Basic Land - '+n,text:''};
 const creature=(id,name,own)=>({id,name,zone:'Battlefield',mine:own,creature:true,power:2,toughness:2});
 const land=(id,name,own)=>({id,name,zone:'Battlefield',mine:own,land:true});
 const you={name:'Ada',life:17,library:40,handSize:7,graveyard:[],exile:[],battlefield:[...mine.map((n,i)=>creature(10+i,n,true)),...[30,31,32].map(i=>land(i,'Mountain',true))]};
@@ -216,11 +217,11 @@ const measure=async([w,h])=>{const{T,at,cdp,run,comes,check,SENTENCES,SAID}=awai
     return l.length>3&&b.left>=0&&b.right<=innerWidth&&u.scrollWidth<=u.clientWidth&&l.every(x=>x.getBoundingClientRect().right<=b.right+.5)})()`),`${at}: what Forge decides cannot be read`);
 };
 // with a window open over the board, and with it folded, the buttons of the strip stay in the strip
-const lands=[land(30,'Mountain',true),Object.assign(land(31,'Mountain',true),{tapped:true})];
+const lands=[land(30,'Mountain',true),land(31,'Mountain',true)];
 const windowed={
   'hands off':[{id:'#0',kind:'play',card:{id:100,name:hand[0],zone:'Hand',mine:true}},{id:'#1',kind:'cast',card:{id:101,name:hand[1],zone:'Hand',mine:true},cost:'{R}'},
     {id:'#2',kind:'tap',card:lands[0],color:'R'}],
-  'two lands, one ability':[...lands.map((c,i)=>({id:'#'+i,kind:'activate',card:c,cost:'{1}',text:'Becomes a creature'})),{id:'#2',kind:'tap',card:lands[0],color:'R'}]};
+  'two lands, one ability':[...lands.map((c,i)=>({id:'#'+i,kind:'activate',card:c,cost:'{1}',text:['Becomes a 3/3 Elemental creature until end of turn','Gains flying and vigilance until the next turn'][i]})),{id:'#2',kind:'tap',card:lands[0],color:'R'}]};
 const BUTTONS=`(()=>{const strip=document.querySelector('#ask'),a=strip.getBoundingClientRect();return[...strip.querySelectorAll('button,summary')]
   .filter(b=>b.offsetParent&&getComputedStyle(b).visibility!='hidden'&&!b.closest('#ch.win,#taps,#since ul')).filter(b=>{const r=b.getBoundingClientRect(),
     hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return!(r.top>=a.top-.5&&r.bottom<=a.bottom+.5&&r.left>=a.left-.5&&r.right<=a.right+.5&&b.contains(hit))}).map(b=>b.textContent)})()`;
@@ -851,6 +852,9 @@ const gold=async([w,h,count])=>{const{T,at,cdp,run,comes,check}=await open([w,h]
   const told=Object.assign({},asks.main,{said:cards.slice(0,count).map(c=>({kind:'log',text:`Resolve Stack: ${c} ability fizzles.`}))});
   const move=(x,y)=>cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
   await comes(asks.main);await run(`document.querySelector('#pass button').click()`);await sleep(500);await comes(told);
+  // however often the page fits itself, the strip stays where it is (spec 093: it is drawn again all the time)
+  const tops=await run(`[1,2,3,4].map(()=>{fit();return Math.round(document.querySelector('#ask').getBoundingClientRect().top)})`);
+  check(new Set(tops).size==1,`${name} the strip moves with each look: ${tops}`);
   const all=`[...document.querySelectorAll('#ask button,#ask summary,#table .can,#phases button')].filter(e=>e.offsetParent&&!e.disabled&&!e.closest('#said'))`;
   const many=await run(`${all}.length`);check(many>6,`${name} only ${many} to click`);
   let opened=0;
@@ -1016,7 +1020,85 @@ FACES_PAGE = script(
     FACES + 'try{await Promise.all([...[[1440,813],[390,844]].map(faced),...[[375,667],[700,600],[390,844],[800,600]].map(behind)])}'
 )
 
-CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
+# spec 093: ten lands, six of them nonbasic and all different, eight creatures and seven cards in hand on each side
+MANY = r"""
+const NONBASIC=[['Hallowed Fountain','WU'],['Gloomlake Verge','U','B'],['Restless Reef','UB'],['Mana Confluence','WUBRG'],['Maze of Ith',''],['Fountain of the Ancient Sunken Archipelago','C']];
+const BASIC=['Island','Island','Swamp','Swamp'];
+const landCards={},landKeys={};[...NONBASIC.map(x=>x[0]),'Island','Swamp'].forEach((n,i)=>{const basic=n=='Island'||n=='Swamp';
+  landCards[n]={cost:'',type:basic?'Basic Land - '+n:'Land',text:basic?'':'{T}: Add {C}.\n{1}: Draw a card.'};landKeys[n]=(i+100).toString(16).padStart(32,'0')});
+// the third, a card, and the ninth, a tile, are tapped
+const landsOf=(from,own)=>[...NONBASIC.map(([n,m,mo],i)=>Object.assign(land(from+i,n,own),m&&{makes:m},mo&&{couldMake:mo},i==2&&{tapped:true})),
+  ...BASIC.map((n,i)=>Object.assign(land(from+6+i,n,own),{makes:n=='Island'?'U':'B'},i==3&&{tapped:true}))];
+const eight=(from,list,own)=>[...list,...list].slice(0,8).map((n,i)=>creature(from+i,n,own));
+const crowd=withLands=>ask(['pass','next','turn'],{cards:Object.assign({},cards,landCards),
+  you:Object.assign({},you,{battlefield:[...eight(10,mine,true),...withLands?landsOf(30,true):[]]}),
+  them:Object.assign({},them,{battlefield:[...eight(50,theirs,false),...withLands?landsOf(70,false):[]]})});
+// what lies on what, within a half and between the halves, by the boxes on the screen, which hold a lean too
+const MANYNOW=`(()=>{const box=e=>e.getBoundingClientRect(),meet=(a,b)=>a.left<b.right-.5&&b.left<a.right-.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5,out={covered:[],cut:[],outside:[]};
+  const name=e=>(e.dataset.n||e.textContent)+' '+[box(e).left,box(e).top,box(e).right,box(e).bottom].map(Math.round);
+  for(const f of document.querySelectorAll('.field')){const all=[...f.querySelectorAll('.c,.ld')],r=box(f);
+    all.forEach((a,i)=>{for(const b of all.slice(i+1))if(meet(box(a),box(b)))out.covered.push(name(a)+' and '+name(b));
+      const x=box(a);if(x.left<r.left-.5||x.right>r.right+.5||x.top+f.scrollTop<r.top-.5&&!f.closest('.side.them'))out.outside.push(name(a))})}
+  // all that a tile says is on it. A leaning one is measured upright
+  for(const e of document.querySelectorAll('.ld')){e.style.transform='none';const r=box(e);
+    for(const x of e.querySelectorAll('b,.mn,.pip,.mn>span,.nm>i')){const y=box(x);if(x.offsetWidth&&(y.left<r.left-.5||y.right>r.right+.5||y.top<r.top-.5||y.bottom>r.bottom+.5))out.cut.push(name(e)+': '+x.tagName+' '+x.textContent)}
+    if(!e.querySelector('bdi').offsetWidth)out.cut.push(name(e)+': no name');e.style.transform=''}
+  const tiles=[...document.querySelectorAll('.me .field .ld')];
+  return Object.assign(out,{tiles:tiles.length,theirs:document.querySelectorAll('.them .field .ld').length,pictured:document.querySelectorAll('.field .ld img').length,
+    shown:[...document.querySelectorAll('.field .ld img')].filter(i=>i.offsetParent).length,small:[...document.querySelectorAll('.field')].map(f=>f.classList.contains('small')),
+    sizes:[...new Set(tiles.map(e=>e.offsetWidth+'x'+e.offsetHeight))],faced:[...document.querySelectorAll('.me .field .c')].every(e=>!!e.querySelector('img')&&!!e.querySelector('img').offsetParent),
+    carded:[...document.querySelectorAll('.field .ld img')].filter(i=>i.offsetParent).map(i=>i.parentNode.offsetWidth+'x'+i.parentNode.offsetHeight+' '+i.offsetWidth+'x'+i.offsetHeight),creature:(document.querySelector('.me .field .c')||{}).offsetWidth,
+    lean:tiles.filter(e=>e.classList.contains('t')).map(e=>{const s=getComputedStyle(e),m=s.transform.match(/[-0-9.e]+/g);return[Math.round(Math.atan2(+m[1],+m[0])*180/Math.PI),e.querySelector('img')?getComputedStyle(e.querySelector('img')).opacity+getComputedStyle(e.querySelector('img')).filter:'none',getComputedStyle(e.querySelector('.nm')).opacity]}),
+    wide:document.documentElement.scrollWidth-innerWidth})})()`;
+// each card of the hand: its size, and whether it is what is at its own middle once it is in view
+const HELD=`(()=>[...document.querySelectorAll('.me>.h>.c')].filter(c=>c.offsetParent).map(c=>{c.scrollIntoView({block:'nearest'});const r=c.getBoundingClientRect(),at=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+  return[c.offsetWidth,c.offsetHeight,c.contains(at)]}))()`;
+const many=async size=>{const{T,at,run,comes,check}=await open(size),wide=size[0]>860;
+  for(const pictures of[true,false]){
+    T.over={pictures:pictures?Object.assign({},keys,landKeys):{}};
+    const what=`${at}${pictures?' with':' without'} pictures`;
+    // the same board with no land, for what the hand is
+    await comes(crowd(false));await sleep(pictures?2500:600);const bare=await run(HELD);
+    await comes(crowd(true));await sleep(pictures?2500:600);const now=await run(MANYNOW),hand=await run(HELD);
+    const told=`${what}: ${JSON.stringify(now)}`;
+    check(!now.covered.length&&!now.cut.length&&!now.outside.length&&now.wide<=0,told);
+    // five and five alike are not: six nonbasic, and an Island and a Swamp, each once more for the tapped one
+    check(now.tiles==9&&now.theirs==9,told);
+    check(hand.length==7&&hand.every((c,i)=>c[2]&&c[0]>=bare[i][0]-1&&c[1]>=bare[i][1]),`${what}: the hand is ${JSON.stringify(hand)}, without lands ${JSON.stringify(bare)}`);
+    check(now.lean.length==2&&now.lean.every(x=>x[0]==6&&x[2]=='0.6'),told);
+    check(now.sizes.every(x=>x=='96x35'),told);
+    // a handful of each: a land never costs your creatures their pictures, and a nonbasic one is a card where there is room
+    await comes(ask(['pass','next','turn'],{cards:Object.assign({},cards,landCards),you:Object.assign({},you,{battlefield:[...eight(10,mine,true).slice(0,2),...landsOf(30,true).slice(0,3)]}),
+      them:Object.assign({},them,{battlefield:landsOf(70,false).slice(0,4)})}));await sleep(pictures?2500:600);
+    const few=await run(MANYNOW),said=`${what}, few: ${JSON.stringify(few)}`;
+    // mine and theirs at the full size, theirs alone at the next, and none in a smaller window
+    const high=pictures&&size[0]==1440&&size[1]==813,cards4=high?7:pictures&&size[0]==1280?4:0;
+    check(!few.covered.length&&!few.cut.length&&!few.outside.length&&few.wide<=0,said);
+    check(few.faced==high&&few.carded.length==cards4&&few.carded.every(x=>x=='174x81 40x56'),said)}};
+"""
+# a real mouse that rests on a tile of land while lands are tapped: it presses what it was pointed at, or nothing
+UNDER = r"""
+const under=async()=>{const{T,at,cdp,run,comes,check}=await open([1440,813]);
+  const asked=tapped=>{const lands=[['Swamp',30],['Swamp',31],['Island',32]].map(([n,id])=>Object.assign(land(id,n,true),{makes:n[0]=='S'?'B':'U'},tapped.includes(id)&&{tapped:true}));
+    return ask([],{cards:Object.assign({},cards,landCards),you:Object.assign({},you,{battlefield:lands}),
+      question:{kind:'choose',title:'',min:1,max:1,choices:lands.map(c=>({id:'#'+c.id,kind:'card',label:'#'+c.id,card:c}))}})};
+  const where=()=>run(`(()=>{const r=document.querySelector('.me .field .ld').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
+  const mouse=(type,[x,y])=>cdp('Input.dispatchMouseEvent',{type,x,y,button:type=='mouseMoved'?'none':'left',clickCount:type=='mouseMoved'?0:1});
+  // pointed at the Swamps, then some are tapped, and the button is pressed where the mouse lies
+  const press=async(tapped,move)=>{await comes(asked([]));await sleep(900);const spot=await where();await mouse('mouseMoved',spot);
+    await comes(asked(tapped));await sleep(900);const before=T.posts.length;if(move)await mouse('mouseMoved',[spot[0]+12,spot[1]]);
+    const now=move?[spot[0]+12,spot[1]]:spot;await mouse('mousePressed',now);await mouse('mouseReleased',now);await sleep(400);return T.posts.slice(before).join()};
+  const one=await press([30],false),all=await press([30,31],false),moved=await press([30,31],true);
+  // one of the two tapped: the tile is still the Swamps'. Both: the Island is there now, until the mouse has moved
+  check(one=='#31'&&all==''&&moved=='#32',`${at} under the mouse: ${JSON.stringify([one,all,moved])}`)};
+"""
+MANY_PAGE = script(
+    MANY
+    + UNDER
+    + 'try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844],[1440,600]].map(many),under()])}'
+)
+
+CURVE_PAGE = CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
 @unittest.skipUnless(
@@ -1081,6 +1163,9 @@ class Layout(unittest.TestCase):
 
     def test_a_new_look_moves_nothing(self):
         self.measure('permanent', FACES_PAGE)
+
+    def test_many_lands(self):
+        self.measure('permanent', MANY_PAGE)
 
     def test_four_looks_in_one_file(self):
         # the policy that the server sends with each file
