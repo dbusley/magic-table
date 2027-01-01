@@ -1625,10 +1625,13 @@ function sight(){const row=[...list.children].find(r=>r.id==box.getAttribute('ar
 if(row.offsetTop<list.scrollTop)list.scrollTop=row.offsetTop;else if(row.offsetTop+row.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=row.offsetTop+row.offsetHeight-list.clientHeight;q.down=list.scrollTop}
 // The window may also cover the other player's bar, and on a narrow page, which scrolls, it lies below the button that
 // hides it: else there would be no room for eight names. In a low window the list scrolls, and the box and Done stay
-room=()=>{const ask=$('#ask').getBoundingClientRect();list.style.height=ch.style.top=ch.style.bottom='';
+room=()=>{const ask=$('#ask').getBoundingClientRect();ch.style.top=ch.style.bottom='';
 if(matchMedia('(max-width:860px)').matches){const fold=$('#fold');fold.hidden=false;ch.style.top=fold.getBoundingClientRect().bottom+6-ask.top+'px';ch.style.bottom='auto';ch.style.maxHeight='none'}
 else ch.style.maxHeight=Math.max(parseFloat(ch.style.maxHeight)||0,ask.top-$('header').getBoundingClientRect().bottom)+'px';
-const over=ch.scrollHeight-ch.clientHeight;if(over>0)list.style.height=Math.max(48,list.offsetHeight-over)+'px';list.scrollTop=q.down||0;put=list.scrollTop};
+// the height is worked out, not tried: a list that is cleared for a moment has nothing to scroll, and the browser then
+// drops a drag of its bar. 192 is its height with room for eight, and `over` how far that would go past the window
+const most=Math.floor(parseFloat(ch.style.maxHeight)||Infinity),over=ch.scrollHeight+192-list.offsetHeight-(most-(ch.offsetHeight-ch.clientHeight)),high=over>0?Math.max(48,192-over)+'px':'';
+if(list.style.height!=high)list.style.height=high;list.scrollTop=q.down||0;put=list.scrollTop};
 return show}
 // Choices that the strip has no room for, a name to type and an order to make open as a window over the board, which
 // folds to one button. So does a list of which several are picked, or its Done would move as they are (spec 073)

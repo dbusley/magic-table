@@ -606,12 +606,14 @@ const pressed=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
   const mouse=(type,x,y,more)=>cdp('Input.dispatchMouseEvent',Object.assign({type,x,y,button:'left',clickCount:1},more));
   const box=()=>run(`[document.activeElement.id,document.querySelector('#card').value]`);
   await run(`document.querySelector('#card').focus()`);await cdp('Input.insertText',{text:'rest'});await sleep(300);
-  // the scroll bar of a low window's list is still dragged
-  const bar=await run(`(()=>{const n=document.querySelector('#names'),r=n.getBoundingClientRect();return{x:r.left+(n.offsetWidth+n.clientWidth)/2,y:r.top+8,scrolls:n.scrollHeight>n.clientHeight,wide:n.offsetWidth-n.clientWidth}})()`);
+  // the scroll bar of a low window's list is still dragged, also while the page asks its server (every 500 ms)
+  const bar=await run(`(()=>{const n=document.querySelector('#names'),r=n.getBoundingClientRect();return{x:r.left+(n.offsetWidth+n.clientWidth)/2,y:r.top+8,far:n.clientHeight,scrolls:n.scrollHeight>n.clientHeight,wide:n.offsetWidth-n.clientWidth}})()`);
   if(size[1]<800){check(bar.scrolls&&bar.wide>=10,`${at}: no scroll bar to drag: ${JSON.stringify(bar)}`);
-    await mouse('mousePressed',bar.x,bar.y,{buttons:1});for(let i=1;i<9;i++)await mouse('mouseMoved',bar.x,bar.y+i*8,{buttons:1});await mouse('mouseReleased',bar.x,bar.y+64);await sleep(200);
-    const top=await run(`document.querySelector('#names').scrollTop`),got=await box();
-    check(top>0&&got[0]=='card',`${at}: after a drag of the scroll bar: scrolled ${top}, ${got}`);
+    // held for more than a second, and further than the bar is long: a drag that holds ends at the bottom of the list
+    await mouse('mousePressed',bar.x,bar.y,{buttons:1});for(let i=1;i<=16;i++){await sleep(100);await mouse('mouseMoved',bar.x,bar.y+i*bar.far/16,{buttons:1})}
+    await mouse('mouseReleased',bar.x,bar.y+bar.far);await sleep(200);
+    const[top,most]=await run(`(n=>[n.scrollTop,n.scrollHeight-n.clientHeight])(document.querySelector('#names'))`),got=await box();
+    check(top>=most-1&&got[0]=='card',`${at}: after a drag of the scroll bar: scrolled ${top} of ${most}, ${got}`);
     await run(`document.querySelector('#names').scrollTop=0`)}
   // a double click: the first picks and the list shrinks, so the second lands where no name is
   const p=await run(`(()=>{const r=document.querySelectorAll('#names>div')[2].getBoundingClientRect();return[r.left+20,r.top+r.height/2,document.querySelectorAll('#names>div')[2].textContent]})()`);
@@ -620,7 +622,7 @@ const pressed=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
   for(const type of['keyDown','keyUp'])await cdp('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13,...type=='keyDown'&&{text:'\r'}});
   await sleep(600);check(JSON.stringify(T.posts)==JSON.stringify([p[2]]),`${at}: sent ${JSON.stringify(T.posts)}, not ${p[2]} once`)};
 """
-PRESS_PAGE = script(PRESS + 'try{await Promise.all([[1440,813],[900,700]].map(pressed))}')
+PRESS_PAGE = script(PRESS + 'try{await Promise.all([[1440,813],[1280,720],[900,700]].map(pressed))}')
 
 
 # spec 086: a scrolled list of names stays where it is until there is a new list
