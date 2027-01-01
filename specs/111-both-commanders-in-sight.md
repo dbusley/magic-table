@@ -97,5 +97,4 @@ After this spec both commanders stand at the top of the right column for the who
 
 ## 7. Open questions
 
-1. **How large?** Side by side in the right column each card is about 150 pixels wide: you see the picture, the name and the size, but the small rules text is hard to read. One above the other they would be readable, but then nothing is left of "What happened". Suggestion: side by side, and pointing at one still shows it large.
-2. **Should the opponent's commander be there too?** Both take the same height as one, and the other one is the card you most often look up. Suggestion: both.
+None
