@@ -63,7 +63,7 @@ const lose=async()=>{answer='down';await poll();await poll()};
         answer=game('a',0);const d=draws;await poll();eq([see(),draws>d,G.frames.length],[['',false,false,'true'],true,3],'back '+bad);
         answer=bad;await poll();answer=game('a',0);await poll();answer=bad;await poll();eq(see()[0],'','not in a row');
         answer=game('a',0);await poll()}
-    eq([...new Set(asked.map(x=>x[1].signal.ms))],[10000],'the time limit of a try');
+    eq([...new Set(asked.map(x=>x[1].signal.aborted))],[false],'a try that can be given up, and was not');
     // the time is that of the last answer, also when it brought nothing new
     clock='2:00';answer=game('a',0);await poll();await lose();
     eq([words().includes('at 2:00.'),$('header').classList.has('told')],[true,true],'the last answer');
@@ -848,6 +848,129 @@ class Page(unittest.TestCase):
     @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 075 by hand')
     def test_an_older_replay_looks_as_before(self):
         self.assertEqual(played()['olderReplay'], 'ok', played()['olderReplay'])
+
+    def names_of(self, all, mine=(), about=None):
+        return dict(all=sorted(all), mine=sorted(mine), about=about or ['Land'] * len(all))
+
+    def test_find_a_card_name(self):
+        names = self.names_of(
+            ['Barad-d\u00fbr', 'Hallowed Fountain', 'Barn Owl', 'Scalding Tarn', 'Starnheim', 'Tarn']
+            + ['Tarnished Citadel', "Urza's Saga"]
+        )
+
+        def find(typed, shown=(), of=names):
+            return pure(('findNames', typed, of, list(shown)))[0]
+
+        self.assertEqual(pure(('plainName', "  Lim-D\u00fbl's  Vault! ")), ['lim duls vault'])
+        self.assertEqual(find('barad dur'), ['Barad-d\u00fbr'])
+        self.assertEqual(find('urzas saga'), ["Urza's Saga"])
+        self.assertEqual(find('foun hal'), ['Hallowed Fountain'])
+        self.assertEqual(find('ountai'), ['Hallowed Fountain'])
+        self.assertEqual(find('halowed fontain'), ['Hallowed Fountain'])
+        # one name for each group, in the order of the groups
+        want = ['Tarn', 'Tarnished Citadel', 'Scalding Tarn', 'Starnheim', 'Barn Owl']
+        self.assertEqual(find('tarn'), want)
+        # in a group: shown, then of the own deck, then the others, each in alphabetical order
+        caves = self.names_of([f'Cave {x}' for x in 'ABCDEFGHIJ'], ['Cave H', 'Cave D'])
+        want = [f'Cave {x}' for x in 'JDHABCEF']
+        self.assertEqual(find('cave', ['Cave J'], caves), want)
+        self.assertEqual(find('', ['Cave J', 'Nothing'], caves), ['Cave J', 'Cave D', 'Cave H'])
+        self.assertEqual(find('?!', ['Cave J'], caves), [])
+        # a better group stands before one that is shown: each pair is against the order of the alphabet
+        self.assertEqual(find('tarn', ['Barn Owl'])[0], 'Tarn')
+        self.assertEqual(find('tarn', ['Tarnished Citadel'])[:2], ['Tarn', 'Tarnished Citadel'])
+        inside = self.names_of(['Astarn', 'Scalding Tarn'])
+        self.assertEqual(find('tarn', (), inside), ['Scalding Tarn', 'Astarn'])
+        # fewer mistakes stand first
+        wrong = self.names_of(['Lamtorn Shed', 'Lantirn'])
+        self.assertEqual(find('lantern', (), wrong), ['Lantirn', 'Lamtorn Shed'])
+
+    def test_a_name_that_is_nearly_right(self):
+        names = self.names_of(['Reef', 'Shark', 'Fountain'])
+
+        def find(typed):
+            return pure(('findNames', typed, names, []))[0]
+
+        # words of 4 and 5 letters: one letter wrong, missing, too many, or two that changed places
+        for typed in ('reaf', 'shzrk', 'shrk', 'reeef', 'shrak', 'eref'):
+            self.assertTrue(find(typed), typed)
+        for typed in ('rzaf', 'shzzk', 'shk', 'zhrak', 'rzzef'):
+            self.assertEqual(find(typed), [], typed)
+        # longer words: two
+        for typed in ('fzuntain', 'funtain', 'foountain', 'fuontain', 'fzuntzin', 'funtin'):
+            self.assertEqual(find(typed), ['Fountain'], typed)
+        for typed in ('fzuntzzn', 'fntin', 'fooountainn'):
+            self.assertEqual(find(typed), [], typed)
+
+    def test_a_card_by_its_description(self):
+        def reef(name, colors, creature):
+            text = f'{{T}}: Add mana.\n{name} becomes a 4/4 {creature} creature. It\'s still a land.'
+            return name, f'Land\n{colors}\n{text}'
+
+        cards = dict(
+            [
+                reef('Restless Reef', 'blue black', 'blue and black Shark'),
+                reef('Restless Spire', 'blue red', 'blue and red Elemental'),
+                reef('Restless Cottage', 'black green', 'black and green Horror'),
+                ('Darkslick Shores', 'Land\nblue black\n{T}: Add {U} or {B}.'),
+                ('Shark Typhoon', 'Enchantment\nblue\nCycling {X}{1}{U}'),
+            ]
+            + [(f'Cave {x}', 'Land\n{T}: Add {C}.') for x in 'ABCDEFGHIJKL']
+        )
+        names = self.names_of(cards, about=[cards[n] for n in sorted(cards)])
+        want = dict(names=['Restless Reef'], count=1)
+        for typed in ('shark land', 'that black blue land that can become a 4/4 shark'):
+            self.assertEqual(pure(('describedNames', typed, names, [])), [want], typed)
+        for typed in ('shark zebra', 'that can become a', ''):
+            got = pure(('describedNames', typed, names, []))
+            self.assertEqual(got, [dict(names=[], count=0)], typed)
+        # an s at the end of a long word does not matter
+        self.assertEqual(pure(('describedNames', 'sharks creatures', names, [])), [want])
+        got = pure(('describedNames', 'add land', names, ['Cave L']))[0]
+        self.assertEqual(got['count'], 16)
+        self.assertEqual(got['names'], ['Cave L'] + [f'Cave {x}' for x in 'ABCDEFG'])
+        # a word of four letters keeps its s
+        ties = self.names_of(['Bow', 'Rope'], about=['Artifact\nIt is a tie.', 'Artifact\nIt ties.'])
+        got = pure(('describedNames', 'ties', ties, []))
+        self.assertEqual(got, [dict(names=['Rope'], count=1)])
+        # a word of five letters loses it
+        ties = self.names_of(['Bow', 'Rope'], about=['Artifact\nA boar.', 'Artifact\nA bear.'])
+        got = pure(('describedNames', 'boars', ties, []))
+        self.assertEqual(got, [dict(names=['Bow'], count=1)])
+        # 4/4 is one word, so two fours are not it
+        fours = self.names_of(
+            ['Bolt', 'Giant'], about=['Instant\nDeals 4 damage to 4 things.', 'Creature\n4/4\nReach']
+        )
+        got = pure(('describedNames', '4/4', fours, []))
+        self.assertEqual(got, [dict(names=['Giant'], count=1)])
+
+    def test_how_many_cards_fit(self):
+        def got(typed, cards):
+            names = self.names_of(list(cards), about=[cards[n] for n in sorted(cards)])
+            r = pure(('nameLines', typed, names, [], 'Ben'))[0]
+            return [x['name'] for x in r['lines']], r['count']
+
+        # fewer than nine fit the description, and the names that were found leave room for two
+        cards = {f'Cave {x}': 'Land' for x in 'ABCDEF'}
+        cards.update({n: 'Creature\nAn avenger.' for n in ('Gnoll', 'Ibex', 'Lynx')})
+        found = [f'Cave {x}' for x in 'ABCDEF']
+        self.assertEqual(got('ave', cards), (found + ['Gnoll', 'Ibex'], 3))
+        # two words search the descriptions also when eight names were found
+        cards = {f'Sea Cave {x}': 'Land' for x in 'ABCDEFGH'}
+        cards['Gnoll'] = 'Creature\nIt lives in a sea cave.'
+        self.assertEqual(got('sea cave', cards), ([f'Sea Cave {x}' for x in 'ABCDEFGH'], 9))
+
+    def test_the_line_of_rules_text(self):
+        about = ['Creature Fish\n4/4\nblue black\nIt swims.', 'Land\nblue\nTap for blue.']
+        names = self.names_of(['Angler', 'Cove'], about=about)
+
+        def lines(typed):
+            return pure(('nameLines', typed, names, [], 'Ben'))[0]['lines']
+
+        # never the line of the colors or of the size, also when it has the word
+        want = [dict(name='Angler', note=''), dict(name='Cove', note='Tap for blue.')]
+        self.assertEqual(lines('blue'), want)
+        self.assertEqual(lines('4/4'), [dict(name='Angler', note='')])
 
     @staticmethod
     def call(name, *args):
@@ -2333,7 +2456,8 @@ const calls = JSON.parse(SENT());
 const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE: () => FORGE,
     clicks, steps, since, wentBy, seatKey, checked, problem, result, lives, actions, losses, onStack,
     costsAfter, needsButton, phaseMoves, sounds, wearing, pile, textOf, wardNote, logLine, aim, targeted, keywords,
-    coaching, advised, reviewed, sorted, drawn, struck, look};
+    coaching, advised, reviewed, sorted, drawn, struck, look, plainName, findNames, describedNames, nameLines,
+    shownByThem};
 const plain = (k, v) => v instanceof Map ? Object.fromEntries(v) : v;
 process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args)), plain));
 """
@@ -2469,10 +2593,11 @@ async function friendsPort(S,url,o,json){
     if(S.decks)a.decks=S.decks;
     if(S.ended!=null)a.ended=S.ended;
     if(S.decision&&S.decision!=+q.get('decision')){const view=a.seat.view=JSON.parse(JSON.stringify(S.view));
-        if(view.you){view.you.name=seat;view.them.name=seat=='Ben'?'Ada':'Ben'}}
+        if(view.you){view.you.name=seat;view.them.name=seat=='Ben'?'Ada':'Ben'}
+        if(S.names)a.seat.names=S.names}
     return json(a)}
 async function serve(S,url,o){
-    (S.all=S.all||[]).push([url,(o&&o.headers)||{},(o&&o.body)||'',o&&o.signal&&o.signal.ms]);
+    (S.all=S.all||[]).push([url,(o&&o.headers)||{},(o&&o.body)||'',o&&o.signal&&o.signal.aborted===false]);
     if(S.down)throw Error('down');
     const json=x=>({status:200,json:async()=>JSON.parse(JSON.stringify(x))});
     if(S.key)return friendsPort(S,url,o,json);
@@ -2519,7 +2644,9 @@ async function serve(S,url,o){
         if(S.coach)a.seat.coach=S.coach;
         if(S.decision&&S.decision!=+q.get('decision')){a.seat.view=JSON.parse(JSON.stringify(S.view));
             // a saved view may be of the other seat
-            if(a.seat.view.you){a.seat.view.you.name=as;a.seat.view.them.name=as=='Ben'?'Ada':'Ben'}}}
+            if(a.seat.view.you){a.seat.view.you.name=as;a.seat.view.them.name=as=='Ben'?'Ada':'Ben'}
+            // the card names of a question that asks for one (spec 086)
+            if(S.names)a.seat.names=S.names}}
     return json(a)}
 
 const settle=()=>new Promise(r=>setImmediate(()=>setImmediate(r)));
@@ -2552,10 +2679,13 @@ async function page(S,more){
     P.document=document;P.root=root;
     const later=(f,ms,every)=>{const id=++P.seq;P.timers.push({id,f,at:P.now+ms,every});return id};
     class Clock{static now(){return P.now}toLocaleTimeString(){return'1:00'}}
-    await start(document,(u,o)=>serve(S,u,o),(f,ms)=>later(f,ms||0),(f,ms)=>later(f,ms,ms),Clock,
-        {timeout:ms=>({ms})},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves,scroll:P.scrolls,resize:P.resizes,hashchange:P.hashes,focusin:P.ins,focusout:P.outs}[t];if(to)c?to.unshift(f):to.push(f)},P.location,{replaceState(...a){P.replaced.push(a)}},
+    // a scenario that sets S.wire answers /game in its own time
+    const stopped=ms=>{if(!S.wire)return{ms};const c=new AbortController();later(()=>c.abort(),ms);return c.signal};
+    await start(document,(u,o)=>S.wire&&u.startsWith('/game?')?S.wire(()=>serve(S,u,o),o.signal):serve(S,u,o),
+        (f,ms)=>later(f,ms||0),(f,ms)=>later(f,ms,ms),Clock,
+        {timeout:stopped},(t,f,c)=>{const to={keydown:P.keys,keyup:P.ups,click:P.clicks,mousemove:P.moves,scroll:P.scrolls,resize:P.resizes,hashchange:P.hashes,focusin:P.ins,focusout:P.outs}[t];if(to)c?to.unshift(f):to.push(f)},P.location,{replaceState(...a){P.replaced.push(a)}},
         class{constructor(f){this.f=f}observe(e){P.sized.set(e,this.f)}},q=>({matches:/reduce/.test(q)?!!S.still:!!more}),1280,800,P.navigator,
-        S.audio&&audioStandIn(S.audio),S.store);
+        S.audio&&audioStandIn(S.audio),S.store,id=>{const i=P.timers.findIndex(t=>t.id==id);if(i>=0)P.timers.splice(i,1)});
     P.$=s=>root.querySelector(s);
     P.pass=async ms=>{const end=P.now+ms;await settle();
         for(;;){const due=P.timers.filter(t=>t.at<=end).sort((a,b)=>a.at-b.at||a.id-b.id)[0];if(!due)break;
@@ -2656,6 +2786,8 @@ const WORDS=[
     "theirs CLEANUP | Ben has an ability of Bone Miser on the stack. | Bone Miser resolves.",
     "theirs CLEANUP | Ben's turn: cleanup step. | Goes on to your turn."];
 const V=name=>JSON.parse(JSON.stringify(INPUT.views[name][0])),eq=assert.deepStrictEqual;
+// the card names of a question (spec 086)
+const NAMED=(all,mine,about)=>({all,mine:mine||[],about:about||all.map(()=>'Land\n{T}: Add {C}.')});
 // a small question made by hand
 const ask=(kind,choices,more)=>Object.assign({phase:'MAIN1',yourTurn:true,you:{name:'Ada'},them:{name:'Ben'},
     question:{kind,title:'',min:1,max:1,choices}},more);
@@ -2701,6 +2833,127 @@ async answers(){
     assert(!P.off(P.button('Let it resolve')));
     await P.press('Let it resolve');
     eq(P.posts().at(-1),{as:'Ada',game:'g1',decision:6,answer:'ok'})},
+async pickACardName(){
+    const names=NAMED(['Barad-d\u00fbr','Hallowed Fountain','Island',"Urza's Saga"]);
+    const S=server({decision:5,view:V('name'),names});const P=await page(S);let box=P.$('#card');
+    const rows=()=>P.$('#names').children,marked=()=>rows().filter(r=>r.getAttribute('aria-selected')=='true').map(r=>r.own);
+    const type=t=>{box.value=t;box.oninput()};
+    eq([box.getAttribute('role'),box.getAttribute('aria-controls'),P.$('#names').getAttribute('role')],['combobox','names','listbox']);
+    type('fount');eq(rows().map(r=>r.own),['Hallowed Fountain']);assert(P.off(P.button('Done')));
+    await P.press(rows()[0]);eq([box.value,S.posts],['Hallowed Fountain',[]]);
+    assert(!P.off(P.button('Done')));await P.press('Done');eq(P.posts().map(x=>x.answer),['Hallowed Fountain']);
+    await comes(P,V('name'),6,{names});box=P.$('#card');type('a');
+    const all=rows().map(r=>r.own);assert(all.length>2,all.join());
+    await P.type(box,'ArrowDown');await P.type(box,'ArrowDown');
+    eq([marked(),box.getAttribute('aria-activedescendant')],[[all[1]],'name-1']);
+    await P.type(box,'ArrowUp');eq(marked(),[all[0]]);
+    await P.type(box,'Escape');eq([marked(),box.getAttribute('aria-activedescendant')],[[],null]);
+    // a held Enter neither picks a marked name nor sends one
+    await P.type(box,'ArrowDown');await P.type(box,'Enter',true);eq([box.value,S.posts.length,marked()],['a',1,[all[0]]]);
+    // typing takes the mark away
+    type('al');type('a');eq([marked(),box.getAttribute('aria-activedescendant')],[[],null]);
+    await P.type(box,'ArrowDown');await P.type(box,'Enter');eq([box.value,S.posts.length,marked()],[all[0],1,[]]);
+    await P.type(box,'Enter',true);eq(S.posts.length,1,'held down');
+    await P.type(box,'Enter');eq(P.posts().map(x=>x.answer),['Hallowed Fountain',all[0]]);
+    await comes(P,V('name'),7,{names});box=P.$('#card');type('BARAD dur');await P.type(box,'Enter');
+    eq(P.posts().at(-1).answer,'Barad-d\u00fbr')},
+async noName(){
+    const names=NAMED(['Hallowed Fountain',"Urza's Saga"]),WRONG='No card has exactly this name. Pick one from the list.';
+    const S=server({decision:5,view:V('name'),names});const P=await page(S);let box=P.$('#card');
+    const type=t=>{box.value=t;box.oninput()},said=()=>P.$('#wrong').textContent;
+    eq(said(),'');
+    for(const text of['halowed fontain','Hallowed','saga']){type(text);eq(said(),WRONG,text);
+        assert(P.off(P.button('Done')),text);await P.press('Done');await P.type(box,'Enter');eq(S.posts,[],text)}
+    type('qqqq');eq(said(),'No card like this can be named here.');
+    type(' urzas saga ');eq(said(),'');await P.type(box,'Enter');eq(P.posts().map(x=>x.answer),["Urza's Saga"]);
+    await comes(P,V('name'),6,{names:NAMED([])});eq(said(),'No card like this can be named here.')},
+async boxWithoutNames(){
+    const S=server({decision:5,view:V('name')});const P=await page(S);const box=P.$('#card');
+    eq([P.$('#names'),box.getAttribute('role')],[null,null]);
+    box.value=' Anything at all ';box.oninput();assert(!P.off(P.button('Done')));await P.type(box,'Enter');
+    eq(P.posts().map(x=>x.answer),['Anything at all'])},
+async namesAsText(){
+    const bad='<img src=x onerror=alert(1)>';
+    const S=server({decision:5,view:V('name'),names:NAMED([bad],[bad],['Land\n<b>{T}</b> img'])});
+    const P=await page(S);const box=P.$('#card'),row=()=>P.$('#names').children[0];
+    eq([row().own,row().children.map(c=>c.tagName)],[bad,['EM']]);
+    box.value='img land';box.oninput();eq(row().children[0].textContent,'In your deck \u00b7 <b>{T}</b> img');
+    eq(P.$('#ch').all().filter(e=>/^(IMG|B)$/.test(e.tagName)),[]);
+    await P.press(row());eq(box.value,bad)},
+async namesShown(){
+    const names=NAMED(['Blood Crypt','Breeding Pool','Hallowed Fountain','Island','Sacred Foundry','Steam Vents','Temple Garden'],['Blood Crypt','Temple Garden']);
+    const view=V('name');view.them.name='Ben';view.them.hand=[{name:'Island'}];
+    view.them.battlefield=[{id:901,name:'Sacred Foundry',faceDown:true,zone:'Battlefield'}];
+    view.said=[{kind:'revealed',zone:'Hand',cards:[{name:'Breeding Pool'}],of:1}];
+    const first=picture();first.players[1].gy=[{i:902,n:'Hallowed Fountain'}];first.players[0].gy=[{i:903,n:'Island'}];
+    const S=server({decision:5,view,names,frames:[first],revealed:[{pictures:1,zone:'Hand',cards:['Steam Vents'],of:1}]});
+    const P=await page(S);const box=P.$('#card'),rows=()=>P.$('#names').children.map(r=>r.textContent);
+    eq(rows(),['Breeding PoolBen has shown it','Hallowed FountainBen has shown it','Steam VentsBen has shown it','Blood CryptIn your deck','Temple GardenIn your deck']);
+    box.value='e';box.oninput();
+    eq(rows(),['Breeding PoolBen has shown it','Hallowed FountainBen has shown it','Steam VentsBen has shown it','Temple GardenIn your deck','Sacred Foundry'])},
+async pickADescribedCard(){
+    const reef='Land\nblue black\n{T}: Add {U} or {B}.\n{2}{U}{B}: Until end of turn, Restless Reef becomes a 4/4 blue and black Shark creature. It\'s still a land.';
+    const lands=[...'ABCDEFGHIJKL'].map(x=>'Cave '+x);
+    const all=[...lands,'Restless Reef','Shark Typhoon'];
+    const about=all.map(n=>n=='Restless Reef'?reef:n=='Shark Typhoon'?'Enchantment\nblue\nCycling {X}{1}{U}':'Land\n{T}: Add {C}.');
+    const names=NAMED(all,[],about);
+    const S=server({decision:5,view:V('name'),names});const P=await page(S);let box=P.$('#card');
+    const rows=()=>P.$('#names').children,type=t=>{box.value=t;box.oninput()};
+    type('shark');eq(rows().map(r=>r.own),['Shark Typhoon','Restless Reef']);
+    assert(rows()[1].textContent.startsWith('Restless Reef{2}{U}{B}: Until end of turn'),rows()[1].textContent);
+    type('add land');eq([rows().length,P.$('#fits').textContent],[8,'13 cards fit. Add a word.']);
+    type('shark land');eq([rows().map(r=>r.own),P.$('#fits').textContent],[['Restless Reef'],'']);
+    assert(P.off(P.button('Done')));await P.type(box,'Enter');await P.press('Done');eq(S.posts,[],'a description is never sent');
+    await P.press(rows()[0]);eq([box.value,S.posts],['Restless Reef',[]]);await P.type(box,'Enter');
+    await comes(P,V('name'),6,{names});box=P.$('#card');type('shark land');
+    await P.type(box,'ArrowDown');await P.type(box,'Enter');eq([box.value,S.posts.length],['Restless Reef',1]);
+    await P.type(box,'Enter');eq(P.posts().map(x=>x.answer),['Restless Reef','Restless Reef'])},
+async doubleClick(){
+    const names=NAMED(['Academy Ruins','Cave','Cave of Koilos'],['Academy Ruins','Cave']);
+    const S=server({decision:5,view:V('name'),names});const P=await page(S);const box=P.$('#card');
+    const rows=()=>P.$('#names').children,own=()=>rows().map(r=>r.own);
+    eq(own(),['Academy Ruins','Cave']);
+    // the second of a double click hits what the first has put there
+    await P.press(rows()[1]);eq(own(),['Cave','Cave of Koilos']);
+    await P.press(rows()[1],2);eq(box.value,'Cave','a double click');
+    await P.press(rows()[1],3);eq(box.value,'Cave');
+    // two quick clicks on two names are two picks
+    await P.press(rows()[1]);eq(box.value,'Cave of Koilos');await P.press(rows()[0]);eq(box.value,'Cave of Koilos');
+    await P.type(box,'Enter');eq(P.posts().map(x=>x.answer),['Cave of Koilos'])},
+// a try ends when nothing at all has arrived for 10 seconds, and not while data keeps coming
+async silence(){
+    const names=NAMED(['Barad-d\u00fbr','Island']);
+    // an answer that arrives as the scenario says
+    const wire=signal=>{const got=[],waiting=[];
+        signal.addEventListener('abort',()=>waiting.splice(0).forEach(w=>w[1](Error('given up'))));
+        const read=()=>got.length?Promise.resolve(got.shift()):signal.aborted?Promise.reject(Error('given up')):
+            new Promise((ok,no)=>waiting.push([ok,no]));
+        const feed=value=>{const x={done:!value,value};waiting.length?waiting.shift()[0](x):got.push(x)};
+        const json=async()=>{const all=[];for(;;){const x=await read();if(x.done)return JSON.parse(Buffer.concat(all));all.push(x.value)}};
+        return{feed,response:{status:200,json,body:{getReader:()=>({read})}}}};
+    for(const S of[server({decision:5,view:V('name'),names}),friend('Ada',{ready:true,decision:5,view:V('name'),names})]){
+        const P=await page(S),tries=[],lost=()=>P.$('#notice').textContent.includes('lost the connection');
+        S.wire=(get,signal)=>new Promise((answer,no)=>{signal.addEventListener('abort',()=>no(Error('given up')));
+            tries.push({get,signal,answer,at:P.now})});
+        const next=async()=>{const n=tries.length;for(let i=0;i<100&&tries.length==n;i++)await P.pass(100);
+            assert(tries.length>n,'no next try');return tries.at(-1)};
+        // given up 10 seconds after `from`, and not before
+        const givenUp=async(t,from,what)=>{await P.pass(from+9900-P.now);assert(!t.signal.aborted,what+': too early');
+            await P.pass(200);assert(t.signal.aborted,what+': not given up')};
+        let t=await next();await givenUp(t,t.at,'no answer');assert(!lost(),'one failed try');
+        // the beginning of an answer, and then nothing
+        t=await next();let w=wire(t.signal);await P.pass(9000);t.answer(w.response);await P.pass(9000);
+        assert(!t.signal.aborted,'the head arrived');w.feed(Buffer.from('{"id"'));await P.pass(0);
+        await givenUp(t,P.now,'silent in the middle');assert(lost(),'two failed tries');
+        // a slow line: a piece every 9 seconds, and one piece ends in the middle of a letter
+        S.decision=6;t=await next();const n=tries.length;w=wire(t.signal);
+        const all=Buffer.from(JSON.stringify(await(await t.get()).json())),cut=all.indexOf('\u00fb')+1;
+        assert(cut>1);await P.pass(9000);t.answer(w.response);
+        for(const part of[all.subarray(0,20),all.subarray(20,cut),all.subarray(cut,cut+30),all.subarray(cut+30)]){
+            await P.pass(9000);w.feed(part);await P.pass(0)}
+        eq([t.signal.aborted,tries.length],[false,n],'one try, which goes on');
+        w.feed(null);await P.pass(0);assert(!lost(),'back');
+        const box=P.$('#card');box.value='barad';box.oninput();eq(P.$('#names').children.map(r=>r.own),['Barad-d\u00fbr'])}},
 async soon(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
     await P.press('Pass');S.asked=[];await P.pass(1900);
@@ -3333,8 +3586,8 @@ async friendAsks(){
         // a POST names the game that the page was told (spec 080), and no seat
         if(body)eq([JSON.parse(body).game,'as' in JSON.parse(body)],['friend-1',false],body)}
     eq(S.all[0][0],'/game?from=0&decision=0');
-    // one that gets no answer is given up after 10 seconds, or the page would never ask again
-    eq([...new Set(S.all.filter(x=>x[0].startsWith('/game')).map(x=>x[3]))],[10000]);
+    // every try can be given up, or the page would never ask again. When it is, is the scenario `silence`
+    assert(S.all.filter(x=>x[0].startsWith('/game')).every(x=>x[3]),'a try without a limit');
     assert(S.all.some(x=>x[0]=='/game?from=1&decision=5'),'the question it has');
     eq(P.posts(),[{game:'friend-1',decision:5,answer:'pass'},{game:'friend-1',decision:6,answer:'ok'},{game:'friend-1'}]);
     eq([P.replaced,P.location.hash],[[],'#seat='+KEY])},
@@ -7113,7 +7366,7 @@ def played(only=None):
     script = re.search(r'(?s)<script>(.*)</script>', HTML)[1]
     start = (
         'async function start(document,fetch,setTimeout,setInterval,Date,AbortSignal,addEventListener,'
-        'location,history,ResizeObserver,matchMedia,innerWidth,innerHeight,navigator,AudioContext,localStorage){\n' + script + '\n}\n'
+        'location,history,ResizeObserver,matchMedia,innerWidth,innerHeight,navigator,AudioContext,localStorage,clearTimeout){\n' + script + '\n}\n'
     )
     # counts how often the points of the graph are worked out, and can make that fail (spec 081)
     begins = 'function curve(game,frames){\n'
@@ -7779,6 +8032,50 @@ class Seat(unittest.TestCase):
         got = played()
         for name in names:
             self.assertEqual(got[name], 'ok', name + ': ' + got[name])
+
+    def test_names_the_opponent_has_shown(self):
+        self.played('namesShown')
+        # the page's own reading of it, with the opponent's hand in the data
+        face = dict(name='Sacred Foundry', faceDown=True)
+        zones = ('battlefield', 'graveyard', 'exile', 'command')
+        them = {z: [face, dict(name=f'View {z}')] for z in zones}
+        them.update(name='Ben', hand=[dict(name='Island')])
+        token = dict(i=2, n='Shark', k=1)
+        side = dict(hand=[dict(i=3, n='Island')], gy=[], ex=[dict(i=0, n='')], cz=[], bf=[token])
+        ben = dict(side, name='Ben', bf=[token, dict(i=6, n='Picture bf')])
+        ben.update(gy=[dict(i=4, n='Fire // Ice')], ex=[dict(i=7, n='Picture ex')])
+        ben.update(cz=[dict(i=8, n='Picture cz')])
+        ada = dict(side, name='Ada', bf=[dict(i=5, n='Forest')])
+        frames = [dict(players=[ada, ben], stack=[dict(n='Opt', by='Ben'), dict(n='Duress', by='Ada')])]
+        revealed = [dict(zone='Hand', cards=['Steam Vents'])]
+        said = [dict(kind='revealed', cards=[dict(name='Swamp')])]
+        stack = [dict(name='View spell', by='Ben'), dict(name='Own spell', by='Ada')]
+        asked = view('name', them=them, said=said, stack=stack)
+        got = pure(('shownByThem', frames, asked, revealed, 'Ada'))[0]
+        want = ['Fire', 'Ice', 'Opt', 'Steam Vents', 'Swamp', 'View spell']
+        want += ['Picture bf', 'Picture ex', 'Picture cz'] + [f'View {z}' for z in zones]
+        self.assertEqual(got, sorted(want))
+
+    def test_pick_a_card_name(self):
+        self.played('pickACardName')
+
+    def test_a_text_that_is_no_name(self):
+        self.played('noName')
+
+    def test_a_box_without_names(self):
+        self.played('boxWithoutNames')
+
+    def test_names_are_text(self):
+        self.played('namesAsText')
+
+    def test_pick_a_described_card(self):
+        self.played('pickADescribedCard')
+
+    def test_a_double_click_picks_one_name(self):
+        self.played('doubleClick')
+
+    def test_a_slow_answer_is_waited_for(self):
+        self.played('silence')
 
     def test_paying_a_cost(self):
         self.played('payingACost')

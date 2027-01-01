@@ -17,8 +17,11 @@ import tools.jackson.databind.node.ObjectNode;
  * does not import Spring.
  */
 final class Person {
-  /** An open question. `view` is a SeatView as JSON. */
-  record Question(int decision, ObjectNode view) {}
+  /**
+   * An open question. `view` is a SeatView as JSON. `names` are the card names for a question that
+   * asks for one, or null.
+   */
+  record Question(int decision, ObjectNode view, JsonNode names) {}
 
   private static final Duration PATIENCE = Duration.ofSeconds(10);
 
@@ -97,7 +100,7 @@ final class Person {
         if (closed) {
           return;
         }
-        open = new Question(decision, view);
+        open = new Question(decision, view, read.get("names"));
         refused = why;
       }
       asked.run();

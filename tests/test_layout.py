@@ -58,6 +58,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   if(u.pathname!='/game'){res.writeHead(404);return res.end()}
   const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
   if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[],fullControl:full};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
+  if(a.seat&&a.seat.view&&a.seat.view.offers)a.seat.names=a.seat.view.offers;
   json(Object.assign(a,over))});
 return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c},set full(f){full=f},set over(o){over=o}}};
 
@@ -577,6 +578,86 @@ DONE_PAGE = script('try{await Promise.all([[1440,813],[900,700]].map(done))}')
 FULL_PAGE = script(FULL + FULL_PAGE_TASKS)
 
 
+# spec 086: the words behind a name are on its line, inside its row and in sight
+NAMES = r"""
+const OFFERS={all:['Adorned Pouncer','Glimpse of Wonders','Lightning Strike'],mine:['Lightning Strike'],
+  about:['Adorned Pouncer\nCreature Cat','Glimpse of Wonders\nSorcery\nblue\nLook at the top seven cards of your library, then draw a card.','Lightning Strike\nInstant']};
+const NOTES=`[...document.querySelectorAll('#names>div')].map(row=>{const em=row.querySelector('em'),r=row.getBoundingClientRect();if(!em)return null;
+  const e=em.getBoundingClientRect(),x=e.left+Math.min(e.width,r.right-e.left)/2,y=e.top+e.height/2;
+  return{name:row.firstChild.textContent,note:em.textContent,inside:e.top>=r.top-.5&&e.bottom<=r.bottom+.5,wide:Math.min(e.right,r.right)-e.left,seen:document.elementFromPoint(x,y)===em,
+    cut:getComputedStyle(row).textOverflow}}).filter(x=>x)`;
+const noted=async size=>{const{at,run,comes,check}=await open(size);
+  await comes(Object.assign({},asks.main,{offers:OFFERS,question:{kind:'name',title:'NAME a card for Petrified Hamlet: Land',min:1,max:1,choices:[]}}));
+  const typed=async text=>{await run(`(()=>{const b=document.querySelector('#card');b.value=${JSON.stringify(text)};b.dispatchEvent(new Event('input'))})()`);await sleep(300);return run(NOTES)};
+  const got=[...await typed(''),...await typed('draw')];
+  for(const want of['Ben has shown it','In your deck','draw a card']){const x=got.find(x=>x.note.includes(want));
+    check(x&&x.inside&&x.wide>=30&&x.seen&&x.cut=='ellipsis',`${at} ${want}: ${JSON.stringify(x||got)}`)}};
+"""
+NAMES_PAGE = script(NAMES + 'try{await Promise.all([[1440,813],[390,844]].map(noted))}')
+
+
+# spec 086: a press anywhere in the list of names keeps the focus in the box, so that Enter sends what was clicked
+PRESS = r"""
+const NAMED={all:['Restless Anchorage','Restless Bivouac','Restless Cottage','Restless Fortress','Restless Prairie','Restless Reef','Restless Spire','Restless Vents'],mine:[]};
+NAMED.about=NAMED.all.map(()=>'Land');
+const pressed=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
+  await comes(Object.assign({},asks.main,{offers:NAMED,question:{kind:'name',title:'NAME a card for Petrified Hamlet: Land',min:1,max:1,choices:[]}}));
+  const mouse=(type,x,y,more)=>cdp('Input.dispatchMouseEvent',Object.assign({type,x,y,button:'left',clickCount:1},more));
+  const box=()=>run(`[document.activeElement.id,document.querySelector('#card').value]`);
+  await run(`document.querySelector('#card').focus()`);await cdp('Input.insertText',{text:'rest'});await sleep(300);
+  // the scroll bar of a low window's list is still dragged, also while the page asks its server (every 500 ms)
+  const bar=await run(`(()=>{const n=document.querySelector('#names'),r=n.getBoundingClientRect();return{x:r.left+(n.offsetWidth+n.clientWidth)/2,y:r.top+8,far:n.clientHeight,scrolls:n.scrollHeight>n.clientHeight,wide:n.offsetWidth-n.clientWidth}})()`);
+  if(size[1]<800){check(bar.scrolls&&bar.wide>=10,`${at}: no scroll bar to drag: ${JSON.stringify(bar)}`);
+    // held for more than a second, and further than the bar is long: a drag that holds ends at the bottom of the list
+    await mouse('mousePressed',bar.x,bar.y,{buttons:1});for(let i=1;i<=16;i++){await sleep(100);await mouse('mouseMoved',bar.x,bar.y+i*bar.far/16,{buttons:1})}
+    await mouse('mouseReleased',bar.x,bar.y+bar.far);await sleep(200);
+    const[top,most]=await run(`(n=>[n.scrollTop,n.scrollHeight-n.clientHeight])(document.querySelector('#names'))`),got=await box();
+    check(top>=most-1&&got[0]=='card',`${at}: after a drag of the scroll bar: scrolled ${top} of ${most}, ${got}`);
+    await run(`document.querySelector('#names').scrollTop=0`)}
+  // a double click: the first picks and the list shrinks, so the second lands where no name is
+  const p=await run(`(()=>{const r=document.querySelectorAll('#names>div')[2].getBoundingClientRect();return[r.left+20,r.top+r.height/2,document.querySelectorAll('#names>div')[2].textContent]})()`);
+  for(const clickCount of[1,2]){await mouse('mousePressed',p[0],p[1],{clickCount});await mouse('mouseReleased',p[0],p[1],{clickCount});await sleep(100)}
+  const got=await box();check(got[0]=='card'&&got[1]==p[2],`${at}: after a double click on ${p[2]}: ${got}`);
+  for(const type of['keyDown','keyUp'])await cdp('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13,...type=='keyDown'&&{text:'\r'}});
+  await sleep(600);check(JSON.stringify(T.posts)==JSON.stringify([p[2]]),`${at}: sent ${JSON.stringify(T.posts)}, not ${p[2]} once`)};
+"""
+PRESS_PAGE = script(PRESS + 'try{await Promise.all([[1440,813],[1280,720],[900,700]].map(pressed))}')
+
+
+# spec 086: a scrolled list of names stays where it is until there is a new list
+KEPT = r"""
+const MANY={all:[...'ABCDEFGH'].map(x=>'Remote '+x),mine:[]};MANY.about=MANY.all.map(()=>'Land');
+const kept=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
+  T.frames.push(Object.assign({},frame,{nlog:1,log:[]}));
+  await comes(Object.assign({},asks.main,{offers:MANY,question:{kind:'name',title:'NAME a card for Petrified Hamlet: Land',min:1,max:1,choices:[]}}));
+  const polls=()=>sleep(1300),top=()=>run(`Math.round(document.querySelector('#names').scrollTop)`);
+  const click=async sel=>{await run(`document.querySelector('${sel}').click()`);await sleep(300)};
+  const type=async()=>{await run(`(()=>{const b=document.querySelector('#card');b.focus();b.select()})()`);await cdp('Input.insertText',{text:'re'});await sleep(300)};
+  await type();
+  const p=await run(`(()=>{const n=document.querySelector('#names'),r=n.getBoundingClientRect();return{x:r.left+30,y:r.top+36,more:n.scrollHeight-n.clientHeight}})()`);
+  check(p.more>20,`${at}: the list is not low: ${p.more}`);
+  await cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x:p.x,y:p.y,deltaX:0,deltaY:p.more});await sleep(300);
+  const under=()=>run(`document.elementFromPoint(${p.x},${p.y}).textContent`),was=[await top(),await under()];
+  check(was[0]>20,`${at}: the wheel did not scroll: ${was[0]}`);
+  const same=async what=>{const now=[await top(),await under()];check(`${now}`==`${was}`,`${at} ${what}: ${now} from ${was}`)};
+  await polls();await same('after two polls');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:size[0],height:size[1]-6,deviceScaleFactor:1,mobile:false});await sleep(300);
+  await cdp('Emulation.setDeviceMetricsOverride',{width:size[0],height:size[1],deviceScaleFactor:1,mobile:false});await polls();await same('after a resize');
+  await click('#fold');await polls();await click('#fold');await polls();await same('hidden and shown');
+  await click('#prev');await polls();await click('#live');await polls();await same('back and live');
+  for(const type of['mousePressed','mouseReleased'])await cdp('Input.dispatchMouseEvent',{type,x:p.x,y:p.y,button:'left',clickCount:1});await sleep(200);
+  const box=await run(`document.querySelector('#card').value`);check(box==was[1],`${at}: a click on ${was[1]} wrote ${box}`);
+  // a new list begins at its top, and a name marked with the arrow keys stays in sight
+  await type();check(await top()==0,`${at}: a new list begins at ${await top()}`);
+  for(let i=0;i<8;i++)for(const type of['keyDown','keyUp'])await cdp('Input.dispatchKeyEvent',{type,key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});
+  const seen=()=>run(`(()=>{const n=document.querySelector('#names'),m=n.querySelector('[aria-selected=true]'),r=n.getBoundingClientRect(),b=m&&m.getBoundingClientRect();
+    return m&&b.top>=r.top-1&&b.bottom<=r.bottom+1?m.textContent:'out of sight'})()`);
+  await sleep(100);check(await seen()=='Remote H',`${at}: marked: ${await seen()}`);
+  await polls();check(await seen()=='Remote H',`${at} marked, after two polls: ${await seen()}`)};
+"""
+KEPT_PAGE = script(KEPT + 'try{await Promise.all([[1280,720],[900,700]].map(kept))}')
+
+
 # spec 085: waiting, the header with the button to read the cards, the tag on a new card, and the turn text
 WAIT = r"""
 const LIB={'Sheltered by Ghosts Bearer':{type:'Creature',cost:'{R}',text:'x'}};
@@ -1039,6 +1120,15 @@ class Layout(unittest.TestCase):
 
     def test_nothing_slides_under_the_mouse(self):
         self.measure('permanent', SLIDE_PAGE)
+
+    def test_the_words_behind_a_name_are_in_sight(self):
+        self.measure('permanent', NAMES_PAGE)
+
+    def test_a_press_in_the_list_keeps_the_box(self):
+        self.measure('permanent', PRESS_PAGE)
+
+    def test_a_scrolled_list_of_names_stays(self):
+        self.measure('permanent', KEPT_PAGE)
 
     def test_the_effects_to_pay_for_are_whole(self):
         self.measure('permanent', PAY_PAGE)
