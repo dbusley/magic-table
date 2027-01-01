@@ -4673,7 +4673,8 @@ async blocksAfterCombat(){
 async blocksAfterADeath(){
     // three attack and are blocked, one dies, and both lists number them as they attacked
     const gob=i=>({i,n:'Goblin',pt:'1/1',a:'Ada'}),quiet=i=>({i,n:'Goblin',pt:'1/1'});
-    const log='Combat: Ada assigned Wall (1) to block Goblin (8).\nAda assigned Ox (2) to block Goblin (9).\nAda assigned Elk (3) to block Goblin (10).';
+    // Forge writes who attacks before who blocks
+    const log='Combat: Ben assigned Goblin (8), Goblin (9) and Goblin (10) to attack Ada.\nAda assigned Wall (1) to block Goblin (8).\nAda assigned Ox (2) to block Goblin (9).\nAda assigned Elk (3) to block Goblin (10).';
     const me=b=>['Wall','Ox','Elk'].map((n,k)=>({i:k+1,n,pt:'0/4',b:b?[8+k]:undefined}));
     const fight=boardOf(me(1),[gob(8),gob(9),gob(10)]);fight.log=[log];fight.nlog=1;
     const damage=boardOf(me(0),[gob(9),gob(10)],{phase:'COMBAT_DAMAGE',at:1,nlog:1});
@@ -6768,6 +6769,9 @@ class Seat(unittest.TestCase):
         # or the line's own picture, where the one before lacks one of them
         got = blocked(board(0, 9), board(1, 9, 8, log=[lines]))
         self.assertEqual(got, ['Ada blocked Goblin (2) with Wall'])
+        # or the one before, where an attacker is gone by the line's own picture
+        got = blocked(board(0, 9, 8), board(1, 9, log=[lines]))
+        self.assertEqual(got, ['Ada blocked Goblin (2) with Wall'])
         # where neither has them all, there is no number
         got = blocked(board(0, 9), board(1, 9, log=[lines]))
         self.assertEqual(got, ['Ada blocked Goblin with Wall'])
@@ -6776,6 +6780,18 @@ class Seat(unittest.TestCase):
         two = lines.replace('to block Goblin (8)', 'to block Goblin (9)')
         got = blocked(board(0, 8, 9, 10, a='Ada'), board(1, 9, 10, a='Ada', log=[two]))
         self.assertEqual(got, ['Ada blocked Goblin (2) with Wall'])
+
+        # a later combat of some of them does not number the lines of an earlier one anew
+        def block(*ids):
+            return 'Combat: ' + '\n'.join(f'Ada assigned Wall (1) to block Goblin ({i}).' for i in ids)
+
+        got = blocked(
+            board(0, 8, 9, 10, a='Ada', log=[block(8, 9, 10)], turn=1),
+            board(1, 8, 9, 10, turn=1),
+            board(2, 9, 10, a='Ada', log=[block(9, 10)], turn=3),
+        )
+        want = [f'Ada blocked Goblin ({n}) with Wall' for n in (1, 2, 3, 1, 2)]
+        self.assertEqual(got, want)
 
         # a creature that had a number has none when it attacks alone later, with or without a picture
         # of that fight
