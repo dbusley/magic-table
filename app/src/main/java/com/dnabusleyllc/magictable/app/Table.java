@@ -67,6 +67,8 @@ final class Table {
     // The question that the page is told. Read and written under the lock of the table.
     int decision;
     ObjectNode view;
+    // The card names of that question, or null.
+    JsonNode names;
     int pictures;
     // What the table has taken. Written under the lock of the table.
     boolean fullControl;
@@ -89,9 +91,11 @@ final class Table {
   private static final Set<String> ZONES = Set.of("hand", "gy", "ex", "bf", "cz");
   private static final Set<String> CARD =
       Set.of("i", "n", "pt", "l", "k", "t", "s", "lo", "d", "c", "a", "b", "on", "now");
-  // And the mana of a land on the battlefield, which is public.
+  // And what was chosen for a card on the battlefield, which Duel takes from Forge's public view,
+  // and the mana of a land there, which is public too.
   private static final Set<String> PERMANENT =
-      Stream.concat(CARD.stream(), Stream.of("m", "mo")).collect(Collectors.toUnmodifiableSet());
+      Stream.concat(CARD.stream(), Stream.of("ct", "cn", "cc", "m", "mo"))
+          .collect(Collectors.toUnmodifiableSet());
   private static final Set<String> NOW = Set.of("as", "type", "text");
 
   // viewer.NAMES.
@@ -579,11 +583,20 @@ final class Table {
     // the cards of that seat's sight, and of nobody's only if the seat is not the friend's.
     sights.forEach(
         (viewer, sight) -> {
-          if (sitters.get(viewer) == sitter || viewer.isEmpty() && sitter != sitters.get(friend)) {
-            describe(sight, question.view().path("cards"));
+          boolean asked = sitters.get(viewer) == sitter;
+          if (asked || viewer.isEmpty() && sitter != sitters.get(friend)) {
+            // What the question offers, such as cards of the library, is the asked player's alone.
+            List<String> offered = new ArrayList<>();
+            if (asked) {
+              for (JsonNode choice : question.view().path("question").path("choices")) {
+                offered.add(choice.path("card").path("name").asString(""));
+              }
+            }
+            describe(sight, question.view().path("cards"), offered);
           }
         });
     sitter.view = view;
+    sitter.names = question.names();
     sitter.pictures = frames.size();
     sitter.decision = question.decision();
     if (coach != null) {
@@ -788,8 +801,12 @@ final class Table {
    * this viewer sees now: the view has the person's hand too. The referee's texts would not do: one
    * of theirs may be of a card in a hidden hand.
    */
-  private static void describe(Sight sight, JsonNode texts) {
-    for (String name : sight.frames.path(sight.frames.size() - 1).findValuesAsString("n")) {
+  private static void describe(Sight sight, JsonNode texts, List<String> offered) {
+    for (String name :
+        Stream.concat(
+                sight.frames.path(sight.frames.size() - 1).findValuesAsString("n").stream(),
+                offered.stream())
+            .toList()) {
       JsonNode info = texts.get(name);
       if (info != null) {
         ObjectNode card = sight.cards.putObject(name);
@@ -1129,6 +1146,9 @@ final class Table {
     seat.set("revealed", sitter.revealed.deepCopy());
     if (now != 0 && now != have) {
       seat.set("view", sitter.view);
+      if (sitter.names != null) {
+        seat.set("names", sitter.names);
+      }
     }
     if (coach != null) {
       seat.set("coach", coach.shown(now));
@@ -1188,7 +1208,15 @@ final class Table {
   private static ObjectNode friendsSeat(ObjectNode all) {
     ObjectNode seat = Games.JSON.createObjectNode();
     for (String field :
-        List.of("name", "decision", "pictures", "problem", "fullControl", "revealed", "view")) {
+        List.of(
+            "name",
+            "decision",
+            "pictures",
+            "problem",
+            "fullControl",
+            "revealed",
+            "view",
+            "names")) {
       if (all.has(field)) {
         seat.set(field, all.get(field));
       }

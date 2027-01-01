@@ -777,7 +777,7 @@ class WebTest {
     hand.addObject().put("i", 900100100).put("n", "Xyzzy One");
     hand.addObject().put("i", 900100101).put("n", "Xyzzy Two");
     other.withArray("ex").addObject().put("i", 900100102).put("n", "");
-    ((ObjectNode) other.get("bf").get(0)).put("ct", "SECRETTYPE");
+    ((ObjectNode) other.get("bf").get(0)).put("secretly", "SECRETTYPE");
     other.put("why", "SECRETREASON");
     all.putArray("feed").add("SECRETREASON");
     all.withArray("log")

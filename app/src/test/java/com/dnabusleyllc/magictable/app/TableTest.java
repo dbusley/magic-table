@@ -30,8 +30,8 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -40,6 +40,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -927,12 +928,12 @@ class TableTest {
   private static final String HIDDEN =
       "{\"turn\":6,\"phase\":\"MAIN1\",\"active\":\"Ben\",\"at\":2.5,\"nlog\":9,"
           + "\"players\":[{\"name\":\"Ada\",\"life\":19,\"lib\":51,"
-          + "\"hand\":[{\"i\":%1$s,\"n\":\"%2$s\",\"ct\":\"%3$s\"}],"
+          + "\"hand\":[{\"i\":%1$s,\"n\":\"%2$s\",\"secretly\":\"%3$s\"}],"
           + "\"gy\":[{\"i\":18,\"n\":\"Hired Claw\"}],"
           + "\"ex\":[{\"i\":%1$s,\"n\":\"\",\"pt\":\"%3$s\"},{\"i\":5,\"n\":\"Duress\"}],"
           + "\"bf\":[{\"i\":47,\"n\":\"Rockface Village\",\"pt\":\"1/1\",\"l\":1,\"k\":1,"
           + "\"t\":1,\"s\":1,\"lo\":3,\"d\":2,\"c\":\"P1P1\",\"a\":\"Ben\",\"b\":[1],"
-          + "\"ct\":\"%3$s\"}],\"cz\":[{\"i\":1,\"n\":\"Torbran\",\"ct\":\"%3$s\"}],"
+          + "\"secretly\":\"%3$s\"}],\"cz\":[{\"i\":1,\"n\":\"Torbran\",\"secretly\":\"%3$s\"}],"
           + "\"cmd\":[{\"n\":\"Torbran\",\"cast\":1,\"cost\":\"{R}\"}],"
           + "\"cd\":[{\"by\":\"Ben\",\"n\":\"Torbran\",\"d\":3}]},"
           + "{\"name\":\"Ben\",\"life\":17,\"lib\":50,"
@@ -954,7 +955,7 @@ class TableTest {
     for (String viewer : List.of("", "Nobody", "ada")) {
       assertEquals(Table.seen(one, viewer).toString(), Table.seen(two, viewer).toString(), viewer);
     }
-    // For Ben, Ada's hand, the card in exile and the chosen type are.
+    // For Ben, Ada's hand, the card in exile and what is chosen in secret are.
     ObjectNode other = hidden(333, "Gamma", "Elf", 222, "Beta");
     other.withArray("players").get(1).withArray("hand").remove(1);
     other.withArray("players").get(1).withArray("hand").addObject().put("i", 111).put("n", "Alpha");
@@ -976,7 +977,7 @@ class TableTest {
     String back = "{\"i\":0,\"n\":\"\"}";
     String two0 = back + "," + back;
     assertEquals(base.formatted(back, two0), Table.seen(one, "").toString());
-    // The viewer's own hand, without the type that was chosen.
+    // The viewer's own hand, without what was chosen in secret.
     assertEquals(
         base.formatted("{\"i\":111,\"n\":\"Alpha\"}", two0), Table.seen(one, "Ada").toString());
     assertEquals(
@@ -1038,6 +1039,160 @@ class TableTest {
           JsonNode card = player.path(zone).get(0);
           assertFalse(card.has("m") || card.has("mo"), viewer + " " + zone + " " + card);
         }
+      }
+    }
+  }
+
+  /** What was chosen for a card (spec 095): of a permanent all may see it, elsewhere nobody. */
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void chosenThingsReachThePage() {
+    String card =
+        "{\"i\":%d,\"n\":\"%s\",\"ct\":\"%<sType\",\"cn\":\"%<sName\",\"cc\":\"WU\","
+            + "\"other\":\"SECRET\"}";
+    String player =
+        "{\"name\":\"%s\",\"hand\":[%s],\"gy\":[%s],\"ex\":[%s],\"bf\":[%s],\"cz\":[%s]}";
+    List<String> players = new ArrayList<>();
+    for (String name : List.of("Ada", "Ben")) {
+      List<String> zones =
+          Stream.of("hand", "gy", "ex", "bf", "cz")
+              .map(zone -> card.formatted(1, name + zone))
+              .toList();
+      players.add(player.formatted(Stream.concat(Stream.of(name), zones.stream()).toArray()));
+    }
+    ObjectNode picture =
+        (ObjectNode) Games.JSON.readTree("{\"players\":[%s]}".formatted(String.join(",", players)));
+    for (String viewer : List.of("Ada", "Ben", "")) {
+      ObjectNode seen = Table.seen(picture, viewer);
+      for (int seat = 0; seat < 2; seat++) {
+        String name = seat == 0 ? "Ada" : "Ben";
+        JsonNode field = seen.get("players").get(seat).at("/bf/0");
+        assertEquals(name + "bfType", field.path("ct").asString(""), viewer);
+        assertEquals(name + "bfName", field.path("cn").asString(""), viewer);
+        assertEquals("WU", field.path("cc").asString(""), viewer);
+        for (String zone : List.of("hand", "gy", "ex", "cz")) {
+          for (String chosen : List.of("ct", "cn", "cc")) {
+            assertFalse(
+                seen.get("players").get(seat).at("/" + zone + "/0").has(chosen), viewer + zone);
+          }
+        }
+      }
+      assertFalse(seen.toString().contains("SECRET"), viewer);
+    }
+  }
+
+  /** A question with these cards of a library to choose from, as SeatView writes them. */
+  private static String offers(String... names) {
+    ObjectNode view = PersonTest.object(PersonTest.KEEP);
+    ObjectNode question = view.putObject("question");
+    question.put("kind", "choose").put("title", "Put into GRAVEYARD (rest stays on top)");
+    question.put("min", 0).put("max", names.length);
+    ArrayNode choices = question.putArray("choices");
+    ObjectNode cards = view.putObject("cards");
+    for (String name : names) {
+      String id = "#" + choices.size();
+      ObjectNode choice = choices.addObject().put("id", id).put("kind", "card");
+      choice.put("label", name).putObject("card").put("id", 900).put("name", name);
+      cards.putObject(name).put("type", "Land").put("text", "Text of " + name).put("colors", "C");
+    }
+    return view.toString();
+  }
+
+  /**
+   * Two people, of whom `asked` is asked to choose from these cards and then something else: what
+   * each of the three is told before, during and after, with what the app names its pictures by.
+   */
+  private Map<String, List<ObjectNode>> choosing(String into, int friend, int asked, String card)
+      throws Exception {
+    List<String> names = List.of("Ada", "Ben");
+    String picture = referees(1, "", "", "", "", "", "Plains", "", "", "", "");
+    String later = referees(2, "", "", "", "", "", "Plains", "", "", "", "");
+    Path folder = PersonTest.asks(temp.resolve(into), offers(card));
+    tell(folder, "views-" + names.get(asked), offers(card) + "\n" + knows("Plains") + "\n");
+    tell(folder, "views-" + names.get(1 - asked), "HANG\n");
+    tell(folder, "pictures", picture + "\n");
+    Table table =
+        new Table(
+            folder,
+            1,
+            new Table.Player("Ada", friend == 0 ? "friend" : "me", "red"),
+            new Table.Player("Ben", friend == 1 ? "friend" : "me", "auras"),
+            null);
+    Map<String, List<ObjectNode>> all = new LinkedHashMap<>();
+    ExecutorService pool = Executors.newCachedThreadPool();
+    var net = new PicturesTest.Scryfall();
+    try (var game =
+            new PersonTest.Game(folder, table, pool, pool.submit(() -> play(table, folder)));
+        Pictures pictures = new Pictures(folder, net, net.time, 0)) {
+      Runnable take =
+          () -> {
+            Map<String, ObjectNode> answers = new LinkedHashMap<>();
+            answers.put("friend", table.shownToFriend(0, 0));
+            answers.put("own", table.shown("live", 0, 0, names.get(1 - friend), 0));
+            answers.put("nobody", table.shown("live", 0, 0, "", 0));
+            answers.forEach(
+                (who, answer) -> {
+                  pictures.name(answer);
+                  all.computeIfAbsent(who, k -> new ArrayList<>()).add(answer);
+                });
+          };
+      Supplier<ObjectNode> mine =
+          () ->
+              asked == friend
+                  ? table.shownToFriend(0, 0)
+                  : table.shown("live", 0, 0, names.get(asked), 0);
+      for (int question = 1; question <= 2; question++) {
+        int number = question;
+        until(
+            "question " + question,
+            () -> mine.get() != null && mine.get().at("/seat/decision").asInt() == number);
+        take.run();
+        if (question == 1) {
+          assertEquals(
+              "",
+              asked == friend
+                  ? table.answerFriend(1, "#0")
+                  : table.answer(names.get(asked), game.id(), 1, "#0"));
+          tell(folder, "now", later);
+        }
+      }
+    }
+    return all;
+  }
+
+  /** What the page sends for surveil and scry: the cards that go away, none, some or all. */
+  @Test
+  void theAnswersOfTwoPilesAreTaken() {
+    JsonNode question = PersonTest.object(offers("Opt", "Shock")).get("question");
+    for (String answer : List.of("none", "#0", "#1", "#0;#1", "#1;#0")) {
+      assertTrue(Person.fits(question, answer), answer);
+    }
+  }
+
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void onlyTheAskedPlayerGetsTheCards() throws Exception {
+    // The other player's card texts, and nobody's, are not there before the question either.
+    for (int friend = 0; friend < 2; friend++) {
+      for (int asked = 0; asked < 2; asked++) {
+        String card = "Zyzzyva Secret " + friend + asked;
+        Map<String, List<ObjectNode>> all =
+            choosing("choosing" + friend + asked, friend, asked, card);
+        String mine = asked == friend ? "friend" : "own";
+        for (var each : all.entrySet()) {
+          for (ObjectNode answer : each.getValue()) {
+            if (each.getKey().equals(mine)) {
+              assertEquals(
+                  "Text of " + card, answer.get("cards").path(card).path("text").asString(""));
+            } else {
+              // Neither the name nor the text, and so no address of a picture either.
+              assertFalse(answer.toString().contains(card), each.getKey() + " " + answer);
+              assertFalse(answer.get("cards").has(card), each.getKey());
+              assertFalse(answer.path("pictures").has(card), each.getKey());
+            }
+          }
+        }
+        assertTrue(all.get(mine).get(0).path("pictures").has(card) || asked == friend);
       }
     }
   }
@@ -1277,7 +1432,7 @@ class TableTest {
           ObjectNode one = zone.addObject().put("i", card.length()).put("n", card);
           boolean entered = where.get(z).equals("bf");
           if (entered) {
-            one.put("ct", secret);
+            one.put("secretly", secret);
           }
           if (!texts.has(card)) {
             texts
