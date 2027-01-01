@@ -354,10 +354,11 @@ const TITLES=[[/^KEEP\? \(on the (\w+)\) bottom 0 .*$/,'Keep this hand? You are 
 // what a person gives up to pay a cost (spec 096)
 const costs=view=>/^COST for /.test((view.question||{}).title||'');
 // 'sacrifice 1 token' for Fountainport is 'Sacrifice a token for Fountainport.'
-function costWords(view,title){const[,name,what]=/^COST for ([^:]+): (.*)$/.exec(title),cards=(view.question.choices||[]).map(c=>c.card||{});
+function costWords(view,title){const[,name,what]=/^COST for ([^:]*): (.*)$/.exec(title),cards=(view.question.choices||[]).map(c=>c.card||{});
 let text=/^collect evidence /.test(what)?'Exile cards from your graveyard':what.replace(/^(\w+) 1 (?=(\S))/,(all,verb,first)=>`${verb} ${/[aeiou]/i.test(first)?'an':'a'} `);
 if(cards.length&&cards.every(c=>c.mine===false))text=text.replace(/from (your|a) (graveyard|hand|library)/,`from ${[view.them].flat()[0].name}'s $2`);
-return`${text[0].toUpperCase()+text.slice(1)} for ${name}.`}
+// a face-down card has no name
+return`${text[0].toUpperCase()+text.slice(1)} for ${name||'a face-down card'}.`}
 // the card that a title names, or words for it
 const about=title=>(/^(?:TARGET for |MODE for |Use trigger\? )?([^:?]+): /.exec(title)||['','this card'])[1];
 const unnumbered=x=>x.replace(/ \(\d+\)| id\d+/g,'');

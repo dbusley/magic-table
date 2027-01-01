@@ -462,6 +462,10 @@ public class Duel {
    * is simply retried.
    */
   static String spectate(Game g) {
+    // While a cost of a spell is asked, the board is shown as before the card left its place.
+    for (Player p : g.getPlayers())
+      if (p.getController() instanceof ClaudeController c && c.held != null)
+        return c.held.picture();
     for (int t = 0; t < 6; t++)
       try {
         Map<String, String> info = new TreeMap<>();

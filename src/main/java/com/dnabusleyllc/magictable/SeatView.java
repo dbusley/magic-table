@@ -187,7 +187,12 @@ public record SeatView(
     Card asks = pilot.source;
     if (asks != null && asks.isToken()) tokens.putIfAbsent(asks.getName(), asks);
     for (Card c : pilot.triggering) if (c.isToken()) tokens.putIfAbsent(c.getName(), c);
-    Side you = side(player, player), them = side(o, player);
+    Side you = side(player, player);
+    // While the other one is asked for a cost, their side stands as it did before.
+    Side them =
+        o.getController() instanceof ClaudeController c && c.held != null
+            ? c.held.side()
+            : side(o, player);
     return new SeatView(
         line,
         ph.getTurn(),
@@ -207,7 +212,7 @@ public record SeatView(
         pilot.seat.person && pilot.seat.fullControl);
   }
 
-  private static Side side(Player p, Player viewer) {
+  static Side side(Player p, Player viewer) {
     return new Side(
         p.getName(),
         p.getLife(),

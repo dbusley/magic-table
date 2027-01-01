@@ -2250,13 +2250,13 @@ class PersonTest {
     b = new Board(true);
     b.yours("Demon's Herald");
     lands(b, 3, "Swamp");
-    Card both = b.yours("Baleful Strix"),
-        black = b.yours("Typhoid Rats"),
-        red = b.yours("Raging Goblin");
+    Card both = b.yours("Baleful Strix"), red = b.yours("Raging Goblin");
+    Card herald = b.game.getCardsIn(ZoneType.Battlefield).get(0);
     b.yourLibrary("Wastes");
     pay(b, line(b, "activate Demon's Herald"));
     assertEquals(List.of(), costQuestions(b), b.text());
-    for (Card c : List.of(both, black, red)) assertTrue(there(b, ZoneType.Graveyard, c), b.text());
+    // The Herald is black, is tapped, and is then sacrificed as the black one.
+    for (Card c : List.of(both, herald, red)) assertTrue(there(b, ZoneType.Graveyard, c), b.text());
 
     // All cards together are the only way to reach the total.
     b = new Board(true);
@@ -2455,20 +2455,35 @@ class PersonTest {
     return view + "\n" + picture + "\n" + Duel.log(b.game).lines().filter(OpenLog::open).toList();
   }
 
-  /** What they are told before, during and after the question, with these in your hand. */
+  /**
+   * What they are told before, during and after the question of each cost, with these in your hand:
+   * of a spell from the hand, of one from the graveyard and of an ability.
+   */
   private static List<String> toThemWhileYouPay(String answer, String... hand) throws Exception {
     Board b = Board.twoPeople();
     b.yours("Leashling");
+    lands(b, 3, "Swamp");
+    lands(b, 2, "Mountain");
     b.inHand("Unmask");
     Card pick = null;
     for (String name : hand) pick = b.inHand(name);
+    b.yourGraveyard("Helbrute");
+    b.yourGraveyard("Hill Giant");
+    b.yourGraveyard("Grizzly Bears");
     List<String> r = new ArrayList<>();
-    // A spell first: it has moved while it is asked, and is back after none.
-    SpellAbility unmask = line(b, "Exile a Card.Black");
-    String before = toThem(b);
-    pay(b, unmask, "Them", "none");
-    assertEquals(before, toThem(b), b.text());
-    r.add(before);
+    // Spells have left their places while they are asked. Unmask asks for a player first.
+    for (String spell : List.of("Exile a Card.Black", "cast Helbrute")) {
+      SpellAbility sa = line(b, spell);
+      String before = toThem(b);
+      List<String> during = new ArrayList<>();
+      b.talkAlong(
+          p -> p.playChosenSpellAbility(sa),
+          () -> during.add(toThem(b)),
+          spell.startsWith("cast") ? new String[] {"none"} : new String[] {"Them", "none"});
+      assertEquals(before, during.get(during.size() - 1), spell + "\n" + b.text());
+      assertEquals(before, toThem(b), spell + "\n" + b.text());
+      r.add(before);
+    }
     SpellAbility sa = line(b, "activate Leashling");
     r.add(toThem(b));
     b.talkAfter(
@@ -2486,31 +2501,13 @@ class PersonTest {
     for (String answer : List.of("none", "pay")) {
       List<String> one = toThemWhileYouPay(answer, "Dark Ritual", "Duress"),
           other = toThemWhileYouPay(answer, "Doom Blade", "Thoughtseize");
-      assertEquals(4, one.size());
-      if (answer.equals("none")) {
-        assertEquals(one, other);
-        assertEquals(one.get(0), one.get(1));
-        assertEquals(one.get(0), one.get(2));
-        for (String name : List.of("Dark Ritual", "Duress", "Unmask"))
-          assertFalse(String.join("", one).contains(name), name);
-      } else {
-        // Once paid, the card went into the library, which is not told either.
-        assertEquals(one, other);
-        assertEquals(one.get(0), one.get(1));
-        assertFalse(String.join("", one).contains("Duress"));
-      }
-    }
-  }
-
-  /** A sacrifice whose words Forge cannot say. */
-  private static final class Broken extends CostSacrifice {
-    Broken() {
-      super("1", "Creature", null);
-    }
-
-    @Override
-    public String getDescriptiveType() {
-      throw new IllegalStateException("no words");
+      assertEquals(5, one.size());
+      assertEquals(one, other);
+      // The ability: before and during, and after where nothing was paid.
+      assertEquals(one.get(2), one.get(3));
+      if (answer.equals("none")) assertEquals(one.get(2), one.get(4));
+      for (String name : List.of("Dark Ritual", "Duress", "Unmask"))
+        assertFalse(String.join("", one).contains(name), name);
     }
   }
 
@@ -2533,6 +2530,92 @@ class PersonTest {
             .map(c -> Map.of("card", num(c, "card"), "text", str(c, "text")))
             .toList(),
         b.text());
+  }
+
+  @Test
+  void whatIsTappedForACostMayBeGivenUpForIt() {
+    // The only Desert pays with itself.
+    Board b = new Board(true);
+    Card ruins = b.yours("Ramunap Ruins");
+    lands(b, 4, "Mountain");
+    pay(b, line(b, "activate Ramunap Ruins"));
+    assertTrue(there(b, ZoneType.Graveyard, ruins), b.text());
+    assertEquals(1, b.game.getStack().size(), b.text());
+    // Among other Deserts it is one of the choices.
+    b = new Board(true);
+    ruins = b.yours("Ramunap Ruins");
+    Card one = b.yours("Desert"), two = b.yours("Desert");
+    lands(b, 4, "Mountain");
+    SpellAbility sa = line(b, "activate Ramunap Ruins");
+    int from = b.views().size();
+    pay(b, sa, "id" + ruins.getId());
+    assertEquals(3, choices(b, from).size(), b.text());
+    assertTrue(there(b, ZoneType.Graveyard, ruins), b.text());
+    assertTrue(there(b, ZoneType.Battlefield, one) && there(b, ZoneType.Battlefield, two));
+    // A cost that names the card itself.
+    b = new Board(true);
+    Card tools = b.yours("Wickersmith's Tools");
+    tools.addCounterInternal(CounterEnumType.CHARGE, 2, b.you, false, null, null);
+    lands(b, 5, "Wastes");
+    pay(b, line(b, "activate Wickersmith's Tools"));
+    assertTrue(there(b, ZoneType.Graveyard, tools), b.text());
+  }
+
+  /** The numbers that are offered for X when this is cast or used, and then not taken. */
+  private static List<String> xs(Board b, String label) {
+    SpellAbility sa = line(b, label);
+    int from = b.views().size();
+    pay(b, sa, "none");
+    return choices(b, from).stream().map(c -> str(c, "label")).toList();
+  }
+
+  @Test
+  void xIsOnlyWhatCanBePaid() {
+    // The spell lies in the graveyard that its cost exiles from, and is not there to be exiled.
+    Board b = new Board(true);
+    lands(b, 3, "Island");
+    lands(b, 2, "Mountain");
+    b.yourGraveyard("Summons of Saruman");
+    for (String name : List.of("Shock", "Duress", "Mountain")) b.yourGraveyard(name);
+    assertEquals(List.of("0", "1", "2", "3"), xs(b, "cast Summons of Saruman"), b.text());
+    // The card says up to three.
+    b = new Board(true);
+    b.yours("Baba Lysaga, Night Witch");
+    lands(b, 5, "Swamp");
+    assertEquals(List.of("0", "1", "2", "3"), xs(b, "activate Baba Lysaga"), b.text());
+    // The card says at least one, and it is one of the artifacts that it may sacrifice.
+    b = new Board(true);
+    b.yours("Radiant Lotus");
+    b.yours("Ornithopter");
+    assertEquals(List.of("1", "2"), xs(b, "activate Radiant Lotus"), b.text());
+  }
+
+  @Test
+  void aCostThatForgeRefusesPaysNothing() {
+    Board b = new Board(true);
+    b.yours("Fountainport");
+    b.yours("Wastes");
+    Card treasure = b.token("c_a_treasure_sac");
+    b.token("u_1_1_fish");
+    b.yourLibrary("Wastes");
+    String before = everything(b);
+    // The mana needs the Treasure too.
+    pay(b, line(b, "Draw a card"), "id" + treasure.getId());
+    assertTrue(b.text().contains("!! The game could not pay this."), b.text());
+    assertEquals(before, everything(b), b.text());
+    assertNotNull(line(b, "Draw a card"));
+  }
+
+  /** A sacrifice whose words Forge cannot say. */
+  private static final class Broken extends CostSacrifice {
+    Broken() {
+      super("1", "Creature", null);
+    }
+
+    @Override
+    public String getDescriptiveType() {
+      throw new IllegalStateException("no words");
+    }
   }
 
   @Test

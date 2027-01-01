@@ -6063,10 +6063,11 @@ SCENARIOS.costNotPayable=async()=>{
     const cast=(id,card,name)=>({id,kind:'cast',label:name,cost:'{3}{B}{B}',card:{id:card,name,zone:'Hand',mine:true}});
     const view=ask('priority',[cast('#0',21,'Deadly Cover-Up'),cast('#1',22,'Burst Lightning'),way('pass')],
         {hand:[{id:21,name:'Deadly Cover-Up'},{id:22,name:'Burst Lightning'}]});
-    view.question.closed=[{card:21,text:'Collect evidence 6: your graveyard has only 4.'}];
+    view.question.closed=[{card:21,text:'Collect evidence 6: your graveyard has only 4.'},{card:23,text:'Kicker: you control no creature.'}];
     const S=server({decision:5,view});const P=await page(S);
     await P.click(P.card('Deadly Cover-Up'));
     eq([S.posts,P.list()],[[],['Cast Deadly Cover-Up, {3}{B}{B}']]);
+    eq(P.$('#opts').querySelectorAll('.closed').length,1,'only what is about this card');
     const shut=P.$('#opts').querySelector('.closed');
     eq([shut.tagName,shut.textContent,!!shut.onclick],['P','Collect evidence 6: your graveyard has only 4.',false]);
     await P.click(shut);eq(S.posts,[],'it is no answer');
@@ -6976,6 +6977,12 @@ class Seat(unittest.TestCase):
             asked('exile 2 cards from a graveyard', True, False),
             asked('exile 1 card from your hand', False),
             asked('put 1 card from your library into your library', False),
+        )
+        # a face-down card has no name
+        nameless = asked('sacrifice 1 creature')
+        nameless[1]['question']['title'] = 'COST for : sacrifice 1 creature'
+        self.assertEqual(
+            pure(nameless)[0]['text'], 'Sacrifice a creature for a face-down card.'
         )
         self.assertEqual(
             [q['text'] for q in got],

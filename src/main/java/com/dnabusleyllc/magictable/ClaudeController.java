@@ -1715,8 +1715,13 @@ public class ClaudeController extends PlayerControllerAi {
       String title = "X for " + sa.getHostCard().getName();
       // A person gets what can be paid, and may say no. Others are asked as before.
       int top = otherX >= 0 ? otherX : seat.person ? highestX(sa) : 10;
+      int least =
+          otherX >= 0 && sa.hasParam("XMin")
+              ? forge.game.ability.AbilityUtils.calculateAmount(
+                  sa.getHostCard(), sa.getParam("XMin"), sa)
+              : 0;
       List<Integer> may =
-          IntStream.rangeClosed(0, top)
+          IntStream.rangeClosed(least, top)
               .filter(n -> withX(sa, n, () -> unforbidden(sa)))
               .boxed()
               .toList();
@@ -1778,16 +1783,24 @@ public class ClaudeController extends PlayerControllerAi {
     }
   }
 
+  /** The board as the others saw it before a spell left its place for the stack. */
+  record Held(SeatView.Side side, String picture) {}
+
+  /** Set while a cost of that spell is asked, and shown to the others in place of the board. */
+  volatile Held held;
+
   /** A payment whose costs a person is asked about. */
   private static final class Payment {
     final Card host;
     final boolean must;
+    final Held before;
     final CardCollection given = new CardCollection();
     boolean asked, mana;
 
-    Payment(Card host, boolean must) {
+    Payment(Card host, boolean must, Held before) {
       this.host = host;
       this.must = must;
+      this.before = before;
     }
   }
 
@@ -1805,10 +1818,16 @@ public class ClaudeController extends PlayerControllerAi {
   private Boolean asking(SpellAbility sa, boolean must, BooleanSupplier pay, Runnable back) {
     if (!seat.person) return pay.getAsBoolean();
     Payment before = payment;
-    payment = new Payment(sa.getHostCard(), must);
+    Card host = sa.getHostCard();
+    boolean tapped = host.isTapped();
+    int waiting = getGame().getTriggerHandler().getWaitingTriggerCount();
+    payment = new Payment(host, must, sa.isSpell() ? seen() : null);
     try {
       if (pay.getAsBoolean()) return true;
       if (!payment.asked) return false;
+      // Forge leaves a {T} that it paid before it found that it could not go on.
+      host.setTapped(tapped);
+      getGame().getTriggerHandler().clearWaitingTriggersFrom(waiting);
       err("The game could not pay this.");
     } catch (TakenBack e) {
       if (back != null) back.run();
@@ -1818,6 +1837,11 @@ public class ClaudeController extends PlayerControllerAi {
       payment = before;
     }
     return null;
+  }
+
+  private Held seen() {
+    Player other = getGame().getPlayers().stream().filter(p -> p != player).findFirst().get();
+    return new Held(SeatView.side(player, other), Duel.spectate(getGame()));
   }
 
   /** As playWithRollback, but what the person was asked about is not remembered as refused. */
@@ -1894,10 +1918,22 @@ public class ClaudeController extends PlayerControllerAi {
     int top = -1;
     try {
       if (!sa.getSVar("X").equals("Count$xPaid")) return -1;
+      Card card = sa.getHostCard();
+      ZoneType zone = sa.isSpell() ? getGame().getZoneOf(card).getZoneType() : null;
       for (CostPart part : costParts(sa)) {
         Integer most = "X".equals(part.getAmount()) ? part.getMaxAmountX(sa, player, false) : null;
-        if (most != null) top = top < 0 ? most : Math.min(top, most);
+        if (most == null) continue;
+        // Forge counts the spell itself, which has left its place by the time it is paid.
+        if ((part instanceof CostExile exile && exile.getFrom().contains(zone)
+                || part instanceof CostDiscard && player.getCardsIn(ZoneType.Hand).contains(card))
+            && !valid(new CardCollection(card), sa, part.getType()).isEmpty()) most--;
+        top = top < 0 ? most : Math.min(top, most);
       }
+      if (top >= 0 && sa.hasParam("XMax"))
+        top =
+            Math.min(
+                top,
+                forge.game.ability.AbilityUtils.calculateAmount(card, sa.getParam("XMax"), sa));
     } catch (RuntimeException e) {
       note("(no highest X for " + sa.getHostCard().getName() + ": " + e + ")");
     }
@@ -2089,9 +2125,6 @@ public class ClaudeController extends PlayerControllerAi {
       ToIntFunction<Card> worth) {
     CardCollection left = new CardCollection(from);
     left.removeAll(payment.given);
-    // What has to be tapped and stay is not given up as well.
-    if (costParts(sa).stream().anyMatch(p -> p instanceof CostTap || p instanceof CostUntap))
-      left.remove(sa.getHostCard());
     int sum = need == 0 ? 0 : left.stream().mapToInt(worth).sum();
     boolean all = need == 0 ? left.size() == n : true;
     if (need == 0 ? left.size() < n : sum < need) throw new TakenBack(true);
@@ -2121,6 +2154,7 @@ public class ClaudeController extends PlayerControllerAi {
       payment.asked = true;
       takesBack = !payment.must;
       total = need;
+      held = payment.before;
       List<Integer> r;
       try {
         int most = need == 0 ? n : from.size();
@@ -2128,6 +2162,7 @@ public class ClaudeController extends PlayerControllerAi {
       } finally {
         takesBack = false;
         total = 0;
+        held = null;
       }
       List<Card> picked = r.stream().distinct().map(from::get).toList();
       if (picked.size() < r.size()) err("need each one once");

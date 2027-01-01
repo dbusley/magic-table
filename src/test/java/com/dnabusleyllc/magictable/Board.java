@@ -278,6 +278,19 @@ final class Board {
     return result.get(10, TimeUnit.SECONDS);
   }
 
+  /** The same, doing something at every question before it is answered. */
+  <T> T talkAlong(Function<ClaudeController, T> call, Runnable meanwhile, String... answers)
+      throws Exception {
+    pilot.batchTurn = game.getPhaseHandler().getTurn();
+    var result = CompletableFuture.supplyAsync(() -> call.apply(pilot));
+    for (String answer : answers) {
+      seat.request(List.of(), 10_000);
+      meanwhile.run();
+      seat.request(List.of("D" + seat.prompts, answer), 0);
+    }
+    return result.get(10, TimeUnit.SECONDS);
+  }
+
   /** The same, with a command already queued that was meant for an earlier turn. */
   <T> T talkWithStale(Function<ClaudeController, T> call, String stale, String answer)
       throws Exception {
