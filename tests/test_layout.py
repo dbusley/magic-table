@@ -908,6 +908,54 @@ FORGE_PAGE = script(
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
+# spec 095: large cards to choose from, and the two piles of surveil, worked with a mouse
+CHOOSE = r"""
+const LIB=Array.from({length:12},(_,i)=>({id:200+i,name:['Opt','Manifold Mouse','Kumano Faces Kakkazan'][i%3]+(i>2?' '+i:''),zone:'Library',mine:true}));
+LIB.forEach((c,i)=>{cards[c.name]={cost:'{3}{U}{U}',type:'Legendary Enchantment Creature - Human Shaman',text:'When this creature enters, draw two cards, then discard two cards. When you discard a nonland card this way, it deals damage to target creature.\nFlash'};
+  if(i%2)keys[c.name]=(100+i).toString(16).padStart(32,'0')});
+const picking=(n,title,min,max)=>{const some=LIB.slice(0,n);return ask([],{cards,question:{kind:'choose',title,min,max,choices:some.map((card,i)=>({id:'#'+i,kind:'card',label:card.name,card}))}})};
+const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size);
+  const mouse=async(type,x,y)=>cdp('Input.dispatchMouseEvent',{type,x,y,button:type=='mouseMoved'?'none':'left',clickCount:1});
+  // where the mouse has to go for the nth of these, after the window is scrolled to it, or null if something else is there
+  const spot=(sel,k)=>run(`(()=>{const e=document.querySelectorAll('${sel}')[${k}];if(!e||!e.offsetParent)return null;e.scrollIntoView({block:'nearest'});
+    const r=e.getBoundingClientRect(),w=document.querySelector('#ch').getBoundingClientRect(),bar=document.querySelector('#paying').getBoundingClientRect();
+    // a card that is higher than the room below the bar is clicked in the part that shows
+    const card=e.closest('#ch')&&!e.closest('#paying'),x=r.left+r.width/2,y=(Math.max(r.top,card?bar.bottom:0)+Math.min(r.bottom,innerHeight,card?w.bottom:innerHeight))/2,hit=document.elementFromPoint(x,y);
+    return hit&&e.contains(hit)?[x,y]:null})()`);
+  const click=async(sel,k=0)=>{const to=await spot(sel,k);check(to,`${at}: no way to ${sel} ${k}`);if(!to)return;
+    await mouse('mouseMoved',to[0],to[1]);await mouse('mousePressed',to[0],to[1]);await mouse('mouseReleased',to[0],to[1]);await sleep(150)};
+  const FIT=`(()=>{const ch=document.querySelector('#ch'),w=ch.getBoundingClientRect(),out=[];
+    if(!ch.classList.contains('large')||ch.hidden)out.push('no window');
+    if(w.left<-.5||w.right>innerWidth+.5||w.top<-.5||w.bottom>innerHeight+.5)out.push('window outside: '+[w.left,w.top,w.right,w.bottom]);
+    if(ch.scrollWidth>ch.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1)out.push('too wide');
+    for(const b of ch.querySelectorAll('.big')){const r=b.getBoundingClientRect(),f=b.querySelector('.face').getBoundingClientRect();
+      if(r.left<w.left-.5||r.right>w.right+.5||f.left<r.left-.5||f.right>r.right+.5)out.push('cut: '+b.textContent.slice(0,30));
+      if(Math.round(f.width)!=(innerWidth<900?120:150))out.push('card '+f.width+' wide')}
+    for(const b of ch.querySelectorAll('#paying button')){const r=b.getBoundingClientRect();if(b.scrollWidth>b.clientWidth+1||r.bottom>w.bottom+.5||r.right>w.right+.5)out.push('button '+b.textContent)}
+    return out})()`;
+  await comes(asks.main);const high=`document.querySelector('#ask').offsetHeight`,before=await run(high);
+  for(const[n,title,min,max]of[[2,'Which card?',1,1],[5,'Take up to two',0,2],[12,'Which card?',1,1],[2,'Put into GRAVEYARD (rest stays on top)',0,2],
+      [5,'Put into BOTTOM (rest stays on top)',0,5],[12,'Put into GRAVEYARD (rest stays on top)',0,12]]){
+    const piles=/^Put/.test(title),what=`${at} ${n} ${piles?'in piles':'cards'}`;
+    await comes(picking(n,title,min,max));await sleep(500);
+    const got=await run(FIT);check(!got.length,`${what}: ${got}`);
+    check(await run(high)==before,`${what}: the bar is ${await run(high)} high, not ${before}`);
+    // every card can be reached, and the board can be looked at first
+    for(let i=0;i<n;i++)check(await spot('#ch .big',i),`${what}: card ${i} out of reach`);
+    await click('#fold');check(await run(`document.querySelector('#ch').hidden&&(()=>{const r=document.querySelector('.me .field .c').getBoundingClientRect();return!!document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.field')})()`),`${what}: the board is covered when folded`);
+    await click('#fold');
+    const sent=T.posts.length;
+    await click('#ch .big',0);if(!piles&&max>1)await click('#ch .big',1);
+    check(await run(`document.querySelectorAll('#ch .big').length`)==n&&T.posts.length==sent,`${what}: a click on a card sent`);
+    await click('#paying button');
+    const want=piles?'#0':max>1?'#0;#1':'#0';
+    check(T.posts.at(-1)==want&&T.posts.length==sent+1,`${what}: sent ${T.posts.slice(sent)}, not ${want}`)}
+};
+"""
+CHOOSE_PAGE = script(
+    CHOOSE + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(choose))}'
+)
+
 @unittest.skipUnless(
     NODE and SHELL,
     'Node or a headless shell is missing: look at the pages of specs 067, 076 and 077 by hand',
@@ -967,6 +1015,10 @@ class Layout(unittest.TestCase):
 
     def test_the_button_for_triggers_stays_in_sight(self):
         self.measure('permanent', FORGE_PAGE)
+
+    def test_cards_to_choose_fit(self):
+        for bars in ('permanent', 'none'):
+            self.measure(bars, CHOOSE_PAGE)
 
     def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:
