@@ -107,5 +107,4 @@ Both jobs have `runs-on: ubuntu-24.04`, `timeout-minutes: 15` and `persist-crede
 
 ## 7. Open questions
 
-1. **Which Python for the one Java job?** Today the Java tests run with both versions. Once is enough to test Java, but some classes start Python programs. Suggestion: 3.9, the oldest that we promise. It is where something new in a program would fail first.
-2. **Should the change to the three slow tests stay only if it saves at least 15%?** It makes them a little harder to read. My measurement says that one test holds up the rest, but not how much is saved. Suggestion: yes, and otherwise leave them as they are.
+None
