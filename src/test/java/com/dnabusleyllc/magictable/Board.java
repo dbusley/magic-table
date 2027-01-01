@@ -194,6 +194,15 @@ final class Board {
     return c;
   }
 
+  /** A token of yours on the battlefield, from Forge's script of that name. */
+  Card token(String script) {
+    Card c = Card.fromPaperCard(StaticData.instance().getAllTokens().getToken(script), you);
+    c.setGamePieceType(GamePieceType.TOKEN);
+    you.getZone(ZoneType.Battlefield).add(c);
+    c.setSickness(false);
+    return c;
+  }
+
   /** Turns the card face down where it is. */
   Card faceDown(Card c) {
     // Forge gives the card its hidden number only this way.
@@ -265,6 +274,19 @@ final class Board {
       List<String> sent = new ArrayList<>(List.of("D" + seat.prompts));
       sent.addAll(List.of(answer.split("\n")));
       seat.request(sent, 0);
+    }
+    return result.get(10, TimeUnit.SECONDS);
+  }
+
+  /** The same, doing something at every question before it is answered. */
+  <T> T talkAlong(Function<ClaudeController, T> call, Runnable meanwhile, String... answers)
+      throws Exception {
+    pilot.batchTurn = game.getPhaseHandler().getTurn();
+    var result = CompletableFuture.supplyAsync(() -> call.apply(pilot));
+    for (String answer : answers) {
+      seat.request(List.of(), 10_000);
+      meanwhile.run();
+      seat.request(List.of("D" + seat.prompts, answer), 0);
     }
     return result.get(10, TimeUnit.SECONDS);
   }

@@ -462,6 +462,26 @@ const whole=async size=>{const{at,run,comes,check}=await open(size);
 """
 
 
+# spec 096: evidence from a graveyard of 25 cards. The cards scroll, and the total and the buttons do not
+TOTAL = r"""
+const total=async size=>{const{at,run,comes,check}=await open(size);
+  const yard=Array.from({length:25},(_,i)=>({id:200+i,name:'Kumano Faces Kakkazan '+i,zone:'Graveyard',mine:true}));
+  await comes(ask([],{question:{kind:'choose',title:'COST for Deadly Cover-Up: collect evidence 6',min:1,max:25,total:6,
+    choices:yard.map((card,i)=>({id:'#'+i,kind:'card',label:card.name,text:'3',card}))}}));
+  const look=()=>run(`(()=>{const ch=document.querySelector('#ch'),box=ch.getBoundingClientRect(),
+    seen=e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return!!hit&&e.contains(hit)&&r.top>=box.top-.5&&r.bottom<=box.bottom+.5};
+    const named=t=>[...ch.querySelectorAll('button')].find(b=>b.firstChild.textContent==t),p=document.querySelector('#paying>p');
+    return{win:ch.classList.contains('win'),scrolls:ch.scrollHeight-ch.clientHeight,wide:ch.scrollWidth-ch.clientWidth,at:ch.scrollTop,says:p&&p.textContent,total:!!p&&seen(p),done:seen(named('Done')),back:seen(named('Go back'))}})()`);
+  for(const way of['top','bottom']){
+    if(way=='bottom')await run(`(()=>{const ch=document.querySelector('#ch');ch.scrollTop=ch.scrollHeight})()`);
+    const x=await look(),what=`${at}, at the ${way}: ${JSON.stringify(x)}`;
+    check(x.win&&x.scrolls>0&&x.wide<=0&&(way=='top'||x.at>0),`${what}: no window that scrolls down only`);
+    check(x.says=='0 of 6'&&x.total&&x.done&&x.back,`${what}: not in sight`)}
+  // a pick far down counts, and the total is still there
+  await run(`[...document.querySelectorAll('#ch button')].at(-1).click()`);await sleep(100);
+  const x=await look();check(x.says=='3 of 6'&&x.total&&x.done,`${at}, after a pick: ${JSON.stringify(x)}`)};
+"""
+
 # spec 094. Today's page is this one without the button, so it is measured with the button taken out
 FULL = r"""
 const fullControl=async([w,h,coached])=>{const{T,at,run,comes,check,SENTENCES}=await open([w,h]);
@@ -545,6 +565,7 @@ process.stdout.write(JSON.stringify(wrong))})().catch(e=>{console.error(e);proce
 
 
 SLIDE_PAGE = script('try{await slide([1440,813])}')
+TOTAL_PAGE = script(TOTAL + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(total))}')
 PAY_PAGE = script('try{await Promise.all([[1440,813],[900,700],[390,844]].map(whole))}')
 DONE_PAGE = script('try{await Promise.all([[1440,813],[900,700]].map(done))}')
 
@@ -748,6 +769,10 @@ class Layout(unittest.TestCase):
 
     def test_the_effects_to_pay_for_are_whole(self):
         self.measure('permanent', PAY_PAGE)
+
+    def test_the_total_stays_in_sight(self):
+        for bars in ('permanent', 'none'):
+            self.measure(bars, TOTAL_PAGE)
 
     def test_done_stays_at_its_place(self):
         self.measure('permanent', DONE_PAGE)

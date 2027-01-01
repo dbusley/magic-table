@@ -19,7 +19,7 @@ index 8c7fe009..18a0181f 100644
              // the High Tide loop keeps its Stroke of Genius, High Tide, untap spells and counterspells
              final CardCollection tideSafe = LoopRunner.withoutTideKeys(player, validCards);
 diff --git a/forge-ai/src/main/java/forge/ai/AiCostDecision.java b/forge-ai/src/main/java/forge/ai/AiCostDecision.java
-index bc71c7f9..e40fc908 100644
+index bc71c7f9..3bed629b 100644
 --- a/forge-ai/src/main/java/forge/ai/AiCostDecision.java
 +++ b/forge-ai/src/main/java/forge/ai/AiCostDecision.java
 @@ -1,5 +1,6 @@
@@ -29,7 +29,47 @@ index bc71c7f9..e40fc908 100644
  import com.google.common.collect.Lists;
  import com.google.common.collect.Multiset;
  
-@@ -455,6 +456,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+@@ -55,6 +56,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostBehold cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         final String type = cost.getType();
+         CardCollectionView hand = player.getCardsIn(cost.getRevealFrom());
+         hand = CardLists.getValidCards(hand, type.split(";"), player, source, ability);
+@@ -63,6 +65,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostBeholdExile cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         final String type = cost.getType();
+         CardCollectionView hand = player.getCardsIn(cost.getRevealFrom());
+         hand = CardLists.getValidCards(hand, type.split(";"), player, source, ability);
+@@ -83,6 +86,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostCollectEvidence cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         int c = cost.getAbilityAmount(ability);
+         CardCollectionView chosen = ComputerUtil.chooseCollectEvidence(player, cost, source, c, ability, isEffect());
+ 
+@@ -198,6 +202,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostExile cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         String type = cost.getType();
+         if (cost.payCostFromSource()) {
+             return PaymentDecision.card(source);
+@@ -410,6 +415,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostPutCardToLib cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         if (cost.payCostFromSource()) {
+             return PaymentDecision.card(source);
+         }
+@@ -455,6 +461,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
                  cost.getType().split(";"), player, source, ability);
          typeList = CardLists.filter(typeList, CardPredicates.canReceiveCounters(cost.getCounter()));
  
@@ -37,11 +77,67 @@ index bc71c7f9..e40fc908 100644
          Card card;
          if (cost.getType().equals("Creature.YouCtrl")) {
              card = ComputerUtilCard.getWorstCreatureAI(typeList);
+@@ -476,6 +483,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostTapType cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         String type = cost.getType();
+         boolean isVehicle = type.contains("+withTotalPowerGE");
+ 
+@@ -507,6 +515,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostSacrifice cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         if (cost.payCostFromSource()) {
+             sacrificed.add(source);
+             return PaymentDecision.card(source);
+@@ -540,6 +549,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostReturn cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         if (cost.payCostFromSource())
+             return PaymentDecision.card(source);
+ 
+@@ -551,6 +561,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostReveal cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         final String type = cost.getType();
+         CardCollectionView hand = player.getCardsIn(cost.getRevealFrom());
+ 
+@@ -619,6 +630,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostRemoveAnyCounter cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         final int c = cost.getAbilityAmount(ability);
+         final Card originalHost = Objects.requireNonNullElse(ability.getOriginalHost(), source);
+ 
+@@ -818,6 +830,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostRemoveCounter cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         final String amount = cost.getAmount();
+         final String type = cost.getType();
+         final GameEntityCounterTable counterTable = new GameEntityCounterTable();
+@@ -872,6 +885,7 @@ public class AiCostDecision extends CostDecisionMakerBase {
+ 
+     @Override
+     public PaymentDecision visit(CostUntapType cost) {
++        PaymentDecision own = ClaudeController.cost(player, ability, cost, isEffect()); if (own != null) return own;
+         int c = cost.getAbilityAmount(ability);
+ 
+         CardCollectionView list = ComputerUtil.chooseUntapType(player, cost.getType(), source, cost.canUntapSource, c, ability);
 diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,2318 @@
+@@ -0,0 +1,2844 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -52,12 +148,14 @@ new file mode 100644
 +import forge.card.mana.ManaCostShard;
 +import forge.game.*;
 +import forge.game.ability.AbilityKey;
++import forge.game.ability.AbilityUtils;
 +import forge.game.ability.ApiType;
 +import forge.game.card.*;
 +import forge.game.combat.*;
 +import forge.game.cost.*;
 +import forge.game.event.GameEventPlayerPriority;
 +import forge.game.keyword.*;
++import forge.game.mana.ManaConversionMatrix;
 +import forge.game.mana.ManaCostBeingPaid;
 +import forge.game.phase.*;
 +import forge.game.player.*;
@@ -66,6 +164,7 @@ new file mode 100644
 +import forge.game.staticability.*;
 +import forge.game.trigger.*;
 +import forge.game.zone.*;
++import forge.util.Lang;
 +import forge.util.collect.*;
 +import java.io.*;
 +import java.nio.file.*;
@@ -446,6 +545,19 @@ new file mode 100644
 +    return ask("choose", title, opts, min, max, i -> choice("#" + i, "text", opts.get(i)));
 +  }
 +
++  /**
++   * Who is asked while the other one pays a spell sees the board as it is. Run the return after.
++   */
++  private Runnable othersLive() {
++    for (Player p : getGame().getPlayers())
++      if (p != player && p.getController() instanceof ClaudeController c && c.held != null) {
++        Held was = c.held;
++        c.held = null;
++        return () -> c.held = was;
++      }
++    return () -> {};
++  }
++
 +  private static SeatView.Choice choice(String id, String kind, String label) {
 +    return new SeatView.Choice(id, kind, label, null, 0, "", "", "", 0);
 +  }
@@ -463,10 +575,17 @@ new file mode 100644
 +      out.println("? " + title + "  [choose " + min + (max != min ? ".." + max : "") + "]");
 +      if (opts.size() > 45) out.println("    (" + opts.size() + " options; type the name)");
 +      else for (int i = 0; i < opts.size(); i++) out.println("    #" + i + " " + opts.get(i));
++      Runnable held = othersLive();
 +      show(
 +          () ->
 +              new SeatView.Question(
-+                  kind, title, min, max, IntStream.range(0, opts.size()).mapToObj(what).toList()));
++                  kind,
++                  title,
++                  min,
++                  max,
++                  IntStream.range(0, opts.size()).mapToObj(what).toList(),
++                  total,
++                  List.of()));
 +      if (FUZZ) {
 +        List<Integer> z = new ArrayList<>();
 +        for (int i = 0; i < opts.size(); i++) z.add(i);
@@ -475,6 +594,8 @@ new file mode 100644
 +        return new ArrayList<>(z.subList(0, min + (hi > min ? RND.nextInt(hi - min + 1) : 0)));
 +      }
 +      String s = next();
++      held.run();
++      if (takesBack && s.equalsIgnoreCase("none")) throw new TakenBack(false);
 +      if (s.equalsIgnoreCase("pass") && (title.startsWith("ATTACK") || title.startsWith("BLOCKS")))
 +        continue;
 +      List<Integer> r = new ArrayList<>();
@@ -1196,6 +1317,7 @@ new file mode 100644
 +    optHosts.clear();
 +    // What a person's lines have in alternative and optional costs, for the view.
 +    Map<SpellAbility, String> extras = new IdentityHashMap<>();
++    Map<Card, Set<String>> closed = new LinkedHashMap<>();
 +    CardCollection av = ComputerUtilAbility.getAvailableCards(g, player);
 +    for (SpellAbility sa :
 +        ComputerUtilAbility.getOriginalAndAltCostAbilities(
@@ -1205,6 +1327,11 @@ new file mode 100644
 +      // A person picks the optional costs, so each set of them that can be paid is a line.
 +      List<OptionalCostValue> costs =
 +          seat.person ? GameActionUtil.getOptionalCostValues(sa) : List.of();
++      for (OptionalCostValue cost : costs) {
++        String why = closedBy(sa, cost.getCost());
++        if (why != null)
++          closed.computeIfAbsent(sa.getHostCard(), c -> new LinkedHashSet<>()).add(why);
++      }
 +      for (List<OptionalCostValue> set : sets(costs)) {
 +        try {
 +          SpellAbility w = with(sa, set);
@@ -1346,7 +1473,7 @@ new file mode 100644
 +          b.append(" #").append(i).append(" ").append(n.get(i)).append(";");
 +        out.println(b);
 +      }
-+      show(() -> priority(real, mana, manaCol, n, extras));
++      show(() -> priority(real, mana, manaCol, n, extras, closed));
 +      if (FUZZ) {
 +        int t = real.size();
 +        if (RND.nextInt(4) == 0 || t == 0) {
@@ -1454,7 +1581,8 @@ new file mode 100644
 +      List<SpellAbility> mana,
 +      List<String> manaCol,
 +      List<String> n,
-+      Map<SpellAbility, String> extras) {
++      Map<SpellAbility, String> extras,
++      Map<Card, Set<String>> closed) {
 +    List<SeatView.Choice> l = new ArrayList<>();
 +    for (int i = 0; i < real.size(); i++) {
 +      SpellAbility sa = real.get(i);
@@ -1497,7 +1625,14 @@ new file mode 100644
 +    if (empty) l.add(choice("next", "next", "next"));
 +    if (empty && g.getPhaseHandler().getPlayerTurn() == player)
 +      l.add(choice("turn", "turn", "turn"));
-+    return new SeatView.Question("priority", "", 1, 1, l);
++    // Only a card that has a line: a click on it opens the list.
++    List<SeatView.Closed> not = new ArrayList<>();
++    closed.forEach(
++        (card, whys) -> {
++          if (real.stream().anyMatch(sa -> sa.getHostCard().equals(card)))
++            whys.forEach(why -> not.add(new SeatView.Closed(SeatView.number(card), why)));
++        });
++    return new SeatView.Question("priority", "", 1, 1, l, 0, not);
 +  }
 +
 +  private boolean skipOpt = false, optSeen = false;
@@ -1733,12 +1868,17 @@ new file mode 100644
 +      if (sa.canPlay()) sa.resolve();
 +      return true;
 +    }
-+    if (sa.costHasManaX()) {
++    int otherX = seat.person && !sa.costHasManaX() ? highestOtherX(sa) : -1;
++    if (sa.costHasManaX() || otherX >= 0) {
 +      String title = "X for " + sa.getHostCard().getName();
 +      // A person gets what can be paid, and may say no. Others are asked as before.
-+      int top = seat.person ? highestX(sa) : 10;
++      int top = otherX >= 0 ? otherX : seat.person ? highestX(sa) : 10;
++      int least =
++          otherX >= 0 && sa.hasParam("XMin")
++              ? AbilityUtils.calculateAmount(sa.getHostCard(), sa.getParam("XMin"), sa)
++              : 0;
 +      List<Integer> may =
-+          IntStream.rangeClosed(0, top)
++          IntStream.rangeClosed(least, top)
 +              .filter(n -> withX(sa, n, () -> unforbidden(sa)))
 +              .boxed()
 +              .toList();
@@ -1751,13 +1891,17 @@ new file mode 100644
 +    SpellAbility paid = colored(sa);
 +    if (paid == null) return true;
 +    paying = true;
-+    boolean ok;
++    Boolean ok;
 +    try {
-+      ok = playWithRollback(paid, a -> askTargets(a));
++      // A person is not playWithRollback's: what it could not play is not tried again that turn.
++      ok =
++          seat.person
++              ? asking(paid, paid.getPayCosts(), false, () -> casts(paid), back(paid))
++              : Boolean.valueOf(playWithRollback(paid, a -> askTargets(a)));
 +    } finally {
 +      paying = false;
 +    }
-+    if (!ok) err("engine could not play " + sa.getHostCard());
++    if (Boolean.FALSE.equals(ok)) err("engine could not play " + sa.getHostCard());
 +    return true;
 +  }
 +
@@ -1783,6 +1927,470 @@ new file mode 100644
 +      sa.setXManaCostPaid(was);
 +    }
 +    return top;
++  }
++
++  // ---- what a person gives up to pay a cost (spec 096)
++  /** Thrown where a person takes a cost back, or where what is left cannot pay it. */
++  private static final class TakenBack extends RuntimeException {
++    final boolean refused;
++
++    TakenBack(boolean refused) {
++      super(null, null, false, false);
++      this.refused = refused;
++    }
++  }
++
++  /** The board as the others saw it before a spell left its place for the stack. */
++  record Held(SeatView.Side side, String picture) {}
++
++  /** Set from before a person's spell moves until it is paid or back, and shown to the others. */
++  volatile Held held;
++
++  /** A payment whose costs a person is asked about. */
++  private static final class Payment {
++    final Card host;
++    final boolean must;
++    final CardCollection given = new CardCollection(), tapping = new CardCollection();
++    boolean asked, mana;
++
++    final Cost cost;
++
++    Payment(Card host, Cost cost, boolean must) {
++      this.host = host;
++      this.cost = cost;
++      this.must = must;
++    }
++  }
++
++  private Payment payment;
++
++  /** While a cost question is open: whether none is an answer, and the total to reach. */
++  private boolean takesBack;
++
++  private int total;
++
++  /**
++   * Runs this, asking a person for what its costs take. null if the person took it back, or was
++   * told that it could not be paid.
++   */
++  private Boolean asking(
++      SpellAbility sa, Cost cost, boolean must, BooleanSupplier pay, Runnable back) {
++    if (!seat.person) return pay.getAsBoolean();
++    Payment before = payment;
++    Held was = held;
++    if (sa.isSpell()) held = seen();
++    payment = new Payment(sa.getHostCard(), cost, must);
++    try {
++      if (pay.getAsBoolean()) return true;
++      if (!payment.asked) return false;
++      err("The game could not pay this.");
++    } catch (TakenBack e) {
++      if (back != null) back.run();
++      if (e.refused) err("The game could not pay this.");
++    } finally {
++      for (Card c : payment.given) c.setUsedToPay(false);
++      payment = before;
++      held = was;
++    }
++    return null;
++  }
++
++  private Held seen() {
++    Player other = getGame().getPlayers().stream().filter(p -> p != player).findFirst().get();
++    return new Held(SeatView.side(player, other), Duel.spectate(getGame()));
++  }
++
++  /** As playWithRollback, but what the person was asked about is not remembered as refused. */
++  private boolean casts(SpellAbility sa) {
++    Card card = sa.getHostCard();
++    int illegal = getGame().getStack().getIllegalAdditionCount(card);
++    boolean played =
++        ComputerUtil.handlePlayingSpellAbility(player, sa, a -> askTargets(a))
++            && getGame().getStack().getIllegalAdditionCount(card) == illegal;
++    if (!played && !payment.asked) getAi().noteFailedCast(AiController.castKey(sa));
++    return played;
++  }
++
++  /** What puts the card of this back where it is now, without a word in the log. */
++  private Runnable back(SpellAbility sa) {
++    Card card = sa.getHostCard();
++    Zone from = sa.isSpell() && !card.isCopiedSpell() ? getGame().getZoneOf(card) : null;
++    int place = from == null ? 0 : from.getCards().indexOf(card);
++    int waiting = getGame().getTriggerHandler().getWaitingTriggerCount();
++    boolean frozen = getGame().getStack().isFrozen();
++    // An ability is the same object each time: what paid its last use is not given back.
++    sa.clearManaPaid();
++    sa.getPayingManaAbilities().clear();
++    return () -> {
++      CostPayment none = new CostPayment(sa.getPayCosts(), sa);
++      GameActionUtil.rollbackAbility(sa, from, place, none, card, waiting);
++      sa.setXManaCostPaid(null);
++      if (!frozen) getGame().getStack().unfreezeStack();
++    };
++  }
++
++  @Override
++  public boolean payManaCost(
++      ManaCost toPay,
++      CostPartMana part,
++      SpellAbility sa,
++      String prompt,
++      ManaConversionMatrix matrix,
++      boolean effect) {
++    BooleanSupplier pay = () -> super.payManaCost(toPay, part, sa, prompt, matrix, effect);
++    return payment == null ? pay.getAsBoolean() : withMana(pay);
++  }
++
++  /** Runs this, in which Forge chooses what pays mana and asks nothing. */
++  private boolean withMana(BooleanSupplier mana) {
++    Payment now = payment;
++    // What is tapped for the cost cannot be tapped for mana too, by convoke or a Springleaf Drum.
++    List<Card> down = now.tapping.stream().filter(c -> !c.isTapped()).toList();
++    down.forEach(c -> c.setTapped(true));
++    boolean was = now.mana;
++    now.mana = true;
++    try {
++      return mana.getAsBoolean();
++    } finally {
++      now.mana = was;
++      down.forEach(c -> c.setTapped(false));
++    }
++  }
++
++  @Override
++  public void playSpellAbilityNoStack(SpellAbility sa, boolean canSetupTargets) {
++    if (!seat.person) {
++      super.playSpellAbilityNoStack(sa, canSetupTargets);
++      return;
++    }
++    if (canSetupTargets) getAi().doTrigger(sa, true);
++    asking(
++        sa,
++        sa.getPayCosts(),
++        sa.getPayCosts().isMandatory(),
++        () -> ComputerUtil.playNoStack(player, sa, getGame(), true),
++        null);
++  }
++
++  @Override
++  public boolean payCombatCost(Card c, Cost cost, SpellAbility sa, String prompt) {
++    if (!seat.person) return super.payCombatCost(c, cost, sa, prompt);
++    return Boolean.TRUE.equals(
++        asking(
++            sa,
++            sa.getPayCosts(),
++            false,
++            () -> ComputerUtil.playNoStack(c.getController(), sa, getGame(), true),
++            null));
++  }
++
++  /** The highest X of a cost that is not mana, or -1 if the person is to pick none. */
++  private int highestOtherX(SpellAbility sa) {
++    int top = -1;
++    try {
++      if (!sa.getSVar("X").equals("Count$xPaid")) return -1;
++      Card card = sa.getHostCard();
++      ZoneType zone = sa.isSpell() ? getGame().getZoneOf(card).getZoneType() : null;
++      for (CostPart part : costParts(sa)) {
++        Integer most = "X".equals(part.getAmount()) ? part.getMaxAmountX(sa, player, false) : null;
++        if (most == null) continue;
++        // Forge counts the spell itself, which has left its place by the time it is paid.
++        if ((part instanceof CostExile exile && exile.getFrom().contains(zone)
++                || part instanceof CostDiscard && player.getCardsIn(ZoneType.Hand).contains(card))
++            && !valid(new CardCollection(card), sa, part.getType()).isEmpty()) most--;
++        top = top < 0 ? most : Math.min(top, most);
++      }
++      if (top >= 0 && sa.hasParam("XMax"))
++        top = Math.min(top, AbilityUtils.calculateAmount(card, sa.getParam("XMax"), sa));
++    } catch (RuntimeException e) {
++      note("(no highest X for " + sa.getHostCard().getName() + ": " + e + ")");
++    }
++    return top;
++  }
++
++  /** Why this optional cost cannot be paid now, if it is not mana and cannot be, else null. */
++  private String closedBy(SpellAbility sa, Cost cost) {
++    try {
++      if (cost.isOnlyManaCost() || CostPayment.canPayAdditionalCosts(cost, sa, false)) return null;
++      String why = "you cannot pay it now.";
++      if (cost.hasSpecificCostType(CostCollectEvidence.class)) {
++        CardCollectionView yard = player.getCardsIn(ZoneType.Graveyard);
++        yard = CardLists.filter(yard, CardPredicates.canExiledBy(sa, false));
++        why = "your graveyard has only " + CardLists.getTotalCMC(yard) + ".";
++      }
++      return cost.toSimpleString() + ": " + why;
++    } catch (RuntimeException e) {
++      return null;
++    }
++  }
++
++  /**
++   * What the payer picks for this part of a cost, or null for Forge's AI to decide. AiCostDecision
++   * asks it.
++   */
++  public static PaymentDecision cost(Player p, SpellAbility sa, CostPart part, boolean effect) {
++    if (!(p.getController() instanceof ClaudeController c)) return null;
++    Payment now = c.payment;
++    if (now == null || now.mana || !sa.getHostCard().equals(now.host)) return null;
++    try {
++      PaymentDecision picked = c.picked(sa, part, effect);
++      if (picked != null) c.affordable(sa, effect);
++      return picked;
++    } catch (TakenBack e) {
++      throw e;
++    } catch (RuntimeException e) {
++      c.note("(could not work out a cost of " + sa.getHostCard().getName() + ")");
++      return null;
++    }
++  }
++
++  /**
++   * Refuses the picks, before anything is paid, where the mana cannot be paid with them set aside.
++   */
++  private void affordable(SpellAbility sa, boolean effect) {
++    // To work these out, Forge asks which creature to sacrifice.
++    if (sa.isEmerge() || sa.isOffering()) return;
++    CardCollection aside = CardLists.filter(payment.given, Card::isUsedToPay);
++    if (payment.cost.hasTapCost()) {
++      aside.add(sa.getHostCard());
++      payment.tapping.add(sa.getHostCard());
++    }
++    boolean payable =
++        withMana(
++            () ->
++                ComputerUtilMana.getManaAbilitiesToPayCost(
++                        ComputerUtilMana.calculateManaCost(
++                            payment.cost, sa, player, true, 0, effect),
++                        sa,
++                        player,
++                        effect,
++                        aside,
++                        null,
++                        aside,
++                        aside,
++                        0)
++                    != null);
++    if (!payable) throw new TakenBack(true);
++  }
++
++  private PaymentDecision picked(SpellAbility sa, CostPart part, boolean effect) {
++    if (part.payCostFromSource()) return null;
++    String type = part.getType();
++    // What Forge's words cannot say, it decides.
++    if (type.equals("OriginalHost")
++        || type.contains("sharesCreatureTypeWith")
++        || type.contains("SameName")
++        || type.contains("DifferentNames")) return null;
++    // A crew cost has no amount, only a total.
++    boolean power = type.contains("+withTotalPowerGE");
++    int n = power ? 0 : part.getAbilityAmount(sa);
++    if (!power && n <= 0) return null;
++    CardCollectionView field = player.getCardsIn(ZoneType.Battlefield);
++    CardCollection from;
++    String what;
++    if (part instanceof CostSacrifice) {
++      if (part.getAmount().equals("All")) return null;
++      from = CardLists.filter(valid(field, sa, type), CardPredicates.canBeSacrificedBy(sa, effect));
++      what = "sacrifice " + counted(n, noun(part));
++    } else if (part instanceof CostExile exile) {
++      // Zone restriction 0 is from one and the same graveyard.
++      if (type.equals("All")
++          || type.contains("FromTopGrave")
++          || type.contains("withTotalCMCGE")
++          || exile.zoneRestriction == 0
++          || exile.getFrom().equals(List.of(ZoneType.Library))) return null;
++      CardCollection pool = new CardCollection();
++      for (ZoneType z : exile.getFrom())
++        // Nobody picks from another player's hand or library.
++        pool.addAll(
++            exile.zoneRestriction == 1 || z.isHidden()
++                ? player.getCardsIn(z)
++                : getGame().getCardsIn(z));
++      from = CardLists.filter(valid(pool, sa, type), CardPredicates.canExiledBy(sa, effect));
++      String zones =
++          exile.getFrom().stream()
++              .map(z -> z.name().toLowerCase(Locale.ROOT))
++              .collect(Collectors.joining(" or "));
++      boolean own = exile.zoneRestriction == 1;
++      what =
++          exile.getFrom().equals(List.of(ZoneType.Battlefield))
++              ? "exile " + counted(n, noun(part)) + (own ? " you control" : "")
++              : "exile " + counted(n, cardNoun(part)) + " from " + (own ? "your " : "a ") + zones;
++    } else if (part instanceof CostTapType tap) {
++      int need = power ? Integer.parseInt(type.split("withTotalPowerGE")[1]) : 0;
++      from = valid(field, sa, type.split("\\+withTotalPowerGE")[0]);
++      if (!tap.canTapSource) from.remove(sa.getHostCard());
++      from = CardLists.filter(from, sa.isCrew() ? CardPredicates.CAN_CREW : CardPredicates.CAN_TAP);
++      if (power) {
++        CardCollection crew =
++            give(
++                sa,
++                "tap creatures with total power " + need,
++                from,
++                1,
++                need,
++                c -> CardLists.getTotalPower(List.of(c), sa));
++        // Not for mana as well: that would tap them for nothing.
++        for (Card c : crew) c.setUsedToPay(true);
++        return PaymentDecision.card(crew);
++      }
++      what = "tap " + counted(n, "untapped " + noun(part)) + " you control";
++    } else if (part instanceof CostUntapType untap) {
++      from = valid(getGame().getCardsIn(ZoneType.Battlefield), sa, type);
++      if (!untap.canUntapSource) from.remove(sa.getHostCard());
++      from = CardLists.filter(from, c -> c.canUntap(null, false));
++      what = "untap " + counted(n, "tapped " + noun(part)) + " you control";
++    } else if (part instanceof CostReturn) {
++      from = valid(field, sa, type);
++      what = "return " + counted(n, noun(part)) + " you control to your hand";
++    } else if (part instanceof CostPutCardToLib lib) {
++      if (lib.isSameZone()) return null;
++      from = valid(player.getCardsIn(lib.getFrom()), sa, type);
++      String zone = lib.getFrom().name().toLowerCase(Locale.ROOT);
++      what = "put " + counted(n, cardNoun(part)) + " from your " + zone + " into your library";
++    } else if (part instanceof CostReveal reveal) {
++      if (type.equals("Hand") || type.equals("SameColor")) return null;
++      from = valid(player.getCardsIn(reveal.getRevealFrom()), sa, type);
++      what = (part instanceof CostBehold ? "behold " : "reveal ") + counted(n, noun(part));
++    } else if (part instanceof CostCollectEvidence) {
++      from =
++          CardLists.filter(
++              player.getCardsIn(ZoneType.Graveyard), CardPredicates.canExiledBy(sa, effect));
++      return PaymentDecision.card(give(sa, "collect evidence " + n, from, 1, n, Card::getCMC));
++    } else if (part instanceof CostRemoveCounter out) {
++      if (out.counter == null) return null;
++      from = valid(player.getCardsIn(out.zone), sa, type);
++      from =
++          CardLists.filter(
++              from, c -> c.getCounters(out.counter) >= n && c.canRemoveCounters(out.counter));
++      String name = out.counter.getName() + " counter";
++      Card one = give(sa, "remove " + counted(n, name), from, 1, 0, null).get(0);
++      GameEntityCounterTable table = new GameEntityCounterTable();
++      table.put(null, one, out.counter, n);
++      return PaymentDecision.counters(table);
++    } else if (part instanceof CostRemoveAnyCounter any) {
++      return counters(sa, any, valid(field, sa, type), n);
++    } else return null;
++    CardCollection picked = give(sa, what, from, n, 0, null);
++    // One that could make mana by being used up must not, or the cost has nothing to take.
++    for (Card c : picked)
++      if (part instanceof CostTapType
++          || c.getManaAbilities().stream()
++              .anyMatch(m -> m.getPayCosts().hasSpecificCostType(CostSacrifice.class)))
++        c.setUsedToPay(true);
++    if (part instanceof CostTapType) payment.tapping.addAll(picked);
++    return PaymentDecision.card(picked);
++  }
++
++  private CardCollection valid(CardCollectionView cards, SpellAbility sa, String type) {
++    return CardLists.getValidCards(cards, type.split(";"), player, sa.getHostCard(), sa);
++  }
++
++  /** One counter at a time, each from a permanent that is picked. */
++  private PaymentDecision counters(
++      SpellAbility sa, CostRemoveAnyCounter part, CardCollection from, int n) {
++    Map<Card, Map<CounterType, Integer>> taken = new LinkedHashMap<>();
++    // The counters of this kind that the card has left, by the name of their kind.
++    Function<Card, Optional<CounterType>> left =
++        c ->
++            c.getCounters().elementSet().stream()
++                .filter(k -> part.counter == null || k.equals(part.counter))
++                .filter(c::canRemoveCounters)
++                .filter(k -> c.getCounters(k) > taken.getOrDefault(c, Map.of()).getOrDefault(k, 0))
++                .min(Comparator.comparing(CounterType::getName));
++    String name = part.counter == null ? "counter" : part.counter.getName() + " counter";
++    for (int i = 0; i < n; i++) {
++      List<Card> has = from.stream().filter(c -> left.apply(c).isPresent()).toList();
++      if (has.isEmpty()) throw new TakenBack(true);
++      Card one = has.size() == 1 ? has.get(0) : ask(sa, "remove 1 " + name, has, 1, 0, null).get(0);
++      taken
++          .computeIfAbsent(one, c -> new LinkedHashMap<>())
++          .merge(left.apply(one).orElseThrow(), 1, Integer::sum);
++    }
++    GameEntityCounterTable table = new GameEntityCounterTable();
++    taken.forEach((c, kinds) -> kinds.forEach((k, x) -> table.put(null, c, k, x)));
++    return PaymentDecision.counters(table);
++  }
++
++  /**
++   * The cards for one part: n of them, or with a total any number that reaches it. Asked only where
++   * there is something to choose. None that an earlier part has taken.
++   */
++  private CardCollection give(
++      SpellAbility sa,
++      String what,
++      CardCollection from,
++      int n,
++      int need,
++      ToIntFunction<Card> worth) {
++    CardCollection left = new CardCollection(from);
++    left.removeAll(payment.given);
++    int sum = need == 0 ? 0 : left.stream().mapToInt(worth).sum();
++    boolean all = need == 0 ? left.size() == n : true;
++    if (need == 0 ? left.size() < n : sum < need) throw new TakenBack(true);
++    for (Card c : left) if (need > 0 && sum - worth.applyAsInt(c) >= need) all = false;
++    CardCollection r = all ? left : new CardCollection(ask(sa, what, left, n, need, worth));
++    payment.given.addAll(r);
++    return r;
++  }
++
++  private List<Card> ask(
++      SpellAbility sa, String what, List<Card> from, int n, int need, ToIntFunction<Card> worth) {
++    String title = "COST for " + sa.getHostCard().getName() + ": " + what;
++    List<String> names = from.stream().map(this::desc).toList();
++    IntFunction<SeatView.Choice> choice =
++        i ->
++            new SeatView.Choice(
++                "#" + i,
++                "card",
++                names.get(i),
++                SeatView.shown(from.get(i), player, true),
++                0,
++                "",
++                need == 0 ? "" : String.valueOf(worth.applyAsInt(from.get(i))),
++                "",
++                0);
++    while (true) {
++      payment.asked = true;
++      takesBack = !payment.must;
++      total = need;
++      List<Integer> r;
++      try {
++        int most = need == 0 ? n : from.size();
++        r = about(sa, () -> ask("choose", title, names, n, most, choice));
++      } finally {
++        takesBack = false;
++        total = 0;
++      }
++      List<Card> picked = r.stream().distinct().map(from::get).toList();
++      if (picked.size() < r.size()) err("need each one once");
++      else if (need > 0 && picked.stream().mapToInt(worth).sum() < need)
++        err("need a total of " + need);
++      else return picked;
++    }
++  }
++
++  /** What the cost allows, in Forge's words. */
++  private static String noun(CostPart part) {
++    String words = part.getDescriptiveType();
++    // A script's own filter is put into words.
++    if (words.equals(part.getType()))
++      words = Lang.getInstance().describeValidList(part.getType().replace(';', ','));
++    return words
++        .replaceFirst("^(an?|another) ", "")
++        .replace("other ", "")
++        .replace(" you control", "");
++  }
++
++  /** The same for what is not on the battlefield. */
++  private static String cardNoun(CostPart part) {
++    String words = noun(part);
++    return words.toLowerCase(Locale.ROOT).contains("card") ? words : words + " card";
++  }
++
++  private static String counted(int n, String noun) {
++    // Not Lang.nounWithNumeral, which spells the number out.
++    return n + " " + (n == 1 ? noun : Lang.getPlural(noun));
 +  }
 +
 +  // ---- paying for a card that counts colors
@@ -1984,7 +2592,13 @@ new file mode 100644
 +      Cost cost, SpellAbility sa, boolean paid, FCollectionView<Player> payers) {
 +    if (!ComputerUtilCost.canPayCost(cost, sa, player, true)) return false;
 +    if (!about(sa, () -> yesNo("Pay " + cost + " for " + src(sa) + "?"))) return false;
-+    return new CostPayment(cost, sa).payComputerCosts(new AiCostDecision(player, sa, true));
++    return Boolean.TRUE.equals(
++        asking(
++            sa,
++            cost,
++            false,
++            () -> new CostPayment(cost, sa).payComputerCosts(new AiCostDecision(player, sa, true)),
++            null));
 +  }
 +
 +  @Override
@@ -2180,9 +2794,17 @@ new file mode 100644
 +    }
 +    sa = colored(sa);
 +    if (sa == null || !askTargets(sa)) return false;
++    SpellAbility spell = sa;
++    Runnable back = seat.person ? back(spell) : null;
 +    paying = true;
 +    try {
-+      return ComputerUtil.playStack(sa, player, getGame());
++      return Boolean.TRUE.equals(
++          asking(
++              spell,
++              spell.getPayCosts(),
++              spell.getPayCosts().isMandatory(),
++              () -> ComputerUtil.playStack(spell, player, getGame()),
++              back));
 +    } finally {
 +      paying = false;
 +    }

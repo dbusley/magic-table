@@ -6,13 +6,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import forge.card.CardStateName;
 import forge.card.GamePieceType;
+import forge.game.GameActionUtil;
 import forge.game.GameType;
 import forge.game.ability.AbilityFactory;
 import forge.game.ability.AbilityKey;
 import forge.game.ability.SpellAbilityEffect;
 import forge.game.card.Card;
 import forge.game.card.CardCopyService;
+import forge.game.card.CounterEnumType;
 import forge.game.cost.Cost;
+import forge.game.cost.CostSacrifice;
 import forge.game.mulligan.MulliganService;
 import forge.game.phase.PhaseType;
 import forge.game.spellability.AlternativeCost;
@@ -403,8 +406,7 @@ class PersonTest {
     String mode = "Mode$ Continuous | Affected$ Card.Self | MayPlay$ True | ";
     String zones = "EffectZone$ " + from + " | AffectedZone$ " + from;
     c.getCurrentState()
-        .addStaticAbility(
-            StaticAbility.create(mode + zones + more, c, c.getCurrentState(), true));
+        .addStaticAbility(StaticAbility.create(mode + zones + more, c, c.getCurrentState(), true));
     c.getGame().getAction().checkStaticAbilities();
     return c;
   }
@@ -574,8 +576,7 @@ class PersonTest {
         back.setPayCosts(front.getPayCosts().copy());
       }
       b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
-      assertEquals(
-          2, kinds(b, 0).stream().filter("cast"::equals).count(), alike + " " + b.text());
+      assertEquals(2, kinds(b, 0).stream().filter("cast"::equals).count(), alike + " " + b.text());
     }
 
     Board sets = with(true, 3, "Forest");
@@ -803,7 +804,9 @@ class PersonTest {
     b.theirs("Hill Giant");
     Card kite = b.nowhere(b.you, "Nova Hellkite");
     Trigger t =
-        kite.getTriggers().stream().filter(x -> x.getMode() == TriggerType.ChangesZone).findFirst()
+        kite.getTriggers().stream()
+            .filter(x -> x.getMode() == TriggerType.ChangesZone)
+            .findFirst()
             .get();
     Card there = place.apply(b);
     SpellAbility sa = t.ensureAbility().copy(there, b.you, false);
@@ -1874,5 +1877,966 @@ class PersonTest {
     assertTrue(off.size() > 5, "they were hardly asked: " + off);
     assertEquals(off, on);
     assertFalse(String.join("", on).contains("fullControl"));
+  }
+
+  // ---- a person picks what pays a cost (spec 096)
+  /** Takes the line whose label has these words. */
+  private static SpellAbility line(Board b, String words) {
+    return b.ask(p -> p.chooseSpellAbilityToPlay(), words).get(0);
+  }
+
+  /** Casts or uses it, with these answers to what is asked. */
+  private static void pay(Board b, SpellAbility sa, String... answers) {
+    b.ask(p -> p.playChosenSpellAbility(sa), answers);
+  }
+
+  /** The same, one answer to each question, for answers that are refused. */
+  private static void talkPay(Board b, SpellAbility sa, String... answers) throws Exception {
+    b.talk(p -> p.playChosenSpellAbility(sa), answers);
+  }
+
+  private static List<String> costQuestions(Board b) {
+    return asked(b).stream().filter(t -> t.startsWith("COST ")).toList();
+  }
+
+  private static List<Card> zone(Board b, ZoneType zone) {
+    return List.copyOf(b.you.getCardsIn(zone));
+  }
+
+  private static List<String> titles(Iterable<Card> cards) {
+    List<String> r = new ArrayList<>();
+    for (Card c : cards) r.add(c.getName());
+    return r;
+  }
+
+  private static boolean there(Board b, ZoneType zone, Card c) {
+    return b.you.getCardsIn(zone).stream().anyMatch(x -> x.getId() == c.getId());
+  }
+
+  /** A Fountainport, two lands for its {2}, and Fish of which the last is new. */
+  private static List<Card> fountainport(Board b, int fish) {
+    b.yours("Fountainport");
+    lands(b, 2, "Wastes");
+    List<Card> r = new ArrayList<>();
+    for (int i = 0; i < fish; i++) r.add(b.token("u_1_1_fish"));
+    r.get(r.size() - 1).setSickness(true);
+    b.yourLibrary("Wastes");
+    return r;
+  }
+
+  @Test
+  void whichTokenToSacrifice() {
+    Board b = new Board(true);
+    List<Card> fish = fountainport(b, 3);
+    SpellAbility sa = line(b, "Draw a card");
+    pay(b, sa, "id" + fish.get(2).getId());
+    assertEquals(List.of("COST for Fountainport: sacrifice 1 token"), costQuestions(b), b.text());
+    assertFalse(there(b, ZoneType.Battlefield, fish.get(2)));
+    assertTrue(there(b, ZoneType.Battlefield, fish.get(0)));
+    assertTrue(there(b, ZoneType.Battlefield, fish.get(1)));
+    assertEquals(3, tapped(b), "the Fountainport and the two lands");
+  }
+
+  /** Deadly Cover-Up in hand, five Swamps, and this graveyard. The line with evidence. */
+  private static SpellAbility coverUp(Board b, String... graveyard) {
+    lands(b, 5, "Swamp");
+    b.inHand("Deadly Cover-Up");
+    for (String name : graveyard) b.yourGraveyard(name);
+    b.theirGraveyard("Hill Giant");
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+    String id =
+        choices(b, b.views().size() - 1).stream()
+            .filter(c -> str(c, "text").contains("Collect evidence"))
+            .map(c -> str(c, "id"))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError(b.text()));
+    return line(b, id);
+  }
+
+  private static final String[] YARD = {"Hill Giant", "Grizzly Bears", "Shock", "Mountain"};
+
+  @Test
+  void evidenceIsPicked() throws Exception {
+    Board b = new Board(true);
+    SpellAbility sa = coverUp(b, YARD);
+    int from = b.views().size();
+    // 5 is too little, 6 is enough.
+    talkPay(b, sa, "Hill Giant;Shock", "Hill Giant;Grizzly Bears");
+    assertEquals(
+        List.of(
+            "COST for Deadly Cover-Up: collect evidence 6",
+            "COST for Deadly Cover-Up: collect evidence 6"),
+        costQuestions(b),
+        b.text());
+    Map<String, Object> q = question(b, from);
+    assertEquals(6, num(q, "total"), q.toString());
+    assertEquals(1, num(q, "min"));
+    assertEquals(4, num(q, "max"));
+    assertEquals(
+        List.of("Hill Giant 4", "Grizzly Bears 2", "Shock 1", "Mountain 0"),
+        choices(b, from).stream()
+            .map(c -> str(map(c.get("card")), "name") + " " + str(c, "text"))
+            .toList());
+    assertEquals(List.of("Shock", "Mountain"), titles(zone(b, ZoneType.Graveyard)));
+    assertEquals(List.of("Hill Giant", "Grizzly Bears"), titles(zone(b, ZoneType.Exile)));
+    // The evidence counts as collected: a card of theirs is exiled.
+    b.ask(
+        p -> {
+          b.game.getStack().resolveStack();
+          return null;
+        },
+        "#0");
+    assertEquals(List.of("Hill Giant"), titles(b.them.getCardsIn(ZoneType.Exile)), b.text());
+
+    // 7 is enough too, and a land counts for nothing.
+    Board more = new Board(true);
+    SpellAbility seven = coverUp(more, YARD);
+    pay(more, seven, "Hill Giant;Grizzly Bears;Shock");
+    assertEquals(List.of("Mountain"), titles(zone(more, ZoneType.Graveyard)), more.text());
+    assertEquals(3, zone(more, ZoneType.Exile).size());
+  }
+
+  /** What one row of the table asks, and what was picked pays. */
+  private static String row(Board b, String label, String... answers) {
+    SpellAbility sa = line(b, label);
+    pay(b, sa, answers);
+    List<String> asked = costQuestions(b);
+    assertFalse(asked.isEmpty(), label + "\n" + b.text());
+    return asked.get(0);
+  }
+
+  @Test
+  void everyKindOfCostIsAsked() {
+    // Sacrifice.
+    Board b = new Board(true);
+    lands(b, 1, "Swamp");
+    Card bears = b.yours("Grizzly Bears"), giant = b.yours("Hill Giant");
+    b.inHand("Village Rites");
+    assertEquals(
+        "COST for Village Rites: sacrifice 1 creature",
+        row(b, "cast Village Rites", "id" + giant.getId()));
+    assertTrue(there(b, ZoneType.Graveyard, giant), b.text());
+    assertTrue(there(b, ZoneType.Battlefield, bears));
+
+    // Exile from the hand.
+    b = new Board(true);
+    b.inHand("Unmask");
+    Card ritual = b.inHand("Dark Ritual"), duress = b.inHand("Duress");
+    assertEquals(
+        "COST for Unmask: exile 1 black card from your hand",
+        row(b, "Exile a Card.Black", "Them", "Duress"));
+    assertTrue(there(b, ZoneType.Exile, duress), b.text());
+    assertTrue(there(b, ZoneType.Hand, ritual));
+
+    // Exile from the graveyard.
+    b = new Board(true);
+    b.yours("Grim Lavamancer");
+    lands(b, 1, "Mountain");
+    for (String name : List.of("Shock", "Mountain", "Duress")) b.yourGraveyard(name);
+    assertEquals(
+        "COST for Grim Lavamancer: exile 2 cards from your graveyard",
+        row(b, "activate Grim Lavamancer", "Them", "Shock;Duress"));
+    assertEquals(List.of("Mountain"), titles(zone(b, ZoneType.Graveyard)), b.text());
+
+    // Exile from the battlefield.
+    b = new Board(true);
+    b.yours("Altar of Bhaal");
+    lands(b, 3, "Swamp");
+    bears = b.yours("Grizzly Bears");
+    giant = b.yours("Hill Giant");
+    b.yourGraveyard("Shivan Dragon");
+    assertEquals(
+        "COST for Altar of Bhaal: exile 1 creature you control",
+        row(b, "activate Altar of Bhaal", "Shivan", "id" + giant.getId()));
+    assertTrue(there(b, ZoneType.Exile, giant), b.text());
+    assertTrue(there(b, ZoneType.Battlefield, bears));
+
+    // Tap.
+    b = new Board(true);
+    b.yours("Diversionary Tactics");
+    bears = b.yours("Grizzly Bears");
+    giant = b.yours("Hill Giant");
+    Card elves = b.yours("Llanowar Elves");
+    b.theirs("Juggernaut");
+    assertEquals(
+        "COST for Diversionary Tactics: tap 2 untapped creatures you control",
+        row(b, "activate Diversionary Tactics", "Juggernaut", "Hill Giant;Llanowar Elves"));
+    assertTrue(giant.isTapped() && elves.isTapped() && !bears.isTapped(), b.text());
+
+    // Untap.
+    b = new Board(true);
+    b.yours("Halo Fountain");
+    lands(b, 1, "Plains");
+    bears = b.yours("Grizzly Bears");
+    giant = b.yours("Hill Giant");
+    bears.setTapped(true);
+    giant.setTapped(true);
+    assertEquals(
+        "COST for Halo Fountain: untap 1 tapped creature you control",
+        row(b, "Citizen", "id" + giant.getId()));
+    assertTrue(!giant.isTapped() && bears.isTapped(), b.text());
+
+    // Return to the hand.
+    b = new Board(true);
+    b.yours("Quirion Ranger");
+    Card one = b.yours("Forest"), two = b.yours("Forest");
+    one.setTapped(true);
+    assertEquals(
+        "COST for Quirion Ranger: return 1 Forest you control to your hand",
+        row(b, "activate Quirion Ranger", "Quirion", "id" + one.getId()));
+    assertTrue(there(b, ZoneType.Hand, one), b.text());
+    assertTrue(there(b, ZoneType.Battlefield, two));
+
+    // Put into the library.
+    b = new Board(true);
+    b.yours("Leashling");
+    Card shock = b.inHand("Shock");
+    bears = b.inHand("Grizzly Bears");
+    assertEquals(
+        "COST for Leashling: put 1 card from your hand into your library",
+        row(b, "activate Leashling", "Grizzly Bears"));
+    assertTrue(there(b, ZoneType.Library, bears), b.text());
+    assertTrue(there(b, ZoneType.Hand, shock));
+
+    // Reveal and behold.
+    b = new Board(true);
+    lands(b, 2, "Island");
+    b.inHand("Dispelling Exhale");
+    b.inHand("Shivan Dragon");
+    b.inHand("Nova Hellkite");
+    b.theyCast("Shock", b.you);
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "ok");
+    String beholds =
+        choices(b, b.views().size() - 1).stream()
+            .filter(c -> str(c, "text").contains("Behold"))
+            .map(c -> str(c, "id"))
+            .findFirst()
+            .orElseThrow();
+    assertEquals(
+        "COST for Dispelling Exhale: behold 1 Dragon", row(b, beholds, "Shock", "Nova Hellkite"));
+
+    // Counters from among permanents, one for each counter.
+    b = new Board(true);
+    b.yours("Novijen Sages");
+    lands(b, 1, "Wastes");
+    bears = b.yours("Grizzly Bears");
+    giant = b.yours("Hill Giant");
+    bears.addCounterInternal(CounterEnumType.P1P1, 2, b.you, false, null, null);
+    giant.addCounterInternal(CounterEnumType.P1P1, 2, b.you, false, null, null);
+    b.yourLibrary("Wastes");
+    b.yourLibrary("Wastes");
+    assertEquals(
+        "COST for Novijen Sages: remove 1 +1/+1 counter",
+        row(b, "activate Novijen Sages", "id" + giant.getId(), "id" + bears.getId()));
+    assertEquals(1, bears.getCounters(CounterEnumType.P1P1), b.text());
+    assertEquals(1, giant.getCounters(CounterEnumType.P1P1));
+    assertEquals(2, costQuestions(b).size());
+
+    // Counters from one permanent.
+    b = new Board(true);
+    b.yours("Bolrac-Clan Crusher");
+    bears = b.yours("Grizzly Bears");
+    giant = b.yours("Hill Giant");
+    bears.addCounterInternal(CounterEnumType.P1P1, 1, b.you, false, null, null);
+    giant.addCounterInternal(CounterEnumType.P1P1, 1, b.you, false, null, null);
+    assertEquals(
+        "COST for Bolrac-Clan Crusher: remove 1 +1/+1 counter",
+        row(b, "activate Bolrac-Clan Crusher", "Them", "id" + giant.getId()));
+    assertEquals(0, giant.getCounters(CounterEnumType.P1P1), b.text());
+    assertEquals(1, bears.getCounters(CounterEnumType.P1P1));
+
+    // Crew.
+    b = new Board(true);
+    b.yours("Heart of Kiran");
+    bears = b.yours("Grizzly Bears");
+    giant = b.yours("Hill Giant");
+    elves = b.yours("Llanowar Elves");
+    SpellAbility crew = line(b, "activate Heart of Kiran");
+    int from = b.views().size();
+    pay(b, crew, "Hill Giant");
+    assertEquals(
+        List.of("COST for Heart of Kiran: tap creatures with total power 3"), costQuestions(b));
+    assertEquals(3, num(question(b, from), "total"), b.text());
+    assertEquals(
+        List.of("2", "3", "1"), choices(b, from).stream().map(c -> str(c, "text")).toList());
+    assertTrue(giant.isTapped() && !bears.isTapped() && !elves.isTapped(), b.text());
+  }
+
+  /** All of the board that a cost could change. */
+  private static String everything(Board b) {
+    StringBuilder r = new StringBuilder("life " + b.you.getLife() + " " + b.them.getLife());
+    for (ZoneType zone :
+        List.of(
+            ZoneType.Battlefield,
+            ZoneType.Hand,
+            ZoneType.Graveyard,
+            ZoneType.Exile,
+            ZoneType.Stack))
+      for (Card c : b.game.getCardsIn(zone))
+        r.append(
+            "\n"
+                + zone
+                + " "
+                + c.getId()
+                + " "
+                + c.getName()
+                + (c.isTapped() ? " tapped " : " ")
+                + c.getCounters());
+    r.append("\nstack " + b.game.getStack().size() + " pool " + b.you.getManaPool().totalMana());
+    return r.toString();
+  }
+
+  @Test
+  void noneTakesTheCostBack() {
+    // Three parts, of which two are answered and have a second choice.
+    Board b = new Board(true);
+    b.yours("Demon's Herald");
+    lands(b, 3, "Swamp");
+    for (String name :
+        List.of(
+            "Wind Drake",
+            "Cloud Sprite",
+            "Walking Corpse",
+            "Typhoid Rats",
+            "Raging Goblin",
+            "Goblin Piker")) b.yours(name);
+    b.yourLibrary("Wastes");
+    String before = everything(b);
+    SpellAbility sa = line(b, "activate Demon's Herald");
+    pay(b, sa, "Wind Drake", "Typhoid Rats", "none");
+    assertEquals(3, costQuestions(b).size(), b.text());
+    assertEquals(before, everything(b), b.text());
+    assertFalse(b.text().contains("!!"), b.text());
+    assertNotNull(line(b, "activate Demon's Herald"));
+
+    // A spell goes back to its place in the hand, and is offered again.
+    b = new Board(true);
+    lands(b, 1, "Swamp");
+    b.yours("Grizzly Bears");
+    b.yours("Hill Giant");
+    b.inHand("Shock");
+    b.inHand("Village Rites");
+    b.inHand("Duress");
+    before = everything(b);
+    SpellAbility rites = line(b, "cast Village Rites");
+    pay(b, rites, "none");
+    assertEquals(before, everything(b), b.text());
+    assertFalse(b.text().contains("!!"), b.text());
+    pay(b, line(b, "cast Village Rites"), "Hill Giant");
+    assertEquals(1, b.game.getStack().size(), b.text());
+
+    // X and then the cost, with the life it would take.
+    b = new Board(true);
+    b.inHand("Unmask");
+    b.inHand("Dark Ritual");
+    b.inHand("Duress");
+    b.yourGraveyard("Shock");
+    before = everything(b);
+    SpellAbility unmask = line(b, "Exile a Card.Black");
+    pay(b, unmask, "Them", "none");
+    assertEquals(before, everything(b), b.text());
+    assertNotNull(line(b, "Exile a Card.Black"));
+  }
+
+  @Test
+  void noQuestionWithoutAChoice() {
+    Board b = new Board(true);
+    List<Card> fish = fountainport(b, 1);
+    pay(b, line(b, "Draw a card"));
+    assertEquals(List.of(), costQuestions(b), b.text());
+    assertFalse(there(b, ZoneType.Battlefield, fish.get(0)));
+
+    // A blue and black creature is the only blue one, so it is not asked for as a black one.
+    b = new Board(true);
+    b.yours("Demon's Herald");
+    lands(b, 3, "Swamp");
+    Card both = b.yours("Baleful Strix"), red = b.yours("Raging Goblin");
+    Card herald = b.game.getCardsIn(ZoneType.Battlefield).get(0);
+    b.yourLibrary("Wastes");
+    pay(b, line(b, "activate Demon's Herald"));
+    assertEquals(List.of(), costQuestions(b), b.text());
+    // The Herald is black, is tapped, and is then sacrificed as the black one.
+    for (Card c : List.of(both, herald, red)) assertTrue(there(b, ZoneType.Graveyard, c), b.text());
+
+    // All cards together are the only way to reach the total.
+    b = new Board(true);
+    pay(b, coverUp(b, "Hill Giant", "Grizzly Bears"));
+    assertEquals(List.of(), costQuestions(b), b.text());
+    assertEquals(2, zone(b, ZoneType.Exile).size(), b.text());
+    // With a land too, one card can stay.
+    b = new Board(true);
+    pay(b, coverUp(b, "Hill Giant", "Grizzly Bears", "Mountain"), "Hill Giant;Grizzly Bears");
+    assertEquals(1, costQuestions(b).size(), b.text());
+    assertEquals(List.of("Mountain"), titles(zone(b, ZoneType.Graveyard)));
+  }
+
+  /** Crypt Lurker enters: "you may sacrifice a creature or discard a creature card". */
+  private static void resolveTriggers(Board b, String... answers) {
+    b.stackTriggers();
+    b.ask(
+        p -> {
+          b.game.getStack().resolveStack();
+          return null;
+        },
+        answers);
+  }
+
+  @Test
+  void costsWhileSomethingResolves() throws Exception {
+    // Paid so that an effect happens: none is not to pay.
+    for (String answer : List.of("Hill Giant", "none")) {
+      Board b = new Board(true);
+      b.yourLibrary("Wastes");
+      Card bears = b.yours("Grizzly Bears"), giant = b.yours("Hill Giant");
+      SpellAbility draw =
+          AbilityFactory.getAbility(
+              "DB$ Draw | UnlessCost$ Sac<1/Creature> | UnlessPayer$ You | UnlessSwitched$ True",
+              bears);
+      draw.setActivatingPlayer(b.you);
+      b.ask(
+          p -> {
+            forge.game.ability.AbilityUtils.resolve(draw);
+            return null;
+          },
+          "yes",
+          answer);
+      assertEquals(1, costQuestions(b).size(), b.text());
+      boolean paid = !answer.equals("none");
+      assertEquals(paid ? 1 : 0, zone(b, ZoneType.Hand).size(), b.text());
+      assertEquals(!paid, there(b, ZoneType.Battlefield, giant));
+      assertFalse(b.text().contains("!!"), b.text());
+    }
+    // The cost of a trigger that may be paid, and one that must.
+    for (boolean mandatory : new boolean[] {false, true}) {
+      Board b = new Board(true);
+      Card bears = b.yours("Grizzly Bears"), giant = b.yours("Hill Giant");
+      SpellAbility gain =
+          AbilityFactory.getAbility(
+              "AB$ GainLife | Cost$ "
+                  + (mandatory ? "Mandatory " : "")
+                  + "Sac<1/Creature> | LifeAmount$ 3",
+              bears);
+      gain.setActivatingPlayer(b.you);
+      Consumer<String[]> play =
+          answers -> {
+            try {
+              b.talk(
+                  p -> {
+                    p.playSpellAbilityNoStack(gain, false);
+                    return null;
+                  },
+                  answers);
+            } catch (Exception e) {
+              throw new AssertionError(b.text(), e);
+            }
+          };
+      if (mandatory) play.accept(new String[] {"none", "Hill Giant"});
+      else play.accept(new String[] {"none"});
+      assertEquals(mandatory ? 23 : 20, b.you.getLife(), b.text());
+      assertEquals(mandatory ? 2 : 1, costQuestions(b).size(), b.text());
+      assertEquals(!mandatory, there(b, ZoneType.Battlefield, giant));
+    }
+    // A spell that an effect casts.
+    for (String answer : List.of("Hill Giant", "none")) {
+      Board b = new Board(true);
+      lands(b, 1, "Swamp");
+      b.yours("Grizzly Bears");
+      Card giant = b.yours("Hill Giant");
+      SpellAbility free = fromAnEffect(b, "Village Rites");
+      Card rites = free.getHostCard();
+      boolean[] cast = new boolean[1];
+      b.ask(
+          p -> {
+            cast[0] = p.playSaFromPlayEffect(free);
+            return null;
+          },
+          answer);
+      boolean paid = !answer.equals("none");
+      assertEquals(paid, cast[0], b.text());
+      assertEquals(paid ? 1 : 0, b.game.getStack().size(), b.text());
+      assertEquals(!paid, there(b, ZoneType.Exile, rites), b.text());
+      assertEquals(!paid, there(b, ZoneType.Battlefield, giant));
+    }
+  }
+
+  @Test
+  void xThatIsNotMana() {
+    Board b = new Board(true);
+    lands(b, 1, "Swamp");
+    lands(b, 2, "Mountain");
+    Card bears = b.theirs("Grizzly Bears"), giant = b.theirs("Hill Giant");
+    b.inHand("Fire Covenant");
+    SpellAbility sa = line(b, "cast Fire Covenant");
+    int from = b.views().size();
+    pay(b, sa, "5", "Grizzly Bears;Hill Giant", "2");
+    assertEquals("X for Fire Covenant", str(question(b, from), "title"), b.text());
+    assertEquals(0, num(question(b, from), "min"));
+    List<String> offered = choices(b, from).stream().map(c -> str(c, "label")).toList();
+    assertEquals("0", offered.get(0));
+    assertEquals("20", offered.get(offered.size() - 1), "up to the life there is");
+    assertEquals(15, b.you.getLife(), b.text());
+    b.game.getStack().resolveStack();
+    b.game.getAction().checkStateEffects(true);
+    assertFalse(b.them.getCardsIn(ZoneType.Battlefield).contains(bears), b.text());
+    assertFalse(b.them.getCardsIn(ZoneType.Battlefield).contains(giant), b.text());
+  }
+
+  /**
+   * What a pilot and Forge's AI give up: the ids that are left of the Fish and of the graveyard.
+   */
+  private static String othersPay(boolean theirs) {
+    MyRandom.setRandom(new Random(3));
+    Board b = new Board(false);
+    List<Card> fish = fountainport(b, 3);
+    SpellAbility sa = line(b, "Draw a card");
+    pay(b, sa);
+    assertEquals(List.of(), costQuestions(b), b.text());
+    StringBuilder r = new StringBuilder();
+    for (Card c : fish) r.append(there(b, ZoneType.Battlefield, c) ? "1" : "0");
+    // A card with evidence, and Forge's AI that pays for it.
+    Board other = new Board(false);
+    lands(other, 5, "Swamp");
+    SpellAbility cover;
+    if (theirs) {
+      for (String name : YARD) other.theirGraveyard(name);
+      Card card = other.theirHand("Deadly Cover-Up");
+      for (int i = 0; i < 5; i++) other.theirs("Swamp");
+      cover =
+          GameActionUtil.addOptionalCosts(
+              card.getFirstSpellAbility(),
+              GameActionUtil.getOptionalCostValues(card.getFirstSpellAbility()));
+      cover.setActivatingPlayer(other.them);
+      other.them.getController().playChosenSpellAbility(cover);
+      r.append(" " + titles(other.them.getCardsIn(ZoneType.Graveyard)));
+    } else {
+      other.inHand("Deadly Cover-Up");
+      for (String name : YARD) other.yourGraveyard(name);
+      // The one with evidence is the first line.
+      cover = line(other, "cast Deadly Cover-Up");
+      pay(other, cover);
+      assertEquals(List.of(), costQuestions(other), other.text());
+      r.append(" " + titles(zone(other, ZoneType.Graveyard)));
+    }
+    return r.toString();
+  }
+
+  @Test
+  void othersPayAsBefore() {
+    // What the table did before this spec.
+    assertEquals("110 []", othersPay(false));
+    assertEquals("110 []", othersPay(true));
+    // A pilot is asked for no X that is not mana, and gets no list of what is closed.
+    Board b = new Board(false);
+    lands(b, 1, "Swamp");
+    lands(b, 2, "Mountain");
+    b.theirs("Grizzly Bears");
+    b.inHand("Fire Covenant");
+    SpellAbility sa = line(b, "cast Fire Covenant");
+    pay(b, sa, "none");
+    assertFalse(asked(b).stream().anyMatch(t -> t.startsWith("X ")), b.text());
+    assertEquals(20, b.you.getLife());
+    assertFalse(b.views().get(0).contains("closed"));
+    // A model that casts through an effect is asked nothing either.
+    Board cast = new Board(false);
+    lands(cast, 1, "Swamp");
+    cast.yours("Grizzly Bears");
+    cast.yours("Hill Giant");
+    SpellAbility free = fromAnEffect(cast, "Village Rites");
+    cast.ask(p -> p.playSaFromPlayEffect(free));
+    assertEquals(List.of(), costQuestions(cast), cast.text());
+    assertEquals(1, cast.game.getStack().size(), cast.text());
+
+    // Nor while something resolves.
+    for (boolean theirs : new boolean[] {false, true}) {
+      Board c = new Board(false);
+      forge.game.player.Player payer = theirs ? c.them : c.you;
+      Card bears = theirs ? c.theirs("Grizzly Bears") : c.yours("Grizzly Bears");
+      Card giant = theirs ? c.theirs("Hill Giant") : c.yours("Hill Giant");
+      c.yourLibrary("Wastes");
+      c.theirLibrary("Wastes");
+      SpellAbility draw =
+          AbilityFactory.getAbility(
+              "DB$ Draw | UnlessCost$ Sac<1/Creature> | UnlessPayer$ You | UnlessSwitched$ True",
+              bears);
+      draw.setActivatingPlayer(payer);
+      Function<ClaudeController, Boolean> resolve =
+          p -> {
+            forge.game.ability.AbilityUtils.resolve(draw);
+            return true;
+          };
+      if (theirs) resolve.apply(null);
+      else c.ask(resolve::apply, "yes");
+      assertEquals(List.of(), costQuestions(c), c.text());
+      // A model gives up what Forge's AI picks, and Forge's AI does what it did.
+      assertEquals(1, payer.getCardsIn(ZoneType.Hand).size(), c.text());
+      assertFalse(payer.getCardsIn(ZoneType.Battlefield).contains(bears), c.text());
+      assertTrue(payer.getCardsIn(ZoneType.Battlefield).contains(giant), c.text());
+    }
+  }
+
+  /**
+   * What the other player is told: their view, and their picture without what the app takes out.
+   */
+  private static String toThem(Board b) {
+    String view =
+        SeatView.of(
+                (ClaudeController) b.them.getController(),
+                0,
+                List.of(),
+                new SeatView.Question("priority", "", 1, 1, List.of()))
+            .json();
+    Map<String, Object> picture = map(Json.read(Duel.spectate(b.game)));
+    picture.remove("cards");
+    map(((List<?>) picture.get("players")).get(0)).put("hand", "hidden");
+    return view + "\n" + picture + "\n" + Duel.log(b.game).lines().filter(OpenLog::open).toList();
+  }
+
+  /**
+   * What they are told before, during and after the question of each cost, with these in your hand:
+   * of a spell from the hand, of one from the graveyard and of an ability.
+   */
+  private static List<String> toThemWhileYouPay(String answer, String... hand) throws Exception {
+    Board b = Board.twoPeople();
+    b.yours("Leashling");
+    lands(b, 3, "Swamp");
+    lands(b, 2, "Mountain");
+    b.inHand("Unmask");
+    Card pick = null;
+    for (String name : hand) pick = b.inHand(name);
+    b.yourGraveyard("Helbrute");
+    b.yourGraveyard("Hill Giant");
+    b.yourGraveyard("Grizzly Bears");
+    List<String> r = new ArrayList<>();
+    // Spells have left their places while they are asked. Unmask asks for a player first.
+    for (String spell : List.of("Exile a Card.Black", "cast Helbrute")) {
+      SpellAbility sa = line(b, spell);
+      String before = toThem(b);
+      List<String> during = new ArrayList<>();
+      b.talkAlong(
+          p -> p.playChosenSpellAbility(sa),
+          () -> during.add(toThem(b)),
+          spell.startsWith("cast") ? new String[] {"none"} : new String[] {"Them", "none"});
+      assertEquals(before, during.get(during.size() - 1), spell + "\n" + b.text());
+      assertEquals(before, toThem(b), spell + "\n" + b.text());
+      r.add(before);
+    }
+    SpellAbility sa = line(b, "activate Leashling");
+    r.add(toThem(b));
+    b.talkAfter(
+        p -> p.playChosenSpellAbility(sa),
+        () -> r.add(toThem(b)),
+        answer.equals("none") ? answer : "id" + pick.getId());
+    r.add(toThem(b));
+    assertEquals(List.of(), b.theirSeat.views, "they are asked nothing");
+    assertEquals("", b.theirSeat.all.toString(), "and told nothing");
+    return r;
+  }
+
+  @Test
+  void theCostQuestionStaysHidden() throws Exception {
+    for (String answer : List.of("none", "pay")) {
+      List<String> one = toThemWhileYouPay(answer, "Dark Ritual", "Duress"),
+          other = toThemWhileYouPay(answer, "Doom Blade", "Thoughtseize");
+      assertEquals(5, one.size());
+      assertEquals(one, other);
+      // The ability: before and during, and after where nothing was paid.
+      assertEquals(one.get(2), one.get(3));
+      if (answer.equals("none")) assertEquals(one.get(2), one.get(4));
+      for (String name : List.of("Dark Ritual", "Duress", "Unmask"))
+        assertFalse(String.join("", one).contains(name), name);
+    }
+  }
+
+  @Test
+  void theBoardStaysStillFromTheTargetOn() throws Exception {
+    for (String answer : List.of("none", "id")) {
+      for (String name : List.of("Fling", "Bone Splinters", "Goblin Grenade")) {
+        Board b = Board.twoPeople();
+        lands(b, 2, "Swamp");
+        lands(b, 2, "Mountain");
+        Card bears = b.theirs("Grizzly Bears");
+        Card goblin = b.yours("Raging Goblin");
+        b.yours("Goblin Piker");
+        b.inHand(name);
+        SpellAbility sa = line(b, "cast " + name);
+        String before = toThem(b);
+        List<String> during = new ArrayList<>();
+        String target = name.equals("Bone Splinters") ? "id" + bears.getId() : "Them";
+        String cost = answer.equals("none") ? answer : "id" + goblin.getId();
+        b.talkAlong(p -> p.playChosenSpellAbility(sa), () -> during.add(toThem(b)), target, cost);
+        // The target and the cost.
+        assertEquals(List.of(before, before), during, name + "\n" + b.text());
+        assertEquals(answer.equals("none"), before.equals(toThem(b)), name + "\n" + b.text());
+        assertNull(b.pilot.held, name);
+      }
+    }
+    // A spell that asks nothing.
+    Board b = Board.twoPeople();
+    lands(b, 1, "Mountain");
+    b.inHand("Shock");
+    String before = toThem(b);
+    pay(b, line(b, "cast Shock"), "Them");
+    assertNotEquals(before, toThem(b), b.text());
+    assertNull(b.pilot.held);
+  }
+
+  @Test
+  void theOneWhoIsAskedMeanwhileSeesTheBoardAsItIs() throws Exception {
+    Board b = Board.twoPeople();
+    lands(b, 1, "Swamp");
+    b.yours("Grizzly Bears");
+    b.yours("Hill Giant");
+    b.inHand("Village Rites");
+    SpellAbility sa = line(b, "cast Village Rites");
+    String before = toThem(b);
+    ClaudeController them = (ClaudeController) b.them.getController();
+    List<String> theirs = new ArrayList<>(), after = new ArrayList<>();
+    b.talkAlong(
+        p -> p.playChosenSpellAbility(sa),
+        () -> {
+          // Their own question, in the middle of the payment.
+          var asked = java.util.concurrent.CompletableFuture.supplyAsync(() -> them.yesNo("Now?"));
+          try {
+            b.theirSeat.request(List.of(), 10_000);
+            theirs.add(toThem(b));
+            b.theirSeat.request(List.of("D" + b.theirSeat.prompts, "yes"), 0);
+          } catch (InterruptedException e) {
+            throw new AssertionError(e);
+          }
+          asked.join();
+          after.add(toThem(b));
+        },
+        "none");
+    assertNotEquals(before, theirs.get(0), b.text());
+    assertEquals(before, after.get(0), b.text());
+  }
+
+  @Test
+  void nothingIsPaidWhereTheManaNeedsWhatWasPicked() {
+    Board b = new Board(true);
+    Card one = b.token("c_a_treasure_sac"), two = b.token("c_a_treasure_sac");
+    Card bears = b.yours("Grizzly Bears");
+    Card dispute = b.inHand("Deadly Dispute");
+    b.yourLibrary("Wastes");
+    b.yourLibrary("Wastes");
+    String before = everything(b);
+    // The other Treasure makes only one of the two mana.
+    pay(b, line(b, "cast Deadly Dispute"), "id" + one.getId());
+    assertTrue(b.text().contains("!! The game could not pay this."), b.text());
+    assertEquals(before, everything(b), b.text());
+    assertTrue(there(b, ZoneType.Battlefield, one) && there(b, ZoneType.Battlefield, two));
+    assertEquals(0, b.you.getManaPool().totalMana());
+    pay(b, line(b, "cast Deadly Dispute"), "id" + bears.getId());
+    assertTrue(there(b, ZoneType.Graveyard, bears), b.text());
+    assertTrue(there(b, ZoneType.Stack, dispute), b.text());
+
+    // Taken without a question, the source is not left tapped.
+    b = new Board(true);
+    Card port = b.yours("Fountainport");
+    b.yours("Wastes");
+    Card treasure = b.token("c_a_treasure_sac");
+    b.yourLibrary("Wastes");
+    pay(b, line(b, "Draw a card"));
+    assertFalse(port.isTapped(), b.text());
+    assertTrue(there(b, ZoneType.Battlefield, treasure), b.text());
+    assertNotNull(line(b, "Draw a card"));
+
+    // Nothing is tapped, so nothing triggers on it.
+    b = new Board(true);
+    port = b.yours("Fountainport");
+    b.yours("Wastes");
+    treasure = b.token("c_a_treasure_sac");
+    b.token("u_1_1_fish");
+    b.theirs("Blight").attachToEntity(port, null, true);
+    b.game.getTriggerHandler().resetActiveTriggers();
+    pay(b, line(b, "Draw a card"), "id" + treasure.getId());
+    b.stackTriggers();
+    assertEquals(0, b.game.getStack().size(), b.text());
+  }
+
+  @Test
+  void whatCannotBePaidIsSaid() {
+    Board b = new Board(true);
+    lands(b, 5, "Swamp");
+    Card cover = b.inHand("Deadly Cover-Up");
+    b.yourGraveyard("Hill Giant");
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+    assertEquals(
+        List.of(
+            Map.of(
+                "card",
+                SeatView.number(cover),
+                "text",
+                "Collect evidence 6: your graveyard has only 4.")),
+        list(question(b, 0), "closed").stream()
+            .map(SeatText::map)
+            .map(c -> Map.of("card", num(c, "card"), "text", str(c, "text")))
+            .toList(),
+        b.text());
+  }
+
+  @Test
+  void whatIsTappedForACostMayBeGivenUpForIt() {
+    // The only Desert pays with itself.
+    Board b = new Board(true);
+    Card ruins = b.yours("Ramunap Ruins");
+    lands(b, 4, "Mountain");
+    pay(b, line(b, "activate Ramunap Ruins"));
+    assertTrue(there(b, ZoneType.Graveyard, ruins), b.text());
+    assertEquals(1, b.game.getStack().size(), b.text());
+    // Among other Deserts it is one of the choices.
+    b = new Board(true);
+    ruins = b.yours("Ramunap Ruins");
+    Card one = b.yours("Desert"), two = b.yours("Desert");
+    lands(b, 4, "Mountain");
+    SpellAbility sa = line(b, "activate Ramunap Ruins");
+    int from = b.views().size();
+    pay(b, sa, "id" + ruins.getId());
+    assertEquals(3, choices(b, from).size(), b.text());
+    assertTrue(there(b, ZoneType.Graveyard, ruins), b.text());
+    assertTrue(there(b, ZoneType.Battlefield, one) && there(b, ZoneType.Battlefield, two));
+    // A cost that names the card itself.
+    b = new Board(true);
+    Card tools = b.yours("Wickersmith's Tools");
+    tools.addCounterInternal(CounterEnumType.CHARGE, 2, b.you, false, null, null);
+    lands(b, 5, "Wastes");
+    pay(b, line(b, "activate Wickersmith's Tools"));
+    assertTrue(there(b, ZoneType.Graveyard, tools), b.text());
+  }
+
+  /** The numbers that are offered for X when this is cast or used, and then not taken. */
+  private static List<String> xs(Board b, String label) {
+    SpellAbility sa = line(b, label);
+    int from = b.views().size();
+    pay(b, sa, "none");
+    return choices(b, from).stream().map(c -> str(c, "label")).toList();
+  }
+
+  @Test
+  void xIsOnlyWhatCanBePaid() {
+    // The spell lies in the graveyard that its cost exiles from, and is not there to be exiled.
+    Board b = new Board(true);
+    lands(b, 3, "Island");
+    lands(b, 2, "Mountain");
+    b.yourGraveyard("Summons of Saruman");
+    for (String name : List.of("Shock", "Duress", "Mountain")) b.yourGraveyard(name);
+    assertEquals(List.of("0", "1", "2", "3"), xs(b, "cast Summons of Saruman"), b.text());
+    // The card says up to three.
+    b = new Board(true);
+    b.yours("Baba Lysaga, Night Witch");
+    lands(b, 5, "Swamp");
+    assertEquals(List.of("0", "1", "2", "3"), xs(b, "activate Baba Lysaga"), b.text());
+    // The card says at least one, and it is one of the artifacts that it may sacrifice.
+    b = new Board(true);
+    b.yours("Radiant Lotus");
+    b.yours("Ornithopter");
+    assertEquals(List.of("1", "2"), xs(b, "activate Radiant Lotus"), b.text());
+  }
+
+  @Test
+  void aCostThatForgeRefusesPaysNothing() {
+    Board b = new Board(true);
+    b.yours("Fountainport");
+    b.yours("Wastes");
+    Card treasure = b.token("c_a_treasure_sac");
+    b.token("u_1_1_fish");
+    b.yourLibrary("Wastes");
+    String before = everything(b);
+    // The mana needs the Treasure too.
+    pay(b, line(b, "Draw a card"), "id" + treasure.getId());
+    assertTrue(b.text().contains("!! The game could not pay this."), b.text());
+    assertEquals(before, everything(b), b.text());
+    assertNotNull(line(b, "Draw a card"));
+  }
+
+  /** A sacrifice whose words Forge cannot say. */
+  private static final class Broken extends CostSacrifice {
+    Broken() {
+      super("1", "Creature", null);
+    }
+
+    @Override
+    public String getDescriptiveType() {
+      throw new IllegalStateException("no words");
+    }
+  }
+
+  @Test
+  void aCreatureToBeSacrificedMayTapForManaFirst() {
+    // The Drum taps the only creature for the mana, and it is then sacrificed, which is allowed.
+    Board b = new Board(true);
+    b.yours("Springleaf Drum");
+    Card bears = b.yours("Grizzly Bears");
+    Card rites = b.inHand("Village Rites");
+    pay(b, line(b, "cast Village Rites"));
+    assertTrue(there(b, ZoneType.Graveyard, bears), b.text());
+    assertTrue(there(b, ZoneType.Stack, rites), b.text());
+  }
+
+  @Test
+  void aCreatureTappedForACostPaysNoManaAsWell() {
+    for (String[] creatures :
+        new String[][] {{"Raging Goblin"}, {"Grizzly Bears", "Hill Giant", "Raging Goblin"}}) {
+      Board b = new Board(true);
+      b.yours("Volrath's Gardens");
+      b.yours("Springleaf Drum");
+      b.yours("Swamp");
+      List<Card> all = Arrays.stream(creatures).map(b::yours).toList();
+      // The weakest is what the Drum would take first, and it is what is picked.
+      Card goblin = all.get(all.size() - 1);
+      pay(b, line(b, "activate Volrath"), "id" + goblin.getId());
+      long tapped = all.stream().filter(Card::isTapped).count();
+      assertEquals(all.size() == 1 ? 0 : 2, tapped, b.text());
+      assertEquals(all.size() == 1 ? 0 : 1, b.game.getStack().size(), b.text());
+    }
+  }
+
+  @Test
+  void goingBackGivesNothingOfAnEarlierUse() {
+    // What paid the first use, what is there for the second, whether the first has resolved, and
+    // whether the second is refused where it would be taken back.
+    record Use(String first, String second, boolean resolved, boolean refused) {}
+    for (Use use :
+        List.of(
+            new Use("Wastes", "Wastes", true, false),
+            new Use("c_a_treasure_sac", "c_a_treasure_sac", true, false),
+            new Use("Wastes", "Wastes", false, false),
+            new Use("Wastes", "c_a_treasure_sac", true, true))) {
+      Board b = new Board(true);
+      // So that they are asked while their own ability is on the stack.
+      b.seat.fullControl = true;
+      b.yours("Claws of Gix");
+      Card one = b.yours("Ornithopter");
+      b.yours("Ornithopter");
+      Function<String, Card> source = name -> name.equals("Wastes") ? b.yours(name) : b.token(name);
+      source.apply(use.first());
+      pay(b, line(b, "activate Claws of Gix"), "id" + one.getId());
+      if (use.resolved()) b.game.getStack().resolveStack();
+      Card second = source.apply(use.second());
+      String before = everything(b) + " pool " + b.you.getManaPool().totalMana();
+      pay(b, line(b, "activate Claws of Gix"), use.refused() ? "id" + second.getId() : "none");
+      assertEquals(use.refused(), b.text().contains("!! The game could not pay this."), b.text());
+      assertEquals(before, everything(b) + " pool " + b.you.getManaPool().totalMana(), use + "");
+    }
+  }
+
+  @Test
+  void costsGoOnAfterAnError() {
+    Board b = new Board(true);
+    b.yours("Grizzly Bears");
+    Card giant = b.yours("Hill Giant");
+    SpellAbility gain = AbilityFactory.getAbility("AB$ GainLife | Cost$ 0 | LifeAmount$ 3", giant);
+    gain.setActivatingPlayer(b.you);
+    gain.getPayCosts().add(new Cost("0", false));
+    gain.getPayCosts().getCostParts().add(new Broken());
+    b.ask(
+        p -> {
+          p.playSpellAbilityNoStack(gain, false);
+          return null;
+        });
+    assertEquals(23, b.you.getLife(), b.text());
+    assertEquals(1, b.you.getCreaturesInPlay().size(), "Forge has chosen");
+    assertEquals(List.of(), costQuestions(b), b.text());
+    assertTrue(b.text().contains("(could not work out a cost of Hill Giant)"), b.text());
   }
 }

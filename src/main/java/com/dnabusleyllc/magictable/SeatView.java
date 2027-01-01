@@ -110,7 +110,22 @@ public record SeatView(
 
   record Said(String kind, String text, String zone, List<Shown> cards, int of) {}
 
-  record Question(String kind, String title, int min, int max, List<Choice> choices) {}
+  /** total: what the picks of a cost must reach, or 0. closed: what a card cannot pay now. */
+  record Question(
+      String kind,
+      String title,
+      int min,
+      int max,
+      List<Choice> choices,
+      int total,
+      List<Closed> closed) {
+    Question(String kind, String title, int min, int max, List<Choice> choices) {
+      this(kind, title, min, max, choices, 0, List.of());
+    }
+  }
+
+  /** An optional cost of the card with this number that cannot be paid, and why. */
+  record Closed(int card, String text) {}
 
   record Choice(
       String id,
@@ -172,7 +187,12 @@ public record SeatView(
     Card asks = pilot.source;
     if (asks != null && asks.isToken()) tokens.putIfAbsent(asks.getName(), asks);
     for (Card c : pilot.triggering) if (c.isToken()) tokens.putIfAbsent(c.getName(), c);
-    Side you = side(player, player), them = side(o, player);
+    Side you = side(player, player);
+    // While the other one is asked for a cost, their side stands as it did before.
+    Side them =
+        o.getController() instanceof ClaudeController c && c.held != null
+            ? c.held.side()
+            : side(o, player);
     return new SeatView(
         line,
         ph.getTurn(),
@@ -192,7 +212,7 @@ public record SeatView(
         pilot.seat.person && pilot.seat.fullControl);
   }
 
-  private static Side side(Player p, Player viewer) {
+  static Side side(Player p, Player viewer) {
     return new Side(
         p.getName(),
         p.getLife(),
