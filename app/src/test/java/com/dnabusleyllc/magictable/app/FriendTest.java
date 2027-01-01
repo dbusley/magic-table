@@ -1048,7 +1048,8 @@ class FriendTest {
           assertEquals(
               mark(friend) + " Text", json(theirs).get("cards").path(card).path("text").asString());
           assertNothing(theirs, List.of(hand), "friend " + friend);
-          answers.add(theirs.text());
+          // the seconds since the game began, which a picture holds, are a clock and not the hand
+          answers.add(theirs.text().replaceAll("(?<=\"at\":)[0-9]+\\.[0-9]+(?=[,}])", ""));
           assertEquals(error(""), servers.ask(post("/stop", "{}")).text());
           untilOver(servers);
         }
