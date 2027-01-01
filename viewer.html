@@ -895,7 +895,7 @@ for(const x of commanders(p)){const s=el('span','meta',x.text);s.dataset.n=x.nam
 const all=f.players||[p],cr=el('div','row'),ot=el('div','row'),L=[],on=wearing(p,all),onBoard=all.flatMap(x=>x.bf),gone=new Set(all.flatMap(x=>[...wearing(x,all).values()].flat()));
 for(const c of p.bf){if(gone.has(c))continue;if(c.l&&!c.pt){L.push(c);continue}const host=c.on&&onBoard.find(x=>x.i==c.on),e=card(c,host&&host.l&&!host.pt?'on '+host.n:'');e.append(...wornLines(c,p,on,all,piles));(c.pt?cr:ot).append(e)}
 const came=fresh(f);
-for(const c of hands?sorted(p.hand,G.cards):p.hand){const e=hands?card(sizes[c.i]?Object.assign({},c,{size:sizes[c.i]}):c):el('div','c x');if(hands&&came.has(c.i))e.append(el('b','fresh','new'));h.append(e)}
+for(const c of hands?sorted(p.hand,G.cards):p.hand){const e=hands?card(c):el('div','c x');if(hands&&came.has(c.i))e.append(el('b','fresh','new'));h.append(e)}
 // a card in a pile is on the board only while the question has a choice for it
 for(const[pile,cards]of[['graveyard',p.gy],['exile',p.ex],['command zone',p.cz||[]]])for(const c of cards)if(piles[c.i]){const e=card(c,pile=='exile'&&c.now?'prepared spell':'');e.classList.add('from');e.append(el('i','zone',pile));h.append(e)}const rows=[lands(L),ot,cr].filter(r=>r.firstChild);if(first)rows.reverse();field.append(...rows)}
 // Since when this page has seen the game: what was in a hand then is not new
@@ -1129,6 +1129,7 @@ function dressed(f,asked){const picked={},q=G.q,more=f.more||{};
 if(asked&&q.view.question.kind=='block')for(const c of q.view.question.choices||[])if(q.picked.includes(c.id))(picked[c.card.id]=picked[c.card.id]||[]).push(c.other);
 for(const id in more)if(more[id].size)sizes[id]=more[id].size;
 const shown=fights(f,picked),worn=new Map(),text=c=>textOf(c,G.cards).text;for(const p of shown.players)for(const c of p.bf)if(c.on)worn.set(c.on,[...worn.get(c.on)||[],text(c)]);
+for(const p of shown.players)p.hand=p.hand.map(c=>sizes[c.i]?Object.assign({},c,{size:sizes[c.i]}):c);
 for(const p of shown.players)for(const c of p.bf){Object.assign(c,more[c.i]);if(c.pt)c.words=keywords(Object.assign({},c,{text:text(c),worn:worn.get(c.i)}))}
 return shown}
 // Nothing slides under the mouse (spec 087). What a click would have been aimed at is noted before the board changes,
