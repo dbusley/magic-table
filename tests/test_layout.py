@@ -4,6 +4,7 @@ room for the coach's tag of spec 067."""
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -905,6 +906,116 @@ FORGE_PAGE = script(
     FORGE + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(forged))}'
 )
 
+# spec 100: the four looks of a face. Each file is drawn large, as the server sends it, and so is the one it replaces.
+# All are on the page at once, as two looks of one file may be there, and each is shot at the same place, where a
+# gradient comes out the same
+LOOKS = r"""
+const http=require('http'),fs=require('fs'),{spawn}=require('child_process');
+const[,,shell,profile,root,policy]=process.argv;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const page='<!doctype html><style>img{position:absolute;left:0;top:0;width:200px;height:200px;visibility:hidden}</style>'+
+  ['ada','ben'].flatMap(n=>['/tests/faces_before/'+n+'.svg','/'+n+'.svg','/'+n+'.svg#worried','/'+n+'.svg#beaten','/'+n+'.svg#skeleton']).map(s=>`<img src="${s}">`).join('');
+const server=http.createServer((req,res)=>{const path=new URL(req.url,'http://x').pathname,
+  send=(type,body)=>{res.writeHead(200,{'Content-Type':type,'Content-Security-Policy':policy,'X-Content-Type-Options':'nosniff'});res.end(body)};
+  if(path=='/')return send('text/html; charset=utf-8',page);
+  if(/^\/(tests\/faces_before\/)?(ada|ben)\.svg$/.test(path))return send('image/svg+xml',fs.readFileSync(root+path));
+  res.writeHead(404);res.end()});
+(async()=>{
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const child=spawn(shell,['--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--disable-background-networking',
+  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe']});
+let n=0,buf='';const waiting=new Map();
+child.stdio[4].on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\0'))>=0){const m=JSON.parse(buf.slice(0,i));buf=buf.slice(i+1);
+  if(m.id&&waiting.has(m.id)){const[ok,no]=waiting.get(m.id);waiting.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result)}}});
+const send=(method,params={},sessionId)=>new Promise((ok,no)=>{const id=++n;waiting.set(id,[ok,no]);child.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0')});
+try{
+const{targetId}=await send('Target.createTarget',{url:'about:blank'}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
+const cdp=(m,p)=>send(m,p,sessionId);await cdp('Runtime.enable');
+const run=async code=>(await cdp('Runtime.evaluate',{expression:code,returnByValue:true})).result.value;
+await cdp('Emulation.setDeviceMetricsOverride',{width:1000,height:400,deviceScaleFactor:1,mobile:false});
+await cdp('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`});
+for(let i=0;!await run(`document.images.length==10&&[...document.images].every(i=>i.complete&&i.naturalWidth)`).catch(()=>false);i++){if(i>100)throw Error('no pictures');await sleep(100)}
+await sleep(500);
+const shots=[];for(let i=0;i<10;i++){await run(`[...document.images].forEach((e,k)=>e.style.visibility=k==${i}?'visible':'hidden')`);await sleep(100);
+  shots.push((await cdp('Page.captureScreenshot',{format:'png',clip:{x:0,y:0,width:200,height:200,scale:1}})).data)}
+process.stdout.write(JSON.stringify(shots))}
+finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}child.kill();server.closeAllConnections();server.close()}
+})().catch(e=>{console.error(e);process.exit(1)});
+"""
+
+# spec 100: a new look and the ring move nothing, and the ring and its number are there to be read
+FACES = r"""
+const FACEBOXES=`JSON.stringify([...document.querySelectorAll('#table .c,#table .ld,#table .side,#table .bar,#table .bar>*,#table .field,#table .h,#table .av,#ask,#phases,header,footer')].map(e=>{const r=e.getBoundingClientRect();return[r.x,r.y+scrollY,r.width,r.height]}).concat([[document.documentElement.scrollWidth]]))`;
+// for each half: the size of its picture, what is wrong with its ring and number, and whether they are there
+const RING=`(()=>[...document.querySelectorAll('.side')].map(side=>{const face=side.querySelector('.face'),[img,ring,num]=face.children,out=[];
+  if(!num.hidden){face.scrollIntoView({block:'center'});const n=num.getBoundingClientRect(),o=ring.getBoundingClientRect(),s=side.getBoundingClientRect(),
+    // the edge of the half whose turn it is lies inside it
+    edge=side.classList.contains('turn')?3:0;
+    for(const[what,r]of[['number',n],['ring',o]])if(!r.width||r.left<s.left+edge-.5||r.right>s.right-edge+.5||r.top<s.top+edge-.5||r.bottom>s.bottom-edge+.5)out.push(what+' at the edge: '+[r.left,r.top,r.right,r.bottom]+' in '+[s.left,s.top,s.right,s.bottom]);
+    if(num.scrollWidth>num.clientWidth+1||n.height<9)out.push('number cut');
+    const hits=[[n.left+2,n.top+n.height/2],[n.left+n.width/2,n.top+2],[n.left+n.width/2,n.top+n.height/2],[n.left+n.width/2,n.bottom-2],[n.right-2,n.top+n.height/2]];
+    for(const[x,y]of hits)if(document.elementFromPoint(x,y)!=num)out.push('number covered at '+[x,y]+' by '+document.elementFromPoint(x,y).outerHTML.slice(0,80));
+    for(const[x,y]of[[o.left+1,o.top+o.height/2],[o.right-1,o.top+o.height/2],[o.left+o.width/2,o.top+1]])if(!face.contains(document.elementFromPoint(x,y)))out.push('ring covered at '+[x,y])}
+  // what a mouse that rests on the middle of the picture is told
+  face.scrollIntoView({block:'center'});const m=img.getBoundingClientRect(),under=document.elementFromPoint(m.left+m.width/2,m.top+m.height/2).closest('[title]');
+  return{size:img.offsetWidth+'x'+img.offsetHeight,look:img.getAttribute('src'),turn:side.classList.contains('turn'),num:num.hidden?'':num.textContent,title:under?under.title:'',out}}))()`;
+const faced=async size=>{const{at,run,comes,check}=await open(size),narrow=size[0]<861,want=narrow?'30x30':'52x52';
+  const by=damage=>[{by:'Ben',name:'Danitha Capashen, Paragon',damage}];
+  const board=(a,b,hit,yourTurn)=>ask(['pass','next','turn'],{yourTurn,you:Object.assign({},you,{life:a},hit&&{commanderDamage:by(hit)}),them:Object.assign({},them,{life:b},hit&&{commanderDamage:by(hit)})});
+  const plainly=`(()=>{for(const f of document.querySelectorAll('.face')){const[img,ring,num]=f.children;ring.hidden=num.hidden=true;img.src=img.getAttribute('src').split('#')[0]}})()`;
+  for(const yourTurn of[true,false]){
+    // the look alone, by life
+    let first='';
+    for(const[a,b,la,lb]of[[17,12,'',''],[9,4,'#worried','#beaten'],[0,-3,'#skeleton','#skeleton']]){
+      await comes(board(a,b,0,yourTurn));await sleep(900);const got=await run(RING),now=await run(FACEBOXES),what=`${at} life ${a} ${b}: ${JSON.stringify(got)}`;
+      check(got.every(x=>x.size==want&&!x.num&&!x.out.length)&&got.map(x=>x.look).sort().join()==['/ada.svg'+la,'/ben.svg'+lb].join(),what);
+      if(!first)first=now;else check(now==first,`${at} life ${a} ${b}: moved: ${first} then ${now}`)}
+    // and the ring, with the line about the damage that is there without it too
+    for(const hit of[1,18,21]){
+      await comes(board(17,12,hit,yourTurn));await sleep(900);
+      for(const tight of[false,true]){
+        // a half that scrolls holds its bar at the top or the bottom
+        await run(`document.querySelector('#table').classList.toggle('tight',${tight})`);
+        const got=await run(RING),what=`${at} ${hit} damage${tight?', tight':''}: ${JSON.stringify(got)}`;
+        check(got.length==2&&got.filter(x=>x.turn).length==1&&got.every(x=>x.size==want&&x.num==hit+'/21'&&x.title==hit+' of 21 damage from Danitha Capashen, Paragon'&&!x.out.length),what);
+        const ringed=await run(FACEBOXES);await run(plainly);const bare=await run(FACEBOXES);
+        check(ringed==bare,`${at} ${hit} damage${tight?', tight':''}: the ring moves something: ${ringed} from ${bare}`);
+        await comes(board(17,12,hit,yourTurn));await sleep(900)}}}};
+// a narrow page keeps its footer and the open graph at the bottom: a face that is scrolled behind them is behind them,
+// as the life beside it is, and takes no click from Back. This is the page of somebody who watches
+const behind=async size=>{const{T,at,cdp,run,until,check}=await open(size);
+  // the lower hand is long, so that the table has to be scrolled to its foot. Two turns, for the graph and for Back
+  const turn=n=>Object.assign({},frame,{turn:n,at:n-6,players:frame.players.map((p,k)=>Object.assign({},p,{cz:[],cmd:[],cd:[{by:'Ben',n:'Danitha Capashen, Paragon',d:18}]},
+    !k&&{hand:Array.from({length:30},(_,i)=>({i:400+i,n:'Mountain'}))}))});
+  T.frames.splice(0,1,turn(6),turn(7));
+  T.over={people:undefined,pilots:["Forge's AI","Forge's AI"]};
+  await cdp('Page.navigate',{url:'about:blank'});await cdp('Page.navigate',{url:`http://127.0.0.1:${T.server.address().port}/`});
+  await until(`document.querySelectorAll('.face>b:not([hidden])').length==2&&document.querySelector('#pos').value=='1'`);await sleep(900);
+  // the table scrolls by itself here: this brings the part of your half to where the bar at the bottom lies over the table
+  const BRING=`const bring=(e,bar)=>{const t=document.querySelector('#table');scrollTo(0,0);t.scrollTop=0;
+    const b=bar.getBoundingClientRect(),c=t.getBoundingClientRect(),y=(Math.max(b.top,c.top)+Math.min(b.bottom,c.bottom))/2,a=e.getBoundingClientRect();
+    t.scrollTop=a.top+a.height/2-y;
+    // and the window, for what the table cannot scroll: the bar stays at its place
+    const m=e.getBoundingClientRect();scrollBy(0,Math.max(0,m.top+m.height/2-y));return e.getBoundingClientRect()};`;
+  const held=async bar=>{const got=await run(`(()=>{${BRING}const out=[];let seen=0;const bar=document.querySelector('${bar}');
+    for(const sel of['.face>.av','.face>b','.life']){const a=bring(document.querySelector('.me '+sel),bar),x=a.left+a.width/2,y=a.top+a.height/2,c=bar.getBoundingClientRect();
+      if(!c.height||y<c.top||y>c.bottom)continue;seen++;const top=document.elementFromPoint(x,y);if(!bar.contains(top))out.push(sel+' lies over it: '+top.outerHTML.slice(0,80))}
+    return{seen,out}})()`);check(got.seen==3&&!got.out.length,`${at} behind ${bar}: ${JSON.stringify(got)}`)};
+  await held('footer');
+  // a click on Back, at a place where your face is behind it
+  const spot=await run(`(()=>{${BRING}const back=document.querySelector('#prev'),a=bring(document.querySelector('.me .face'),back),b=back.getBoundingClientRect(),
+    l=Math.max(a.left,b.left),r=Math.min(a.right,b.right),t=Math.max(a.top,b.top),d=Math.min(a.bottom,b.bottom,document.querySelector('#table').getBoundingClientRect().bottom);
+    return r-l>3&&d-t>3?[(l+r)/2,(t+d)/2]:null})()`);
+  check(spot,`${at}: the face does not come behind Back`);
+  if(spot){for(const type of['mousePressed','mouseReleased'])await cdp('Input.dispatchMouseEvent',{type,x:spot[0],y:spot[1],button:'left',clickCount:1});
+    await sleep(500);check(await run(`document.querySelector('#pos').value=='0'`),`${at}: a click on Back at the place of the face did not reach it`)}
+  await run(`scrollTo(0,0);document.querySelector('#table').scrollTop=0;document.querySelector('#odds').click()`);await sleep(500);
+  await held('#curve')};
+"""
+FACES_PAGE = script(
+    FACES + 'try{await Promise.all([...[[1440,813],[390,844]].map(faced),...[[375,667],[700,600],[390,844],[800,600]].map(behind)])}'
+)
+
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
@@ -967,6 +1078,30 @@ class Layout(unittest.TestCase):
 
     def test_the_button_for_triggers_stays_in_sight(self):
         self.measure('permanent', FORGE_PAGE)
+
+    def test_a_new_look_moves_nothing(self):
+        self.measure('permanent', FACES_PAGE)
+
+    def test_four_looks_in_one_file(self):
+        # the policy that the server sends with each file
+        with open(os.path.join(ROOT, 'viewer.py'), encoding='utf-8') as f:
+            policy = re.search(r"'Content-Security-Policy': f\"([^\"]*)\"", f.read())[1]
+        with tempfile.TemporaryDirectory() as folder:
+            script = os.path.join(folder, 'looks.js')
+            with open(script, 'w', encoding='utf-8') as f:
+                f.write(LOOKS)
+            r = subprocess.run(
+                [NODE, script, SHELL, os.path.join(folder, 'profile'), ROOT, policy],
+                capture_output=True,
+                text=True,
+                encoding='utf-8',
+                timeout=150,
+            )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        shots = json.loads(r.stdout)
+        for name, (before, plain, *looks) in zip(('ada', 'ben'), (shots[:5], shots[5:])):
+            self.assertTrue(plain == before, name + ': without # it is another picture than before')
+            self.assertEqual(len({plain, *looks}), 4, name + ': four different pictures')
 
     def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:
