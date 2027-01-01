@@ -942,6 +942,24 @@ class SeatViewTest {
     b.you.setCounters(CounterEnumType.ENERGY, 3, b.you, false);
     assertEquals("WUBRGC/", mana(b, hub));
 
+    // A creature to sacrifice, and counters to remove where their number is free, are such costs.
+    b = new Board();
+    Card tower = b.yours("Phyrexian Tower");
+    Card quarry = b.yours("Lazotep Quarry");
+    Card steppe = b.yours("Saltcrusted Steppe");
+    assertEquals("C/B", mana(b, tower));
+    assertEquals("C/WUBRG", mana(b, quarry));
+    assertEquals("C/WG", mana(b, steppe));
+    b.theirs("Llanowar Elves");
+    assertEquals("C/B", mana(b, tower));
+    b.yours("Llanowar Elves");
+    steppe.setCounters(CounterEnumType.STORAGE, 2);
+    assertEquals("BC/", mana(b, tower));
+    assertEquals("WUBRGC/", mana(b, quarry));
+    assertEquals("WGC/", mana(b, steppe));
+    // A land that sacrifices itself for its mana still makes it.
+    assertEquals("WUBRGC/", mana(b, b.yours("Archaeological Dig")));
+
     // Nothing that a creature is, and no card that is not on the battlefield, has the fields.
     b = new Board();
     b.yours("Llanowar Elves");

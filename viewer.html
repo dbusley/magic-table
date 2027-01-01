@@ -41,8 +41,11 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 .ld>.mn{display:flex;gap:1px;align-items:center;height:14px;overflow:hidden;white-space:nowrap;font-size:11px;line-height:14px;color:var(--dim)}.mn>em{font-style:normal;margin-left:3px}
 .pip{flex:none;width:12px;height:12px;border-radius:50%;font-style:normal;font-size:9px;font-weight:700;line-height:12px;text-align:center}.pip.no{box-shadow:inset 0 0 0 1px var(--dim);color:var(--dim)}.mn.many>.pip+.pip{margin-left:-2px}
 .ld.t{transform:rotate(6deg);margin:0 3px;background:#262b2a}.ld.t>:not(img){opacity:.6}.ld.gap{margin-left:16px}.row.lands{align-items:flex-start}
-.field:not(.small) .ld.p{width:174px;min-height:81px;grid-template:auto auto auto/40px minmax(0,1fr);column-gap:6px;padding:3px 5px}.field:not(.small) .ld.p>img{grid-area:1/1/3/2;width:40px;height:56px;object-fit:contain}
-.field:not(.small) .ld.p>b{grid-area:2/2;justify-self:start;align-self:start;margin-top:4px}.field:not(.small) .ld.p>.nm{grid-area:1/2}.field:not(.small) .ld.p>.mn{grid-area:3/1/4/3;margin-top:2px}.field:not(.small) .ld.p.t{margin:2px 6px}.small .ld>img{display:none}
+.field:not(.small,.tiles) .ld.p{width:174px;min-height:81px;grid-template:auto auto auto/40px minmax(0,1fr);column-gap:6px;padding:3px 5px}.field:not(.small,.tiles) .ld.p>img{grid-area:1/1/3/2;width:40px;height:56px;object-fit:contain}
+.field:not(.small,.tiles) .ld.p>b{grid-area:2/2;justify-self:start;align-self:start;margin-top:4px}.field:not(.small,.tiles) .ld.p>.nm{grid-area:1/2}.field:not(.small,.tiles) .ld.p>.mn{grid-area:3/1/4/3;margin-top:2px}.field:not(.small,.tiles) .ld.p.t{margin:2px 6px}.small .ld>img,.tiles .ld>img{display:none}
+/* less room around the rows. A leaning land reaches past its box, by 5 pixels as a tile and 9 as a card */
+.field.snug{padding-block:4px;gap:5px}.field.snug :is(.c,.ld)[data-coach]::before{top:-3px}
+.field.snug .ld.t{margin-block:1px}.field.snug:not(.tiles) .ld.p.t{margin-block:5px}
 .field.small{gap:6px}.small .row,.row.small{gap:6px 5px}.small .c{width:100px;min-height:54px;border-left-width:5px;font-size:11px}.small .c .f{flex-wrap:wrap}.small .c .f i{flex:1 1 0;min-width:min-content}.small .c .pt{font-size:12px;white-space:nowrap}.me .small .c.a{transform:translateY(-3px)}.them .small .c.a{transform:translateY(3px)}.small .ld{font-size:11.5px}
 .h.small .c{flex:1 0 76px;width:76px;max-width:104px;min-height:0;height:26px;justify-content:center}.h.small .c .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.h.small .c .f{display:none}.h.small .c.x{flex:0 0 22px;width:22px}/* a card from a pile keeps its name over the mark of the pile */.h.small .c.from{height:auto;min-width:90px}
 /* a card's picture is whole, and nothing lies on it or changes it: a tapped one is turned, and only the text beside it is faded */
@@ -950,8 +953,8 @@ rows(first,Math.max(b.bar,room-first))}
 // hands first: they decide how much is left for the fields
 // pictures come first: they make a card larger
 function fit(){
-// a scroll bar of the table that a person can be dragging, before anything here changes a height
-const t=$('#table'),scrolls=t.scrollHeight>t.clientHeight;fold();pictures();const narrow=matchMedia('(max-width:860px)').matches;
+// whether the table had a scroll bar when it was last fitted: a person can be dragging that one. draw() has changed heights by now
+const t=$('#table'),scrolls=!!t.had;fold();pictures();const narrow=matchMedia('(max-width:860px)').matches;
 // from 861 pixels of width on, a hand of which nothing is shown has no row (spec 071)
 for(const h of document.querySelectorAll('.them>.h')){const all=[...h.children],unseen=!narrow&&all.every(e=>e.matches('.x,.from'));for(const e of all)e.hidden=unseen&&e.matches('.x');h.hidden=unseen&&all.every(e=>e.hidden)}
 for(const h of document.querySelectorAll('.side>.h')){h.classList.remove('bare');h.classList.toggle('small',narrow);if(!narrow&&h.firstChild&&h.lastChild.offsetTop>h.firstChild.offsetTop)h.classList.add('small')}
@@ -959,18 +962,21 @@ fields(narrow,scrolls);
 // the pictures in your hand never cost your creatures room (spec 077)
 const hand=document.querySelector('.me>.h.pics'),field=document.querySelector('.me>.field');
 const lacks=()=>$('#table').classList.contains('tight')||field.scrollHeight>field.clientHeight?2:field.classList.contains('small')?1:0,had=hand&&!hand.classList.contains('small')?lacks():0;
-if(had){hand.classList.add('bare');fields(narrow,scrolls);if(lacks()>=had){hand.classList.remove('bare');fields(narrow,scrolls)}}}
+if(had){hand.classList.add('bare');fields(narrow,scrolls);if(lacks()>=had){hand.classList.remove('bare');fields(narrow,scrolls)}}
+t.had=t.scrollHeight>t.clientHeight}
 function fields(narrow,scrolls){
 // from 861 pixels of width on, where a name would leave the window, each half scrolls below its bar, and not the whole table
 const t=$('#table');t.classList.remove('tight');t.style.gridTemplateRows='';
 // a scroll bar that comes now can wrap the phases and so keep itself: decide without it. One that was there may be dragged
 if(!narrow&&!scrolls){t.style.overflowY='hidden';t.offsetWidth;t.style.overflowY=''}
 const tight=!narrow&&hides(t);t.classList.toggle('tight',tight);
-for(const x of document.querySelectorAll('.field')){x.classList.remove('small','joined');
+for(const x of document.querySelectorAll('.field')){x.classList.remove('small','joined','snug','tiles');
+const over=()=>x.scrollHeight>x.clientHeight;
 // a half that scrolls takes its cards at their smallest
 if(tight){x.classList.add('small','joined');continue}
-// land cards first share the line of the creatures, before every card here becomes small
-if(!narrow&&x.scrollHeight>x.clientHeight&&x.querySelector('.ld.p')){x.classList.add('joined');if(x.scrollHeight<=x.clientHeight){place(x);continue}x.classList.remove('joined')}
+// lands never cost a creature its picture: with less room around the rows they stay under the creatures, then share their
+// line, and then the nonbasic ones are tiles (spec 093). Only then every card here becomes small
+if(!narrow&&over()&&x.querySelector('.lands')){if([[],['joined'],['tiles'],['tiles','joined']].some(way=>{x.classList.remove('joined','tiles');x.classList.add('snug',...way);return!over()})){place(x);continue}x.classList.remove('snug','joined','tiles')}
 if(x.scrollHeight>x.clientHeight)x.classList.add('small');
 // a half that still does not fit: its rows become one that wraps
 if(!narrow&&x.scrollHeight>x.clientHeight)x.classList.add('joined');place(x)}

@@ -852,8 +852,8 @@ const gold=async([w,h,count])=>{const{T,at,cdp,run,comes,check}=await open([w,h]
   const told=Object.assign({},asks.main,{said:cards.slice(0,count).map(c=>({kind:'log',text:`Resolve Stack: ${c} ability fizzles.`}))});
   const move=(x,y)=>cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
   await comes(asks.main);await run(`document.querySelector('#pass button').click()`);await sleep(500);await comes(told);
-  // however often the page fits itself, the strip stays where it is (spec 093: it is drawn again all the time)
-  const tops=await run(`[1,2,3,4].map(()=>{fit();return Math.round(document.querySelector('#ask').getBoundingClientRect().top)})`);
+  // however often the page is drawn, the strip stays where it is (spec 093: it is drawn again all the time)
+  const tops=await run(`[1,2,3,4].map(()=>{draw();return Math.round(document.querySelector('#ask').getBoundingClientRect().top)})`);
   check(new Set(tops).size==1,`${name} the strip moves with each look: ${tops}`);
   const all=`[...document.querySelectorAll('#ask button,#ask summary,#table .can,#phases button')].filter(e=>e.offsetParent&&!e.disabled&&!e.closest('#said'))`;
   const many=await run(`${all}.length`);check(many>6,`${name} only ${many} to click`);
@@ -1071,10 +1071,10 @@ const many=async size=>{const{T,at,run,comes,check}=await open(size),wide=size[0
     await comes(ask(['pass','next','turn'],{cards:Object.assign({},cards,landCards),you:Object.assign({},you,{battlefield:[...eight(10,mine,true).slice(0,2),...landsOf(30,true).slice(0,3)]}),
       them:Object.assign({},them,{battlefield:landsOf(70,false).slice(0,4)})}));await sleep(pictures?2500:600);
     const few=await run(MANYNOW),said=`${what}, few: ${JSON.stringify(few)}`;
-    // mine and theirs at the full size, theirs alone at the next, and none in a smaller window
-    const high=pictures&&size[0]==1440&&size[1]==813,cards4=high?7:pictures&&size[0]==1280?4:0;
+    // mine and theirs as cards at the full size. At the next mine are tiles beside pictured creatures, and theirs cards
+    const high=pictures&&size[0]==1440&&size[1]==813,next=pictures&&size[0]==1280,cards4=high?7:next?4:0;
     check(!few.covered.length&&!few.cut.length&&!few.outside.length&&few.wide<=0,said);
-    check(few.faced==high&&few.carded.length==cards4&&few.carded.every(x=>x=='174x81 40x56'),said)}};
+    check(few.faced==(high||next)&&few.carded.length==cards4&&few.carded.every(x=>x=='174x81 40x56'),said)}};
 """
 # a real mouse that rests on a tile of land while lands are tapped: it presses what it was pointed at, or nothing
 UNDER = r"""
@@ -1092,13 +1092,36 @@ const under=async()=>{const{T,at,cdp,run,comes,check}=await open([1440,813]);
   // one of the two tapped: the tile is still the Swamps'. Both: the Island is there now, until the mouse has moved
   check(one=='#31'&&all==''&&moved=='#32',`${at} under the mouse: ${JSON.stringify([one,all,moved])}`)};
 """
+# a half that is full makes tiles of its nonbasic lands before a creature loses its picture, and basic lands cost none
+ROOM = r"""
+const SHORT=['Mountain','Nova Hellkite','Stingcaster Mage','Hired Claw','Fanatical Firebrand','Fanatical Firebrand'];
+const pics=Object.assign({},keys,landKeys),extra={Mountain:{cost:'',type:'Basic Land - Mountain',text:''}};
+SHORT.forEach((n,i)=>{if(!pics[n])pics[n]=(i+200).toString(16).padStart(32,'0');if(!cards[n])extra[n]={cost:'{3}{R}{R}',type:'Creature',text:'Haste'}});
+const HALF=`(()=>{const f=document.querySelector('.me .field'),shows=e=>{const i=e.querySelector('img');return!!i&&!!i.offsetParent},box=e=>e.getBoundingClientRect(),all=[...f.querySelectorAll('.c,.ld')];
+  let covered=0;all.forEach((a,i)=>{for(const b of all.slice(i+1)){const x=box(a),y=box(b);if(x.left<y.right-.5&&y.left<x.right-.5&&x.top<y.bottom-.5&&y.top<x.bottom-.5)covered++}});
+  return{pictured:[...f.querySelectorAll('.c')].filter(shows).length,cards:[...f.querySelectorAll('.ld')].filter(shows).length,covered,over:f.scrollHeight-f.clientHeight}})()`;
+// drawn again and again, the halves and the strip stay as they are
+const AGAIN=`[1,2,3,4].map(()=>{draw();return[Math.round(document.querySelector('#ask').getBoundingClientRect().top),...[...document.querySelectorAll('.field')].map(f=>f.className)].join()})`;
+const room=async size=>{const{T,at,run,comes,check}=await open(size);T.over={pictures:pics};let first=true;
+  const mountain=Object.assign(land(600,'Mountain',true),{makes:'R',tapped:true});
+  // creatures, the lands, and how many of the lands are cards
+  for(const[n,lands,cardsWanted]of[[1,[mountain],0],[5,[mountain,...landsOf(30,true).slice(6,10)],0],[4,landsOf(30,true).slice(0,2),0],
+      [5,landsOf(30,true).slice(0,3),0],[2,landsOf(30,true).slice(0,3),3]]){
+    await comes(ask(['pass','next','turn'],{cards:Object.assign({},cards,landCards,extra),hand:SHORT.map((x,i)=>({id:100+i,name:x})),
+      you:Object.assign({},you,{battlefield:[...eight(10,mine,true).slice(0,n),...lands]}),them:Object.assign({},them,{battlefield:[]})}));
+    await sleep(first?3000:1200);first=false;
+    const got=await run(HALF),what=`${at} ${n} creatures, ${lands.length} lands: ${JSON.stringify(got)}`;
+    check(got.pictured==n&&got.cards==cardsWanted&&!got.covered&&got.over<=0,what);
+    const again=await run(AGAIN);check(new Set(again).size==1,`${what}: takes turns: ${again.join(' / ')}`)}};
+"""
 MANY_PAGE = script(
     MANY
+    + ROOM
     + UNDER
-    + 'try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844],[1440,600]].map(many),under()])}'
+    + 'try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844],[1440,600]].map(many),under(),...[[1440,813],[1440,821]].map(room)])}'
 )
 
-CURVE_PAGE = CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
+CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
 @unittest.skipUnless(

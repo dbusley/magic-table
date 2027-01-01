@@ -7124,6 +7124,13 @@ async landsAtAGlance(){
     const R=await page(watched(h,{cards:Object.assign({Bear:{type:'Creature',text:'This land enters tapped.'}},LAND_CARDS)}));
     await pointAt(R,tilesOf(R)[0]);eq(R.$('#tip').children.map(x=>x.textContent)[2],'Cannot make {W} or {B} right now.');
     await pointAt(R,R.card('Bear'));eq(R.$('#tip').children.map(x=>x.tagName),['B','I','SPAN']);
+    // and in a person's own game, where the board comes from the seat's view
+    const verge=permanent(1,'Gloomlake Verge',{land:true,makes:'U',couldMake:'B'});
+    const mine=ask('priority',[way('pass')],{you:{name:'Ada',battlefield:[verge]},cards:LAND_CARDS});
+    const V=await page(server({decision:5,view:mine}));
+    eq(tilesOf(V).map(e=>looks(e).slice(1,3)),[['Gloomlake Verge','U(B)']]);
+    await pointAt(V,tilesOf(V)[0]);
+    eq(V.$('#tip').children.map(x=>x.textContent).slice(2,4),['Makes some mana only while you control an Island or a Swamp.','Cannot make {B} right now.']);
     // the first of a name being tapped swaps no others
     const order=async t=>tilesOf(await page(watched(landBoard([landOf(1,'Swamp','B',t),landOf(2,'Island','U'),landOf(3,'Swamp','B')]),{cards:LAND_CARDS}))).map(e=>texts(e,'bdi'));
     eq([await order(),await order({t:1})],[['Swamp','Island'],['Swamp','Island','Swamp']])},
@@ -7134,7 +7141,7 @@ async landsAsBefore(){
     eq(tilesOf(P).map(e=>[e.dataset.i,e.classList.contains('can')]),[['1,2,3',true]]);
     assert(P.label(tilesOf(P)[0]).endsWith('. 3 Swamp, untapped, makes black'),P.label(tilesOf(P)[0]));
     await P.click(tilesOf(P)[0]);eq(P.posts().map(p=>p.answer),['#1']);
-    // texts of them is tapped before the next look: each tile answers with a land of its own
+    // one of them is tapped before the next look: each tile answers with a land of its own
     await comes(P,ask3([swamp(1,{tapped:true}),swamp(2),swamp(3)]),6);
     eq(tilesOf(P).map(e=>[e.dataset.i,e.classList.contains('can')]),[['2,3',true],['1',true]]);
     await P.click(tilesOf(P)[0]);await comes(P,ask3([swamp(1,{tapped:true}),swamp(2),swamp(3)]),7);
@@ -7162,7 +7169,7 @@ async landsOfAnOldReplay(){
     const P=await page(replay(old));
     eq(tilesOf(P).map(e=>looks(e).slice(1,3)),[['Hallowed Fountain','WU'],['Gloomlake Verge','UB'],['Mana Confluence','WUBRG'],['Maze of Ith',''],['Restless Reef','UB'],['Swamp','B'],['Wastes','C']]);
     assert(!P.$('#table').querySelector('.pip.no'));
-    // a replay that says it for texts land says it for all: texts without has no sign
+    // a replay that says it for one land says it for all: one without has no sign
     const Q=await page(replay([landOf(1,'Hallowed Fountain'),landOf(2,'Swamp','B')]));eq(tilesOf(Q).map(e=>looks(e)[2]),['','B']);
     // and so does a live game, before any land of it has said a thing
     const R=await page(watched(landBoard([landOf(1,'Hallowed Fountain')]),{cards:LAND_CARDS}));eq(tilesOf(R).map(e=>looks(e)[2]),[''])},
@@ -7331,9 +7338,9 @@ class Seat(unittest.TestCase):
     def test_nonbasic_lands_have_their_picture(self):
         self.played('landPictures')
         # a card as large as a creature's, and a tile where the cards are small
-        self.assertIn('width:174px;min-height:81px', rule('.field:not(.small) .ld.p'))
+        self.assertIn('width:174px;min-height:81px', rule('.field:not(.small,.tiles) .ld.p'))
         self.assertIn('width:174px;min-height:81px', rule('.c.p'))
-        self.assertIn('display:none', rule('.small .ld>img'))
+        self.assertIn('display:none', rule('.small .ld>img,.tiles .ld>img'))
 
     def test_who_blocks_whom(self):
         self.played(

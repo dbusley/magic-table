@@ -24,6 +24,7 @@ import forge.game.cost.CostAdjustment;
 import forge.game.cost.CostPartMana;
 import forge.game.cost.CostPayEnergy;
 import forge.game.cost.CostRemoveCounter;
+import forge.game.cost.CostSacrifice;
 import forge.game.cost.CostTapType;
 import forge.game.keyword.Keyword;
 import forge.game.keyword.KeywordInterface;
@@ -453,8 +454,15 @@ public record SeatView(
                 p ->
                     p instanceof CostRemoveCounter
                         || p instanceof CostPayEnergy
-                        || p instanceof CostTapType)
-            .allMatch(p -> p.canPay(sa, by, false));
+                        || p instanceof CostTapType
+                        || p instanceof CostSacrifice)
+            // Forge lets a free number of counters be none, which makes no mana.
+            .allMatch(
+                p ->
+                    p.canPay(sa, by, false)
+                        && !(p instanceof CostRemoveCounter r
+                            && "X".equals(r.getAmount())
+                            && Integer.valueOf(0).equals(r.getMaxAmountX(sa, by, false))));
   }
 
   private static String letters(Set<String> types) {
