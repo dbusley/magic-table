@@ -96,6 +96,8 @@ final class Table {
       Stream.concat(CARD.stream(), Stream.of("ct", "cn", "cc"))
           .collect(Collectors.toUnmodifiableSet());
   private static final Set<String> NOW = Set.of("as", "type", "text");
+  // What was countered, and which modes were chosen (spec 105).
+  private static final Set<String> NEWS = Set.of("n", "by", "ability", "mo");
 
   // viewer.NAMES.
   private static final Map<String, String> NAMES =
@@ -599,8 +601,22 @@ final class Table {
     sitter.pictures = frames.size();
     sitter.decision = question.decision();
     if (coach != null) {
-      coach.ask(sitter.decision, view);
+      coach.ask(sitter.decision, forCoach(view));
     }
+  }
+
+  /** The view as the coach reads it: without what spec 105 added, which it does not know. */
+  private static ObjectNode forCoach(ObjectNode view) {
+    ObjectNode some = view.deepCopy();
+    if (some.get("said") instanceof ArrayNode said) {
+      for (int i = said.size() - 1; i >= 0; i--) {
+        String kind = said.get(i).path("kind").asString("");
+        if (kind.equals("countered") || kind.equals("chose")) {
+          said.remove(i);
+        }
+      }
+    }
+    return some;
   }
 
   private String line(Player player, Map<String, String> keys) {
@@ -743,6 +759,8 @@ final class Table {
     picture.set("log", lines);
     if (old != null
         && lines.isEmpty()
+        && !picture.has("countered")
+        && !picture.has("chose")
         && WATCHED.stream().allMatch(k -> old.path(k).equals(picture.path(k)))) {
       return;
     }
@@ -824,6 +842,14 @@ final class Table {
       String name = field.getKey();
       if (PICTURE.contains(name)) {
         seen.set(name, field.getValue());
+      } else if ((name.equals("countered") || name.equals("chose"))
+          && field.getValue() instanceof ArrayNode news) {
+        ArrayNode all = seen.putArray(name);
+        for (JsonNode each : news) {
+          if (each instanceof ObjectNode one) {
+            all.add(only(one, NEWS));
+          }
+        }
       } else if (name.equals("log") && field.getValue() instanceof ArrayNode log) {
         ArrayNode lines = seen.putArray(name);
         for (JsonNode line : log) {

@@ -244,7 +244,7 @@ class DeckCheckTest {
     assertEquals(List.of(), check("60 Mountain\nSideboard\n15 Mountain\n", "any"));
     String four = "4 Shock\n56 Mountain\n";
     assertEquals(
-        whole("must not contain more than 4 copies of the card Shock"),
+        List.of(new Problem(2, "5 copies of Shock, and 4 are allowed")),
         check(four + "Sideboard\n1 Shock\n", "standard"));
     // A companion is not part of the deck.
     assertEquals(List.of(), check(four + "Companion\n1 Shock\n", "any"));
@@ -254,6 +254,38 @@ class DeckCheckTest {
     assertEquals(
         List.of("standard", "pioneer", "modern", "historic", "any", "brawl", "commander"),
         DeckCheck.FORMATS);
+  }
+
+  @Test
+  void eachCardWithTooManyCopies() {
+    Read read =
+        constructed(
+            "Deck\n4 Lightning Strike\n3 Hired Claw\n5 Shock\n20 Forest\n30 Relentless Rats\n"
+                + "\nSideboard\n2 Hired Claw\n");
+    // The lines are those of the tidy text, where the first copy of Hired Claw is the third.
+    assertEquals(
+        List.of(
+            new Problem(3, "5 copies of Hired Claw, and 4 are allowed"),
+            new Problem(4, "5 copies of Shock, and 4 are allowed")),
+        DeckCheck.check(read, "any"));
+    // Forge's other problem with the whole deck stays.
+    assertEquals(
+        List.of(
+            new Problem(0, "should have at least 60 cards"),
+            new Problem(2, "5 copies of Shock, and 4 are allowed")),
+        DeckCheck.check(constructed("5 Shock\n"), "any"));
+    // A deck of one copy each, and a card that allows seven.
+    assertEquals(
+        List.of(new Problem(6, "2 copies of Shock, and 1 is allowed")),
+        DeckCheck.check(
+                DeckCheck.read(
+                    "Commander\n1 Torbran, Thane of Red Fell\n\nDeck\n50 Mountain\n2 Shock\n"
+                        + "7 Seven Dwarves\n",
+                    GameType.Brawl),
+                "brawl")
+            .stream()
+            .filter(p -> p.text().contains("cop"))
+            .toList());
   }
 
   @Test

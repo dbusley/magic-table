@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import forge.card.CardStateName;
 import forge.card.GamePieceType;
 import forge.game.GameActionUtil;
+import forge.game.GameObject;
 import forge.game.GameType;
 import forge.game.ability.AbilityFactory;
 import forge.game.ability.AbilityKey;
+import forge.game.ability.effects.CharmEffect;
 import forge.game.ability.SpellAbilityEffect;
 import forge.game.card.Card;
 import forge.game.card.CardCopyService;
@@ -20,6 +22,7 @@ import forge.game.mulligan.MulliganService;
 import forge.game.phase.PhaseType;
 import forge.game.spellability.AlternativeCost;
 import forge.game.spellability.OptionalCost;
+import forge.game.spellability.Spell;
 import forge.game.spellability.SpellAbility;
 import forge.game.staticability.StaticAbility;
 import forge.game.trigger.Trigger;
@@ -2901,5 +2904,197 @@ class PersonTest {
       assertUnseen(b, hidden, each.what() + " after");
       for (String name : each.gone()) assertTrue(toThem(b).contains(name), toThem(b));
     }
+  }
+
+  /** Puts a spell or ability of yours on the stack, aimed at these. */
+  private static SpellAbility youCast(Board b, SpellAbility sa, GameObject... targets) {
+    sa.setActivatingPlayer(b.you);
+    for (GameObject t : targets) sa.getTargets().add(t);
+    b.game.getStack().add(sa);
+    return sa;
+  }
+
+  private static SpellAbility yourSpell(Board b, String name, GameObject... targets) {
+    Card c = b.nowhere(b.you, name);
+    b.game.getStackZone().add(c);
+    return youCast(b, c.getFirstSpellAbility(), targets);
+  }
+
+  /** What the picture that is asked for now tells under this name. */
+  private static List<Object> pictured(Board b, String name) {
+    Map<String, Object> picture = map(Json.read(Duel.picture(b.game)));
+    return picture.containsKey(name) ? list(picture, name) : List.of();
+  }
+
+  /** What the next question tells of these kinds, each as its kind and text. */
+  private static List<String> told(Board b, String... kinds) {
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+    return list(view(b, b.views().size() - 1), "said").stream()
+        .map(x -> map(x))
+        .filter(x -> List.of(kinds).contains(str(x, "kind")))
+        .map(x -> str(x, "kind") + " " + str(x, "text"))
+        .toList();
+  }
+
+  private static void resolve(Board b, String... answers) {
+    b.ask(
+        p -> {
+          b.game.getStack().resolveStack();
+          return null;
+        },
+        answers);
+  }
+
+  private static Board counterBoard(boolean person) {
+    Board b = new Board(GameType.Constructed, person, "Ada");
+    Duel.gather(b.game);
+    lands(b, 3, "Mountain");
+    // Something to play, so that a person is asked whenever a test asks.
+    b.inHand("Shock");
+    return b;
+  }
+
+  @Test
+  void whatIsCounteredIsTold() {
+    // Ward that is not paid.
+    Board b = counterBoard(true);
+    Card terror = b.theirs("Tolarian Terror");
+    b.game.getTriggerHandler().resetActiveTriggers();
+    yourSpell(b, "Shock", terror);
+    assertEquals(List.of("Tolarian Terror", "Shock"), b.stackTriggers());
+    resolve(b, "#1");
+    assertEquals(
+        "Pay {2} for Tolarian Terror: ? If not, your Shock is countered.",
+        str(question(b, 0), "title"));
+    assertEquals(
+        List.of(Map.of("n", "Shock", "by", "Ada")), pictured(b, "countered"), b.text());
+    // Once: the next picture has it no more.
+    assertEquals(List.of(), pictured(b, "countered"));
+    assertEquals(List.of("countered Ada Shock"), told(b, "countered"));
+    // A counterspell.
+    b.theyCast("Counterspell", yourSpell(b, "Shock", b.them));
+    resolve(b);
+    assertEquals(List.of(Map.of("n", "Shock", "by", "Ada")), pictured(b, "countered"));
+    assertEquals(List.of("countered Ada Shock"), told(b, "countered"));
+    // An ability.
+    SpellAbility ping =
+        b.yours("Prodigal Sorcerer").getSpellAbilities().stream()
+            .filter(a -> a.isActivatedAbility())
+            .findFirst()
+            .orElseThrow();
+    youCast(b, ping, terror);
+    b.stackTriggers();
+    resolve(b, "#1");
+    assertEquals(
+        "Pay {2} for Tolarian Terror: ? If not, your ability of Prodigal Sorcerer is countered.",
+        str(question(b, b.views().size() - 1), "title"));
+    assertEquals(
+        List.of(Map.of("n", "Prodigal Sorcerer", "by", "Ada", "ability", true)),
+        pictured(b, "countered"));
+    assertEquals(List.of("countered Ada ability of Prodigal Sorcerer"), told(b, "countered"));
+    // A spell whose target is gone did nothing, and was not countered.
+    Card bears = b.theirs("Grizzly Bears");
+    yourSpell(b, "Shock", bears);
+    b.game.getAction().moveToGraveyard(bears, null, AbilityKey.newMap());
+    resolve(b);
+    assertTrue(b.game.getStack().isEmpty());
+    assertEquals(List.of(), pictured(b, "countered"));
+    assertEquals(List.of(), told(b, "countered"));
+    // A face-down card has no name.
+    Card hidden = b.nowhere(b.you, "Willbender");
+    b.game.getStackZone().add(hidden);
+    Spell down = (Spell) hidden.getFirstSpellAbility();
+    down.setCastFaceDown(true);
+    b.faceDown(hidden);
+    b.theyCast("Counterspell", youCast(b, down));
+    resolve(b);
+    assertEquals(List.of(Map.of("n", "", "by", "Ada")), pictured(b, "countered"));
+    assertEquals(List.of("countered Ada "), told(b, "countered"));
+    // A model's seat is told nothing of it, and its question reads as before.
+    Board m = counterBoard(false);
+    Card guard = m.theirs("Tolarian Terror");
+    m.game.getTriggerHandler().resetActiveTriggers();
+    yourSpell(m, "Shock", guard);
+    m.stackTriggers();
+    resolve(m, "#1");
+    assertEquals("Pay {2} for Tolarian Terror: ?", str(question(m, 0), "title"));
+    assertEquals(List.of(), told(m, "countered"));
+  }
+
+  /** The spell with these modes of the card, by their places on it, on the stack. */
+  private static void modal(Board b, Card c, int... modes) {
+    SpellAbility sa = c.getFirstSpellAbility();
+    sa.setActivatingPlayer(b.you);
+    var options = CharmEffect.makePossibleOptions(sa);
+    CharmEffect.chainAbilities(
+        sa, Arrays.stream(modes).mapToObj(options::get).collect(Collectors.toList()));
+    b.game.getStackZone().add(c);
+    b.game.getStack().add(sa);
+  }
+
+  @Test
+  void chosenModesAreTold() {
+    String artifacts = "Destroy all artifacts.", big = "Destroy all creatures with mana value 4 or greater.";
+    for (boolean person : List.of(true, false)) {
+      Board b = counterBoard(person);
+      // Nobody could respond to it: it is caught as it goes on the stack.
+      modal(b, b.nowhere(b.you, "Austere Command"), 3, 0, 3);
+      yourSpell(b, "Shock", b.them);
+      Card hidden = b.nowhere(b.you, "Austere Command");
+      b.game.getStackZone().add(hidden);
+      Spell sa = (Spell) hidden.getFirstSpellAbility();
+      sa.setActivatingPlayer(b.you);
+      sa.setCastFaceDown(true);
+      CharmEffect.chainAbilities(
+          sa, new ArrayList<>(List.of(CharmEffect.makePossibleOptions(sa).get(0))));
+      b.faceDown(hidden);
+      assertTrue(hidden.isFaceDown());
+      b.game.getStack().add(sa);
+      assertEquals(
+          List.of(
+              Map.of("n", "Austere Command", "by", "Ada", "mo", List.of(artifacts, big, big)),
+              Map.of("n", "", "by", "Ada", "mo", List.of(artifacts))),
+          pictured(b, "chose"));
+      // With your own spell on top there is no question.
+      b.game.getStack().clear();
+      assertEquals(
+          person
+              ? List.of(
+                  "chose Ada Austere Command\n" + artifacts + "\n" + big + "\n" + big,
+                  "chose Ada \n" + artifacts)
+              : List.of(),
+          told(b, "chose"));
+    }
+  }
+
+  @Test
+  void everyBlockIsTold() throws Exception {
+    Map<Boolean, List<String>> blocks = new HashMap<>();
+    for (boolean person : List.of(true, false)) {
+      Board b = new Board(GameType.Constructed, person, "Ada");
+      Card wall = b.yours("Wall of Stone");
+      // Something to play, so that there is a question after the blocks.
+      b.yours("Mountain");
+      b.inHand("Shock");
+      b.theyAttack(b.theirs("Grizzly Bears"), b.theirs("Runeclaw Bear"));
+      b.game.getPhaseHandler().setPriority(b.them);
+      List<String> said = new ArrayList<>();
+      b.play(
+          () -> b.at(PhaseType.COMBAT_DAMAGE, false),
+          (seat, view) -> {
+            Map<String, Object> q = map(view.get("question"));
+            if (view.containsKey("said"))
+              for (Object x : list(view, "said")) said.add(str(map(x), "text"));
+            return str(q, "kind").equals("block") ? "#0" : "pass";
+          });
+      blocks.put(person, said.stream().filter(x -> x.startsWith("Combat: ")).toList());
+      assertTrue(wall.isInPlay());
+    }
+    assertEquals(1, blocks.get(true).size(), blocks.toString());
+    assertTrue(
+        blocks.get(true).get(0).matches("Combat: Ada assigned Wall of Stone .* to block .*"),
+        blocks.toString());
+    // A model's seat drops the whole entry, as it did.
+    assertEquals(List.of(), blocks.get(false));
   }
 }

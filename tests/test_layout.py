@@ -1099,6 +1099,33 @@ FACES_PAGE = script(
 )
 
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
+# Spec 105: the open graph stands above the footer, which a narrower window makes higher. In a game that is watched
+# the graph stays in sight there, so it is that game
+CHANCE_PAGE = CURVE_PAGE.split('try{await Promise.all([...[[1440')[0] + r"""
+const covers=async()=>{
+  const over=[7,8,9,10].map((n,i)=>Object.assign({},frame,{turn:n,active:i%2?'Ben':'Ada',at:i,log:[`Turn: Turn ${n} (${i%2?'Ben':'Ada'})`]}));
+  const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x'),answer=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)},json=x=>answer('application/json',JSON.stringify(x));
+    if(u.pathname=='/')return answer('text/html; charset=utf-8',page);
+    if(u.pathname=='/games')return json([]);
+    if(u.pathname=='/options')return json({launch:false,running:false,decks:[],models:[]});
+    if(u.pathname!='/game'){res.writeHead(404);return res.end()}
+    json({id:'g1',live:false,frames:over.slice(+u.searchParams.get('from')),feed:[],cards,result:'Ada wins on turn 10',record:'',over:'',pilots:['google/x',"Forge's AI"],decks:['Mono-Red','Auras']})});
+  servers.push(server);await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const{targetId}=await send('Target.createTarget',{url:'about:blank',newWindow:true}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
+  const run=async code=>(await send('Runtime.evaluate',{expression:code,returnByValue:true},sessionId)).result.value;
+  const size=async(w,h)=>{await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:false},sessionId);await sleep(500)};
+  await size(1440,813);await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`},sessionId);
+  for(let i=0;i<100&&!await run(`!!document.querySelector('#odds:not([hidden])')`);i++)await sleep(100);
+  await run(`document.querySelector('#odds').click()`);await sleep(500);
+  for(const[w,h]of[[390,844],[1440,813]]){
+    await size(w,h);
+    // no button and no slider has any of the graph on it, wherever the page is scrolled to
+    for(const where of[0,200,1e6]){
+      const got=await run(`scrollTo(0,${where}),(()=>{const c=document.querySelector('#curve'),o=c.getBoundingClientRect();return{high:c.offsetHeight,
+        covered:[...document.querySelectorAll('footer button,footer input')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.top<o.bottom-.5&&r.bottom>o.top+.5&&r.top<innerHeight}).map(e=>e.id||e.textContent)}})()`);
+      if(!got.high||got.covered.length)wrong.push(`${w}x${h} at ${where}: ${JSON.stringify(got)}`)}}};
+try{await covers()}
+""" + 'finally{' + CURVE.split('\nfinally{')[1]
 
 
 # spec 095: large cards to choose from, and the two piles of surveil, worked with a mouse
@@ -1276,6 +1303,9 @@ class Layout(unittest.TestCase):
 
     def test_the_curve_takes_no_room_when_closed_with_bars_that_take_no_room(self):
         self.measure('none', CURVE_PAGE)
+
+    def test_chance_covers_no_button(self):
+        self.measure('permanent', CHANCE_PAGE)
 
     def test_nothing_slides_under_the_mouse(self):
         self.measure('permanent', SLIDE_PAGE)

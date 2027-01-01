@@ -218,6 +218,15 @@ public class ClaudeController extends PlayerControllerAi {
     said.add(new SeatView.Said(kind, text, "", List.of(), 0));
   }
 
+  private void news(Duel.News x) {
+    String text = x.by() + (x.ability() ? " ability of " : " ") + x.name();
+    if (x.countered()) {
+      // What countered it is told first.
+      printLog();
+      say("countered", text);
+    } else say("chose", text + "\n" + String.join("\n", x.modes()));
+  }
+
   /** The card that asks the question in hand, for the view. The title may be all that names it. */
   Card source;
 
@@ -260,6 +269,8 @@ public class ClaudeController extends PlayerControllerAi {
   public ClaudeController(Game g, Player p, LobbyPlayer lp, Seat st) {
     super(g, p, lp);
     seat = st;
+    // For a person only: a model reads what it read before (spec 105).
+    if (st.person) Duel.tell(g, this::news);
     // The first priority of a turn: static abilities are applied, and nothing has resolved.
     if (st.person)
       g.subscribeToEvents(
@@ -553,7 +564,16 @@ public class ClaudeController extends PlayerControllerAi {
     int n = l.size();
     for (int i = n - 1 - logSeen; i >= 0; i--) {
       String s = l.get(i).toString();
-      if (!s.matches(
+      // A person is told the blocks of an entry that also says who was not blocked.
+      if (seat.person && s.startsWith("Combat: "))
+        s =
+            "Combat: "
+                + s.substring(8)
+                    .lines()
+                    .filter(x -> !x.matches(".* didn.t block .*"))
+                    .collect(Collectors.joining("\n"));
+      if (!s.equals("Combat: ")
+          && !s.matches(
               "(?s)(Phase|Mana|Replacement Effect|Damage|Game Outcome|Match"
                   + " Result|Player Control):?.*|.* didn.t block .*")
           && OpenLog.open(s)) {
@@ -2532,7 +2552,13 @@ public class ClaudeController extends PlayerControllerAi {
   public boolean payCostToPreventEffect(
       Cost cost, SpellAbility sa, boolean paid, FCollectionView<Player> payers) {
     if (!ComputerUtilCost.canPayCost(cost, sa, player, true)) return false;
-    if (!about(sa, () -> yesNo("Pay " + cost + " for " + src(sa) + "?"))) return false;
+    String title = "Pay " + cost + " for " + src(sa) + "?";
+    // A face-down card has no name to put there.
+    if (seat.person && sa.getHostCard().isFaceDown())
+      title = "Pay " + cost + " for a face-down card: ?";
+    if (seat.person) title += unpaidCounters(sa);
+    String asked = title;
+    if (!about(sa, () -> yesNo(asked))) return false;
     return Boolean.TRUE.equals(
         asking(
             sa,
@@ -2540,6 +2566,22 @@ public class ClaudeController extends PlayerControllerAi {
             false,
             () -> new CostPayment(cost, sa).payComputerCosts(new AiCostDecision(player, sa, true)),
             null));
+  }
+
+  /** For a counter unless it is paid, as ward is: what of yours is countered if you do not. */
+  private String unpaidCounters(SpellAbility sa) {
+    if (sa.getApi() != ApiType.Counter) return "";
+    for (SpellAbility x :
+        sa.usesTargeting()
+            ? sa.getTargets().getTargetSpells()
+            : AbilityUtils.getDefinedSpellAbilities(
+                sa.getHostCard(), sa.getParam("Defined"), sa))
+      if (x.getActivatingPlayer() == player && (!x.isSpell() || x.isCounterableBy(sa))) {
+        Card c = x.getHostCard();
+        String name = c.isFaceDown() ? "face-down card" : c.getName();
+        return " If not, your " + (x.isSpell() ? "" : "ability of ") + name + " is countered.";
+      }
+    return "";
   }
 
   @Override

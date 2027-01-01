@@ -86,7 +86,7 @@ On a Mac, double-click `magic-table-java.command`. On Linux, run it in this fold
 
     ./magic-table-java.command
 
-It finds the JDK, unpacks the card data if needed and starts the app, which opens a menu in your browser. Pick a deck and a pilot for Ada and Ben, and press Start. To play yourself, pick `Me` for one seat. Leave the Terminal window open while you play. Ctrl+C stops the app.
+It finds the JDK, unpacks the card data if needed and starts the app, which opens a menu in your browser. Pick a deck and a pilot for Ada and Ben, and press Start. The first time, Ada is `Me`, which is you, and Ben is Forge's AI. Leave the Terminal window open while you play. Ctrl+C stops the app.
 
 The first start needs a network and can take a few minutes. Without a JDK 21 it asks before it installs one with Homebrew. For a local model, start LM Studio's server first, because this file does not.
 
