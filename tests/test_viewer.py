@@ -4673,7 +4673,11 @@ Object.assign(SCENARIOS,{
 async fizzledInGold(){
     const view=ask('priority',[way('pass')],{said:[{kind:'log',text:'Resolve Stack: Bitter Triumph ability fizzles.'}]});
     const P=await page(server({decision:5,view}));
-    eq(P.$('#went').textContent,'Since your last action: Bitter Triumph did nothing: its target was gone or could not be chosen any more.')},
+    eq(P.$('#went').textContent,'Since your last action: Bitter Triumph did nothing: its target was gone or could not be chosen any more.');
+    const S=server({decision:5,view:asked(1,true,[],{phase:'MAIN2'}),frames:[picture()]}),Q=await page(S);await Q.press('Pass');
+    const frames=['Ada','Ben','Ada'].map((active,i)=>picture({turn:i+1,active,at:i}));
+    await comes(Q,asked(3,true,turns('Turn: Turn 2 (Ben)','Add To Stack: Ben cast Shock','Resolve Stack: Shock ability fizzles.','Turn: Turn 3 (Ada)')),6,{frames,pictures:3});await Q.pass(8000);
+    eq(Q.$('#went').textContent,'Since your last action: Ben cast Shock.\nShock did nothing: its target was gone or could not be chosen any more.')},
 async keywordsOnCards(){
     const cards={Bear:{type:'Creature - Bear',text:'Vigilance'},Wings:{type:'Enchantment - Aura',text:'Enchant creature\\nEnchanted creature has flying.'}};
     const S=watched(boardOf([{i:1,n:'Bear',pt:'2/2'},{i:2,n:'Wings',on:1}]),{cards});const P=await page(S);
@@ -6848,6 +6852,7 @@ async whoseTurn(){
     // a friend
     const F=await page(friend('Ben',{ready:true,frames:[pic(2,'Ben')],decision:5,view:asked(2,true,[],{phase:'MAIN1'})}));
     eq(look(F),[[true,'Your turn'],[false,''],true,'Your move: your first main phase.',on],'a friend');
+    Object.assign(F.S,{live:false,result:'Ada wins on turn 2'});await F.pass(3000);eq(look(F)[0],[true,"Ben's turn"],'a finished game');
     // who only watches, and a replay: names, and never Your
     for(const more of[{},{live:false,hash:'#g1'}]){const W=await page(watched(pic(1,'Ada'),more));
         const badges=()=>W.$('#table').querySelectorAll('.side').map(s=>[s.classList.contains('turn'),s.querySelector('.who').dataset.badge||'']);
@@ -6895,6 +6900,17 @@ async sinceLine(){
     await P.press('Pass');await comes(P,asked(u,true,[],you(14)),++n);await P.pass(3000);eq([went(),P.$('#went').children],['',[]]);
     // what was refused has no such beginning
     S.refuse='That question is no longer open.';await P.press('Pass');eq(P.$('#told').textContent,'That question is no longer open.')},
+async sinceLineTurns(){
+    const after=async(view,active)=>{const S=server({decision:5,view:asked(1,true,[],{phase:'MAIN2'}),frames:[picture()]}),P=await page(S);await P.press('Pass');
+        const frames=active.map((a,i)=>picture({turn:i+1,active:a,at:i}));await comes(P,view,6,{frames,pictures:frames.length});await P.pass(8000);return P.$('#went').textContent};
+    // a turn that is still going on is not told of
+    eq(await after(asked(2,false,turns('Turn: Turn 2 (Ben)','Land: Ben played Island (3)')),['Ada','Ben']),'');
+    // a life change after Ben's turn: the step of his turn is not all of it
+    const view=asked(3,true,turns('Turn: Turn 2 (Ben)','Life: Life: Ada 20 > 18','Turn: Turn 3 (Ada)','Life: Life: Ada 18 > 17'),{you:{name:'Ada',life:17,battlefield:[]}});
+    eq(await after(view,['Ada','Ben','Ada']),'Since your last action: Your life went from 20 to 17.')},
+async noButtonWithOwn(){
+    const S=server({decision:5,view:triggers(2)}),P=await page(S),box=P.$('#myorder');box.checked=false;box.onchange();
+    await comes(P,asked(1,true,[]),6);eq([since(P),P.$('#since ul').querySelectorAll('button')],[[forgeLine(2)],[]])},
 async soundAtTheEnd(){
     const notes=A=>A.played.filter(x=>[523,659,784,1047,392,330,262].includes(x[0])).map(x=>x[0]);
     const WIN=[523,659,784,1047],LOSE=[392,330,262];
@@ -6910,7 +6926,7 @@ async soundAtTheEnd(){
     // after the steps of the other player's last moves, and their hit: also skipped, at other speeds, and paused
     for(const how of['800','3200','160','skip','pause']){
         const{A,S,P}=await seatedAt();A.time=20;P.$('#speed').value=how>0?how:'800';
-        S.frames.push(logged(['Turn: Turn 2 (Ben)','Land: Ben played Mountain (3)',cast('Ben')],20,{turn:2,active:'Ben',at:1}),logged([hit('Ada')],0,{turn:2,active:'Ben',at:2}));
+        S.frames.push(logged(['Turn: Turn 2 (Ben)','Land: Ben played Mountain (3)'],20,{turn:2,active:'Ben',at:1}),logged([cast('Ben'),hit('Ada')],0,{turn:2,active:'Ben',at:2}));
         Object.assign(S,{live:false,result:'Ben wins on turn 2',ended:'life',decision:0});
         const stepping=()=>!P.$('#end');
         for(let i=0;i<300&&+P.$('#pos').max!=2;i++)await P.pass(10);
@@ -8022,6 +8038,7 @@ class Seat(unittest.TestCase):
             'triggersOnceForADecision',
             'triggersAskedAgain',
             'triggersInTwoTabs',
+            'noButtonWithOwn',
         )
 
     def test_the_setting_for_triggers(self):
@@ -8062,7 +8079,7 @@ class Seat(unittest.TestCase):
         self.assertLess(max(n[5] for n in got['lose']), max(n[5] for n in got['win']), 'softer')
 
     def test_since_your_last_action(self):
-        self.played('sinceLine', 'triggersByForge')
+        self.played('sinceLine', 'sinceLineTurns', 'triggersByForge')
         for gone in ('Your turn ended', 'went by', 'Since your last choice'):
             self.assertNotIn(gone, HTML)
 
