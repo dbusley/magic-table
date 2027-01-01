@@ -6063,7 +6063,7 @@ async coachMarks(){
     assert(P.button('Pass').classList.contains('advised')&&!P.button('End turn').classList.contains('advised'));
     const many=ask('choose',[1,2,3].map(i=>({id:'#'+i,kind:'card',card:{id:i,name:'Bear',zone:'Library',mine:true}})).concat({id:'#4',kind:'card',card:{id:4,name:'Ox',zone:'Library',mine:true}}));
     Object.assign(many.question,{min:0,max:3});
-    eq(await one(many,['#1','#4'],8),[[['Bear, yours, in the library ×3','Coach'],['Ox, yours, in the library','Coach']],'Bear, yours, in the library; Ox, yours, in the library']);
+    eq(await one(many,['#1','#4'],8),[[['Bear, yours, in the library ×3','Coach'],['','Coach']],'Bear, yours, in the library; Ox, yours, in the library']);
     eq(await one(many,['#3','#1'],9),[[['Bear, yours, in the library ×3','Coach: 2']],'Bear, yours, in the library ×2']);
     // picked by the person, the mark and the number of picks stay apart
     await P.press(P.buttons('#ch').find(b=>P.words(b).startsWith('Bear')));
@@ -6466,16 +6466,19 @@ SCENARIOS.payingACost=async()=>{
     await comes(P,evidence,9);
     eq(P.q(),'Exile cards from your graveyard for Deadly Cover-Up.');
     const named=n=>n+', yours, in the graveyard';
-    eq(P.names('#ch'),['Done','Go back',...['Hill Giant','Grizzly Bears','Shock','Mountain'].map(named)]);
-    assert(P.button(named('Hill Giant')).textContent.includes('counts 4'));
-    assert(P.button(named('Mountain')).textContent.includes('counts 0'));
+    // a large card says its name on its face: the words below are left out, and the label keeps them
+    const giant=n=>P.buttons('#ch').find(b=>b.dataset.n==n),cards=['Hill Giant','Grizzly Bears','Shock','Mountain'];
+    eq(cards.map(n=>giant(n).getAttribute('aria-label')),cards.map(named));
+    eq(P.buttons('#ch').slice(2).map(b=>b.firstChild.textContent),['','','','']);
+    assert(giant('Hill Giant').textContent.includes('counts 4'));
+    assert(giant('Mountain').textContent.includes('counts 0'));
     assert(!inHand(P).includes('Hill Giant'),'the cards are in the window and not on the board');
     const total=()=>P.$('#paying').firstChild.textContent;
     eq([total(),P.off(P.button('Done'))],['0 of 6',true]);
-    await P.press(named('Hill Giant'));eq([total(),P.off(P.button('Done'))],['4 of 6',true]);
-    await P.press(P.buttons('#ch').find(b=>P.words(b).startsWith('Shock')));
+    await P.press(giant('Hill Giant'));eq([total(),P.off(P.button('Done'))],['4 of 6',true]);
+    await P.press(giant('Shock'));
     eq([total(),P.off(P.button('Done'))],['5 of 6',true]);
-    await P.press(P.buttons('#ch').find(b=>P.words(b).startsWith('Grizzly')));
+    await P.press(giant('Grizzly Bears'));
     eq([total(),P.off(P.button('Done'))],['7 of 6',false]);
     await P.press('Done');eq(P.posts()[3].answer,'#1;#3;#2')};
 SCENARIOS.costNotPayable=async()=>{
@@ -7020,9 +7023,21 @@ SCENARIOS.largeCards=async()=>{
     await comes(P,pickFrom(yard,'Which?',0,1),7);
     eq(bigs(P).map(b=>b.firstChild.textContent),['Grizzly Bears, yours, in the graveyard',"Grizzly Bears, Ben's, in the graveyard"]);
     assert(P.q().endsWith('Pick up to 1.'),P.q());
+    // with more than one to pick no caption is written back, before or after a click
+    await comes(P,pickFrom([lib(1,'Sol Ring'),lib(2,'Opt')],'Pick',0,2),8);
+    eq(bigs(P).map(b=>b.firstChild.textContent),['','']);
+    await P.press(bigs(P)[0]);eq(bigs(P).map(b=>b.firstChild.textContent),['','']);
+    // what is wrong stands on the window too, as the strip under it cannot be seen
+    const wrong=()=>P.$('#ch').querySelector('.told').textContent;
+    eq(wrong(),'');
+    S.refuse='That is not an answer to this question.';await P.press('Done');await P.pass(100);
+    eq([wrong(),P.$('#told').textContent],[S.refuse,S.refuse]);
+    S.refuse='';S.down=true;await P.pass(1500);
+    assert(wrong().includes('Lost the connection'),wrong());
+    S.down=false;await P.pass(1500);eq(wrong(),P.$('#told').textContent);assert(!wrong().includes('Lost'),wrong());
     // names and texts go in as text, whatever they are
     const odd=pickFrom([lib(1,'<img src=x>')],'Which?',1,1);odd.cards={'<img src=x>':{text:'<script>'}};
-    await comes(P,odd,8);
+    await comes(P,odd,9);
     eq([faceText(bigs(P)[0]),bigs(P)[0].querySelectorAll('img').length],['<img src=x>||<script>',0]);
 };
 SCENARIOS.twoPiles=async()=>{
@@ -7101,13 +7116,14 @@ SCENARIOS.noSpell=async()=>{
         [true,['Ben uses Seasoned Cryomancer from the graveyard','Draw two cards.']]];
     // before it came on the stack the card lay in a graveyard
     const buried=()=>{const f=picture();f.players[1].gy=[{i:7,n:'Seasoned Cryomancer'}];return f};
-    const came=(kind,text,more)=>[buried(),picture(Object.assign({at:1,nlog:1,stack:[entry('Seasoned Cryomancer',kind,text)]},more))];
+    const came=(kind,text,more)=>[buried(),picture(Object.assign({at:1,nlog:1,stack:[entry('Seasoned Cryomancer',kind,text)],
+        log:['Add To Stack: Ben activated Seasoned Cryomancer']},more))];
     for(const[i,[kind,text]]of all.entries()){
         // who watches and a replay
         const P=await page(server({people:null,live:false,id:'g1',cards:CRYO,frames:came(kind,text)}));
         eq(drawn(P),[want[i]],kind);
         // the players
-        const Q=await page(server({decision:5,view:HOME({stack:[onStack(kind,text)]}),frames:[buried()]}));
+        const Q=await page(server({decision:5,view:HOME({stack:[onStack(kind,text)],said:[{kind:'log',text:'Add To Stack: Ben activated Seasoned Cryomancer'}]}),frames:[buried()]}));
         eq(drawn(Q),[want[i]],kind+' asked');
     }
     const Q=await page(server({decision:5,view:HOME({stack:[onStack('ability',all[2][1])]}),frames:[buried()]}));
@@ -7124,7 +7140,7 @@ SCENARIOS.noSpell=async()=>{
             ['trigger','Seasoned Cryomancer',all[1][1],[],0],['ability','Grim Lavamancer',LAVA,['Grim Lavamancer'],0]]){
         const before=buried();before.players[1].bf=[{i:9,n:'Grim Lavamancer',pt:'1/1'}];
         const S=server({people:null,id:'g1',cards:CRYO,frames:[before]});const P=await page(S);
-        const next=picture({nlog:1,at:1,stack:[entry(name,kind,text)]});next.players[1].bf=before.players[1].bf;next.players[1].gy=before.players[1].gy;
+        const next=picture({nlog:1,at:1,stack:[entry(name,kind,text)],log:[`Add To Stack: Ben activated ${name}`]});next.players[1].bf=before.players[1].bf;next.players[1].gy=before.players[1].gy;
         S.frames.push(next);await P.pass(600);
         eq([P.$('#table').querySelectorAll('.fx-used').map(e=>e.className.includes('pile')?'pile':e.dataset.n),
             P.$('#table').querySelectorAll('.fx-cast').length],[lit,grown],kind+' '+name);
@@ -7971,7 +7987,12 @@ class Seat(unittest.TestCase):
             if zone == 'milled':
                 after = side(hand=[nameless, nameless], gy=[card])
             stack = [dict(n=name, by='Ada', d=d, kd='ability')]
-            out = [dict(stack=[], players=[before]), dict(stack=stack, players=[after])]
+            log = ['Add To Stack: Ada activated %s' % name]
+            if zone in ('hand', 'hidden'):
+                log.insert(0, 'Discard: Ada discards %s (4).' % name)
+            if zone == 'milled':
+                log.insert(0, 'Zone Change: Ada milled %s (4).' % name)
+            out = [dict(stack=[], log=[], players=[before]), dict(stack=stack, log=log, players=[after])]
             return out[1:] if zone == 'first' else out, stack[0]
 
         calls = []
@@ -7981,6 +8002,59 @@ class Seat(unittest.TestCase):
         got = pure(*calls)
         for i, case in enumerate(cases):
             self.assertEqual(got[2 * i : 2 * i + 2], [case[3], case[5]], case[0] + ' ' + case[4])
+
+    def test_the_place_an_ability_was_used_from(self):
+        # what the pictures of real games showed: much happens between two of them
+        def pictures(name, zones, logs, hand=(2, 2, 2)):
+            card = dict(i=4, n=name)
+            out = []
+            for zone, log, held in zip(zones, logs, hand):
+                side = dict(name='Ben', hand=[dict(i=0, n='')] * held, gy=[], ex=[], bf=[])
+                if zone:
+                    side[zone] = side[zone] + [card]
+                out.append(dict(stack=[], log=log, players=[side]))
+            entry = dict(n=name, by='Ben', d='%s (4) - x' % name, kd='ability')
+            out[-1]['stack'] = [entry]
+            return out, entry
+
+        def act(name):
+            return 'Add To Stack: Ben activated %s targeting [Rockface Village (48)]' % name
+
+        def gone(name):
+            return 'Zone Change: %s (4) was put into Graveyard from Battlefield.' % name
+
+        field, lantern = 'Demolition Field', 'Soul-Guide Lantern'
+        jace = 'The Theorist, Jace Beleren'
+        played = 'Land: Ben played %s (4)' % field
+        cast = ['Add To Stack: Ben cast %s', 'Resolve Stack: %s']
+        cases = [
+            # played and used between two pictures, and seen in the hand before
+            (field, ['hand', 'gy'], [[], [played, gone(field), act(field)]], ''),
+            # or in no zone at all, with the hand one smaller
+            (field, ['', 'gy'], [[], [played, gone(field), act(field)]], ''),
+            # it was in the graveyard a picture before its ability stood on the stack
+            (field, ['bf', 'gy', 'gy'], [[], [gone(field)], [act(field)]], ''),
+            (field, ['bf', 'gy', 'gy'], [[], [gone(field), act(field)], []], ''),
+            (lantern, ['hand', 'gy'], [[], [x % lantern for x in cast] + [act(lantern)]], ''),
+            ('Soul-Guide Lantern', ['', 'gy'], [[], [x % lantern for x in cast] + [act(lantern)]], ''),
+            (jace, ['hand', 'bf'], [[], [x % jace for x in cast] + [act(jace)]], ''),
+            # what is certain: cycled, and used from the graveyard some time after it died
+            ('Censor', ['hand', 'gy'], [[], ['Discard: Ben discards Censor (4).', act('Censor')]], 'hand'),
+            ('Censor', ['', 'gy'], [[], ['Discard: Ben discards Censor (4).', act('Censor')]], 'hand'),
+            # two of one name, sacrificed and used between the same two pictures
+            (field, ['bf', 'gy', 'gy'], [[], [gone(field)], [act(field), 'Zone Change: %s (5) was put into Graveyard from Battlefield.' % field, act(field)]], ''),
+            # it was in the graveyard, and was cast from there before it was used
+            (lantern, ['gy', 'bf'], [[], [x % lantern for x in cast] + [act(lantern)]], ''),
+            (lantern, ['gy', 'bf'], [[], [act(lantern)]], ''),
+            ('Seasoned Cryomancer', ['bf', 'gy', 'ex'], [[], [gone('Seasoned Cryomancer'), 'Turn: Turn 4 (Ada)'], [act('Seasoned Cryomancer')]], 'graveyard'),
+        ]
+        calls = [['cameFrom', *pictures(name, zones, logs, (2, 1, 1))] for name, zones, logs, _ in cases]
+        self.assertEqual(pure(*calls), [case[3] for case in cases])
+
+    def test_forge_names_the_player_where_the_card_says_you(self):
+        entry = dict(n='Food Token', by='Ben', kd='ability', d='Food Token (9) - Ben gains 3 life.')
+        cards = {'Food Token': dict(text='{2}, {T}, Sacrifice this token: You gain 3 life.')}
+        self.assertEqual(pure(['effect', entry, cards])[0], 'Ben gains 3 life.')
 
     def test_a_choice_is_told_where_its_card_came(self):
         # the first picture with the name is one of the next turn
@@ -8016,6 +8090,97 @@ class Seat(unittest.TestCase):
         self.assertEqual(lines.count(named), 1)
         gold = pure(['goldLine', before, after, None, lines, {}])[0]
         self.assertEqual(gold.count(named), 1, gold)
+        # also where it was named in a whole turn of Ben's between two of yours
+        whole = [turn, 'Ada played Island', 'Turn: Turn 3 (Ben)', 'Ben cast Pithing Needle', named]
+        after['turn'] = 4
+        before['turn'] = 2
+        whole.append('Turn: Turn 4 (Ada)')
+        gold = pure(['goldLine', before, after, None, whole, {}])[0]
+        self.assertEqual(gold.count(named), 1, gold)
+
+    def test_whose_line_a_choice_follows(self):
+        def frame(log, bf=()):
+            side = lambda name, cards: dict(name=name, hand=[], gy=[], ex=[], bf=list(cards))
+            return dict(log=log, nlog=0, stack=[], players=[side('Ada', []), side('Ben', bf)], turn=1, active='Ben')
+
+        def heart(i, **more):
+            return dict(i=i, n='Coldsteel Heart', cc='U', **more)
+
+        cast = 'Add To Stack: Ben cast Coldsteel Heart'
+        steps = 'Add To Stack: Ben cast Three Steps Ahead'
+        chose = 'Ben chose blue for Coldsteel Heart.'
+
+        def told(frames):
+            turn = 1
+            for f in frames:
+                for line in f['log']:
+                    if line.startswith('Turn: '):
+                        turn = int(line.split()[2])
+                f['turn'] = turn
+            return [[a['turn'], a['text']] for a in pure(['actions', frames, [], {}, len(frames) - 1])[0]]
+
+        first = [frame(['Turn: Turn 1 (Ben)']), frame([cast], [heart(8)])]
+        turn = frame(['Turn: Turn 2 (Ada)'], [heart(8)])
+        third = frame(['Turn: Turn 3 (Ben)', steps], [heart(8)])
+        start = [[1, 'Ben cast Coldsteel Heart'], [1, chose], [3, 'Ben cast Three Steps Ahead']]
+        # a token copy, a second card of the name, and one that is put there without being cast
+        copy = first + [turn, third, frame([], [heart(8), heart(9, k=1)])]
+        self.assertEqual(told(copy), start + [[3, chose]])
+        second = first + [turn, third, frame([cast], [heart(8), heart(9)])]
+        self.assertEqual(told(second), start + [[3, 'Ben cast Coldsteel Heart'], [3, chose]])
+        back = first + [turn, third, frame([], [heart(8), heart(9)])]
+        self.assertEqual(told(back), start + [[3, chose]])
+        # the turn ends in the picture that has the copy
+        late = first + [turn, third, frame([], [heart(8)])]
+        late[-1]['stack'] = [dict(n='Three Steps Ahead', by='Ben', d='x')]
+        late += [frame(['Turn: Turn 4 (Ada)', 'Land: Ada played Island'], [heart(8), heart(9, k=1)])]
+        self.assertEqual(told(late)[-2:], [[3, chose], [4, 'Ada played Island']])
+        # cast, copied and the turn over, all between two pictures
+        fast = first + [turn, frame([], [heart(8)])]
+        fast += [frame(['Turn: Turn 3 (Ben)', steps, 'Turn: Turn 4 (Ada)'], [heart(8), heart(9, k=1)])]
+        self.assertEqual(told(fast)[-2:], [[3, 'Ben cast Three Steps Ahead'], [3, chose]])
+        # it leaves and comes back, and gets another name: the new one stands where it came back
+        needle = lambda name: dict(i=8, n='Pithing Needle', cn=name)
+        again = [
+            frame(['Turn: Turn 1 (Ben)']),
+            frame(['Add To Stack: Ben cast Pithing Needle'], [needle('Opt')]),
+            frame(['Turn: Turn 2 (Ada)']),
+            frame(['Turn: Turn 3 (Ben)', 'Land: Ben played Island'], [needle('Shock')]),
+        ]
+        self.assertEqual(told(again)[-2:], [[3, 'Ben played Island'], [3, 'Ben named Shock for Pithing Needle.']])
+        # a card that chooses by an ability, turns after it came: Garth One-Eye
+        garth = lambda **more: dict(i=5, n='Garth One-Eye', **more)
+        used = [
+            frame(['Turn: Turn 1 (Ben)']),
+            frame(['Add To Stack: Ben cast Garth One-Eye'], [garth()]),
+            frame(['Turn: Turn 2 (Ada)'], [garth()]),
+            frame(['Turn: Turn 3 (Ben)', 'Add To Stack: Ben activated Garth One-Eye'], [garth()]),
+            frame([], [garth(cn='Regrowth')]),
+        ]
+        named = 'Ben named Regrowth for Garth One-Eye.'
+        self.assertEqual(told(used)[-1], [3, named])
+        # and one that is used in the turn in which it came
+        soon = [used[0], used[1], frame(['Add To Stack: Ben activated Garth One-Eye'], [garth()]), used[4]]
+        self.assertEqual(told(soon)[-1], [1, named])
+        self.assertEqual(len(told(soon)), 3)
+        self.assertEqual(told(soon)[1][1], 'Ben used Garth One-Eye')
+
+    def test_since_your_last_action_has_a_copy_in_its_turn(self):
+        heart = dict(id=8, name='Coldsteel Heart', zone='Battlefield', mine=False, chosenColors='U')
+        copy = dict(heart, id=9, token=True)
+        said = [dict(kind='log', text=x) for x in ('Add To Stack: Ben cast Three Steps Ahead', 'Turn: Turn 2 (Ada)', 'Land: Ada played Island')]
+
+        def side(turn, cards, stack=(), **more):
+            v = view('priority', turn=turn, **more)
+            v['them'] = dict(v['them'], battlefield=list(cards))
+            v['stack'] = list(stack)
+            return v
+
+        chose = 'Ben chose blue for Coldsteel Heart.'
+        after = side(2, [heart, copy], said=said)
+        spell = dict(card=3, name='Three Steps Ahead', by='Ben', text='x')
+        lines = pure(['since', after, [], side(1, [heart], [spell])])[0]
+        self.assertEqual(lines[-3:], [chose, 'Turn: Turn 2 (Ada)', 'Ada played Island'])
 
     def test_forges_notes_are_left_out(self):
         entry = dict(n='Howling Mine', by='Ada', kd='trigger')
@@ -8025,6 +8190,19 @@ class Seat(unittest.TestCase):
             pure(['does', entry], ['does', scried]),
             ["At the beginning of each player's draw step, that player draws.", 'Draw a card.'],
         )
+        stun = 'Put a stun counter on each of them.'
+        coin = 'You flips a coin.'
+        notes = [
+            stun + ' ([Notion Rain, Grim Lavamancer]) (Targeting: [[Grim Lavamancer, Diamond Knight]])',
+            stun + ' ([Opt, Island]) (Targeting: [[]])',
+            coin + ' Targeting: [Amulet of Quoz (1016), ].',
+            stun + ' (Targeting: [[Ada]]) [Number Attackers: [Hired Claw (75)]]',
+        ]
+        got = pure(*[['does', dict(entry, d=text)] for text in notes])
+        self.assertEqual(got, [stun, stun, coin, stun])
+        # brackets of a card's own text stay
+        own = '[+1]: Draw a card. Canopy Dragon loses [Trample] until end of turn.'
+        self.assertEqual(pure(['does', dict(entry, d=own)])[0], own)
 
     def test_a_label_has_one_dot(self):
         self.played('oneDot')

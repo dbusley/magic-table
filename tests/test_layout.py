@@ -58,7 +58,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
   if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[],fullControl:full};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
   json(Object.assign(a,over))});
-return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c},set full(f){full=f},set over(o){over=o}}};
+return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},refusal:()=>refuse,set coach(c){coach=c},set full(f){full=f},set over(o){over=o}}};
 
 // Scroll bars that take room, or none, whatever is plugged in. A Mac shows them for good only with a mouse, unless the
 // program is told: the argument is for this browser alone and changes no setting. It takes the place of the first page,
@@ -943,6 +943,16 @@ const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
   if(size[0]==1440)for(const[n,title]of[[2,GRAVE],[3,GRAVE],[5,GRAVE],[7,'Which card?']]){
     await comes(picking(n,title,0,title==GRAVE?n:1));await sleep(500);const got=await run(WHOLE);
     check(!got.scrolled&&!got.cut.length&&got.high[0]<=got.high[1]+1,`${at} ${n} whole: ${JSON.stringify(got)}`)}
+  // the strip lies under the window: a refused answer and the coach's line are on top on the window too
+  await comes(picking(12,GRAVE,0,12));
+  T.coach={state:'ready',model:'m',measured:'',decision:T.decision,picks:['#0'],why:'',problem:''};T.refuse='That is not an answer to this question.';await sleep(900);
+  await click('#paying button');await sleep(900);
+  const ONTOP=sel=>`(()=>{const e=document.querySelector('#ch ${sel}');if(!e||!e.textContent)return'';const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+Math.min(20,r.width/2),r.top+r.height/2);
+    return!!h&&e.contains(h)?e.textContent:'covered'})()`;
+  const said=[await run(ONTOP('.told')),await run(ONTOP('.coached'))];
+  check(said[0]==T.refusal()&&/^Coach /.test(said[1]),`${at} on the window: ${JSON.stringify(said)}`);
+  T.refuse='';T.coach=null;await comes(picking(2,GRAVE,0,2));await sleep(500);
+  check(await run(ONTOP('.told'))=='',`${at}: the message stays`);
   // what has to be scrolled keeps the buttons and the headings of the piles in sight
   await comes(picking(12,GRAVE,0,12));await sleep(500);
   const held=await run(`(()=>{const ch=document.querySelector('#ch'),first=ch.querySelector('.pile2'),all=first.querySelectorAll('.big');ch.scrollTop=0;all[all.length-1].scrollIntoView({block:'end'});
@@ -988,7 +998,7 @@ const mine3={card:305,name:'Howling Mine',by:'Ben',kind:'trigger',text:"Howling 
 const tops=[{card:300,name:'Three Steps Ahead',by:'Ben',kind:'spell',text:'Three Steps Ahead (300) - x',modes:MODES},
   {card:301,name:'Seasoned Cryomancer',by:'Ben',kind:'trigger',text:LONG}];
 const below=[{card:302,name:'Lightning Strike',by:'Ada',kind:'spell',text:'x'},{card:303,name:'Heartfire Hero',by:'Ada',kind:'trigger',text:'Heartfire Hero (303) - Ada draws a card.'}];
-const stacked=async size=>{const{at,run,comes,check,SENTENCES}=await open(size);
+const stacked=async size=>{const{T,at,cdp,run,comes,check,SENTENCES}=await open(size);
   const board=`JSON.stringify([...document.querySelectorAll('.side,#phases,#ask,footer,header')].map(e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.width,r.height]}))`;
   await comes(ask(['ok'],{stack:[below[0]]}));await sleep(900);const still=await run(board);
   for(const top of[...tops,mine3])for(const under of[[],top===mine3?[mine3,mine3]:below]){const what=`${at} ${top.name} over ${under.length}`;
@@ -1005,6 +1015,16 @@ const stacked=async size=>{const{at,run,comes,check,SENTENCES}=await open(size);
     // less than two pixels: one question and the next differ by that much without a stack too
     const now=await run(board);check(JSON.parse(now).every((box,i)=>box.every((x,k)=>Math.abs(x-JSON.parse(still)[i][k])<2)),`${what}: the board moved from ${still} to ${now}`);
     const said=await run(SENTENCES);check(said.length&&said.every(x=>x.whole),`${what}: ${JSON.stringify(said)}`)}
+  const knight={card:306,name:'Diamond Knight',by:'Ben',kind:'trigger',text:'Diamond Knight (306) - Whenever you cast a spell of the chosen color, put a +1/+1 counter on Diamond Knight.'};
+  // with full control, whose note takes a line of the strip too
+  T.full=true;await comes(ask(['ok'],{stack:[knight,Object.assign({},tops[0],{modes:MODES.slice(1)})]}));await sleep(900);
+  if(size[0]==1440)check(await run(`!document.querySelector('#mid').dataset.more`),`${at}: two modes under a trigger are left out: ${await run(`document.querySelector('#mid').dataset.more`)}`);
+  // pointing at the stack, its modes are read: the window for the card is beside them
+  const to=await run(`(()=>{const r=document.querySelectorAll('#mid .st')[1].getBoundingClientRect(),s=document.querySelector('#ask').getBoundingClientRect();return[r.left+30,Math.min(r.top+8,s.bottom-4)]})()`);
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:to[0]-2,y:to[1]});await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:to[0],y:to[1]});await sleep(400);
+  const tip=await run(`(()=>{const t=document.querySelector('#tip'),r=t.getBoundingClientRect(),l=document.querySelector('#mid .list').getBoundingClientRect();
+    return{shown:r.width>100,over:Math.max(0,Math.min(r.right,l.right)-Math.max(r.left,l.left))*Math.max(0,Math.min(r.bottom,l.bottom)-Math.max(r.top,l.top))}})()`);
+  check(tip.shown&&tip.over<1,`${at} the window for a card over the stack: ${JSON.stringify(tip)}`);
 };
 """
 STACKED_PAGE = script(
