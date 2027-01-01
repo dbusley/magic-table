@@ -16,6 +16,7 @@ import forge.game.ability.AbilityKey;
 import forge.game.card.Card;
 import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
+import forge.game.card.CardDamageTable;
 import forge.game.event.GameEventPlayerPriority;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
@@ -965,5 +966,109 @@ class CommanderTest {
     move(b, theirs, b.them, ZoneType.Battlefield);
     b.faceDown(theirs);
     assertEquals(List.of(new SeatView.Commander(TORBRAN, 0, "")), SeatView.commanders(b.them));
+  }
+
+  // Spec 097
+
+  /** Puts a commander of this player on the battlefield, under this player's control. */
+  private static void fields(Board b, Card c, Player holder) {
+    c.getOwner().getZone(ZoneType.Command).remove(c);
+    c.setController(holder, b.game.getNextTimestamp());
+    holder.getZone(ZoneType.Battlefield).add(c);
+  }
+
+  @Test
+  void onlyTheOwnerIsAskedAboutTheirCommander() {
+    for (GameType format : List.of(GameType.Commander, GameType.Brawl)) {
+      for (boolean mine : List.of(true, false)) {
+        for (boolean stolen : List.of(false, true)) {
+          for (ZoneType to :
+              List.of(ZoneType.Graveyard, ZoneType.Exile, ZoneType.Hand, ZoneType.Library)) {
+            Board b = Board.twoPeople(format);
+            Card c = b.commander(b.you, DANITHA);
+            Card other = b.commander(b.them, TORBRAN);
+            b.you.createCommanderEffect();
+            b.them.createCommanderEffect();
+            if (!mine) c = other;
+            Player owner = c.getOwner(), opponent = mine ? b.them : b.you;
+            String where = format + " " + owner + " " + to + (stolen ? ", stolen" : "");
+            fields(b, c, stolen ? opponent : owner);
+            ClaudeController theirs = (ClaudeController) b.them.getController();
+            b.pilot.batchTurn = theirs.batchTurn = b.game.getPhaseHandler().getTurn();
+            // Both have an answer ready, so that a wrong one asked does not wait for ever.
+            b.seat.in.add("yes");
+            b.theirSeat.in.add("yes");
+            Card moved = c;
+            if (to == ZoneType.Hand) b.game.getAction().moveToHand(moved, null);
+            else if (to == ZoneType.Library) b.game.getAction().moveToLibrary(moved, null);
+            else {
+              if (to == ZoneType.Graveyard) b.game.getAction().moveToGraveyard(moved, null);
+              else b.game.getAction().exile(moved, null, null);
+              b.game.getAction().checkStateEffects(true);
+            }
+            assertEquals(mine ? 1 : 0, b.seat.views.size(), where);
+            assertEquals(mine ? 0 : 1, b.theirSeat.views.size(), where);
+            assertEquals(
+                1,
+                owner.getCardsIn(ZoneType.Command).stream()
+                    .filter(x -> x.getName().equals(moved.getName()))
+                    .count(),
+                where);
+          }
+        }
+      }
+    }
+  }
+
+  /** The view that this seat is given at a priority. */
+  private static Map<String, Object> seen(Board b, ClaudeController.Seat seat) {
+    ClaudeController pilot = (ClaudeController) (seat == b.seat ? b.you : b.them).getController();
+    pilot.batchTurn = b.game.getPhaseHandler().getTurn();
+    // Or a person is not asked in the other's main phase.
+    seat.fullControl = true;
+    seat.in.add("pass");
+    pilot.chooseSpellAbilityToPlay();
+    return map(Json.read(seat.views.get(seat.views.size() - 1)));
+  }
+
+  /** Combat damage, dealt as the engine deals it: it also takes the life. */
+  private static void fights(Board b, Card from, Player to, int amount) {
+    CardDamageTable damage = new CardDamageTable();
+    damage.put(from, to, amount);
+    b.game
+        .getAction()
+        .dealDamage(true, damage, new CardDamageTable(), new GameEntityCounterTable(), null);
+    b.game.getAction().checkStateEffects(true);
+  }
+
+  @Test
+  void commanderDamageEndsAGameOfTwoPeople() {
+    for (boolean yours : List.of(true, false)) {
+      Board b = Board.twoPeople(GameType.Commander);
+      // Neither adds to the damage, as Torbran would.
+      Card danitha = b.commander(b.you, DANITHA);
+      Card isamaru = b.commander(b.them, "Isamaru, Hound of Konda");
+      Player victim = yours ? b.you : b.them, other = yours ? b.them : b.you;
+      Card from = yours ? isamaru : danitha;
+      fields(b, from, other);
+      victim.setLife(40, null);
+      fights(b, from, victim, 20);
+      assertFalse(b.game.isGameOver());
+      assertEquals(20, victim.getLife());
+      List<Map<String, Object>> taken =
+          List.of(Map.of("by", other.getName(), "name", from.getName(), "damage", 20));
+      for (boolean theirView : List.of(false, true)) {
+        Map<String, Object> view = seen(b, theirView ? b.theirSeat : b.seat);
+        boolean own = yours != theirView;
+        assertEquals(taken, list(side(view, own ? "you" : "them"), "commanderDamage"));
+        assertEquals(List.of(), list(side(view, own ? "them" : "you"), "commanderDamage"));
+      }
+      fights(b, from, victim, 1);
+      // Not out of life: it is the commander's damage that ends it.
+      assertEquals(19, victim.getLife());
+      assertTrue(b.game.isGameOver());
+      assertTrue(victim.hasLost());
+      assertFalse(other.hasLost());
+    }
   }
 }

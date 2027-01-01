@@ -126,7 +126,8 @@ final class Launcher {
     String ada = asked.path("ada").stringValue("");
     String ben = asked.path("ben").stringValue("");
     if (!format.isEmpty() && !(mayPlay(ada) && mayPlay(ben))) {
-      return "Only you and Forge's AI can play " + named(format) + " for now.";
+      String who = friends == null ? "you and" : "you, a friend and";
+      return "Only " + who + " Forge's AI can play " + named(format) + " for now.";
     }
     JsonNode wanted = asked.path("coach");
     // null for what is no text, and that is no model.
@@ -229,8 +230,8 @@ final class Launcher {
   }
 
   /** Whether this pilot may have a seat in a format with a commander. */
-  private static boolean mayPlay(String pilot) {
-    return pilot.equals("me") || pilot.equals("ai");
+  private boolean mayPlay(String pilot) {
+    return pilot.equals("me") || pilot.equals("ai") || pilot.equals("friend") && friends != null;
   }
 
   /** -1 for anything but a whole number that fits an int. */

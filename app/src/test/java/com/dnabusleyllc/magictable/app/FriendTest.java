@@ -792,6 +792,190 @@ class FriendTest {
     }
   }
 
+  // Spec 097: the formats with a commander
+
+  /** The stand-in with a deck, views and pictures for this format too. */
+  private static void formatFolder(Path folder, String format, String pictures) throws IOException {
+    Path decks = Files.createDirectories(folder.resolve("decks/" + format));
+    for (String deck : List.of("zzada_deck", "zzben_deck")) {
+      Files.writeString(decks.resolve(deck + ".txt"), "Commander\n1 Mountain\n");
+    }
+    for (int seat = 0; seat < 2; seat++) {
+      Files.writeString(
+          decks.resolve("views-" + SEATS[seat]), view(seat, 1) + "\n" + view(seat, 2) + "\n");
+    }
+    Files.writeString(decks.resolve("pictures"), pictures);
+  }
+
+  private static String formatSet(String format, int friend) {
+    String[] pilots = {"me", "me"};
+    pilots[friend] = "friend";
+    ObjectNode set =
+        (ObjectNode) Games.JSON.readTree(set(pilots[0], pilots[1], "zzada_deck", "zzben_deck"));
+    return (format.isEmpty() ? set : set.put("format", format)).toString();
+  }
+
+  // AC-4
+
+  @Test
+  void theSameLinkInAnotherFormat() throws Exception {
+    for (int friend = 0; friend < 2; friend++) {
+      Path folder = friendly(temp.resolve("again" + friend));
+      for (String format : List.of("brawl", "commander")) {
+        formatFolder(folder, format, PersonTest.EARLY + "\n");
+      }
+      try (Servers servers = serve(folder)) {
+        String link = null;
+        // The last one is Play again, which sends the same once more.
+        List<String> formats = List.of("", "brawl", "commander", "commander");
+        for (int game = 1; game <= formats.size(); game++) {
+          String format = formats.get(game - 1);
+          String id = "friend-" + game;
+          String about = friend + " " + id + " " + format;
+          assertEquals(
+              error(""), servers.ask(post("/start", formatSet(format, friend))).text(), about);
+          if (link == null) {
+            link = servers.secret();
+          }
+          assertEquals(link, servers.secret(), about);
+          String secret = link;
+          until(
+              "the friend's question, " + about,
+              () -> {
+                JsonNode theirs = servers.launcher().shownToFriend(secret, 0, 0);
+                return theirs.path("id").asString().equals(id)
+                    && theirs.path("seat").path("decision").asInt() == 1;
+              });
+          ObjectNode theirs = json(servers.friend(fget("/game", secret)));
+          assertEquals(format, theirs.path("format").asString(""), about);
+          assertEquals(SEATS[friend], theirs.at("/seat/name").asString(), about);
+          assertEquals(
+              error(""), servers.friend(fpost("/concede", concede(id), secret)).text(), about);
+          untilOver(servers);
+        }
+      }
+    }
+  }
+
+  private static String commander(int seat) {
+    return mark(seat) + " Commander";
+  }
+
+  /**
+   * A picture with a command zone, commanders and their damage. The owner's commander is in their
+   * hand, or in their library, and the friend's is in the command zone.
+   */
+  private static String commanders(String from, int owner, boolean inHand) {
+    ObjectNode all = (ObjectNode) Games.JSON.readTree(picture(from));
+    ObjectNode cards = (ObjectNode) all.get("cards");
+    for (int seat = 0; seat < 2; seat++) {
+      ObjectNode player = (ObjectNode) all.get("players").get(seat);
+      cards
+          .putObject(commander(seat))
+          .put("type", mark(seat) + " Type")
+          .put("text", commander(seat) + " Text");
+      ArrayNode zone = player.putArray("cz");
+      player
+          .putArray("cmd")
+          .addObject()
+          .put("n", commander(seat))
+          .put("cast", 1)
+          .put("cost", seat == owner ? "" : "{4}{W}");
+      if (seat != owner) {
+        zone.addObject().put("i", Integer.parseInt(ids(seat) + "02")).put("n", commander(seat));
+      } else if (inHand) {
+        ((ArrayNode) player.get("hand"))
+            .addObject()
+            .put("i", Integer.parseInt(ids(seat) + "02"))
+            .put("n", commander(seat));
+      }
+      player
+          .putArray("cd")
+          .addObject()
+          .put("by", SEATS[1 - seat])
+          .put("n", commander(1 - seat))
+          .put("d", 3 + seat);
+    }
+    return all.toString();
+  }
+
+  // AC-5
+
+  @Test
+  void aFriendSeesBothCommanders() throws Exception {
+    for (String format : List.of("brawl", "commander")) {
+      for (int friend = 0; friend < 2; friend++) {
+        int owner = 1 - friend;
+        String about = format + ", friend " + friend;
+        Path folder = friendly(temp.resolve(format + friend));
+        formatFolder(
+            folder,
+            format,
+            commanders(PersonTest.EARLY, owner, true)
+                + "\n"
+                + commanders(PersonTest.LATE, owner, false)
+                + "\n");
+        try (Servers servers = serve(folder)) {
+          assertEquals(error(""), servers.ask(post("/start", formatSet(format, friend))).text());
+          String secret = servers.secret();
+          until(
+              "both pictures and the friend's question",
+              () -> {
+                JsonNode theirs = servers.launcher().shownToFriend(secret, 0, 0);
+                JsonNode mine = servers.launcher().shown("live", 0, 0, SEATS[owner], 0);
+                return theirs.path("seat").path("decision").asInt() == 1
+                    && theirs.path("frames").size() == 2
+                    && mine != null
+                    && mine.path("frames").size() == 2;
+              });
+          Answer answer = servers.friend(fget("/game", secret));
+          ObjectNode theirs = json(answer);
+          ObjectNode mine = json(servers.ask(get("/game?as=" + SEATS[owner])));
+          assertEquals(format, theirs.path("format").asString(), about);
+          for (int frame = 0; frame < 2; frame++) {
+            for (int seat = 0; seat < 2; seat++) {
+              String at = "/frames/" + frame + "/players/" + seat + "/";
+              for (String field : List.of("cz", "cmd", "cd")) {
+                assertFalse(theirs.at(at + field).isMissingNode(), about + " " + at + field);
+                assertEquals(mine.at(at + field), theirs.at(at + field), about + " " + at + field);
+              }
+              assertEquals(commander(seat), theirs.at(at + "cmd/0/n").asString(), about);
+              assertEquals(commander(1 - seat), theirs.at(at + "cd/0/n").asString(), about);
+            }
+            String at = "/frames/" + frame + "/players/";
+            assertEquals("{4}{W}", theirs.at(at + friend + "/cmd/0/cost").asString(), about);
+            assertEquals(commander(friend), theirs.at(at + friend + "/cz/0/n").asString(), about);
+          }
+          // Their own cards come with their texts, the commander too, and the other's do not.
+          assertEquals(
+              commander(friend) + " Text",
+              theirs.get("cards").path(commander(friend)).path("text").asString(),
+              about);
+          assertEquals(
+              commander(owner) + " Text",
+              mine.get("cards").path(commander(owner)).path("text").asString(),
+              about);
+          // The commanders are named in their list and in the list of damage. Nothing else of the
+          // owner's cards is anywhere: no name, text, type or number.
+          for (JsonNode frame : theirs.get("frames")) {
+            for (JsonNode player : frame.get("players")) {
+              for (String list : List.of("cmd", "cd")) {
+                player.get(list).forEach(each -> ((ObjectNode) each).remove("n"));
+              }
+            }
+          }
+          for (String hidden : List.of(mark(owner), ids(owner))) {
+            assertFalse(
+                (answer.headers() + " " + theirs).contains(hidden),
+                about + " " + hidden + " in " + theirs);
+          }
+          assertEquals(error(""), servers.ask(post("/stop", "{}")).text());
+          untilOver(servers);
+        }
+      }
+    }
+  }
+
   // Spec 085, AC-18
 
   @Test

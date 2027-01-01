@@ -673,6 +673,55 @@ TITLE_PAGE = script(
     + 'try{await Promise.all([375,390].flatMap(w=>[null,"",...LONG].map(l=>[w,844,l]))'
     + '.concat([865,900,950,995].map(w=>[w,700,""])).map(titled))}'
 )
+# spec 097: the lines about commanders, for both players, on the owner's page and on a friend's. They are long, and there
+# are many: partners on one side, damage from more than one commander, and costs that grow. With them no page is wider
+# than its window, and the halves do not jump when a question comes, changes or goes (as in spec 076)
+COMMANDERS = r"""
+const KEY='k'.repeat(43);
+const A=['Ardenn, Intrepid Archaeologist',"Kraum, Ludevic's Opus"],B=['Gisela, Blade of Goldnight'];
+// before any cast, then with the commanders on the battlefield and damage from them, then back with what a cast costs more
+const phases=[['{2}{W}',false],['',true],['{14}{W}{W}{W}',true]];
+const sides=([cost,hit])=>[[A,B],[B,A]].map(([own,other],k)=>({cz:cost?own.map((n,i)=>({i:200+10*k+i,n})):[],cmd:own.map(n=>({n,cast:2,cost})),
+  cd:hit?other.map(n=>({by:['Ben','Ada'][k],n,d:18})):[]}));
+// a seat's board is drawn from the view of its question, and without one from the last picture: both have them
+const viewed=(base,phase)=>{const[a,b]=sides(phase),side=(p,x)=>Object.assign({},p,{life:40,command:x.cz.map(c=>({id:c.i,name:c.n})),
+  commanders:x.cmd.map(c=>({name:c.n,cast:c.cast,cost:c.cost})),commanderDamage:x.cd.map(d=>({by:d.by,name:d.n,damage:d.d}))});
+  return Object.assign({},base,{you:side(you,a),them:side(them,b)})};
+const commanded=(phase,nlog)=>Object.assign({},frame,{nlog,log:[],players:frame.players.map((p,k)=>Object.assign({},p,{life:40},sides(phase)[k]))});
+const BOARD=`(()=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top+scrollY),Math.round(r.width),Math.round(r.height)]};
+  const lines=[...document.querySelectorAll('.bar span[data-n]')];
+  return{wide:document.documentElement.scrollWidth,window:innerWidth,lines:lines.length,board:JSON.stringify([...document.querySelectorAll('.side,#phases,#ask,header')].map(box)),
+    cut:lines.filter(e=>{const r=e.getBoundingClientRect(),side=e.closest('.side');return!r.width||r.left<0||r.right>innerWidth+.5||e.scrollWidth>e.clientWidth+1&&e.clientWidth
+      ||side.scrollWidth>side.clientWidth+1}).map(e=>e.textContent)}})()`;
+const commandedBoard=async([w,h,who])=>{const{T,at,cdp,run,until,check}=await open([w,h]),friend=who=='a friend',name=`${at} ${who}`;
+  T.frames[0]=commanded(phases[0],1);
+  // a question, or none for ''. The friend's page asks with no name, so the whole seat is given with each answer
+  let decision=0;
+  const asked=view=>{decision=view?decision+1:decision;const seat={name:'Ada',decision:view?decision:0,pictures:1,problem:'',revealed:[],fullControl:false};
+    if(view)seat.view=view;
+    T.over=Object.assign({pilots:['you','a friend'],seat},friend?{id:'friend-1',people:undefined,pictures:undefined}:{})};
+  asked(viewed(asks.main,phases[0]));
+  // again from the start, or the owner's page would keep the first picture without them
+  await cdp('Page.navigate',{url:'about:blank'});await cdp('Page.navigate',{url:`http://127.0.0.1:${T.server.address().port}/`+(friend?`#seat=${KEY}`:'')});
+  const titled=view=>view?`document.querySelectorAll('#moves button').length>0`:`!document.querySelectorAll('#pass button').length`;
+  for(const[i,phase]of phases.entries()){
+    if(i)T.frames.push(commanded(phase,1+i));
+    let first='';
+    for(const[step,view]of[['a question',asks.main],['a longer question',Object.assign({},asks.theirs,{yourTurn:true})],['no question',null],['a question again',asks.second]]){
+      asked(view&&viewed(view,phase));
+      // the commanders of both, three in all, and the damage from each once there is some
+      const count=phase[1]?6:3,cost=phase[0]?`${phase[0]} to cast`:'18 commander damage';
+      await until(`document.querySelectorAll('.bar span[data-n]').length==${count}&&document.querySelector('#table').textContent.includes(${JSON.stringify(cost)})&&${titled(view)}`);
+      await sleep(700);const got=await run(BOARD),where=`${name} picture ${i}, ${step}`;
+      check(got.wide<=got.window,`${where}: the page is wider than the window: ${JSON.stringify(got)}`);
+      check(!got.cut.length,`${where}: cut: ${JSON.stringify(got.cut)}`);
+      if(!first)first=got.board;else check(got.board==first,`${where}: the board jumps: ${first} then ${got.board}`)}}};
+"""
+COMMANDERS_PAGE = script(
+    COMMANDERS
+    + "try{await Promise.all([[1440,813],[1280,720],[390,844],[375,700]]"
+    + ".flatMap(([w,h])=>['the owner','a friend'].map(who=>[w,h,who])).map(commandedBoard))}"
+)
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
@@ -716,6 +765,9 @@ class Layout(unittest.TestCase):
 
     def test_the_turn_text_blocks_nothing(self):
         self.measure('permanent', TURN_PAGE)
+
+    def test_commanders_with_a_friend(self):
+        self.measure('permanent', COMMANDERS_PAGE)
 
     def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:

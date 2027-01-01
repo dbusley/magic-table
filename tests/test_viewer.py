@@ -4483,11 +4483,11 @@ async menuFormats(){
     // an answer that was asked for before the format changed fills the decks of the new one
     let go;S.slow=new Promise(r=>go=r);await P.press(P.$('#again'));await pick('#format','brawl');S.slow=null;go();
     await settle();await settle();eq([ids('#deck_a').length,picked()[1]],[3,'torbran']);
-    // no model: its words come back with Constructed, and a friend is not offered for a format
+    // no model: its words come back with Constructed, and a friend stays for a format (spec 097)
     const F=server({id:'',people:null,frames:[],running:false,formats:FORMAT_DECKS,friends:true});const Q=await page(F);
     eq(Q.$('#nomodel').hidden,false);
     Q.$('#ada').value='friend';Q.$('#ada').onchange();Q.$('#format').value='brawl';await Q.$('#format').onchange();await settle();
-    eq([Q.$('#ada').children.map(o=>o.value),Q.$('#ada').value,Q.$('#games').disabled,Q.$('#nomodel').hidden],[['me','ai'],'ai',false,true]);
+    eq([Q.$('#ada').children.map(o=>o.value),Q.$('#ada').value,Q.$('#games').disabled,Q.$('#nomodel').hidden],[['me','friend','ai'],'friend',true,true]);
     Q.$('#format').value='';await Q.$('#format').onchange();await settle();eq(Q.$('#nomodel').hidden,false);
     // what was wrong with the last format is not said of the next
     Q.$('#bad').textContent='Pick a deck for both players.';Q.$('#format').value='brawl';await Q.$('#format').onchange();
@@ -4503,6 +4503,29 @@ async menuFormats(){
     // a server without formats, as app.py
     const A=server({id:'',people:null,frames:[],running:false});const R=await page(A);
     eq(seen(R.$('#format')),false);await R.press(R.$('#go'));eq('format' in A.posts.at(-1)[1],false)},
+async friendInAFormat(){
+    const link='https://my-computer.tail1234.ts.net/#seat='+KEY;
+    const S=server({id:'',people:null,frames:[],running:false,models:['gemma'],formats:FORMAT_DECKS,friends:true});const P=await page(S);
+    const pick=async(q,v)=>{const e=P.$(q);e.value=v;await e.onchange();await settle()};
+    const pilots=()=>['#ada','#ben'].map(q=>P.$(q).value);
+    const offered=q=>P.$(q).children.map(o=>[o.value,o.textContent]);
+    for(const[a,b]of[['me','friend'],['friend','me']]){
+        await pick('#format','');await pick('#ada',a);await pick('#ben',b);
+        for(const format of['brawl','commander','brawl','']){
+            await pick('#format',format);eq(pilots(),[a,b],format);eq([String(P.$('#games').value),P.$('#games').disabled],['1',true],format);
+            const models=format?[]:[['local:gemma','gemma']];
+            for(const q of['#ada','#ben'])eq(offered(q),[['me','Me'],['friend','A friend'],...models,['ai',"Forge's AI"]],format)}}
+    await pick('#format','brawl');S.link=link;S.running=true;await P.press(P.$('#go'));
+    const starts=()=>S.posts.filter(p=>p[0]=='/start').map(p=>p[1]);
+    eq([starts()[0].format,starts()[0].ada,starts()[0].ben],['brawl','friend','me']);
+    // Play again sends the same format, decks and seats
+    Object.assign(S,{id:'g1',live:true,people:['Ben'],pilots:['a friend','you'],frames:[picture()]});await P.pass(3000);
+    Object.assign(S,{live:false,running:false,result:'Ada wins on turn 1'});await P.pass(3000);
+    eq(P.$('#rematch').hidden,false);await P.press(P.$('#rematch'));eq(starts()[1],starts()[0]);
+    // without friends there is none to pick
+    const A=server({id:'',people:null,frames:[],running:false,formats:FORMAT_DECKS});const R=await page(A);
+    R.$('#format').value='brawl';await R.$('#format').onchange();await settle();
+    eq(R.$('#ada').children.map(o=>o.value),['me','ai'])},
 async commanderCard(){
     const name='Danitha Capashen, Paragon',card={id:9,name,zone:'Command',mine:true,creature:true,power:2,toughness:2};
     const cast={id:'#0',kind:'cast',label:'cast',cost:'{2}{W}',card};
@@ -7485,6 +7508,9 @@ class Seat(unittest.TestCase):
 
     def test_a_friend_in_the_menu(self):
         self.played('friendInTheMenu', 'menu')
+
+    def test_a_friend_in_a_format(self):
+        self.played('friendInAFormat', 'menuFormats')
 
     def test_the_link_to_copy(self):
         self.played('theLink')

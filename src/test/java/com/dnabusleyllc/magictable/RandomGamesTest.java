@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
@@ -169,6 +170,129 @@ class RandomGamesTest {
       delete(dir);
       return;
     }
+  }
+
+  // Ben's decks, which share no card with Ada's: the commander, then one of each of these, and
+  // basic lands up to the 99 of both formats.
+  private static final String WHITE =
+      "Savannah Lions, Elite Vanguard, Glory Seeker, Silvercoat Lion, Siege Mastodon, Pillarfield"
+          + " Ox, Armored Pegasus, Serra Angel, Fencing Ace, Youthful Knight, White Knight, Leonin"
+          + " Skyhunter, Silver Knight, Steadfast Guard, Expedition Envoy, Pearled Unicorn, Knight"
+          + " of Meadowgrain, Benalish Hero, Mesa Pegasus, Wild Griffin";
+  private static final String RED =
+      "Goblin Piker, Hill Giant, Raging Goblin, Gray Ogre, Lightning Elemental, Fire Elemental,"
+          + " Borderland Marauder, Viashino Runner, Canyon Minotaur, Ember Hauler, Bloodrock"
+          + " Cyclops, Goblin Guide, Jackal Familiar, Keldon Raider, Onakke Ogre, Boggart Brute,"
+          + " Cobblebrute, Summit Prowler, Falkenrath Reaver, Fire Imp";
+
+  /** Spec 097, AC-6: whole games with two people, and no view names what is hidden from it. */
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void twoPeopleWithCommanders() throws Exception {
+    Thread stop = new Thread(() -> running.forEach(Process::destroyForcibly));
+    Runtime.getRuntime().addShutdownHook(stop);
+    var pool = Executors.newFixedThreadPool(2);
+    try {
+      Future<?> brawl =
+          pool.submit(
+              () -> {
+                playTwoCommanders(
+                    "brawl", "torbran", "Danitha Capashen, Paragon", WHITE, "Plains", 7);
+                return null;
+              });
+      Future<?> commander =
+          pool.submit(
+              () -> {
+                playTwoCommanders(
+                    "commander", "danitha", "Torbran, Thane of Red Fell", RED, "Mountain", 6);
+                return null;
+              });
+      brawl.get();
+      commander.get();
+    } finally {
+      pool.shutdownNow();
+      running.forEach(Process::destroyForcibly);
+      Runtime.getRuntime().removeShutdownHook(stop);
+    }
+  }
+
+  private void playTwoCommanders(
+      String format, String mine, String commander, String creatures, String land, long seed)
+      throws Exception {
+    Path dir = Files.createTempDirectory("seatview");
+    String where = format + ", seed " + seed + ", files kept in " + dir;
+    List<String> cards = List.of(creatures.split(", "));
+    StringBuilder deck = new StringBuilder("Commander\n1 " + commander + "\n\nDeck\n");
+    for (String card : cards) deck.append("1 ").append(card).append('\n');
+    deck.append(99 - cards.size()).append(' ').append(land).append('\n');
+    Path theirs = Files.writeString(dir.resolve("theirs.txt"), deck);
+    String file = "decks/" + format + "/" + mine + ".txt";
+    run(dir, seed, "Ada a " + file, "Ben b " + theirs, "admin " + format + " 1 2", where);
+    Path result = dir.resolve("result.txt");
+    if (!Files.exists(result))
+      fail("no result: " + where + "\n" + Files.readString(dir.resolve("err.log")));
+    String told = Files.readString(result);
+    if (!told.contains("GAME OVER")) fail("the game failed: " + where + "\n" + told);
+    for (int seat = 1; seat <= 2; seat++) {
+      compare(dir, seat, true, where + "\n" + told);
+      // What only the other player may see: their cards, until one is where both see it.
+      Set<String> others = names(seat == 1 ? theirs : Path.of(file));
+      assertFalse(others.isEmpty(), where);
+      Set<String> open = new HashSet<>();
+      List<Pattern> patterns = new ArrayList<>();
+      for (String name : others)
+        patterns.add(Pattern.compile("(?<![\\w'])" + Pattern.quote(name) + "(?![\\w'])"));
+      for (String view : views(dir, seat)) {
+        Map<String, Object> read = SeatText.map(Json.read(view));
+        for (String side : List.of("you", "them"))
+          for (String zone : List.of("battlefield", "graveyard", "exile", "command"))
+            strings(SeatText.map(read.get(side)).get(zone), open);
+        strings(read.get("stack"), open);
+        for (Object said : SeatText.list(read, "said")) {
+          Map<String, Object> line = SeatText.map(said);
+          // Also what was cast or played and is back in a hand, as a creature with dash is.
+          if ("revealed".equals(line.get("kind"))
+              || String.valueOf(line.get("text")).matches("(Add To Stack|Land): .*"))
+            strings(said, open);
+        }
+        Set<String> all = new HashSet<>();
+        strings(read, all);
+        for (Pattern name : patterns) {
+          if (all.stream().anyMatch(s -> name.matcher(s).find()))
+            assertTrue(
+                open.stream().anyMatch(s -> name.matcher(s).find()),
+                name + " is hidden from seat " + seat + ": " + where + "\n" + view);
+        }
+      }
+      // Or nothing was hidden, and nothing was looked at.
+      assertTrue(
+          patterns.stream().anyMatch(n -> open.stream().noneMatch(s -> n.matcher(s).find())),
+          where);
+    }
+    delete(dir);
+  }
+
+  /** The names of a deck's cards, without its commander's, which both players know. */
+  private static Set<String> names(Path deck) throws IOException {
+    Set<String> names = new TreeSet<>();
+    boolean commander = false;
+    for (String line : Files.readAllLines(deck)) {
+      if (line.equals("Commander") || line.equals("Deck")) commander = line.equals("Commander");
+      else if (!commander && !line.isBlank()) names.add(line.substring(line.indexOf(' ') + 1));
+    }
+    return names;
+  }
+
+  /** Every key and text in a part of a view. */
+  private static void strings(Object part, Set<String> into) {
+    if (part instanceof Map<?, ?> map)
+      map.forEach(
+          (key, value) -> {
+            into.add(key.toString());
+            strings(value, into);
+          });
+    else if (part instanceof List<?> list) list.forEach(value -> strings(value, into));
+    else if (part instanceof String text) into.add(text);
   }
 
   /** The table as the referee sees it now, or nothing if it does not answer. */

@@ -94,6 +94,11 @@ final class Board {
     return new Board(GameType.Constructed, true, "You", true);
   }
 
+  /** The same in this format. */
+  static Board twoPeople(GameType format) {
+    return new Board(format, true, "You", true);
+  }
+
   private Board(GameType format, boolean person, String name, boolean both) {
     theirSeat = both ? new ClaudeController.Seat("Them", "their key", true) : null;
     seat = new ClaudeController.Seat(name, "key", person || persons != null);
