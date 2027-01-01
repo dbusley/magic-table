@@ -31,8 +31,10 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -1397,6 +1399,41 @@ class PicturesTest {
       net.time.millis.addAndGet(1);
       assertEquals(Set.of("Saved"), friend(pictures, "Bat", "Saved").keySet());
       net.release.countDown();
+    }
+  }
+
+  // Spec 097, AC-9
+  @Test
+  void moreCardsMayTakeLonger() throws Exception {
+    // How many cards, how many of them saved, and how long a friend waits.
+    for (int[] each :
+        new int[][] {
+          {150, 0, 300_000}, {61, 0, 122_000}, {60, 0, 120_000}, {1, 0, 120_000}, {150, 90, 120_000}
+        }) {
+      Scryfall net = new Scryfall();
+      net.stuck = "/cards/collection";
+      Path folder = temp.resolve("cards" + each[0] + "-" + each[1]);
+      Set<String> names = new LinkedHashSet<>();
+      Set<String> kept = new HashSet<>();
+      for (int i = 0; i < each[0]; i++) {
+        String name = "Card %03d".formatted(i);
+        names.add(name);
+        if (i < each[1]) {
+          save(folder, name);
+          kept.add(name);
+        }
+      }
+      String[] cards = names.toArray(String[]::new);
+      try (Pictures pictures = net.pictures(folder)) {
+        pictures.prepare(names);
+        until("asked", () -> !net.asked.isEmpty());
+        net.time.millis.addAndGet(each[2] - 1);
+        // Also the saved ones are not told before the rest.
+        assertNull(friend(pictures, cards), Arrays.toString(each));
+        net.time.millis.addAndGet(1);
+        assertEquals(kept, friend(pictures, cards).keySet(), Arrays.toString(each));
+        net.release.countDown();
+      }
     }
   }
 

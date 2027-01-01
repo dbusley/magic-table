@@ -190,7 +190,6 @@ final class Pictures implements AutoCloseable {
     }
     ready = null;
     given.clear();
-    until = clock.millis() + FOR_A_FRIEND;
     // Only tokens stay in line. A card from before may be in a hand now, see get().
     first.clear();
     queue.removeIf(c -> c.colors == null);
@@ -199,6 +198,8 @@ final class Pictures implements AutoCloseable {
         first.add(card);
       }
     }
+    // Long enough for each to be fetched: a deck of 100 cards has more than two minutes' worth.
+    until = clock.millis() + Math.max(FOR_A_FRIEND, 2 * PAUSE * first.size());
     settle();
     notifyAll();
   }

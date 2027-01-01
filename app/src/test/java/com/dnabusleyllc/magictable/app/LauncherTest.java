@@ -1070,6 +1070,93 @@ class LauncherTest {
         });
   }
 
+  /** For the app with friends: the friend's address. */
+  private static final String FRIENDS = "https://test.tail1234.ts.net";
+
+  // Spec 097, AC-1
+
+  @Test
+  void aFriendPlaysAFormat() throws Exception {
+    for (String format : List.of("brawl", "commander")) {
+      String deck = format.equals("brawl") ? "torbran" : "danitha";
+      for (String[] pilots : new String[][] {{"me", "friend"}, {"friend", "me"}}) {
+        Path folder = TableTest.standIn(temp.resolve(format + pilots[0]));
+        commanderDecks(folder);
+        for (String seat : List.of("Ada", "Ben")) {
+          tell(folder, format + "/views-" + seat, PersonTest.KEEP + "\n");
+        }
+        tell(folder, format + "/pictures", PersonTest.EARLY + "\n");
+        Launcher launcher = new Launcher(folder, new Pilots(folder, null), FRIENDS);
+        try {
+          assertEquals("", launcher.start(format(format, deck, deck, pilots[0], pilots[1])));
+          String link = launcher.options().get("link").asString();
+          String secret = link.substring(link.indexOf('=') + 1);
+          until(
+              "the friend's picture, or an error",
+              () ->
+                  !text(launcher, "error").isEmpty()
+                      || launcher.shownToFriend(secret, 0, 0).path("frames").size() > 0);
+          ObjectNode theirs = launcher.shownToFriend(secret, 0, 0);
+          assertEquals("", text(launcher, "error"));
+          assertEquals(format, theirs.path("format").asString(), theirs.toString());
+          assertEquals(
+              pilots[0].equals("friend") ? "Ada" : "Ben", theirs.at("/seat/name").asString());
+          launcher.stop();
+          untilOver(launcher);
+        } finally {
+          launcher.close();
+        }
+      }
+    }
+  }
+
+  // Spec 097, AC-2
+
+  @Test
+  void whoMayPlayAFormat() throws Exception {
+    String unseen = "A friend can only play against you for now.";
+    List<String> pilots = List.of("me", "ai", "friend", "local:tiny", "", "AI");
+    for (String friends : new String[] {null, FRIENDS}) {
+      Path folder = TableTest.standIn(temp.resolve("who" + (friends != null)));
+      commanderDecks(folder);
+      Launcher launcher = new Launcher(folder, new Pilots(folder, null), friends);
+      try {
+        for (String format : List.of("brawl", "commander")) {
+          String deck = format.equals("brawl") ? "torbran" : "danitha";
+          String name = format.equals("brawl") ? "Brawl" : "Commander";
+          for (String ada : pilots) {
+            for (String ben : pilots) {
+              String why = null;
+              List<String> may =
+                  friends == null ? List.of("me", "ai") : List.of("me", "ai", "friend");
+              if (!may.contains(ada) || !may.contains(ben)) {
+                why =
+                    friends == null
+                        ? only(name)
+                        : "Only you, a friend and Forge's AI can play " + name + " for now.";
+              } else if (ada.equals("friend") && !ben.equals("me")
+                  || ben.equals("friend") && !ada.equals("me")) {
+                why = unseen;
+              } else if (ada.equals("me") && ben.equals("me")) {
+                why = ONE_SEAT;
+              }
+              // The pairs that start are in startsAFormat and aFriendPlaysAFormat.
+              if (why != null) {
+                ObjectNode asked = format(format, deck, deck, ada, ben);
+                assertEquals(why, launcher.start(asked), friends + " " + asked);
+              }
+            }
+          }
+        }
+        assertFalse(running(launcher));
+        assertNull(launcher.options().get("link"));
+        assertFalse(Files.exists(folder.resolve("games")));
+      } finally {
+        launcher.close();
+      }
+    }
+  }
+
   @Test
   void refusesWhatDoesNotFitTheFormat() throws Exception {
     with(
