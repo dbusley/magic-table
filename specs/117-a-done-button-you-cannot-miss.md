@@ -87,4 +87,4 @@ None outside `viewer.html`.
 
 ## 7. Open questions
 
-1. **Below the question, or near one's own cards?** The strip lies between both sides, so below the question it is close to one's creatures and never covers the board. Nearer to the hand it would cover cards or take room from them. Suggestion: below the question.
+None
