@@ -1833,14 +1833,22 @@ class Page(unittest.TestCase):
                     'Add To Stack: Ben triggered Soul Warden targeting [Ada]',
                     'Add To Stack: Ben triggered Ox targeting [Ox (4)]',
                     'Add To Stack: Ben triggered Elk targeting [Gain 1 life (2).]',
+                    # Forge writes two groups of targets side by side
+                    'Add To Stack: Ben triggered Fury targeting [Ox (4)] [Elk (5)]',
+                    'Add To Stack: Ben cast Seeds of Strength targeting [Ox (4)] [Elk (5)]',
                     fizzles,
                 ]
             ]
         )
         texts = [a['text'] for a in got]
         self.assertIn("Ben's Soul Warden triggered at Ada.", texts)
+        # a target with no name, and its own name again, are not said
+        self.assertIn("Ben's Elk triggered.", texts)
+        self.assertIn("Ben's Ox triggered.", texts)
+        self.assertIn("Ben's Fury triggered at Ox and Elk.", texts)
+        self.assertIn('Ben cast Seeds of Strength -> Ox, Elk', texts)
         self.assertIn(nothing, texts)
-        for text in texts:
+        for text in (t for t in texts if 'triggered' in t):
             self.assertNotIn('->', text)
             self.assertNotIn('a spell', text)
             self.assertNotIn('Ox triggered at Ox', text)
@@ -1873,6 +1881,7 @@ class Page(unittest.TestCase):
             ['losses', board(1), after(chapter)],
         )
         self.assertEqual(got, [finished, finished, lost, lost])
+        self.assertEqual(played()['fizzledInGold'], 'ok', played()['fizzledInGold'])
 
     def test_keywords_in_play(self):
         def words(**card):
@@ -4562,6 +4571,10 @@ async noStrip(){
 });
 // what the page says happened (spec 088)
 Object.assign(SCENARIOS,{
+async fizzledInGold(){
+    const view=ask('priority',[way('pass')],{said:[{kind:'log',text:'Resolve Stack: Bitter Triumph ability fizzles.'}]});
+    const P=await page(server({decision:5,view}));
+    eq(P.$('#went').textContent,'Bitter Triumph did nothing: its target was gone or could not be chosen any more.')},
 async keywordsOnCards(){
     const cards={Bear:{type:'Creature - Bear',text:'Vigilance'},Wings:{type:'Enchantment - Aura',text:'Enchant creature\\nEnchanted creature has flying.'}};
     const S=watched(boardOf([{i:1,n:'Bear',pt:'2/2'},{i:2,n:'Wings',on:1}]),{cards});const P=await page(S);
@@ -4603,7 +4616,17 @@ async blocksAfterDone(){
     const foot=(name,i)=>onBoard(P,name)[i||0].textContent;
     assert(foot('Wall').includes('blocks Goblin (2)'),foot('Wall'));assert(foot('Goblin',1).includes('blocked by Wall'),foot('Goblin',1));
     assert(foot('Goblin').includes('attacking'),foot('Goblin'));
-    assert(P.$('#acts').textContent.includes('Ada blocked Goblin (2) with Wall'),P.$('#acts').textContent)},
+    assert(P.$('#acts').textContent.includes('Ada blocked Goblin (2) with Wall'),P.$('#acts').textContent);
+    // the number is in the text at the mouse too
+    await pointAt(P,onBoard(P,'Wall')[0]);assert(P.$('#tip').textContent.includes('blocks Goblin (2)'),P.$('#tip').textContent)},
+async blocksAfterCombat(){
+    // the next question comes in the second main phase: combat is over, and both lists still number the attacker
+    const fight=boardOf([{i:1,n:'Wall',pt:'0/4',b:[9]}],[{i:8,n:'Goblin',pt:'1/1',a:'Ada'},{i:9,n:'Goblin',pt:'1/1',a:'Ada'}]);
+    const log='Combat: Ada assigned Wall (1) to block Goblin (9).';fight.log=[log];fight.nlog=1;
+    const after=boardOf([{i:1,n:'Wall',pt:'0/4'}],[{i:8,n:'Goblin',pt:'1/1'},{i:9,n:'Goblin',pt:'1/1'}],{phase:'MAIN2',at:1,nlog:1});
+    const view=ask('priority',[way('pass')],{phase:'MAIN2',turn:1,combat:[],said:[{kind:'log',text:log}],cards:CARDS});view.you.life=view.them.life=20;
+    const P=await page(server({decision:5,view,frames:[fight,after],cards:CARDS}));
+    for(const where of['#acts','#since'])assert(P.$(where).textContent.includes('Ada blocked Goblin (2) with Wall'),where+': '+P.$(where).textContent)},
 async smallWords(){
     const cards={Bear:{cost:'{G}',type:'Creature - Bear',text:'Vigilance'},'Origin of Spider-Man':{type:'Enchantment - Saga',text:'I \u2014 A.'},
         Elk:{type:'Creature - Elk',text:'[Zone Changer: this is a note] Trample'}};
@@ -4644,7 +4667,15 @@ async smallChoices(){
     // in their end step Pass until my turn does what Pass does
     const next=(yourTurn,phase)=>{const v=ask('priority',[way('pass'),way('next'),way('turn')],{yourTurn,phase,turn:5});v.question.title='';return v};
     await comes(P,next(false,'END_OF_TURN'),10);assert(!P.names('#moves').includes('Pass until my turn'),P.names('#moves'));
-    await comes(P,next(false,'MAIN1'),11);assert(P.names('#moves').includes('Pass until my turn'),P.names('#moves'))},
+    await comes(P,next(false,'MAIN1'),11);assert(P.names('#moves').includes('Pass until my turn'),P.names('#moves'));
+    // in your own end step the button stays
+    await comes(P,next(true,'END_OF_TURN'),12);assert(P.names('#moves').includes('Pass this phase'),P.names('#moves'))},
+async deadLink(){
+    const S=server({decision:5,view:shown('land')});const P=await page(S);
+    const dead=()=>['#invite','#mylink'].map(x=>P.$(x).classList.contains('dead'));eq(dead(),[false,false]);
+    // the app stops answering: the page says to send no link
+    S.down=true;await P.pass(5000);eq(dead(),[true,true]);
+    S.down=false;await P.pass(5000);eq(dead(),[false,false])},
 async aTriggerOnItsWay(){
     const ways=[{id:'#0',kind:'player',label:'Ben'}];
     const asked=title=>{const v=ask('target',ways);v.question.title=title;return v};
@@ -6643,10 +6674,18 @@ def played(only=None):
 @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 045 by hand')
 class Seat(unittest.TestCase):
     def test_who_blocks_whom(self):
-        self.played('blocksBeforeDone', 'blocksAfterDone')
+        self.played('blocksBeforeDone', 'blocksAfterDone', 'blocksAfterCombat')
 
     def test_small_words(self):
-        self.played('smallWords', 'smallChoices', 'lookingBack', 'aTriggerOnItsWay')
+        self.played('smallWords', 'smallChoices', 'lookingBack', 'aTriggerOnItsWay', 'deadLink')
+        self.assertRegex(HTML, r'[},]\.dead\{display:none!important\}')
+        # Pass stands for the pass that the page does not have in the other player's end step
+        priority = view('priority', [dict(id=i, kind=i, label=i) for i in ('pass', 'next', 'turn')])
+        coach = dict(state='ready', decision=3, picks=['next'])
+        for yours, want in ((False, 'pass'), (True, 'next')):
+            at_end = dict(priority, yourTurn=yours, phase='END_OF_TURN')
+            got = pure(['advised', coach, at_end, 3])[0]
+            self.assertEqual(got, [dict(id=want, n=1)], yours)
 
     def test_the_menu_remembers(self):
         self.played('menuRemembers')

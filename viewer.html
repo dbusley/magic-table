@@ -26,7 +26,7 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 .bar .pile{padding:0;border:0;background:none;color:var(--dim);text-decoration:underline dotted}
 #heap{padding:0;width:min(560px,94vw);overflow:hidden}#heap>div{max-height:84vh;overflow:auto;scroll-padding-top:72px;padding:0 18px 16px}#heap h1{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:17px;margin:0;padding:16px 0 8px}.pr{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.pr>img{flex:none;width:122px;height:170px;object-fit:contain}.pr b{display:block}.pr i{display:block;font-style:normal;color:var(--dim)}.pr p{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 #mid .ward{margin:0;font-size:11px;line-height:13px;color:var(--gold)}
-.c>.fight{position:absolute;left:-4px;right:1px;bottom:-7px;display:flex;justify-content:center;height:11px;padding:0 3px;border-radius:3px;background:var(--cink);color:var(--card);font-size:9px;line-height:11px;white-space:pre;pointer-events:none}.fight>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.fight>b{flex:none}.them .c>.fight{bottom:-4px;height:10px;line-height:10px}.small .c:has(>.kw){padding-block:2px}.small .c:has(>.kw)>.f{margin-top:0}
+.c>.fight{position:absolute;left:-4px;right:1px;bottom:-7px;display:flex;justify-content:center;height:11px;padding:0 3px;border-radius:3px;background:var(--cink);color:var(--card);font-size:9px;line-height:11px;white-space:pre;pointer-events:none}.fight>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.fight>b{flex:none}.them .c>.fight{bottom:-4px;height:9px;line-height:9px}.them .small .c:has(>.kw):has(>.fight){padding-block:0 4px}.small .c:has(>.kw){padding-block:1px 3px}.small .c:has(>.kw)>.f{margin-top:0}
 .c .kw{display:block;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4d483d}.c.p:has(>.kw){grid-template-rows:auto auto minmax(0,1fr)}.c.p:has(>.kw)>img{grid-row:1/4}.small .c .kw{font-size:9px;line-height:11px}
 .h .c{width:104px;min-height:44px}.h .c.x{width:34px;background:#3a4f48;border-left-color:#4b635b;box-shadow:0 0 0 1px var(--edge)}.ld{background:var(--felt);border-left:5px solid var(--k,#a9a392);box-shadow:0 0 0 1px var(--edge);border-radius:6px;padding:4px 10px 4px 9px;font-size:12.5px;cursor:default}.ld em{font-style:normal;color:var(--dim)}
 .field.small{gap:6px}.small .row,.row.small{gap:6px 5px}.small .c{width:100px;min-height:54px;border-left-width:5px;font-size:11px}.small .c .f{flex-wrap:wrap}.small .c .f i{flex:1 1 0;min-width:min-content}.small .c .pt{font-size:12px;white-space:nowrap}.me .small .c.a{transform:translateY(-3px)}.them .small .c.a{transform:translateY(3px)}.small .ld{font-size:11.5px}
@@ -270,12 +270,14 @@ const used=/^Add To Stack: \S+ activated (.*?)(?: targeting \[.*)?$/.exec(out[j]
 if(used&&unnumbered(used[1])==unnumbered(went[1])){[out[i],out[j]]=[out[j],out[i]];i=j}}
 return out}
 function nextPhase(frames,at,phase){for(let i=at+1;i<frames.length;i++){const f=frames[i],was=frames[i-1];if(phaseOf(f)==phase&&(was.turn!=f.turn||phaseOf(was)!=phase))return i}return-1}
-function actions(frames,feed,cards,at){
+// The number of each creature that attacks in this picture, or '' where no other has its name, noted in nth by its id
+function attacking(f,nth){const all=f.players.flatMap(p=>p.bf.filter(c=>c.a)),n=numbered(all.map(c=>[c.i,c.n]));for(const c of all)nth[c.i]=n[c.i]||'';return nth}
+function actions(frames,feed,cards,at,nth={}){
 const out=[],used=new Set(),owner={},names=Object.keys(cards).sort((a,b)=>b.length-a.length),bare=s=>s.replace(/ \(\d+\)/g,'');
-let turn=0,active='',open=[],nth={};
+let turn=0,active='',open=[];
 for(let i=0;i<=at&&i<frames.length;i++){const f=frames[i],players=f.players.map(p=>p.name);let j=0;
 for(const p of f.players)for(const c of p.bf)owner[c.i]=p.name;
-const attackers=f.players.flatMap(p=>p.bf.filter(c=>c.a));if(attackers.length)nth=numbered(attackers.map(c=>[c.i,c.n]));
+attacking(f,nth);
 const add=(who,text,why,n)=>{const a={key:i+':'+n,turn,active,who,text,why,label:''};out.push(a);return a};
 // made since the previous frame, or in the line's own turn. Times are rounded: at the same time, the choice came before the frame
 const current=x=>{let k=i-1;if(k<0||x.at>frames[k].at)return true;while(k>0&&frames[k].at>=x.at)k--;return frames[k].turn==turn};
@@ -293,13 +295,14 @@ else if(kind=='Damage'&&(m=/^(.*?)(?: \(\d+\))? deals \d+ (non-combat |combat )?
 if(m[2]=='combat ')continue;const id=(/\((\d+)\)$/.exec(m[3])||[])[1];
 for(const o of open)if(o.card==m[1]&&(id?owner[id]==o.who&&o.target.includes('('+id+')'):m[3]==o.who&&o.target.split(', ').includes(o.who)))o.line.label='hit own side'}
 else if(kind=='Add To Stack'&&(m=/^(\S+) (cast|activated|triggered) (.*?)(?: targeting \[(.*?)\]?)?$/.exec(line))&&players.includes(m[1])){
-const[,who,verb,,target='']=m,card=bare(m[3]);open=open.filter(o=>o.who!=who||o.card!=card);
+// Forge writes two groups of targets side by side
+const[,who,verb]=m,target=(m[4]||'').split('] [').join(', '),card=bare(m[3]);open=open.filter(o=>o.who!=who||o.card!=card);
 if(verb=='triggered'&&!target)continue;
 // a spell on the stack is named by its rules text: show the card's name instead
 const to=!target?'':/\(\d+\)(, |$)/.test(target)?bare(target):target.split(', ').every(t=>players.includes(t))?target:names.find(c=>target.startsWith(c))||'a spell';
 let why=verb=='triggered'?'':take(who,chose((verb=='cast'?'cast ':'activate ')+card));
 // a trigger says at what only where that is a name, and not its own once more
-const at=to&&to!='a spell'&&to!=card?' at '+to:'';
+const named=aimedAt(m[4]),said=named.length?listed(named):to=='a spell'?'':to,at=said&&said!=card?' at '+said:'';
 if(to)why=[why,take(who,asked('TARGET for '+card+':'))].filter(x=>x).join('\n');
 const a=add(who,verb=='triggered'?`${who}'s ${card} triggered${at}.`:`${who} ${verb=='cast'?'cast':'used'} ${card}`+(to?' -> '+to:''),why,n);
 if(to)open.push({who,card,target,line:a})}
@@ -348,9 +351,10 @@ return KEYWORDS.filter(k=>found.has(k))}
 function aimedAt(text){const out=[];for(const one of text?text.split('] [').flatMap(x=>x.split(/(?<=\((?:H?\d+)\)|(?:^|, )(?:Ada|Ben)), /)):[]){
 const name=/\(H\d+\)$/.test(one)?'a face-down card':/^(Ada|Ben)$/.test(one)?one:/ - /.test(one)?unnumbered(one.split(' - ')[0]):/\(\d+\)$/.test(one)?unnumbered(one):'';
 if(!name)return[];out.push(name)}return out}
+const listed=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0];
 // What an entry of the stack says besides its name: its targets and X. entry.to is what the log's line says it targets
 function aim(entry){const to=aimedAt(entry.to),x=/\(X=(\d+)\)/.exec(entry.d||'');
-return[to.length?'at '+(to.length>1?to.slice(0,-1).join(', ')+' and '+to[to.length-1]:to[0]):'',x?'X = '+x[1]:''].filter(y=>y).join(', ')}
+return[to.length?'at '+listed(to):'',x?'X = '+x[1]:''].filter(y=>y).join(', ')}
 // The targeting text of each entry of the last picture's stack. Forge says it in the line that puts an entry there, so
 // the pictures are followed: an entry keeps its line while it stands
 function targeted(pictures){let was=[];for(const f of pictures){
@@ -676,8 +680,9 @@ return out}
 const shownLine=(x,name)=>`You were shown ${name}'s ${(x.zone||'').toLowerCase()}: ${(x.cards||[]).map(c=>c.name||c).join(', ')}`+(x.of>(x.cards||[]).length?` (${x.cards.length} of ${x.of} cards)`:'');
 // What happened since the last question, in lines, from what the table told the seat.
 // A line that begins a turn stays as Forge wrote it, for logLine.
-function since(view){
-const said=view.said||[],moves=new Map(actions([pictured(view)],[],view.cards||{},0).map(a=>[a.key,a.text])),out=[];let n=0;
+// frames has the pictures of the game so far: after combat only they say who attacked
+function since(view,frames=[]){
+const said=view.said||[],now=pictured(view),nth=[...frames,now].reduce((x,f)=>attacking(f,x),{}),moves=new Map(actions([now],[],view.cards||{},0,nth).map(a=>[a.key,a.text])),out=[];let n=0;
 for(const x of said){if(x.kind=='revealed')out.push(shownLine(x,[view.them].flat()[0].name));
 else if(x.kind=='log')for(const line of x.text.split('\n')){const move=moves.get('0:'+n++);if(TURN.test(line))out.push(line);else if(move)out.push(move)}}
 return out}
@@ -1313,7 +1318,7 @@ const before=q&&q.before;let told=before?wentBy(before[0],q.view,before[1]):[];
 if(told.length){const real=own.slice(before[0].turn||0,q.view.turn||0);told=told.filter(x=>!x.includes(' went by')||real.some(t=>t&&x.startsWith(t+' ')))}
 const nothing=q?entryLines((q.view.said||[]).filter(x=>x.kind=='log').map(x=>x.text)).map(wasted).filter(x=>x):[];
 went.textContent=went.title=[...lives(before&&before[0],q&&q.view),...losses(before&&before[0],q&&q.view),...nothing,...told].join('\n');
-const lines=q?since(q.view):[];list.textContent='';list.append(...lines.map(l=>el('li','',logLine(l,own))));box.hidden=!lines.length;box.open=shut!==G.id}
+const lines=q?since(q.view,G.frames):[];list.textContent='';list.append(...lines.map(l=>el('li','',logLine(l,own))));box.hidden=!lines.length;box.open=shut!==G.id}
 // the game in which the player closed the list
 let shut=null;
 // the newest line says what the question is about, so it is the one in sight. The title tells of the others

@@ -758,9 +758,9 @@ const plain=ask(['pass','next','turn'],{cards,you:Object.assign({},you,{battlefi
   them:Object.assign({},them,{battlefield:[...attackers.map(c=>Object.assign({},c)),land(70,'Plains',false)]})});
 const rich=ask(['pass','next','turn'],{cards:told,combat:[{attacker:50,blockers:[10,11]},{attacker:51,blockers:[12]},{attacker:52,blockers:[]}],
   you:Object.assign({},plain.you,{battlefield:plain.you.battlefield.map(c=>Object.assign({},c,
-    c.id==10||c.id==13?{counters:{P1P1:1},keywords:words[c.name].split(', ').map(k=>k[0].toUpperCase()+k.slice(1))}:
+    c.id==10||c.id==11||c.id==13?{counters:{P1P1:1},keywords:words[c.name].split(', ').map(k=>k[0].toUpperCase()+k.slice(1))}:
     words[c.name]?{keywords:words[c.name].split(', ').map(k=>k[0].toUpperCase()+k.slice(1))}:{}))}),
-  them:plain.them,said:Array.from({length:14},(_,i)=>({kind:'log',text:`Land: Ben played Swamp (${i+1})`}))});
+  them:Object.assign({},plain.them,{battlefield:plain.them.battlefield.map(c=>c.id==50?Object.assign({},c,{counters:{P1P1:1},keywords:['Vigilance']}):c)}),said:Array.from({length:14},(_,i)=>({kind:'log',text:`Land: Ben played Swamp (${i+1})`}))});
 const history=Array.from({length:12},(_,i)=>Object.assign({},frame,{turn:i+1,at:i,nlog:1,log:[`Turn: Turn ${i+1} (${i%2?'Ben':'Ada'})`,
   `Land: ${i%2?'Ben':'Ada'} played Mountain (${i+3})`,`Add To Stack: ${i%2?'Ben':'Ada'} cast Lightning Strike targeting [Hired Claw (12)]`,
   'Resolve Stack: Lightning Strike ability fizzles.']}));
@@ -787,7 +787,10 @@ const READ=`(()=>{const out=[],box=e=>e.getBoundingClientRect();
   for(const x of document.querySelectorAll('#table .field .c>.fight')){const c=x.parentNode,r=box(c),a=box(x),p=c.querySelector('.pt');c.scrollIntoView({block:'nearest'});
     for(const n of x.querySelectorAll('b')){const b=box(n),t=box(x);if(!b.width||b.left<t.left-.5||b.right>t.right+.5||n.scrollWidth>n.clientWidth+1&&n.clientWidth)out.push(c.dataset.n+' number cut: '+x.textContent)}
     if(a.left<r.left-.5||a.right>r.right+.5)out.push(c.dataset.n+' tag too wide');
-    if(p&&box(x).top<box(p).bottom-4.5)out.push(c.dataset.n+' tag over the power')}
+    if(p&&box(x).top<box(p).bottom-4.5)out.push(c.dataset.n+' tag over the power');
+    // nor over what stands at the foot, such as a counter, but for the room below its letters
+    for(const i of c.querySelectorAll('.f i')){if(!i.textContent)continue;const g=document.createRange();g.selectNodeContents(i);
+      const under=g.getBoundingClientRect().bottom-box(x).top;if(under>1)out.push(c.dataset.n+' tag over '+i.textContent+' by '+under)}}
   for(const x of document.querySelectorAll('.life,.who')){const a=box(x);if(!a.height||a.width<1||x.scrollWidth>x.clientWidth+1&&x.clientWidth)out.push('bar: '+x.textContent)}
   return out})()`;
 const logged=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size),wide=size[0]>860;
