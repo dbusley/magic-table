@@ -687,6 +687,32 @@ class SeatViewTest {
         told, list(view(b), "said").stream().map(o -> str(map(o), "text")).toList(), b.text());
   }
 
+  // Spec 088, AC-3
+  @Test
+  void aFizzledSpellIsTold() {
+    Board b = new Board();
+    var bear = b.yours("Grizzly Bears");
+    b.theyCast("Bitter Triumph", bear);
+    // Its target is gone when it resolves.
+    b.game.getAction().moveToGraveyard(bear, null);
+    b.game.getStack().resolveStack();
+    b.ask(p -> p.chooseSpellAbilityToPlay(), "pass");
+    String fizzled = "Resolve Stack: Bitter Triumph ability fizzles.";
+    var told = list(view(b), "said").stream().map(o -> str(map(o), "text")).toList();
+    assertTrue(told.contains(fizzled), told.toString());
+    assertTrue(OpenLog.open(fizzled));
+    for (String hidden :
+        List.of(
+            "Resolve Stack: Shock (3) - Shock (3) deals 2 damage to Ben.",
+            "Resolve Stack: Bitter Triumph (3) ability fizzles.",
+            fizzled + "\nBen draws Duress (5).",
+            "Ben draws Duress (5).\n" + fizzled,
+            fizzled + " Ben draws Duress.",
+            "Add To Stack: " + fizzled)) {
+      assertFalse(OpenLog.open(hidden), hidden);
+    }
+  }
+
   @Test
   void cardTextOpensNoLine() {
     assertFalse(OpenLog.open("Add To Stack: AI cast of card #12 was taken back"));

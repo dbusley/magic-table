@@ -1025,6 +1025,37 @@ class FriendTest {
     }
   }
 
+  // Spec 088, AC-2
+
+  @Test
+  void theFirstHandTellsNothing() throws Exception {
+    for (int friend = 0; friend < 2; friend++) {
+      int owner = 1 - friend;
+      List<String> answers = new ArrayList<>();
+      // Two games that differ in the owner's hand and in nothing else.
+      for (String hand : List.of(mark(owner), "Qelse")) {
+        Path folder = friendly(temp.resolve("first" + friend + hand));
+        tell(folder, "pictures", picture(PersonTest.EARLY).replace(mark(owner), hand) + "\n");
+        tell(folder, "views-" + SEATS[owner], view(owner, 1).replace(mark(owner), hand) + "\n");
+        try (Servers servers = serve(folder)) {
+          startFriend(servers, friend);
+          String secret = servers.secret();
+          JsonNode mine = json(servers.ask(get("/game?as=" + SEATS[owner])));
+          assertEquals(hand + " Text", mine.get("cards").path(hand + " Card").path("text").asString());
+          Answer theirs = servers.friend(fget("/game", secret));
+          String card = mark(friend) + " Card";
+          assertEquals(
+              mark(friend) + " Text", json(theirs).get("cards").path(card).path("text").asString());
+          assertNothing(theirs, List.of(hand), "friend " + friend);
+          answers.add(theirs.text());
+          assertEquals(error(""), servers.ask(post("/stop", "{}")).text());
+          untilOver(servers);
+        }
+      }
+      assertEquals(answers.get(0), answers.get(1), "friend " + friend);
+    }
+  }
+
   // AC-7
 
   @Test

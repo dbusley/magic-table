@@ -13,6 +13,9 @@ public final class OpenLog {
   // Forge puts other lines under Add To Stack too, which name a card in a hand.
   private static final Pattern ADDED =
       Pattern.compile("(?s)Add To Stack: (Ada|Ben) (cast|activated|triggered) .*");
+  // The spell stood on the stack for all to see. The other lines of this type may name a hidden card.
+  private static final Pattern FIZZLED =
+      Pattern.compile("Resolve Stack: [^()\\n]+ ability fizzles\\.");
   private static final List<Pattern> MOVED =
       Stream.of(
               ".+ was put into (Graveyard|Exile) from Battlefield\\.",
@@ -32,6 +35,7 @@ public final class OpenLog {
   public static boolean open(String line) {
     return OPEN.stream().anyMatch(line::startsWith)
         || ADDED.matcher(line).matches()
+        || FIZZLED.matcher(line).matches()
         || MOVED.stream().anyMatch(form -> form.matcher(line).matches());
   }
 }
