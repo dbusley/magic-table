@@ -1,7 +1,7 @@
 ---
 id: "092-easier-for-a-new-player"
 title: "Triggers by themselves, clearer words, a clear sign for your turn, and a sound at the end"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "078-sounds-for-spells-and-damage"
@@ -74,6 +74,7 @@ The text of spec 085 flies by once. This stays:
 - If the other player had a whole turn meanwhile, the line says what they did in it, as "What happened" words it, the last three things at most: `Ben played Mountain. Ben cast Tersa Lightshatter. You went from 13 to 12 life.` If they did nothing: `Ben did nothing on Ben's turn 9.`
 - `There was no attack: none of your creatures could.`, the cards that somebody lost and a spell that did nothing (spec 088) stay.
 - Things stand in the order in which they happened. The line is one line high as today, and pointing at it shows all of it.
+- **It never covers a button or a card that can be clicked,** also when it is open, however many sentences it has and from wherever the mouse comes. A click on `Pass`, `End turn` or a phase always reaches it. If all of it does not fit then, it scrolls. (Before, it opened over `End turn` when the mouse came from above, and the click did nothing.)
 - What was refused, a lost connection and other errors are no part of it and have no such beginning.
 - The list that opens is called `Since your last action` too, so that one thing has one name.
 
@@ -111,6 +112,8 @@ The text of spec 085 flies by once. This stays:
   Check: tests/test_prompts.py::Prompts.test_saved_prompts
 - **AC-10** It is clearer, and the sounds are not annoying.
   Check: manual: win a game and lose one. Look away in between, and see whether the page tells you at a glance that it is your move. Best with a new player again
+- **AC-11** With one, four and eight sentences in the gold line, and the mouse moved from the other player's side down to each button of the strip and up again to each phase, the click reaches that button. At 1440x813, 1280x720, 900x700 and 390x844.
+  Check: tests/test_layout.py::Layout.test_the_gold_line_covers_no_button
 
 ## 6. Context files
 
