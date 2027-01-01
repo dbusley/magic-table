@@ -7451,6 +7451,12 @@ SCENARIOS.twoPiles=async()=>{
     await again('BOTTOM',cards);await P.press(card('Opt'));await P.press(card('Shock'));
     eq(said(),'Put both on the bottom');eq((await sent()).split(';').sort(),['#0','#1']);
     await again('BOTTOM',[lib(1,'Opt')]);await P.press(card('Opt'));eq(said(),'Put it on the bottom');
+    // with three cards the numbers differ, and it is all and not both
+    for(const[what,to]of[['GRAVEYARD','into the graveyard'],['BOTTOM','on the bottom']]){
+      const three=[lib(1,'Opt'),lib(2,'Shock'),lib(3,'Duress')];
+      for(const[picked,words,answer]of[[['Shock'],`Keep 2, put 1 ${to}`,'#1'],[['Opt','Duress'],`Keep 1, put 2 ${to}`,'#0;#2'],[['Opt','Shock','Duress'],`Put all 3 ${to}`,'#0;#1;#2']]){
+        await again(what,three);for(const name of picked)await P.press(card(name));
+        eq(said(),words);eq((await sent()).split(';').sort().join(';'),answer)}}
     await again('BOTTOM',[lib(1,'Opt'),lib(2,'Shock'),lib(3,'Opt')]);eq(said(),'Keep all 3');
 };
 const stackOf=(P)=>P.$('#mid').querySelectorAll('.st');

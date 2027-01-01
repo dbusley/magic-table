@@ -1123,7 +1123,9 @@ const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
     if(ch.scrollWidth>ch.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1)out.push('too wide');
     for(const b of ch.querySelectorAll('.big')){const r=b.getBoundingClientRect(),f=b.querySelector('.cf').getBoundingClientRect();
       if(r.left<w.left-.5||r.right>w.right+.5||f.left<r.left-.5||f.right>r.right+.5)out.push('cut: '+b.textContent.slice(0,30));
-      if(Math.round(f.width)!=(innerWidth<900?120:150))out.push('card '+f.width+' wide')}
+      if(Math.round(f.width)!=(innerWidth<900?120:150))out.push('card '+f.width+' wide');
+      // a picture is the whole card, with no frame around it
+      const img=b.querySelector('.cf>img'),i=img&&img.getBoundingClientRect();if(img&&(Math.abs(i.width-f.width)>.5||Math.abs(i.height-f.height)>.5))out.push('picture '+i.width+' wide in '+f.width)}
     if(!ch.querySelector('.what').textContent)out.push('no question');
     // a player's face (spec 100) is a layer of its own, and goes below the window
     for(const e of document.querySelectorAll('.side .face')){const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
@@ -1178,6 +1180,7 @@ const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
       [5,'Put into BOTTOM (rest stays on top)',0,5],[12,'Put into GRAVEYARD (rest stays on top)',0,12]]){
     const piles=/^Put/.test(title),what=`${at} ${n} ${piles?'in piles':'cards'}`;
     await comes(picking(n,title,min,max));await sleep(500);
+    if(n>1)await until(`!!document.querySelector('#ch .cf.p>img')`);
     const got=await run(FIT);check(!got.length,`${what}: ${got}`);
     check(await run(high)==before,`${what}: the bar is ${await run(high)} high, not ${before}`);
     // every card can be reached, and the board can be looked at first
@@ -1204,7 +1207,7 @@ const mine3={card:305,name:'Howling Mine',by:'Ben',kind:'trigger',text:"Howling 
 const tops=[{card:300,name:'Three Steps Ahead',by:'Ben',kind:'spell',text:'Three Steps Ahead (300) - x',modes:MODES},
   {card:301,name:'Seasoned Cryomancer',by:'Ben',kind:'trigger',text:LONG}];
 const below=[{card:302,name:'Lightning Strike',by:'Ada',kind:'spell',text:'x'},{card:303,name:'Heartfire Hero',by:'Ada',kind:'trigger',text:'Heartfire Hero (303) - Ada draws a card.'}];
-const stacked=async size=>{const{T,at,cdp,run,comes,check,SENTENCES}=await open(size);
+const stacked=async size=>{const{T,at,cdp,run,until,comes,check,SENTENCES}=await open(size);
   const board=`JSON.stringify([...document.querySelectorAll('.side,#phases,#ask,footer,header')].map(e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.width,r.height]}))`;
   await comes(ask(['ok'],{stack:[below[0]]}));await sleep(900);const still=await run(board);
   for(const top of[...tops,mine3])for(const under of[[],top===mine3?[mine3,mine3]:below]){const what=`${at} ${top.name} over ${under.length}`;
@@ -1231,6 +1234,25 @@ const stacked=async size=>{const{T,at,cdp,run,comes,check,SENTENCES}=await open(
   const tip=await run(`(()=>{const t=document.querySelector('#tip'),r=t.getBoundingClientRect(),l=document.querySelector('#mid .list').getBoundingClientRect();
     return{shown:r.width>100,over:Math.max(0,Math.min(r.right,l.right)-Math.max(r.left,l.left))*Math.max(0,Math.min(r.bottom,l.bottom)-Math.max(r.top,l.top))}})()`);
   check(tip.shown&&tip.over<1,`${at} the window for a card over the stack: ${JSON.stringify(tip)}`);
+  // the card's picture stands at the left of an ability and of a trigger, and no letter lies under it
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1});T.full=false;
+  const uses={card:11,name:'Monastery Swiftspear',by:'Ada',kind:'ability',text:'Monastery Swiftspear (11) - Monastery Swiftspear gets +1/+1 until end of turn.'},
+    fires={card:13,name:'Heartfire Hero',by:'Ada',kind:'trigger',text:'Heartfire Hero (13) - '+LONG},
+    picks={card:12,name:'Hired Claw',by:'Ben',kind:'trigger',text:'Hired Claw (12) - x',modes:MODES.slice(1)};
+  const COVERED=`[...document.querySelectorAll('#mid .st.ab')].map(e=>{const img=e.querySelector('img'),a=img&&img.getBoundingClientRect(),walk=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),r=document.createRange(),under=[];
+    for(let t;t=walk.nextNode();){r.selectNodeContents(t);for(const b of r.getClientRects())if(a&&b.left<a.right&&b.right>a.left+.5&&b.top<a.bottom&&b.bottom>a.top+.5)under.push(t.data.slice(0,20))}
+    return{wide:a?a.width:0,under}})`;
+  const clear=async(what,n)=>{await until(`document.querySelectorAll('#mid .st.ab.p>img').length==${n}`);await sleep(400);
+    const got=await run(COVERED);check(got.length==n&&got.every(x=>x.wide>20&&!x.under.length),`${what}: letters under the picture: ${JSON.stringify(got)}`)};
+  for(const stack of[[uses,fires],[picks,uses],[fires,uses,picks]]){const what=`${at} ${stack.map(x=>x.name)}`;
+    await comes(ask(['ok'],{stack}));await clear(what,stack.length);
+    const got=await run(`(()=>{const m=document.querySelector('#mid'),l=m.querySelector('.list'),e=l.querySelector('.st'),s=document.querySelector('#ask').getBoundingClientRect(),r=e.getBoundingClientRect(),o=l.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+4);
+      return{shown:!!h&&e.contains(h)&&r.top>=s.top-.5&&r.bottom<=s.bottom+.5&&r.bottom<=o.bottom+.5,high:r.height,modes:[...e.querySelectorAll('.mo')].every(x=>{const b=x.getBoundingClientRect();return x.scrollWidth<=x.clientWidth&&b.bottom<=r.bottom+.5&&b.bottom<=s.bottom}),out:l.querySelectorAll('.st.out').length,more:m.dataset.more||''}})()`);
+    check(got.shown&&got.high>=38&&got.modes&&got.more==(got.out?`${got.out} more`:''),`${what}: ${JSON.stringify(got)}`);
+    const now=await run(board);check(JSON.parse(now).every((box,i)=>box.every((x,k)=>Math.abs(x-JSON.parse(still)[i][k])<2)),`${what}: the board moved from ${still} to ${now}`)}
+  T.over={people:null};await cdp('Page.reload');await until(`!!document.querySelector('.side .c')`);
+  T.frames.push(Object.assign({},frame,{nlog:2,stack:[uses,fires].map(x=>({n:x.name,by:x.by,d:x.text,kd:x.kind}))}));
+  await clear(`${at} watched`,2);
 };
 """
 STACKED_PAGE = script(
