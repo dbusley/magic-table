@@ -2,7 +2,7 @@
 id: "111-both-commanders-in-sight"
 title: "Both commanders in sight, as whole cards"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "056-card-pictures"
   - "062-play-with-a-commander-in-the-browser"
