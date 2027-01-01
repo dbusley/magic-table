@@ -2,7 +2,7 @@
 id: "092-easier-for-a-new-player"
 title: "Triggers by themselves, clearer words, a clear sign for your turn, and a sound at the end"
 version: 3
-status: approved
+status: implemented
 depends_on:
   - "078-sounds-for-spells-and-damage"
   - "085-small-things-from-the-friend-games"
