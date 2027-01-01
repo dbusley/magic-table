@@ -2,7 +2,7 @@
 id: "118-four-at-the-table"
 title: "Commander for four: the table"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "101-commander-and-the-board-in-view"
   - "104-honest-words-at-a-cost"
