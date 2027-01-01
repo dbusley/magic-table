@@ -96,6 +96,4 @@ After this spec the player writes the address into a small file, once. It serves
 
 ## 7. Open questions
 
-1. **Is a small text file the right place?** It is the smallest change, works after a double-click, and only the person at the computer can write it. A field on the page would be nicer, but needs more code and care, as the page could then open a door for others. Suggestion: the file. A field can follow if friends stumble over it.
-2. **Should friends stay on once the file is there?** Then the friends' port is open at every start, still on this computer only, and nobody gets in without the link and Tailscale. Nothing leaves the computer before the player starts a game with a friend, so this fits principle 5. Or the app could ask at every start. Suggestion: it stays on until the player deletes the file.
-3. **Should the first published version wait for this spec?** It is small and touches one file of the app, so it can be built beside the others, right after 109. Suggestion: yes, so that friends get one version that can do both, join and host.
+None
