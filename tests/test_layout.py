@@ -917,7 +917,7 @@ const picking=(n,title,min,max)=>{const some=LIB.slice(0,n);return ask([],{cards
 const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size);
   const mouse=async(type,x,y)=>cdp('Input.dispatchMouseEvent',{type,x,y,button:type=='mouseMoved'?'none':'left',clickCount:1});
   // where the mouse has to go for the nth of these, after the window is scrolled to it, or null if something else is there
-  const spot=(sel,k)=>run(`(()=>{const e=document.querySelectorAll('${sel}')[${k}];if(!e||!e.offsetParent)return null;e.scrollIntoView({block:'nearest'});
+  const spot=(sel,k)=>run(`(()=>{const e=document.querySelectorAll('${sel}')[${k}];if(!e||!e.getClientRects().length)return null;e.scrollIntoView({block:'nearest'});
     const r=e.getBoundingClientRect(),w=document.querySelector('#ch').getBoundingClientRect(),bar=document.querySelector('#paying').getBoundingClientRect();
     // a card that is higher than the room below the bar is clicked in the part that shows
     const card=e.closest('#ch')&&!e.closest('#paying'),x=r.left+r.width/2,y=(Math.max(r.top,card?bar.bottom:0)+Math.min(r.bottom,innerHeight,card?w.bottom:innerHeight))/2,hit=document.elementFromPoint(x,y);
@@ -931,9 +931,33 @@ const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
     for(const b of ch.querySelectorAll('.big')){const r=b.getBoundingClientRect(),f=b.querySelector('.face').getBoundingClientRect();
       if(r.left<w.left-.5||r.right>w.right+.5||f.left<r.left-.5||f.right>r.right+.5)out.push('cut: '+b.textContent.slice(0,30));
       if(Math.round(f.width)!=(innerWidth<900?120:150))out.push('card '+f.width+' wide')}
+    if(!ch.querySelector('.what').textContent)out.push('no question');
     for(const b of ch.querySelectorAll('#paying button')){const r=b.getBoundingClientRect();if(b.scrollWidth>b.clientWidth+1||r.bottom>w.bottom+.5||r.right>w.right+.5)out.push('button '+b.textContent)}
     return out})()`;
   await comes(asks.main);const high=`document.querySelector('#ask').offsetHeight`,before=await run(high);
+  // in the normal window a surveil of 2, 3 or 5 and a look at 7 are seen whole: headings, cards and button, with no scroll
+  const WHOLE=`(()=>{const ch=document.querySelector('#ch'),all=[...ch.querySelectorAll('.big')];all.at(-1).focus();const w=ch.getBoundingClientRect();
+    return{scrolled:ch.scrollTop,high:[ch.scrollHeight,ch.clientHeight],cut:[...ch.querySelectorAll('h3,.pile2 p:not([hidden]),.big,.face,#paying button')].filter(e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+2);
+      return r.top<w.top||r.bottom>w.bottom+.5||!h||!e.contains(h)}).map(e=>e.textContent.slice(0,30))}})()`;
+  const GRAVE='Put into GRAVEYARD (rest stays on top)';
+  if(size[0]==1440)for(const[n,title]of[[2,GRAVE],[3,GRAVE],[5,GRAVE],[7,'Which card?']]){
+    await comes(picking(n,title,0,title==GRAVE?n:1));await sleep(500);const got=await run(WHOLE);
+    check(!got.scrolled&&!got.cut.length&&got.high[0]<=got.high[1]+1,`${at} ${n} whole: ${JSON.stringify(got)}`)}
+  // what has to be scrolled keeps the buttons and the headings of the piles in sight
+  await comes(picking(12,GRAVE,0,12));await sleep(500);
+  const held=await run(`(()=>{const ch=document.querySelector('#ch'),first=ch.querySelector('.pile2'),all=first.querySelectorAll('.big');ch.scrollTop=0;all[all.length-1].scrollIntoView({block:'end'});
+    const w=ch.getBoundingClientRect(),seen=e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.top>=w.top&&r.bottom<=w.bottom+.5&&!!h&&e.contains(h)};
+    return{scrolled:ch.scrollTop,head:seen(first.querySelector('h3')),button:seen(ch.querySelector('#paying button:not(.hide)'))}})()`);
+  check(held.head&&held.button,`${at} scrolled: ${JSON.stringify(held)}`);
+  // the window for a card is on top, beside the mouse, and the click still goes to the card
+  await comes(picking(5,GRAVE,0,5));await sleep(500);
+  const to=await spot('#ch .big',0);await mouse('mouseMoved',to[0]-3,to[1]);await mouse('mouseMoved',to[0],to[1]);await sleep(400);
+  const tip=await run(`(()=>{const t=document.querySelector('#tip'),r=t.getBoundingClientRect(),x=${to[0]},y=${to[1]};const under=!!document.elementFromPoint(x,y).closest('.big');
+    t.style.pointerEvents='auto';const top=[[r.left+5,r.top+5],[r.right-5,r.bottom-5],[r.left+r.width/2,r.top+r.height/2]].every(([a,b])=>t.contains(document.elementFromPoint(a,b)));t.style.pointerEvents='';
+    return{shown:r.width>100,top,under,covers:x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom}})()`);
+  check(tip.shown&&tip.top&&tip.under&&!tip.covers,`${at} the window for a card: ${JSON.stringify(tip)}`);
+  await mouse('mousePressed',to[0],to[1]);await mouse('mouseReleased',to[0],to[1]);await sleep(200);
+  check(await run(`document.querySelectorAll('[aria-label=Graveyard] .big').length==1`),`${at}: the click under the window for a card`);
   for(const[n,title,min,max]of[[2,'Which card?',1,1],[5,'Take up to two',0,2],[12,'Which card?',1,1],[2,'Put into GRAVEYARD (rest stays on top)',0,2],
       [5,'Put into BOTTOM (rest stays on top)',0,5],[12,'Put into GRAVEYARD (rest stays on top)',0,12]]){
     const piles=/^Put/.test(title),what=`${at} ${n} ${piles?'in piles':'cards'}`;
@@ -954,6 +978,37 @@ const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
 """
 CHOOSE_PAGE = script(
     CHOOSE + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(choose))}'
+)
+
+# spec 095: what is on top of the stack is never left out, with the engine's own long texts
+STACKED = r"""
+const LONG='When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them. [Zone Changer: Seasoned Cryomancer (2)]';
+const MODES=['Counter target spell.',"Create a token that's a copy of target artifact or creature you control.",'Draw two cards, then discard a card.'];
+const mine3={card:305,name:'Howling Mine',by:'Ben',kind:'trigger',text:"Howling Mine (305) - At the beginning of each player's draw step, if Howling Mine is untapped, that player draws an additional card. [Phase: Ben]"};
+const tops=[{card:300,name:'Three Steps Ahead',by:'Ben',kind:'spell',text:'Three Steps Ahead (300) - x',modes:MODES},
+  {card:301,name:'Seasoned Cryomancer',by:'Ben',kind:'trigger',text:LONG}];
+const below=[{card:302,name:'Lightning Strike',by:'Ada',kind:'spell',text:'x'},{card:303,name:'Heartfire Hero',by:'Ada',kind:'trigger',text:'Heartfire Hero (303) - Ada draws a card.'}];
+const stacked=async size=>{const{at,run,comes,check,SENTENCES}=await open(size);
+  const board=`JSON.stringify([...document.querySelectorAll('.side,#phases,#ask,footer,header')].map(e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.width,r.height]}))`;
+  await comes(ask(['ok'],{stack:[below[0]]}));await sleep(900);const still=await run(board);
+  for(const top of[...tops,mine3])for(const under of[[],top===mine3?[mine3,mine3]:below]){const what=`${at} ${top.name} over ${under.length}`;
+    await comes(ask(['ok'],{stack:[top,...under]}));await sleep(900);
+    const got=await run(`(()=>{const l=document.querySelector('#mid .list'),e=l.querySelector('.st'),strip=document.querySelector('#ask').getBoundingClientRect(),r=e.getBoundingClientRect(),o=l.getBoundingClientRect(),
+      seen=(x,y)=>{const h=document.elementFromPoint(x,y);return!!h&&e.contains(h)};
+      return{shown:getComputedStyle(e).visibility=='visible'&&seen(r.left+r.width/2,r.top+4),inside:r.top>=strip.top-.5&&r.bottom<=strip.bottom+.5&&r.bottom<=o.bottom+.5,high:r.height,
+        modes:[...e.querySelectorAll('.mo')].map(m=>{const b=m.getBoundingClientRect();return m.scrollWidth<=m.clientWidth&&b.bottom<=r.bottom+.5&&b.bottom<=strip.bottom&&seen(b.left+8,b.bottom-3)}),
+        gap:(()=>{const[a,b]=[e.querySelector(':scope>span'),e.querySelector(':scope>em')].map(x=>x&&x.getBoundingClientRect());return!e.querySelector('.mo')||Math.abs(a.top-b.top)>5?9:b.left-a.right})(),
+        text:[...e.querySelectorAll(':scope>span')].map(x=>x.textContent.slice(0,20))}})()`);
+    check(got.shown&&got.inside&&got.high>=30,`${what}: the top is not seen: ${JSON.stringify(got)}`);
+    check(got.gap>=3,`${what}: no space before who cast it: ${JSON.stringify(got)}`);
+    check(got.modes.length==(top.modes||[]).length&&got.modes.every(x=>x),`${what}: modes: ${JSON.stringify(got)}`);
+    // less than two pixels: one question and the next differ by that much without a stack too
+    const now=await run(board);check(JSON.parse(now).every((box,i)=>box.every((x,k)=>Math.abs(x-JSON.parse(still)[i][k])<2)),`${what}: the board moved from ${still} to ${now}`);
+    const said=await run(SENTENCES);check(said.length&&said.every(x=>x.whole),`${what}: ${JSON.stringify(said)}`)}
+};
+"""
+STACKED_PAGE = script(
+    STACKED + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(stacked))}'
 )
 
 @unittest.skipUnless(
@@ -1015,6 +1070,9 @@ class Layout(unittest.TestCase):
 
     def test_the_button_for_triggers_stays_in_sight(self):
         self.measure('permanent', FORGE_PAGE)
+
+    def test_the_top_of_the_stack_is_seen(self):
+        self.measure('permanent', STACKED_PAGE)
 
     def test_cards_to_choose_fit(self):
         for bars in ('permanent', 'none'):
