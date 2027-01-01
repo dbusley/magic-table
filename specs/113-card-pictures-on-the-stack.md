@@ -74,4 +74,4 @@ None new. Everything is in `viewer.html`. Each `.st` with a name takes part in `
 
 ## 7. Open questions
 
-1. **How large?** 72 by 100 pixels is what fits into the strip. Art and name can be made out, the rules text cannot. Larger would need a higher strip, which takes room from the board, or a window over the board. Suggestion: what fits into the strip, and pointing at it shows the large card.
+None
