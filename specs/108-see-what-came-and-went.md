@@ -143,6 +143,4 @@ About 230 lines of code are expected.
 
 ## 7. Open questions
 
-1. **What is said when a card of the other player goes back to their hand?** In Magic it is public whether a card goes to a hand or into a library, but the page cannot see which, and a commander that does so must stay unnamed there (spec 101). Suggestion: `Ben's Deceit left the battlefield.`, and the exact words only for your own cards.
-2. **Shall a changed card show its printed text or what it says now?** The next question brings the printed one today, and the page shows changes beside it. Suggestion: the printed one, as today, only sooner.
-3. **May the gold line leave out small things for big ones?** Today it takes the last three, and so it left out an attack and a 5/5 flyer. Suggestion: yes, as written above. The whole list stays beside it.
+None
