@@ -2,7 +2,7 @@
 id: "100-faces-that-show-the-life"
 title: "Ada and Ben look as close to losing as they are"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "007-readable-viewer"
   - "041-games-with-a-commander"
