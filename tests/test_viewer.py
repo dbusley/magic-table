@@ -17,7 +17,7 @@ TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
 const [name, args] = JSON.parse(SENT());
 const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice,
-    ownTurns, ending, logLine, commanders, heading, steps, strength, happenings};
+    ownTurns, ending, logLine, commanders, heading, steps, strength, happenings, goldLine};
 process.stdout.write(JSON.stringify(f[name](...args)));
 """
 
@@ -855,6 +855,55 @@ class Page(unittest.TestCase):
         if r.returncode:
             raise AssertionError(r.stderr)
         return json.loads(r.stdout)
+
+    def test_a_life_total_is_told_once(self):
+        def view(turn, ada, ben):
+            you, them = dict(name='Ada', life=ada), dict(name='Ben', life=ben)
+            return dict(turn=turn, yourTurn=True, you=you, them=them)
+
+        def went(who, a, b):
+            return '= %s went from %d to %d life' % (who, a, b)
+
+        def told(was, now, mine, his):
+            lines = mine if his is None else [*mine, 'Turn: Turn 3 (Ben)', *his]
+            before, after = view(2, *was), view(4 if his is not None else 2, *now)
+            return self.call('goldLine', before, after, 'pass', lines, {'3': "Ben's turn 2"})
+
+        cast, hit = 'Ben cast Gray Ogre', 'Ben attacked Ada with Goblin Guide'
+        # hit at the end of your turn, and again in Ben's: what the line shows of it is not all
+        self.assertEqual(
+            told((17, 20), (13, 20), [went('Ada', 17, 15)], [cast, hit, went('Ada', 15, 13)]),
+            [cast + '.', hit + '.', 'Your life went from 17 to 13.'],
+        )
+        # your own card cost you life, before Ben's turn
+        self.assertEqual(
+            told((20, 20), (16, 20), [went('Ada', 20, 18)], [cast, went('Ada', 18, 16)]),
+            [cast + '.', 'Your life went from 20 to 16.'],
+        )
+        # gained and lost, both shown: the steps tell it all
+        self.assertEqual(
+            told((17, 20), (15, 20), [], [went('Ada', 17, 19), went('Ada', 19, 15)]),
+            ['You went from 17 to 19 life.', 'You went from 19 to 15 life.'],
+        )
+        # gained and lost, and the first step is not among the last three
+        self.assertEqual(
+            told((17, 20), (15, 20), [], [went('Ada', 17, 19), cast, hit, went('Ada', 19, 15)]),
+            [cast + '.', hit + '.', 'Your life went from 17 to 15.'],
+        )
+        # both players: Ben's is covered, yours is not
+        self.assertEqual(
+            told((17, 20), (13, 18), [went('Ada', 17, 15)], [went('Ben', 20, 18), went('Ada', 15, 13)]),
+            ['Ben went from 20 to 18 life.', 'Your life went from 17 to 13.'],
+        )
+        # and the other way round
+        self.assertEqual(
+            told((17, 20), (13, 15), [went('Ben', 20, 18)], [went('Ben', 18, 15), went('Ada', 17, 13)]),
+            ["Ben's life went from 20 to 15.", 'You went from 17 to 13 life.'],
+        )
+        # nothing but the total
+        self.assertEqual(
+            told((17, 20), (15, 20), [went('Ada', 17, 15)], None), ['Your life went from 17 to 15.']
+        )
 
     def test_deck_sentences(self):
         def said(format, **more):

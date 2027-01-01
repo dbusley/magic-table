@@ -886,6 +886,25 @@ GOLD_PAGE = script(
     + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]]'
     '.flatMap(([w,h])=>[1,4,8].map(n=>[w,h,n])).map(gold))}'
 )
+# spec 092: after many lines the button under what Forge did is still in sight, and the newest line too
+FORGE = r"""
+const forged=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
+  const order=Object.assign({},asks.main,{question:{kind:'order',title:'ORDER your triggers: the first resolves last',min:3,max:3,
+    choices:[0,1,2].map(i=>({id:'#'+i,kind:'trigger',label:'t',text:'Draw a card.',card:creature(10+i,mine[i],true)}))}});
+  await comes(asks.main);T.view=order;T.decision++;await sleep(1500);
+  await comes(Object.assign({},asks.main,{said:Array.from({length:30},(_,i)=>({kind:'log',text:`Land: Ben played Swamp (${i+1})`}))}));
+  await run(`document.querySelector('#since summary').scrollIntoView({block:'end'})`);await sleep(200);
+  const got=await run(`(()=>{const u=document.querySelector('#since ul'),all=[...u.children],b=u.querySelector('button'),
+    seen=e=>{const r=e.getBoundingClientRect(),o=u.getBoundingClientRect(),y=r.top+r.height/2;return y>o.top&&y<o.bottom&&e.contains(document.elementFromPoint(r.left+Math.min(r.width/2,30),y))},
+    r=b.getBoundingClientRect();return{button:seen(b),newest:seen(all[all.length-1]),first:all[0].contains(b),lines:all.length,scrolled:u.scrollTop>50,at:[r.left+r.width/2,r.top+r.height/2]}})()`);
+  check(got.lines==31&&got.first&&got.scrolled&&got.button&&got.newest,`${at}: ${JSON.stringify(got)}`);
+  for(const type of['mousePressed','mouseReleased'])await cdp('Input.dispatchMouseEvent',{type,x:got.at[0],y:got.at[1],button:'left',clickCount:1});
+  await sleep(300);check(await run(`localStorage.getItem('triggers')=='own'`),`${at}: the button took no click`)};
+"""
+FORGE_PAGE = script(
+    FORGE + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(forged))}'
+)
+
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
@@ -945,6 +964,9 @@ class Layout(unittest.TestCase):
 
     def test_the_gold_line_covers_no_button(self):
         self.measure('permanent', GOLD_PAGE)
+
+    def test_the_button_for_triggers_stays_in_sight(self):
+        self.measure('permanent', FORGE_PAGE)
 
     def measure(self, bars, code=MEASURE):
         with tempfile.TemporaryDirectory() as folder:

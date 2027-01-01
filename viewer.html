@@ -61,7 +61,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #words{flex:1 1 0;min-width:150px;height:calc(100% - 20px);display:flex;flex-direction:column;justify-content:safe center}#line{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;min-width:0;line-height:17px}#told,#went{display:inline;margin:0 12px 0 0}
 #fullsaid{margin:0 12px 0 0;font-size:12.5px;color:var(--gold)}#said:is(:hover,:focus)>*{display:block}#told{color:#ffab98}#told:empty,#went:empty,#count:empty{display:none}#went{color:var(--gold)}#went b{font-weight:400;color:var(--ink)}#count{flex:none;font-size:12.5px;font-weight:650}
 #q{min-height:0;overflow:auto;margin:0;font-weight:650;font-size:15px;line-height:19px;overflow-wrap:anywhere}
-#later{min-height:0;overflow:auto;margin:4px 0 0;font-size:12.5px;line-height:16px;color:var(--dim)}#rematch,#forgeit{flex:none;align-self:flex-start;margin-top:6px}#forgeit{padding:1px 10px;font-size:12.5px}#since li button{margin-left:8px;padding:0 8px;font-size:12px}
+#later{min-height:0;overflow:auto;margin:4px 0 0;font-size:12.5px;line-height:16px;color:var(--dim)}#rematch,#forgeit{flex:none;align-self:flex-start;margin-top:6px}#forgeit{padding:1px 10px;font-size:12.5px}#since li button{margin-left:8px;padding:0 8px;font-size:12px}/* it stays in sight where the list has scrolled past its line. The shadow hides the other lines' bullets */#since li:has(>button){position:sticky;top:-5px;background:var(--felt);box-shadow:-24px 0 var(--felt)}
 #moves{flex:0 1 auto;min-width:0;max-width:calc(100% - clamp(120px,13%,200px) - 174px);height:calc(100% - 20px);display:flex;gap:12px;align-items:center}#ch{display:flex;gap:6px;align-items:center;min-width:0;max-height:80px;overflow:auto;padding:4px;margin:-4px}#ch>*{flex:none}#ch:empty{display:none}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch button>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}/* what a player pays for is read in full */
 #ch.whole button{max-width:min(360px,100%)}#ch.whole button>span{display:block}
 #ch [aria-pressed=true]>span::before{content:"\2713  "}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#paying{display:flex;gap:6px;align-items:center}#paying>p{margin:0 6px 0 0;font-weight:650;white-space:nowrap}#ch.win>#paying{position:sticky;top:-8px;z-index:1;width:100%;margin:-8px 0 0;padding:8px 0;background:var(--felt)}#ch.win>#paying~button{max-width:100%}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}#ch>p{margin:0 6px 0 0;color:var(--dim)}
@@ -724,11 +724,11 @@ if(m){turn=0;if(before&&m[2]!=me&&+m[1]>(before.turn||0)&&+m[1]<view.turn){turn=
 else if(turn&&!/^You were shown /.test(x)&&!ORDERED.test(x))things.push([at,x])});
 if(whole&&!things.length)add(whole.at,`${whole.who} did nothing on ${own[whole.n]||whole.who+"'s turn"}.`);
 // the cards that went and what did nothing have sentences of their own
-const shown=things.filter(([,x])=>!/^= .* went to (the graveyard|exile)$| did nothing: /.test(x)).slice(-3);
-for(const[at,x]of shown)add(at,x.replace(/^= /,'').replace(new RegExp(`^${me} went `),'You went ').replace(/([^.!?])$/,'$1.'));
-// a life total that the things already tell from end to end is not told twice
+let shown=things.filter(([,x])=>!/^= .* went to (the graveyard|exile)$| did nothing: /.test(x)).slice(-3);
+// a life total is told once: by the things if they tell it from end to end, else as one sentence
 for(const s of lives(before,view)){const name=s.startsWith('Your ')?me:s.split("'s life")[0],line=new RegExp(`^= ${name} went from (-?\\d+) to (-?\\d+) life$`),l=shown.map(([,x])=>line.exec(x)).filter(x=>x),m=/from (-?\d+) to (-?\d+)\.$/.exec(s);
-if(!(l.length&&l[0][1]==m[1]&&l[l.length-1][2]==m[2]))add(last(new RegExp(`^= ${name} went from `)),s)}
+if(l.length&&l[0][1]==m[1]&&l[l.length-1][2]==m[2])continue;shown=shown.filter(([,x])=>!line.test(x));add(last(new RegExp(`^= ${name} went from `)),s)}
+for(const[at,x]of shown)add(at,x.replace(/^= /,'').replace(new RegExp(`^${me} went `),'You went ').replace(/([^.!?])$/,'$1.'));
 for(const s of losses(before,view))add(last(/^= .* went to (the graveyard|exile)$/),s);
 list.forEach((x,at)=>{if(/ did nothing: /.test(x))add(at,x)});
 for(const s of wentBy(before,view,sent))add(-1,s);
