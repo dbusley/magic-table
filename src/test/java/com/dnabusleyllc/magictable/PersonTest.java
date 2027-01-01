@@ -4,6 +4,7 @@ package com.dnabusleyllc.magictable;
 import static com.dnabusleyllc.magictable.SeatText.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import forge.game.ability.ApiType;
 import forge.card.CardStateName;
 import forge.card.GamePieceType;
 import forge.game.GameActionUtil;
@@ -36,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -2975,7 +2977,14 @@ class PersonTest {
     b.theyCast("Counterspell", yourSpell(b, "Shock", b.them));
     resolve(b);
     assertEquals(List.of(Map.of("n", "Shock", "by", "Ada")), pictured(b, "countered"));
-    assertEquals(List.of("countered Ada Shock"), told(b, "countered"));
+    // What countered it is told first.
+    List<String> said = told(b, "log", "countered");
+    int cast =
+        IntStream.range(0, said.size())
+            .filter(i -> said.get(i).contains("Ada cast Shock"))
+            .findFirst()
+            .orElseThrow();
+    assertTrue(cast < said.indexOf("countered Ada Shock"), said.toString());
     // An ability.
     SpellAbility ping =
         b.yours("Prodigal Sorcerer").getSpellAbilities().stream()
@@ -3021,6 +3030,53 @@ class PersonTest {
     assertEquals(List.of(), told(m, "countered"));
   }
 
+  /** The title of the question whether to pay {3} so that this counter does not counter. */
+  private static String unless(Board b, SpellAbility counter) {
+    int before = b.views().size();
+    b.ask(
+        p -> p.payCostToPreventEffect(new Cost("3", true), counter, false, null), "no");
+    return str(question(b, before), "title");
+  }
+
+  /** Their counter of this spell, not on the stack. */
+  private static SpellAbility theirCounter(Board b, String name, SpellAbility of) {
+    SpellAbility counter = b.nowhere(b.them, name).getFirstSpellAbility();
+    counter.setActivatingPlayer(b.them);
+    counter.getTargets().add(of);
+    return counter;
+  }
+
+  @Test
+  void whatIsNotPaidForIsCounteredOnlySometimes() {
+    Board b = counterBoard(true);
+    lands(b, 3, "Island");
+    SpellAbility shock = yourSpell(b, "Shock", b.them);
+    SpellAbility leak = theirCounter(b, "Mana Leak", shock);
+    assertEquals("Pay {3} for Mana Leak: ? If not, your Shock is countered.", unless(b, leak));
+    // The card that asks is face down.
+    b.faceDown(leak.getHostCard());
+    assertEquals(
+        "Pay {3} for a face-down card: ? If not, your Shock is countered.", unless(b, leak));
+    // Only for a counter effect, also when what asks has a spell of yours as its target.
+    SpellAbility other = theirCounter(b, "Redirect", shock);
+    assertEquals("Pay {3} for Redirect: ?", unless(b, other));
+    // Not for a spell that cannot be countered.
+    Card bears = b.theirs("Grizzly Bears");
+    SpellAbility decay = yourSpell(b, "Abrupt Decay", bears);
+    assertEquals("Pay {3} for Mana Leak: ?", unless(b, theirCounter(b, "Mana Leak", decay)));
+    // Not for a spell of the other player.
+    SpellAbility theirs = b.nowhere(b.them, "Shock").getFirstSpellAbility();
+    theirs.setActivatingPlayer(b.them);
+    theirs.getTargets().add(b.you);
+    b.game.getStackZone().add(theirs.getHostCard());
+    b.game.getStack().add(theirs);
+    assertEquals("Pay {3} for Mana Leak: ?", unless(b, theirCounter(b, "Mana Leak", theirs)));
+    // Switched: it is countered if somebody does pay.
+    SpellAbility hopes = theirCounter(b, "Mana Leak", shock);
+    hopes.putParam("UnlessSwitched", "True");
+    assertEquals("Pay {3} for Mana Leak: ?", unless(b, hopes));
+  }
+
   /** The spell with these modes of the card, by their places on it, on the stack. */
   private static void modal(Board b, Card c, int... modes) {
     SpellAbility sa = c.getFirstSpellAbility();
@@ -3050,6 +3106,18 @@ class PersonTest {
       b.faceDown(hidden);
       assertTrue(hidden.isFaceDown());
       b.game.getStack().add(sa);
+      // An ability with modes has nothing new.
+      SpellAbility jitte =
+          b.yours("Umezawa's Jitte").getSpellAbilities().stream()
+              .filter(a -> a.getApi() == ApiType.Charm)
+              .findFirst()
+              .orElseThrow();
+      jitte.setActivatingPlayer(b.you);
+      var gains = CharmEffect.makePossibleOptions(jitte);
+      CharmEffect.chainAbilities(jitte, new ArrayList<>(List.of(gains.get(gains.size() - 1))));
+      b.game.getStack().add(jitte);
+      assertEquals(
+          "Umezawa's Jitte", b.game.getStack().peekAbility().getHostCard().getName(), b.text());
       assertEquals(
           List.of(
               Map.of("n", "Austere Command", "by", "Ada", "mo", List.of(artifacts, big, big)),

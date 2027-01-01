@@ -2570,7 +2570,8 @@ public class ClaudeController extends PlayerControllerAi {
 
   /** For a counter unless it is paid, as ward is: what of yours is countered if you do not. */
   private String unpaidCounters(SpellAbility sa) {
-    if (sa.getApi() != ApiType.Counter) return "";
+    // Switched, as on Dash Hopes: it is countered if somebody does pay.
+    if (sa.getApi() != ApiType.Counter || sa.hasParam("UnlessSwitched")) return "";
     for (SpellAbility x :
         sa.usesTargeting()
             ? sa.getTargets().getTargetSpells()

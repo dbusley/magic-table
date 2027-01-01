@@ -538,9 +538,10 @@ function costWords(view,title){const[,name,what]=/^COST for ([^:]*): (.*)$/.exec
 let text=/^collect evidence /.test(what)?'Exile cards from your graveyard':what.replace(/^(\w+) 1 (?=(\S))/,(all,verb,first)=>`${verb} ${/[aeiou]/i.test(first)?'an':'a'} `);
 // a face-down card has no name
 return`${text[0].toUpperCase()+text.slice(1)} for ${name||'a face-down card'}.`}
-// Forge's words for whose cards a question is about can be wrong. A view leaves `mine` out where it is false
-function whose(view,text){const cards=(view.question.choices||[]).map(c=>c.card);
-return cards.length&&cards.every(c=>c&&!c.mine)?text.replace(/\bfrom (?:your|a|their|the|an opponent's|[Oo]pponent's) (graveyard|hand|library)\b/,`from ${[view.them].flat()[0].name}'s $1`):text}
+// Forge's words for whose cards a question is about can be wrong. A view leaves `mine` out where it is false.
+// The words may be a card's text about something else, so the cards that are offered must lie where they say
+function whose(view,text){const cards=(view.question.choices||[]).map(c=>c.card),words=/\bfrom (?:your|a|their|the|an opponent's|[Oo]pponent's) (graveyard|hand|library)\b/,zone=(words.exec(text)||[])[1];
+return zone&&cards.length&&cards.every(c=>c&&!c.mine&&(c.zone||'').toLowerCase()==zone)?text.replace(words,`from ${[view.them].flat()[0].name}'s $1`):text}
 // the card that a title names, or words for it
 const about=title=>(/^(?:TARGET for |MODE for |Use trigger\? )?([^:?]+): /.exec(title)||['','this card'])[1];
 const unnumbered=x=>x.replace(/ \(\d+\)| id\d+/g,'');

@@ -7173,7 +7173,12 @@ async whichModes(){
     W.$('#pos').value=2;W.$('#pos').oninput({target:W.$('#pos')});await W.pass(100);
     eq(inLog(W).filter(l=>l[0]==line),[[line,...one],[line,...two]],'watched');
     const R=await page(watched(picture(),{frames:pictures(log,{}),live:false,hash:'#g1'}));await R.pass(100);
-    eq(inLog(R).filter(l=>l.length>1),[])},
+    eq(inLog(R).filter(l=>l.length>1),[]);
+    // news that come a picture after the cast line go to the latest such line, not to an older one without modes
+    const later=(n,log,more)=>picture(Object.assign({turn:2,active:'Ben',at:n,log},more));
+    const L=await page(watched(picture(),{frames:[picture(),later(1,[log[0],cast]),later(2,[cast]),later(3,[],{chose:[news.chose[0]]})],live:false,hash:'#g1'}));await L.pass(100);
+    L.$('#pos').value=3;L.$('#pos').oninput({target:L.$('#pos')});await L.pass(100);
+    eq(inLog(L).filter(l=>l[0]==line),[[line],[line,...one]],'a picture later')},
 async payingForWard(){
     const yesNo=title=>{const v=ask('yesno',[{id:'yes',kind:'text',label:'yes'},{id:'no',kind:'text',label:'no'}],{cards:CARDS,
         stack:[{card:4,name:'Emeritus of Ideation',by:'Ben',text:'Ward {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)'},
@@ -8808,9 +8813,15 @@ class Seat(unittest.TestCase):
         self.played('startsWithMe')
 
     def test_whose_cards_and_how_many(self):
-        def asked(title, *mine):
+        def asked(title, *mine, zone=None):
+            zone = zone or ('Hand' if 'hand' in title else 'Graveyard')
             cards = [
-                dict(id='#%d' % i, kind='card', label='x', card=dict(id=i + 1, name='N', mine=m))
+                dict(
+                    id='#%d' % i,
+                    kind='card',
+                    label='x',
+                    card=dict(id=i + 1, name='N', mine=m, zone=zone),
+                )
                 for i, m in enumerate(mine)
             ]
             v = view('choose', cards, you=dict(name='Ada'), them=dict(name='Ben'))
@@ -8833,6 +8844,18 @@ class Seat(unittest.TestCase):
             ],
         )
 
+        # a card's own text, asked about creatures of the other player: it is not about their cards
+        for text in (
+            'Fire Prophecy deals 3 damage to target creature. You may put a card from your hand '
+            'on the bottom of your library.',
+            'Heated Argument deals 6 damage to target creature. You may exile a card from your '
+            'graveyard.',
+            'Exile this card from your graveyard: Put two +1/+1 counters on target creature.',
+        ):
+            title = 'TARGET for Card: ' + text
+            got = pure(asked(title, False, False, zone='Battlefield'))[0]['text']
+            self.assertNotIn("Ben's", got)
+
         def board(*names):
             bf = [dict(id=i, name=n) for i, n in enumerate(names)]
             return dict(you=dict(name='Ada', battlefield=bf), them=dict(name='Ben'))
@@ -8847,8 +8870,14 @@ class Seat(unittest.TestCase):
 
     def test_whose_graveyard(self):
         def asked(what, *mine):
+            zone = next((z for z in ('hand', 'library') if 'your ' + z in what), 'graveyard')
             cards = [
-                dict(id='#%d' % i, kind='card', label='x', card=dict(id=i + 1, name='N', mine=m))
+                dict(
+                    id='#%d' % i,
+                    kind='card',
+                    label='x',
+                    card=dict(id=i + 1, name='N', mine=m, zone=zone.title()),
+                )
                 for i, m in enumerate(mine)
             ]
             v = view('choose', cards, you=dict(name='Ada'), them=dict(name='Ben'))
