@@ -9,6 +9,7 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -19,9 +20,11 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.GZIPOutputStream;
 import org.apache.catalina.AccessLog;
 import org.apache.catalina.connector.Connector;
 import org.apache.catalina.connector.Request;
@@ -38,6 +41,9 @@ import tools.jackson.databind.node.ObjectNode;
 final class Web implements Filter {
   private static final String NO_LINK = "This link does not work.";
   private static final Pattern SCRIPT = Pattern.compile("(?s)<script>(.*?)</script>");
+  // A weight above 0, as it stands after the name of a coding.
+  private static final Pattern WANTED =
+      Pattern.compile("(?i)\\s*q\\s*=\\s*(1(\\.0{0,3})?|0\\.(?=\\d{1,3}\\s*$)0*[1-9]\\d*)\\s*");
 
   private final Path folder;
   private final Games games;
@@ -202,7 +208,7 @@ final class Web implements Filter {
             if (game == null) {
               refuse(answer, 403, NO_LINK);
             } else {
-              json(answer, game);
+              friendsGame(asked, answer, game);
             }
           }
           case "/options" ->
@@ -436,6 +442,58 @@ final class Web implements Filter {
 
   private static void json(HttpServletResponse answer, Object value) throws IOException {
     send(answer, "application/json", Games.JSON.writeValueAsBytes(value));
+  }
+
+  /**
+   * A friend's game. A list of every card's name takes a slow line half a minute, so a big answer
+   * is packed if the browser takes that (spec 107).
+   */
+  private static void friendsGame(
+      HttpServletRequest asked, HttpServletResponse answer, ObjectNode game) throws IOException {
+    byte[] body = Games.JSON.writeValueAsBytes(game);
+    if (body.length > 100_000) {
+      answer.setHeader("Vary", "Accept-Encoding");
+      if (takesGzip(Collections.list(asked.getHeaders("Accept-Encoding")))) {
+        try {
+          body = gzip(body);
+          answer.setHeader("Content-Encoding", "gzip");
+        } catch (IOException | RuntimeException e) {
+          // As it is, then.
+        }
+      }
+    }
+    send(answer, "application/json", body);
+  }
+
+  /** Whether Accept-Encoding allows gzip. What cannot be read counts as a no. */
+  private static boolean takesGzip(List<String> headers) {
+    boolean named = false;
+    boolean all = false;
+    boolean none = false;
+    for (String part : String.join(",", headers).split(",")) {
+      String[] coding = part.split(";", 2);
+      String name = coding[0].strip().toLowerCase(Locale.ROOT);
+      boolean yes = coding.length == 1 || WANTED.matcher(coding[1]).matches();
+      if (name.equals("gzip") || name.equals("x-gzip")) {
+        if (!yes) {
+          return false;
+        }
+        named = true;
+      } else if (name.equals("*")) {
+        all |= yes;
+        none |= !yes;
+      }
+    }
+    // What is said of gzip itself counts before what is said of all others.
+    return named || all && !none;
+  }
+
+  private static byte[] gzip(byte[] body) throws IOException {
+    ByteArrayOutputStream packed = new ByteArrayOutputStream();
+    try (GZIPOutputStream out = new GZIPOutputStream(packed)) {
+      out.write(body);
+    }
+    return packed.toByteArray();
   }
 
   private static void send(HttpServletResponse answer, String type, byte[] body)
