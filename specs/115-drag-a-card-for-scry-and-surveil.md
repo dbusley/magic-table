@@ -85,4 +85,4 @@ None new outside `viewer.html`. The answer that is sent is the same as today: th
 
 ## 7. Open questions
 
-1. **Should a click on a card still move it?** It is the fastest way, but it is the one that felt weird. Suggestion: no. A click picks the card up, and with a single card one click on the empty box is enough, so nothing gets slower there.
+None
