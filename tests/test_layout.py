@@ -46,7 +46,7 @@ const asks={main:ask(['pass','next','turn']),second:ask(['pass','next','turn'],{
 const frame={turn:7,phase:'MAIN1',active:'Ada',at:0,nlog:1,log:['Turn: Turn 7 (Ada)'],stack:[],players:[you,them].map(p=>({name:p.name,life:p.life,lib:p.library,
   hand:p==you?hand.map((n,i)=>({i:100+i,n})):[1,2,3,4].map(()=>({i:0,n:''})),gy:[],ex:[],bf:p.battlefield.map(c=>Object.assign({i:c.id,n:c.name},c.creature?{pt:'2/2'}:{l:1}))}))};
 // a server for each size, so that the sizes are measured at the same time
-const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null,full=false,over=null;const frames=[frame],posts=[];
+const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null,full=false,over=null,down=false;const frames=[frame],posts=[];
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   const send=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)},json=x=>send('application/json',JSON.stringify(x));
   if(u.pathname=='/')return send('text/html; charset=utf-8',page);
@@ -55,10 +55,11 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   if(u.pathname=='/options')return json({launch:true,running:true,person:true,note:'',error:'',decks:[],models:[]});
   if(req.method=='POST'){let body='';req.on('data',d=>body+=d);return req.on('end',()=>{if(req.url=='/answer')posts.push(JSON.parse(body).answer);if(!refuse)decision=0;json({error:refuse})})}
   if(u.pathname!='/game'){res.writeHead(404);return res.end()}
+  if(down)return req.socket.destroy();
   const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
   if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[],fullControl:full};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
   json(Object.assign(a,over))});
-return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},refusal:()=>refuse,set coach(c){coach=c},set full(f){full=f},set over(o){over=o}}};
+return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set down(d){down=d},refusal:()=>refuse,set coach(c){coach=c},set full(f){full=f},set over(o){over=o}}};
 
 // Scroll bars that take room, or none, whatever is plugged in. A Mac shows them for good only with a mouse, unless the
 // program is told: the argument is for this browser alone and changes no setting. It takes the place of the first page,
@@ -953,6 +954,16 @@ const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
   check(said[0]==T.refusal()&&/^Coach /.test(said[1]),`${at} on the window: ${JSON.stringify(said)}`);
   T.refuse='';T.coach=null;await comes(picking(2,GRAVE,0,2));await sleep(500);
   check(await run(ONTOP('.told'))=='',`${at}: the message stays`);
+  // without the server the window stays on top, not pale, with what is wrong on it, and so does the one for a card name
+  const ONTOP_ALL=`(()=>{const ch=document.querySelector('#ch'),under=[];let pale=1;for(let e=ch;e;e=e.parentElement)pale*=+getComputedStyle(e).opacity;
+    ch.scrollIntoView({block:'nearest'});const r=ch.getBoundingClientRect();
+    for(let i=1;i<10;i++)for(let k=1;k<10;k++){const h=document.elementFromPoint(r.left+r.width*i/10,r.top+r.height*k/10);if(h&&!ch.contains(h)&&h.id!='fold')under.push(h.id||h.className||h.tagName)}
+    const t=ch.querySelector('.told');if(t){t.scrollIntoView({block:'nearest'});const b=t.getBoundingClientRect(),h=document.elementFromPoint(b.left+10,b.top+b.height/2);if(!t.textContent.includes('Lost the connection')||!t.contains(h))under.push('message')}
+    return{shown:!ch.hidden&&r.height>20,high:r.height,pale,under:[...new Set(under)],off:document.querySelector('#ask').classList.contains('off')}})()`;
+  for(const[what,question]of[['cards',picking(12,GRAVE,0,12)],['name',ask([],{cards,question:{kind:'name',title:'Name a card for Pithing Needle',min:1,max:1,choices:[]}})]]){
+    await comes(question);await sleep(500);T.down=true;await sleep(1800);
+    const got=await run(ONTOP_ALL);check(got.off&&got.shown&&got.pale==1&&!got.under.length,`${at} lost with the ${what} window: ${JSON.stringify(got)}`);
+    T.down=false;await sleep(1500)}
   // what has to be scrolled keeps the buttons and the headings of the piles in sight
   await comes(picking(12,GRAVE,0,12));await sleep(500);
   const held=await run(`(()=>{const ch=document.querySelector('#ch'),first=ch.querySelector('.pile2'),all=first.querySelectorAll('.big');ch.scrollTop=0;all[all.length-1].scrollIntoView({block:'end'});

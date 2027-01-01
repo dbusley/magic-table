@@ -49,7 +49,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #foes{display:flex}#foes>.side{flex:1;min-width:0}
 /* the strip between the halves (spec 076). Its height is one for every question, so the halves do not jump. What does not
    fit opens over the board, against the strip */
-#ask{position:relative;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:2px 12px;min-width:0;height:128px;padding:3px 12px;border-block:1px solid var(--gold);background:var(--felt)}#ask.off{opacity:.6}
+#ask{position:relative;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:2px 12px;min-width:0;height:128px;padding:3px 12px;border-block:1px solid var(--gold);background:var(--felt)}/* not the strip itself: that would make a layer of its own, and the board would be painted over the windows in it */#ask.off>:not(#moves),#ask.off>#moves>:not(#ch),#ask.off>#moves>#ch:not(.win){opacity:.6}
 /* whose turn it is, and that the game waits for you (spec 092). An outline takes no room, and is not gold */
 .side.turn,#ask.yours{outline:3px solid var(--turn);outline-offset:-3px}
 #msg{flex:0 0 100%;position:relative;height:18px}#said{position:absolute;inset:0 0 auto;z-index:7;max-height:18px;font-size:12.5px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#said:is(:hover,:focus){max-height:40vh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere;background:var(--felt);box-shadow:0 8px 18px #0009}/* with the gold line, open, it ends above what can be clicked (spec 092): --room is measured */#said:is(:hover,:focus):has(#went:not(:empty)){max-height:max(var(--room),18px);white-space:normal}#said:is(:hover,:focus):has(#went:not(:empty))>#told{white-space:pre-line}
@@ -796,10 +796,13 @@ for(const x of said){if(x.kind=='revealed')out.push(shownLine(x,[view.them].flat
 else if(x.kind=='ordered')out.push(`Forge put your ${x.n} triggers in order.`);
 else if(x.kind=='log')for(const line of x.text.split('\n')){const move=moves.get('0:'+n++);if(TURN.test(line))out.push(line);else if(move)out.push(move)}}
 if(before){const was=pictured(before),lay=new Set(was.players.flatMap(p=>p.bf.map(c=>c.i))),dead=new Set(was.players.flatMap(p=>[...p.gy||[],...p.ex||[]].map(c=>c.i)));
-for(const x of choosing(was,now)){let to=out.length;
-// only a card that came since has its line here. A token has none: it came with what resolved in the turn of then
-if(x.token){const next=out.findIndex(l=>TURN.test(l));if(!lay.has(x.id)){if(was.stack.length){if(next>=0)to=next}else for(let i=out.length-1;i>=0;i--)if(USED_LINE.test(out[i])){to=i+1;break}}}
-else if(!lay.has(x.id)&&!dead.has(x.id))for(let i=out.length-1;i>=0;i--)if(castLine(x).test(out[i])){to=i+1;break}out.splice(to,0,x.text)}}
+for(const x of choosing(was,now)){let to=out.length,own=-1;const next=out.findIndex(l=>TURN.test(l));
+// only a card that came since has its line here, and a token has none
+if(!x.token&&!lay.has(x.id)&&!dead.has(x.id))for(let i=out.length-1;i>=0&&own<0;i--)if(castLine(x).test(out[i]))own=i;
+// else it came, or chose, with what stood on the stack at your last answer: in the turn of then. Of a card that lay there
+// already, only what is its own tells of it
+if(own>=0)to=own+1;else if(lay.has(x.id)?(before.stack||[]).some(s=>s.card==x.id):was.stack.length){if(next>=0)to=next}
+else if(x.token&&!lay.has(x.id))for(let i=out.length-1;i>=0;i--)if(USED_LINE.test(out[i])){to=i+1;break}out.splice(to,0,x.text)}}
 return out}
 // The sentence for an attack that did not happen, as no question said so. `sent` is the last answer.
 function wentBy(before,after,sent){
@@ -1486,7 +1489,8 @@ b.answers={ids:e.ids,need:!!big||needsButton(e,view),all:many};b.advice=e.id;
 // the text of its card at the mouse, also where the card is not on the board
 const its=e.kind=='card'&&(offered.find(c=>c.id===e.id)||{}).card;if(its&&its.name){b.dataset.n=its.name;b.now=its.now;b.ty=its.type}
 if(big){b.className='big';
-if(offered.filter(c=>c.card&&c.card.name==its.name).length<2){b.setAttribute('aria-label',e.text);b.firstChild.textContent='';b.blank=true}b.append(face(its,view))}
+// a caption where it sets apart: two of one name, or cards of both players, of which each says whose it is
+if(offered.filter(c=>c.card&&c.card.name==its.name).length<2&&new Set(offered.map(c=>!!(c.card&&c.card.mine))).size<2){b.setAttribute('aria-label',e.text);b.firstChild.textContent='';b.blank=true}b.append(face(its,view))}
 if(many){const size=new Set(e.ids.map(i=>cardOf.get(i))).size;marks.push(()=>{const n=e.ids.filter(i=>q.picked.includes(i)).length;b.setAttribute('aria-pressed',n>0);b.firstChild.textContent=b.blank?'':n?e.text+(size>1?`, ${n} of ${size} picked`:''):words})}
 else if(fight)marks.push(()=>{if(marked(e))b.setAttribute('aria-pressed',true);else b.removeAttribute('aria-pressed')})}
 if(taps.firstChild){const open=add(ch,'Tap lands yourself','',()=>{q.taps=!q.taps;tapping=q.taps?G.id:'';taps.hidden=!q.taps;open.setAttribute('aria-expanded',q.taps);mark()});open.setAttribute('aria-expanded',q.taps);ch.append(taps)}

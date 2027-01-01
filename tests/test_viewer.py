@@ -7023,8 +7023,12 @@ SCENARIOS.largeCards=async()=>{
     await comes(P,pickFrom(yard,'Which?',0,1),7);
     eq(bigs(P).map(b=>b.firstChild.textContent),['Grizzly Bears, yours, in the graveyard',"Grizzly Bears, Ben's, in the graveyard"]);
     assert(P.q().endsWith('Pick up to 1.'),P.q());
+    // cards of both players say whose they are, each of them
+    const both=[{id:1,name:'Evolving Wilds',zone:'Graveyard',mine:false},{id:2,name:'Opt',zone:'Graveyard',mine:true},{id:3,name:'Shock',zone:'Graveyard',mine:true}];
+    await comes(P,pickFrom(both,'Soul-Guide Lantern: which card?',1,1),8);
+    eq(bigs(P).map(b=>b.firstChild.textContent),["Evolving Wilds, Ben's, in the graveyard",'Opt, yours, in the graveyard','Shock, yours, in the graveyard']);
     // with more than one to pick no caption is written back, before or after a click
-    await comes(P,pickFrom([lib(1,'Sol Ring'),lib(2,'Opt')],'Pick',0,2),8);
+    await comes(P,pickFrom([lib(1,'Sol Ring'),lib(2,'Opt')],'Pick',0,2),9);
     eq(bigs(P).map(b=>b.firstChild.textContent),['','']);
     await P.press(bigs(P)[0]);eq(bigs(P).map(b=>b.firstChild.textContent),['','']);
     // what is wrong stands on the window too, as the strip under it cannot be seen
@@ -7037,7 +7041,7 @@ SCENARIOS.largeCards=async()=>{
     S.down=false;await P.pass(1500);eq(wrong(),P.$('#told').textContent);assert(!wrong().includes('Lost'),wrong());
     // names and texts go in as text, whatever they are
     const odd=pickFrom([lib(1,'<img src=x>')],'Which?',1,1);odd.cards={'<img src=x>':{text:'<script>'}};
-    await comes(P,odd,9);
+    await comes(P,odd,10);
     eq([faceText(bigs(P)[0]),bigs(P)[0].querySelectorAll('img').length],['<img src=x>||<script>',0]);
 };
 SCENARIOS.twoPiles=async()=>{
@@ -7069,6 +7073,9 @@ SCENARIOS.twoPiles=async()=>{
     await P.press(card('Opt'));eq(pileNames()[0][1],['Opt']);
     await P.press(card('Shock'));eq(pileNames(),[['Keep on top',['Opt','Shock']],['Graveyard',[]]]);
     await P.press(card('Opt'));await P.press(card('Shock'));eq((await sent()).split(';').sort(),['#0','#1']);
+    // only the first goes away and comes back, and it stands first again
+    await again('GRAVEYARD',[lib(1,'Opt'),lib(2,'Shock'),lib(3,'Duress')]);
+    await P.press(card('Opt'));await P.press(card('Opt'));eq(pileNames()[0][1],['Opt','Shock','Duress']);
     await again('GRAVEYARD',[lib(1,'Opt')]);
     eq([said(),note().hidden],['Keep it',true]);
     await P.press(card('Opt'));eq(said(),'Put it into the graveyard');eq(await sent(),'#0');
@@ -8148,6 +8155,21 @@ class Seat(unittest.TestCase):
             frame(['Turn: Turn 3 (Ben)', 'Land: Ben played Island'], [needle('Shock')]),
         ]
         self.assertEqual(told(again)[-2:], [[3, 'Ben played Island'], [3, 'Ben named Shock for Pithing Needle.']])
+        # the card's own line, and not the end: it left, and counts anew
+        anew = again[:3] + [frame(['Turn: Turn 3 (Ben)', 'Add To Stack: Ben cast Pithing Needle', 'Land: Ben played Island'], [needle('Shock')])]
+        anew[2] = frame(['Turn: Turn 2 (Ada)'])
+        self.assertEqual(
+            told(anew)[-3:],
+            [[3, 'Ben cast Pithing Needle'], [3, 'Ben named Shock for Pithing Needle.'], [3, 'Ben played Island']],
+        )
+        # it lay there for turns and was not used: a trigger asks, and the choice is of now
+        late = [
+            frame(['Turn: Turn 1 (Ben)']),
+            frame(['Add To Stack: Ben cast Garth One-Eye'], [dict(i=5, n='Garth One-Eye')]),
+            frame(['Turn: Turn 2 (Ada)'], [dict(i=5, n='Garth One-Eye')]),
+            frame(['Turn: Turn 3 (Ben)'], [dict(i=5, n='Garth One-Eye', cn='Opt')]),
+        ]
+        self.assertEqual(told(late)[-1], [3, 'Ben named Opt for Garth One-Eye.'])
         # a card that chooses by an ability, turns after it came: Garth One-Eye
         garth = lambda **more: dict(i=5, n='Garth One-Eye', **more)
         used = [
@@ -8164,6 +8186,34 @@ class Seat(unittest.TestCase):
         self.assertEqual(told(soon)[-1], [1, named])
         self.assertEqual(len(told(soon)), 3)
         self.assertEqual(told(soon)[1][1], 'Ben used Garth One-Eye')
+
+    def test_a_choice_made_before_your_next_question_stands_in_its_turn(self):
+        # the views of two real games: a spell and a trigger of Ben's on the stack at your last answer
+        heart = dict(id=14, name='Coldsteel Heart', zone='Battlefield', mine=False)
+        hamlet = dict(id=14, name='Petrified Hamlet', zone='Battlefield', mine=False, land=True)
+        cases = [
+            (heart, [], 'spell', 'Land: Ben played Wastes (2)', dict(chosenColors='W'), 'Ben chose white for Coldsteel Heart.'),
+            (hamlet, [hamlet], 'trigger', 'Land: Ben played Petrified Hamlet (14)', dict(chosenName='Stifle'), 'Ben named Stifle for Petrified Hamlet.'),
+        ]
+        turn = 'Turn: Turn 5 (Ada)'
+        for card, there, kind, log, chosen, line in cases:
+            before = view('priority', turn=4, said=[dict(kind='log', text=log)])
+            before['them'] = dict(before['them'], battlefield=list(there))
+            before['stack'] = [dict(card=14, name=card['name'], by='Ben', text=card['name'], kind=kind)]
+            after = view('priority', turn=5, yourTurn=True, said=[dict(kind='log', text=turn)])
+            after['them'] = dict(after['them'], battlefield=[dict(card, **chosen)])
+            self.assertEqual(pure(['since', after, [], before])[0], [line, turn], card['name'])
+        # a card that lay there, and had nothing on the stack, chooses now
+        before['stack'] = [dict(card=3, name='Opt', by='Ben', text='x')]
+        self.assertEqual(pure(['since', after, [], before])[0], [turn, line])
+        # a token with the spell on the stack, where you have cast something since
+        said = [dict(kind='log', text=x) for x in (turn, 'Add To Stack: Ada cast Opt')]
+        before = view('priority', turn=4)
+        before['stack'] = [dict(card=3, name='Three Steps Ahead', by='Ben', text='x')]
+        after = view('priority', turn=5, said=said)
+        after['them'] = dict(after['them'], battlefield=[dict(heart, id=9, token=True, chosenColors='W')])
+        got = pure(['since', after, [], before])[0]
+        self.assertEqual(got, ['Ben chose white for Coldsteel Heart.', turn, 'Ada cast Opt'])
 
     def test_since_your_last_action_has_a_copy_in_its_turn(self):
         heart = dict(id=8, name='Coldsteel Heart', zone='Battlefield', mine=False, chosenColors='U')
@@ -8895,6 +8945,24 @@ class Seat(unittest.TestCase):
         # one that no other shares needs none
         one = view('choose', [keyed(offer('#0', 'card', 'Goblin', zone='Battlefield'), 'Flying')])
         self.assertNotIn('(', pure(['coaching', dict(coach, picks=['#0']), one, 5])[0]['text'])
+        # surveil and scry: the coach says which cards go away, or that none does
+        lib = [offer('#0', 'card', 'Opt', zone='Library'), offer('#1', 'card', 'Shock', zone='Library')]
+        for where, to in (('GRAVEYARD', 'into the graveyard'), ('BOTTOM', 'on the bottom')):
+            v = view('choose', lib)
+            v['question'].update(title=f'Put into {where} (rest stays on top)', min=0, max=2)
+            for picks, text in ((['#1'], f'put {to}: Shock, yours, in the library'), ([], 'keep all on top')):
+                got = pure(['coaching', dict(coach, picks=picks), v, 5])[0]['text']
+                self.assertEqual(got, f'Coach {name} suggests: {text}')
+
+    def test_two_of_a_name_with_another_choice_are_two_choices(self):
+        def entries(key, one, two):
+            pair = [offer(f'#{i}', 'card', 'Petrified Hamlet', zone='Battlefield') for i in (0, 1)]
+            pair[0]['card'][key], pair[1]['card'][key] = one, two
+            return len(pure(['choices', view('choose', pair)])[0])
+
+        self.assertEqual(entries('chosenName', 'Opt', 'Shock'), 2)
+        self.assertEqual(entries('chosenColors', 'W', 'U'), 2)
+        self.assertEqual(entries('chosenName', 'Opt', 'Opt'), 1)
 
     def test_the_suggested_move_is_marked(self):
         self.played('coachMarks')
