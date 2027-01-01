@@ -109,5 +109,4 @@ About 180 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Should a refused line come back in the same phase?** Without the list above it would have to wait for the next turn, as for a model. Suggestion: as written, so that a person who gets one more land can try again at once.
-2. **Is a Butcher Orgg that deals its damage like any other creature good enough?** Dividing it among the other player's creatures would be right, and needs a question of its own. Suggestion: yes, because it is one old card, and the game no longer ends.
+None
