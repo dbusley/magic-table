@@ -137,7 +137,7 @@ diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,2841 @@
+@@ -0,0 +1,2844 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -2018,6 +2018,9 @@ new file mode 100644
 +    int place = from == null ? 0 : from.getCards().indexOf(card);
 +    int waiting = getGame().getTriggerHandler().getWaitingTriggerCount();
 +    boolean frozen = getGame().getStack().isFrozen();
++    // An ability is the same object each time: what paid its last use is not given back.
++    sa.clearManaPaid();
++    sa.getPayingManaAbilities().clear();
 +    return () -> {
 +      CostPayment none = new CostPayment(sa.getPayCosts(), sa);
 +      GameActionUtil.rollbackAbility(sa, from, place, none, card, waiting);

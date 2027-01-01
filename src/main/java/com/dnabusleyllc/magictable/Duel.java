@@ -464,8 +464,11 @@ public class Duel {
   static String spectate(Game g) {
     // While a cost of a spell is asked, the board is shown as before the card left its place.
     for (Player p : g.getPlayers())
-      if (p.getController() instanceof ClaudeController c && c.held != null)
-        return c.held.picture();
+      if (p.getController() instanceof ClaudeController c) {
+        // Read once: the game's thread may let go of it meanwhile.
+        ClaudeController.Held held = c.held;
+        if (held != null) return held.picture();
+      }
     for (int t = 0; t < 6; t++)
       try {
         Map<String, String> info = new TreeMap<>();

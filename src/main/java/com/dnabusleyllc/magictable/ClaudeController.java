@@ -1878,6 +1878,9 @@ public class ClaudeController extends PlayerControllerAi {
     int place = from == null ? 0 : from.getCards().indexOf(card);
     int waiting = getGame().getTriggerHandler().getWaitingTriggerCount();
     boolean frozen = getGame().getStack().isFrozen();
+    // An ability is the same object each time: what paid its last use is not given back.
+    sa.clearManaPaid();
+    sa.getPayingManaAbilities().clear();
     return () -> {
       CostPayment none = new CostPayment(sa.getPayCosts(), sa);
       GameActionUtil.rollbackAbility(sa, from, place, none, card, waiting);

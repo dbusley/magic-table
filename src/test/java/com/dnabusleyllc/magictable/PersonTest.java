@@ -2792,6 +2792,35 @@ class PersonTest {
   }
 
   @Test
+  void goingBackGivesNothingOfAnEarlierUse() {
+    // What paid the first use, what is there for the second, whether the first has resolved, and
+    // whether the second is refused where it would be taken back.
+    record Use(String first, String second, boolean resolved, boolean refused) {}
+    for (Use use :
+        List.of(
+            new Use("Wastes", "Wastes", true, false),
+            new Use("c_a_treasure_sac", "c_a_treasure_sac", true, false),
+            new Use("Wastes", "Wastes", false, false),
+            new Use("Wastes", "c_a_treasure_sac", true, true))) {
+      Board b = new Board(true);
+      // So that they are asked while their own ability is on the stack.
+      b.seat.fullControl = true;
+      b.yours("Claws of Gix");
+      Card one = b.yours("Ornithopter");
+      b.yours("Ornithopter");
+      Function<String, Card> source = name -> name.equals("Wastes") ? b.yours(name) : b.token(name);
+      source.apply(use.first());
+      pay(b, line(b, "activate Claws of Gix"), "id" + one.getId());
+      if (use.resolved()) b.game.getStack().resolveStack();
+      Card second = source.apply(use.second());
+      String before = everything(b) + " pool " + b.you.getManaPool().totalMana();
+      pay(b, line(b, "activate Claws of Gix"), use.refused() ? "id" + second.getId() : "none");
+      assertEquals(use.refused(), b.text().contains("!! The game could not pay this."), b.text());
+      assertEquals(before, everything(b) + " pool " + b.you.getManaPool().totalMana(), use + "");
+    }
+  }
+
+  @Test
   void costsGoOnAfterAnError() {
     Board b = new Board(true);
     b.yours("Grizzly Bears");
