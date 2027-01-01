@@ -2,7 +2,7 @@
 id: "108-see-what-came-and-went"
 title: "See what the other player put down, and what it does"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "093-lands-at-a-glance"
   - "101-commander-and-the-board-in-view"
