@@ -96,4 +96,4 @@ After this spec the Hole says what is under it, and the exiled card says what ho
 
 ## 7. Open questions
 
-1. **Which cards count as held?** Forge links every card with what exiled it, also where it no longer matters. Showing all would give long lists under some creatures. Suggestion: only cards that come back, and those that the permanent's own text speaks of later.
+None
