@@ -1,7 +1,7 @@
 ---
 id: "095-see-what-you-choose"
 title: "See what you choose from, and what the other player chose"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "075-see-what-a-card-really-is"
@@ -13,6 +13,9 @@ touches:
   - "src/main/java/com/dnabusleyllc/magictable/Duel.java"
   - "src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java"
   - "src/test/java/com/dnabusleyllc/magictable/PersonTest.java"
+  - "app/src/main/java/com/dnabusleyllc/magictable/app/Table.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/WebTest.java"
   - "runtime.zip"
   - "viewer.html"
   - "tests/test_viewer.py"
@@ -41,7 +44,7 @@ From a second friend's games on 2026-12-30, and from the owner:
 - What models and Claude agents are asked or told. Their titles, menus and prompts stay.
 - Questions about cards on the battlefield or in one's own hand. They are chosen on the board.
 - A new way to search a whole library. A list of more than 12 cards stays a list.
-- Downloading pictures that the page does not have.
+- Downloading pictures that the page does not have, except those of the cards a player chooses from, for that player.
 
 ## 3. Interfaces
 
@@ -50,6 +53,10 @@ From a second friend's games on 2026-12-30, and from the owner:
 A second new field is `kind` in the view and `kd` in the picture: `spell`, `ability` for one that a player activated, or `trigger`. The table takes it from the ability itself, so the page no longer has to find it in the log.
 
 **A card** in the view (`SeatView.Shown`) has two new fields, `chosenName` and `chosenColors`, and in a picture `cn` and `cc`: the card name that was chosen for it, such as `Watery Grave`, and the colors, as letters of `WUBRG`. Without a choice they are `""`, or left out of the picture. They come from Forge's public view of the card, as `chosenType` does. **`ct` in the picture is taken from there too:** today it is the card's own field, which also holds a type that was chosen in secret. A card that is face down has none of the three.
+
+**The app** (`Table.java`) passes on only the fields of a card that it knows. In a game with a person it now passes on `ct`, `cn` and `cc` too, for cards on the battlefield only. They are safe to pass on because `Duel.java` takes them from Forge's public view. The tests that put a secret into `ct` put it into a field that is still not passed on.
+
+The app describes the cards that a player sees in the picture, so that the page can find their pictures. It now describes the cards in that player's open question too, for that player alone: not for the other player, and not for who watches.
 
 **The questions do not change.** `Put into GRAVEYARD (rest stays on top)` and `Put into BOTTOM (rest stays on top)` are answered with the cards that go away, as today. Only the page shows them in another way.
 
@@ -148,16 +155,21 @@ If the page cannot tell which kind of question it is, it shows the list, as toda
   Check: src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java::spellAbilityOrTrigger
 - **AC-14** The three look and read as section 4 says, for both players, for who watches and in a replay. Only the spell moves as a card. An old replay without `kd` shows them as today.
   Check: tests/test_viewer.py::Seat.test_an_ability_is_no_spell
+- **AC-15** In a game with a person the app passes on `ct`, `cn` and `cc` of a card on the battlefield to both players and to who watches, and never those of a card in a hand, a library or in exile. Any other field that it does not know is still left out.
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java::chosenThingsReachThePage
+- **AC-16** The cards of an open question are described for the player who is asked. The other player and who watches get nothing about them, neither a name nor a text nor an address of a picture, before, during and after.
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java::onlyTheAskedPlayerGetsTheCards
 
 ## 6. Context files
 
 - `ClaudeController.java`: `arrangeForScry`, `arrangeForSurveil` and `split`, for the titles, and `chooseModeForAbility`. It does not change.
 - `SeatView.java`: `OnStack`, and where `Duel.java` writes `"stack"`. Forge: the list of chosen parts of a `SpellAbility`.
+- `Table.java` in `app/`: `CARD`, `seen`, `player` and `describe`.
 - `viewer.html`: `build`, `pane`, `choices`, `TITLES`, `openCard`, the pictures of spec 074, and the bar with `in hand`.
 
 If spec 089 is built first, the page is in `page/`.
 
-About 370 lines of code are expected, 70 of them in Java.
+About 390 lines of code are expected, 90 of them in Java.
 
 ## 7. Open questions
 
