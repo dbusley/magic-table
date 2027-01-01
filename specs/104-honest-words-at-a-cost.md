@@ -124,5 +124,4 @@ About 200 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Should `No target` ask once more before it casts the spell for nothing?** The word is honest then, but a slip still costs a card. Suggestion: no second question, because `Take it back` will stand beside it once spec 099 is built.
-2. **Should the coach's wrong reading of a face-down card's number be repaired here?** `coach.py` looks for digits only, and Forge writes `H3`. Suggestion: no. It belongs to what the coach reads, so it goes to spec 091 if you agree to that change there, or waits.
+None
