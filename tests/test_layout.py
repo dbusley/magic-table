@@ -721,9 +721,10 @@ const ends=async([w,h,who])=>{const{T,at,cdp,run,until,comes,check}=await open([
   T.over={live:false,result:'Ben wins on turn 7',ended:'life',people:seated?['Ada']:null};
   await until(`!!document.querySelector('#end')`);await sleep(600);
   // the line for a friend and Play again, which this server has no game for
-  if(seated)await run(`(()=>{const e=document.querySelector('${who=='a friend'?'#later':'#rematch'}');e.hidden=false;
-    if(e.id=='later')e.textContent='Keep this page open. If your friend starts another game, it begins here.'})()`);
-  const got=await run(ENDED),told=`${name} ${JSON.stringify(got)}`;
+  // shown and measured in one call: the page hides the button again when it next asks the server
+  const shown=seated?`(()=>{const e=document.querySelector('${who=='a friend'?'#later':'#rematch'}');e.hidden=false;
+    if(e.id=='later')e.textContent='Keep this page open. If your friend starts another game, it begins here.'})(),`:'';
+  const got=await run(shown+ENDED),told=`${name} ${JSON.stringify(got)}`;
   check(got.lines&&got.lines.length==3&&got.lines[0]==(seated?'You lose':'Ben wins')&&got.first>got.next,`${told} the lines`);
   check(got.wide<=0&&got.cut&&!got.cut.length&&!got.over,`${told} cut or covered`);
   check(got.below&&got.below.length==(seated?1:0)&&got.below.every(x=>x),`${told} below`);

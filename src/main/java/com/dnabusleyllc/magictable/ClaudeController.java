@@ -564,8 +564,11 @@ public class ClaudeController extends PlayerControllerAi {
     int n = l.size();
     for (int i = n - 1 - logSeen; i >= 0; i--) {
       String s = l.get(i).toString();
-      // A person is told the blocks of an entry that also says who was not blocked.
-      if (seat.person && s.startsWith("Combat: "))
+      // A person is told the blocks of an entry that also says who was not blocked. Such an entry
+      // is marked, as the coach is not told it (spec 105).
+      boolean unblocked =
+          seat.person && s.startsWith("Combat: ") && s.matches("(?s).* didn.t block .*");
+      if (unblocked)
         s =
             "Combat: "
                 + s.substring(8)
@@ -578,7 +581,7 @@ public class ClaudeController extends PlayerControllerAi {
                   + " Result|Player Control):?.*|.* didn.t block .*")
           && OpenLog.open(s)) {
         out.println("  | " + s);
-        say("log", s);
+        said.add(new SeatView.Said("log", s, unblocked ? "unblocked" : "", List.of(), 0));
       }
     }
     logSeen = n;

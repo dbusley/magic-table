@@ -338,7 +338,7 @@ for(const full of costsAfter(entryLines(f.log))){const kind=(/^([A-Za-z ]+): /.e
 if(said)add('','= '+said,'',n).res=1;
 else if(wasted(full))add('',wasted(full),'',n).res=1;
 else if(kind=='Zone Change'&&/^Send countered spell to /.test(line)){const x=countered.find(x=>!x.ability);if(x)tell(x,n)}
-else if(kind=='Resolve Stack'&&/ - Counter |\bcounter (it|that)\b/.test(line)&&countered.some(x=>x.ability))tell(countered.find(x=>x.ability),n)
+else if(kind=='Resolve Stack'&&/ - Counter |\bcounter (it|that)\b|^An ability is countered\.$/.test(line)&&countered.some(x=>x.ability))tell(countered.find(x=>x.ability),n)
 else if(kind=='Turn'&&(m=/^Turn (\d+) \((.*)\)/.exec(line))){turn=+m[1];active=m[2]}
 else if(kind=='Damage'&&(m=/^(.*?)(?: \(\d+\))? deals \d+ (non-combat |combat )?damage to (.*?)\.?$/.exec(line))){
 if(m[2]=='combat ')continue;const id=(/\((\d+)\)$/.exec(m[3])||[])[1];

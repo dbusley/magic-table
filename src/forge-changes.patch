@@ -137,7 +137,7 @@ diff --git a/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController
 new file mode 100644
 --- /dev/null
 +++ b/forge-ai/src/main/java/com/dnabusleyllc/magictable/ClaudeController.java
-@@ -0,0 +1,2968 @@
+@@ -0,0 +1,2971 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +package com.dnabusleyllc.magictable;
 +
@@ -704,8 +704,11 @@ new file mode 100644
 +    int n = l.size();
 +    for (int i = n - 1 - logSeen; i >= 0; i--) {
 +      String s = l.get(i).toString();
-+      // A person is told the blocks of an entry that also says who was not blocked.
-+      if (seat.person && s.startsWith("Combat: "))
++      // A person is told the blocks of an entry that also says who was not blocked. Such an entry
++      // is marked, as the coach is not told it (spec 105).
++      boolean unblocked =
++          seat.person && s.startsWith("Combat: ") && s.matches("(?s).* didn.t block .*");
++      if (unblocked)
 +        s =
 +            "Combat: "
 +                + s.substring(8)
@@ -718,7 +721,7 @@ new file mode 100644
 +                  + " Result|Player Control):?.*|.* didn.t block .*")
 +          && OpenLog.open(s)) {
 +        out.println("  | " + s);
-+        say("log", s);
++        said.add(new SeatView.Said("log", s, unblocked ? "unblocked" : "", List.of(), 0));
 +      }
 +    }
 +    logSeen = n;

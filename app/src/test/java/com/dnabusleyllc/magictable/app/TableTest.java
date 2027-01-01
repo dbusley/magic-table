@@ -1130,6 +1130,68 @@ class TableTest {
     }
   }
 
+  @Test
+  void aCounteredAbilityIsPlacedByAFixedText() {
+    String cast = "Add To Stack: Ben cast Disallow targeting [Ada's ability]";
+    String disallow = "Resolve Stack: Disallow (5) - Counter Sedgemoor Witch (164)'s ability.";
+    String ward =
+        "Resolve Stack: Ward\u2014Pay 3 life. (Whenever this permanent becomes the target of a spell"
+            + " or ability an opponent controls, counter it unless that player pays 3 life.)"
+            + " [Source: Cryptic Command (19), Target: Sedgemoor Witch (151)]";
+    String spell = "Resolve Stack: Counterspell (9) - Counter Llanowar Elves (153).";
+    String draw = "Resolve Stack: Opt (3) - Scry 1. Draw a card.";
+    String attack = "Combat: Ben assigned Bear (1) to attack Ada.";
+    ObjectNode picture = PersonTest.object(PersonTest.EARLY);
+    ArrayNode log = picture.putArray("log");
+    List.of(cast, disallow, ward, spell, draw, attack).forEach(log::add);
+    String text = "Resolve Stack: An ability is countered.";
+    // Ada, Ben, who may be a friend, and who watches.
+    for (String viewer : List.of("Ada", "Ben", "")) {
+      picture.remove("countered");
+      assertEquals(List.of(cast, attack), lines(Table.seen(picture, viewer)), viewer);
+      // A countered spell has its line from Forge.
+      picture.putArray("countered").addObject().put("n", "Llanowar Elves").put("by", "Ada");
+      assertEquals(List.of(cast, attack), lines(Table.seen(picture, viewer)), viewer);
+      picture.withArray("countered").addObject().put("n", "Witch").put("by", "Ada").put("ability", true);
+      ObjectNode seen = Table.seen(picture, viewer);
+      assertEquals(List.of(cast, text, text, attack), lines(seen), viewer);
+      assertFalse(seen.toString().contains("Disallow (5)"), viewer);
+      assertFalse(seen.toString().contains("Cryptic Command (19)"), viewer);
+    }
+  }
+
+  private static List<String> lines(ObjectNode seen) {
+    return seen.get("log").valueStream().map(JsonNode::asString).toList();
+  }
+
+  @Test
+  void theCoachReadsWhatItReadBefore() {
+    String unblocked = "{\"kind\":\"log\",\"text\":\"Combat: x\",\"zone\":\"unblocked\"}";
+    String log = "{\"kind\":\"log\",\"text\":\"Turn: x\",\"zone\":\"\"}";
+    String view = "{\"question\":{\"title\":\"%s\"},\"said\":[%s]}";
+    String news = "{\"kind\":\"countered\",\"text\":\"Ben Shock\"},{\"kind\":\"chose\",\"text\":\"x\"}";
+    for (List<String> title :
+        List.of(
+            List.of(
+                "Pay {2} for Tolarian Terror: ? If not, your Shock is countered.",
+                "Pay {2} for Tolarian Terror: ?"),
+            List.of(
+                "Pay Pay 3 life for Sedgemoor Witch: ? If not, your ability of Deceit is countered.",
+                "Pay Pay 3 life for Sedgemoor Witch: ?"),
+            List.of(
+                "Pay {2} for a face-down card: ? If not, your Shock is countered.",
+                "Pay {2} for : ?"),
+            List.of("Pay {1} for Rhystic Study: ?", "Pay {1} for Rhystic Study: ?"))) {
+      ObjectNode shown =
+          PersonTest.object(
+              view.formatted(title.get(0), String.join(",", log, unblocked, news)));
+      ObjectNode before = PersonTest.object(view.formatted(title.get(1), log));
+      assertEquals(before, Table.forCoach(shown));
+      // The person's own view keeps all of it.
+      assertEquals(4, shown.get("said").size());
+    }
+  }
+
   /** A question with these cards of a library to choose from, as SeatView writes them. */
   private static String offers(String... names) {
     ObjectNode view = PersonTest.object(PersonTest.KEEP);

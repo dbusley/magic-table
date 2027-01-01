@@ -8880,6 +8880,9 @@ class Seat(unittest.TestCase):
             "Resolve Stack: Disallow (5) - Counter Sedgemoor Witch (164)'s ability.",
             'Resolve Stack: Ward\u2014Pay 3 life. (Whenever this permanent becomes the target of a '
             'spell or ability an opponent controls, counter it unless that player pays 3 life.)',
+            # what Table.seen gives in place of both while a person plays
+            # (TableTest.aCounteredAbilityIsPlacedByAFixedText)
+            'Resolve Stack: An ability is countered.',
         ):
             log = ['Add To Stack: Ada cast Disallow targeting [Bear (3)]', resolved, attack]
             told = [a['text'] for a in pure(['actions', [frame(0, log, countered=news)], [], {}, 0])[0]]

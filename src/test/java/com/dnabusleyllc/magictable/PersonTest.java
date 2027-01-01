@@ -3137,32 +3137,44 @@ class PersonTest {
 
   @Test
   void everyBlockIsTold() throws Exception {
-    Map<Boolean, List<String>> blocks = new HashMap<>();
-    for (boolean person : List.of(true, false)) {
-      Board b = new Board(GameType.Constructed, person, "Ada");
-      Card wall = b.yours("Wall of Stone");
-      // Something to play, so that there is a question after the blocks.
-      b.yours("Mountain");
-      b.inHand("Shock");
-      b.theyAttack(b.theirs("Grizzly Bears"), b.theirs("Runeclaw Bear"));
-      b.game.getPhaseHandler().setPriority(b.them);
-      List<String> said = new ArrayList<>();
-      b.play(
-          () -> b.at(PhaseType.COMBAT_DAMAGE, false),
-          (seat, view) -> {
-            Map<String, Object> q = map(view.get("question"));
-            if (view.containsKey("said"))
-              for (Object x : list(view, "said")) said.add(str(map(x), "text"));
-            return str(q, "kind").equals("block") ? "#0" : "pass";
-          });
-      blocks.put(person, said.stream().filter(x -> x.startsWith("Combat: ")).toList());
-      assertTrue(wall.isInPlay());
+    // With two attackers one is not blocked, and with one every attacker is.
+    for (int attackers : List.of(2, 1)) {
+      Map<Boolean, List<String>> blocks = new HashMap<>();
+      for (boolean person : List.of(true, false)) {
+        Board b = new Board(GameType.Constructed, person, "Ada");
+        Card wall = b.yours("Wall of Stone");
+        // Something to play, so that there is a question after the blocks.
+        b.yours("Mountain");
+        b.inHand("Shock");
+        Card bears = b.theirs("Grizzly Bears");
+        if (attackers == 2) b.theyAttack(bears, b.theirs("Runeclaw Bear"));
+        else b.theyAttack(bears);
+        b.game.getPhaseHandler().setPriority(b.them);
+        List<String> said = new ArrayList<>();
+        b.play(
+            () -> b.at(PhaseType.COMBAT_DAMAGE, false),
+            (seat, view) -> {
+              Map<String, Object> q = map(view.get("question"));
+              if (view.containsKey("said"))
+                for (Object x : list(view, "said")) {
+                  String text = str(map(x), "text");
+                  if (text.startsWith("Combat: "))
+                    said.add(str(map(x), "zone") + "|" + text);
+                }
+              return str(q, "kind").equals("block") ? "#0" : "pass";
+            });
+        blocks.put(person, said);
+        assertTrue(wall.isInPlay());
+      }
+      String block = "Combat: Ada assigned Wall of Stone .* to block .*";
+      // The mark is for the app, which does not give the coach what was left out before.
+      String mark = attackers == 2 ? "unblocked" : "";
+      List<String> person = blocks.get(true);
+      assertTrue(
+          person.stream().anyMatch(x -> x.matches(mark + "\\|" + block)), blocks.toString());
+      // A model's seat drops the whole entry where somebody was not blocked, as it did.
+      assertEquals(
+          attackers == 2 ? List.of() : person, blocks.get(false), blocks.toString());
     }
-    assertEquals(1, blocks.get(true).size(), blocks.toString());
-    assertTrue(
-        blocks.get(true).get(0).matches("Combat: Ada assigned Wall of Stone .* to block .*"),
-        blocks.toString());
-    // A model's seat drops the whole entry, as it did.
-    assertEquals(List.of(), blocks.get(false));
   }
 }

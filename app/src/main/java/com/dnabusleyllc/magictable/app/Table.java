@@ -98,6 +98,14 @@ final class Table {
   private static final Set<String> NOW = Set.of("as", "type", "text");
   // What was countered, and which modes were chosen (spec 105).
   private static final Set<String> NEWS = Set.of("n", "by", "ability", "mo");
+  // Forge's line of something that counters, which OpenLog does not open. The page puts a countered
+  // ability there, so it gets this in its place, which says no more than `countered` does.
+  private static final Pattern COUNTERS =
+      Pattern.compile("(?s)Resolve Stack: .*( - Counter [^\\n]*ability|\\bcounter (it|that)\\b).*");
+  private static final String COUNTERED = "Resolve Stack: An ability is countered.";
+  // The sentence of spec 105 after the question whether to pay.
+  private static final Pattern WARD =
+      Pattern.compile("^(Pay .*: \\?) If not, your .* is countered\\.$");
 
   // viewer.NAMES.
   private static final Map<String, String> NAMES =
@@ -605,16 +613,27 @@ final class Table {
     }
   }
 
-  /** The view as the coach reads it: without what spec 105 added, which it does not know. */
-  private static ObjectNode forCoach(ObjectNode view) {
+  /** The view as the coach reads it: as it was before spec 105, whose words it does not know. */
+  static ObjectNode forCoach(ObjectNode view) {
     ObjectNode some = view.deepCopy();
     if (some.get("said") instanceof ArrayNode said) {
       for (int i = said.size() - 1; i >= 0; i--) {
         String kind = said.get(i).path("kind").asString("");
-        if (kind.equals("countered") || kind.equals("chose")) {
+        // "unblocked": the blocks of an entry that was left out whole before.
+        if (kind.equals("countered")
+            || kind.equals("chose")
+            || said.get(i).path("zone").asString("").equals("unblocked")) {
           said.remove(i);
         }
       }
+    }
+    if (some.get("question") instanceof ObjectNode question && question.has("title")) {
+      String title = question.get("title").asString("");
+      question.put(
+          "title",
+          WARD.matcher(title)
+              .replaceFirst("$1")
+              .replaceFirst(" for a face-down card: \\?$", " for : ?"));
     }
     return some;
   }
@@ -852,9 +871,13 @@ final class Table {
         }
       } else if (name.equals("log") && field.getValue() instanceof ArrayNode log) {
         ArrayNode lines = seen.putArray(name);
+        boolean ability =
+            picture.path("countered").valueStream().anyMatch(x -> x.path("ability").asBoolean());
         for (JsonNode line : log) {
           if (line.isString() && open(line.asString())) {
             lines.add(line);
+          } else if (ability && COUNTERS.matcher(line.asString("")).matches()) {
+            lines.add(COUNTERED);
           }
         }
       } else if (name.equals("players") && field.getValue() instanceof ArrayNode players) {
