@@ -2,7 +2,7 @@
 id: "101-commander-and-the-board-in-view"
 title: "Commander in plain sight, a board that stays still, and refusals with a reason"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "097-commanders-with-a-friend"
   - "088-say-what-happened"
