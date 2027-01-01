@@ -540,3 +540,4 @@ Not specs yet. In the order that seems most useful.
 91. **What a card holds in exile.** Portable Hole says on the board what it took, and the exiled card says what holds it. Noticed by the owner in a game on 2027-01-01. Drafted as spec 112.
 92. **Card pictures on the stack.** The top of the stack shows its card, and what lies below has a small picture. The owner's wish during a game on 2027-01-01. Drafted as spec 113.
 93. **Ask before an extra cost.** Casualty, conspire, offspring, multikicker, replicate, squad and harmonize are a choice for a person. Until then Forge's AI answers, and always pays. Found by the owner in a game on 2027-01-01. Drafted as spec 114.
+94. **Put a card where it goes.** For scry and surveil a card is dragged to the other pile, or the empty place there is clicked. From the owner's game on 2027-01-01. Drafted as spec 115.
