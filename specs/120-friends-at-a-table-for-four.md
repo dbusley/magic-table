@@ -2,7 +2,7 @@
 id: "120-friends-at-a-table-for-four"
 title: "Commander for four: the menu, and up to three friends"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "110-host-a-friend-from-windows"
   - "118-four-at-the-table"
