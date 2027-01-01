@@ -2,7 +2,7 @@
 id: "095-see-what-you-choose"
 title: "See what you choose from, and what the other player chose"
 version: 2
-status: approved
+status: implemented
 depends_on:
   - "075-see-what-a-card-really-is"
   - "074-card-pictures-for-a-friend"

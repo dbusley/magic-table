@@ -47,7 +47,7 @@ const asks={main:ask(['pass','next','turn']),second:ask(['pass','next','turn'],{
 const frame={turn:7,phase:'MAIN1',active:'Ada',at:0,nlog:1,log:['Turn: Turn 7 (Ada)'],stack:[],players:[you,them].map(p=>({name:p.name,life:p.life,lib:p.library,
   hand:p==you?hand.map((n,i)=>({i:100+i,n})):[1,2,3,4].map(()=>({i:0,n:''})),gy:[],ex:[],bf:p.battlefield.map(c=>Object.assign({i:c.id,n:c.name},c.creature?{pt:'2/2'}:{l:1}))}))};
 // a server for each size, so that the sizes are measured at the same time
-const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null,full=false,over=null;const frames=[frame],posts=[];
+const table=()=>{let decision=0,view=null,refuse='',has=0,coach=null,full=false,over=null,down=false;const frames=[frame],posts=[];
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   const send=(type,body)=>{res.writeHead(200,{'Content-Type':type});res.end(body)},json=x=>send('application/json',JSON.stringify(x));
   if(u.pathname=='/')return send('text/html; charset=utf-8',page);
@@ -56,11 +56,12 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
   if(u.pathname=='/options')return json({launch:true,running:true,person:true,note:'',error:'',decks:[],models:[]});
   if(req.method=='POST'){let body='';req.on('data',d=>body+=d);return req.on('end',()=>{if(req.url=='/answer')posts.push(JSON.parse(body).answer);if(!refuse)decision=0;json({error:refuse})})}
   if(u.pathname!='/game'){res.writeHead(404);return res.end()}
+  if(down)return req.socket.destroy();
   const a={id:'g1',live:true,frames:frames.slice(+u.searchParams.get('from')),feed:[],cards,result:'',record:'',over:'',pictures:keys,people:['Ada'],pilots:['you',"Forge's AI"],decks:['Mono-Red','Auras']};
   if(u.searchParams.get('as')){has=+u.searchParams.get('decision');a.seat={name:'Ada',decision,pictures:1,problem:'',revealed:[],fullControl:full};if(coach)a.seat.coach=coach;if(decision&&decision!=+u.searchParams.get('decision'))a.seat.view=view}
   if(a.seat&&a.seat.view&&a.seat.view.offers)a.seat.names=a.seat.view.offers;
   json(Object.assign(a,over))});
-return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set coach(c){coach=c},set full(f){full=f},set over(o){over=o}}};
+return{server,frames,posts,get decision(){return decision},set decision(d){decision=d},get has(){return has},set view(v){view=v},set refuse(r){refuse=r},set down(d){down=d},refusal:()=>refuse,set coach(c){coach=c},set full(f){full=f},set over(o){over=o}}};
 
 // Scroll bars that take room, or none, whatever is plugged in. A Mac shows them for good only with a mouse, unless the
 // program is told: the argument is for this browser alone and changes no setting. It takes the place of the first page,
@@ -1100,6 +1101,164 @@ FACES_PAGE = script(
 CURVE_PAGE = MEASURE.split('try{await Promise.all(')[0] + CURVE
 
 
+# spec 095: large cards to choose from, and the two piles of surveil, worked with a mouse
+CHOOSE = r"""
+const LIB=Array.from({length:12},(_,i)=>({id:200+i,name:['Opt','Manifold Mouse','Kumano Faces Kakkazan'][i%3]+(i>2?' '+i:''),zone:'Library',mine:true}));
+LIB.forEach((c,i)=>{cards[c.name]={cost:'{3}{U}{U}',type:'Legendary Enchantment Creature - Human Shaman',text:'When this creature enters, draw two cards, then discard two cards. When you discard a nonland card this way, it deals damage to target creature.\nFlash'};
+  if(i%2)keys[c.name]=(100+i).toString(16).padStart(32,'0')});
+const picking=(n,title,min,max)=>{const some=LIB.slice(0,n);return ask([],{cards,question:{kind:'choose',title,min,max,choices:some.map((card,i)=>({id:'#'+i,kind:'card',label:card.name,card}))}})};
+const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size);
+  const mouse=async(type,x,y)=>cdp('Input.dispatchMouseEvent',{type,x,y,button:type=='mouseMoved'?'none':'left',clickCount:1});
+  // where the mouse has to go for the nth of these, after the window is scrolled to it, or null if something else is there
+  const spot=(sel,k)=>run(`(()=>{const e=document.querySelectorAll('${sel}')[${k}];if(!e||!e.getClientRects().length)return null;e.scrollIntoView({block:'nearest'});
+    const r=e.getBoundingClientRect(),w=document.querySelector('#ch').getBoundingClientRect(),bar=document.querySelector('#paying').getBoundingClientRect();
+    // a card that is higher than the room below the bar is clicked in the part that shows
+    const card=e.closest('#ch')&&!e.closest('#paying'),x=r.left+r.width/2,y=(Math.max(r.top,card?bar.bottom:0)+Math.min(r.bottom,innerHeight,card?w.bottom:innerHeight))/2,hit=document.elementFromPoint(x,y);
+    return hit&&e.contains(hit)?[x,y]:null})()`);
+  const click=async(sel,k=0)=>{const to=await spot(sel,k);check(to,`${at}: no way to ${sel} ${k}`);if(!to)return;
+    await mouse('mouseMoved',to[0],to[1]);await mouse('mousePressed',to[0],to[1]);await mouse('mouseReleased',to[0],to[1]);await sleep(150)};
+  const FIT=`(()=>{const ch=document.querySelector('#ch'),w=ch.getBoundingClientRect(),out=[];
+    if(!ch.classList.contains('large')||ch.hidden)out.push('no window');
+    if(w.left<-.5||w.right>innerWidth+.5||w.top<-.5||w.bottom>innerHeight+.5)out.push('window outside: '+[w.left,w.top,w.right,w.bottom]);
+    if(ch.scrollWidth>ch.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1)out.push('too wide');
+    for(const b of ch.querySelectorAll('.big')){const r=b.getBoundingClientRect(),f=b.querySelector('.cf').getBoundingClientRect();
+      if(r.left<w.left-.5||r.right>w.right+.5||f.left<r.left-.5||f.right>r.right+.5)out.push('cut: '+b.textContent.slice(0,30));
+      if(Math.round(f.width)!=(innerWidth<900?120:150))out.push('card '+f.width+' wide');
+      // a picture is the whole card, with no frame around it
+      const img=b.querySelector('.cf>img'),i=img&&img.getBoundingClientRect();if(img&&(Math.abs(i.width-f.width)>.5||Math.abs(i.height-f.height)>.5))out.push('picture '+i.width+' wide in '+f.width)}
+    if(!ch.querySelector('.what').textContent)out.push('no question');
+    // a player's face (spec 100) is a layer of its own, and goes below the window
+    for(const e of document.querySelectorAll('.side .face')){const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+      if(x>w.left&&x<w.right&&y>w.top&&y<w.bottom&&e.contains(document.elementFromPoint(x,y)))out.push('a face over the window')}
+    for(const b of ch.querySelectorAll('#paying button')){const r=b.getBoundingClientRect();if(b.scrollWidth>b.clientWidth+1||r.bottom>w.bottom+.5||r.right>w.right+.5)out.push('button '+b.textContent)}
+    return out})()`;
+  await comes(asks.main);const high=`document.querySelector('#ask').offsetHeight`,before=await run(high);
+  // in the normal window a surveil of 2, 3 or 5 and a look at 7 are seen whole: headings, cards and button, with no scroll
+  const WHOLE=`(()=>{const ch=document.querySelector('#ch'),all=[...ch.querySelectorAll('.big')];all.at(-1).focus();const w=ch.getBoundingClientRect();
+    return{scrolled:ch.scrollTop,high:[ch.scrollHeight,ch.clientHeight],cut:[...ch.querySelectorAll('h3,.pile2 p:not([hidden]),.big,.cf,#paying button')].filter(e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+2);
+      return r.top<w.top||r.bottom>w.bottom+.5||!h||!e.contains(h)}).map(e=>e.textContent.slice(0,30))}})()`;
+  const GRAVE='Put into GRAVEYARD (rest stays on top)';
+  if(size[0]==1440)for(const[n,title]of[[2,GRAVE],[3,GRAVE],[5,GRAVE],[7,'Which card?']]){
+    await comes(picking(n,title,0,title==GRAVE?n:1));await sleep(500);const got=await run(WHOLE);
+    check(!got.scrolled&&!got.cut.length&&got.high[0]<=got.high[1]+1,`${at} ${n} whole: ${JSON.stringify(got)}`)}
+  // the strip lies under the window: a refused answer and the coach's line are on top on the window too
+  await comes(picking(12,GRAVE,0,12));
+  T.coach={state:'ready',model:'m',measured:'',decision:T.decision,picks:['#0'],why:'',problem:''};T.refuse='That is not an answer to this question.';await sleep(900);
+  await click('#paying button');await sleep(900);
+  const ONTOP=sel=>`(()=>{const e=document.querySelector('#ch ${sel}');if(!e||!e.textContent)return'';const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+Math.min(20,r.width/2),r.top+r.height/2);
+    return!!h&&e.contains(h)?e.textContent:'covered'})()`;
+  const said=[await run(ONTOP('.told')),await run(ONTOP('.coached'))];
+  check(said[0]==T.refusal()&&/^Coach /.test(said[1]),`${at} on the window: ${JSON.stringify(said)}`);
+  T.refuse='';T.coach=null;await comes(picking(2,GRAVE,0,2));await sleep(500);
+  check(await run(ONTOP('.told'))=='',`${at}: the message stays`);
+  // without the server the window stays on top, not pale, with what is wrong on it, and so does the one for a card name
+  const ONTOP_ALL=`(()=>{const ch=document.querySelector('#ch'),under=[];let pale=1;for(let e=ch;e;e=e.parentElement)pale*=+getComputedStyle(e).opacity;
+    ch.scrollIntoView({block:'nearest'});const r=ch.getBoundingClientRect();
+    for(let i=1;i<10;i++)for(let k=1;k<10;k++){const h=document.elementFromPoint(r.left+r.width*i/10,r.top+r.height*k/10);if(h&&!ch.contains(h)&&h.id!='fold')under.push(h.id||h.className||h.tagName)}
+    const t=ch.querySelector('.told');if(t){t.scrollIntoView({block:'nearest'});const b=t.getBoundingClientRect(),h=document.elementFromPoint(b.left+10,b.top+b.height/2);if(!t.textContent.includes('Lost the connection')||!t.contains(h))under.push('message')}
+    return{shown:!ch.hidden&&r.height>20,high:r.height,pale,under:[...new Set(under)],off:document.querySelector('#ask').classList.contains('off')}})()`;
+  for(const[what,question]of[['cards',picking(12,GRAVE,0,12)],['name',ask([],{cards,question:{kind:'name',title:'Name a card for Pithing Needle',min:1,max:1,choices:[]}})]]){
+    await comes(question);await sleep(500);T.down=true;await sleep(1800);
+    const got=await run(ONTOP_ALL);check(got.off&&got.shown&&got.pale==1&&!got.under.length,`${at} lost with the ${what} window: ${JSON.stringify(got)}`);
+    T.down=false;await sleep(1500)}
+  // what has to be scrolled keeps the buttons and the headings of the piles in sight
+  await comes(picking(12,GRAVE,0,12));await sleep(500);
+  const held=await run(`(()=>{const ch=document.querySelector('#ch'),first=ch.querySelector('.pile2'),all=first.querySelectorAll('.big');ch.scrollTop=0;all[all.length-1].scrollIntoView({block:'end'});
+    const w=ch.getBoundingClientRect(),seen=e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.top>=w.top&&r.bottom<=w.bottom+.5&&!!h&&e.contains(h)};
+    return{scrolled:ch.scrollTop,head:seen(first.querySelector('h3')),button:seen(ch.querySelector('#paying button:not(.hide)'))}})()`);
+  check(held.head&&held.button,`${at} scrolled: ${JSON.stringify(held)}`);
+  // the window for a card is on top, beside the mouse, and the click still goes to the card
+  await comes(picking(5,GRAVE,0,5));await sleep(500);
+  const to=await spot('#ch .big',0);await mouse('mouseMoved',to[0]-3,to[1]);await mouse('mouseMoved',to[0],to[1]);await sleep(400);
+  const tip=await run(`(()=>{const t=document.querySelector('#tip'),r=t.getBoundingClientRect(),x=${to[0]},y=${to[1]};const under=!!document.elementFromPoint(x,y).closest('.big');
+    t.style.pointerEvents='auto';const top=[[r.left+5,r.top+5],[r.right-5,r.bottom-5],[r.left+r.width/2,r.top+r.height/2]].every(([a,b])=>t.contains(document.elementFromPoint(a,b)));t.style.pointerEvents='';
+    return{shown:r.width>100,top,under,covers:x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom}})()`);
+  check(tip.shown&&tip.top&&tip.under&&!tip.covers,`${at} the window for a card: ${JSON.stringify(tip)}`);
+  await mouse('mousePressed',to[0],to[1]);await mouse('mouseReleased',to[0],to[1]);await sleep(200);
+  check(await run(`document.querySelectorAll('[aria-label=Graveyard] .big').length==1`),`${at}: the click under the window for a card`);
+  for(const[n,title,min,max]of[[2,'Which card?',1,1],[5,'Take up to two',0,2],[12,'Which card?',1,1],[2,'Put into GRAVEYARD (rest stays on top)',0,2],
+      [5,'Put into BOTTOM (rest stays on top)',0,5],[12,'Put into GRAVEYARD (rest stays on top)',0,12]]){
+    const piles=/^Put/.test(title),what=`${at} ${n} ${piles?'in piles':'cards'}`;
+    await comes(picking(n,title,min,max));await sleep(500);
+    if(n>1)await until(`!!document.querySelector('#ch .cf.p>img')`);
+    const got=await run(FIT);check(!got.length,`${what}: ${got}`);
+    check(await run(high)==before,`${what}: the bar is ${await run(high)} high, not ${before}`);
+    // every card can be reached, and the board can be looked at first
+    for(let i=0;i<n;i++)check(await spot('#ch .big',i),`${what}: card ${i} out of reach`);
+    await click('#fold');check(await run(`document.querySelector('#ch').hidden&&(()=>{const r=document.querySelector('.me .field .c').getBoundingClientRect();return!!document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.field')})()`),`${what}: the board is covered when folded`);
+    await click('#fold');
+    const sent=T.posts.length;
+    await click('#ch .big',0);if(!piles&&max>1)await click('#ch .big',1);
+    check(await run(`document.querySelectorAll('#ch .big').length`)==n&&T.posts.length==sent,`${what}: a click on a card sent`);
+    await click('#paying button');
+    const want=piles?'#0':max>1?'#0;#1':'#0';
+    check(T.posts.at(-1)==want&&T.posts.length==sent+1,`${what}: sent ${T.posts.slice(sent)}, not ${want}`)}
+};
+"""
+CHOOSE_PAGE = script(
+    CHOOSE + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(choose))}'
+)
+
+# spec 095: what is on top of the stack is never left out, with the engine's own long texts
+STACKED = r"""
+const LONG='When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them. [Zone Changer: Seasoned Cryomancer (2)]';
+const MODES=['Counter target spell.',"Create a token that's a copy of target artifact or creature you control.",'Draw two cards, then discard a card.'];
+const mine3={card:305,name:'Howling Mine',by:'Ben',kind:'trigger',text:"Howling Mine (305) - At the beginning of each player's draw step, if Howling Mine is untapped, that player draws an additional card. [Phase: Ben]"};
+const tops=[{card:300,name:'Three Steps Ahead',by:'Ben',kind:'spell',text:'Three Steps Ahead (300) - x',modes:MODES},
+  {card:301,name:'Seasoned Cryomancer',by:'Ben',kind:'trigger',text:LONG}];
+const below=[{card:302,name:'Lightning Strike',by:'Ada',kind:'spell',text:'x'},{card:303,name:'Heartfire Hero',by:'Ada',kind:'trigger',text:'Heartfire Hero (303) - Ada draws a card.'}];
+const stacked=async size=>{const{T,at,cdp,run,until,comes,check,SENTENCES}=await open(size);
+  const board=`JSON.stringify([...document.querySelectorAll('.side,#phases,#ask,footer,header')].map(e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.width,r.height]}))`;
+  await comes(ask(['ok'],{stack:[below[0]]}));await sleep(900);const still=await run(board);
+  for(const top of[...tops,mine3])for(const under of[[],top===mine3?[mine3,mine3]:below]){const what=`${at} ${top.name} over ${under.length}`;
+    await comes(ask(['ok'],{stack:[top,...under]}));await sleep(900);
+    const got=await run(`(()=>{const l=document.querySelector('#mid .list'),e=l.querySelector('.st'),strip=document.querySelector('#ask').getBoundingClientRect(),r=e.getBoundingClientRect(),o=l.getBoundingClientRect(),
+      seen=(x,y)=>{const h=document.elementFromPoint(x,y);return!!h&&e.contains(h)};
+      return{shown:getComputedStyle(e).visibility=='visible'&&seen(r.left+r.width/2,r.top+4),inside:r.top>=strip.top-.5&&r.bottom<=strip.bottom+.5&&r.bottom<=o.bottom+.5,high:r.height,
+        modes:[...e.querySelectorAll('.mo')].map(m=>{const b=m.getBoundingClientRect();return m.scrollWidth<=m.clientWidth&&b.bottom<=r.bottom+.5&&b.bottom<=strip.bottom&&seen(b.left+8,b.bottom-3)}),
+        gap:(()=>{const[a,b]=[e.querySelector(':scope>span'),e.querySelector(':scope>em')].map(x=>x&&x.getBoundingClientRect());return!e.querySelector('.mo')||Math.abs(a.top-b.top)>5?9:b.left-a.right})(),
+        text:[...e.querySelectorAll(':scope>span')].map(x=>x.textContent.slice(0,20))}})()`);
+    check(got.shown&&got.inside&&got.high>=30,`${what}: the top is not seen: ${JSON.stringify(got)}`);
+    check(got.gap>=3,`${what}: no space before who cast it: ${JSON.stringify(got)}`);
+    check(got.modes.length==(top.modes||[]).length&&got.modes.every(x=>x),`${what}: modes: ${JSON.stringify(got)}`);
+    // less than two pixels: one question and the next differ by that much without a stack too
+    const now=await run(board);check(JSON.parse(now).every((box,i)=>box.every((x,k)=>Math.abs(x-JSON.parse(still)[i][k])<2)),`${what}: the board moved from ${still} to ${now}`);
+    const said=await run(SENTENCES);check(said.length&&said.every(x=>x.whole),`${what}: ${JSON.stringify(said)}`)}
+  const knight={card:306,name:'Diamond Knight',by:'Ben',kind:'trigger',text:'Diamond Knight (306) - Whenever you cast a spell of the chosen color, put a +1/+1 counter on Diamond Knight.'};
+  // with full control, whose note takes a line of the strip too
+  T.full=true;await comes(ask(['ok'],{stack:[knight,Object.assign({},tops[0],{modes:MODES.slice(1)})]}));await sleep(900);
+  if(size[0]==1440)check(await run(`!document.querySelector('#mid').dataset.more`),`${at}: two modes under a trigger are left out: ${await run(`document.querySelector('#mid').dataset.more`)}`);
+  // pointing at the stack, its modes are read: the window for the card is beside them
+  const to=await run(`(()=>{const r=document.querySelectorAll('#mid .st')[1].getBoundingClientRect(),s=document.querySelector('#ask').getBoundingClientRect();return[r.left+30,Math.min(r.top+8,s.bottom-4)]})()`);
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:to[0]-2,y:to[1]});await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:to[0],y:to[1]});await sleep(400);
+  const tip=await run(`(()=>{const t=document.querySelector('#tip'),r=t.getBoundingClientRect(),l=document.querySelector('#mid .list').getBoundingClientRect();
+    return{shown:r.width>100,over:Math.max(0,Math.min(r.right,l.right)-Math.max(r.left,l.left))*Math.max(0,Math.min(r.bottom,l.bottom)-Math.max(r.top,l.top))}})()`);
+  check(tip.shown&&tip.over<1,`${at} the window for a card over the stack: ${JSON.stringify(tip)}`);
+  // the card's picture stands at the left of an ability and of a trigger, and no letter lies under it
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1});T.full=false;
+  const uses={card:11,name:'Monastery Swiftspear',by:'Ada',kind:'ability',text:'Monastery Swiftspear (11) - Monastery Swiftspear gets +1/+1 until end of turn.'},
+    fires={card:13,name:'Heartfire Hero',by:'Ada',kind:'trigger',text:'Heartfire Hero (13) - '+LONG},
+    picks={card:12,name:'Hired Claw',by:'Ben',kind:'trigger',text:'Hired Claw (12) - x',modes:MODES.slice(1)};
+  const COVERED=`[...document.querySelectorAll('#mid .st.ab')].map(e=>{const img=e.querySelector('img'),a=img&&img.getBoundingClientRect(),walk=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),r=document.createRange(),under=[];
+    for(let t;t=walk.nextNode();){r.selectNodeContents(t);for(const b of r.getClientRects())if(a&&b.left<a.right&&b.right>a.left+.5&&b.top<a.bottom&&b.bottom>a.top+.5)under.push(t.data.slice(0,20))}
+    return{wide:a?a.width:0,under}})`;
+  const clear=async(what,n)=>{await until(`document.querySelectorAll('#mid .st.ab.p>img').length==${n}`);await sleep(400);
+    const got=await run(COVERED);check(got.length==n&&got.every(x=>x.wide>20&&!x.under.length),`${what}: letters under the picture: ${JSON.stringify(got)}`)};
+  for(const stack of[[uses,fires],[picks,uses],[fires,uses,picks]]){const what=`${at} ${stack.map(x=>x.name)}`;
+    await comes(ask(['ok'],{stack}));await clear(what,stack.length);
+    const got=await run(`(()=>{const m=document.querySelector('#mid'),l=m.querySelector('.list'),e=l.querySelector('.st'),s=document.querySelector('#ask').getBoundingClientRect(),r=e.getBoundingClientRect(),o=l.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+4);
+      return{shown:!!h&&e.contains(h)&&r.top>=s.top-.5&&r.bottom<=s.bottom+.5&&r.bottom<=o.bottom+.5,high:r.height,modes:[...e.querySelectorAll('.mo')].every(x=>{const b=x.getBoundingClientRect();return x.scrollWidth<=x.clientWidth&&b.bottom<=r.bottom+.5&&b.bottom<=s.bottom}),out:l.querySelectorAll('.st.out').length,more:m.dataset.more||''}})()`);
+    check(got.shown&&got.high>=38&&got.modes&&got.more==(got.out?`${got.out} more`:''),`${what}: ${JSON.stringify(got)}`);
+    const now=await run(board);check(JSON.parse(now).every((box,i)=>box.every((x,k)=>Math.abs(x-JSON.parse(still)[i][k])<2)),`${what}: the board moved from ${still} to ${now}`)}
+  T.over={people:null};await cdp('Page.reload');await until(`!!document.querySelector('.side .c')`);
+  T.frames.push(Object.assign({},frame,{nlog:2,stack:[uses,fires].map(x=>({n:x.name,by:x.by,d:x.text,kd:x.kind}))}));
+  await clear(`${at} watched`,2);
+};
+"""
+STACKED_PAGE = script(
+    STACKED + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(stacked))}'
+)
+
 @unittest.skipUnless(
     NODE and SHELL,
     'Node or a headless shell is missing: look at the pages of specs 067, 076 and 077 by hand',
@@ -1168,6 +1327,13 @@ class Layout(unittest.TestCase):
 
     def test_the_button_for_triggers_stays_in_sight(self):
         self.measure('permanent', FORGE_PAGE)
+
+    def test_the_top_of_the_stack_is_seen(self):
+        self.measure('permanent', STACKED_PAGE)
+
+    def test_cards_to_choose_fit(self):
+        for bars in ('permanent', 'none'):
+            self.measure(bars, CHOOSE_PAGE)
 
     def test_a_new_look_moves_nothing(self):
         self.measure('permanent', FACES_PAGE)

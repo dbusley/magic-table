@@ -2839,4 +2839,67 @@ class PersonTest {
     assertEquals(List.of(), costQuestions(b), b.text());
     assertTrue(b.text().contains("(could not work out a cost of Hill Giant)"), b.text());
   }
+
+  /** None of these names in what the other player is told, now. */
+  private static void assertUnseen(Board b, List<String> names, String when) {
+    String told = toThem(b);
+    for (String name : names) assertFalse(told.contains(name), when + ": " + name + " in " + told);
+  }
+
+  /** The names that the person who is asked gets with whole cards. */
+  private static List<String> offered(Map<String, Object> view) {
+    Map<String, Object> texts = map(view.get("cards"));
+    return list(map(view.get("question")), "choices").stream()
+        .map(c -> map(map(c).get("card")))
+        .map(
+            c -> {
+              assertFalse(str(c, "type").isEmpty(), c.toString());
+              assertTrue(texts.containsKey(str(c, "name")), c.toString());
+              return str(c, "name");
+            })
+        .toList();
+  }
+
+  @Test
+  void cardsToChooseFromStayHidden() throws Exception {
+    // The two of the question, the first one first, and what is picked.
+    record Case(String what, List<String> top, String answer, List<String> gone) {}
+    for (Case each :
+        List.of(
+            new Case(
+                "surveil", List.of("Serra Angel", "Shivan Dragon"), "#1", List.of("Shivan Dragon")),
+            new Case("surveil", List.of("Serra Angel", "Shivan Dragon"), "none", List.of()),
+            new Case("scry", List.of("Serra Angel"), "#0", List.of()),
+            new Case("consult", List.of("Serra Angel", "Shivan Dragon"), "#0", List.of()))) {
+      Board b = Board.twoPeople();
+      b.yours("Island");
+      b.yours("Wastes");
+      for (String name : each.top()) b.yourLibrary(name);
+      List<String> hidden = new ArrayList<>(each.top());
+      assertUnseen(b, hidden, "before");
+      Card host = b.nowhere(b.you, "Consult the Star Charts");
+      SpellAbility sa =
+          switch (each.what()) {
+            case "surveil" -> AbilityFactory.getAbility("DB$ Surveil | Amount$ 2", host);
+            case "scry" -> AbilityFactory.getAbility("DB$ Scry | ScryNum$ 1", host);
+            default -> host.getFirstSpellAbility();
+          };
+      sa.setActivatingPlayer(b.you);
+      List<String> asked = new ArrayList<>();
+      b.talkAlong(
+          p -> {
+            sa.resolve();
+            return null;
+          },
+          () -> {
+            asked.addAll(offered(map(Json.read(b.views().get(b.views().size() - 1)))));
+            assertUnseen(b, hidden, each.what() + " during");
+          },
+          each.answer());
+      assertEquals(each.top(), asked, each.what());
+      hidden.removeAll(each.gone());
+      assertUnseen(b, hidden, each.what() + " after");
+      for (String name : each.gone()) assertTrue(toThem(b).contains(name), toThem(b));
+    }
+  }
 }
