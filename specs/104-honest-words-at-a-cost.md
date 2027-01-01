@@ -2,7 +2,7 @@
 id: "104-honest-words-at-a-cost"
 title: "Honest words and buttons where a person pays"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "096-pay-costs-yourself"
   - "101-commander-and-the-board-in-view"
