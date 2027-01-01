@@ -3422,7 +3422,7 @@ async cards(){
     // the text of a card can come with the view alone
     assert(P.$('.me').querySelector('.h > .c').textContent.includes('{R}'));
     const ld=P.$('.me').querySelector('.ld'),c=P.$('.me').querySelector('.field').querySelector('.c');
-    eq([ld.style['--k'],ld.dataset.more,c.dataset.more],['#5a4f63','Indestructible','Flying']);
+    eq([ld.style['--k'],ld.dataset.more,c.dataset.more],['#5a4f63','Indestructible\nChosen type: Swamp.','Flying']);
     for(const f of P.moves)f({target:c,clientX:1,clientY:1});
     assert(P.$('#tip').textContent.includes('Flying'),P.$('#tip').textContent)},
 async twoAndTwo(){
@@ -7397,6 +7397,12 @@ async landsAtAGlance(){
     eq(tilesOf(V).map(e=>looks(e).slice(1,3)),[['Gloomlake Verge','U(B)']]);
     await pointAt(V,tilesOf(V)[0]);
     eq(V.$('#tip').children.map(x=>x.textContent).slice(2,4),['Makes some mana only while you control an Island or a Swamp.','Cannot make {B} right now.']);
+    // a chosen type has a line of its own, which is not cut with the name, and is read once
+    const T=await page(watched(landBoard([landOf(1,'Cavern of Souls','C',{ct:'Goblin'}),landOf(2,'Cavern of Souls','C',{ct:'Human'})]),{cards:LAND_CARDS}));
+    eq(tilesOf(T).map(e=>[texts(e,'bdi'),texts(e,'.named'),e.dataset.more,e.getAttribute('aria-label')]),
+        ['Goblin','Human'].map(x=>['Cavern of Souls',x,`Chosen type: ${x}.`,`Cavern of Souls (${x}), untapped, makes colorless`]));
+    // and lands that differ only in what they cannot make now are not one tile
+    const U=await page(watched(landBoard([landOf(1,'Gloomlake Verge','U',{mo:'B'}),landOf(2,'Gloomlake Verge','U')]),{cards:LAND_CARDS}));eq(tilesOf(U).length,2);
     // the first of a name being tapped swaps no others
     const order=async t=>tilesOf(await page(watched(landBoard([landOf(1,'Swamp','B',t),landOf(2,'Island','U'),landOf(3,'Swamp','B')]),{cards:LAND_CARDS}))).map(e=>texts(e,'bdi'));
     eq([await order(),await order({t:1})],[['Swamp','Island'],['Swamp','Island','Swamp']])},

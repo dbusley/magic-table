@@ -159,7 +159,7 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 /* here the buttons take the foot of the strip, so the stack stands beside all of it */
 @media(min-width:861px) and (max-width:1239px){#ask:has(#mid .mo,#mid .st.ab){padding-left:216px}#ask:has(#mid .mo,#mid .st.ab)>#mid{position:absolute;left:6px;top:4px;width:204px;height:calc(100% - 8px)}}
 .named{display:block;min-width:0;font-style:normal;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}/* a land with a chosen name is wider, and no taller: the name stands beside its signs */
-.ld:has(.named){width:150px}.ld .named{flex:1 1 0;margin-left:3px}.c.p:has(>.named){grid-template-rows:none;grid-auto-rows:auto}.c.p:has(>.named)>img{grid-row:1/span 5}
+.ld:has(.named){width:150px}.ld.t:has(.named),.field.snug .ld.t:has(.named){margin-block:7px}.ld .named{flex:1 1 0;margin-left:3px}.ld .type{flex:0 1 auto}.c.p:has(>.named){grid-template-rows:none;grid-auto-rows:auto}.c.p:has(>.named)>img{grid-row:1/span 5}
 .backs{display:inline-flex;align-items:center;vertical-align:-3px}.backs>i{width:11px;height:15px;margin-right:-6px;border:1px solid var(--edge);border-radius:2px;background:#3a4f48}.backs>b{margin-left:9px;font-weight:600}
 .fx-used{position:relative}.fx-used::after{content:"";position:absolute;inset:-4px;border:3px solid var(--block);border-radius:9px;pointer-events:none;animation:fade .6s forwards}
 #end p{margin:0;font-size:12.5px;line-height:16px;overflow-wrap:anywhere}#end p:first-child{font-size:19px;line-height:23px;font-weight:700;color:var(--gold)}#words>#end{min-height:0;overflow:auto}
@@ -1082,13 +1082,14 @@ const tiles=Object.values(m);for(const x of tiles){x.card=textOf(x.c,G.cards);x.
 tiles.sort((a,b)=>a.rank-b.rank||first[a.at]-first[b.at]);
 const r=el('div','row lands'),gap=tiles.find(x=>x.c.t);
 for(const x of tiles){const c=x.c,e=el('span','ld'+(c.t?' t':'')+(x.basic?'':' nb')+(x==gap&&x!=tiles[0]?' gap':'')),name=c.n+(c.ct?' ('+c.ct+')':''),mana=el('span','mn'),makes=c.m||(old?printed(x.card):''),not=c.mo||'';
-if(x.n>1)e.append(el('b','',x.n));const nm=el('span','nm');nm.append(el('bdi','',name));if(doesMore(x.card.text))nm.append(el('i','','\u2605'));
+if(x.n>1)e.append(el('b','',x.n));const nm=el('span','nm');nm.append(el('bdi','',c.n));if(doesMore(x.card.text))nm.append(el('i','','\u2605'));
 if(c.t)mana.append(el('span','','tapped'));else{for(const l of makes)mana.append(pip(l,true));for(const l of not)mana.append(pip(l,false));if((makes+not).length>4)mana.classList.add('many')}
 const more=apart?[c.s?'new':'',c.c?counters(c.c):''].filter(y=>y):[];if(more.length)mana.append(el('em','',more.join(', ')));
-const picked=chosen(c);for(const y of picked)mana.append(el('em','named',y[0]));e.append(nm,mana);
+// a chosen type does not stand in the name, which is cut. It is the word alone, which is short. The label says it with the name, and once
+const picked=chosen(c),all=[...c.ct?[[c.ct,`Chosen type: ${c.ct}.`]]:[],...picked];for(const y of all)mana.append(el('em',y[0]==c.ct?'named type':'named',y[0]));e.append(nm,mana);
 e.say=[(x.n>1?x.n+' ':'')+name,c.t?'tapped':'untapped',!c.t&&makes&&'makes '+either(makes),!c.t&&not&&'cannot make '+either(not)+' now',...more,...picked.map(y=>y[0])].filter(y=>y).join(', ');
 paint(e,c.n,G.me&&c.ct);if(c.t){e.style.borderImage='';e.style.setProperty('--k','#6b716f')}
-e.dataset.i=x.ids.join();const about=[c.h,...picked.map(y=>y[1])].filter(y=>y).join('\n');if(about)e.dataset.more=about;if(not)e.dataset.mo=not;e.now=c.now;e.ty=c.ty;r.append(e)}return r}
+e.dataset.i=x.ids.join();const about=[c.h,...all.map(y=>y[1])].filter(y=>y).join('\n');if(about)e.dataset.more=about;if(not)e.dataset.mo=not;e.now=c.now;e.ty=c.ty;r.append(e)}return r}
 // the lines on a card for what is attached to it, a card on a card below the one it is on. More than three become two
 // and a count, unless a choice is to be made with one of those that would go
 function wornLines(c,p,on,players,asked){const all=[],under=id=>{for(const a of on.get(id)||[]){all.push(a);under(a.i)}};under(c.i);

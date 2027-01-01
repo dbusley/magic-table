@@ -1212,12 +1212,33 @@ const named=async size=>{const{T,at,cdp,run,comes,check}=await open(size);T.over
       const tip=await run(`(()=>{const t=document.querySelector('#tip'),r=t.getBoundingClientRect();return[t.textContent,r.width>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight]})()`);
       check(tip[0].includes('Chosen name: '+x.text.slice(7)+'.')&&tip[1],`${what}: the window is ${JSON.stringify(tip)}`);
       await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:2});await sleep(300)}}};
+// and so is a chosen type, which tells two Caverns apart. A leaning land covers nothing, with its corners
+const typed=async size=>{const{T,at,cdp,run,comes,check}=await open(size);T.over={pictures:pics};let first=true;
+  // one with a name too, which no card of the game has: both are whole in the window
+  const lands=[['Cavern of Souls',{chosenType:'Goblin'}],['Cavern of Souls',{chosenType:'Human',tapped:true}],['Multiversal Passage',{chosenType:'Mountain',tapped:true}],
+    ['Petrified Hamlet',{chosenType:'Elemental',chosenName:'Watery Grave'}]].map(([n,more],i)=>Object.assign(land(660+i,n,true),{makes:i<2?'WUBRGC':'R'},more));
+  const more=Object.fromEntries(lands.map(c=>[c.name,{cost:'',type:'Land',text:'{T}: Add {C}.'}]));
+  const LANDS=`[...document.querySelectorAll('.me .field .ld')].filter(e=>e.querySelector('.named'))`;
+  for(const others of[[],[...eight(10,mine,true),...landsOf(30,true)]]){
+    await comes(ask(['pass','next','turn'],{cards:Object.assign({},cards,landCards,more),you:Object.assign({},you,{battlefield:[...others,...lands]}),them:Object.assign({},them,{battlefield:[]})}));
+    await sleep(first?3000:1200);first=false;
+    const got=await run(`${LANDS}.map(e=>{const n=e.querySelector('.named');return{text:n.textContent,whole:n.clientWidth>0&&n.scrollWidth<=n.clientWidth,one:e.querySelectorAll('.named').length==1}})`);
+    const covered=await run(`(()=>{const f=document.querySelector('.me .field'),all=[...f.querySelectorAll('.c,.ld')],out=[];all.forEach((a,i)=>{for(const b of all.slice(i+1)){const x=a.getBoundingClientRect(),y=b.getBoundingClientRect(),
+      w=Math.min(x.right,y.right)-Math.max(x.left,y.left),h=Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top);if(w>.5&&h>.5)out.push([a.dataset.n,b.dataset.n,w,h])}});return out})()`);
+    const what=`${at} ${others.length?'a full half':'four lands'}, typed: ${JSON.stringify([got,covered])}`;
+    check(got.length==4&&got.filter(x=>x.one).every(x=>x.whole)&&got.map(x=>x.text).filter(x=>/Goblin|Human|Mountain/.test(x)).length==3&&!covered.length,what);
+    for(const[i,x]of got.entries()){const[sx,sy]=await run(`(()=>{const e=${LANDS}[${i}];e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
+      await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:sx,y:sy});await sleep(700);
+      const tip=await run(`(()=>{const t=document.querySelector('#tip'),r=t.getBoundingClientRect();return[t.textContent,r.width>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight]})()`);
+      const says=/(Goblin|Human|Mountain)/.exec(x.text);
+      check((says?tip[0].includes(`Chosen type: ${says[1]}.`):tip[0].includes('Chosen type: Elemental.')&&tip[0].includes('Chosen name: Watery Grave.'))&&tip[1],`${what}: the window is ${JSON.stringify(tip)}`);
+      await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:2});await sleep(300)}}};
 """
 MANY_PAGE = script(
     MANY
     + ROOM
     + UNDER
-    + 'try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844],[1440,600]].map(many),under(),...[[1440,813],[1280,720],[900,700],[390,844],[1440,600]].map(named)])}'
+    + 'try{await Promise.all([...[[1440,813],[1280,720],[900,700],[390,844],[1440,600]].map(many),under(),...[[1440,813],[1280,720],[900,700],[390,844],[1440,600]].map(named),...[[1440,813],[390,844]].map(typed)])}'
 )
 ROOM_PAGE = script(MANY + ROOM + 'try{await Promise.all([[1440,813],[1440,821]].map(room))}')
 
