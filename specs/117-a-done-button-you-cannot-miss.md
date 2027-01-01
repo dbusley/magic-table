@@ -2,7 +2,7 @@
 id: "117-a-done-button-you-cannot-miss"
 title: "A Done button you cannot miss"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "093-lands-at-a-glance"
   - "105-nothing-vanishes"
