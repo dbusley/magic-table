@@ -622,6 +622,40 @@ const pressed=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
 PRESS_PAGE = script(PRESS + 'try{await Promise.all([[1440,813],[900,700]].map(pressed))}')
 
 
+# spec 086: a scrolled list of names stays where it is until there is a new list
+KEPT = r"""
+const MANY={all:[...'ABCDEFGH'].map(x=>'Remote '+x),mine:[]};MANY.about=MANY.all.map(()=>'Land');
+const kept=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
+  T.frames.push(Object.assign({},frame,{nlog:1,log:[]}));
+  await comes(Object.assign({},asks.main,{offers:MANY,question:{kind:'name',title:'NAME a card for Petrified Hamlet: Land',min:1,max:1,choices:[]}}));
+  const polls=()=>sleep(1300),top=()=>run(`Math.round(document.querySelector('#names').scrollTop)`);
+  const click=async sel=>{await run(`document.querySelector('${sel}').click()`);await sleep(300)};
+  const type=async()=>{await run(`(()=>{const b=document.querySelector('#card');b.focus();b.select()})()`);await cdp('Input.insertText',{text:'re'});await sleep(300)};
+  await type();
+  const p=await run(`(()=>{const n=document.querySelector('#names'),r=n.getBoundingClientRect();return{x:r.left+30,y:r.top+36,more:n.scrollHeight-n.clientHeight}})()`);
+  check(p.more>20,`${at}: the list is not low: ${p.more}`);
+  await cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x:p.x,y:p.y,deltaX:0,deltaY:p.more});await sleep(300);
+  const under=()=>run(`document.elementFromPoint(${p.x},${p.y}).textContent`),was=[await top(),await under()];
+  check(was[0]>20,`${at}: the wheel did not scroll: ${was[0]}`);
+  const same=async what=>{const now=[await top(),await under()];check(`${now}`==`${was}`,`${at} ${what}: ${now} from ${was}`)};
+  await polls();await same('after two polls');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:size[0],height:size[1]-6,deviceScaleFactor:1,mobile:false});await sleep(300);
+  await cdp('Emulation.setDeviceMetricsOverride',{width:size[0],height:size[1],deviceScaleFactor:1,mobile:false});await polls();await same('after a resize');
+  await click('#fold');await polls();await click('#fold');await polls();await same('hidden and shown');
+  await click('#prev');await polls();await click('#live');await polls();await same('back and live');
+  for(const type of['mousePressed','mouseReleased'])await cdp('Input.dispatchMouseEvent',{type,x:p.x,y:p.y,button:'left',clickCount:1});await sleep(200);
+  const box=await run(`document.querySelector('#card').value`);check(box==was[1],`${at}: a click on ${was[1]} wrote ${box}`);
+  // a new list begins at its top, and a name marked with the arrow keys stays in sight
+  await type();check(await top()==0,`${at}: a new list begins at ${await top()}`);
+  for(let i=0;i<8;i++)for(const type of['keyDown','keyUp'])await cdp('Input.dispatchKeyEvent',{type,key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});
+  const seen=()=>run(`(()=>{const n=document.querySelector('#names'),m=n.querySelector('[aria-selected=true]'),r=n.getBoundingClientRect(),b=m&&m.getBoundingClientRect();
+    return m&&b.top>=r.top-1&&b.bottom<=r.bottom+1?m.textContent:'out of sight'})()`);
+  await sleep(100);check(await seen()=='Remote H',`${at}: marked: ${await seen()}`);
+  await polls();check(await seen()=='Remote H',`${at} marked, after two polls: ${await seen()}`)};
+"""
+KEPT_PAGE = script(KEPT + 'try{await Promise.all([[1280,720],[900,700]].map(kept))}')
+
+
 # spec 085: waiting, the header with the button to read the cards, the tag on a new card, and the turn text
 WAIT = r"""
 const LIB={'Sheltered by Ghosts Bearer':{type:'Creature',cost:'{R}',text:'x'}};
@@ -1090,6 +1124,9 @@ class Layout(unittest.TestCase):
 
     def test_a_press_in_the_list_keeps_the_box(self):
         self.measure('permanent', PRESS_PAGE)
+
+    def test_a_scrolled_list_of_names_stays(self):
+        self.measure('permanent', KEPT_PAGE)
 
     def test_the_effects_to_pay_for_are_whole(self):
         self.measure('permanent', PAY_PAGE)

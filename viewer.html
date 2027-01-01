@@ -1458,26 +1458,33 @@ const pick=name=>{box.value=name;q.picked=[name];q.marked='';box.focus({preventS
 const enter=box.onkeydown;
 // a press on a name, beside one or on the scroll bar leaves the focus in the box
 list.onmousedown=e=>e.preventDefault();
+// how far the list is scrolled is kept, also while it is hidden or built anew. Only a new list begins at its top
+// A list that is for a moment too high to be scrolled so far says nothing about what the player wants
+let put=-1;list.onscroll=()=>{if(list.scrollTop!=put){put=-1;q.down=list.scrollTop}};
 box.onkeydown=e=>{const at=lines.findIndex(x=>x.name==q.marked);
-if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();q.marked=(lines[e.key=='ArrowDown'?Math.min(at+1,lines.length-1):Math.max(at-1,-1)]||{}).name||'';show()}
+if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();q.marked=(lines[e.key=='ArrowDown'?Math.min(at+1,lines.length-1):Math.max(at-1,-1)]||{}).name||'';show();sight()}
 else if(e.key=='Escape'){e.preventDefault();q.marked='';show()}
 else if(e.key=='Enter'&&at>=0){e.preventDefault();if(!e.repeat)pick(q.marked)}
 else enter(e)};
 function show(){const typed=q.picked[0]||'',shown=shownByThem(G.frames,q.view,G.shown||[],G.me),now=JSON.stringify([typed,shown]);
 if(was!==now){was=now;const got=nameLines(typed,names,shown,other());lines=got.lines;
+const held=JSON.stringify([typed,lines.map(x=>x.name)]);if(q.listed!=held){q.listed=held;q.down=0}
 wrong.textContent=!names.all.length||typed.trim()&&!lines.length?'No card like this can be named here.':typed.trim()&&!exactName(typed,names)?'No card has exactly this name. Pick one from the list.':'';
 fits.textContent=got.count?`${got.count} ${got.count==1?'card fits':'cards fit'}. Add a word.`:'';
 list.textContent='';lines.forEach((x,i)=>{const row=el('div','',x.name);row.id='name-'+i;row.setAttribute('role','option');if(x.note)row.append(el('em','',x.note));
 row.onclick=e=>{if(!(e&&e.detail>1))pick(x.name)};list.append(row)})}
 box.removeAttribute('aria-activedescendant');
 lines.forEach((x,i)=>{const row=list.children[i],on=x.name==q.marked;row.setAttribute('aria-selected',on);
-if(on){box.setAttribute('aria-activedescendant',row.id);if(row.offsetTop<list.scrollTop)list.scrollTop=row.offsetTop;else if(row.offsetTop+row.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=row.offsetTop+row.offsetHeight-list.clientHeight}})}
+if(on)box.setAttribute('aria-activedescendant',row.id)})}
+// the name that the arrow keys have marked is brought into sight
+function sight(){const row=[...list.children].find(r=>r.id==box.getAttribute('aria-activedescendant'));if(!row)return;
+if(row.offsetTop<list.scrollTop)list.scrollTop=row.offsetTop;else if(row.offsetTop+row.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=row.offsetTop+row.offsetHeight-list.clientHeight;q.down=list.scrollTop}
 // The window may also cover the other player's bar, and on a narrow page, which scrolls, it lies below the button that
 // hides it: else there would be no room for eight names. In a low window the list scrolls, and the box and Done stay
 room=()=>{const ask=$('#ask').getBoundingClientRect();list.style.height=ch.style.top=ch.style.bottom='';
 if(matchMedia('(max-width:860px)').matches){const fold=$('#fold');fold.hidden=false;ch.style.top=fold.getBoundingClientRect().bottom+6-ask.top+'px';ch.style.bottom='auto';ch.style.maxHeight='none'}
 else ch.style.maxHeight=Math.max(parseFloat(ch.style.maxHeight)||0,ask.top-$('header').getBoundingClientRect().bottom)+'px';
-const over=ch.scrollHeight-ch.clientHeight;if(over>0)list.style.height=Math.max(48,list.offsetHeight-over)+'px'};
+const over=ch.scrollHeight-ch.clientHeight;if(over>0)list.style.height=Math.max(48,list.offsetHeight-over)+'px';list.scrollTop=q.down||0;put=list.scrollTop};
 return show}
 // Choices that the strip has no room for, a name to type and an order to make open as a window over the board, which
 // folds to one button. So does a list of which several are picked, or its Done would move as they are (spec 073)
