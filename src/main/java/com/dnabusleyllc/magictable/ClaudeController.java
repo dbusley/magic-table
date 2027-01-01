@@ -1106,9 +1106,20 @@ public class ClaudeController extends PlayerControllerAi {
     return r;
   }
 
+  /** The list in the order that Forge's AI would use, or as it is where that fails. */
+  private List<SpellAbility> forgesOrder(List<SpellAbility> l) {
+    try {
+      // Forge's AI takes out of the list that it is given.
+      return super.orderSimultaneousSa(new ArrayList<>(l));
+    } catch (RuntimeException e) {
+      return l;
+    }
+  }
+
   /** The list with the triggers in the order the person wants them put on the stack. */
   private List<SpellAbility> askOrder(List<SpellAbility> l) {
-    List<SpellAbility> t = l.stream().filter(SpellAbility::isTrigger).toList();
+    // Forge's order first, so that the choices as they stand are the answer of Forge's AI.
+    List<SpellAbility> t = forgesOrder(l).stream().filter(SpellAbility::isTrigger).toList();
     List<String> n = t.stream().map(this::desc).toList();
     // If they all read the same, no order would differ from another.
     if (Set.copyOf(n).size() < 2) return new ArrayList<>(l);

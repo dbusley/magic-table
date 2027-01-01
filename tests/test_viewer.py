@@ -17,7 +17,7 @@ TINTS = ('--tint-w', '--tint-u', '--tint-b', '--tint-r', '--tint-g', '--tint-n')
 RUN = """
 const [name, args] = JSON.parse(SENT());
 const f = {frameOf, thought, actions, phaseOf, nextPhase, deckColors, backdrop, counters, notice,
-    ownTurns, ending, logLine, commanders, heading, steps, strength, happenings};
+    ownTurns, ending, logLine, commanders, heading, steps, strength, happenings, goldLine};
 process.stdout.write(JSON.stringify(f[name](...args)));
 """
 
@@ -201,7 +201,7 @@ const nodes = {}, $ = q => nodes[q] || (nodes[q] = node()), el = node, document 
 let G, at = 0, playing = false, live = false, pin, foc, ids, lastLife = {};
 const side = () => {}, happened = side, phases = side, fit = side, sync = side, hide = side, nice = side, drop = side, graph = side;
 const status = side, mark = side, follow = side, move = side, stepping = () => false, openQuestion = () => null;
-const shutHeap = side, drawHeap = side, waitShow = side, showEnd = side;
+const shutHeap = side, drawHeap = side, waitShow = side, showEnd = side, atEnd = side;
 const [games] = JSON.parse(SENT());
 process.stdout.write(JSON.stringify(games.map(game => {
   G = game; draw(); return ['.me', '.them'].map(q => $(q).style.background);
@@ -216,6 +216,7 @@ function node(tag) {
         scrollHeight: 0, own: '', parent: null,
         get textContent() { return this.own + this.children.map(c => c.textContent).join('') },
         set textContent(x) { this.own = String(x); this.children = [] },
+        classList: {add() {}, remove() {}, toggle() {}},
         get lastChild() { return this.children[this.children.length - 1] },
         setAttribute() {}, getBoundingClientRect() { return {top: 0, bottom: 0} },
         append(...all) { for (const c of all) this.insertBefore(c, null) },
@@ -854,6 +855,55 @@ class Page(unittest.TestCase):
         if r.returncode:
             raise AssertionError(r.stderr)
         return json.loads(r.stdout)
+
+    def test_a_life_total_is_told_once(self):
+        def view(turn, ada, ben):
+            you, them = dict(name='Ada', life=ada), dict(name='Ben', life=ben)
+            return dict(turn=turn, yourTurn=True, you=you, them=them)
+
+        def went(who, a, b):
+            return '= %s went from %d to %d life' % (who, a, b)
+
+        def told(was, now, mine, his):
+            lines = mine if his is None else [*mine, 'Turn: Turn 3 (Ben)', *his]
+            before, after = view(2, *was), view(4 if his is not None else 2, *now)
+            return self.call('goldLine', before, after, 'pass', lines, {'3': "Ben's turn 2"})
+
+        cast, hit = 'Ben cast Gray Ogre', 'Ben attacked Ada with Goblin Guide'
+        # hit at the end of your turn, and again in Ben's: what the line shows of it is not all
+        self.assertEqual(
+            told((17, 20), (13, 20), [went('Ada', 17, 15)], [cast, hit, went('Ada', 15, 13)]),
+            [cast + '.', hit + '.', 'Your life went from 17 to 13.'],
+        )
+        # your own card cost you life, before Ben's turn
+        self.assertEqual(
+            told((20, 20), (16, 20), [went('Ada', 20, 18)], [cast, went('Ada', 18, 16)]),
+            [cast + '.', 'Your life went from 20 to 16.'],
+        )
+        # gained and lost, both shown: the steps tell it all
+        self.assertEqual(
+            told((17, 20), (15, 20), [], [went('Ada', 17, 19), went('Ada', 19, 15)]),
+            ['You went from 17 to 19 life.', 'You went from 19 to 15 life.'],
+        )
+        # gained and lost, and the first step is not among the last three
+        self.assertEqual(
+            told((17, 20), (15, 20), [], [went('Ada', 17, 19), cast, hit, went('Ada', 19, 15)]),
+            [cast + '.', hit + '.', 'Your life went from 17 to 15.'],
+        )
+        # both players: Ben's is covered, yours is not
+        self.assertEqual(
+            told((17, 20), (13, 18), [went('Ada', 17, 15)], [went('Ben', 20, 18), went('Ada', 15, 13)]),
+            ['Ben went from 20 to 18 life.', 'Your life went from 17 to 13.'],
+        )
+        # and the other way round
+        self.assertEqual(
+            told((17, 20), (13, 15), [went('Ben', 20, 18)], [went('Ben', 18, 15), went('Ada', 17, 13)]),
+            ["Ben's life went from 20 to 15.", 'You went from 17 to 13 life.'],
+        )
+        # nothing but the total
+        self.assertEqual(
+            told((17, 20), (15, 20), [went('Ada', 17, 15)], None), ['Your life went from 17 to 15.']
+        )
 
     def test_deck_sentences(self):
         def said(format, **more):
@@ -2101,7 +2151,7 @@ class Page(unittest.TestCase):
 let G, at, playing = false, live = false, hands = true, pin, foc, ids, lastLife = {};
 const side = () => {}, phases = side, fit = side, sync = side, hide = side, status = side, graph = side;
 const mark = side, drop = side, follow = side, move = side, stepping = () => false, openQuestion = () => null;
-const shutHeap = side, drawHeap = side, waitShow = side, showEnd = side;
+const shutHeap = side, drawHeap = side, waitShow = side, showEnd = side, atEnd = side;
 const [game, walk] = JSON.parse(SENT());
 const seen = walk.map(step => {
     G = game; at = step; draw();
@@ -2495,7 +2545,10 @@ async function page(S,more){
     // how long the line above the question stays as it is
     P.lasts=async()=>{const was=P.q(),from=P.now;while(P.q()==was&&P.now<from+9000)await P.pass(10);return P.now-from};
     P.until=async line=>{for(let i=0;i<300&&P.q()!=line;i++)await P.pass(10);assert.strictEqual(P.q(),line)};
-    P.q=()=>P.$('#q').textContent;
+    // the question's title without 'Your move:' (spec 092), which stands exactly where the strip has its edge
+    P.q=()=>{const t=P.$('#q').textContent,mine=t.startsWith('Your move: ');
+        assert.strictEqual(mine,!P.$('#ask').hidden&&P.$('#ask').classList.contains('yours'),'the edge and the words: '+t);
+        return mine?t[11].toUpperCase()+t.slice(12):t};
     P.panel=()=>!P.$('#ask').hidden;
     // the result, in the place of the question (spec 085), or else the question
     P.outcome=()=>{const e=P.root.all().find(e=>e.id=='end');return e?e.children.map(c=>c.textContent).join(' '):P.q()};
@@ -2731,7 +2784,7 @@ async several(){
     await P.press('None');eq(P.posts()[1].answer,'none');
     await comes(P,V('targets'),7);await P.click(P.card('Gravedigger','.me'));eq(P.posts()[2].answer,'#1')},
 async order(){
-    const S=server({decision:5,view:V('order')});const P=await page(S);
+    const S=server({decision:5,view:V('order'),store:keeps({triggers:'own'})});const P=await page(S);
     const all=P.buttons('#ch').filter(b=>!['Done','None'].includes(P.words(b)));eq(P.words(P.buttons('#ch')[0]),'Done');
     assert(P.off(P.button('Done')));await P.press(all[1]);assert(!P.off(P.button('Done')));
     eq(P.$('#picked').children.map(c=>c.textContent.slice(0,6)),['Nova H','Impact']);
@@ -2873,7 +2926,7 @@ async fullControl(){
     await R.press(R.$('#full'));eq(F.posts.at(-1),['/control',{game:'friend-1',on:true}]);
     F.full=true;await R.pass(1000);eq([R.$('#full').getAttribute('aria-pressed'),R.$('#fullsaid').hidden,R.q()],['true',false,'Your first main phase.'])},
 async fullWords(){
-    const S=server({decision:0,view:null,full:true});const P=await page(S);let n=0;
+    const S=server({decision:0,view:null,full:true,store:keeps({triggers:'own'})});const P=await page(S);let n=0;
     const names={You:'Ada',Them:'Ben'};
     const at=async v=>{v=JSON.parse(JSON.stringify(v));for(const x of v.stack||[])x.by=names[x.by]||x.by;await comes(P,v,++n);await P.pass(20000)};
     const words=()=>{const p=P.$('#skip-pass')||P.$('#skip-ok');return[P.q(),p?p.textContent:'']};
@@ -2911,11 +2964,12 @@ async fullSince(){
     const S=server({decision:0,view:null,full:true});const P=await page(S);let n=0;
     const told=()=>P.$('#went').textContent.split('\n');
     const none='There was no attack: none of your creatures could.',ended='Your turn ended.';
+    const said=()=>told().map(x=>x.replace('Since your last action: ',''));
     // a turn of yours with no creature, and one with an attack, each answered question by question
-    for(const[name,want]of[['quiet',[['COMBAT_DECLARE_ATTACKERS',none],['UPKEEP',ended]]],['combat',[['UPKEEP',ended]]]]){
+    for(const[name,want]of[['quiet',[['COMBAT_DECLARE_ATTACKERS',none]]],['combat',[]]]){
         const{views,answers}=INPUT.stepped[name],got=[];
         for(let i=0;i<views.length;i++){await comes(P,JSON.parse(JSON.stringify(views[i])),++n);await P.pass(20000);
-            for(const line of told())if(line==none||line==ended)got.push([views[i].phase,line]);
+            for(const line of said())if(line==none||line==ended)got.push([views[i].phase,line]);
             if(views[i].question.kind=='priority')await P.press(answers[i]=='ok'?'OK':'Pass');
             else{S.decision=0;await P.pass(1000)}}
         eq(got,want,name)}},
@@ -3043,7 +3097,8 @@ async sameError(){
     eq(M.open,false,'over the game that was started')},
 async forge(){
     const S=server({decision:5,view:V('land')});const P=await page(S);
-    eq(P.$('#forge').querySelectorAll('li').length,6);
+    // the six things, and the box of spec 092
+    const items=P.$('#forge').querySelectorAll('li');eq([items.length,items.filter(l=>l.querySelector('input')).map(l=>l.textContent)],[7,['Put my triggers in order for me']]);
     eq(P.$('#forge').querySelector('summary').textContent,'What Forge decides for you')},
 async twoPeople(){
     const S=server({people:['Ada','Ben'],decision:5,view:V('land')});const P=await page(S);await P.pass(1000);
@@ -3747,12 +3802,12 @@ async twoTriggers(){
     const trigger=(id,text)=>({id,kind:'trigger',label:id,text,card:bear(1,'Ox')});
     const view=ask('order',[trigger('#0','Draw.'),trigger('#1','Ping.')],{});view.you.battlefield=[bear(1,'Ox')];
     Object.assign(view.question,{min:2,max:2});
-    const S=server({decision:5,view});const P=await page(S);const ox=()=>P.card('Ox','.me');
+    const S=server({decision:5,view,store:keeps({triggers:'own'})});const P=await page(S);const ox=()=>P.card('Ox','.me');
     await P.click(ox());await P.option('Ox: Draw.');
     await P.press('Done');eq(P.posts()[0].answer,'#1;#0')},
 async clickOrder(){
     const view=shown('order');
-    const S=server({decision:5,view});const P=await page(S);
+    const S=server({decision:5,view,store:keeps({triggers:'own'})});const P=await page(S);
     // one click picks the first, and the other has its place
     await P.click(P.card('Nova Hellkite','.me'));eq([S.posts,P.pressed().length],[[],2]);
     await P.click(P.card('Impact Tremors','.me'));eq(P.pressed(),['Nova Hellkite']);
@@ -3783,9 +3838,9 @@ async slowAnswer(){
     const S=server({decision:5,view});const P=await page(S);
     S.hold=new Promise(()=>{});await P.press('Pass');await P.press(P.$('#yes'));await P.pass(500);await P.press(P.$('#yes'));
     eq(S.posts.length,1);
-    const next=shown('words');Object.assign(next,{turn:3,yourTurn:true});
+    const next=shown('words');Object.assign(next,{turn:3,yourTurn:true,said:['Turn: Turn 2 (Ben)','Turn: Turn 3 (Ada)'].map(text=>({kind:'log',text}))});
     await comes(P,next,6,{frames:[picture(),picture({turn:3,at:1})],pictures:2});await P.pass(6000);
-    assert(P.$('#went').textContent.startsWith('Your turn ended.'),P.$('#went').textContent)},
+    assert(P.$('#went').textContent.startsWith('Since your last action: Ben did nothing on '),P.$('#went').textContent)},
 async clickOff(){
     const view=shown('words');const S=server({decision:5,view});const P=await page(S);
     const two=()=>P.card('Bitter Triumph','.me'),off=()=>two().getAttribute('aria-disabled');
@@ -3996,9 +4051,9 @@ async tells(){
     const next=shown('words');Object.assign(next,{turn:3,yourTurn:true,said});
     S.frames.push(picture({turn:3,at:1,nlog:3,log:said.map(s=>s.text)}));
     Object.assign(S,{decision:6,view:next,pictures:2});await P.pass(2000);await P.until('Your first main phase.');
-    eq(P.$('#went').textContent,"Your turn ended.\nBen's turn 1 went by without a question. You are only asked when you have something to play.");
+    eq(P.$('#went').textContent,'Since your last action: Ben played Swamp.');
     const since=P.$('#since');eq([since.hidden,since.open],[false,true]);
-    eq(since.querySelector('summary').textContent,'Since your last choice');
+    eq(since.querySelector('summary').textContent,'Since your last action');
     eq(since.querySelectorAll('li').map(l=>l.textContent),["Ben's turn 1",'Ben played Swamp',"Ada's turn 2"]);
     // open also with more than four lines (spec 073)
     await P.pass(500);await P.press('Pass');
@@ -4018,7 +4073,8 @@ async noWrongNumber(){
     const next=V('words');Object.assign(next,{turn:7,yourTurn:true,said:['Turn: Turn 6 (Ben)','Turn: Turn 7 (Ada)'].map(text=>({kind:'log',text}))});
     S.frames.push(at(6,'Ben'),at(7,'Ada'));Object.assign(S,{decision:6,view:next,pictures:7});
     await P.pass(1000);await P.pass(4000);
-    eq(P.$('#went').textContent,'Your turn ended.')},
+    // the pictures count Ben's turns: half of Forge's number would say 3
+    eq(P.$('#went').textContent,"Since your last action: Ben did nothing on Ben's turn 4.")},
 async noModel(){
     // an app that can say why there is no local model is believed, and Look again asks it anew
     const said=P=>[P.$('#nomodel').hidden,P.$('#nomodel span').textContent];
@@ -4183,7 +4239,7 @@ async lossesAbove(){
     const next=shown('words');Object.assign(next,{turn:3,yourTurn:true,phase:'MAIN1',said:log.map(text=>({kind:'log',text}))});next.you.life=13;next.them.life=20;next.you.battlefield=[];
     S.frames.push(picture({turn:3,at:1,nlog:4,log}));Object.assign(S,{decision:6,view:next,pictures:2});
     await P.pass(2000);await P.until('Your first main phase.');
-    eq(P.$('#went').textContent.split('\n').slice(0,3),['Your life went from 20 to 13.','You lost Ox.','Your turn ended.'])},
+    eq(P.$('#went').textContent.split('\n'),['Since your last action: You went from 20 to 13 life.','You lost Ox.'])},
 async listStaysOpen(){
     const view=shown('land');view.stack=[];const lines=n=>Array.from({length:n},(_,i)=>({kind:'log',text:'Land: Ben played Swamp '+i}));
     const S=server({decision:5,view});const P=await page(S);const since=P.$('#since');let n=5;
@@ -4238,8 +4294,8 @@ async resultsAreTold(){
     S.frames.push(picture({turn:3,at:1,nlog:7,log}));Object.assign(S,{decision:6,view:next,pictures:2});
     await P.pass(2000);await P.until('Your first main phase.');
     const went=P.$('#went').textContent;
-    assert(went.startsWith('Your life went from 20 to 13.'),went);
-    assert(went.includes("Your turn ended.")&&went.includes("Ben's turn 1 went by without a question."),went);
+    // Ben had a whole turn: the last three things of it, and the life total among them
+    assert(went.startsWith('Since your last action: Ben attacked Ada with Ape.\nYou went from 20 to 13 life.'),went);
     const want=['Ben attacked Ada with Ape','= Ada went from 20 to 13 life','= Ox went to the graveyard',
         '= A face-down card went to the graveyard','= A face-down card went to exile'];
     const after=list=>list.slice(list.indexOf(want[0]),list.indexOf(want[0])+want.length);
@@ -4252,7 +4308,7 @@ async resultsAreTold(){
     // hit in your own turn: no turn went by, and the line says it all the same
     await P.pass(500);await P.press('Pass');eq(S.posts.length,2);const own=shown('words');Object.assign(own,{turn:3,yourTurn:true});own.you.life=11;own.them.life=32;
     await comes(P,own,7);
-    assert(P.$('#went').textContent.startsWith("Your life went from 13 to 11.\nBen's life went from 20 to 32."),JSON.stringify(P.$('#went').textContent))},
+    assert(P.$('#went').textContent.startsWith("Since your last action: Your life went from 13 to 11.\nBen's life went from 20 to 32."),JSON.stringify(P.$('#went').textContent))},
 async inviteFolds(){
     const link='https://my-computer.tail1234.ts.net/#seat='+KEY;
     const opening=(at)=>picture({turn:0,phase:'',active:null,at});
@@ -4468,7 +4524,7 @@ async everyChoice(){
     for(const[name,view]of views){
         if(view.question.kind=='name')continue;
         for(const c of view.question.choices||[])for(const keys of [false,true]){
-            const S=server({decision:5,view});const P=await page(S);
+            const S=server({decision:5,view,store:keeps({triggers:'own'})});const P=await page(S);
             let got;try{got=await choose(P,view,c,keys)}catch(e){e.message=`${name} ${c.id} ${keys?'keyboard':'mouse'}: ${e.message}`;throw e}
             used[got.how]=1;
             assert.strictEqual(S.posts.length,1,`${name} ${c.id}: one answer`);
@@ -4480,7 +4536,7 @@ async everyChoice(){
     eq(Object.keys(used).sort(),['button','card','pass']);
     // no button that answers was taken away without a card: what is left unpicked is sent as before
     for(const[name,view]of [['attack',shown('attack')],['block',shown('block')],['targets',shown('targets')]]){
-        const S=server({decision:5,view});const P=await page(S);
+        const S=server({decision:5,view,store:keeps({triggers:'own'})});const P=await page(S);
         await P.press(/^No/.test(P.names('#ch')[0])?P.names('#ch')[0]:P.names('#ch').find(n=>/^(No|None)/.test(n)));eq(P.posts()[0].answer,'none',name)}
     // a name is typed, and sent with Enter or with Done
     for(const by of ['key','button']){const S=server({decision:5,view:V('name')});const P=await page(S);const box=P.$('#card');
@@ -4535,7 +4591,7 @@ async phaseClicks(){
     eq(S.posts.length,3)},
 async strip(){
     const S=server({decision:5,view:shown('words')});const P=await page(S);
-    const table=P.$('#table'),ids=()=>table.children.map(e=>e.id||e.className);
+    const table=P.$('#table'),ids=()=>table.children.map(e=>e.id||e.className.replace(' turn',''));
     // in the page's order, which Tab follows: the strip, your half, the other. The rows put them where they are seen
     eq(ids(),['ask','phases','side me','foes']);
     eq(P.$('#ask').children.map(e=>e.id),['msg','advice','mid','words','fold','moves']);
@@ -4559,7 +4615,7 @@ async strip(){
     eq(ids(),['foes','phases','mid','ask','side me'])},
 async longList(){
     const many=ask('choose',Array.from({length:12},(_,i)=>({id:'#'+i,kind:'text',label:'Name '+i})),{});Object.assign(many.question,{min:0,max:3});
-    const S=server({decision:5,view:many});const P=await page(S);
+    const S=server({decision:5,view:many,store:keeps({triggers:'own'})});const P=await page(S);
     const ch=P.$('#ch'),fold=P.$('#fold'),win=()=>ch.classList.contains('win');
     eq([win(),fold.hidden,fold.textContent,fold.getAttribute('aria-expanded')],[true,false,'Hide the choices','true']);
     await P.press('Name 3');await P.press('Name 5');
@@ -4595,12 +4651,12 @@ async stripSays(){
     assert(P.$('#told').textContent.startsWith('Lost the connection to the server.'));
     // where no button shows what to do, the question does
     const t=shown('land');t.question={kind:'choose',title:'Choose a target.',min:1,max:1,choices:[t.question.choices.find(c=>c.card)]};
-    const Q=await page(server({decision:5,view:t}));eq(Q.$('#q').textContent,'Choose a target. Click it.');
+    const Q=await page(server({decision:5,view:t}));eq(Q.$('#q').textContent,'Your move: choose a target. Click it.');
     const u=JSON.parse(JSON.stringify(t));u.question.title='Choose target creature or player';
-    const R=await page(server({decision:5,view:u}));eq(R.$('#q').textContent,'Choose target creature or player. Click it.')},
+    const R=await page(server({decision:5,view:u}));eq(R.$('#q').textContent,'Your move: choose target creature or player. Click it.')},
 async noStrip(){
     const S=server({people:null,person:false,frames:[picture(),picture({at:1,nlog:1})]});const P=await page(S);
-    eq(P.$('#table').children.map(e=>e.id||e.className),['foes','phases','mid','ask','side me']);
+    eq(P.$('#table').children.map(e=>e.id||e.className.replace(' turn','')),['foes','phases','mid','ask','side me']);
     eq([P.$('#ask').hidden,P.$('#concede').hidden,P.$('#forge').hidden,P.document.body.classList.contains('seated')],[true,true,true,false]);
     eq([P.$('#phases').querySelectorAll('.go'),P.$('#mid').textContent],[[],'Nothing on the stack']);
     // a phase still goes to the next picture that has it
@@ -4609,7 +4665,7 @@ async noStrip(){
     // and a game of a person that is left for a replay gives the page back
     const T=server({decision:5,view:shown('land')});const Q=await page(T);eq(Q.$('#mid').parentNode.id,'ask');
     Object.assign(T,{id:'old',live:false,people:null});Q.$('#pick').onchange({target:{value:'old'}});await Q.pass(1000);
-    eq(Q.$('#table').children.map(e=>e.id||e.className),['foes','phases','mid','ask','side me']);
+    eq(Q.$('#table').children.map(e=>e.id||e.className.replace(' turn','')),['foes','phases','mid','ask','side me']);
     eq([Q.$('#concede').hidden,Q.$('#forge').hidden,Q.$('#phases').querySelectorAll('.go')],[true,true,[]])},
 });
 // what the page says happened (spec 088)
@@ -4617,7 +4673,11 @@ Object.assign(SCENARIOS,{
 async fizzledInGold(){
     const view=ask('priority',[way('pass')],{said:[{kind:'log',text:'Resolve Stack: Bitter Triumph ability fizzles.'}]});
     const P=await page(server({decision:5,view}));
-    eq(P.$('#went').textContent,'Bitter Triumph did nothing: its target was gone or could not be chosen any more.')},
+    eq(P.$('#went').textContent,'Since your last action: Bitter Triumph did nothing: its target was gone or could not be chosen any more.');
+    const S=server({decision:5,view:asked(1,true,[],{phase:'MAIN2'}),frames:[picture()]}),Q=await page(S);await Q.press('Pass');
+    const frames=['Ada','Ben','Ada'].map((active,i)=>picture({turn:i+1,active,at:i}));
+    await comes(Q,asked(3,true,turns('Turn: Turn 2 (Ben)','Add To Stack: Ben cast Shock','Resolve Stack: Shock ability fizzles.','Turn: Turn 3 (Ada)')),6,{frames,pictures:3});await Q.pass(8000);
+    eq(Q.$('#went').textContent,'Since your last action: Ben cast Shock.\nShock did nothing: its target was gone or could not be chosen any more.')},
 async keywordsOnCards(){
     const cards={Bear:{type:'Creature - Bear',text:'Vigilance'},Wings:{type:'Enchantment - Aura',text:'Enchant creature\\nEnchanted creature has flying.'}};
     const S=watched(boardOf([{i:1,n:'Bear',pt:'2/2'},{i:2,n:'Wings',on:1}]),{cards});const P=await page(S);
@@ -5547,7 +5607,7 @@ async handPictures(){
 });
 
 // spec 078: sounds. The first frequency of a source says which sound it begins
-const TUNES={500:'mine',1100:'theirs',220:'hurt',140:'life',660:'turn'};
+const TUNES={500:'mine',1100:'theirs',220:'hurt',140:'life',660:'turn',523:'win',392:'lose'};
 const heardOf=A=>A.played.filter(x=>TUNES[x[0]]).map(x=>TUNES[x[0]]),timed=A=>A.played.filter(x=>TUNES[x[0]]).map(x=>[TUNES[x[0]],Math.round((x[1]-A.played[0][1])*1000)]);
 const cast=(who,card='Shock')=>`Add To Stack: ${who} cast ${card}`;
 // only damage to a player says 'non-combat' (GameLogFormatter)
@@ -5980,14 +6040,14 @@ async coachSays(){
 // spec 085, AC-1
 async coachTrigger(){
     // the coach answers as the table wants it: what it says and marks is turned round too
-    const C=coached();const Q=await page(C);
+    const C=coached({store:keeps({triggers:'own'})});const Q=await page(C);
     await comes(Q,triggers(3),6,{coach:tip('idle')});await advise(Q,tip('ready',{decision:6,picks:['#2','#0','#1']}));
     eq(marks(Q),[['Ox: Draw.','Coach: 2nd'],['Ox: Ping.','Coach: 1st'],['Ox: Gain.','Coach: 3rd']]);
     eq(line(Q),'Coach google/gemma-3-4b suggests: Ox: Ping.; Ox: Draw.; Ox: Gain.');
     for(const t of['Ping.','Draw.'])await Q.press(Q.buttons('#ch').find(b=>Q.words(b)=='Ox: '+t));
     await Q.press('Done');eq(Q.posts()[0].answer,'#2;#0;#1','as the coach said')},
 async coachMarks(){
-    const S=coached({view:V('land')});const P=await page(S);
+    const S=coached({view:V('land'),store:keeps({triggers:'own'})});const P=await page(S);
     const one=async(view,picks,decision)=>{await comes(P,view,decision,{coach:tip('idle')});await advise(P,tip('ready',{decision,picks}));return[marks(P),line(P).split(': ').slice(1).join(': ')]};
     eq(await one(V('land'),['#0'],6),[[['Play Mountain ×5','Coach']],'Play Mountain']);
     eq(await one(V('land'),['pass'],7),[[['Pass','Coach']],'Pass']);
@@ -6092,7 +6152,7 @@ const target=(id,card)=>({id,kind:'card',label:id,card});
 const beast=(id,name)=>thing(id,name,{creature:true,power:2,toughness:2});
 Object.assign(SCENARIOS,{
 async coachBoard(){
-    const S=coached({view:V('land'),coach:tip('thinking',{decision:5})});const P=await page(S);
+    const S=coached({view:V('land'),coach:tip('thinking',{decision:5}),store:keeps({triggers:'own'})});const P=await page(S);
     eq(tags(P),[]);
     let n=5;
     const one=async(view,picks)=>{await comes(P,view,++n,{coach:tip('idle')});await advise(P,tip('ready',{decision:n,picks}));return tags(P)};
@@ -6446,7 +6506,7 @@ const TYPES={Mountain:{type:'Basic Land - Mountain',cost:'',text:'{T}: Add {R}.'
 const flights=P=>{const box=P.$('#whoseturn'),all=[],add=box.append.bind(box);box.append=e=>{all.push(e.textContent);add(e)};return all};
 Object.assign(SCENARIOS,{
 async firstTrigger(){
-    const S=server({decision:5,view:triggers(3)});const P=await page(S);
+    const S=server({decision:5,view:triggers(3),store:keeps({triggers:'own'})});const P=await page(S);
     eq(P.q(),'Which of your triggers happens first? Pick them in that order.');
     const pick=t=>P.press('Ox: '+t),done=()=>P.off(P.button('Done'));
     await pick('Draw.');eq([picked(P),done()],[['Ox: Draw. (first)'],true]);
@@ -6682,6 +6742,232 @@ async otherEnds(){
     S.frames.push(ended(3)[2]);Object.assign(S,{live:false,result:'Ada wins on turn 3',ended:'life',decision:0});await P.pass(10000);assert(endOf(P));
     Object.assign(S,{id:'next',live:true,result:'',ended:'',frames:[picture()]});await P.pass(3000);eq([endOf(P),P.q()],[null,'Waiting for Ben'])},
 });
+// spec 092
+const turns=(...lines)=>lines.map(text=>({kind:'log',text}));
+// a priority question of Ada's, with these life totals and what was said since the question before
+const asked=(turn,mine,said,more)=>ask('priority',[way('pass'),way('next'),way('turn')],Object.assign({turn,yourTurn:mine,phase:mine?'MAIN2':'COMBAT_DECLARE_ATTACKERS',
+    you:{name:'Ada',life:20,battlefield:[]},them:{name:'Ben',life:20,battlefield:[]},stack:[],said:said||[]},more));
+const since=P=>P.$('#since ul').querySelectorAll('li').map(l=>l.own+l.children.filter(c=>c.tagName!='BUTTON').map(c=>c.textContent).join(''));
+const forgeLine=n=>`Forge put your ${n} triggers in order.`;
+// what a person sees of a question about the order
+const noQuestion=(P,why)=>eq([P.$('#q').textContent.startsWith('Your move'),P.$('#ch').children,P.$('#ask').classList.contains('yours'),P.document.title,P.$('#fold').hidden,P.$('#forgeit').hidden],
+    [false,[],false,'Magic table',true,true],why);
+Object.assign(SCENARIOS,{
+async triggersByForge(){
+    const S=server({decision:5,view:triggers(3)});
+    // while the answer is on its way, and after it
+    let free;S.hold=new Promise(r=>free=r);const P=await page(S);
+    eq(S.posts,[['/answer',{as:'Ada',game:'g1',decision:5,answer:'#0;#1;#2'}]],'the choices as they stand');
+    noQuestion(P,'on its way');eq(P.q(),'Waiting for Ben');
+    S.hold=null;free();await settle();await P.pass(3000);
+    eq([S.posts.length,since(P),P.$('#since').hidden],[1,[forgeLine(3)],false]);noQuestion(P,'answered');
+    eq(P.$('#since ul').querySelectorAll('button').map(b=>b.textContent),['Order them myself']);
+    // what was told with the order question is still there at the next question, and the line in its place
+    await comes(P,asked(1,true,turns('Land: Ben played Swamp (3)'),{phase:'MAIN1'}),6);await P.press('Pass');
+    const order=triggers(2);order.turn=2;order.said=turns('Turn: Turn 2 (Ben)','Land: Ben played Island (4)');await comes(P,order,7);
+    eq([S.posts.length,S.posts[2][1].answer,S.posts[2][1].decision],[3,'#0;#1',7]);
+    const next=asked(3,true,turns('Turn: Turn 3 (Ada)'));await comes(P,next,8,{frames:[picture(),picture({turn:2,active:'Ben',at:1}),picture({turn:3,at:2})],pictures:3});await P.pass(8000);
+    eq(since(P),["Ben's turn 1",'Ben played Island',forgeLine(2),"Ada's turn 2"]);
+    // the gold line tells since your last action, which was the pass, and not since the order
+    eq(P.$('#went').textContent,'Since your last action: There was no attack: none of your creatures could.\nBen played Island.');
+    eq(S.posts.length,3,'no other question is answered')},
+async triggersOnceForADecision(){
+    // the table asks again, with why it refused: the person answers
+    for(const more of[{said:[{kind:'error',text:'need each one once'}]},{problem:'not an answer'}]){
+        const view=triggers(2);if(more.said)view.said=more.said;
+        const S=server(Object.assign({decision:5,view},more.problem?more:{}));const P=await page(S);await P.pass(2000);
+        eq([S.posts.length,P.q()],[0,'Which of your triggers happens first? Pick them in that order.'],JSON.stringify(more))}
+    // an answer that does not arrive: the question is shown, and nothing is sent again
+    const S=server({decision:0,view:null});const P=await page(S);S.down=true;
+    const down=serveDown=>{S.down=serveDown};
+    down(false);let free;S.hold=new Promise((r,no)=>free=no);await comes(P,triggers(2),5);eq(S.posts.length,1);
+    S.hold=null;free(Error('lost'));await settle();await P.pass(3000);
+    eq([S.posts.length,P.q(),P.$('#forgeit').hidden,P.$('#told').textContent],[1,'Which of your triggers happens first? Pick them in that order.',false,'']);
+    // a page loaded again while the question is still open answers it again, as it has not been answered
+    const again=await page(S);eq(S.posts.length,2);again.S.posts.length=0;S.decision=0;await page(S);eq(S.posts,[],'and not one that is answered')},
+async triggersAskedAgain(){
+    // the answer is accepted, and the table asks the same decision again, with no word of why
+    const S=server({decision:5,view:triggers(2)});let free;S.hold=new Promise(r=>free=r);const P=await page(S);
+    S.hold=null;free();await settle();S.decision=5;await P.pass(7000);
+    eq([S.posts.length,P.q(),P.$('#forgeit').hidden],[1,'Which of your triggers happens first? Pick them in that order.',false])},
+async triggersInTwoTabs(){
+    // the other tab was first: this one's answer is refused, and nothing is shown of it
+    const S=server({decision:5,view:triggers(2),refuse:'That question is no longer open.'});
+    let free;S.hold=new Promise(r=>free=r);const P=await page(S);S.decision=0;S.hold=null;free();await settle();
+    noQuestion(P,'refused');await P.pass(2000);noQuestion(P,'gone');
+    eq([S.posts.length,P.$('#told').textContent,P.q(),since(P)],[1,'','Waiting for Ben',[]]);
+    // and what was told with it is told at the next question
+    const order=triggers(2);order.said=turns('Land: Ben played Island (4)');S.hold=new Promise(r=>free=r);await comes(P,order,6);S.decision=0;S.hold=null;free();await P.pass(2000);
+    await comes(P,asked(1,true,turns('Land: Ada played Swamp (5)')),7);eq(since(P),['Ben played Island','Ada played Swamp'])},
+async triggerSetting(){
+    const store=keeps(),S=server({decision:5,view:triggers(2),store});const P=await page(S);
+    const box=(Q=P)=>Q.$('#myorder').checked,mine='Which of your triggers happens first? Pick them in that order.';
+    eq([box(),S.posts.length,store.all],[true,1,{}],'Forge, for who never chose');
+    await P.press(P.$('#since ul').querySelector('button'));
+    eq([box(),S.posts.length,store.all,P.$('#since ul').querySelectorAll('button')],[false,1,{triggers:'own'},[]],'for the next time');
+    await comes(P,triggers(2),6);eq([S.posts.length,P.q(),P.$('#forgeit').hidden,P.$('#forgeit').textContent],[1,mine,false,'Let Forge do it']);
+    // after a reload it is as it was left
+    const R=await page(S);eq([box(R),R.q(),S.posts.length],[false,mine,1]);
+    // not within the time in which a new question takes no answer, and not by a second click
+    Object.assign(S,{decision:7});for(let i=0;i<100&&R.$('#forgeit').hidden;i++)await R.pass(10);
+    await comes(R,triggers(2),7);await R.press(R.$('#forgeit'),2);eq(S.posts.length,1);
+    await R.press(R.$('#forgeit'));eq([S.posts.length,S.posts[1][1],box(R),store.all,since(R)],
+        [2,{as:'Ada',game:'g1',decision:7,answer:'#0;#1'},true,{triggers:'auto'},[forgeLine(2)]]);
+    // the box
+    const box2=R.$('#myorder');box2.checked=false;box2.onchange();eq(store.all,{triggers:'own'});await comes(R,triggers(2),8);eq([S.posts.length,R.q()],[2,mine]);
+    box2.checked=true;box2.onchange();eq(store.all,{triggers:'auto'});await comes(R,triggers(2),9);eq(S.posts.length,3);
+    // without a place to keep it, the choice holds until the page is loaded again
+    const N=await page(server({decision:5,view:V('land')})),n=N.$('#myorder');eq(n.checked,true);n.checked=false;n.onchange();await comes(N,triggers(2),6);eq(N.S.posts.length,0);
+    // the button stands at the order question alone
+    const L=await page(server({decision:5,view:V('land'),store:keeps({triggers:'own'})}));eq(L.$('#forgeit').hidden,true);
+    // a friend's page has its own, and answers with its link
+    const kept=keeps(),T=friend('Ben',{store:kept,ready:true,frames:[picture()],decision:5,view:triggers(2)}),F=await page(T);
+    eq([box(F),T.posts,kept.all],[true,[['/answer',{game:'friend-1',decision:5,answer:'#0;#1'}]],{}]);
+    assert(T.all.filter(x=>x[0]=='/answer').every(x=>x[1]['X-Magic-Seat']==KEY));
+    await F.press(F.$('#since ul').querySelector('button'));eq([kept.all,store.all],[{triggers:'own'},{triggers:'auto'}])},
+async triggerRefused(){
+    const S=server({decision:5,view:triggers(2),refuse:'That is not an answer to this question.'});const P=await page(S);await P.pass(2000);
+    eq([S.posts.length,P.q(),P.$('#forgeit').hidden,P.$('#told').textContent,since(P)],[1,'Which of your triggers happens first? Pick them in that order.',false,'',[]]);
+    // the person answers it, or asks Forge again
+    S.refuse='';await P.press(P.$('#forgeit'));eq([S.posts.length,since(P)],[2,[forgeLine(2)]])},
+async whoseTurn(){
+    const look=P=>{const half=x=>{const s=P.$(x),b=s.querySelector('.who').dataset.badge;return[s.classList.contains('turn'),b||'']};
+        return[half('.me'),half('.them'),P.$('#ask').classList.contains('yours'),P.$('#q').textContent,P.document.title]};
+    const pic=(turn,active)=>picture({turn,active,at:turn});
+    const S=server({decision:5,view:asked(1,true,[],{phase:'MAIN1'}),frames:[pic(1,'Ada')]});const P=await page(S);const on='Your move - Magic table';
+    eq(look(P),[[true,'Your turn'],[false,''],true,'Your move: your first main phase.',on],'your turn, a question');
+    await P.press('Pass');await P.pass(1000);
+    eq(look(P),[[true,'Your turn'],[false,''],false,'Waiting for Ben','Magic table'],'your turn, none');
+    await comes(P,asked(2,false),6,{frames:[pic(1,'Ada'),pic(2,'Ben')],pictures:2});await P.pass(8000);
+    eq(look(P),[[false,''],[true,"Ben's turn"],true,"Your move: Ben's turn: after attacks.",on],"Ben's turn, a question");
+    await P.press('Pass');await P.pass(1000);
+    eq(look(P),[[false,''],[true,"Ben's turn"],false,'Waiting for Ben','Magic table'],"Ben's turn, none");
+    // looking back, the game waits all the same, and only while it does
+    await comes(P,asked(2,false),7);await P.press(P.$('#prev'));
+    eq(look(P).slice(2),[true,'Your move: you are looking back. The game waits. Press Live to go on.',on]);
+    S.decision=0;await P.pass(1000);eq(look(P).slice(2),[false,'You are looking back. The game waits. Press Live to go on.','Magic table']);
+    // a finished game names them
+    await P.press(P.$('#live'));Object.assign(S,{live:false,result:'Ada wins on turn 9'});await P.pass(3000);
+    eq(look(P).slice(0,2),[[false,''],[true,"Ben's turn"]]);eq(P.document.title,'Magic table');
+    // a friend
+    const F=await page(friend('Ben',{ready:true,frames:[pic(2,'Ben')],decision:5,view:asked(2,true,[],{phase:'MAIN1'})}));
+    eq(look(F),[[true,'Your turn'],[false,''],true,'Your move: your first main phase.',on],'a friend');
+    Object.assign(F.S,{live:false,result:'Ada wins on turn 2'});await F.pass(3000);eq(look(F)[0],[true,"Ben's turn"],'a finished game');
+    // who only watches, and a replay: names, and never Your
+    for(const more of[{},{live:false,hash:'#g1'}]){const W=await page(watched(pic(1,'Ada'),more));
+        const badges=()=>W.$('#table').querySelectorAll('.side').map(s=>[s.classList.contains('turn'),s.querySelector('.who').dataset.badge||'']);
+        eq(badges().filter(x=>x[0]),[[true,"Ada's turn"]],JSON.stringify(more));eq([W.$('#ask').hidden,W.document.title],[true,'Magic table'])}
+    // the opening hands have neither
+    const O=await page(watched(picture({turn:0,phase:'',active:null})));eq(O.$('#table').querySelectorAll('.side').map(s=>s.classList.contains('turn')),[false,false])},
+async sinceLine(){
+    const pic=(turn,active,at)=>picture({turn,active,at});const own=['Ada','Ben','Ada','Ben','Ada','Ben','Ada','Ben','Ada'];
+    const S=server({decision:5,view:asked(1,true,[]),frames:[pic(1,'Ada',0)],cards:{}});const P=await page(S);let n=5;
+    const went=()=>P.$('#went').textContent,gone=['Your turn ended.','went by, as you asked.','went by without a question'];
+    // each time: you pass, and the next question comes after Ben's turn
+    const next=async(lines,more)=>{await P.press('Pass');const turn=2*(n-4)+1;
+        const said=turns(`Turn: Turn ${turn-1} (Ben)`,...lines,`Turn: Turn ${turn} (Ada)`);
+        const view=asked(turn,true,said,more);const frames=own.slice(0,turn).map((a,i)=>pic(i+1,a,i));
+        await comes(P,view,++n,{frames,pictures:frames.length});await P.pass(8000);
+        for(const x of gone)assert(!P.root.textContent.includes(x),x);return went()};
+    const life=(a,b)=>`Life: Life: Ada ${a} > ${b}`,you=(l)=>({you:{name:'Ada',life:l,battlefield:[]}});
+    // three things, as What happened words them
+    eq(await next(['Land: Ben played Mountain (3)','Add To Stack: Ben cast Tersa Lightshatter',life(20,19)],you(19)),
+        'Since your last action: Ben played Mountain.\nBen cast Tersa Lightshatter.\nYou went from 20 to 19 life.');
+    // one thing, one name: the list has them under it
+    eq([P.$('#since summary').textContent,P.$('#since ul').getAttribute('aria-label')],['Since your last action','Since your last action']);
+    // of five, the last three
+    eq(await next(['Land: Ben played Island (4)','Add To Stack: Ben cast Opt','Land: Ben played Swamp (5)','Add To Stack: Ben cast Shock targeting [Ada]',life(19,17)],you(17)),
+        'Since your last action: Ben played Swamp.\nBen cast Shock -> Ada.\nYou went from 19 to 17 life.');
+    // a total that the three do not tell from end to end has its own sentence
+    eq(await next([life(17,15),'Land: Ben played Island (6)','Land: Ben played Island (7)','Land: Ben played Island (8)'],you(15)),
+        'Since your last action: Your life went from 17 to 15.\nBen played Island.\nBen played Island.\nBen played Island.');
+    // nothing, and the pictures count the turn
+    eq(await next([],you(15)),"Since your last action: Ben did nothing on Ben's turn 4.");
+    // a lost creature has its sentence, and is not one of the three
+    const ox={id:3,name:'Ox',creature:true,zone:'Battlefield'};
+    await next([],{you:{name:'Ada',life:15,battlefield:[ox]}});
+    eq(await next(['Add To Stack: Ben cast Murder targeting [Ox (3)]','Zone Change: Ox (3) was put into Graveyard from Battlefield.'],you(15)),
+        'Since your last action: Ben cast Murder -> Ox.\nYou lost Ox.');
+    // what happened in your own turn comes first, and the sentence about an attack before it
+    await P.press('Pass');const t=2*(n-4)+1;const view=asked(t+2,true,turns(life(15,14),`Turn: Turn ${t+1} (Ben)`,'Land: Ben played Island (9)',`Turn: Turn ${t+2} (Ada)`),you(14));
+    await comes(P,view,++n,{frames:own.concat(['Ben','Ada','Ben','Ada','Ben','Ada']).slice(0,t+2).map((a,i)=>pic(i+1,a,i)),pictures:t+2});await P.pass(8000);
+    eq(went(),'Since your last action: Your life went from 15 to 14.\nBen played Island.');
+    // a line that has its full stop gets no second one
+    await P.press('Pass');const u=2*(n-4)+3,caught=asked(u,true,turns(`Turn: Turn ${u-1} (Ben)`,'Add To Stack: Ben triggered Ravenous Chupacabra targeting [Ox (3)]',`Turn: Turn ${u} (Ada)`),you(14));
+    await comes(P,caught,++n,{frames:Array.from({length:u},(_,i)=>pic(i+1,i%2?'Ben':'Ada',i)),pictures:u});await P.pass(8000);
+    eq(went(),"Since your last action: Ben's Ravenous Chupacabra triggered at Ox.");
+    // with nothing to say neither the words nor the line are there
+    await P.press('Pass');await comes(P,asked(u,true,[],you(14)),++n);await P.pass(3000);eq([went(),P.$('#went').children],['',[]]);
+    // what was refused has no such beginning
+    S.refuse='That question is no longer open.';await P.press('Pass');eq(P.$('#told').textContent,'That question is no longer open.')},
+async sinceLineTurns(){
+    const after=async(view,active)=>{const S=server({decision:5,view:asked(1,true,[],{phase:'MAIN2'}),frames:[picture()]}),P=await page(S);await P.press('Pass');
+        const frames=active.map((a,i)=>picture({turn:i+1,active:a,at:i}));await comes(P,view,6,{frames,pictures:frames.length});await P.pass(8000);return P.$('#went').textContent};
+    // a turn that is still going on is not told of
+    eq(await after(asked(2,false,turns('Turn: Turn 2 (Ben)','Land: Ben played Island (3)')),['Ada','Ben']),'');
+    // a life change after Ben's turn: the step of his turn is not all of it
+    const view=asked(3,true,turns('Turn: Turn 2 (Ben)','Life: Life: Ada 20 > 18','Turn: Turn 3 (Ada)','Life: Life: Ada 18 > 17'),{you:{name:'Ada',life:17,battlefield:[]}});
+    eq(await after(view,['Ada','Ben','Ada']),'Since your last action: Your life went from 20 to 17.')},
+async noButtonWithOwn(){
+    const S=server({decision:5,view:triggers(2)}),P=await page(S),box=P.$('#myorder');box.checked=false;box.onchange();
+    await comes(P,asked(1,true,[]),6);eq([since(P),P.$('#since ul').querySelectorAll('button')],[[forgeLine(2)],[]])},
+async soundAtTheEnd(){
+    const notes=A=>A.played.filter(x=>[523,659,784,1047,392,330,262].includes(x[0])).map(x=>x[0]);
+    const WIN=[523,659,784,1047],LOSE=[392,330,262];
+    const over=async(P,result,more)=>{Object.assign(P.S,{live:false,result},more);await P.pass(3000)};
+    for(const[result,more,want]of[['Ada wins on turn 9',{ended:'life'},WIN],['Ben wins on turn 9',{ended:'life'},LOSE],['Ben wins on turn 9',{ended:'conceded'},LOSE],
+            ['draw wins on turn 9',{},[]],['Ada wins on turn 9',{ended:'stopped'},[]],['',{ended:'stopped'},[]],['void',{},[]]]){
+        const{A,P}=await seatedAt();A.time=10;await over(P,result,more);eq(notes(A),want,result+JSON.stringify(more));
+        // once: not at another look, back and forth
+        await P.press(P.$('#prev'));await P.press(P.$('#next'));await P.press(P.$('#live'));await P.pass(5000);eq(notes(A),want,'once')}
+    // after the last hit: it ends first
+    const{A,S,P}=await seatedAt();A.time=20;S.frames.push(logged([hit('Ada')],18));await over(P,'Ada wins on turn 9');
+    const at=f=>{const x=A.played.find(x=>x[0]==f);assert(x,f+' in '+JSON.stringify(A.played));return x[1]};assert(at(523)>=at(140)+.16,'the hit ends first: '+JSON.stringify(A.played));
+    // after the steps of the other player's last moves, and their hit: also skipped, at other speeds, and paused
+    for(const how of['800','3200','160','skip','pause']){
+        const{A,S,P}=await seatedAt();A.time=20;P.$('#speed').value=how>0?how:'800';
+        S.frames.push(logged(['Turn: Turn 2 (Ben)','Land: Ben played Mountain (3)'],20,{turn:2,active:'Ben',at:1}),logged([cast('Ben'),hit('Ada')],0,{turn:2,active:'Ben',at:2}));
+        Object.assign(S,{live:false,result:'Ben wins on turn 2',ended:'life',decision:0});
+        const stepping=()=>!P.$('#end');
+        for(let i=0;i<300&&+P.$('#pos').max!=2;i++)await P.pass(10);
+        assert(stepping(),how+': the steps are shown');eq(notes(A),[],how+': not while they are');
+        if(how=='pause'){await P.press(P.$('#play'));await P.pass(9000);eq(notes(A),[],'paused');
+            // a game that is over has no Live to go back to: on by hand, to the last picture
+            await P.press(P.$('#play'));for(let i=0;i<5&&stepping();i++){eq(notes(A),[],'paused, on by hand');await P.press(P.$('#next'))}}
+        if(how=='skip')await P.key(' ');
+        for(let i=0;i<300&&stepping();i++){eq(notes(A),[],how+': not before the result');await P.pass(100)}
+        await P.pass(5000);assert(!stepping(),how+': the result');eq(notes(A),LOSE,how);
+        const first=f=>{const x=A.played.find(x=>x[0]==f);return x&&x[1]};
+        if(first(140)!==undefined)assert(first(392)>=first(140)+.38-1e-9,how+': the hit ends first: '+JSON.stringify(A.played));
+        // nothing that was passed over is heard
+        else assert(how=='skip'||how=='pause',how+': the hit is heard');
+        await P.press(P.$('#prev'));await P.press(P.$('#live'));await P.pass(5000);eq(notes(A),LOSE,how+': once')}
+    // a reload, with the sound awake
+    const B=speakers(),R=await page(Object.assign(S,{audio:B}));await gesture(R);await R.pass(3000);eq(notes(B),[],'a reload');
+    // Sound off
+    const o=await seatedAt({store:keeps({sound:'off'})});await over(o.P,'Ada wins on turn 9');eq(notes(o.A),[],'off');
+    // who only watches, and a replay
+    const w=await listening();await over(w.P,'Ada wins on turn 9');eq(notes(w.A),[],'a watcher');
+    const C=speakers(),V2=await page(watched(logged([]),{audio:C,store:keeps(),live:false,result:'Ada wins on turn 9',hash:'#g1'}));await gesture(V2);await V2.pass(3000);eq(notes(C),[],'a replay');
+    // a friend, who wins and who loses
+    for(const[result,want]of[['Ben wins on turn 9',WIN],['Ada wins on turn 9',LOSE]]){
+        const D=speakers(),F=await page(friend('Ben',{audio:D,store:keeps(),ready:true,frames:[logged([])]}));await gesture(F);D.time=5;
+        await over(F,result,{ended:'life'});eq(notes(D),want,'a friend, '+result)}}});
+Object.assign(SCENARIOS,{
+async ownerKeepsThree(){
+    const store=keeps(),S=server({id:'',people:null,frames:[],running:false,formats:FORMAT_DECKS,menuDecks:[{id:'red',name:'Mono-Red'},{id:'auras',name:'Auras'}],store}),P=await page(S);
+    eq(store.all,{},'nothing until a person chooses');
+    const box=P.$('#myorder'),order=mine=>{box.checked=!mine;box.onchange()},two=()=>[store.all.sound,store.all.triggers];
+    await P.press(P.$('#sound'));order(true);eq(two(),['off','own']);
+    await P.press(P.$('#sound'));order(false);eq(two(),['on','auto']);
+    await P.press(P.$('#go'));
+    eq(Object.keys(store.all).sort(),['menu','sound','triggers']);
+    eq(Object.keys(JSON.parse(store.all.menu)),['format','deck_a','deck_b','ada','ben'])},
+async friendKeepsTwo(){
+    const kept=keeps(),S=friend('Ben',{store:kept,ready:true,frames:[picture()],decision:5,view:triggers(2)}),P=await page(S);
+    eq(kept.all,{},'nothing until a person chooses');
+    await P.press(P.$('#sound'));await P.press(P.$('#since ul').querySelector('button'));eq(kept.all,{sound:'off',triggers:'own'});
+    await P.press(P.$('#sound'));const box=P.$('#myorder');box.checked=true;box.onchange();eq(kept.all,{sound:'on',triggers:'auto'})}});
 (async()=>{const out={};for(const[name,f]of Object.entries(SCENARIOS)){
     if(INPUT.only?name!=INPUT.only:name=='everyChoice')continue;
     try{await f();out[name]='ok'}catch(e){out[name]=String(e&&e.stack||e).split('\n').slice(0,30).join('\n')}}
@@ -7746,6 +8032,57 @@ class Seat(unittest.TestCase):
     def test_question_waits_for_the_steps(self):
         self.played('waits', 'speeds', 'skips', 'pauses', 'reloads', 'lastMoves', 'newGame', 'asBenSteps', 'moreComes', 'farBack', 'eachPicture', 'newestInSight', 'endTurnAsked', 'spaces', 'late')
 
+    def test_triggers_by_themselves(self):
+        self.played(
+            'triggersByForge',
+            'triggersOnceForADecision',
+            'triggersAskedAgain',
+            'triggersInTwoTabs',
+            'noButtonWithOwn',
+        )
+
+    def test_the_setting_for_triggers(self):
+        self.played('triggerSetting', 'triggerRefused')
+
+    def test_two_values_in_the_browser(self):
+        self.played('ownerKeepsThree', 'friendKeepsTwo')
+        # no other key, and no other way to keep something
+        call = r"localStorage\.(?:getItem|setItem)\('(\w+)'"
+        self.assertEqual(set(re.findall(call, HTML)), {'sound', 'triggers', 'menu'})
+        self.assertEqual(len(re.findall(call, HTML)), HTML.count('localStorage'))
+        for other in ('sessionStorage', 'indexedDB', 'document.cookie', 'caches.'):
+            self.assertNotIn(other, HTML)
+
+    def test_whose_turn_and_whose_move(self):
+        self.played('whoseTurn')
+        # a color of its own, which takes no room, and the words that the badge has
+        turn = re.search(r'--turn:(#\w+)', HTML)[1]
+        self.assertNotIn(turn, [re.search(r'--%s:(#\w+)' % n, HTML)[1] for n in ('gold', 'red', 'block')])
+        self.assertIn('.side.turn,#ask.yours{outline:3px solid var(--turn);outline-offset:-3px}', HTML)
+        self.assertIn('.on .who::after{content:attr(data-badge);', HTML)
+        self.assertNotIn('content:"active"', HTML)
+
+    def test_a_sound_at_the_end(self):
+        self.played('soundAtTheEnd')
+        tunes = re.search(r'(?s)\nconst TUNES=(\{.*?\});\n', HTML)[1]
+        code = 'process.stdout.write(JSON.stringify(%s))' % re.sub(r'//.*', '', tunes)
+        got = json.loads(node(code, '[]').stdout)
+        for name, count in (('win', 4), ('lose', 3)):
+            notes = got[name]
+            self.assertEqual(len(notes), count, name)
+            self.assertLessEqual(max(n[3] + n[4] for n in notes), 1.5, name)
+            self.assertLessEqual(max(n[5] for n in notes), 0.25, name)
+        pitches = [n[1] for n in got['win']]
+        self.assertEqual(pitches, sorted(pitches))
+        pitches = [n[1] for n in got['lose']]
+        self.assertEqual(pitches, sorted(pitches, reverse=True))
+        self.assertLess(max(n[5] for n in got['lose']), max(n[5] for n in got['win']), 'softer')
+
+    def test_since_your_last_action(self):
+        self.played('sinceLine', 'sinceLineTurns', 'triggersByForge')
+        for gone in ('Your turn ended', 'went by', 'Since your last choice'):
+            self.assertNotIn(gone, HTML)
+
     def test_since_your_last_choice(self):
         lands = ['Land: Ben played Swamp (%d)' % i for i in range(45)]
         log = [turn(2, 'Ben'), *lands, 'Add To Stack: Ben cast Shock targeting [Ada]']
@@ -7772,10 +8109,7 @@ class Seat(unittest.TestCase):
             v = view(kind, turn=n, yourTurn=mine, phase=phase, said=lines, **more)
             return {k: x for k, x in v.items() if x not in (None, False, 0)}
 
-        ended = 'Your turn ended.'
         attack = 'There was no attack: none of your creatures could.'
-        alone = "Ben's turn %d went by without a question. You are only asked when you have something to play."
-        as_asked = "Ben's turn %d went by, as you asked."
         t = lambda n, who='Ben': turn(n, who)
         hit = 'Combat: Ada assigned Ox (3) to attack Ben.'
         main1, main2 = asked(7, True, 'MAIN1'), asked(7, True, 'MAIN2')
@@ -7783,13 +8117,13 @@ class Seat(unittest.TestCase):
         next_ = asked(9, True, 'MAIN1', said=[t(8), t(9, 'Ada')])
         rows = [
             # before, after, sent, sentences
-            (main2, next_, 'pass', [ended, alone % 4]),
-            (main2, next_, 'next', [ended, alone % 4]),
-            (main2, next_, 'turn', [ended, alone % 4]),
-            (main1, next_, 'turn', [attack, ended, alone % 4]),
-            (main1, next_, 'pass', [attack, alone % 4]),
-            (main2, next_, '#0', [alone % 4]),
-            (theirs, next_, 'next', [as_asked % 4]),
+            (main2, next_, 'pass', []),
+            (main2, next_, 'next', []),
+            (main2, next_, 'turn', []),
+            (main1, next_, 'turn', [attack]),
+            (main1, next_, 'pass', [attack]),
+            (main2, next_, '#0', []),
+            (theirs, next_, 'next', []),
             (theirs, next_, 'pass', []),
             (main1, main2, 'pass', [attack]),
             (main1, main2, 'next', [attack]),
@@ -7803,13 +8137,13 @@ class Seat(unittest.TestCase):
             (asked(7, True, 'MAIN1', stack=[dict(name='Shock')]), main2, 'pass', []),
             (asked(7, True, 'MAIN1', 'choose'), main2, 'pass', []),
             # a block of yours is no attack
-            (main1, asked(9, True, 'MAIN1', said=['Combat: Ada assigned Ox (3) to block Ape (4).', t(8), t(9, 'Ada')]), 'pass', [attack, alone % 4]),
+            (main1, asked(9, True, 'MAIN1', said=['Combat: Ada assigned Ox (3) to block Ape (4).', t(8), t(9, 'Ada')]), 'pass', [attack]),
             # your own turns are not told of
-            (asked(6, None, 'MAIN2'), asked(9, True, 'MAIN1', said=[t(7, 'Ada'), t(8), t(9, 'Ada')]), 'ok', [alone % 4]),
+            (asked(6, None, 'MAIN2'), asked(9, True, 'MAIN1', said=[t(7, 'Ada'), t(8), t(9, 'Ada')]), 'ok', []),
             # only a priority question of your own turn is passed
             (asked(8, None, 'MAIN1'), next_, 'pass', []),
             (asked(8, None, 'MAIN2'), next_, 'turn', []),
-            (asked(7, True, 'MAIN2', 'choose'), next_, 'pass', [alone % 4]),
+            (asked(7, True, 'MAIN2', 'choose'), next_, 'pass', []),
             # two questions of the same step
             (main1, main1, 'pass', []),
             (main1, main1, 'turn', []),
@@ -7817,13 +8151,13 @@ class Seat(unittest.TestCase):
             (theirs, theirs, 'next', []),
             (theirs, asked(8, None, 'END_OF_TURN'), 'next', []),
             # the other player begins the game, and nothing is asked in that turn
-            (asked(0, None, '', 'choose'), asked(2, True, 'MAIN1', said=[t(1), t(2, 'Ada')]), '#0', [alone % 1]),
+            (asked(0, None, '', 'choose'), asked(2, True, 'MAIN1', said=[t(1), t(2, 'Ada')]), '#0', []),
             # a question in their turn: it did not go by without one
-            (main2, asked(8, None, 'END_OF_TURN', said=[t(8)]), 'pass', [ended]),
+            (main2, asked(8, None, 'END_OF_TURN', said=[t(8)]), 'pass', []),
             # two turns in a row for one player: the count would be wrong, so no turn is named
-            (main2, asked(10, True, 'MAIN1', said=[t(8), t(9), t(10, 'Ada')]), 'pass', [ended]),
+            (main2, asked(10, True, 'MAIN1', said=[t(8), t(9), t(10, 'Ada')]), 'pass', []),
             # whose turn it was is not told
-            (main2, asked(9, True, 'MAIN1'), 'pass', [ended]),
+            (main2, asked(9, True, 'MAIN1'), 'pass', []),
         ]
         got = pure(*[('wentBy', before, after, sent) for before, after, sent, _ in rows])
         for i, (row, lines) in enumerate(zip(rows, got)):
@@ -8236,6 +8570,8 @@ class Seat(unittest.TestCase):
             [
                 "localStorage.getItem('sound')=='off'",
                 "localStorage.setItem('sound',muted?'off':'on')",
+                "localStorage.getItem('triggers')=='own'",
+                "localStorage.setItem('triggers',own?'own':'auto')",
                 "localStorage.getItem('menu'))",
                 "localStorage.setItem('menu',JSON.stringify({format:b.format||'',deck_a:b.deck_a,"
                 'deck_b:b.deck_b,ada:b.ada,ben:b.ben',
@@ -8437,13 +8773,17 @@ class Source(unittest.TestCase):
         self.assertNotRegex(HTML, r'\bG\.label\b')
         self.assertIn("el('span','who',p.name),", HTML)
         # elsewhere only the New game menu has decks, its own or a format's (spec 062), and nothing
-        # renames the browser's tab
+        # renames the browser's tab but for the two fixed names of spec 092
         self.assertNotRegex(rest, r'(?<!\bO)(?<!\boffered)\.decks\b')
         # nor by another way of writing it
         self.assertNotRegex(HTML, r"""\[\s*['"`]decks['"`]\s*\]|[{,]\s*decks\s*[:,}=]""")
         self.assertIn('const f=(O.formats||[]).find(', HTML)
         self.assertIn('offered=f||O;', HTML)
-        self.assertNotIn('document.title', HTML)
+        self.assertEqual(
+            re.findall(r'document\.title[^;}]*', HTML),
+            ['document.title!==t)document.title=t'],
+        )
+        self.assertIn("const t=tab?'Your move - Magic table':'Magic table';", HTML)
 
     @unittest.skipUnless(NODE, 'Node is not installed: check AC-13 of spec 072 by hand')
     def test_no_deck_name_reaches_the_page(self):
@@ -8474,7 +8814,7 @@ let G, at = 1, playing = false, live = false, hands = true, pin, foc, ids, lastL
 const bubble = () => '', scrolled = () => {}, card = () => node('div'), lands = card;
 const phases = () => {}, fit = phases, sync = phases, hide = phases, status = phases;
 const mark = phases, drop = phases, follow = phases, move = phases, stepping = () => false, openQuestion = () => null;
-const shutHeap = phases, drawHeap = phases, waitShow = phases;
+const shutHeap = phases, drawHeap = phases, waitShow = phases, atEnd = phases;
 const plain = document.createElement;
 document.createElementNS = (ns, tag) => document.createElement(tag);
 document.body = {classList: {contains: () => false}};
@@ -8483,7 +8823,7 @@ document.querySelector('#curve svg').setAttribute = () => {};
 document.querySelector('#odds').setAttribute = () => {};
 document.querySelector('footer');
 document.createElement = tag => {
-    const e = Object.assign(plain(tag), {attributes: {}, classList: {add() {}, remove() {}},
+    const e = Object.assign(plain(tag), {attributes: {}, classList: {add() {}, remove() {}, toggle() {}},
         style: {setProperty() {}}});
     e.setAttribute = (k, v) => { e.attributes[k] = String(v) };
     e.getAttribute = k => e.attributes[k];
