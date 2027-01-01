@@ -1,7 +1,7 @@
 ---
 id: "103-games-that-go-on"
 title: "No card ends the game, and what is offered can be played"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "096-pay-costs-yourself"
@@ -15,6 +15,8 @@ touches:
   - "src/test/java/com/dnabusleyllc/magictable/DuelTest.java"
   - "src/test/java/com/dnabusleyllc/magictable/RandomGamesTest.java"
   - "runtime.zip"
+  - "viewer.html"
+  - "tests/test_viewer.py"
   - "docs/ARCHITECTURE.md"
   - "specs/README.md"
 ---
@@ -27,14 +29,14 @@ On 2026-12-31, 1,800 random games with decks from all of Forge's cards were play
 
 ## 2. Non-goals
 
-- Words, buttons and layout of the page. A spec of its own has them.
+- Words, buttons and layout of the page, but for the one sentence under "A mode may be chosen twice". A spec of its own has them.
 - Choosing better lands for a payment, or a person choosing them.
 - Anything that a model, a Claude agent or Forge's AI is asked. Their prompts stay as they are. That a game does not end with an error holds for them too.
 - Repairing Forge's cards.
 
 ## 3. Interfaces
 
-No new public names, options or protocol lines. A refusal still reaches a seat as the line `!! engine could not play NAME`.
+No new public names or options. One title is new, `MODE for NAME: I of N`, see "A mode may be chosen twice". A refusal still reaches a seat as the line `!! engine could not play NAME`.
 
 ## 4. Behavior
 
@@ -57,6 +59,17 @@ For a person, a line is offered only if all of this holds:
 - **Modes that cost.** With spree and the like, the cheapest choice that is allowed must be payable. Final Showdown is not offered with one Plains.
 - **Mana for mana.** A card that needs mana to make mana, such as Prophetic Prism, Unknown Shores or Shimmering Grotto, is offered for tapping only if that mana is there. The rule exists already for some of these cards, and now holds for all.
 - **Two costs in one.** If a card's cost has mana in two parts, such as `{0}, {5}{G}`, both are counted. Core Prowler with that cost is not offered with no land untapped.
+
+### A mode may be chosen twice
+
+**Added in version 2, on the owner's yes of 2027-01-01.** With Mystic Confluence and other cards of which a mode may be chosen more than once, a person could choose each mode only once. With fewer possible modes than the card needs, the question had no answer, and the game stood still until the person conceded.
+
+- A person is asked for one mode after the other, each time with all modes that are possible. The title is `MODE for Mystic Confluence: 2 of 3`, and the page says `Choose a mode for Mystic Confluence, 2 of 3.`
+- Each mode chosen twice asks for its target twice, and does what it does twice.
+- If fewer modes than the most are enough, `none` ends the choosing once the least number is reached.
+- Such a card is offered if at least one of its modes is possible.
+- A card whose modes may be chosen only once is asked as today.
+- A model, a Claude agent and Forge's AI are asked as today, if as many different modes are possible as the card needs. Only where today's question has no answer are they asked for one after the other.
 
 ### What is refused all the same
 
@@ -99,13 +112,21 @@ So nobody can click the same dead line over and over.
 - **AC-13** The saved prompts are unchanged.
   Check: tests/test_prompts.py::Prompts.test_saved_prompts
 
+- **AC-14** Mystic Confluence is cast with three different modes, with one of them three times, and with only one possible mode, and each does what it says as often as it was chosen. This test fails before the change.
+  Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::aModeChosenTwice
+- **AC-15** The page names the card and says which choice it is, and a click sends one mode once.
+  Check: tests/test_viewer.py::Seat.test_one_mode_after_the_other
+
 ## 6. Context files
 
 - `ClaudeController.java`: `chooseSpellAbilityToPlay` decides what is offered, and `targetsExist` looks at the spell itself but not at its modes. The check for mana that costs mana is there, for a card whose mana comes from a part of it. `payCostToPreventEffect` writes the cost into its question. `casts` and `back` are from spec 096.
 - `Duel.java`: `cards` loads Forge's card data.
 - `RandomGamesTest.java`: whole games in their own processes. AC-12 must not take more than about 30 seconds.
 
-About 180 lines of code are expected.
+- `chooseModeForAbility` gets `rep`, which says that a mode may be chosen again, and ignores it today.
+- `viewer.html`: `TITLES` and `about`, which read the title of a question.
+
+About 210 lines of code are expected.
 
 ## 7. Open questions
 

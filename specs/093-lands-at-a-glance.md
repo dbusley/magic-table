@@ -1,7 +1,7 @@
 ---
 id: "093-lands-at-a-glance"
 title: "Lands: what is untapped, and which mana it gives"
-version: 2
+version: 3
 status: approved
 depends_on:
   - "075-see-what-a-card-really-is"
@@ -14,6 +14,9 @@ touches:
   - "src/test/java/com/dnabusleyllc/magictable/SeatViewTest.java"
   - "src/test/java/com/dnabusleyllc/magictable/Board.java"
   - "runtime.zip"
+  - "app/src/main/java/com/dnabusleyllc/magictable/app/Table.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/WebTest.java"
   - "viewer.html"
   - "tests/test_viewer.py"
   - "tests/test_layout.py"
@@ -48,6 +51,8 @@ It serves "The engine does rules and arithmetic" in `INTENT.md`: the table says 
 | `mo` | `couldMake` | The mana that is printed on it but cannot be made now, because a condition is not met |
 
 An empty one is left out. Both are public, so they are there for both players. A face-down land has neither.
+
+**The app** (`Table.java`) passes on only the fields of a card that it knows. In a game with a person it now passes on `m` and `mo` too, for cards on the battlefield only. (Added in version 3, on the owner's yes of 2027-01-01.)
 
 **In `viewer.html`**, between `// pure:start` and `// pure:end`:
 
@@ -124,6 +129,9 @@ If the table cannot work out the mana of a land, both fields are left out for it
   Check: manual: play with decks/dimir.txt, which has many kinds of lands. Look at the board for one second and say how much mana you have. Best with a new player again
 - **AC-12** A nonbasic land is a card with its picture, for both players and for a friend. It is a tile in a low window and without a picture. Basic lands are tiles.
   Check: tests/test_viewer.py::Seat.test_nonbasic_lands_have_their_picture
+
+- **AC-13** In a game with a person the app passes `m` and `mo` on for a land on the battlefield, to both seats and to who watches, and for no card in another zone.
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java::manaOfALandIsPassedOn
 
 ## 6. Context files
 
