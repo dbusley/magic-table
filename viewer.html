@@ -725,7 +725,7 @@ else if(turn&&!/^You were shown /.test(x)&&!ORDERED.test(x))things.push([at,x])}
 if(whole&&!things.length)add(whole.at,`${whole.who} did nothing on ${own[whole.n]||whole.who+"'s turn"}.`);
 // the cards that went and what did nothing have sentences of their own
 const shown=things.filter(([,x])=>!/^= .* went to (the graveyard|exile)$| did nothing: /.test(x)).slice(-3);
-for(const[at,x]of shown)add(at,x.replace(/^= /,'').replace(new RegExp(`^${me} went `),'You went ')+'.');
+for(const[at,x]of shown)add(at,x.replace(/^= /,'').replace(new RegExp(`^${me} went `),'You went ').replace(/([^.!?])$/,'$1.'));
 // a life total that the things already tell from end to end is not told twice
 for(const s of lives(before,view)){const name=s.startsWith('Your ')?me:s.split("'s life")[0],line=new RegExp(`^= ${name} went from (-?\\d+) to (-?\\d+) life$`),l=shown.map(([,x])=>line.exec(x)).filter(x=>x),m=/from (-?\d+) to (-?\d+)\.$/.exec(s);
 if(!(l.length&&l[0][1]==m[1]&&l[l.length-1][2]==m[2]))add(last(new RegExp(`^= ${name} went from `)),s)}
@@ -1034,12 +1034,12 @@ pitched.frequency.setValueAtTime(from,start);pitched.frequency.exponentialRampTo
 gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(loud,start+(noise?long/2:.01));gain.gain.exponentialRampToValueAtTime(.001,end);
 last.connect(gain).connect(c.destination);source.start(start);source.stop(end)}}
 // plays them one after another, and leaves out one that would follow its own kind too soon. Nothing is saved for later
-// until is when the last sound ends, and final when the game's own does: nothing is put over that one
-let until=0,final=0;
+// when the last sound ends: the end of a game is heard after it
+let until=0;
 const lasts=name=>Math.max(...TUNES[name].map(x=>x[3]+x[4]));
 function ring(names){if(muted||!ears||ears.state!='running')return;
 try{let k=0;for(const name of names){const kind=name=='mine'||name=='theirs'?'spell':name=='turn'?'turn':'damage',when=ears.currentTime+.15*k;
-if(when-rang[kind]<.2||when<final)continue;rang[kind]=when;k++;tone(ears,name,when);until=Math.max(until,when+lasts(name))}}catch(e){}}
+if(when-rang[kind]<.2)continue;rang[kind]=when;k++;tone(ears,name,when);until=Math.max(until,when+lasts(name))}}catch(e){}}
 // the lines of all pictures since the last one that was drawn, also of those that were passed over
 function hear(from){try{const last=G.frames[at];ring(sounds(G.frames[from],{players:last.players,log:G.frames.slice(from+1,at+1).flatMap(f=>f.log)},G.me||''))}catch(e){}}
 // the button is for those who see the game live, where the browser has sound
@@ -1161,7 +1161,8 @@ onScreen=f;drawHeap();waitShow();
 phases(f);happened(own);
 const O=$('#log'),was=O.scrollTop,tall=O.scrollHeight;O.textContent='';for(let i=at;i>=0;i--)for(const l of [...G.frames[i].log].reverse()){const t=l.startsWith('Turn:');if(/^(Player Control|Match Result|Replacement Effect)|Match Duration/.test(l))continue;O.append(el('div','l'+(t?' T':''),logLine(l,own).replace(/^(Add To Stack|Turn|Land|Combat|Zone Change|Resolve Stack|Life|Mulligan): (Life: )?/,(_,k)=>k=='Resolve Stack'?'Resolves: ':'')))}if(was)O.scrollTop=was+O.scrollHeight-tall;
 graph();fit();sync();if(G.part)$('#table').scrollTop=$('#table').scrollHeight;mark();move();
-if(focused&&!a.isConnected){const e=[...$('#table').querySelectorAll('.can,.worn')].find(e=>(e.dataset.i||e.dataset.who)==focused);(e||$('#ask')).focus()}}
+if(focused&&!a.isConnected){const e=[...$('#table').querySelectorAll('.can,.worn')].find(e=>(e.dataset.i||e.dataset.who)==focused);(e||$('#ask')).focus()}
+atEnd()}
 // the sizes of the creatures that a view has shown in your hand, by id: a picture does not have them
 var sizes={};
 // The picture as it is drawn: who blocks whom, also what is picked on this page, and what its creatures can do
@@ -1417,11 +1418,10 @@ async function poll(){if(busy||quit||ended()&&Date.now()-polled<2000)return;busy
 const ended=()=>!!(friend&&G.id&&G.live===false);
 // the id of the game that this page saw run with its seat. Its end has a sound, once
 let playedIn='';
-function atEnd(r){if(r.live){if(G.me&&!G.old)playedIn=r.id;return}
-if(r.id!=playedIn||!r.result||want!='live')return;playedIn='';
-const m=/^(\w+) wins on turn \d+$/.exec(r.result);if(!m||m[1]=='draw'||r.ended=='stopped'||muted||!ears||ears.state!='running')return;
-// after the last hit
-try{const name=m[1]==G.me?'win':'lose',when=Math.max(ears.currentTime,until);tone(ears,name,when);final=when+lasts(name)}catch(e){}}
+// when the result is on the page, which is after the steps of the last moves and their sounds
+function atEnd(){if(playedIn!=G.id||key!='over'||at!=G.frames.length-1||!G.result||want!='live')return;playedIn='';
+const m=/^(\w+) wins on turn \d+$/.exec(G.result);if(!m||m[1]=='draw'||G.ended=='stopped'||muted||!ears||ears.state!='running')return;
+try{tone(ears,m[1]==G.me?'win':'lose',Math.max(ears.currentTime,until))}catch(e){}}
 // what stands under a result: a line on a friend's page, the buttons on the owner's
 function again(){const line=$('#later'),names=G.pilots||[],mine=!!sent&&[sent.ada,sent.ben].includes('friend');
 line.hidden=!ended();const said=unheard=='gone'?'This link does not work any more. Ask your friend for a new one.':unheard?'The table does not answer. Trying again.':'Keep this page open. If your friend starts another game, it begins here.';
@@ -1472,7 +1472,7 @@ G.seen=end}
 if(live&&playing)at=G.queue&&G.queue.length?G.queue[0].at:G.frames.length-1;
 if(more||changed||news||back)draw()}
 else{G.live=false;if(changed)draw()}
-if(r.id)atEnd(r);status();
+if(r.live&&G.me&&!G.old)playedIn=r.id;status();
 if(G.q&&G.q.auto&&!tried.has(G.id+' '+G.q.n))byForge(G.q)}
 // The choices of the last game that this browser started. A broken one, or no storage, is none
 function recall(){try{const x=JSON.parse(localStorage.getItem('menu'));return x&&typeof x=='object'?x:{}}catch(e){return{}}}
