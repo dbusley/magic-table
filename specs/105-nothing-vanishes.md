@@ -2,7 +2,7 @@
 id: "105-nothing-vanishes"
 title: "Nothing vanishes without a word, and a new game starts with you"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "088-say-what-happened"
   - "092-easier-for-a-new-player"
