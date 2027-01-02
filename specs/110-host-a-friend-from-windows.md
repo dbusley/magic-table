@@ -2,7 +2,7 @@
 id: "110-host-a-friend-from-windows"
 title: "Host a friend's game from the Windows download"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "063-invite-a-friend-the-server"
   - "064-invite-a-friend-the-page"
