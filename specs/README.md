@@ -503,7 +503,7 @@ Not specs yet. In the order that seems most useful.
 54. **Two permissions that the page cannot name.** With Karador, Ghost Chieftain and Lurrus of the Dream-Den, a card in the graveyard is offered twice, once for each permission. Which one is used matters, and the page only calls them `(1 of 2)` and `(2 of 2)`. The view would have to say which card permits each. From spec 070.
 55. **A download for the Mac.** Spec 069 is the download for Windows. The Mac follows in a spec of its own: what is in it, how it is built without a warning that stops people, and how it is updated. From spec 069.
 56. **Models on Windows.** The download plays Forge's AI only. Local models, cloud models and the coach need Python, and Windows needs work of its own for it. From spec 069.
-57. **Host a friend from the Windows download.** It needs Tailscale Serve on Windows and a way to give `--friends` to the installed app. From spec 069. Drafted as spec 110.
+57. **Host a friend from the Windows download.** It needs Tailscale Serve on Windows and a way to give `--friends` to the installed app. From spec 069. Built in spec 110.
 58. **Card pictures for a friend.** A friend sees only names and text. The first one who played asked for the art. Built in spec 074: the app fetches the pictures of all cards of both decks when such a game starts, and the friend gets them all at the same moment, so that how fast one comes says nothing about a hand.
 59. **See what a card is on, what it copied, and what lies in the piles.** From the first game with a person as the friend. Built in spec 075.
 60. **Play from the middle.** From the third game with a friend: no panel at the bottom, and phases that can be clicked. Drafted as spec 076.

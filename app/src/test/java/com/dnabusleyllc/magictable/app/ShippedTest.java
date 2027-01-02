@@ -115,12 +115,18 @@ class ShippedTest {
 
     // The player's files, one of them under the name of a shipped deck.
     List<String> own =
-        List.of("games/1/summary.json", "pictures/off", "decks/mine/any/red.txt", "decks/mine.txt");
+        List.of(
+            "games/1/summary.json",
+            "pictures/off",
+            "decks/mine/any/red.txt",
+            "decks/mine.txt",
+            "friends.txt");
     for (String file : own) {
       write(folder.resolve(file), "own " + file);
     }
     write(from.resolve("decks/mine/any/red.txt"), "not for the player");
     write(from.resolve("games/1/summary.json"), "not for the player");
+    write(from.resolve("friends.txt"), "not for the player");
     Map<String, String> before = files(folder);
     for (String file : before.keySet()) {
       Files.setLastModifiedTime(folder.resolve(file), FileTime.fromMillis(1000));

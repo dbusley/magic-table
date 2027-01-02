@@ -3,9 +3,12 @@
 
 python tools/check_app.py EXE"""
 
-import glob, json, os, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request
+import glob, json, os, shutil, signal, socket, subprocess, sys, tempfile, time
+import urllib.error, urllib.request
 
 PORTS = range(8777, 8797)  # where the app looks for a free one
+FRIENDS = 8797  # the app's port for friends
+ADDRESS = 'https://magic-table-check.tail1234.ts.net'  # made up, for friends.txt
 START, GAME, GONE = 300, 600, 10  # seconds. The first start unpacks the cards.
 
 
@@ -25,6 +28,33 @@ def answering(port):
         return True
     except (OSError, ValueError):
         return False
+
+
+def status(port, host):
+    """The status of the page at `port` for this Host."""
+    request = urllib.request.Request(f'http://127.0.0.1:{port}/', headers={'Host': host})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        with e:
+            return e.code
+
+
+def friends():
+    """RuntimeError unless the port for friends gives the page to the address in friends.txt only."""
+    named = ADDRESS[len('https://') :]
+    for host, wanted in (
+        (named, 200),
+        ('other.tail1234.ts.net', 403),
+        (f'127.0.0.1:{FRIENDS}', 403),
+    ):
+        try:
+            got = status(FRIENDS, host)
+        except OSError:
+            raise RuntimeError(f'The app has no port for friends at {FRIENDS}.') from None
+        if got != wanted:
+            raise RuntimeError(f"The friends' port answered {got} to Host {host}.")
 
 
 def processes(mark):
@@ -104,6 +134,8 @@ def main(args):
     taken = {p for p in PORTS if answering(p)}
     app = problem = None
     try:
+        with open(os.path.join(folder, 'friends.txt'), 'w', encoding='utf-8') as f:
+            f.write(ADDRESS + '\n')
         with open(os.path.join(folder, 'said.txt'), 'wb') as said:
             app = subprocess.Popen(
                 [exe, '--from=' + os.path.join(os.path.dirname(exe), 'app')]
@@ -113,6 +145,8 @@ def main(args):
                 stderr=subprocess.STDOUT,
             )
         winner = play(app, folder, taken)
+        # After the game, so that every port of the app is open by now.
+        friends()
     except (OSError, ValueError, KeyError, RuntimeError) as e:
         problem = str(e)
     finally:
