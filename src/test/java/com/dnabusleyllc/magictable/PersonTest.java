@@ -3190,6 +3190,9 @@ class PersonTest {
               "top;#1;#0",
               "#2;top;#1",
               "top;#0;#0;#1;#2",
+              // As many as are needed, but one of them twice.
+              "top;#0;#0;#1",
+              "#2;top;#0;#0",
               "top;#0;#1;#9",
               "top;#0;#1;#2;#9",
               "#2;top;#2;#1;#0",
@@ -3215,6 +3218,30 @@ class PersonTest {
               : List.of("Air Elemental", "Serra Angel", "Wastes"),
           names(b, ZoneType.Library));
     }
+  }
+
+  @Test
+  void aRefusedAnswerLeavesNoOrder() throws Exception {
+    // The order is whole and the cards that go away are too many, so the question comes again.
+    Board b = library(false, 3);
+    b.talk(looking(b, "Scry", 3), "#0;#0;#0;#0;top;#1;#2", "#1");
+    assertTrue(b.text().contains("!! need 0..3 choices"), b.text());
+    assertEquals(
+        List.of("Serra Angel", "Air Elemental", "Wastes", "Shivan Dragon"), names(b, ZoneType.Library), b.text());
+  }
+
+  @Test
+  void anOrderIsOfOneScryOnly() throws Exception {
+    Board b = library(false, 3);
+    b.ask(looking(b, "Scry", 3), "top;#2;#1;#0");
+    List<String> lay = names(b, ZoneType.Library);
+    assertEquals(List.of("Air Elemental", "Shivan Dragon", "Serra Angel", "Wastes"), lay);
+    b.ask(looking(b, "Scry", 3), "none");
+    assertEquals(lay, names(b, ZoneType.Library), b.text());
+    // Any other question has no `top`, and its transcript the answer as it was given.
+    b.talk(
+        p -> p.pick("Choose a card", b.you.getCardsIn(ZoneType.Library), 1, 1), "top;#1", "#1");
+    assertTrue(b.text().contains("  > top;#1\n!! no option matches 'top'\n"), b.text());
   }
 
   @Test

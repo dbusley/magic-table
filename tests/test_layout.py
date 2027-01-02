@@ -1759,6 +1759,13 @@ const ordering=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
   check(JSON.parse(await run(STATE))[1]+''==LIB[2].name,`${at} a tap on a number: ${await run(STATE)}`);
   await tap(await spot(card(LIB[2].name)+' .num'));check(!JSON.parse(await run(STATE))[1].length,`${at} a second tap on a number: ${await run(STATE)}`);
   await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
+  // in the graveyard the order does not count: a picked-up card has no empty strip below its face, and is no smaller
+  await comes(picking(3,'Put into GRAVEYARD (rest stays on top)',0,3));await sleep(700);
+  for(const c of LIB.slice(1,3))await down(c.name,1);
+  await element(card(LIB[1].name));await sleep(100);
+  const yard=await run(`[...document.querySelectorAll('#ch .big')].map(b=>{const r=b.getBoundingClientRect(),f=b.querySelector('.cf').getBoundingClientRect();return[b.offsetWidth,b.offsetHeight,Math.round(r.bottom-f.bottom),b.closest('.pile2').classList.contains('counts')]})`);
+  check(new Set(yard.map(x=>x[0]+'x'+x[1])).size==1&&yard.filter(x=>!x[3]).length==2&&yard.every(x=>x[3]||x[2]<16),`${at} the graveyard: ${JSON.stringify(yard)}`);
+  await element(card(LIB[1].name));
   // a real mouse drags to a place in the other pile and in its own: the line is there, over no card, and the card lands there
   const mouse=async(type,[x,y],held)=>cdp('Input.dispatchMouseEvent',{type,x,y,button:type=='mouseMoved'&&!held?'none':'left',buttons:held?1:0,clickCount:type=='mouseMoved'?0:1});
   const LINE=`(()=>{const l=document.querySelector('#ch .drop');if(!l||l.hidden)return null;const a=l.getBoundingClientRect(),over=[...document.querySelectorAll('#ch .one:not(.away),#ch .pile2 h3,#ch .pile2 .head p')].filter(e=>{const b=e.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5}).length,h=document.elementFromPoint(a.left+1,a.top+a.height/2);
@@ -1775,6 +1782,16 @@ const ordering=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
     await mouse('mouseReleased',target);await sleep(300);const piles=await run(PILES_NOW);
     check(piles[k].indexOf(name)>=0&&piles[k].indexOf(name)==piles[k].indexOf(to)-1&&!await run(`document.querySelectorAll('#ch .drop,#ch .carried,#ch .away,#ch .lit').length`),
       `${at} ${name} dropped before ${to}: ${JSON.stringify(piles)}`)}
+  // cards in two rows: one is dragged from the upper to before a card of the lower, and lands there
+  await comes(picking(7,SCRY,0,7));await sleep(700);const last=LIB[6].name;
+  await run(`document.querySelector('${card(last)}').scrollIntoView({block:'end'})`);await sleep(100);
+  const faces=await run(`[...document.querySelectorAll('#ch .big')].map(b=>{const r=b.querySelector('.cf').getBoundingClientRect();return[r.left,r.top,r.width,r.bottom]})`);
+  const z=faces[6],above=faces.filter(f=>f[3]<=z[1]),j=above.length?faces.findIndex(f=>f[1]==above.at(-1)[1]):0,a=faces[j];
+  const start=[a[0]+a[2]/2,a[3]-8],end=[z[0]+z[2]/4,z[1]+20];
+  check(above.length&&start[1]>0&&end[1]<size[1],`${at} two rows: ${JSON.stringify(faces)}`);
+  await mouse('mouseMoved',start);await mouse('mousePressed',start,1);await mouse('mouseMoved',[start[0]+8,start[1]+8],1);await mouse('mouseMoved',end,1);await sleep(200);
+  await mouse('mouseReleased',end);await sleep(300);const rows=(await run(PILES_NOW))[0],want=LIB.slice(0,7).map(c=>c.name).filter((x,i)=>i!=j);want.splice(5,0,LIB[j].name);
+  check(rows+''==want+'',`${at} a drop in the second row: ${rows}`);
 };
 """
 ORDER_PAGE = script(

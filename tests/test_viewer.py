@@ -9286,7 +9286,7 @@ class Seat(unittest.TestCase):
         self.played('orderOfThePiles')
         # a strip of at least 24 px for Earlier and Later, and 40 on a phone
         self.assertIn('height:32px', rule('.ordered .ends'))
-        self.assertIn('@media(max-width:899px){#ch.large .num{height:40px;line-height:40px}#ch.large .ordered .cf{height:128px}.ordered .ends{height:40px}}', HTML)
+        self.assertIn('@media(max-width:899px){#ch.large .num{height:40px;line-height:40px}#ch.large .ordered .counts .cf{height:128px}.ordered .ends{height:40px}}', HTML)
 
     def test_a_drag_that_is_cut_off(self):
         self.played('aDragThatIsCutOff')

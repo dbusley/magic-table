@@ -522,9 +522,10 @@ public class ClaudeController extends PlayerControllerAi {
         }
       }
       boolean order = kind.equals("order");
+      List<Integer> stay = null;
       if (ok && up != null) {
         // Every card that does not go away stands after `top` exactly once.
-        List<Integer> stay = up.stream().map(x -> match(x, opts)).toList();
+        stay = up.stream().map(x -> match(x, opts)).toList();
         Set<Integer> told = new HashSet<>(stay);
         told.addAll(r);
         if (told.contains(-1)
@@ -533,10 +534,12 @@ public class ClaudeController extends PlayerControllerAi {
           err("need each one once");
           continue;
         }
-        onTop = stay;
       }
-      if (ok && r.size() >= min && r.size() <= max && (!order || Set.copyOf(r).size() == max))
+      if (ok && r.size() >= min && r.size() <= max && (!order || Set.copyOf(r).size() == max)) {
+        // Only of an answer that is taken: what a refused one said of the order is forgotten.
+        if (stay != null) onTop = stay;
         return r;
+      }
       if (ok) err(order ? "need each one once" : "need " + min + ".." + max + " choices");
     }
   }
