@@ -429,11 +429,13 @@ class ViewerAppTest {
     String mark = "\uFEFF"; // What Notepad can put at the start.
     String a = OWN_ADDRESS;
     assertEquals(null, ViewerApp.friendsFile(folder));
+    assertTrue(Files.notExists(file), "the app never writes the file");
     assertEquals(null, ViewerApp.friendsFile(temp.resolve("none")));
     for (String empty :
         List.of("", "\n", "\r\n\r\n", "\r", "  \n\t\n   ", mark, mark + "\r\n  \r\n")) {
       Files.writeString(file, empty);
       assertEquals(null, ViewerApp.friendsFile(folder), empty);
+      assertArrayEquals(empty.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(file), empty);
     }
     Map<String, String> good = new java.util.LinkedHashMap<>();
     for (String text :
@@ -455,6 +457,8 @@ class ViewerAppTest {
     for (var one : good.entrySet()) {
       Files.writeString(file, one.getKey());
       assertEquals(one.getValue(), ViewerApp.friendsFile(folder), one.getKey());
+      assertArrayEquals(
+          one.getKey().getBytes(StandardCharsets.UTF_8), Files.readAllBytes(file), one.getKey());
     }
     List<byte[]> bad = new ArrayList<>();
     for (String text :
@@ -533,7 +537,8 @@ class ViewerAppTest {
 
   /**
    * The app in a Java where every port is taken: it prints what main tries to listen on, and
-   * nothing is ever bound. So main runs whole, and the ports of the app stay untouched.
+   * nothing is ever bound. So main runs whole, and the ports of the app stay untouched. That holds
+   * only as long as main tries each port with a ServerSocket before it starts Tomcat.
    */
   static final class NoPorts {
     @SuppressWarnings("deprecation") // The only way to stand in for a ServerSocket of main.
