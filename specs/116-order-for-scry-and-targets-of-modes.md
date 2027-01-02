@@ -2,7 +2,7 @@
 id: "116-order-for-scry-and-targets-of-modes"
 title: "Scry in any order, and what a Charm is aimed at"
 version: 2
-status: approved
+status: implemented
 depends_on:
   - "105-nothing-vanishes"
   - "115-drag-a-card-for-scry-and-surveil"
