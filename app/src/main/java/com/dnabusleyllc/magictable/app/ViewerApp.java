@@ -275,7 +275,11 @@ public final class ViewerApp {
             + " must hold only the address that Tailscale Serve shows, such as"
             + " https://my-computer.tail1234.ts.net. Without friends, delete the file.";
     try {
-      String text = Files.readString(folder.resolve("friends.txt"));
+      Path file = folder.resolve("friends.txt");
+      if (Files.size(file) > 1_000_000) {
+        throw new IllegalStateException(); // No address, and it might not fit in memory.
+      }
+      String text = Files.readString(file);
       // Notepad can put an invisible mark at the start.
       if (text.startsWith("\uFEFF")) {
         text = text.substring(1);

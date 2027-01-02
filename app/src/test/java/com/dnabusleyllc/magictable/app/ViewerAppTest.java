@@ -13,18 +13,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.BindException;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketAddress;
+import java.net.SocketImpl;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
@@ -398,6 +404,10 @@ class ViewerAppTest {
                     + " args);"),
         "main has to give friends port 8797, and the pictures too");
     // Spec 074: without them here, no friend would get a picture.
+    // Spec 110: an address from friends.txt gets the same short form, or no request would fit it.
+    assertTrue(
+        main.contains("String friends = given == null ? null : friends(given);"),
+        "main has to put every address in its short form");
     assertTrue(
         main.contains("new Launcher(folder, new Pilots(folder, null), friends, pictures);"),
         "main has to give the pictures to the launcher");
@@ -483,6 +493,12 @@ class ViewerAppTest {
       // The app never writes, changes or deletes it.
       assertArrayEquals(bytes, Files.readAllBytes(file), text);
     }
+    // Far too large to hold an address: refused without reading it into memory.
+    Files.writeString(file, "\n".repeat(1_000_001));
+    assertEquals(
+        noAddress(folder),
+        assertThrows(IllegalStateException.class, () -> ViewerApp.friendsFile(folder))
+            .getMessage());
     // There, and cannot be read.
     Files.delete(file);
     Files.createDirectory(file);
@@ -515,6 +531,140 @@ class ViewerAppTest {
   private static final String ONLY_THE_MENU =
       "--friends works only with the menu, without decks on the command line.";
 
+  /**
+   * The app in a Java where every port is taken: it prints what main tries to listen on, and
+   * nothing is ever bound. So main runs whole, and the ports of the app stay untouched.
+   */
+  static final class NoPorts {
+    @SuppressWarnings("deprecation") // The only way to stand in for a ServerSocket of main.
+    public static void main(String[] args) throws IOException {
+      ServerSocket.setSocketFactory(Refusing::new);
+      ViewerApp.main(args);
+    }
+  }
+
+  private static final class Refusing extends SocketImpl {
+    @Override
+    protected void bind(InetAddress address, int port) throws IOException {
+      System.out.println("bind " + address.getHostAddress() + " " + port);
+      throw new BindException("no ports here");
+    }
+
+    @Override
+    protected void create(boolean stream) {}
+
+    @Override
+    protected void close() {}
+
+    @Override
+    public void setOption(int option, Object value) {}
+
+    @Override
+    public Object getOption(int option) {
+      return null;
+    }
+
+    @Override
+    protected void connect(String host, int port) throws IOException {
+      throw new IOException();
+    }
+
+    @Override
+    protected void connect(InetAddress address, int port) throws IOException {
+      throw new IOException();
+    }
+
+    @Override
+    protected void connect(SocketAddress address, int timeout) throws IOException {
+      throw new IOException();
+    }
+
+    @Override
+    protected void listen(int backlog) throws IOException {
+      throw new IOException();
+    }
+
+    @Override
+    protected void accept(SocketImpl other) throws IOException {
+      throw new IOException();
+    }
+
+    @Override
+    protected InputStream getInputStream() throws IOException {
+      throw new IOException();
+    }
+
+    @Override
+    protected OutputStream getOutputStream() throws IOException {
+      throw new IOException();
+    }
+
+    @Override
+    protected int available() throws IOException {
+      throw new IOException();
+    }
+
+    @Override
+    protected void sendUrgentData(int data) throws IOException {
+      throw new IOException();
+    }
+  }
+
+  /** What NoPorts printed and why it ended, for a start with these options. */
+  private List<String> tried(String... args) throws Exception {
+    List<String> command =
+        new ArrayList<>(
+            List.of(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp",
+                System.getProperty("java.class.path"),
+                NoPorts.class.getName(),
+                "--no-browser",
+                "--pictures=no"));
+    command.addAll(List.of(args));
+    Process app = new ProcessBuilder(command).directory(temp.toFile()).start();
+    try {
+      assertTrue(app.waitFor(40, TimeUnit.SECONDS), "still running");
+      assertEquals(1, app.exitValue());
+      return List.of(
+          new String(app.getInputStream().readAllBytes(), StandardCharsets.UTF_8),
+          new String(app.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+    } finally {
+      app.destroyForcibly();
+    }
+  }
+
+  /** Which ports main asks for: the friends' port first, and only with an address. */
+  private void portsOfMain(Path from, Path folder) throws Exception {
+    // A page that the app accepts, as main gets as far as the ports.
+    Files.copy(
+        WebTest.REPOSITORY.resolve("viewer.html"),
+        from.resolve("viewer.html"),
+        StandardCopyOption.REPLACE_EXISTING);
+    String[] download = {"--from=" + from, "--folder=" + folder};
+    String[] option = {download[0], download[1], "--friends=https://a.ts.net"};
+    String taken =
+        "Port 8797 is taken, and friends need it. Close the other program, or delete"
+            + " friends.txt.\n";
+
+    Files.deleteIfExists(folder.resolve("friends.txt"));
+    List<String> without = tried(download);
+    assertEquals("Could not start the viewer.\n", without.get(1));
+    assertTrue(without.get(0).startsWith("bind 127.0.0.1 8777\n"), without.get(0));
+    assertTrue(!without.get(0).contains("8797"), without.get(0));
+
+    Files.writeString(folder.resolve("friends.txt"), "HTTPS://My-Computer.tail1234.ts.net/\r\n");
+    assertEquals(List.of("bind 127.0.0.1 8797\n", taken), tried(download));
+    assertEquals(
+        List.of(
+            "bind 127.0.0.1 8797\n",
+            taken.replace("delete friends.txt.", "start without --friends.")),
+        tried(option));
+    // Without --from the file is not read, though it is in the folder.
+    assertEquals(without, tried(download[1]));
+    Files.delete(folder.resolve("friends.txt"));
+  }
+
   @Test
   void theFileTurnsFriendsOn() throws Exception {
     Path from = temp.resolve("from");
@@ -529,6 +679,7 @@ class ViewerAppTest {
     Files.writeString(folder.resolve("friends.txt"), "not an address");
     refusedStart(NO_PICTURES, "--folder=" + folder, "--deck-a=red");
     refusedStart(NO_PICTURES, "--folder=" + folder);
+    portsOfMain(from, folder);
 
     // What main starts with that address, on free ports: the friends' port and an invitation.
     Path table = FriendTest.friendly(temp.resolve("table"));

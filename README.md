@@ -280,8 +280,8 @@ Below, `my-computer.tail1234.ts.net` is made up. Use the address that Tailscale 
 
    It finds a JDK 21, unpacks the card data if needed and starts the app. It needs a network the first time.
 
-   Pick `Me` for one seat and `A friend` for the other, press Start, and send your friend the link that the page shows. This works in Constructed, Brawl and Commander. In the last two you pick both decks there too, each player sees both commanders and the commander damage, and only a commander's owner is asked where it goes.
-7. **To end it for good:** run `tailscale serve --https=443 off`, and stop sharing the computer. Until then Serve stays on, also when the app is closed and after a restart. With the Windows download, also delete `friends.txt`.
+   **Then, on Windows too,** pick `Me` for one seat and `A friend` for the other, press Start, and send your friend the link that the page shows. This works in Constructed, Brawl and Commander. In the last two you pick both decks there too, each player sees both commanders and the commander damage, and only a commander's owner is asked where it goes.
+7. **To end it for good:** run `tailscale serve --https=443 off` (on Windows in PowerShell, with the full path of step 2 if `tailscale` is not known), and stop sharing the computer. Until then Serve stays on, also when the app is closed and after a restart. With the Windows download, also delete `friends.txt`.
 
 **Never use `tailscale funnel` for this**, which opens the port to the whole internet, **or Tailscale's userspace mode** (`--tun=userspace-networking`), in which a friend could reach more than their own seat.
 
