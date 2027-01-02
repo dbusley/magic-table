@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -1004,10 +1005,10 @@ class LauncherTest {
     return asked.put("format", format).put("deck_a", a).put("deck_b", b);
   }
 
-  @Test
-  void startsAFormat() throws Exception {
+  /** A folder and a launcher of its own, with a deck of each kind, for a part of startsAFormat. */
+  private void withDecks(String name, Scenario scenario) throws Exception {
     with(
-        "formats",
+        name,
         (folder, launcher) -> {
           commanderDecks(folder);
           own(folder, "brawl/Mice", "60 Mountain\n");
@@ -1015,59 +1016,87 @@ class LauncherTest {
           for (String dir : List.of("", "brawl/", "commander/", "mine/brawl/")) {
             tell(folder, dir + "views", PersonTest.KEEP + "\n");
           }
-          String[][] sets = {
-            {"brawl", "torbran", "red"},
-            {"commander", "danitha", "other"},
-            {"brawl", "mine/brawl/Mice", "torbran"},
-            {"", "red", "auras"},
-            {null, "red", "auras"}
-          };
-          for (String[] set : sets) {
-            for (String[] each :
-                new String[][] {{"me", "ai", " 1"}, {"ai", "me", " 2"}, {"ai", "ai", ""}}) {
-              ObjectNode asked = format(set[0], set[1], set[2], each[0], each[1]);
-              if (set[0] == null) {
-                asked.remove("format");
-              }
-              assertEquals("", launcher.start(asked), asked.toString());
-              if (!each[2].isEmpty()) {
-                String mine = each[0].equals("me") ? "Ada" : "Ben";
-                until(
-                    "the question",
-                    () -> {
-                      ObjectNode shown = launcher.shown("live", 0, 0, mine, 0);
-                      return shown != null && shown.path("seat").path("decision").asInt() == 1;
-                    });
-                assertEquals(
-                    "", launcher.answer(mine, live(launcher).get("id").asString(), 1, "#0"));
-              }
-              untilOver(launcher);
-              boolean constructed = set[0] == null || set[0].isEmpty();
-              String beside =
-                  constructed ? "" : set[1].startsWith("mine/") ? "mine/brawl/" : set[0] + "/";
-              String[] lines =
-                  Files.readString(folder.resolve("decks/" + beside + "stdin")).split("\n");
-              String third = (constructed ? "" : " " + set[0]) + each[2];
-              assertTrue(lines[2].matches("[0-9a-f]{16}" + third), lines[2]);
-              for (int seat = 0; seat < 2; seat++) {
-                String deck = set[1 + seat];
-                String file =
-                    deck.startsWith("mine/") || constructed ? deck : set[0] + "/" + deck;
-                assertTrue(lines[seat].endsWith("/decks/" + file + ".txt"), lines[seat]);
-              }
-              assertEquals("", text(launcher, "error"));
-              Files.deleteIfExists(folder.resolve("decks/" + beside + "answers"));
-            }
-          }
-          // A set of games between two of Forge's AIs.
-          assertEquals(
-              "",
-              launcher.start(
-                  format("commander", "danitha", "danitha", "ai", "ai").put("games", 2)));
-          untilOver(launcher);
-          String told = Files.readString(folder.resolve("decks/commander/stdin")).strip();
-          assertTrue(told.endsWith(" commander"), told);
+          scenario.run(folder, launcher);
         });
+  }
+
+  @Test
+  void startsAFormat() throws Exception {
+    String[][] sets = {
+      {"brawl", "torbran", "red"},
+      {"commander", "danitha", "other"},
+      {"brawl", "mine/brawl/Mice", "torbran"},
+      {"", "red", "auras"},
+      {null, "red", "auras"}
+    };
+    Map<String, TableTest.Part> parts = new LinkedHashMap<>();
+    for (int n = 0; n < sets.length; n++) {
+      String[] set = sets[n];
+      String folders = "set" + n + "-";
+      String format = set[0] == null ? "no format field" : "format \"" + set[0] + "\"";
+      parts.put(
+          format + ", " + set[1] + " against " + set[2],
+          () ->
+              withDecks(
+                  folders,
+                  (folder, launcher) -> {
+                    for (String[] each :
+                        new String[][] {{"me", "ai", " 1"}, {"ai", "me", " 2"}, {"ai", "ai", ""}}) {
+                      ObjectNode asked = format(set[0], set[1], set[2], each[0], each[1]);
+                      if (set[0] == null) {
+                        asked.remove("format");
+                      }
+                      assertEquals("", launcher.start(asked), asked.toString());
+                      if (!each[2].isEmpty()) {
+                        String mine = each[0].equals("me") ? "Ada" : "Ben";
+                        until(
+                            "the question",
+                            () -> {
+                              ObjectNode shown = launcher.shown("live", 0, 0, mine, 0);
+                              return shown != null
+                                  && shown.path("seat").path("decision").asInt() == 1;
+                            });
+                        assertEquals(
+                            "",
+                            launcher.answer(mine, live(launcher).get("id").asString(), 1, "#0"));
+                      }
+                      untilOver(launcher);
+                      boolean constructed = set[0] == null || set[0].isEmpty();
+                      String beside =
+                          constructed
+                              ? ""
+                              : set[1].startsWith("mine/") ? "mine/brawl/" : set[0] + "/";
+                      String[] lines =
+                          Files.readString(folder.resolve("decks/" + beside + "stdin")).split("\n");
+                      String third = (constructed ? "" : " " + set[0]) + each[2];
+                      assertTrue(lines[2].matches("[0-9a-f]{16}" + third), lines[2]);
+                      for (int seat = 0; seat < 2; seat++) {
+                        String deck = set[1 + seat];
+                        String file =
+                            deck.startsWith("mine/") || constructed ? deck : set[0] + "/" + deck;
+                        assertTrue(lines[seat].endsWith("/decks/" + file + ".txt"), lines[seat]);
+                      }
+                      assertEquals("", text(launcher, "error"));
+                      Files.deleteIfExists(folder.resolve("decks/" + beside + "answers"));
+                    }
+                  }));
+    }
+    parts.put(
+        "the set of two games",
+        () ->
+            withDecks(
+                "two-",
+                (folder, launcher) -> {
+                  // A set of games between two of Forge's AIs.
+                  assertEquals(
+                      "",
+                      launcher.start(
+                          format("commander", "danitha", "danitha", "ai", "ai").put("games", 2)));
+                  untilOver(launcher);
+                  String told = Files.readString(folder.resolve("decks/commander/stdin")).strip();
+                  assertTrue(told.endsWith(" commander"), told);
+                }));
+    TableTest.parts(parts);
   }
 
   /** For the app with friends: the friend's address. */

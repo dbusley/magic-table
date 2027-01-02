@@ -7,11 +7,14 @@ SOURCES = app.py play.py pilot.py coach.py viewer.py runtime.py bench.py table.p
 LIMIT := 30
 START := $(shell date +%s)
 
-.PHONY: verify verify-text compile shell spec test java-test smoke java runtime finish approve drop
+.PHONY: verify verify-python verify-text compile shell spec test java-test smoke java runtime finish approve drop
 
 verify: compile shell spec test java-test
 	@s=$$(($$(date +%s) - $(START))); if [ $$s -le $(LIMIT) ]; then echo "verify: all good, $$s s"; \
 	else echo "verify: all good, but it took $$s s. The limit is $(LIMIT) s, except for the first run in a folder."; fi
+
+# All of make verify but the Java tests. GitHub runs those in a job of their own.
+verify-python: compile shell spec test
 
 compile:
 	@$(PY) -c "import ast,sys; [ast.parse(open(f,encoding='utf-8').read(),f) for f in sys.argv[1:]]" $(SOURCES)

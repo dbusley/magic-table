@@ -7,7 +7,7 @@ Specs say what the code must do. If a spec and the code disagree, one of them ha
 1. **Write** a spec from `TEMPLATE.md` with `status: draft`. In Claude Code: `/new-spec`.
 2. **Approve or drop.** The owner reads the draft and runs `make approve SPEC=NNN`. It takes the spec from `main`, or merges the `docs/` branch on GitHub that has it. If there are open questions, it asks once whether to accept their suggestions. To decide one differently, the owner has the draft changed first. For a spec that is on `main` and will not be built, the owner runs `make drop SPEC=NNN BECAUSE='...'`. Both commit to `main` and push. An agent never runs them. *Human gate.*
 3. **Build** it on a branch `spec/ID`, following `AGENT_PROTOCOL.md`. In Claude Code: `/build-spec ID`.
-4. **Open a pull request**, when the owner asks for one. GitHub runs `make verify` on Python 3.9 and 3.13, with Java 21. Any manual checks are done.
+4. **Open a pull request**, when the owner asks for one. GitHub runs all of `make verify`: the Python tests on Python 3.9 and 3.13, and the Java tests with Java 21. Any manual checks are done.
 5. **Review.** `/review-spec ID` compares the branch with the spec and reports. It fixes nothing.
 6. **Merge.** The owner reads the diff and the report, and merges with a merge commit, not a squash or a rebase. Merging is the decision that the spec is implemented. *Human gate.*
 7. **Finish.** The owner, or an agent once the owner has merged the pull request, runs `git pull`, `make finish SPEC=NNN` and `git push origin main`. It sets `status: implemented` and deletes the local branch and its worktree. An agent first checks that `git log origin/main..main` shows only the status commit, and pushes nothing else.
@@ -535,7 +535,7 @@ Not specs yet. In the order that seems most useful.
 86. **One place for what holds today.** `000-baseline.md` written again by topic, with the spec that each rule comes from, and this backlog split into what is open and what is done. Drafted as spec 106.
 87. **Big answers reach a friend faster.** The list for naming any card is 7.5 MB. Packed it is 1.7 MB. From the tests of spec 086. Built in spec 107.
 88. **See what the other player put down, and what it does.** A card of the other player has its text at once, both halves of a card have a name, and the line about what happened says the important things first. From the friend match of 2027-01-01. Drafted as spec 108.
-89. **Faster tests.** GitHub runs the Python tests and the Java tests at the same time and the Java tests once, and the slowest Java tests do their parts side by side. No test is dropped. Drafted as spec 109.
+89. **Faster tests.** GitHub runs the Python tests and the Java tests at the same time and the Java tests once, and the slowest Java tests do their parts side by side. No test is dropped. Done in spec 109.
 90. **Both commanders in sight.** In Brawl and Commander both commanders stand at the top of the right column as whole cards, the whole game. The owner's wish after a game on 2027-01-01. Drafted as spec 111.
 91. **What a card holds in exile.** Portable Hole says on the board what it took, and the exiled card says what holds it. Noticed by the owner in a game on 2027-01-01. Drafted as spec 112.
 92. **Card pictures on the stack.** The top of the stack shows its card, and what lies below has a small picture. The owner's wish during a game on 2027-01-01. Drafted as spec 113.

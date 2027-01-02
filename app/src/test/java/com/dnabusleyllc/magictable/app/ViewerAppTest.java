@@ -576,9 +576,18 @@ class ViewerAppTest {
             FileChannel.open(lock, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
         FileLock held = file.lock()) {
       Process app = child(in, environment, args);
-      // It has said something, or it has ended.
-      TableTest.until("the app", () -> !app.isAlive() || available(app) > 0);
-      return app;
+      boolean heard = false;
+      try {
+        // It has said something, or it has ended.
+        TableTest.until("the app", () -> !app.isAlive() || available(app) > 0);
+        heard = true;
+        return app;
+      } finally {
+        // Nobody else knows of it. A test that is ended while it waits leaves none behind.
+        if (!heard) {
+          app.destroyForcibly();
+        }
+      }
     }
   }
 
