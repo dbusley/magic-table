@@ -356,6 +356,10 @@ finally{try{await Promise.race([send('Browser.close'),sleep(3000)])}catch(e){}ch
 
 @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 007 by hand')
 class Page(unittest.TestCase):
+    # spec 116
+    def test_modes_with_targets(self):
+        self.assertEqual(played()['modesWithTargets'], 'ok', played()['modesWithTargets'])
+
     @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 076 by hand')
     def test_no_strip_without_a_seat(self):
         self.assertEqual(played()['noStrip'], 'ok')
@@ -7201,6 +7205,21 @@ async whatWasCountered(){
     // an old replay has Forge's line and no more
     const R=await page(watched(picture(),{frames:pictures(DOOM,{}),live:false,hash:'#g1'}));await R.pass(100);
     eq(inLog(R).filter(l=>/countered/.test(l[0])),[])},
+// spec 116: a mode says what it is aimed at, and the page shows it wherever the modes stand
+async modesWithTargets(){
+    const cast='Add To Stack: Ben cast Boros Charm',log=['Turn: Turn 2 (Ben)',cast];
+    const mo=['Boros Charm deals 4 damage to target player or planeswalker. → Ada','Target creature gains double strike until end of turn. → a face-down card, Grizzly Bears'];
+    const stacked=P=>stackOf(P).map(e=>e.querySelectorAll('.mo').map(m=>m.textContent)),line='Ben cast Boros Charm';
+    const news={chose:[{n:'Boros Charm',by:'Ben',mo}]},said=[...turns(log[0],cast),{kind:'chose',text:['Ben Boros Charm',...mo].join('\n')},...turns('Turn: Turn 3 (Ada)')];
+    // the person who is asked, with the spell on the stack, and both lists
+    const view=asked(1,false,[],{stack:[{card:3,name:'Boros Charm',by:'Ben',text:'x',kind:'spell',modes:mo}]});
+    eq(stacked(await page(server({decision:5,view,frames:[picture()]}))),[mo]);
+    const P=await table('Ada',log,news,said);
+    eq(inLog(P).filter(l=>l[0]==line),[[line,...mo]]);
+    eq(since(P).filter(l=>l.startsWith('\u2003')),mo.map(m=>'\u2003'+m));
+    // who watches, and a saved game
+    const W=await page(server(replayed([{n:'Boros Charm',by:'Ben',d:'x',kd:'spell',mo}])));
+    eq(stacked(W),[mo])},
 async whichModes(){
     const cast='Add To Stack: Ben cast Three Steps Ahead',log=['Turn: Turn 2 (Ben)',cast,cast];
     const one=['Draw a card.','Draw a card.'],two=['Counter target spell.'];

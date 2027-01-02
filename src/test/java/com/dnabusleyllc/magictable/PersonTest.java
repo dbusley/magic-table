@@ -3250,6 +3250,155 @@ class PersonTest {
     assertTrue(after("Scry", "#2;#0").get(3).contains("  > #0;#2\n"));
   }
 
+  /** The modes of what is on top, as every way out of the table tells them. */
+  private static List<String> aimedAt(Board b, List<String> hidden) {
+    List<Object> seen = new ArrayList<>();
+    for (Player p : List.of(b.you, b.them)) {
+      String view =
+          SeatView.of(
+                  (ClaudeController) p.getController(),
+                  0,
+                  List.of(),
+                  new SeatView.Question("priority", "", 1, 1, List.of()))
+              .json();
+      seen.add(list(map(list(map(Json.read(view)), "stack").get(0)), "modes"));
+    }
+    seen.add(list(map(list(map(Json.read(Duel.spectate(b.game))), "stack").get(0)), "mo"));
+    assertEquals(seen.get(0), seen.get(1), b.text());
+    assertEquals(seen.get(0), seen.get(2), b.text());
+    for (String name : hidden) assertFalse(seen.toString().contains(name), seen.toString());
+    return ((List<?>) seen.get(0)).stream().map(String::valueOf).toList();
+  }
+
+  /**
+   * Casts this card with these modes, the targets given to the modes and their further parts in the
+   * order of the card.
+   */
+  private static SpellAbility cast(Board b, String name, List<Integer> modes, GameObject... targets) {
+    Card c = b.nowhere(b.you, name);
+    SpellAbility sa = c.getFirstSpellAbility();
+    sa.setActivatingPlayer(b.you);
+    var options = CharmEffect.makePossibleOptions(sa);
+    CharmEffect.chainAbilities(
+        sa, modes.stream().map(options::get).collect(Collectors.toList()));
+    int next = 0;
+    for (SpellAbility s = sa.getSubAbility(); s != null; s = s.getSubAbility())
+      if (s.usesTargeting()) s.getTargets().add(targets[next++]);
+    assertEquals(targets.length, next, name);
+    b.game.getStackZone().add(c);
+    b.game.getStack().add(sa);
+    return sa;
+  }
+
+  @Test
+  void modesNameTheirTargets() {
+    Board b = Board.twoPeople();
+    Duel.gather(b.game);
+    Card bears = b.theirs("Grizzly Bears"), ring = b.theirs("Sol Ring");
+    Card mine = b.yours("Hill Giant");
+    String strike = "Target creature gains double strike until end of turn.";
+    // One target, and none for the mode without one.
+    cast(b, "Boros Charm", List.of(1, 2), bears);
+    assertEquals(
+        List.of(
+            "Permanents you control gain indestructible until end of turn.",
+            strike + " → Grizzly Bears"),
+        aimedAt(b, List.of()));
+    // A player. The picture of what was chosen has the same.
+    b.game.getStack().clear();
+    Duel.picture(b.game);
+    cast(b, "Boros Charm", List.of(0), b.them);
+    String four = "Boros Charm deals 4 damage to target player or planeswalker. → Them";
+    assertEquals(List.of(four), aimedAt(b, List.of()));
+    assertEquals(
+        List.of(Map.of("n", "Boros Charm", "by", "You", "mo", List.of(four))), pictured(b, "chose"));
+    // With your own spell on top there is no question, so it goes first. Something to play, so that
+    // there is one.
+    b.game.getStack().clear();
+    lands(b, 1, "Mountain");
+    b.inHand("Shock");
+    assertTrue(told(b, "chose").contains("chose You Boros Charm\n" + four), b.text());
+    // Two modes and two targets, and a further part with a target of its own.
+    cast(b, "Kolaghan's Command", List.of(2, 3), ring, bears);
+    assertEquals(
+        List.of(
+            "Destroy target artifact. → Sol Ring",
+            "Kolaghan's Command deals 2 damage to any target. → Grizzly Bears"),
+        aimedAt(b, List.of()));
+    b.game.getStack().clear();
+    cast(b, "Dromoka's Command", List.of(2, 3), mine, mine, bears);
+    assertEquals(
+        List.of(
+            "Put a +1/+1 counter on target creature. → Hill Giant",
+            "Target creature you control fights target creature you don't control."
+                + " → Hill Giant, Grizzly Bears"),
+        aimedAt(b, List.of()));
+    // A spell on the stack, and then an ability.
+    b.game.getStack().clear();
+    SpellAbility shock = yourSpell(b, "Shock", bears);
+    cast(b, "Dimir Charm", List.of(0), shock);
+    assertEquals(List.of("Counter target sorcery spell. → Shock"), aimedAt(b, List.of()));
+    b.game.getStack().clear();
+    SpellAbility ping =
+        b.theirs("Prodigal Sorcerer").getSpellAbilities().stream()
+            .filter(x -> x.getApi() == ApiType.DealDamage)
+            .findFirst()
+            .orElseThrow();
+    ping.setActivatingPlayer(b.them);
+    cast(b, "Dimir Charm", List.of(0), ping);
+    assertEquals(
+        List.of("Counter target sorcery spell. → Prodigal Sorcerer"), aimedAt(b, List.of()));
+    // Gone from the game, it keeps its name.
+    b.game.getStack().clear();
+    cast(b, "Boros Charm", List.of(2), bears);
+    b.game.getAction().moveToGraveyard(bears, null, AbilityKey.newMap());
+    assertEquals(List.of(strike + " → Grizzly Bears"), aimedAt(b, List.of()));
+    // A face-down creature, and the card behind a face-down spell and behind its ability.
+    b.game.getStack().clear();
+    Card morph = b.faceDown(b.theirs("Serra Angel"));
+    cast(b, "Boros Charm", List.of(2), morph);
+    assertEquals(
+        List.of(strike + " → a face-down card"), aimedAt(b, List.of("Serra Angel")), b.text());
+    // Nor anywhere else for the seat that cannot look: its view, the picture, what was chosen and
+    // what is said.
+    String whole =
+        SeatView.of(
+                    b.pilot, 0, List.of(), new SeatView.Question("priority", "", 1, 1, List.of()))
+                .json()
+            + Duel.picture(b.game);
+    assertFalse(whole.contains("Serra Angel"), whole);
+    assertTrue(whole.contains(strike + " → a face-down card\"]}"), whole);
+    b.game.getStack().clear();
+    String said = told(b, "chose").toString();
+    assertTrue(said.contains(strike + " → a face-down card"), said);
+    assertFalse(said.contains("Serra Angel"), said);
+    b.game.getStack().clear();
+    Card cast = b.nowhere(b.them, "Shivan Dragon");
+    b.game.getStackZone().add(cast);
+    Spell spell = (Spell) cast.getFirstSpellAbility();
+    spell.setActivatingPlayer(b.them);
+    spell.setCastFaceDown(true);
+    b.faceDown(cast);
+    b.game.getStack().add(spell);
+    cast(b, "Dimir Charm", List.of(0), spell);
+    assertEquals(
+        List.of("Counter target sorcery spell. → a face-down card"),
+        aimedAt(b, List.of("Shivan Dragon")),
+        b.text());
+    b.game.getStack().clear();
+    ping.getHostCard().turnFaceDown(true);
+    cast(b, "Dimir Charm", List.of(0), ping);
+    assertEquals(
+        List.of("Counter target sorcery spell. → a face-down card"),
+        aimedAt(b, List.of("Prodigal Sorcerer")),
+        b.text());
+    // Targets that cannot be read leave the text as it was.
+    b.game.getStack().clear();
+    SpellAbility lost = ping.copy(b.them);
+    lost.setHostCard(null);
+    cast(b, "Boros Charm", List.of(2), mine).getSubAbility().getTargets().add(lost);
+    assertEquals(List.of(strike), aimedAt(b, List.of()));
+  }
 
   @Test
   void chosenModesAreTold() {

@@ -11,6 +11,7 @@ import forge.card.mana.ManaCost;
 import forge.card.mana.ManaCostShard;
 import forge.game.Game;
 import forge.game.GameEntity;
+import forge.game.GameObject;
 import forge.game.GameType;
 import forge.game.card.Card;
 import forge.game.card.CardCloneStates;
@@ -230,19 +231,46 @@ public record SeatView(
     return sa.isSpell() ? "spell" : sa.isTrigger() ? "trigger" : "ability";
   }
 
-  /** The texts of the chosen modes in the order of the card, or [] (spec 095). */
+  /**
+   * The texts of the chosen modes in the order of the card, or [] (spec 095), each with what it is
+   * aimed at (spec 116).
+   */
   static List<String> modes(SpellAbility sa) {
     try {
       String name = sa.getHostCard().getName();
       List<String> r = new ArrayList<>();
+      List<SpellAbility> heads = new ArrayList<>();
       for (SpellAbility s = sa.getSubAbility(); s != null; s = s.getSubAbility())
         // The modes are numbered from 1. What a mode leads to has the number of its mode.
-        if (String.valueOf(r.size() + 1).equals(s.getSVars().get("CharmOrder")))
+        if (String.valueOf(r.size() + 1).equals(s.getSVars().get("CharmOrder"))) {
           r.add(s.getParam("SpellDescription").replace("CARDNAME", name).replace("NICKNAME", name));
+          heads.add(s);
+        }
+      for (int i = 0; i < r.size(); i++)
+        r.set(i, r.get(i) + aimed(heads.get(i), i + 1 < r.size() ? heads.get(i + 1) : null));
       return r;
     } catch (RuntimeException e) {
       return List.of();
     }
+  }
+
+  /** What a mode and its further parts are aimed at, behind an arrow, or "". */
+  private static String aimed(SpellAbility mode, SpellAbility next) {
+    try {
+      List<String> names = new ArrayList<>();
+      for (SpellAbility s = mode; s != next; s = s.getSubAbility())
+        if (s.usesTargeting()) for (GameObject t : s.getTargets()) names.add(targetName(t));
+      return names.isEmpty() ? "" : " → " + String.join(", ", names);
+    } catch (RuntimeException e) {
+      return "";
+    }
+  }
+
+  /** A spell or ability goes by the name of its card. A face-down card has none, for anybody. */
+  private static String targetName(GameObject t) {
+    Object x = t instanceof SpellAbility s ? s.getHostCard() : t;
+    if (x instanceof Card c && c.isFaceDown()) return "a face-down card";
+    return ((GameEntity) x).getName();
   }
 
   /**
