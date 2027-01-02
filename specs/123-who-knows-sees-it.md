@@ -141,6 +141,4 @@ About 230 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Who sees a card that goes from a hand to the top, as with Brainstorm?** Suggestion: only its owner sees the name. The other player reads `put 2 cards on top of their library`.
-2. **Is a commander that goes to a library named to all?** At a real table everybody sees it go. Spec 101, which you approved, names it to nobody. Suggestion: leave it as in 101, and tell only its owner.
-3. **Should the player choose the order with Brainstorm?** Today Forge picks it. Suggestion: yes, but in a later spec. This one says which card is drawn first.
+None

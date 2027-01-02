@@ -139,6 +139,4 @@ About 260 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Are equal basic lands one card with a number?** Five Plains as five cards take the room of five creatures. Suggestion: one card with a large `5`, tapped ones apart.
-2. **How long may a board wipe take?** One after another is easier to follow, but it must not get tiresome. Suggestion: 0.9 seconds for one creature and 3 seconds for any number, and nobody has to wait for it.
-3. **Is `Exile 0` always there?** Today it comes with the first exiled card. Suggestion: yes, so that both buttons are always at the same place.
+None

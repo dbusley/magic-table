@@ -132,6 +132,4 @@ About 260 lines of code are expected.
 
 ## 7. Open questions
 
-1. **Until when can a tap be taken back?** Suggestion: until the player does anything else than tap by hand. That is simple, and nobody can have gained anything by then.
-2. **Is each copy asked for its target?** With a replicate of 4 that is four questions. Suggestion: yes, each with `Keep` as the first choice, because aiming each copy is what the card is for.
-3. **Does the strip also say why nobody can attack?** It helps a new player and is one more line each turn for you. Suggestion: yes.
+None
