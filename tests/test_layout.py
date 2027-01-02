@@ -1425,7 +1425,7 @@ const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
     return{shown:r.width>100,top,under,covers:x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom}})()`);
   check(tip.shown&&tip.top&&tip.under&&!tip.covers,`${at} the window for a card: ${JSON.stringify(tip)}`);
   await mouse('mousePressed',to[0],to[1]);await mouse('mouseReleased',to[0],to[1]);await sleep(200);
-  check(await run(`document.querySelectorAll('[aria-label=Graveyard] .big').length==1`),`${at}: the click under the window for a card`);
+  check(await run(`document.querySelectorAll('.big[aria-pressed=true]').length==1`),`${at}: the click under the window for a card`);
   for(const[n,title,min,max]of[[2,'Which card?',1,1],[5,'Take up to two',0,2],[12,'Which card?',1,1],[2,'Put into GRAVEYARD (rest stays on top)',0,2],
       [5,'Put into BOTTOM (rest stays on top)',0,5],[12,'Put into GRAVEYARD (rest stays on top)',0,12]]){
     const piles=/^Put/.test(title),what=`${at} ${n} ${piles?'in piles':'cards'}`;
@@ -1438,7 +1438,7 @@ const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
     await click('#fold');check(await run(`document.querySelector('#ch').hidden&&(()=>{const r=document.querySelector('.me .field .c').getBoundingClientRect();return!!document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.field')})()`),`${what}: the board is covered when folded`);
     await click('#fold');
     const sent=T.posts.length;
-    await click('#ch .big',0);if(!piles&&max>1)await click('#ch .big',1);
+    await click('#ch .big',0);if(!piles&&max>1)await click('#ch .big',1);if(piles)await click('.pile2:last-child .slot');
     check(await run(`document.querySelectorAll('#ch .big').length`)==n&&T.posts.length==sent,`${what}: a click on a card sent`);
     await click('#paying button');
     const want=piles?'#0':max>1?'#0;#1':'#0';
@@ -1447,6 +1447,76 @@ const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
 """
 CHOOSE_PAGE = script(
     CHOOSE + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(choose))}'
+)
+
+# spec 115: the empty place of the two piles, and a card dragged by a real mouse
+PLACE = r"""
+const GRAVE='Put into GRAVEYARD (rest stays on top)';
+// the sizes of the cards, of the places that show, and where the two piles are in the large window
+const PILES=`(()=>{const ch=document.querySelector('#ch'),w=ch.getBoundingClientRect(),box=e=>e.getBoundingClientRect();
+  return{win:ch.classList.contains('large')&&!ch.hidden,wide:ch.scrollWidth<=ch.clientWidth+1,scrolls:ch.scrollHeight>ch.clientHeight+1,high:w.height,
+  cards:[...ch.querySelectorAll('.big')].map(b=>[b.dataset.n,box(b).width,box(b).height]),
+  piles:[...ch.querySelectorAll('.pile2')].map(p=>{const r=box(p),s=p.querySelector('.slot'),q=box(s),all=[...p.querySelectorAll('.big')],last=all.length&&box(all.at(-1));
+    return{n:all.length,inside:r.left>=w.left-.5&&r.right<=w.right+.5,seen:r.top>=w.top-.5&&r.bottom<=w.bottom+.5,
+      slot:s.hidden?null:[q.width,q.height],beside:!s.hidden&&!!last&&Math.abs(q.top-last.top)<1&&q.left>=last.right,
+      // how much of the last row of cards is free
+      free:last?p.querySelector('.cards').clientWidth-all.filter(b=>Math.abs(box(b).top-last.top)<1).reduce((a,b)=>a+box(b).width+6,-6):0}})}})()`;
+const place=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
+  const mouse=async(type,[x,y],down)=>cdp('Input.dispatchMouseEvent',{type,x,y,button:type=='mouseMoved'&&!down?'none':'left',buttons:down?1:0,clickCount:type=='mouseMoved'?0:1});
+  // the middle of the part of it that shows
+  const spot=sel=>run(`(()=>{const e=document.querySelector('${sel}');e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect(),w=document.querySelector('#ch').getBoundingClientRect(),
+    bar=document.querySelector('#paying').getBoundingClientRect();return[r.left+r.width/2,(Math.max(r.top,bar.bottom)+Math.min(r.bottom,w.bottom,innerHeight))/2]})()`);
+  const click=async sel=>{const to=await spot(sel);await mouse('mouseMoved',to);await mouse('mousePressed',to,1);await mouse('mouseReleased',to);await sleep(200)};
+  const card=i=>`#ch .big[data-n="${LIB[i].name}"]`,other=k=>`#ch .pile2:nth-child(${k}) .slot`;
+  for(const n of[1,2,3,5]){await comes(picking(n,GRAVE,0,n));await sleep(700);let sizes;
+    const look=async what=>{const got=await run(PILES),at_=`${at} ${n} ${what}: ${JSON.stringify(got)}`,now=JSON.stringify(got.cards.sort());
+      check(got.win&&got.wide&&got.piles.length==2&&got.piles.every(p=>p.inside),at_);
+      // both are seen whole, but for a narrow window with more cards than stand in one row, which scrolls
+      if(size[0]>860||n<3)check(!got.scrolls&&got.piles.every(p=>p.seen),`whole: ${at_}`);
+      check(!sizes||now==sizes,`a card changed its size: ${sizes} then ${now}`);sizes=now;
+      const[,cw,ch]=got.cards[0];
+      for(const p of got.piles){check(p.n||p.slot,`no place in an empty pile: ${at_}`);
+        if(p.slot)check(Math.abs(p.slot[0]-cw)<1&&Math.abs(p.slot[1]-ch)<1,`the place is not as large as a card: ${at_}`);
+        if(p.slot&&p.n)check(p.beside,`the place is not beside the cards: ${at_}`);
+        // it is left out only where it has no room
+        if(!p.slot&&p.n)check(p.free<cw+6,`room for the place: ${at_}`)}
+      check(await run(`new Set([...document.querySelectorAll('#ch .big')].map(b=>getComputedStyle(b).fontWeight)).size`)==1,`other letters on a card: ${at_}`)};
+    await look('at first');
+    await click(card(0));await look('picked up');
+    await click(other(2));await look('one moved');
+    for(let i=1;i<n;i++){await click(card(i));await click(other(2));
+      // a full row has no place: its free area takes the card
+      if(!await run(`!!document.querySelector('[aria-label=Graveyard] [data-n="${LIB[i].name}"]')`))await click('#ch .pile2:nth-child(2) h3');await look(`${i+1} moved`)}
+    check(await run(`document.querySelectorAll('[aria-label=Graveyard] .big').length`)==n,`${at} ${n}: not all moved`)}
+  // a real mouse drags: the card follows it, the pile below is lit, and no click follows
+  await comes(picking(2,GRAVE,0,2));await sleep(700);
+  const from=await spot(card(0));await mouse('mouseMoved',from);await mouse('mousePressed',from,1);
+  const to=await run(`(()=>{const p=document.querySelector('[aria-label=Graveyard]');p.scrollIntoView({block:'nearest'});const r=p.getBoundingClientRect();return[r.left+r.width/2,Math.min(r.top+r.height/2,innerHeight-60)]})()`);
+  await mouse('mouseMoved',[from[0]+3,from[1]+3],1);await mouse('mouseMoved',to,1);await sleep(300);
+  const during=await run(`(()=>{const c=document.querySelector('#ch .carried'),r=c&&c.getBoundingClientRect(),g=document.querySelector('[aria-label=Graveyard]');
+    return{at:r&&[r.left,r.top,r.width,r.height],lit:g.classList.contains('lit'),old:getComputedStyle(document.querySelector('${card(0)}')).opacity,tip:getComputedStyle(document.querySelector('#tip')).display}})()`);
+  check(during.at&&Math.abs(during.at[0]+during.at[2]/2-to[0])<during.at[2]&&Math.abs(during.at[1]+during.at[3]/2-to[1])<during.at[3]&&during.lit&&during.old=='0'&&during.tip=='none',`${at} dragging to ${to}: ${JSON.stringify(during)}`);
+  await mouse('mouseReleased',to);await sleep(300);
+  const HOW=`[document.querySelectorAll('[aria-label=Graveyard] .big').length,document.querySelectorAll('#ch .carried,#ch .lit').length,document.querySelectorAll('.big[aria-pressed=true]').length,getSelection().toString().length]`;
+  check(await run(HOW)+''=='1,0,0,0',`${at} dropped: ${await run(HOW)}`);
+  // dropped in its own pile it goes back, and is not picked up by the release
+  const here=await spot(card(1));await mouse('mouseMoved',here);await mouse('mousePressed',here,1);await mouse('mouseMoved',[here[0]+20,here[1]+10],1);await mouse('mouseReleased',[here[0]+20,here[1]+10]);await sleep(300);
+  check(await run(HOW)+''=='1,0,0,0',`${at} dropped where it was: ${await run(HOW)}`);
+  // a finger drags nothing. A tap picks up, and a swipe over a card scrolls what scrolls
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:true});
+  const tap=async sel=>{const[x,y]=await spot(sel);await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await sleep(300)};
+  await tap(card(0));check((await run(HOW))[2]==1,`${at} a tap: ${await run(HOW)}`);await tap(other(1));
+  check(await run(HOW)+''=='0,0,0,0',`${at} two taps: ${await run(HOW)}`);
+  await comes(picking(5,GRAVE,0,5));await sleep(700);
+  const high=await run(`(()=>{const c=document.querySelector('#ch');c.scrollTop=0;return c.scrollHeight-c.clientHeight})()`);
+  if(size[0]<861){check(high>50,`${at}: nothing to scroll ${high}`);const[x,y]=await spot(card(2));await run(`document.querySelector('#ch').scrollTop=0`);
+    await cdp('Input.synthesizeScrollGesture',{x,y,yDistance:-150,gestureSourceType:'touch'});await sleep(500);
+    const got=await run(`[document.querySelector('#ch').scrollTop,document.querySelectorAll('#ch .carried').length,document.querySelectorAll('[aria-label=Graveyard] .big').length]`);
+    check(got[0]>50&&!got[1]&&!got[2],`${at} a swipe over a card: ${got}`)}
+};
+"""
+PLACE_PAGE = script(
+    CHOOSE + PLACE + 'try{await Promise.all([[1440,813],[1024,700],[390,844]].map(place))}'
 )
 
 # spec 095: what is on top of the stack is never left out, with the engine's own long texts
@@ -1590,6 +1660,9 @@ class Layout(unittest.TestCase):
     def test_cards_to_choose_fit(self):
         for bars in ('permanent', 'none'):
             self.measure(bars, CHOOSE_PAGE)
+
+    def test_room_for_an_empty_place(self):
+        self.measure('permanent', PLACE_PAGE)
 
     def test_a_new_look_moves_nothing(self):
         self.measure('permanent', FACES_PAGE)

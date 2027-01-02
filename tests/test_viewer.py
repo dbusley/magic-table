@@ -7644,12 +7644,144 @@ SCENARIOS.largeCards=async()=>{
     await comes(P,odd,10);
     eq([faceText(bigs(P)[0]),bigs(P)[0].querySelectorAll('img').length],['<img src=x>||<script>',0]);
 };
+// spec 115: a card is dragged, or picked up with a click and put down on the empty place
+const cardOf=(P,name)=>bigs(P).find(b=>b.dataset.n==name);
+const sidesOf=P=>P.$('#ch').querySelectorAll('.pile2'),slotsOf=P=>P.$('#ch').querySelectorAll('.slot');
+const inPiles=P=>sidesOf(P).map(p=>p.querySelectorAll('.big').map(b=>b.dataset.n));
+const pickedUp=P=>bigs(P).filter(b=>b.getAttribute('aria-pressed')=='true').map(b=>b.dataset.n);
+const moved=async(P,name)=>{const from=inPiles(P).findIndex(x=>x.includes(name));await P.press(cardOf(P,name));await P.press(slotsOf(P)[1-from])};
+const surveil=async(names,more)=>{const S=server(Object.assign({decision:5,view:pickFrom(names.map((n,i)=>lib(i+1,n)),'Put into GRAVEYARD (rest stays on top)',0,names.length)},more));
+    const P=await page(S);await P.pass(1000);return[S,P]};
+const done=P=>P.buttons('#ch')[0];
+const sent=async P=>{await P.press(done(P));return P.posts()[P.posts().length-1].answer};
+// the mouse, as a browser tells of it: over is what lies under the pointer, and a click follows the release
+const mouse=(P,card)=>{const at=(x,y)=>({pointerType:'mouse',button:0,pointerId:1,clientX:x,clientY:y||0});return{
+    down:(type,button)=>card.onpointerdown(Object.assign(at(10),type&&{pointerType:type},button&&{button})),
+    move:async(over,far=100)=>{P.document.elementFromPoint=()=>over;card.onpointermove(at(10+far));await settle()},
+    up:async over=>{P.document.elementFromPoint=()=>over;card.onpointerup(at(110));await settle();await P.click(card)}}};
+const drag=async(P,name,over,type)=>{const m=mouse(P,cardOf(P,name));m.down(type);await m.move(over);await m.up(over)};
+const carried=P=>P.$('#ch').querySelectorAll('.carried').length,lit=P=>sidesOf(P).map(p=>p.classList.contains('lit'));
+SCENARIOS.dragBetweenPiles=async()=>{
+    const[S,P]=await surveil(['Opt','Shock']);const[keep,gone]=sidesOf(P),opt=cardOf(P,'Opt');
+    const m=mouse(P,opt);let captured;opt.setPointerCapture=id=>{captured=id};m.down();eq(captured,1);
+    // less than 6 pixels is no drag
+    await m.move(gone,5);eq([carried(P),opt.style.opacity,lit(P)],[0,undefined,[false,false]]);
+    await m.move(gone,6);eq([carried(P),opt.style.opacity,lit(P)],[1,'0',[false,true]]);
+    eq(P.$('#ch').querySelector('.carried').style.left,'6px');
+    // the pile below it is lit, and it stays in its place until it is dropped
+    await m.move(keep);eq([lit(P),inPiles(P)[0]],[[true,false],['Opt','Shock']]);
+    await m.move(null);eq(lit(P),[false,false]);
+    // pointing shows a card large, and not while one is dragged
+    const over=()=>{for(const f of P.moves)f({target:cardOf(P,'Shock'),clientX:500,clientY:300})};
+    over();assert(P.$('#tip').style.display=='none'||!P.$('#tip').style.display,'shown while dragged');
+    await m.up(gone.querySelector('h3'));
+    eq([carried(P),opt.style.opacity,lit(P),pickedUp(P),S.posts],[1-1,'',[false,false],[],[]]);
+    // dropped on a pile, which is asked for with closest
+    eq(inPiles(P),[['Shock'],['Opt']]);eq(P.document.activeElement===opt,true);eq(P.words(done(P)),'Keep 1, put 1 into the graveyard');
+    // and back, with a pen
+    await drag(P,'Opt',keep,'pen');eq(inPiles(P),[['Opt','Shock'],[]]);
+    const same=async what=>eq([inPiles(P),carried(P),lit(P),pickedUp(P),cardOf(P,'Opt').style.opacity],[[['Opt','Shock'],[]],0,[false,false],[],''],what);
+    await drag(P,'Opt',null);await same('outside');
+    await drag(P,'Opt',keep);await same('its own pile');
+    await drag(P,'Opt',P.$('#table'));await same('beside the window');
+    let x=mouse(P,cardOf(P,'Opt'));x.down();await x.move(gone);eq(await P.key('Escape'),true);await x.up(gone);await same('Escape');
+    for(const how of['onpointercancel','onlostpointercapture']){x=mouse(P,cardOf(P,'Opt'));x.down();await x.move(gone);cardOf(P,'Opt')[how]({});await same(how);await x.up(gone);await same(how+', released')}
+    // a finger scrolls, and the other buttons of a mouse do nothing
+    for(const[type,button]of[['touch',0],['mouse',2]]){x=mouse(P,cardOf(P,'Opt'));x.down(type,button);await x.move(gone);eq(carried(P),0,type);cardOf(P,'Opt').onpointerup({clientX:110,clientY:0});await settle();eq(inPiles(P)[1],[],type)}
+    // a tap picks it up, as a click does
+    x=mouse(P,cardOf(P,'Opt'));x.down('touch');await P.click(cardOf(P,'Opt'));eq(pickedUp(P),['Opt']);
+    // a drag puts down what was picked up
+    await drag(P,'Shock',gone);eq([inPiles(P),pickedUp(P)],[[['Opt'],['Shock']],[]]);
+    // a key still presses a card that was dragged and got no click
+    x=mouse(P,cardOf(P,'Opt'));x.down();await x.move(null);cardOf(P,'Opt').onpointercancel({});await P.press(cardOf(P,'Opt'),0);eq(pickedUp(P),['Opt']);
+    eq(S.posts,[]);eq(await sent(P),'#1');
+};
+SCENARIOS.pickUpAndPutDown=async()=>{
+    const[S,P]=await surveil(['Opt','Shock','Duress']);const[keep,gone]=sidesOf(P),[onTop,away]=slotsOf(P);
+    const texts=()=>slotsOf(P).map(s=>s.textContent);eq(texts(),['Put a card here','Put a card here']);
+    await P.press(cardOf(P,'Shock'));
+    eq([pickedUp(P),inPiles(P),texts(),S.posts],[['Shock'],[['Opt','Shock','Duress'],[]],['Put a card here','Put Shock here'],[]]);
+    // the place in its own pile takes nothing
+    await P.press(onTop);await P.click(keep);eq([pickedUp(P),inPiles(P)[1]],[['Shock'],[]]);
+    // a second click puts it down
+    await P.press(cardOf(P,'Shock'));eq([pickedUp(P),texts()[1],inPiles(P)[1]],[[],'Put a card here',[]]);
+    // another card takes its place
+    await P.press(cardOf(P,'Opt'));await P.press(cardOf(P,'Duress'));eq(pickedUp(P),['Duress']);
+    await P.press(away);eq([pickedUp(P),inPiles(P)],[[],[['Opt','Shock'],['Duress']]]);
+    // the free area does the same as the box, and a click on a card in it is the card's
+    await P.press(cardOf(P,'Opt'));gone.onclick({target:cardOf(P,'Duress').querySelector('.cf'),detail:1});await settle();eq(inPiles(P)[1],['Duress']);
+    await P.click(gone);eq([pickedUp(P),inPiles(P)],[[],[['Shock'],['Opt','Duress']]]);
+    await P.press(cardOf(P,'Duress'));await P.click(keep.querySelector('h3'));eq(inPiles(P)[0],['Shock']);
+    await P.click(keep);eq(inPiles(P),[['Shock','Duress'],['Opt']]);
+    eq(P.words(done(P)),'Keep 2, put 1 into the graveyard');eq(await sent(P),'#0');
+};
+SCENARIOS.theEmptyPlace=async()=>{
+    const NONE='Click a card first, or drag it here.';
+    const[S,P]=await surveil(['Opt']);const texts=()=>slotsOf(P).map(s=>s.textContent);
+    // with one card the box alone moves it, and back
+    await P.press(slotsOf(P)[0]);eq([inPiles(P),texts()],[[['Opt'],[]],['Put a card here','Put a card here']]);
+    await P.press(slotsOf(P)[1]);eq(inPiles(P),[[],['Opt']]);
+    await P.press(slotsOf(P)[1]);eq(inPiles(P),[[],['Opt']]);
+    await P.click(sidesOf(P)[0]);eq(inPiles(P),[['Opt'],[]]);
+    // the second click of a double click does nothing
+    await P.press(slotsOf(P)[1],2);await P.click(sidesOf(P)[1],2);eq(inPiles(P),[['Opt'],[]]);
+    // with several and none picked up it moves nothing and says why
+    await comes(P,pickFrom([lib(1,'Opt'),lib(2,'Shock')],'Put into BOTTOM (rest stays on top)',0,2),6);
+    await P.press(slotsOf(P)[1]);eq([inPiles(P),texts()],[[['Opt','Shock'],[]],['Put a card here',NONE]]);
+    eq(P.$('#ch').querySelector('.sr').textContent,NONE);
+    await P.click(sidesOf(P)[0]);eq(texts(),[NONE,'Put a card here']);
+    // a pick ends it
+    await P.press(cardOf(P,'Opt'));eq([texts(),P.$('#ch').querySelector('.sr').textContent],[['Put a card here','Put Opt here'],'']);
+    await P.press(cardOf(P,'Opt'));eq([texts(),inPiles(P)],[['Put a card here','Put a card here'],[['Opt','Shock'],[]]]);
+    eq(S.posts,[]);
+};
+SCENARIOS.pilesWithTheKeyboard=async()=>{
+    const[S,P]=await surveil(['Opt','Shock']);const opt=cardOf(P,'Opt'),[onTop,away]=slotsOf(P),label=e=>e.getAttribute('aria-label');
+    // cards and boxes are buttons, so Tab reaches them and Enter and space press them: a click with no count
+    for(const b of[...bigs(P),...slotsOf(P)])eq([b.tagName,b.getAttribute('type')||b.type,b.getAttribute('tabindex')],['BUTTON','button',null]);
+    eq(sidesOf(P).map(p=>[p.getAttribute('role'),label(p)]),[['group','Keep on top'],['group','Graveyard']]);
+    eq([label(opt),label(away),P.$('#ch').querySelector('.sr').getAttribute('role')],['Opt, on top. Press to pick it up','Put a card here','status']);
+    opt.focus();await P.press(opt,0);
+    eq([label(opt),opt.getAttribute('aria-pressed'),label(away),label(onTop)],['Opt, on top, picked up. Press to put it down','true','Put Opt here','Put a card here']);
+    eq(P.document.activeElement===opt,true);
+    await P.key('Escape');eq([pickedUp(P),label(away),inPiles(P)[1]],[[],'Put a card here',[]]);
+    await P.press(opt,0);away.focus();await P.press(away,0);
+    eq([inPiles(P),P.document.activeElement===opt,label(opt),pickedUp(P)],[[['Shock'],['Opt']],true,'Opt, in the graveyard. Press to pick it up',[]]);
+    await P.press(opt,0);eq(label(onTop),'Put Opt here');await P.press(onTop,0);
+    eq([inPiles(P),P.document.activeElement===opt],[[['Opt','Shock'],[]],true]);
+    await P.press(onTop,0);eq(label(onTop),'Click a card first, or drag it here.');
+    // one card: the box says which it would take, picked up or not
+    await comes(P,pickFrom([lib(1,'Opt')],'Put into GRAVEYARD (rest stays on top)',0,1),6);
+    eq(slotsOf(P).map(label),['Put a card here','Put Opt here']);
+    await P.press(slotsOf(P)[1],0);eq(P.document.activeElement===cardOf(P,'Opt'),true);
+    // a card face down has no name
+    await comes(P,pickFrom([lib(1,'')],'Put into GRAVEYARD (rest stays on top)',0,1),7);
+    eq([label(slotsOf(P)[1]),label(bigs(P)[0])],['Put a face-down card here','A face-down card, on top. Press to pick it up']);
+    eq(S.posts,[]);
+};
+SCENARIOS.aDragThatIsCutOff=async()=>{
+    const[S,P]=await surveil(['Opt','Shock']);
+    const start=async()=>{const m=mouse(P,cardOf(P,'Opt'));m.down();await m.move(sidesOf(P)[1]);eq(carried(P),1);return m};
+    // the game is stopped: the window goes, and what was carried with it
+    let m=await start();const first=cardOf(P,'Opt'),[,old]=sidesOf(P);
+    await comes(P,null,0,{id:''});await P.pass(3000);
+    eq([P.panel(),carried(P),old.classList.contains('lit'),first.style.opacity],[false,0,false,'']);
+    await m.up(old);eq(S.posts,[]);
+    // the table goes on to another question
+    await comes(P,pickFrom([lib(1,'Opt'),lib(2,'Shock')],'Put into GRAVEYARD (rest stays on top)',0,2),6,{id:'g2'});await P.pass(3000);
+    m=await start();const was=sidesOf(P)[1];
+    await comes(P,pickFrom([lib(3,'Opt'),lib(4,'Shock')],'Put into GRAVEYARD (rest stays on top)',0,2),7);
+    eq([carried(P),inPiles(P),lit(P),cardOf(P,'Opt').style.opacity],[0,[['Opt','Shock'],[]],[false,false],undefined]);
+    await m.up(was);eq([inPiles(P),S.posts],[[['Opt','Shock'],[]],[]]);
+    // and the next one works
+    await drag(P,'Shock',sidesOf(P)[1]);eq(inPiles(P),[['Opt'],['Shock']]);eq(await sent(P),'#1');
+};
 SCENARIOS.twoPiles=async()=>{
     const title=w=>`Put into ${w} (rest stays on top)`;
     const cards=[lib(1,'Opt'),lib(2,'Shock')];
     const S=server({decision:5,view:pickFrom(cards,title('GRAVEYARD'),0,2)});const P=await page(S);
     const pileNames=()=>P.$('#ch').querySelectorAll('.pile2').map(p=>[p.getAttribute('aria-label'),p.querySelectorAll('.big').map(b=>b.dataset.n)]);
-    const card=name=>bigs(P).find(b=>b.dataset.n==name),done=()=>P.buttons('#ch')[0],said=()=>P.words(done());
+    const card=name=>cardOf(P,name),move=name=>moved(P,name),done=()=>P.buttons('#ch')[0],said=()=>P.words(done());
     let n=5;
     const again=async(what,list,max)=>{await comes(P,pickFrom(list,title(what),0,max||list.length),++n)};
     const sent=async()=>{await P.press(done());return P.posts()[P.posts().length-1].answer};
@@ -7658,45 +7790,51 @@ SCENARIOS.twoPiles=async()=>{
     eq(pileNames(),[['Keep on top',['Opt','Shock']],['Graveyard',[]]]);eq(heads(),['Keep on top (2)','Graveyard (0)']);
     const note=()=>P.$('#ch').querySelector('.pile2').querySelector('p');
     eq([note().textContent,note().hidden],['The first one is drawn first',false]);
-    eq(card('Opt').getAttribute('aria-label'),'Opt, on top. Press to put it into the graveyard');
+    eq(card('Opt').getAttribute('aria-label'),'Opt, on top. Press to pick it up');
     eq(said(),'Keep both');eq(await sent(),'none');
     await again('GRAVEYARD',cards);
-    await P.press(card('Shock'));
+    await move('Shock');
     eq([pileNames(),S.posts.length],[[['Keep on top',['Opt']],['Graveyard',['Shock']]],1]);eq(heads(),['Keep on top (1)','Graveyard (1)']);
-    eq(card('Shock').getAttribute('aria-label'),'Shock, in the graveyard. Press to keep it on top');
+    eq(card('Shock').getAttribute('aria-label'),'Shock, in the graveyard. Press to pick it up');
     // with one left on top there is no order to tell
     eq(note().hidden,true);
     eq(said(),'Keep 1, put 1 into the graveyard');eq(await sent(),'#1');
     await again('GRAVEYARD',cards);
-    await P.press(card('Opt'));await P.press(card('Shock'));eq(said(),'Put both into the graveyard');
+    await move('Opt');await move('Shock');eq(said(),'Put both into the graveyard');
     // back again: it stands where it lies
-    await P.press(card('Opt'));eq(pileNames()[0][1],['Opt']);
-    await P.press(card('Shock'));eq(pileNames(),[['Keep on top',['Opt','Shock']],['Graveyard',[]]]);
-    await P.press(card('Opt'));await P.press(card('Shock'));eq((await sent()).split(';').sort(),['#0','#1']);
+    await move('Opt');eq(pileNames()[0][1],['Opt']);
+    await move('Shock');eq(pileNames(),[['Keep on top',['Opt','Shock']],['Graveyard',[]]]);
+    await move('Opt');await move('Shock');eq((await sent()).split(';').sort(),['#0','#1']);
     // only the first goes away and comes back, and it stands first again
     await again('GRAVEYARD',[lib(1,'Opt'),lib(2,'Shock'),lib(3,'Duress')]);
-    await P.press(card('Opt'));await P.press(card('Opt'));eq(pileNames()[0][1],['Opt','Shock','Duress']);
+    await move('Opt');await move('Opt');eq(pileNames()[0][1],['Opt','Shock','Duress']);
     await again('GRAVEYARD',[lib(1,'Opt')]);
     eq([said(),note().hidden],['Keep it',true]);
-    await P.press(card('Opt'));eq(said(),'Put it into the graveyard');eq(await sent(),'#0');
+    await move('Opt');eq(said(),'Put it into the graveyard');eq(await sent(),'#0');
     await again('BOTTOM',cards);
     eq(P.q(),'Scry 2: which cards do you keep on top?');
     eq(pileNames()[1][0],'Bottom of the library');
-    eq(card('Opt').getAttribute('aria-label'),'Opt, on top. Press to put it on the bottom');
+    eq(card('Opt').getAttribute('aria-label'),'Opt, on top. Press to pick it up');
     eq(said(),'Keep both');eq(await sent(),'none');
-    await again('BOTTOM',cards);await P.press(card('Opt'));
-    eq([said(),card('Opt').getAttribute('aria-label')],['Keep 1, put 1 on the bottom','Opt, on the bottom. Press to keep it on top']);
+    await again('BOTTOM',cards);await move('Opt');
+    eq([said(),card('Opt').getAttribute('aria-label')],['Keep 1, put 1 on the bottom','Opt, on the bottom. Press to pick it up']);
     eq(await sent(),'#0');
-    await again('BOTTOM',cards);await P.press(card('Opt'));await P.press(card('Shock'));
+    await again('BOTTOM',cards);await move('Opt');await move('Shock');
     eq(said(),'Put both on the bottom');eq((await sent()).split(';').sort(),['#0','#1']);
-    await again('BOTTOM',[lib(1,'Opt')]);await P.press(card('Opt'));eq(said(),'Put it on the bottom');
+    await again('BOTTOM',[lib(1,'Opt')]);await move('Opt');eq(said(),'Put it on the bottom');
     // with three cards the numbers differ, and it is all and not both
     for(const[what,to]of[['GRAVEYARD','into the graveyard'],['BOTTOM','on the bottom']]){
       const three=[lib(1,'Opt'),lib(2,'Shock'),lib(3,'Duress')];
       for(const[picked,words,answer]of[[['Shock'],`Keep 2, put 1 ${to}`,'#1'],[['Opt','Duress'],`Keep 1, put 2 ${to}`,'#0;#2'],[['Opt','Shock','Duress'],`Put all 3 ${to}`,'#0;#1;#2']]){
-        await again(what,three);for(const name of picked)await P.press(card(name));
+        await again(what,three);for(const name of picked)await move(name);
         eq(said(),words);eq((await sent()).split(';').sort().join(';'),answer)}}
     await again('BOTTOM',[lib(1,'Opt'),lib(2,'Shock'),lib(3,'Opt')]);eq(said(),'Keep all 3');
+    // what the coach suggests is marked on its card, wherever that lies, and told
+    S.coach={state:'ready',model:'m',measured:'',decision:n+1,picks:['#1'],why:'',problem:''};
+    await again('GRAVEYARD',cards);
+    const marked=()=>bigs(P).filter(b=>b.classList.contains('advised')).map(b=>b.dataset.n);
+    eq(marked(),['Shock']);assert(P.$('#advice').textContent.startsWith('Coach m suggests: put into the graveyard: Shock'),P.$('#advice').textContent);
+    await move('Shock');eq([marked(),said()],[['Shock'],'Keep 1, put 1 into the graveyard']);
 };
 const stackOf=(P)=>P.$('#mid').querySelectorAll('.st');
 const entry=(n,kd,d,more)=>Object.assign({n,by:'Ben',d},kd&&{kd},more);
@@ -8974,6 +9112,23 @@ class Seat(unittest.TestCase):
 
     def test_two_piles(self):
         self.played('twoPiles')
+
+    def test_drag_between_piles(self):
+        self.played('dragBetweenPiles')
+        # a finger scrolls the page by the same movement, and it must stay able to
+        self.assertNotIn('touch-action', rule('.pile2 .big'))
+
+    def test_pick_up_and_put_down(self):
+        self.played('pickUpAndPutDown')
+
+    def test_the_empty_place(self):
+        self.played('theEmptyPlace')
+
+    def test_piles_with_the_keyboard(self):
+        self.played('pilesWithTheKeyboard')
+
+    def test_a_drag_that_is_cut_off(self):
+        self.played('aDragThatIsCutOff')
 
     def test_modes_on_the_stack(self):
         self.played('modesOnTheStack')
