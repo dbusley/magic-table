@@ -151,7 +151,10 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 /* spec 115: the empty place is as large as a card. A card is dragged with a mouse, and a finger still scrolls */
 #ch.large .slot{width:162px;max-width:100%;padding:5px;display:flex;border:1px dashed var(--edge);background:none;text-align:center}#ch.large .slot>span{display:flex;flex:1;align-items:center;justify-content:center;min-height:210px;color:var(--dim)}
 .pile2 .big{cursor:grab;-webkit-user-select:none;user-select:none}.pile2 img{pointer-events:none}#ch.large .pile2 [aria-pressed]{font-weight:inherit}#ch.large .pile2 [aria-pressed]>span::before{content:none}#ch.large .carried{position:fixed;z-index:30;pointer-events:none;box-shadow:0 10px 30px #000b;border-radius:8px}.pile2.lit,.pile2.lit .head{background:var(--line)}.pile2.lit{border-color:var(--gold)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:899px){#ch.large button.big,#ch.large .slot{width:132px}#ch.large .slot>span{min-height:168px}#ch.large .cf{width:120px;height:168px;font-size:10px;line-height:12px}}@media(max-width:860px){.piles{flex-direction:column}.pile2{flex:none;min-width:0}}
+@media(max-width:899px){#ch.large button.big,#ch.large .slot{width:132px}#ch.large .slot>span{min-height:168px}#ch.large .cf{width:120px;height:168px;font-size:10px;line-height:12px}}/* a card that is picked up has its gold edge inside, where the heading of the pile does not cut it, also a suggested one */
+#ch.large .pile2 [aria-pressed=true]{outline:3px solid var(--gold);outline-offset:-3px}.pile2,.pile2 .slot{scroll-margin-top:calc(var(--bar,40px) + 30px)}
+/* from 5 cards on a narrow window has three beside each other, so that both piles and their places are in sight on a phone */
+@media(max-width:860px){.piles{flex-direction:column}.pile2{flex:none;min-width:0}#ch.large .many button.big,#ch.large .many .slot{width:100px;padding:3px}#ch.large .many .slot>span{min-height:129px}#ch.large .many .cf{width:92px;height:129px;overflow:hidden}#ch.large .many .cf:not(.p){padding:4px 5px}}
 /* an ability is no spell, modes, what was chosen, and backs for a hidden hand */
 #ask .st.ab,.st.ab{display:block;position:relative;border:0;border-left:4px solid var(--block);border-radius:2px;white-space:normal}.st.ab>em{display:block;font-size:11px;line-height:13px}.st.ab>span{display:block;font-size:13px;line-height:15px}#ask .st.ab.p,.st.ab.p{padding-left:36px;min-height:38px}.st.ab>img{position:absolute;left:3px;top:3px;width:26px;height:36px;object-fit:contain}
 .st>.mo{display:block;flex:0 0 100%;min-width:0;font-weight:400}.st:has(>.mo),#ask .st:has(>.mo){display:flex;flex-wrap:wrap;column-gap:4px;white-space:normal}.st>.mo::before{content:"\2022  "}#ask .list.roomy>.st:has(>.mo){display:flex}#ask .st:has(>.mo){padding-block:1px;font-size:11px;line-height:12px}
@@ -1706,28 +1709,30 @@ if(card.name)e.dataset.n=card.name;e.append(el('b','',card.name?r.name+(r.cost?'
 if(card.creature)e.append(el('b','size',`${card.power||0}/${card.toughness||0}`));return e}
 // Surveil and scry: two piles. A card is dragged to the other one, or picked up with a click and put down on the empty
 // place there (spec 115). What is picked is what goes away
-function piles(q,view,change,add,marks,ch){const words=piled2(view),box=el('div','piles'),all=view.question.choices,say=el('div','sr'),NONE='Click a card first, or drag it here.';
+function piles(q,view,change,add,marks,ch){const words=piled2(view),all=view.question.choices,box=el('div',all.length>4?'piles many':'piles'),say=el('div','sr'),NONE='Click a card first, or drag it here.';
 const name=c=>c.card.name||'a face-down card',away=c=>q.picked.includes(c.id)?1:0;
-// the place that was clicked with no card to take
-let asked=-1;say.setAttribute('role','status');
+// the place that was clicked with no card to take, and what it says
+let asked=-1,why='';say.setAttribute('role','status');
 const heads=['Keep on top',words.head],sides=heads.map(head=>{const pile=el('div','pile2'),title=el('div','head'),cards=el('div','cards');pile.setAttribute('role','group');pile.setAttribute('aria-label',head);title.append(el('h3','',head));pile.append(title,cards);box.append(pile);return pile}),[keep,gone]=sides.map(p=>p.lastChild);
 const first=el('p','','The first one is drawn first');sides[0].firstChild.append(first);
 const may=()=>read()&&!q.sent;
 const move=c=>{q.held='';asked=-1;change(away(c)?q.picked.filter(i=>i!==c.id):q.picked.concat(c.id));buttons[all.indexOf(c)].focus()};
 // what a click on the empty place of a pile would take: the card that was picked up, or the only one
-const takes=i=>{const c=all.find(c=>c.id===q.held)||(all.length==1?all[0]:null);return c&&away(c)!=i?c:null};
-const place=i=>{if(!may())return;const c=takes(i);if(c)move(c);else if(!q.held&&all.length>1){asked=i;panel()}};
+const one=()=>all.find(c=>c.id===q.held)||(all.length==1?all[0]:null),takes=i=>{const c=one();return c&&away(c)!=i?c:null};
+const place=i=>{if(!may())return;const c=one();if(c&&away(c)!=i)return move(c);asked=i;why=c?`${name(c)[0].toUpperCase()+name(c).slice(1)} is already here.`:NONE;panel()};
 const under=e=>{const at=document.elementFromPoint(e.clientX,e.clientY);return at&&at.closest('.pile2')};
 const buttons=all.map(c=>{const b=add(keep,'','',e=>{
 // the click that ends a drag is none
-if(b.dragged&&e&&e.detail){b.dragged=false;return}if(!may())return;q.held=q.held===c.id?'':c.id;asked=-1;panel()});
+if(b.dragged&&e&&e.detail){b.dragged=false;return}if(!may())return;q.held=q.held===c.id?'':c.id;asked=-1;panel();
+// where it can go is brought into sight. At once: the window is laid out again with every answer of the server
+if(q.held){const to=sides[1-away(c)],place=to.querySelector('.slot');(place.hidden?to:place).scrollIntoView({block:'nearest'})}});
 b.className='big';b.append(face(c.card,view));b.advice=c.id;if(c.card.name){b.dataset.n=c.card.name;b.now=c.card.now;b.ty=c.card.type}
 b.ondragstart=e=>e.preventDefault();
 // a finger scrolls the page, so it does not drag
 b.onpointerdown=e=>{b.dragged=false;if(e.pointerType=='touch'||e.button||!may())return;drag={q,b,sides,x:e.clientX,y:e.clientY};if(b.setPointerCapture)b.setPointerCapture(e.pointerId)};
 b.onpointermove=e=>{const d=drag;if(!d||d.b!==b)return;
 if(!d.carried){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;const card=b.querySelector('.cf'),at=card.getBoundingClientRect();d.dx=d.x-at.left;d.dy=d.y-at.top;
-d.carried=el('div','carried');d.carried.append(card.cloneNode(true));ch.append(d.carried);b.style.opacity='0';b.dragged=true;q.held='';asked=-1;hide();panel()}
+d.carried=el('div','carried');d.carried.append(card.cloneNode(true));box.append(d.carried);b.style.opacity='0';b.dragged=true;q.held='';asked=-1;hide();panel()}
 d.carried.style.left=e.clientX-d.dx+'px';d.carried.style.top=e.clientY-d.dy+'px';const over=under(e);for(const p of sides)p.classList.toggle('lit',p===over)};
 b.onpointerup=e=>{if(!drag||drag.b!==b)return;const to=under(e);if(lift()&&may()&&openQuestion()===q&&to===sides[1-away(c)])move(c)};
 b.onpointercancel=b.onlostpointercapture=()=>{if(drag&&drag.b===b)lift()};return b});
@@ -1741,9 +1746,9 @@ marks.push(()=>{first.hidden=all.length-q.picked.length<2;
 [keep,gone].forEach((cards,i)=>{const n=i?q.picked.length:all.length-q.picked.length;sides[i].querySelector('h3').textContent=`${heads[i]} (${n})`;sides[i].style.setProperty('--n',n||1)});all.forEach((c,i)=>{const to=away(c),into=to?gone:keep,b=buttons[i],held=q.held===c.id;
 b.setAttribute('aria-pressed',held);b.setAttribute('aria-label',`${c.card.name||'A face-down card'}, ${to?words.is:'on top'}${held?', picked up. Press to put it down':'. Press to pick it up'}`);
 if(b.parentNode===into)return;const had=document.activeElement===b;into.insertBefore(b,[...into.children].find(x=>buttons.indexOf(x)>i)||slots[to]);if(had)b.focus()});
-slots.forEach((s,i)=>{const c=takes(i),text=asked==i?NONE:c&&c.id===q.held?`Put ${name(c)} here`:'Put a card here';
+slots.forEach((s,i)=>{const c=takes(i),text=asked==i?why:c&&c.id===q.held?`Put ${name(c)} here`:'Put a card here';
 s.firstChild.textContent=text;s.setAttribute('aria-label',asked!=i&&c?`Put ${name(c)} here`:text)});
-say.textContent=asked<0?'':NONE;fitBoxes()})}
+say.textContent=asked<0?'':why;fitBoxes()})}
 // The list of card names under the box (spec 086), with room for eight from the start. Returns what brings it up to date
 function nameList(q,box){
 const ch=$('#ch'),names=q.names,wrong=el('p'),list=el('div'),fits=el('p');let lines=[],was;

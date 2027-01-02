@@ -1373,7 +1373,9 @@ const choose=async size=>{const{T,at,cdp,run,until,comes,check}=await open(size)
     if(ch.scrollWidth>ch.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1)out.push('too wide');
     for(const b of ch.querySelectorAll('.big')){const r=b.getBoundingClientRect(),f=b.querySelector('.cf').getBoundingClientRect();
       if(r.left<w.left-.5||r.right>w.right+.5||f.left<r.left-.5||f.right>r.right+.5)out.push('cut: '+b.textContent.slice(0,30));
-      if(Math.round(f.width)!=(innerWidth<900?120:150))out.push('card '+f.width+' wide');
+      // from 5 cards on, the piles of a narrow window have small ones
+      const small=innerWidth<=860&&ch.querySelector('.piles')&&ch.querySelectorAll('.big').length>4;
+      if(Math.round(f.width)!=(small?92:innerWidth<900?120:150))out.push('card '+f.width+' wide');
       // a picture is the whole card, with no frame around it
       const img=b.querySelector('.cf>img'),i=img&&img.getBoundingClientRect();if(img&&(Math.abs(i.width-f.width)>.5||Math.abs(i.height-f.height)>.5))out.push('picture '+i.width+' wide in '+f.width)}
     if(!ch.querySelector('.what').textContent)out.push('no question');
@@ -1461,6 +1463,13 @@ const PILES=`(()=>{const ch=document.querySelector('#ch'),w=ch.getBoundingClient
       slot:s.hidden?null:[q.width,q.height],beside:!s.hidden&&!!last&&Math.abs(q.top-last.top)<1&&q.left>=last.right,
       // how much of the last row of cards is free
       free:last?p.querySelector('.cards').clientWidth-all.filter(b=>Math.abs(box(b).top-last.top)<1).reduce((a,b)=>a+box(b).width+6,-6):0}})}})()`;
+// what can be seen and tapped where the window stands now: the headings, and of each place its words and all of it
+const NOW=`(()=>{const ch=document.querySelector('#ch'),w=ch.getBoundingClientRect(),top=document.querySelector('#paying').getBoundingClientRect().bottom,low=Math.min(w.bottom,innerHeight);
+  const at=(e,x,y)=>{const h=document.elementFromPoint(x,y);return!!h&&e.contains(h)},whole=(e,r)=>r.height>0&&r.top>=top-.5&&r.bottom<=low+.5&&at(e,r.left+8,r.top+8)&&at(e,r.right-8,r.bottom-8);
+  return{scrolled:ch.scrollTop,scrolls:ch.scrollHeight>ch.clientHeight+1,focus:document.activeElement.dataset.n,
+  heads:[...ch.querySelectorAll('.pile2 h3')].map(h=>whole(h,h.getBoundingClientRect())),
+  places:[...ch.querySelectorAll('.slot')].map(s=>{const r=document.createRange();r.selectNodeContents(s.firstChild);const b=r.getBoundingClientRect();
+    return{words:whole(s,b)&&at(s,b.left+b.width/2,b.top+b.height/2),whole:whole(s,s.getBoundingClientRect())}})}})()`;
 const place=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
   const mouse=async(type,[x,y],down)=>cdp('Input.dispatchMouseEvent',{type,x,y,button:type=='mouseMoved'&&!down?'none':'left',buttons:down?1:0,clickCount:type=='mouseMoved'?0:1});
   // the middle of the part of it that shows
@@ -1471,8 +1480,8 @@ const place=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
   for(const n of[1,2,3,5]){await comes(picking(n,GRAVE,0,n));await sleep(700);let sizes;
     const look=async what=>{const got=await run(PILES),at_=`${at} ${n} ${what}: ${JSON.stringify(got)}`,now=JSON.stringify(got.cards.sort());
       check(got.win&&got.wide&&got.piles.length==2&&got.piles.every(p=>p.inside),at_);
-      // both are seen whole, but for a narrow window with more cards than stand in one row, which scrolls
-      if(size[0]>860||n<3)check(!got.scrolls&&got.piles.every(p=>p.seen),`whole: ${at_}`);
+      // a window that is high enough shows both whole
+      if(size[0]>860)check(!got.scrolls&&got.piles.every(p=>p.seen),`whole: ${at_}`);
       check(!sizes||now==sizes,`a card changed its size: ${sizes} then ${now}`);sizes=now;
       const[,cw,ch]=got.cards[0];
       for(const p of got.piles){check(p.n||p.slot,`no place in an empty pile: ${at_}`);
@@ -1482,12 +1491,26 @@ const place=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
         if(!p.slot&&p.n)check(p.free<cw+6,`room for the place: ${at_}`)}
       check(await run(`new Set([...document.querySelectorAll('#ch .big')].map(b=>getComputedStyle(b).fontWeight)).size`)==1,`other letters on a card: ${at_}`)};
     await look('at first');
+    // on a phone, before anything is scrolled: both headings, and the other pile's place at its words. With 3 cards the
+    // rest of that place may be further down. With 1, 2 and 5 nothing is
+    if(size[0]<861&&size[1]>800){const got=await run(NOW);
+      check(!got.scrolled&&got.heads.every(x=>x)&&got.places[1].words,`${at} ${n} at once: ${JSON.stringify(got)}`);
+      if(n!=3)check(got.places[1].whole&&!got.scrolls,`${at} ${n} the place at once: ${JSON.stringify(got)}`);
+      if(n==5)check(got.places[0].whole,`${at} ${n} both places at once: ${JSON.stringify(got)}`)}
     await click(card(0));await look('picked up');
     await click(other(2));await look('one moved');
     for(let i=1;i<n;i++){await click(card(i));await click(other(2));
       // a full row has no place: its free area takes the card
       if(!await run(`!!document.querySelector('[aria-label=Graveyard] [data-n="${LIB[i].name}"]')`))await click('#ch .pile2:nth-child(2) h3');await look(`${i+1} moved`)}
     check(await run(`document.querySelectorAll('[aria-label=Graveyard] .big').length`)==n,`${at} ${n}: not all moved`)}
+  // what does not fit comes into sight when a card is picked up, and the focus stays on the card
+  for(const n of[3,5,7]){await comes(picking(n,GRAVE,0,n));await sleep(700);
+    // the gold edge lies inside the card's button, where no heading cuts it, also where the coach suggests the card
+    T.coach={state:'ready',model:'m',measured:'',decision:T.decision,picks:['#0'],why:'',problem:''};await sleep(900);
+    await click(card(0));await sleep(700);const got=await run(NOW);
+    check(got.places[1].whole&&got.places[1].words&&got.focus==LIB[0].name,`${at} ${n} picked up: ${JSON.stringify(got)}`);
+    const edge=await run(`(()=>{const s=getComputedStyle(document.querySelector('${card(0)}'));return[document.querySelector('#ch .advised')!==null,s.outlineColor,s.outlineOffset,s.outlineWidth]})()`);
+    check(edge+''=='true,rgb(226, 180, 92),-3px,3px',`${at} the edge of a suggested card: ${edge}`);T.coach=null}
   // a real mouse drags: the card follows it, the pile below is lit, and no click follows
   await comes(picking(2,GRAVE,0,2));await sleep(700);
   const from=await spot(card(0));await mouse('mouseMoved',from);await mouse('mousePressed',from,1);
@@ -1507,7 +1530,7 @@ const place=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
   const tap=async sel=>{const[x,y]=await spot(sel);await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await sleep(300)};
   await tap(card(0));check((await run(HOW))[2]==1,`${at} a tap: ${await run(HOW)}`);await tap(other(1));
   check(await run(HOW)+''=='0,0,0,0',`${at} two taps: ${await run(HOW)}`);
-  await comes(picking(5,GRAVE,0,5));await sleep(700);
+  await comes(picking(12,GRAVE,0,12));await sleep(700);
   const high=await run(`(()=>{const c=document.querySelector('#ch');c.scrollTop=0;return c.scrollHeight-c.clientHeight})()`);
   if(size[0]<861){check(high>50,`${at}: nothing to scroll ${high}`);const[x,y]=await spot(card(2));await run(`document.querySelector('#ch').scrollTop=0`);
     await cdp('Input.synthesizeScrollGesture',{x,y,yDistance:-150,gestureSourceType:'touch'});await sleep(500);
@@ -1516,7 +1539,8 @@ const place=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
 };
 """
 PLACE_PAGE = script(
-    CHOOSE + PLACE + 'try{await Promise.all([[1440,813],[1024,700],[390,844]].map(place))}'
+    # 390x664 is a phone with the bars of its browser
+    CHOOSE + PLACE + 'try{await Promise.all([[1440,813],[1024,700],[390,844],[390,664]].map(place))}'
 )
 
 # spec 095: what is on top of the stack is never left out, with the engine's own long texts
