@@ -1,7 +1,7 @@
 ---
 id: "114-ask-before-an-extra-cost"
 title: "Ask before an extra cost, such as casualty"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "038-a-persons-seat"
@@ -13,6 +13,8 @@ touches:
   - "src/test/java/com/dnabusleyllc/magictable/PersonTest.java"
   - "src/forge-changes.patch"
   - "runtime.zip"
+  - "app/src/main/java/com/dnabusleyllc/magictable/app/Person.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/PersonTest.java"
   - "viewer.html"
   - "tests/test_viewer.py"
   - "README.md"
@@ -57,6 +59,8 @@ After this spec a person decides. It is a repair of "you make the choices of you
 - For a cost that can be paid many times: `0`, `1`, `2` and so on, up to what can be paid.
 
 `none` takes the spell back, as at the other questions while a spell is cast.
+
+**Added in version 2, on the owner's yes of 2027-01-01.** The app must let this `none` through. `Person.answer` refuses `none` where a question has a minimum, and until now made an exception only for the titles of spec 096, `COST for`. The exception holds for `EXTRA for` too. Without it `Go back` was refused with `That is not an answer to this question.`, as a game through the page showed.
 
 **In `ClaudeController.java`** an override of Forge's `chooseNumberForKeywordCost`. Nothing public is added beyond it.
 
@@ -109,7 +113,9 @@ If the question cannot be built for a keyword, the cost is not paid, the spell i
 - **AC-9** The saved prompts are unchanged.
   Check: tests/test_prompts.py::Prompts.test_saved_prompts
 - **AC-10** It can be played.
-  Check: manual: cast a spell with casualty, one with offspring and one with multikicker through the page, each with and without paying
+  Check: manual: cast a spell with casualty, one with offspring and one with multikicker through the page, each with and without paying, and take one back
+- **AC-11** The app passes `none` on to the table for a question that starts with `EXTRA for`, with a yes or no and with a number. For other questions with a minimum it is still refused. (Added in version 2.)
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/PersonTest.java::anExtraCostIsTakenBack
 
 ## 6. Context files
 
