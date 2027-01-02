@@ -142,29 +142,40 @@ const LOOK=`(()=>{const q=s=>document.querySelector(s),style=(s,p)=>q(s)&&getCom
     moves:moves('.fx-in','translate')&&moves('.fx-hurt','translate')&&moves('.side.fx-shake','translate')&&moves('.life.fx-big','scale')&&moves('.st.fx-cast','scale')&&moves('#fx .num','translate'),
     colors:[red('.life.hit'),red('#fx .down'),green('.life.up'),green('#fx .gain'),gold[0]>gold[2]+80&&rgb('.fx-in','borderTopWidth','::after')[0]>=2,rgb('.st.fx-cast','backgroundColor')[0]>rgb('.st.fx-cast','backgroundColor')[2]+30].join(),
     copy:[...document.querySelectorAll('#fx .ghost img')].map(i=>getComputedStyle(i).visibility).join()}})()`;
+// every picture that the board asks for has come, and the cards have their sizes. On a busy computer they come late
+const PICTURED=`!asking&&withPictures().every(e=>{const k=keyOf(e.dataset.n);return!k||typeof pics[k]=='boolean'})`;
+// The effects last 0.6 s, and a busy computer reads too late. So before a change the page's clock stands, its timers of
+// that length wait, and each animation is paused in its middle as soon as it is there. goOn() lets all of it go on
+const HOLD=`(()=>{const clock=Date.now,now=clock(),timer=window.setTimeout,late=[],held=new Set();
+  Date.now=()=>now;window.setTimeout=(f,ms,...a)=>ms==600?(late.push(f),0):timer(f,ms,...a);
+  const watch=new MutationObserver(()=>{for(const a of document.getAnimations())if(a.animationName&&!held.has(a)){held.add(a);a.pause();a.currentTime=300}});
+  watch.observe(document,{subtree:true,childList:true,attributes:true});
+  // the colour of a life total fades back after the effects. That too is brought to its end, as a busy computer draws late
+  window.goOn=()=>{watch.disconnect();Date.now=clock;window.setTimeout=timer;for(const a of held)if(a.playState=='paused')a.play();late.forEach(f=>f());
+    for(const a of document.getAnimations())if(a instanceof CSSTransition)a.finish()}})()`;
 // the copies that lie on a card
 const ON=`[...document.querySelectorAll('#fx .ghost')].flatMap(g=>{const a=g.getBoundingClientRect();return[...document.querySelectorAll('#table .c,#table .ld')].filter(c=>{const b=c.getBoundingClientRect();return a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1}).map(c=>c.dataset.n||c.textContent)})`;
 // the second creature of each half leaves and the next slides into its place, then the last of each
 const copies=async({T,until,run,check},what,wide)=>{for(const[gone,left]of[[[11,51],0],[[14,54],2]]){
-    await sleep(700);T.view=before077;T.decision++;await until(`document.querySelectorAll('.field [data-i="11"],.field [data-i="51"],.field [data-i="14"],.field [data-i="54"]').length==4`);await sleep(700);
-    T.view=board(17,crew().filter(c=>c.id!=gone[0]),theirs0.filter(c=>c.id!=gone[1]),[]);T.decision++;
+    await sleep(700);T.view=before077;T.decision++;await until(`document.querySelectorAll('.field [data-i="11"],.field [data-i="51"],.field [data-i="14"],.field [data-i="54"]').length==4`);await sleep(700);await until(PICTURED);
+    await run(HOLD);T.view=board(17,crew().filter(c=>c.id!=gone[0]),theirs0.filter(c=>c.id!=gone[1]),[]);T.decision++;
     await until(`!document.querySelector('.field [data-i="${gone[0]}"]')`);await sleep(100);
-    const on=await run(ON),n=await run(`document.querySelectorAll('#fx .ghost').length`);
+    const on=await run(ON),n=await run(`document.querySelectorAll('#fx .ghost').length`);await run('goOn()');
     check(!on.length&&(!wide||n==left),`${what}: ${n} copies after ${gone} left, lying on ${on}`)}};
 // where a land slides into the place of the creature that left: one of your five, and the opponent's only one
 const lone=async()=>{const only=[theirs0[0],theirs0[theirs0.length-1]];
   for(const[size,from,to,id]of[[[1280,720],before077,board(17,crew().filter(c=>c.id!=14),theirs0,[]),14],[[1440,813],board(17,crew(),only,[]),board(17,crew(),only.slice(1),[]),only[0].id]]){
-    const{T,at,run,until,comes,check}=await open(size);await comes(from);await sleep(700);T.view=to;T.decision++;
-    await until(`!document.querySelector('.field [data-i="${id}"]')`);await sleep(100);const on=await run(ON);check(!on.length,`${at}: a copy lies on ${on}`)}};
+    const{T,at,run,until,comes,check}=await open(size);await comes(from);await sleep(700);await until(PICTURED);await run(HOLD);T.view=to;T.decision++;
+    await until(`!document.querySelector('.field [data-i="${id}"]')`);await sleep(100);const on=await run(ON);await run('goOn()');check(!on.length,`${at}: a copy lies on ${on}`)}};
 const movement=async([size,less])=>{const page=await open(size),{T,at,cdp,run,until,comes,check}=page;
   if(less)await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-  const what=`${at}${less?' with less motion':''} movement`;await comes(before077);
+  const what=`${at}${less?' with less motion':''} movement`;await comes(before077);await until(PICTURED);
   if(!less){await sleep(300);const s=await run(SHAKEN);check(s.held==2&&s.same,`${what}: a box jumps while its half shakes: ${JSON.stringify(s)}`)}
   // a half that shakes becomes what its boxes are placed from, and whole pixels added up from there can be one off. So
   // for what follows the halves are that before, during and after
   await run(`document.querySelectorAll('.side').forEach(s=>s.style.position='relative')`);
   await run(`document.querySelector('#prev').focus()`);
-  T.view=after077;T.decision++;await until(`!!document.querySelector('.fx-hurt')&&!!document.querySelector('#fx .num')`);await sleep(150);
+  await run(HOLD);T.view=after077;T.decision++;await until(`!!document.querySelector('.fx-hurt')&&!!document.querySelector('#fx .num')`);await sleep(150);
   const during=await run(BOXES),seen=await run(`[document.querySelectorAll('#fx .num').length,document.querySelectorAll('#fx .ghost').length,document.getAnimations().filter(a=>a.animationName).length,
     !!document.querySelector('.fx-in')&&!!document.querySelector('.fx-shake')&&!!document.querySelector('.fx-cast')&&!!document.querySelector('.life.hit'),document.activeElement.id]`);
   // a number that stays where it is, with less motion, hides no life total
@@ -173,7 +184,7 @@ const movement=async([size,less])=>{const page=await open(size),{T,at,cdp,run,un
   check(still.test(look.runs)&&(less||look.moves)&&look.colors=='true,true,true,true,true,true'&&/^(hidden(,hidden)*)?$/.test(look.copy)&&(size[0]!=1440||less||look.copy),`${what}: ${JSON.stringify(look)}`);
   check(seen[0]==3&&seen[3]&&seen[4]=='prev'&&(less?!seen[1]&&!seen[2]:(seen[1]==1||size[0]!=1440&&!seen[1])&&seen[2]>4),`${what}: ${JSON.stringify(seen)}`);
   const out=await run(REACH);check(!out.length,`${what}: out of reach: ${out}`);
-  await sleep(700);check(await run(BOXES)==during,`${what}: a box was moved or changed its size`);
+  await run('goOn()');await sleep(700);check(await run(BOXES)==during,`${what}: a box was moved or changed its size`);
   const left=await run(TRACES);check(left.every(x=>!x),`${what}: traces ${left}`);
   if(!less&&size[0]>=900)await copies(page,what,size[0]==1440)};
 
