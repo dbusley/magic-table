@@ -159,8 +159,9 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 /* here the buttons take the foot of the strip, so the stack stands beside all of it */
 @media(min-width:861px) and (max-width:1239px){#ask:has(#mid .mo,#mid .st.ab){padding-left:216px}#ask:has(#mid .mo,#mid .st.ab)>#mid{position:absolute;left:6px;top:4px;width:204px;height:calc(100% - 8px)}}
 .named{display:block;min-width:0;font-style:normal;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}/* a land with a chosen name is wider, and no taller: the name stands beside its signs. Tapped it has no signs and is narrower:
-   the corners of a wide one lean onto what is above it, and room for them is height that creatures need */
-.ld:has(.named){width:150px}.ld.t:has(.named){width:104px}.ld .named{flex:1 1 0;margin-left:3px}.ld .type{flex:0 1 auto}.c.p:has(>.named){grid-template-rows:none;grid-auto-rows:auto}.c.p:has(>.named)>img{grid-row:1/span 5}
+   the corners of a wide one lean onto what is above it, and room for them is height that creatures need.
+   So a tapped tile says the choice without the words before it */
+.ld:has(.named){width:150px}.ld.t:has(.named){width:104px}.named>i{font-style:normal}.ld.t .named>i{display:none}.field:not(.small,.tiles) .ld.p.t .named>i{display:inline}.ld .named{flex:1 1 0;margin-left:3px}.ld .type{flex:0 1 auto}.c.p:has(>.named){grid-template-rows:none;grid-auto-rows:auto}.c.p:has(>.named)>img{grid-row:1/span 5}
 .backs{display:inline-flex;align-items:center;vertical-align:-3px}.backs>i{width:11px;height:15px;margin-right:-6px;border:1px solid var(--edge);border-radius:2px;background:#3a4f48}.backs>b{margin-left:9px;font-weight:600}
 .fx-used{position:relative}.fx-used::after{content:"";position:absolute;inset:-4px;border:3px solid var(--block);border-radius:9px;pointer-events:none;animation:fade .6s forwards}
 #end p{margin:0;font-size:12.5px;line-height:16px;overflow-wrap:anywhere}#end p:first-child{font-size:19px;line-height:23px;font-weight:700;color:var(--gold)}#words>#end{min-height:0;overflow:auto}
@@ -1111,7 +1112,7 @@ if(x.n>1)e.append(el('b','',x.n));const nm=el('span','nm');nm.append(el('bdi',''
 if(c.t)mana.append(el('span','','tapped'));else{for(const l of makes)mana.append(pip(l,true));for(const l of not)mana.append(pip(l,false));if((makes+not).length>4)mana.classList.add('many')}
 const more=apart?[c.s?'new':'',c.c?counters(c.c):''].filter(y=>y):[];if(more.length)mana.append(el('em','',more.join(', ')));
 // a chosen type does not stand in the name, which is cut. It is the word alone, which is short. The label says it with the name, and once
-const picked=chosen(c),all=[...c.ct?[[c.ct,`Chosen type: ${c.ct}.`]]:[],...picked];for(const y of all)mana.append(el('em',y[0]==c.ct?'named type':'named',y[0]));e.append(nm,mana);
+const picked=chosen(c),all=[...c.ct?[[c.ct,`Chosen type: ${c.ct}.`]]:[],...picked];for(const y of all){const[,pre,what]=/^((?:named|chosen): |)(.*)/.exec(y[0]),em=el('em',pre?'named':'named type');if(pre)em.append(el('i','',pre));em.append(el('span','',what));mana.append(em)}e.append(nm,mana);
 e.say=[(x.n>1?x.n+' ':'')+name,c.t?'tapped':'untapped',!c.t&&makes&&'makes '+either(makes),!c.t&&not&&'cannot make '+either(not)+' now',...more,...picked.map(y=>y[0])].filter(y=>y).join(', ');
 paint(e,c.n,G.me&&c.ct);if(c.t){e.style.borderImage='';e.style.setProperty('--k','#6b716f')}
 e.dataset.i=x.ids.join();const about=[c.h,...all.map(y=>y[1])].filter(y=>y).join('\n');if(about)e.dataset.more=about;if(not)e.dataset.mo=not;e.now=c.now;e.ty=c.ty;r.append(e)}return r}

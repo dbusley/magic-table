@@ -1197,21 +1197,27 @@ const room=async size=>{const{T,at,run,comes,check}=await open(size);T.over={pic
     check(got.pictured==n&&got.cards==cardsWanted&&!got.covered&&got.over<=0,what);
     const again=await run(AGAIN);check(new Set(again).size==1,`${what}: takes turns: ${again.join(' / ')}`)}};
 // the chosen name of a land (spec 095) is on it, as a card and as a tile, and whole in its window
-const named=async size=>{const{T,at,cdp,run,comes,check}=await open(size);T.over={pictures:pics};let first=true;
-  const picks=[['Watery Grave',false],['Progenitus',true]],hamlets=picks.map(([chosenName,tapped],i)=>Object.assign(land(640+i,'Petrified Hamlet',true),{makes:'C',chosenName},tapped&&{tapped}));
+const named=async size=>{const{T,at,cdp,run,comes,check}=await open(size);T.over={pictures:Object.assign({'Petrified Hamlet':'7'.repeat(32)},pics)};let first=true;
+  // a name, of which at least the first letters show, and a color, which is whole: two tapped ones would look the same without
+  const picks=[['name','Watery Grave',false],['name','Progenitus',true],['color','red',true],['color','blue',true]],
+    hamlets=picks.map(([kind,x,tapped],i)=>Object.assign(land(640+i,'Petrified Hamlet',true),{makes:'C'},kind=='name'?{chosenName:x}:{chosenColors:x=='red'?'R':'U'},tapped&&{tapped}));
   for(const others of[[],[...eight(10,mine,true),...landsOf(30,true)]]){
     await comes(ask(['pass','next','turn'],{cards:Object.assign({},cards,landCards,{'Petrified Hamlet':{cost:'',type:'Land',text:'{T}: Add {C}.'}}),
       you:Object.assign({},you,{battlefield:[...others,...hamlets]}),them:Object.assign({},them,{battlefield:[]})}));
     await sleep(first?3000:1200);first=false;
     const got=await run(`[...document.querySelectorAll('.me .field .ld')].filter(e=>e.dataset.n=='Petrified Hamlet').map(e=>{e.scrollIntoView({block:'nearest'});
-      e.style.transform='none';const r=e.getBoundingClientRect(),n=e.querySelector('.named'),b=n.getBoundingClientRect();e.style.transform='';
-      return{text:n.textContent,wide:Math.round(b.width),inside:b.left>=r.left&&b.right<=r.right+.5&&b.top>=r.top&&b.bottom<=r.bottom+.5,high:e.offsetHeight}})`);
+      e.style.transform='none';const r=e.getBoundingClientRect(),n=e.querySelector('.named'),b=n.getBoundingClientRect(),w=document.createRange();
+      // what shows of the choice itself, and not of the words before it
+      w.selectNodeContents(n);const t=n.textContent,at=t.indexOf(': ')+2,node=[...n.querySelectorAll('*'),n].flatMap(x=>[...x.childNodes]).filter(x=>x.nodeType==3).pop();
+      w.setStart(node,node.textContent.length-(t.length-at));w.setEnd(node,node.textContent.length);const c=w.getBoundingClientRect(),pre=n.querySelector('i');e.style.transform='';
+      return{text:t,shows:Math.round(Math.min(c.right,b.right)-c.left),whole:c.right<=b.right+.5,words:!pre||pre.offsetWidth>0,inside:b.left>=r.left&&b.right<=r.right+.5&&b.top>=r.top&&b.bottom<=r.bottom+.5,high:e.offsetHeight}})`);
     const what=`${at} ${others.length?'a full half':'two lands'}, named: ${JSON.stringify(got)}`;
-    check(got.length==2&&got.every((x,i)=>x.wide>=(picks[i][1]?45:60)&&x.inside&&(x.high==35||x.high==81)),what);
+    check(got.length==4&&got.every(x=>{const[kind,,tapped]=picks.find(p=>x.text.endsWith(p[1]));
+      return x.inside&&(x.high==35||x.high==81)&&x.words==!(tapped&&x.high==35)&&(kind=='color'?x.whole:x.shows>=30)}),what);
     for(const[i,x]of got.entries()){const[sx,sy]=await run(`(()=>{const e=[...document.querySelectorAll('.me .field .ld')].filter(e=>e.dataset.n=='Petrified Hamlet')[${i}];e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
       await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:sx,y:sy});await sleep(700);
       const tip=await run(`(()=>{const t=document.querySelector('#tip'),r=t.getBoundingClientRect();return[t.textContent,r.width>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight]})()`);
-      check(tip[0].includes('Chosen name: '+x.text.slice(7)+'.')&&tip[1],`${what}: the window is ${JSON.stringify(tip)}`);
+      check(tip[0].includes(`Chosen ${x.text.startsWith('named')?'name':'color'}: ${x.text.slice(x.text.indexOf(': ')+2)}.`)&&tip[1],`${what}: the window is ${JSON.stringify(tip)}`);
       await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:2});await sleep(300)}}};
 // a tapped land takes no more height than it must: beside 4 creatures a Cavern with its type costs no picture. A tapped card on a
 // line of its own covers no creature

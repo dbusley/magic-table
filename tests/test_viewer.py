@@ -7764,6 +7764,12 @@ SCENARIOS.chosenOnCards=async()=>{
     const log=P.$('#acts').textContent;
     for(const line of['Ada named Watery Grave for Petrified Hamlet.','Ada named Opt for Petrified Hamlet.','Ben named Shock for Pithing Needle.','Ben chose white and blue for Coldsteel Heart.'])
         eq(log.split(line).length,2,line+' once in '+log);
+    // the words before the choice stand apart, so that a tapped tile can leave them out. A screen reader hears them all the same
+    const taps=picture();taps.players[0].bf=[HAMLET(5,'Opt'),Object.assign({t:1},HAMLET(6,'Opt')),{i:7,n:'Uncharted Haven',l:1,t:1,cc:'R'}];
+    const U=await page(server({people:null,live:false,id:'g1',frames:[taps]})),tiles=U.$('.me').querySelectorAll('.ld');
+    eq(tiles.map(e=>[e.classList.contains('t'),e.querySelector('.named').children.map(x=>[x.tagName,x.textContent])]),
+        [[false,[['I','named: '],['SPAN','Opt']]],[true,[['I','named: '],['SPAN','Opt']]],[true,[['I','chosen: '],['SPAN','red']]]]);
+    eq(tiles.map(e=>e.getAttribute('aria-label').split(', ').pop()),['named: Opt','named: Opt','chosen: red']);
     // the same in a question, and in the gold line, for both players
     const land=(id,cn)=>Object.assign({id,name:'Petrified Hamlet',zone:'Battlefield',mine:false,land:true},cn&&{chosenName:cn});
     const before=HOME({them:{name:'Ben',battlefield:[land(5)]},you:{name:'Ada',life:20}});
@@ -8937,6 +8943,10 @@ class Seat(unittest.TestCase):
 
     def test_a_chosen_name_on_the_card(self):
         self.played('chosenOnCards')
+        # a tapped tile says the choice without the words before it, and a tapped card with them
+        self.assertIn('display:none', rule('.ld.t .named>i'))
+        self.assertIn('display:inline', rule('.field:not(.small,.tiles) .ld.p.t .named>i'))
+        self.assertNotRegex(HTML, r'(?<![.\w])\.ld \.named>i\{display:none')
 
     def test_an_ability_is_no_spell(self):
         self.played('noSpell')
