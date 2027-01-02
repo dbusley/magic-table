@@ -866,7 +866,7 @@ if(view.phase=='MAIN1'){move('Attack','pass');move('End','turn')}else if(view.ph
 return out}
 // What Forge's AI still decides for you (spec 038).
 const FORGE=['Which lands and other mana pay, unless you tap them first.',
-'Convoke, improvise and delve, and how often to pay a cost that can be paid many times. X goes up to 10.',
+'Convoke, improvise and delve. X goes up to 10.',
 'How combat damage is divided, colors, kinds of counters, new targets for a copy, and the order of cards you put back.',
 'Who begins: whoever wins the coin flip.',
 'When only one choice is legal, it is taken without asking.',
@@ -1749,8 +1749,8 @@ if(win){ch.classList.add('win');let high=Math.max(120,above());
 // large cards need all the room there is over the board (spec 095), from the header to the footer
 if(shape(q.view)){ch.classList.add('large');const top=Math.max(0,$('header').getBoundingClientRect().bottom)+4,foot=$('footer').getBoundingClientRect().top;
 high=Math.max(200,(foot>top+200?Math.min(innerHeight,foot):innerHeight)-top-4);ch.style.top=top+'px'}
-// the total of a cost must not go under the header, which a scrolled narrow page keeps over the board
-if(costs(q.view))high=Math.min(high,Math.max(100,ch.getBoundingClientRect().bottom-$('header').getBoundingClientRect().bottom));ch.style.maxHeight=high+'px';if(q.folded)ch.hidden=true;else if(!shape(q.view))room();ch.scrollTop=top;
+// the total of a cost and the answers about an extra one must not go under the header, which a narrow page keeps over the board
+if(costs(q.view)||extra(q.view))high=Math.min(high,Math.max(100,ch.getBoundingClientRect().bottom-$('header').getBoundingClientRect().bottom));ch.style.maxHeight=high+'px';if(q.folded)ch.hidden=true;else if(!shape(q.view))room();ch.scrollTop=top;
 // the headings of the piles stay below the buttons
 if(shape(q.view))ch.style.setProperty('--bar',($('#paying').offsetHeight||8)-8+'px')}
 // the large window lies over the strip, so the button that folds it stands on it

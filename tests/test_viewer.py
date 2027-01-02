@@ -6803,6 +6803,8 @@ SCENARIOS.extraCosts=async()=>{
     eq(P.names('#ch'),['Cast it without','Sacrifice a creature with power 1 or greater','Go back']);
     const under=()=>P.$('#ch').children.map(e=>e.tagName.toLowerCase()+' '+e.textContent);
     eq(under()[2],'p '+why);
+    // a long cost is read in full
+    assert(P.$('#ch').classList.contains('whole'));
     assert(P.button('Go back').textContent.includes('Nothing has been paid yet.'));
     eq(P.$('#ch').querySelectorAll('i,b').length,0);
     await P.press('Cast it without');eq(P.posts(),[{as:'Ada',game:'g1',decision:5,answer:'#0'}]);

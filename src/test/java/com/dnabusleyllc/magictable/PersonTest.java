@@ -3433,6 +3433,7 @@ class PersonTest {
           offers(b, from, "label"),
           b.text());
       assertEquals(List.of("{4}{U}", "{2}{U}", "{1}{U}", "{1}{U}"), offers(b, from, "cost"));
+      assertTrue(str(choices(b, from).get(1), "text").contains("tap a creature"), b.text());
       // The creature that was picked, and no second question about which.
       assertEquals(List.of(), costQuestions(b), b.text());
       assertEquals(pick != 0, giant.isTapped(), b.text());
@@ -3440,6 +3441,175 @@ class PersonTest {
       assertEquals(pick == 0 ? 5 : 3, tapped(b), b.text());
       assertTrue(there(b, ZoneType.Stack, stories), b.text());
     }
+  }
+
+  /** Casts the spell with nothing said about extra costs, and says what was asked about them. */
+  private static List<String> castWithout(Board b, String spell, String... targets) {
+    Card card = b.inHand(spell);
+    pay(b, line(b, "cast " + spell), targets);
+    assertTrue(there(b, ZoneType.Stack, card), spell + "\n" + b.text());
+    assertFalse(b.text().contains("!!"), b.text());
+    return extraQuestions(b);
+  }
+
+  @Test
+  void whatIsOfferedCanBePaidTogether() {
+    // Three energy is one time, not three energy for each time.
+    Board b = new Board(true);
+    lands(b, 2, "Mountain");
+    b.theirs("Grizzly Bears");
+    b.you.setCounters(CounterEnumType.ENERGY, 3);
+    b.inHand("Reiterating Bolt");
+    SpellAbility sa = line(b, "cast Reiterating Bolt");
+    int from = b.views().size();
+    pay(b, sa, "#1", "Grizzly Bears");
+    assertEquals(List.of("0", "1"), offers(b, from, "label"), b.text());
+    assertEquals(0, b.you.getCounters(CounterEnumType.ENERGY), b.text());
+
+    // The only creature is sacrificed for the spell itself.
+    b = new Board(true);
+    lands(b, 1, "Swamp");
+    b.yours("Silverquill, the Disputant");
+    assertEquals(List.of(), castWithout(b, "Village Rites"), b.text());
+    // With a second one there is one to sacrifice for casualty.
+    b = new Board(true);
+    lands(b, 1, "Swamp");
+    b.yours("Silverquill, the Disputant");
+    Card giant = b.yours("Hill Giant");
+    b.inHand("Village Rites");
+    pay(b, line(b, "cast Village Rites"), "#1", "id" + giant.getId());
+    assertEquals(1, extraQuestions(b).size(), b.text());
+    assertEquals(2, zone(b, ZoneType.Graveyard).size(), b.text());
+
+    // Two casualties, and one creature for one of them.
+    b = new Board(true);
+    lands(b, 2, "Mountain");
+    b.yours("Silverquill, the Disputant");
+    b.theirs("Grizzly Bears");
+    assertEquals(1, castWithoutAfterYes(b, "Light 'Em Up", "Grizzly Bears").size(), b.text());
+
+    // Casualty has taken the creature that harmonize would tap.
+    b = new Board(true);
+    lands(b, 5, "Island");
+    b.yours("Silverquill, the Disputant");
+    b.yourGraveyard("Winternight Stories");
+    pay(b, harmonizing(b), "#1");
+    assertEquals(1, extraQuestions(b).size(), b.text());
+    assertEquals(5, tapped(b), b.text());
+    assertFalse(b.text().contains("!!"), b.text());
+
+    // Conspire would tap the creature that has to make the mana.
+    b = new Board(true);
+    lands(b, 1, "Forest");
+    b.yours("Wort, the Raidmother");
+    b.yours("Llanowar Elves");
+    assertEquals(List.of(), castWithout(b, "Rampant Growth"), b.text());
+    b = new Board(true);
+    lands(b, 2, "Mountain");
+    b.yours("Generator Servant");
+    b.yours("Raging Goblin");
+    assertEquals(List.of(), castWithout(b, "Burn Trail", "Them"), b.text());
+    // With one more creature the two that make no mana are tapped.
+    b = new Board(true);
+    lands(b, 2, "Mountain");
+    Card servant = b.yours("Generator Servant");
+    Card goblin = b.yours("Raging Goblin"), piker = b.yours("Goblin Piker");
+    b.inHand("Burn Trail");
+    pay(b, line(b, "cast Burn Trail"), "#1", "Them", "id" + goblin.getId() + ";id" + piker.getId());
+    assertEquals(1, extraQuestions(b).size(), b.text());
+    assertTrue(there(b, ZoneType.Graveyard, servant), b.text());
+    assertTrue(goblin.isTapped() && piker.isTapped(), b.text());
+    assertFalse(b.text().contains("!!"), b.text());
+
+    // Conspire would tap the creatures that convoke needs.
+    b = new Board(true);
+    lands(b, 2, "Mountain");
+    b.yours("Wort, the Raidmother");
+    b.yours("Raging Goblin");
+    assertEquals(List.of(), castWithout(b, "Stoke the Flames", "Them"), b.text());
+
+    // The creature that is tapped for harmonize makes no mana.
+    b = new Board(true);
+    lands(b, 4, "Island");
+    b.yours("Birds of Paradise");
+    b.yours("Hill Giant");
+    b.yourGraveyard("Winternight Stories");
+    sa = harmonizing(b);
+    from = b.views().size();
+    pay(b, sa, "none");
+    assertEquals(
+        List.of("no", "Hill Giant"),
+        offers(b, from, "label").stream().map(l -> l.replaceAll("tap | \\d.*", "")).toList(),
+        b.text());
+  }
+
+  /** As castWithout, but with a yes to the first question. */
+  private static List<String> castWithoutAfterYes(Board b, String spell, String target) {
+    Card card = b.inHand(spell);
+    pay(b, line(b, "cast " + spell), "#1", target);
+    assertTrue(there(b, ZoneType.Stack, card), spell + "\n" + b.text());
+    assertFalse(b.text().contains("!!"), b.text());
+    return extraQuestions(b);
+  }
+
+  @Test
+  void anEarlierXIsNotPaidAgain() {
+    Board b = new Board(true);
+    lands(b, 2, "Swamp");
+    lands(b, 4, "Mountain");
+    b.yours("Grizzly Bears");
+    Card giant = b.yours("Hill Giant");
+    b.inHand("Ob Nixilis, the Adversary");
+    pay(b, line(b, "cast Ob Nixilis"), "#2", "id" + giant.getId());
+    assertFalse(there(b, ZoneType.Battlefield, giant), b.text());
+    b.game.getStack().clear();
+    b.inHand("Ob Nixilis, the Adversary");
+    pay(b, line(b, "cast Ob Nixilis"), "#0");
+    assertEquals(
+        1,
+        b.you.getCardsIn(ZoneType.Battlefield).stream().filter(Card::isCreature).count(),
+        b.text());
+    assertTrue(costQuestions(b).size() < 2, b.text());
+  }
+
+  @Test
+  void anyAmountOfManaIsANumber() {
+    Board b = new Board(true);
+    lands(b, 4, "Forest");
+    b.yours("Chorus of the Conclave");
+    b.inHand("Grizzly Bears");
+    SpellAbility sa = line(b, "cast Grizzly Bears");
+    int from = b.views().size();
+    pay(b, sa, "#1");
+    assertEquals(List.of("EXTRA for Grizzly Bears: Extra mana"), extraQuestions(b), b.text());
+    assertEquals(List.of("0", "1", "2"), offers(b, from, "label"));
+    assertEquals(3, tapped(b), b.text());
+  }
+
+  @Test
+  void aQuestionThatCannotBeBuiltPaysNothing() {
+    Board b = new Board(true);
+    lands(b, 4, "Mountain");
+    b.yours("Grizzly Bears");
+    Card mouse = b.inHand("Manifold Mouse");
+    SpellAbility sa = mouse.getFirstSpellAbility();
+    sa.setActivatingPlayer(b.you);
+    Cost broken = new Cost("1", false);
+    // Nor can Forge say whether it can be paid.
+    broken
+        .getCostParts()
+        .add(
+            new CostSacrifice("1", "Creature", null) {
+              @Override
+              public CostSacrifice copy() {
+                throw new IllegalStateException("no copy");
+              }
+            });
+    var offspring = mouse.getKeywords().iterator().next();
+    assertEquals(
+        0, (int) b.ask(p -> p.chooseNumberForKeywordCost(sa, broken, offspring, "", 1)), b.text());
+    assertEquals(List.of(), extraQuestions(b));
+    assertTrue(b.text().contains("(no question about Offspring"), b.text());
   }
 
   @Test

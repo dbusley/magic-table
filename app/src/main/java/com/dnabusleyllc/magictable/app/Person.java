@@ -168,8 +168,9 @@ final class Person {
     }
     JsonNode question = open.view().path("question");
     // A cost has a minimum and can still be taken back. The table says if this one cannot.
+    String title = question.path("title").asString("");
     boolean back =
-        "none".equals(answer) && question.path("title").asString("").startsWith("COST for ");
+        "none".equals(answer) && (title.startsWith("COST for ") || title.startsWith("EXTRA for "));
     if (!back && !fits(question, answer)) {
       return "That is not an answer to this question.";
     }
