@@ -5,8 +5,6 @@ version: 1
 status: draft
 depends_on:
   - "093-lands-at-a-glance"
-  - "101-commander-and-the-board-in-view"
-  - "114-ask-before-an-extra-cost"
   - "117-a-done-button-you-cannot-miss"
 produces: []
 touches:
@@ -32,7 +30,7 @@ This serves "follow what is happening and why" in `INTENT.md`.
 
 ## 2. Non-goals
 
-- What the table tells or asks: spec 123, from the same games.
+- What the table tells or asks: specs 123 and 124, from the same games.
 - Pictures from outside for the signs. The page draws them itself.
 - Another window for the cards of a pile, or another order in it.
 - Sounds. Those of spec 078 stay as they are.
@@ -70,10 +68,10 @@ None outside `viewer.html`. In it, between `// pure:start` and `// pure:end`:
 ### Graveyard and exile are buttons
 
 - Each player's bar has two buttons, `Graveyard 7` and `Exile 2`, which look like buttons: an edge, a darker ground, and white letters of at least 14 pixels. They are at least 28 pixels high, and 40 in a window of up to 860 pixels.
-- Both are always there, also with 0. With 0 they are dim and a click says `No cards here.` in the window that opens, as today for an empty graveyard.
+- Both are always there, also with 0. With 0 they are dim, and the window that a click opens says `There is nothing here.`, as today for an empty graveyard.
 - They stand at the same place in the bar the whole game: directly after the life and the name, before the cards in hand. Their width leaves room for two digits, so that nothing moves when a card is added.
 - A click, Enter and the list at the mouse do what they do today.
-- The bar keeps its height, as spec 101 says: one line at 1280 and wider. If room is short, the words at the end of the bar are cut, never these buttons.
+- The bar stays one line at 1280 and wider, and two below. If room is short, the words at the end of the bar are cut, never these buttons.
 
 ### Basic lands have their pictures
 
@@ -88,9 +86,10 @@ None outside `viewer.html`. In it, between `// pure:start` and `// pure:end`:
 - It is shown also if the other cards have moved together since. The pieces lie above the cards and take no clicks.
 - **Several at once go one after another**, from left to right, yours after the other player's. The first starts at once and each next one 0.3 seconds later. All together take 3 seconds at most: with many, the time between them gets shorter.
 - Nobody waits for it. Questions, buttons and clicks work meanwhile. The next picture of the board ends what is still going on, if a creature dies in it too.
-- A planeswalker, an artifact or an enchantment has the pale copy of today.
+- **Whether it died is what the log says,** not what lies in the graveyard: a token that dies is in none. If some of several equal tokens die, as many crumble, and the card of the others stays.
+- A creature that goes to a hand, a library or the command zone has the pale copy of today. So has a planeswalker, an artifact or an enchantment.
 - With reduced motion set on the computer nothing crumbles. As today, the list says what died.
-- In a replay it is shown for a step forward, and not for a jump or a step back.
+- In a live game and for a step forward in a replay, and not for a jump or a step back.
 
 ### Two small things
 
@@ -111,18 +110,18 @@ If a text has braces that `signs` cannot read, they stand there as today. If the
   Check: tests/test_viewer.py::Seat.test_signs_are_no_html
 - **AC-4** Signs make no line higher, and no cost is broken, at 1440x813 and 390x844.
   Check: tests/test_layout.py::Layout.test_signs_fit_their_line
-- **AC-5** Both buttons are in each bar with 0, 1 and 23 cards, have the sizes above, stand at the same place, and nothing covers them, at 1440x813, 1280x720, 1024x700 and 390x844. The bar keeps its height, with a commander too.
+- **AC-5** Both buttons are in each bar with 0, 1 and 23 cards, have the sizes above, stand at the same place, and nothing covers them, at 1440x813, 1280x720, 1024x700 and 390x844. The bar has one line at 1280 and wider and two below, with a commander too.
   Check: tests/test_layout.py::Layout.test_piles_are_buttons
 - **AC-6** Click, keyboard and the list at the mouse work as before. With 0 cards the window says so.
   Check: tests/test_viewer.py::Seat.test_open_a_pile
 - **AC-7** Basic lands are cards with a picture and a number. With a full half they become tiles before nonbasic lands do, and no creature loses a picture that it has without them.
   Check: tests/test_layout.py::Layout.test_basic_lands_have_pictures
-- **AC-8** One creature crumbles where it lay, also when the row has closed up, and one that is exiled fades. Of twelve, the last one is gone after 3 seconds at most. The order is the one above.
+- **AC-8** One creature crumbles where it lay, also when the row has closed up, and one that is exiled fades. Of twelve, the last one is gone after 3 seconds at most. The order is the one above. A token that dies crumbles, two of five equal tokens do while the others stay, and a creature that goes to a hand does not.
   Check: tests/test_layout.py::Layout.test_creatures_die_in_sight
 - **AC-9** While creatures crumble, a click on a card below them counts, and a question can be answered. With reduced motion, for a jump in a replay and for a step back nothing crumbles.
   Check: tests/test_layout.py::Layout.test_dying_holds_nobody_up
 - **AC-10** The sentence for a wrong link.
-  Check: tests/test_viewer.py::Friend.test_a_wrong_link_says_what_to_do
+  Check: tests/test_viewer.py::Seat.test_a_wrong_link_says_what_to_do
 - **AC-11** `More below` is there only while there is more below, covers no button and scrolls on a click, at 1440x813 and 390x844.
   Check: tests/test_layout.py::Layout.test_more_below
 - **AC-12** One game through the real page with card pictures on: signs can be read, the graveyard is found at once, and a board wipe is pleasant to look at.
@@ -132,7 +131,9 @@ If a text has braces that `signs` cannot read, they stand there as today. If the
 
 - `viewer.html`: `pip`, `MANA` and `COL` (the signs of spec 093), `lands`, the loop that makes `.pile` in the bar, `.ghost` with `copies` and `lay`, `#nolink`, and every place that puts a cost or a rules text on the page.
 - `tests/test_layout.py`, `movement`: how the tests hold short effects still.
-- Specs 093, 101 and 117 for the lands, the height of the bar and the place of the main button. This spec changes one sentence of 093: basic lands are no longer always tiles.
+- Spec 117 for the place of the main button. Spec 101 is built later and sets the height of the bar: the two buttons stay in it.
+- **Sentences of older specs that this one changes.** In 093: basic lands are no longer always tiles (section 4, AC-4 and AC-12), and they become tiles before nonbasic ones (AC-14). In 077, for a creature that dies or is exiled: `Each lasts at most 600 milliseconds`, `Several at once run together`, `or nothing if the line below it has moved`, and only in a live game. All other effects of 077 stay as they are.
+- `tests/test_viewer.py`: `landPictures` says today that a Swamp has no picture.
 
 About 260 lines of code are expected.
 
