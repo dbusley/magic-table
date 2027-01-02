@@ -186,8 +186,8 @@ The denied tools stop ordinary edits, but a shell command can still write. For t
   Check: tests/test_reviews.py::Workflow.test_when_and_what
 - **AC-2** The workflow's only permission is `contents: read`. It names no secret, does not use `pull_request_target`, and uses only the four actions above.
   Check: tests/test_reviews.py::Workflow.test_read_only
-- **AC-3** On GitHub, all three jobs pass and no test is skipped.
-  Check: manual: open the pull request for this spec and read the log of the three jobs. Each `python` job must end with "OK", with no "skipped" after it.
+- **AC-3** On GitHub, all three jobs pass. The only tests that are skipped are those that need a headless browser, which GitHub does not have: the layout tests and the one that makes the sounds.
+  Check: manual: open the pull request for this spec and read the log of the three jobs. Each `python` job must end without a failure, and skip no more tests than the last run on `main`, unless the pull request adds tests of that kind.
 - **AC-4** After a merge, `finish` changes only the status line, commits, and removes the branch and its worktree. It works without a worktree too.
   Check: tests/test_finish.py::Finish.test_after_a_merge
 - **AC-5** Another file that was staged before is still staged after, and is not in the commit.
