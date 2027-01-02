@@ -2,7 +2,7 @@
 id: "124-no-choice-made-for-you"
 title: "Untap a mistake, see that you can attack, and aim your own copies"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "101-commander-and-the-board-in-view"
   - "114-ask-before-an-extra-cost"
