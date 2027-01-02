@@ -17,10 +17,15 @@ import forge.game.card.CardCloneStates;
 import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
 import forge.game.card.CardState;
+import forge.game.card.CardUtil;
 import forge.game.card.CounterType;
 import forge.game.combat.Combat;
 import forge.game.cost.CostAdjustment;
 import forge.game.cost.CostPartMana;
+import forge.game.cost.CostPayEnergy;
+import forge.game.cost.CostRemoveCounter;
+import forge.game.cost.CostSacrifice;
+import forge.game.cost.CostTapType;
 import forge.game.keyword.Keyword;
 import forge.game.keyword.KeywordInterface;
 import forge.game.mana.ManaCostBeingPaid;
@@ -28,6 +33,7 @@ import forge.game.phase.PhaseHandler;
 import forge.game.player.Player;
 import forge.game.spellability.SpellAbility;
 import forge.game.spellability.SpellAbilityStackInstance;
+import forge.game.staticability.StaticAbilityCantBeCast;
 import forge.game.zone.Zone;
 import forge.game.zone.ZoneType;
 import forge.util.collect.FCollectionView;
@@ -99,7 +105,9 @@ public record SeatView(
       int attachedTo,
       Map<String, Integer> counters,
       List<String> keywords,
-      Now now) {}
+      Now now,
+      String makes,
+      String couldMake) {}
 
   /** What a copy is now, or a prepared spell. as: what it copied, or "". */
   record Now(String as, String type, String text) {}
@@ -414,10 +422,11 @@ public record SeatView(
     if (unknown && !offered)
       return new Shown(
           0, "", "", false, "", false, false, false, false, 0, 0, 0, 0, false, false, true, "", "",
-          "", "", 0, Map.of(), List.of(), null);
+          "", "", 0, Map.of(), List.of(), null, "", "");
     List<String> chosen = chosen(c);
     boolean creature = c.isCreature(), field = zone == ZoneType.Battlefield;
     Card on = c.getAttachedTo();
+    Mana mana = mana(c);
     return new Shown(
         number(c),
         unknown ? "" : c.getName(),
@@ -443,7 +452,72 @@ public record SeatView(
         on == null ? 0 : number(on),
         unknown ? Map.of() : counts(c.getCounters()),
         field ? keywords(c) : List.of(),
-        unknown ? null : now(c, viewer));
+        unknown ? null : now(c, viewer),
+        mana.makes(),
+        mana.couldMake());
+  }
+
+  /**
+   * The mana of a land on the battlefield, as letters of WUBRGC: what its abilities can make now if
+   * it were untapped, and what is on them that they cannot make now.
+   */
+  record Mana(String makes, String couldMake) {}
+
+  /**
+   * Only for a face-up land, which is public. It pays nothing, asks nothing and leaves the game as
+   * it is. Nothing of it if it cannot be worked out.
+   */
+  static Mana mana(Card c) {
+    Mana none = new Mana("", "");
+    try {
+      if (c.isFaceDown() || !c.isInPlay() || !c.isLand()) return none;
+      Set<String> now = new HashSet<>(), all = new HashSet<>();
+      for (SpellAbility ability : c.getManaAbilities()) {
+        // A copy that takes no number and has no view, because Forge writes on the one it looks at.
+        SpellAbility sa = ability.copy(c, c.getController(), true);
+        Set<String> types = CardUtil.canProduce(6, sa, new HashSet<>());
+        all.addAll(types);
+        if (usable(c, sa)) now.addAll(types);
+      }
+      all.removeAll(now);
+      return new Mana(letters(now), letters(all));
+    } catch (Throwable e) {
+      // Forge throws more than RuntimeException here, and the game must go on.
+      return none;
+    }
+  }
+
+  /** Whether the conditions of a mana ability are met, whatever the card's tap. */
+  private static boolean usable(Card c, SpellAbility sa) {
+    Player by = sa.getActivatingPlayer();
+    var restrictions = sa.getRestrictions();
+    return !StaticAbilityCantBeCast.cantBeActivatedAbility(sa, c, by)
+        && restrictions.checkTimingRestrictions(c, sa)
+        && restrictions.checkOtherRestrictions(c, sa, by)
+        // Only costs that public things decide: a cost from the hand would tell what is in it.
+        && sa.getPayCosts().getCostParts().stream()
+            .filter(
+                p ->
+                    p instanceof CostRemoveCounter
+                        || p instanceof CostPayEnergy
+                        || p instanceof CostTapType
+                        || p instanceof CostSacrifice)
+            // Forge lets a free number of counters be none, which makes no mana.
+            .allMatch(
+                p ->
+                    p.canPay(sa, by, false)
+                        && !(p instanceof CostRemoveCounter r
+                            && "X".equals(r.getAmount())
+                            && Integer.valueOf(0).equals(r.getMaxAmountX(sa, by, false))));
+  }
+
+  private static String letters(Set<String> types) {
+    StringBuilder r = new StringBuilder();
+    for (char c : "WUBRGC".toCharArray()) {
+      String type = c == 'C' ? "colorless" : MagicColor.toLongString(MagicColor.fromName(c));
+      if (types.contains(type)) r.append(c);
+    }
+    return r.toString();
   }
 
   /** What a copy or a prepared spell is now, else null. Null too if this viewer may not look. */
@@ -512,7 +586,9 @@ public record SeatView(
         0,
         Map.of(),
         List.of(),
-        null);
+        null,
+        "",
+        "");
   }
 
   private static Map<String, Integer> counts(Multiset<CounterType> counters) {

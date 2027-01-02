@@ -491,6 +491,9 @@ public class Duel {
             .append(c.getNetToughness())
             .append('"');
       if (c.isLand()) b.append(",\"l\":1");
+      SeatView.Mana mana = SeatView.mana(c);
+      if (!mana.makes().isEmpty()) b.append(",\"m\":").append(q(mana.makes()));
+      if (!mana.couldMake().isEmpty()) b.append(",\"mo\":").append(q(mana.couldMake()));
       if (c.isToken()) b.append(",\"k\":1");
       forge.game.card.Card on = c.getAttachedTo();
       if (on != null && on.isInPlay()) b.append(",\"on\":").append(SeatView.number(on));

@@ -2457,7 +2457,7 @@ const f = {pictured, question, choices, skips, landLeft, reply, forgePays, FORGE
     clicks, steps, since, wentBy, seatKey, checked, problem, result, lives, actions, losses, onStack,
     costsAfter, needsButton, phaseMoves, sounds, wearing, pile, textOf, wardNote, logLine, aim, targeted, keywords,
     coaching, advised, reviewed, sorted, drawn, shape, goldLine, happenings, cameFrom, effect, source, does, actions, since,
-    struck, look, plainName, findNames, describedNames, nameLines,
+    struck, look, landNotes, plainName, findNames, describedNames, nameLines,
     shownByThem};
 const plain = (k, v) => v instanceof Map ? Object.fromEntries(v) : v;
 process.stdout.write(JSON.stringify(calls.map(([name, ...args]) => f[name](...args)), plain));
@@ -3422,7 +3422,7 @@ async cards(){
     // the text of a card can come with the view alone
     assert(P.$('.me').querySelector('.h > .c').textContent.includes('{R}'));
     const ld=P.$('.me').querySelector('.ld'),c=P.$('.me').querySelector('.field').querySelector('.c');
-    eq([ld.style['--k'],ld.dataset.more,c.dataset.more],['#5a4f63','Indestructible','Flying']);
+    eq([ld.style['--k'],ld.dataset.more,c.dataset.more],['#5a4f63','Indestructible\nChosen type: Swamp.','Flying']);
     for(const f of P.moves)f({target:c,clientX:1,clientY:1});
     assert(P.$('#tip').textContent.includes('Flying'),P.$('#tip').textContent)},
 async twoAndTwo(){
@@ -3961,7 +3961,7 @@ async clickLands(){
     await P.press('Tap lands yourself');
     // one color, so there is nothing to ask (spec 087)
     eq([group().classList.contains('can'),group().getAttribute('aria-haspopup')],[true,null]);
-    assert(P.label(group()).includes('Tap Mountain for R')&&P.label(group()).includes('3 Mountain'),P.label(group()));
+    assert(P.label(group()).includes('Tap Mountain for R')&&P.label(group()).includes('2 Mountain, untapped'),P.label(group()));
     await P.press('Tap lands yourself');eq(group().classList.contains('can'),false,'and put away again');
     await P.press('Tap lands yourself');
     // and they stay taken out when the panel is built anew, as after a step
@@ -5649,6 +5649,8 @@ Object.assign(SCENARIOS,BUILDER);
 // a finished board with a creature that is damaged and countered, a tapped one, a land and a hand
 function boardWithPictures(){const names=['Bear','Wall','Ox','Mountain','Shock','Unkeyed'];
     const cards=Object.fromEntries(names.map(n=>[n,{cost:'{R}',type:'Type of '+n,text:'Text of '+n,col:'R'}]));
+    // a basic land has no picture on the board (spec 093)
+    cards.Mountain.type='Basic Land - Mountain';
     const f=picture();f.players[0].hand=[{i:1,n:'Shock'},{i:2,n:'Unkeyed'}];
     f.players[0].bf=[{i:10,n:'Bear',pt:'2/2',d:1,c:'P1P1'},{i:11,n:'Wall',pt:'0/4',t:1},{i:12,n:'Mountain',l:1}];
     return server({people:undefined,frames:[f],cards,keys:Object.fromEntries(names.filter(n=>n!='Unkeyed').map((n,i)=>[n,String(i).repeat(32)]))})}
@@ -6188,7 +6190,7 @@ async copyBox(){
     // copied lands of one name lie apart where they are not alike
     const land=(i,text)=>({i,n:'Mountain',l:1,now:{as:'',type:'Land',text}});
     const L=await page(watched(boardOf([land(1,'One.'),land(2,'One.'),land(3,'Two.')]),{cards:KNOWN}));
-    eq(L.$('#table').querySelectorAll('.field .ld').map(e=>e.textContent),['2 Mountain','Mountain'])},
+    eq(L.$('#table').querySelectorAll('.field .ld').map(e=>e.textContent),['2Mountain','Mountain'])},
 async pileWindow(){
     const f=boardOf([]);f.players[0].gy=[{i:1,n:'Shock'},{i:2,n:'Ethereal Armor'}];
     f.players[0].ex=[{i:3,n:'Elk'},{i:0,n:''},{i:7,n:SPIDER,now:Object.assign({as:''},SPELL)}];
@@ -6547,9 +6549,11 @@ async coachBoard(){
     eq((await one(at,['#5','#7'])).map(x=>x[1]),['Coach: 2']);
     assert(said(P.$('#table').querySelector('.ld')));
     // lands that a click does not treat alike: the tag only where a click answers with the suggested one
-    const mixed=ask('choose',[target('#5',lands[0]),target('#6',thing(6,'Mountain',{land:true,tapped:true}))]);
+    const mixed=ask('choose',[target('#5',lands[0]),target('#6',thing(6,'Mountain',{land:true,counters:{CHARGE:1}}))]);
     mixed.you.battlefield=[lands[0],mixed.question.choices[1].card];
     eq([await one(mixed,['#6']),(await one(mixed,['#5'])).map(x=>x[1])],[[],['Coach']]);
+    mixed.you.battlefield[1].tapped=true;
+    eq((await one(mixed,['#6'])).map(x=>x[1]),['Coach']);assert(said(P.$('#table').querySelector('.ld.t')));
     // an Aura's line, and the card it is on keeps none
     const pinned=ask('choose',[target('#1',thing(20,'Pacifism',{attachedTo:1})),target('#2',beast(2,'Ox'))]);
     pinned.you.battlefield=[beast(1,'Bear'),thing(20,'Pacifism',{attachedTo:1}),beast(2,'Ox')];
@@ -6817,10 +6821,10 @@ SCENARIOS.payingACost=async()=>{
     const back=costAsk('Quirion Ranger: return 1 Forest you control to your hand',forests,null,{battlefield:forests});
     await comes(P,back,7);
     eq(P.q(),'Return a Forest you control to your hand for Quirion Ranger. Click it.');
-    eq(P.can().map(e=>e.textContent),['Forest tapped','Forest']);
-    await P.click(P.can()[1]);await P.press('Done');eq(P.posts()[2].answer,'#1');
+    eq(P.can().map(e=>e.textContent),['Forest','Foresttapped']);
+    await P.click(P.can()[0]);await P.press('Done');eq(P.posts()[2].answer,'#1');
     const other=ask('priority',[way('pass')],{you:{name:'Ada',battlefield:forests}});
-    await comes(P,other,8);eq(P.$('.me').querySelectorAll('.ld').map(e=>e.textContent),['2 Forest 1 tapped']);
+    await comes(P,other,8);eq(P.$('.me').querySelectorAll('.ld').map(e=>e.textContent),['Forest','Foresttapped']);
     // evidence: a window of cards, lands last, and a total that counts along
     const yard=['Mountain','Hill Giant','Grizzly Bears','Shock'].map((name,i)=>({id:11+i,name,zone:'Graveyard',mine:true}));
     const evidence=costAsk('Deadly Cover-Up: collect evidence 6',yard,{texts:['0','4','2','1'],q:{total:6,max:4}},{graveyard:yard});
@@ -7422,6 +7426,120 @@ async friendKeepsTwo(){
     eq(kept.all,{},'nothing until a person chooses');
     await P.press(P.$('#sound'));await P.press(P.$('#since ul').querySelector('button'));eq(kept.all,{sound:'off',triggers:'own'});
     await P.press(P.$('#sound'));const box=P.$('#myorder');box.checked=true;box.onchange();eq(kept.all,{sound:'on',triggers:'auto'})}});
+// spec 093: lands that are seen at a glance
+const LAND_CARDS=Object.fromEntries([['Hallowed Fountain','Land - Plains Island','({T}: Add {W} or {U}.)\nAs this land enters, you may pay 2 life. If you don\'t, it enters tapped.'],
+    ['Gloomlake Verge','Land','{T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.'],
+    ['Restless Reef','Land','This land enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Until end of turn, this land becomes a 4/4 blue and black Shark creature with deathtouch. It\'s still a land.'],
+    ['Maze of Ith','Land','{T}: Untap target attacking creature.'],['Swamp','Basic Land - Swamp','({T}: Add {B}.)'],['Island','Basic Land - Island','({T}: Add {U}.)'],
+    ['Wastes','Basic Land','{T}: Add {C}.'],['Mana Confluence','Land','{T}, Pay 1 life: Add texts mana of any color.']]
+    .map(([n,type,text])=>[n,{cost:'',type,text,col:''}]));
+const landOf=(i,n,m,more)=>Object.assign({i,n,l:1},m&&{m},more);
+const tilesOf=(P,side)=>P.$(side||'.me').querySelectorAll('.field .ld');
+const texts=(e,sel)=>e.querySelectorAll(sel).map(x=>x.textContent).join();
+const looks=e=>[texts(e,'b'),texts(e,'bdi'),e.querySelectorAll('.pip').map(x=>x.className=='pip'?x.textContent:'('+x.textContent+')').join(''),texts(e,'.mn>span'),!!e.querySelector('.nm>i'),e.classList.contains('t')];
+const landBoard=bf=>boardOf(bf);
+const permanent=(id,name,more)=>Object.assign({id,name,zone:'Battlefield',mine:true},more);
+Object.assign(SCENARIOS,{
+async landsAtAGlance(){
+    const f=landBoard([landOf(1,'Hallowed Fountain','WU'),landOf(2,'Hallowed Fountain','WU',{t:1}),landOf(3,'Hallowed Fountain','WU'),
+        landOf(4,'Hallowed Fountain','WU',{t:1}),landOf(5,'Hallowed Fountain','WU')]);
+    const P=await page(watched(f,{cards:LAND_CARDS}));
+    eq(tilesOf(P).map(looks),[['3','Hallowed Fountain','WU','',false,false],['2','Hallowed Fountain','','tapped',false,true]]);
+    eq(tilesOf(P).map(e=>[e.getAttribute('role'),e.getAttribute('aria-label')]),
+        [['img','3 Hallowed Fountain, untapped, makes white or blue'],['img','2 Hallowed Fountain, tapped']]);
+    eq(tilesOf(P).map(e=>e.classList.contains('gap')),[false,true]);
+    eq([tilesOf(P)[0].style['--k'],tilesOf(P)[1].style['--k'],tilesOf(P)[1].style.borderImage],[tilesOf(P)[0].style['--k'],'#6b716f','']);
+    // nonbasic ones first, and the tapped after all the untapped. A ring, a star, colorless and no sign at all
+    const g=landBoard([landOf(1,'Swamp','B'),landOf(2,'Gloomlake Verge','U',{mo:'B'}),landOf(3,'Restless Reef','UB',{t:1}),landOf(4,'Wastes','C'),
+        landOf(5,'Maze of Ith'),landOf(6,'Restless Reef','UB'),landOf(7,'Mana Confluence','WUBRG'),landOf(8,'Island','U',{t:1})]);
+    const Q=await page(watched(g,{cards:LAND_CARDS}));
+    eq(tilesOf(Q).map(e=>looks(e).slice(1)),[['Gloomlake Verge','U(B)','',false,false],['Restless Reef','UB','',true,false],['Maze of Ith','','',true,false],
+        ['Mana Confluence','WUBRG','',false,false],['Swamp','B','',false,false],['Wastes','C','',false,false],['Restless Reef','','tapped',true,true],['Island','','tapped',false,true]]);
+    eq(tilesOf(Q).map(e=>e.getAttribute('aria-label')).slice(0,4),['Gloomlake Verge, untapped, makes blue, cannot make black now','Restless Reef, untapped, makes blue or black',
+        'Maze of Ith, untapped','Mana Confluence, untapped, makes white, blue, black, red or green']);
+    eq(tilesOf(Q).map(e=>e.classList.contains('nb')),[true,true,true,true,false,false,true,false]);
+    eq(tilesOf(Q).map(e=>e.querySelector('.mn').classList.contains('many')),[false,false,false,true,false,false,false,false]);
+    eq(tilesOf(Q).map(e=>e.classList.contains('gap')),[false,false,false,false,false,false,true,false]);
+    // the window of a card: what is special about it above its text, and what is missing
+    const tip=async e=>{await pointAt(Q,e);return Q.$('#tip').children.map(x=>[x.tagName,x.textContent])};
+    eq(await tip(tilesOf(Q)[0]),[['B','Gloomlake Verge'],['I','Land'],['EM','Makes some mana only while you control an Island or a Swamp.'],['EM','Cannot make {B} right now.'],
+        ['SPAN',LAND_CARDS['Gloomlake Verge'].text]]);
+    eq((await tip(tilesOf(Q)[1])).map(x=>x[0]),['B','I','EM','EM','SPAN']);
+    eq((await tip(tilesOf(Q)[4])).map(x=>x[0]),['B','I','SPAN']);
+    // two rings say which colors, and a card that is no land has no sentence
+    const h=landBoard([landOf(1,'Mana Confluence','',{mo:'WB'}),{i:2,n:'Bear',pt:'2/2'}]);
+    const R=await page(watched(h,{cards:Object.assign({Bear:{type:'Creature',text:'This land enters tapped.'}},LAND_CARDS)}));
+    await pointAt(R,tilesOf(R)[0]);eq(R.$('#tip').children.map(x=>x.textContent)[2],'Cannot make {W} or {B} right now.');
+    await pointAt(R,R.card('Bear'));eq(R.$('#tip').children.map(x=>x.tagName),['B','I','SPAN']);
+    // and in a person's own game, where the board comes from the seat's view
+    const verge=permanent(1,'Gloomlake Verge',{land:true,makes:'U',couldMake:'B'});
+    const mine=ask('priority',[way('pass')],{you:{name:'Ada',battlefield:[verge]},cards:LAND_CARDS});
+    const V=await page(server({decision:5,view:mine}));
+    eq(tilesOf(V).map(e=>looks(e).slice(1,3)),[['Gloomlake Verge','U(B)']]);
+    await pointAt(V,tilesOf(V)[0]);
+    eq(V.$('#tip').children.map(x=>x.textContent).slice(2,4),['Makes some mana only while you control an Island or a Swamp.','Cannot make {B} right now.']);
+    // a chosen type has a line of its own, which is not cut with the name, and is read once
+    const T=await page(watched(landBoard([landOf(1,'Cavern of Souls','C',{ct:'Goblin'}),landOf(2,'Cavern of Souls','C',{ct:'Human'})]),{cards:LAND_CARDS}));
+    eq(tilesOf(T).map(e=>[texts(e,'bdi'),texts(e,'.named'),e.dataset.more,e.getAttribute('aria-label')]),
+        ['Goblin','Human'].map(x=>['Cavern of Souls',x,`Chosen type: ${x}.`,`Cavern of Souls (${x}), untapped, makes colorless`]));
+    // and lands that differ only in what they cannot make now are not one tile
+    const U=await page(watched(landBoard([landOf(1,'Gloomlake Verge','U',{mo:'B'}),landOf(2,'Gloomlake Verge','U')]),{cards:LAND_CARDS}));eq(tilesOf(U).length,2);
+    // the first of a name being tapped swaps no others
+    const order=async t=>tilesOf(await page(watched(landBoard([landOf(1,'Swamp','B',t),landOf(2,'Island','U'),landOf(3,'Swamp','B')]),{cards:LAND_CARDS}))).map(e=>texts(e,'bdi'));
+    eq([await order(),await order({t:1})],[['Swamp','Island'],['Swamp','Island','Swamp']])},
+async landsAsBefore(){
+    const swamp=(id,more)=>permanent(id,'Swamp',Object.assign({land:true,makes:'B',type:'Basic Land - Swamp'},more));
+    const ask3=lands=>{const v=ask('choose',lands.map(c=>({id:'#'+c.id,kind:'card',label:'#'+c.id,card:c})));v.you.battlefield=lands;v.cards=LAND_CARDS;return v};
+    const S=server({decision:5,view:ask3([swamp(1),swamp(2),swamp(3)])}),P=await page(S);
+    eq(tilesOf(P).map(e=>[e.dataset.i,e.classList.contains('can')]),[['1,2,3',true]]);
+    assert(P.label(tilesOf(P)[0]).endsWith('. 3 Swamp, untapped, makes black'),P.label(tilesOf(P)[0]));
+    await P.click(tilesOf(P)[0]);eq(P.posts().map(p=>p.answer),['#1']);
+    // one of them is tapped before the next look: each tile answers with a land of its own
+    await comes(P,ask3([swamp(1,{tapped:true}),swamp(2),swamp(3)]),6);
+    eq(tilesOf(P).map(e=>[e.dataset.i,e.classList.contains('can')]),[['2,3',true],['1',true]]);
+    await P.click(tilesOf(P)[0]);await comes(P,ask3([swamp(1,{tapped:true}),swamp(2),swamp(3)]),7);
+    await P.click(tilesOf(P)[1]);eq(P.posts().map(p=>p.answer),['#1','#2','#1']);
+    // the coach's tag goes on the tile that answers with what it suggests
+    const mixed=ask3([swamp(1),swamp(2,{tapped:true})]);
+    const C=await page(server({decision:5,view:mixed,coach:{state:'ready',model:'m',measured:'',decision:5,picks:['#2'],why:'',problem:''}}));await C.pass(2000);
+    eq(tilesOf(C).map(e=>e.dataset.coach||''),['','Coach'])},
+async landsCounted(){
+    const words=(P,side)=>{const m=P.$(side).querySelector('.bar .meta');return['.wide','.thin'].map(c=>texts(m,c))};
+    const board=(ada,ben)=>boardOf(ada,ben);
+    const many=[1,2,3,4,5].map(i=>landOf(i,'Swamp','B',i<3?{t:1}:{})).concat({i:6,n:'Mutavault',l:1,pt:'2/2'},{i:7,n:'Bear',pt:'2/2'});
+    for(const live of[true,false]){
+        const P=await page(watched(board(many,[landOf(20,'Island','U')]),{cards:LAND_CARDS,live,hash:live?'':'#g1'}));
+        eq([words(P,'.me'),words(P,'.them')],[[' \u00b7 4 of 6 lands untapped',' \u00b7 4/6 lands'],[' \u00b7 1 of 1 land untapped',' \u00b7 1/1 land']],String(live));
+        assert(P.$('.me .bar .meta').textContent.includes('in library \u00b7 4 of 6'),P.$('.me .bar .meta').textContent)}
+    const N=await page(watched(board([{i:7,n:'Bear',pt:'2/2'}],[landOf(8,'Swamp','B',{t:1})]),{cards:LAND_CARDS}));
+    eq([words(N,'.me'),words(N,'.them')],[['',''],[' \u00b7 0 of 1 land untapped',' \u00b7 0/1 land']]);
+    // and from the view of a seat
+    const view=ask('priority',[way('pass')],{you:{name:'Ada',battlefield:[permanent(1,'Swamp',{land:true}),permanent(2,'Swamp',{land:true,tapped:true}),permanent(3,'Island',{land:true})]},cards:LAND_CARDS});
+    const V=await page(server({decision:5,view}));eq(words(V,'.me')[0],' \u00b7 2 of 3 lands untapped')},
+async landsOfAnOldReplay(){
+    const old=[landOf(1,'Hallowed Fountain'),landOf(2,'Swamp'),landOf(3,'Gloomlake Verge'),landOf(4,'Mana Confluence'),landOf(5,'Maze of Ith'),landOf(6,'Wastes'),landOf(7,'Restless Reef')];
+    const replay=bf=>watched(landBoard(bf),{cards:LAND_CARDS,live:false,hash:'#g1'});
+    const P=await page(replay(old));
+    eq(tilesOf(P).map(e=>looks(e).slice(1,3)),[['Hallowed Fountain','WU'],['Gloomlake Verge','UB'],['Mana Confluence','WUBRG'],['Maze of Ith',''],['Restless Reef','UB'],['Swamp','B'],['Wastes','C']]);
+    assert(!P.$('#table').querySelector('.pip.no'));
+    // a replay that says it for one land says it for all: one without has no sign
+    const Q=await page(replay([landOf(1,'Hallowed Fountain'),landOf(2,'Swamp','B')]));eq(tilesOf(Q).map(e=>looks(e)[2]),['','B']);
+    // and so does a live game, before any land of it has said a thing
+    const R=await page(watched(landBoard([landOf(1,'Hallowed Fountain')]),{cards:LAND_CARDS}));eq(tilesOf(R).map(e=>looks(e)[2]),[''])},
+async landPictures(){
+    const keys={'Restless Reef':'1'.repeat(32),'Gloomlake Verge':'2'.repeat(32),Swamp:'3'.repeat(32)};
+    const f=landBoard([landOf(1,'Restless Reef','UB'),landOf(2,'Gloomlake Verge','U',{t:1}),landOf(3,'Swamp','B')]);
+    f.players[1].bf=[landOf(4,'Gloomlake Verge','U')];
+    const pictured=(P,side)=>tilesOf(P,side).map(e=>[e.dataset.n,e.classList.contains('p'),e.querySelectorAll('img').length,e.children[0].tagName=='IMG']);
+    const S=watched(f,{cards:LAND_CARDS,keys}),P=await page(S);await P.pass(3000);
+    eq(pictured(P),[['Restless Reef',true,1,true],['Swamp',false,0,false],['Gloomlake Verge',true,1,true]]);
+    eq(pictured(P,'.them'),[['Gloomlake Verge',true,1,true]]);
+    eq(tilesOf(P)[0].children[0].src,'/picture/'+keys['Restless Reef']);eq([...new Set(S.got)].sort(),[keys['Restless Reef'],keys['Gloomlake Verge']]);
+    // without pictures they are tiles
+    const N=await page(watched(f,{cards:LAND_CARDS}));await N.pass(3000);eq(pictured(N).map(x=>x[2]),[0,0,0]);
+    const F=friend('Ben',{ready:true,frames:[f],cards:LAND_CARDS,keys}),Q=await page(F);await Q.pass(3000);
+    eq(pictured(Q).map(x=>x[1]),[true]);assert(tilesOf(Q)[0].children[0].src.startsWith('data:image/webp;base64,'));
+    eq(pictured(Q,'.them').map(x=>x[1]),[true,false,true])}});
 
 // spec 095: what is chosen from is seen as cards, and what the other player chose is said
 const TEXTS={Opt:{cost:'{U}',type:'Instant',text:'Scry 1.\\nDraw a card.'},Shock:{cost:'{R}',type:'Instant',text:'Shock deals 2 damage.'},
@@ -7646,6 +7764,12 @@ SCENARIOS.chosenOnCards=async()=>{
     const log=P.$('#acts').textContent;
     for(const line of['Ada named Watery Grave for Petrified Hamlet.','Ada named Opt for Petrified Hamlet.','Ben named Shock for Pithing Needle.','Ben chose white and blue for Coldsteel Heart.'])
         eq(log.split(line).length,2,line+' once in '+log);
+    // the words before the choice stand apart, so that a tapped tile can leave them out. A screen reader hears them all the same
+    const taps=picture();taps.players[0].bf=[HAMLET(5,'Opt'),Object.assign({t:1},HAMLET(6,'Opt')),{i:7,n:'Uncharted Haven',l:1,t:1,cc:'R'}];
+    const U=await page(server({people:null,live:false,id:'g1',frames:[taps]})),tiles=U.$('.me').querySelectorAll('.ld');
+    eq(tiles.map(e=>[e.classList.contains('t'),e.querySelector('.named').children.map(x=>[x.tagName,x.textContent])]),
+        [[false,[['I','named: '],['SPAN','Opt']]],[true,[['I','named: '],['SPAN','Opt']]],[true,[['I','chosen: '],['SPAN','red']]]]);
+    eq(tiles.map(e=>e.getAttribute('aria-label').split(', ').pop()),['named: Opt','named: Opt','chosen: red']);
     // the same in a question, and in the gold line, for both players
     const land=(id,cn)=>Object.assign({id,name:'Petrified Hamlet',zone:'Battlefield',mine:false,land:true},cn&&{chosenName:cn});
     const before=HOME({them:{name:'Ben',battlefield:[land(5)]},you:{name:'Ada',life:20}});
@@ -7710,6 +7834,106 @@ def played(only=None):
 
 @unittest.skipUnless(NODE, 'Node is not installed: check the page criteria of spec 045 by hand')
 class Seat(unittest.TestCase):
+    def test_lands_at_a_glance(self):
+        self.played('landsAtAGlance')
+        # a tapped one leans by 6 degrees and is faded, but not its picture
+        self.assertIn('transform:rotate(6deg)', rule('.ld.t'))
+        self.assertIn('opacity:.6', rule('.ld.t>:not(img)'))
+        self.assertNotIn('opacity', rule('.ld.t'))
+
+    def test_lands_can_be_chosen_as_before(self):
+        self.played('landsAsBefore', 'clickLands', 'tapOnBoard')
+
+    def test_how_many_lands_are_left(self):
+        self.played('landsCounted')
+        self.assertIn('display:none', rule('.thin'))
+        narrow = re.search(r'@media\(max-width:1239px\)\{\.meta>\.wide\{display:none\}\.meta>\.thin\{display:inline\}', HTML)
+        self.assertTrue(narrow)
+
+    def test_land_notes(self):
+        only = 'Makes some mana only while you control an Island or a Swamp.'
+        tapped = 'Enters tapped, so you can use it from the next turn on.'
+        rows = [
+            # a real card of each row of spec 093, section 4
+            ('{T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.', [only]),
+            (
+                'This land enters tapped unless you control two or more other lands.\n{T}: Add {U} or {B}.',
+                ['Enters tapped, unless you control two or more other lands.'],
+            ),
+            ('This land enters tapped.\n{T}: Add {U} or {B}.', [tapped]),
+            ('Dimir Guildgate enters tapped.\n{T}: Add {U} or {B}.', [tapped]),
+            (
+                "({T}: Add {U} or {B}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped.",
+                ['Pay 2 life to use it at once. Otherwise it enters tapped.'],
+            ),
+            (
+                "This land enters tapped.\n{T}: Add {U} or {B}.\n{2}{U}{B}: Until end of turn, this land becomes a 4/4 blue and black Shark creature with deathtouch. It's still a land.",
+                [tapped, 'Can become a 4/4 creature for {2}{U}{B}.'],
+            ),
+            (
+                "{T}: Add {C}.\n{4}: Dread Statuary becomes a 4/2 Golem artifact creature until end of turn. It's still a land.",
+                ['Can become a 4/2 creature for {4}.'],
+            ),
+            (
+                '{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.',
+                ['Can be sacrificed for an effect.'],
+            ),
+            (
+                '{T}, Pay 1 life, Sacrifice Arid Mesa: Search your library for a Mountain or Plains card.',
+                ['Can be sacrificed for an effect.'],
+            ),
+            (
+                '{T}: Add {C}.\n{T}: Add {U} or {B}. This land deals 1 damage to you.',
+                ['Costs you life when you tap it for some mana.'],
+            ),
+            (
+                'Whenever this land becomes tapped, it deals 1 damage to you.\n{T}: Add one mana of any color.',
+                ['Costs you life when you tap it for some mana.'],
+            ),
+            (
+                'As this land enters, choose a creature type.\n{T}: Add {C}.',
+                ['You choose something when it enters.'],
+            ),
+            (
+                "When this land enters, choose a land card name.\nLands with the chosen name have \"{T}: Add {C}.\"",
+                ['You choose something when it enters.'],
+            ),
+            # no sentence: a basic land, and five complicated lands that fit no row
+            ('({T}: Add {B}.)', []),
+            ('{T}: Add one mana of any type that a land you control could produce.', []),
+            ('{T}: Add one mana of any color that a land an opponent controls could produce.', []),
+            ('{T}: Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn.', []),
+            ("{T}: Add {C}. If you control an Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead.", []),
+            ('{2}, {T}: Add {B} for each Swamp you control.', []),
+            # nor where a sentence would not be certain
+            ('If you control two or more other lands, this land enters tapped.\n{T}: Add {G}.', []),
+            ('As this land enters, you may reveal a Giant card from your hand. If you don\'t, this land enters tapped.', []),
+            ('{T}: Add {C}{C}. This land deals 2 damage to you.', []),
+            ('{T}: This land deals 1 damage to target attacking creature.', []),
+            ('{3}, {T}, Sacrifice a land: Destroy target nonbasic land.', []),
+            ('{2}{G}: Target land becomes a 3/3 creature.', []),
+            ('{X}{G}: Until end of turn, this land becomes an X/X green Hydra creature.', []),
+            ('Lands you control have "{T}, Sacrifice this land: Draw a card."', []),
+            # three at most
+            (
+                'This land enters tapped.\n{T}: Add {B}. Activate only if you control a Swamp.\n{1}: This land becomes a 8/8 creature.\n{T}, Sacrifice this land: Draw.',
+                ['Makes some mana only while you control a Swamp.', tapped, 'Can become an 8/8 creature for {1}.'],
+            ),
+        ]
+        got = pure(*[('landNotes', text) for text, _ in rows])
+        for row, notes in zip(rows, got):
+            self.assertEqual(notes, row[1], row[0])
+
+    def test_lands_of_an_old_replay(self):
+        self.played('landsOfAnOldReplay')
+
+    def test_nonbasic_lands_have_their_picture(self):
+        self.played('landPictures')
+        # a card as large as a creature's, and a tile where the cards are small
+        self.assertIn('width:174px;min-height:81px', rule('.field:not(.small,.tiles) .ld.p'))
+        self.assertIn('width:174px;min-height:81px', rule('.c.p'))
+        self.assertIn('display:none', rule('.small .ld>img,.tiles .ld>img'))
+
     def test_who_blocks_whom(self):
         self.played(
             'blocksBeforeDone',
@@ -8719,6 +8943,10 @@ class Seat(unittest.TestCase):
 
     def test_a_chosen_name_on_the_card(self):
         self.played('chosenOnCards')
+        # a tapped tile says the choice without the words before it, and a tapped card with them
+        self.assertIn('display:none', rule('.ld.t .named>i'))
+        self.assertIn('display:inline', rule('.field:not(.small,.tiles) .ld.p.t .named>i'))
+        self.assertNotRegex(HTML, r'(?<![.\w])\.ld \.named>i\{display:none')
 
     def test_an_ability_is_no_spell(self):
         self.played('noSpell')

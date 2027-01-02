@@ -12,7 +12,7 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 .side{display:flex;flex-direction:column;padding:9px 16px 0}.side.me{flex-direction:column-reverse;padding:0 16px 9px}.side>*{flex-shrink:0}.h{margin-top:7px}.me .h{margin:0 0 7px}
 .field{flex:1 1 0;min-height:76px;contain:size;display:flex;flex-direction:column;gap:7px;margin:0 -16px;padding:10px 16px;overflow:hidden auto;overscroll-behavior:contain;overflow-anchor:none}.field>*{flex-shrink:0}.them .field>:first-child{margin-top:auto}.field:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .field::-webkit-scrollbar,.side::-webkit-scrollbar{width:6px}.field::-webkit-scrollbar-thumb,.side::-webkit-scrollbar-thumb{background:var(--edge);border-radius:3px}@supports not selector(::-webkit-scrollbar){.field,.side{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}}
-.bar{display:flex;align-items:center;gap:13px;flex-wrap:wrap}.av{width:52px;height:52px;border-radius:50%;margin:-4px 0}.who{font-weight:650;font-size:15px}.life{font-size:25px;font-weight:700;font-variant-numeric:tabular-nums;min-width:36px;transition:color .15s;transform-origin:left center}.life.hit{color:var(--hit)}.life.up{color:var(--up)}.meta{color:var(--dim)}.on .who::after{content:attr(data-badge);margin-left:8px;font-size:11px;font-weight:600;color:#241a06;background:var(--turn);padding:1px 7px;border-radius:9px;vertical-align:2px}
+.bar{display:flex;align-items:center;gap:13px;flex-wrap:wrap}.av{width:52px;height:52px;border-radius:50%;margin:-4px 0}.who{font-weight:650;font-size:15px}.life{font-size:25px;font-weight:700;font-variant-numeric:tabular-nums;min-width:36px;transition:color .15s;transform-origin:left center}.life.hit{color:var(--hit)}.life.up{color:var(--up)}.meta{color:var(--dim)}.thin{display:none}.on .who::after{content:attr(data-badge);margin-left:8px;font-size:11px;font-weight:600;color:#241a06;background:var(--turn);padding:1px 7px;border-radius:9px;vertical-align:2px}
 /* spec 100: a face keeps the room of its picture. The ring for commander damage and its number lie over it, and all of
    it goes below the bars that stay at the bottom of a narrow page */
 .face{flex:none;position:relative;z-index:0;width:52px;height:52px;margin:-4px 0}.face>.av{display:block;margin:0}
@@ -33,7 +33,19 @@ header.told{flex-wrap:wrap}#notice{flex:0 0 100%;order:1;min-width:0;margin:0;pa
 #mid .ward{margin:0;font-size:11px;line-height:13px;color:var(--gold)}
 .c>.fight{position:absolute;left:-4px;right:1px;bottom:-7px;display:flex;justify-content:center;height:11px;padding:0 3px;border-radius:3px;background:var(--cink);color:var(--card);font-size:9px;line-height:11px;white-space:pre;pointer-events:none}.fight>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.fight>b{flex:none}.them .c>.fight{bottom:-4px;height:9px;line-height:9px}.them .small .c:has(>.kw):has(>.fight){padding-block:0 4px}.small .c:has(>.kw){padding-block:1px 3px}.small .c:has(>.kw)>.f{margin-top:0}
 .c .kw{display:block;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4d483d}.c.p:has(>.kw){grid-template-rows:auto auto minmax(0,1fr)}.c.p:has(>.kw)>img{grid-row:1/4}.small .c .kw{font-size:9px;line-height:11px}
-.h .c{width:104px;min-height:44px}.h .c.x{width:34px;background:#3a4f48;border-left-color:#4b635b;box-shadow:0 0 0 1px var(--edge)}.ld{background:var(--felt);border-left:5px solid var(--k,#a9a392);box-shadow:0 0 0 1px var(--edge);border-radius:6px;padding:4px 10px 4px 9px;font-size:12.5px;cursor:default}.ld em{font-style:normal;color:var(--dim)}
+.h .c{width:104px;min-height:44px}.h .c.x{width:34px;background:#3a4f48;border-left-color:#4b635b;box-shadow:0 0 0 1px var(--edge)}.ld{background:var(--felt);border-left:5px solid var(--k,#a9a392);box-shadow:0 0 0 1px var(--edge);border-radius:6px;font-size:12.5px;cursor:default}
+/* a land (spec 093): a tile, and a nonbasic one with its picture is a card as large as a creature's. A tapped one leans, with
+   room for that around it, and everything but its picture is faded */
+.ld{display:grid;grid-template:auto auto/auto minmax(0,1fr);align-content:center;width:96px;min-height:35px;padding:2px 4px 2px 3px;line-height:16px}.ld>*{grid-column:2;min-width:0}
+.ld>b{grid-area:1/1/3/2;align-self:center;margin-right:4px;font-size:20px;line-height:1}.ld>.nm{display:flex;white-space:nowrap}.nm>bdi{overflow:hidden;text-overflow:ellipsis}.nm>i{flex:none;margin-left:2px;font-style:normal;font-size:9px}
+.ld>.mn{display:flex;gap:1px;align-items:center;height:14px;overflow:hidden;white-space:nowrap;font-size:11px;line-height:14px;color:var(--dim)}.mn>em{font-style:normal;margin-left:3px}
+.pip{flex:none;width:12px;height:12px;border-radius:50%;font-style:normal;font-size:9px;font-weight:700;line-height:12px;text-align:center}.pip.no{box-shadow:inset 0 0 0 1px var(--dim);color:var(--dim)}.mn.many>.pip+.pip{margin-left:-2px}
+.ld.t{transform:rotate(6deg);margin:0 3px;background:#262b2a}.ld.t>:not(img){opacity:.6}.ld.gap{margin-left:16px}.row.lands{align-items:flex-start}
+.field:not(.small,.tiles) .ld.p{width:174px;min-height:81px;grid-template:auto auto auto/40px minmax(0,1fr);column-gap:6px;padding:3px 5px}.field:not(.small,.tiles) .ld.p>img{grid-area:1/1/3/2;width:40px;height:56px;object-fit:contain}
+.field:not(.small,.tiles) .ld.p>b{grid-area:2/2;justify-self:start;align-self:start;margin-top:4px}.field:not(.small,.tiles) .ld.p>.nm{grid-area:1/2}.field:not(.small,.tiles) .ld.p>.mn{grid-area:3/1/4/3;margin-top:2px}.field:not(.small,.tiles) .ld.p.t{margin:2px 6px}.small .ld>img,.tiles .ld>img{display:none}
+/* less room around the rows. A leaning land reaches past its box, by 5 pixels as a tile and 9 as a card */
+.field.snug{padding-block:4px;gap:5px}.field.snug :is(.c,.ld)[data-coach]::before{top:-3px}
+.field.snug .ld.t{margin-block:1px}.field.snug:not(.tiles) .ld.p.t{margin-block:5px}
 .field.small{gap:6px}.small .row,.row.small{gap:6px 5px}.small .c{width:100px;min-height:54px;border-left-width:5px;font-size:11px}.small .c .f{flex-wrap:wrap}.small .c .f i{flex:1 1 0;min-width:min-content}.small .c .pt{font-size:12px;white-space:nowrap}.me .small .c.a{transform:translateY(-3px)}.them .small .c.a{transform:translateY(3px)}.small .ld{font-size:11.5px}
 .h.small .c{flex:1 0 76px;width:76px;max-width:104px;min-height:0;height:26px;justify-content:center}.h.small .c .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.h.small .c .f{display:none}.h.small .c.x{flex:0 0 22px;width:22px}/* a card from a pile keeps its name over the mark of the pile */.h.small .c.from{height:auto;min-width:90px}
 /* a card's picture is whole, and nothing lies on it or changes it: a tapped one is turned, and only the text beside it is faded */
@@ -86,7 +98,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 @media(min-width:1240px){#ask{height:138px;flex-wrap:nowrap;padding:35px 6px 3px}#msg{position:absolute;top:3px;left:6px;right:6px;height:30px}#fold{position:absolute;right:12px;top:4px;z-index:8;padding:2px 10px}#ask:has(#fold:not([hidden])) #msg{right:170px}#said{max-height:30px;line-height:15px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#said:is(:hover,:focus){display:block}#said:is(:hover,:focus):has(#went:not(:empty)){max-height:max(var(--room),30px)}#ask>#mid,#words,#moves{height:100%}#pass{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(136px,200px);min-width:auto}#pass>div{width:auto}}
 /* up to here a column gets the line it needs from the button for the lands, which takes two lines for it */
 @media(min-width:1240px) and (max-width:1279px){#ask:has(#pass>*) #ch:not(.win)>button:has(+#taps){max-width:112px}}
-#tip{position:fixed;z-index:30;max-width:310px;background:var(--card);color:var(--cink);border-radius:8px;padding:10px 12px;font-size:13px;box-shadow:0 8px 28px #0009;pointer-events:none;display:none;white-space:pre-line}#tip b{display:block}#tip i{font-style:normal;color:#6b6557;display:block;margin-bottom:5px}
+#tip{position:fixed;z-index:30;max-width:310px;background:var(--card);color:var(--cink);border-radius:8px;padding:10px 12px;font-size:13px;box-shadow:0 8px 28px #0009;pointer-events:none;display:none;white-space:pre-line}#tip b{display:block}#tip em{display:block;margin-bottom:5px;font-style:normal;font-weight:600}#tip i{font-style:normal;color:#6b6557;display:block;margin-bottom:5px}
 #tip.p{grid-template-columns:244px minmax(0,262px);align-items:start;column-gap:10px;max-width:calc(100vw - 16px)}#tip img{width:244px;height:340px}#note{margin:0;padding:6px 14px;border-bottom:1px solid var(--line);font-size:11px;line-height:1.35;color:var(--dim)}#note span{display:block}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:22px 24px;width:min(620px,94vw)}dialog::backdrop{background:#0009}h1{font-size:19px;margin:0 0 14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}fieldset{border:1px solid var(--line);border-radius:10px;padding:4px 14px 14px;margin:0;min-width:0}legend{display:flex;align-items:center;gap:9px;font-weight:650;font-size:16px;padding:0 6px}legend img{width:46px;height:46px;border-radius:50%}dialog label{display:block;color:var(--dim);font-size:13px;margin-top:9px}dialog select,dialog input[type=number]{display:block;width:100%;margin-top:4px;font-size:14px}input[type=number]{font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}.opts{display:grid;grid-template-columns:90px 130px 1fr;gap:14px;align-items:end;margin-top:6px}/* the pictures beside the names stand out above their boxes */#format_row{margin-bottom:22px}.ck{display:flex!important;gap:8px;align-items:center;color:var(--ink)!important;padding-bottom:7px}.ck input{accent-color:var(--gold)}.hint,#nomodel{color:var(--dim);font-size:13px;margin:12px 0 0}#bad{color:#ffab98;margin:10px 0 0;white-space:pre-line}#bad:empty{display:none}.end{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}#go,#new{background:var(--gold);color:#241a06;border-color:var(--gold);font-weight:650}
 #builder input,#b_text{display:block;width:100%;margin-top:4px;font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}#b_text{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;line-height:20px;height:40vh;min-height:172px;resize:vertical}
@@ -94,6 +106,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 #invite{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}#invite label{flex:1 1 20em;display:flex;gap:8px;align-items:center;min-width:0;color:var(--dim)}#link{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:6px;padding:5px 9px}#nolink{grid-column:1/-1;margin:0;padding:16px}
 [hidden],.dead{display:none!important}@media(max-width:560px){.two,.opts{grid-template-columns:1fr}#whose{flex-basis:100%;margin:0;text-align:center}#phases button{flex:1 1 0;max-width:58px}}
 @media(max-width:860px){/* here the page scrolls, and what is at its top must stay where it is: the browser does not scroll to hold on to something else, and the header wraps the same whatever the turn says */html{overflow-anchor:none}#turn{flex:1 1 17em;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}html,body{height:auto}body{grid-template:auto auto auto auto auto/minmax(0,1fr)}main,aside,footer{grid-column:1}aside{grid-row:3}footer{grid-row:5}#curve{grid-row:4;position:sticky;bottom:var(--foot,0);padding-inline:10px}.seated #curve{position:relative;bottom:auto}/* the button's room comes from the three buttons before it and the gaps between them, to the pixel: each gives up 14px and each gap 5px, which is 53px and one gap of 9px. So up to the slider the row is as wide as without it, the slider is as wide, and every line breaks where it did */footer:has(>#odds:not([hidden]))>:is(#prev,#play,#next){padding-inline:4px;margin-right:-5px}footer:has(>#odds:not([hidden]))>#odds{flex:none;width:53px;padding-inline:0;margin-right:-5px}footer:has(>#odds:not([hidden]))>:is(#pos,#at,#speed,#hands,#live){order:1}.seated footer{position:static}.seated header{white-space:normal}#ask{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;height:350px;padding-inline:10px}#msg{flex:none}#ask>#mid{flex:none;height:auto;max-height:36px;flex-direction:row;overflow:auto}#ask>#mid:has(>.list){height:50px;max-height:none;overflow:visible}#words{flex:none;height:auto;max-height:58px}#words:has(>#later:not([hidden]),>#rematch:not([hidden]),>#forgeit:not([hidden])){max-height:none}#moves{flex:1 1 0;max-width:none;height:auto;min-height:0;flex-wrap:wrap;align-content:center;justify-content:flex-end}#pass{flex:0 0 100%;flex-direction:column;align-self:auto;align-items:stretch}#pass>div{width:auto;display:flex;gap:8px;align-items:flex-start}#pass button{width:136px;flex:none}#pass p{flex:1;margin:0}#table{height:max(560px,calc(100vh - 150px))}aside{border:0;border-top:1px solid var(--line)}aside section{flex:none}#acts{max-height:50vh}#log{max-height:90px}header{flex-wrap:wrap}#rec{display:none}footer{flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}header,#invite,#mid,#phases,footer{padding-inline:10px}.side,.side.me{padding-inline:10px}.field{margin-inline:-10px;padding-inline:10px}.bar{gap:2px 10px}.av{width:30px;height:30px;margin:0}.say{order:1;flex:0 0 100%;max-width:none;height:24px;padding-block:4px}.say span{-webkit-line-clamp:1}}
+@media(max-width:1239px){.meta>.wide{display:none}.meta>.thin{display:inline}}
 @media(max-width:860px){.face{width:30px;height:30px;margin:0}.face>b{font-size:9px}}
 /* the coach (spec 067). The strip and its padding grow by the same, so all below the advice is as without one. The word on a
    suggested button lies on its edge and takes no room */
@@ -145,7 +158,10 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 @media(max-width:860px){#ask>#mid:has(.mo,.st.ab){height:112px;max-height:none}}
 /* here the buttons take the foot of the strip, so the stack stands beside all of it */
 @media(min-width:861px) and (max-width:1239px){#ask:has(#mid .mo,#mid .st.ab){padding-left:216px}#ask:has(#mid .mo,#mid .st.ab)>#mid{position:absolute;left:6px;top:4px;width:204px;height:calc(100% - 8px)}}
-.named{display:block;min-width:0;font-style:normal;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ld>.named{max-width:150px}.c.p:has(>.named){grid-template-rows:none;grid-auto-rows:auto}.c.p:has(>.named)>img{grid-row:1/span 5}
+.named{display:block;min-width:0;font-style:normal;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}/* a land with a chosen name is wider, and no taller: the name stands beside its signs. Tapped it has no signs and is narrower:
+   the corners of a wide one lean onto what is above it, and room for them is height that creatures need.
+   So a tapped tile says the choice without the words before it */
+.ld:has(.named){width:150px}.ld.t:has(.named){width:104px}.named>i{font-style:normal}.ld.t .named>i{display:none}.field:not(.small,.tiles) .ld.p.t .named>i{display:inline}.ld .named{flex:1 1 0;margin-left:3px}.ld .type{flex:0 1 auto}.c.p:has(>.named){grid-template-rows:none;grid-auto-rows:auto}.c.p:has(>.named)>img{grid-row:1/span 5}
 .backs{display:inline-flex;align-items:center;vertical-align:-3px}.backs>i{width:11px;height:15px;margin-right:-6px;border:1px solid var(--edge);border-radius:2px;background:#3a4f48}.backs>b{margin-left:9px;font-weight:600}
 .fx-used{position:relative}.fx-used::after{content:"";position:absolute;inset:-4px;border:3px solid var(--block);border-radius:9px;pointer-events:none;animation:fade .6s forwards}
 #end p{margin:0;font-size:12.5px;line-height:16px;overflow-wrap:anywhere}#end p:first-child{font-size:19px;line-height:23px;font-weight:700;color:var(--gold)}#words>#end{min-height:0;overflow:auto}
@@ -508,7 +524,7 @@ const named=ids=>ids.map(i=>((field[i]||{}).name||'a face-down card')+(nth[i]||'
 const inPlay=(c,side)=>{const o=plain(c),has=on.filter(a=>a.attachedTo==c.id).map(a=>a.id),h=[(c.keywords||[]).join(', ')];
 if(c.creature)o.pt=`${c.power||0}/${c.toughness||0}`;if(c.attachedTo)o.on=c.attachedTo;
 for(const[k,x]of[['l',c.land],['k',c.token],['t',c.tapped],['s',c.sick]])if(x)o[k]=1;
-if(c.planeswalker)o.lo=c.loyalty||0;if(c.damage)o.d=c.damage;if(c.chosenType)o.ct=c.chosenType;if(c.chosenName)o.cn=c.chosenName;if(c.chosenColors)o.cc=c.chosenColors;
+if(c.makes)o.m=c.makes;if(c.couldMake)o.mo=c.couldMake;if(c.planeswalker)o.lo=c.loyalty||0;if(c.damage)o.d=c.damage;if(c.chosenType)o.ct=c.chosenType;if(c.chosenName)o.cn=c.chosenName;if(c.chosenColors)o.cc=c.chosenColors;
 const marks=Object.entries(c.counters||{}).flatMap(([k,n])=>k=='LOYALTY'?[]:Array(n).fill(k));if(marks.length)o.c=marks.join(', ');
 const hit=fights.find(f=>f.attacker==c.id),blocks=fights.filter(f=>(f.blockers||[]).includes(c.id)).map(f=>f.attacker);
 if(hit){const d=hit.attacked,p=side==you?sides[1].name:you.name;o.a=d>0?`${named([d])} (${d})`:d<0?'?':p;if(d>=0)h.push('Attacks '+(d?named([d]):p))}
@@ -1036,6 +1052,23 @@ if(k>=0)under[k].push({at:d.pictures,why:d.why||'',text:d.followed?`You followed
 let on='';changes.forEach((c,i)=>{out.push({at:c.pictures,why:'',text:`Coach ${c.model||on} was turned ${c.model?'on':'off'}.`},...under[i]);on=c.model;if(on&&!models.includes(on))models.push(on)})}
 if(models.length)out.unshift({at:0,why:'',text:`Coached by ${models.join(', ')}: you followed ${followed} of ${given} suggestion${given==1?'':'s'}.`});
 return out}
+// What is special about a land, in plain sentences, from its rules text. [] for an ordinary one
+function landNotes(text){
+// reminders, and what it gives to other cards, say nothing of the land itself
+const t=(text||'').replace(/\([^)]*\)|"[^"]*"/g,''),out=[],say=(found,words)=>{if(found)out.push(words(found))};
+// how a card speaks of itself: 'this land', or its name, which older texts have
+const self="(?:[Tt]his land|(?!If |It |As |When|While|During|Unless|Target|Up |Each|All |Another)[A-Z][\\w'-]*(?:,? (?:[A-Z][\\w'-]*|of|the|to|and))*)",has=re=>new RegExp(re).exec(t);
+say(/\bAdd\b[^\n]*?Activate only if you control ([^.\n]+)\./.exec(t),m=>`Makes some mana only while you control ${m[1]}.`);
+if(/you may pay 2 life\. If you don't, it enters tapped/.test(t))out.push('Pay 2 life to use it at once. Otherwise it enters tapped.');
+else{const unless=/\benters(?: the battlefield)? tapped unless ([^.\n]+)\./.exec(t);
+say(unless,m=>`Enters tapped, unless ${m[1]}.`);
+// a sentence that begins with the card itself: after 'If ..., ' it would have a condition
+say(!unless&&has(`(?:^|\\n|\\. )${self} enters(?: the battlefield)? tapped\\.`),()=>'Enters tapped, so you can use it from the next turn on.')}
+say(has(`(?:^|\\n)((?:\\{[^}]+\\})+): (?:Until end of turn, )?${self} becomes an? (\\d+/\\d+)\\b[^.\\n]*?\\bcreature`),m=>`Can become ${/^(8|11|18)\//.test(m[2])?'an':'a'} ${m[2]} creature for ${m[1]}.`);
+say(/(?:^|\n)[^:\n]*\bSacrifice (?:this land\b|(?!X\b)[A-Z])[^:\n]*:/.test(t),()=>'Can be sacrificed for an effect.');
+say(/(?:\bAdd\b|becomes tapped,)[^\n]*\bdeals 1 damage to you\b/.test(t),()=>'Costs you life when you tap it for some mana.');
+say(/\benters(?: the battlefield)?, (?:you may )?choose an? [^.\n]*?\b(?:type|name)\b/.test(t),()=>'You choose something when it enters.');
+return out.slice(0,3)}
 // pure:end
 // a friend's page (spec 064): the secret goes into this one header, and nowhere else
 const friend=seatKey(location.hash),proof=friend&&{'X-Magic-Seat':friend};
@@ -1056,7 +1089,33 @@ if(c.s){f.append(spoken(el('span','sk','\u{1F4AB}'),'summoning sick'));state.pus
 f.append(el('i','',i.join(', ')));
 if(s&&s.hurt){const x=el('span','pt',s.power+'/'),had=`${c.pt} with ${s.hurt} damage`;x.append(el('b','',s.toughness));f.append(spoken(x,`${had}, ${s.toughness} left`));state.unshift(had)}else if(c.pt)f.append(el('span','pt',c.pt));
 if(c.size)f.append(el('span','pt',c.size));if(c.lo!=null)f.append(el('span','pt',c.lo+' loyalty'));if(state.length)e.dataset.state=state.join('\n');e.append(f);return e}
-function lands(L){const m={},q=openQuestion(),apart=!!q&&costs(q.view);for(const c of L){const k=c.n+'|'+(c.ct||'')+'|'+(c.cn||'')+'|'+(c.cc||'')+(c.now?'|'+c.now.text:'')+(apart?[c.t,c.s,c.c,c.d].join('|'):'');(m[k]=m[k]||{c,n:0,t:0,ids:[]}).n++;m[k].ids.push(c.i);if(c.t)m[k].t++}const r=el('div','row');for(const k in m){const x=m[k],e=el('span','ld',(x.n>1?x.n+' ':'')+x.c.n+(x.c.ct?' ('+x.c.ct+')':''));if(x.t)e.append(el('em','',x.t==x.n?' tapped':` ${x.t} tapped`));const more=apart?[x.c.s?'new':'',x.c.c?counters(x.c.c):''].filter(y=>y):[];if(more.length)e.append(el('em','',' '+more.join(', ')));for(const y of chosen(x.c))e.append(el('em','named',y[0]));paint(e,x.c.n,G.me&&x.c.ct);e.dataset.i=x.ids.join();const about=[x.c.h,...chosen(x.c).map(y=>y[1])].filter(y=>y).join('\n');if(about)e.dataset.more=about;e.now=x.c.now;e.ty=x.c.ty;r.append(e)}return r}
+// the signs of spec 093: the colors of tint(), and gray for colorless mana
+const MANA={W:'white',U:'blue',B:'black',R:'red',G:'green',C:'colorless'};
+const either=letters=>[...letters].map(l=>MANA[l]).join(', ').replace(/, ([a-z]+)$/,' or $1');
+// a game from before spec 093 says of no land what it makes. A live one always does
+const unsaid=()=>G.live===false&&!(G.mana=G.mana||G.frames.some(f=>f.players.some(p=>p.bf.some(c=>c.m||c.mo))));
+// then what its rules text adds, and the mana of its basic land types
+function printed(card){const added=(card.text.match(/\bAdd [^.\n]*/g)||[]).join(),types={Plains:'W',Island:'U',Swamp:'B',Mountain:'R',Forest:'G'};
+return Object.keys(MANA).filter(l=>added.includes(`{${l}}`)||l!='C'&&/any (one )?color/.test(added)||Object.keys(types).some(t=>types[t]==l&&card.type.includes(t))).join('')}
+// whether it can do more than make mana: an ability that adds none, or a trigger that comes again
+const doesMore=text=>text.replace(/\([^)]*\)|"[^"]*"/g,'').split('\n').some(l=>/^(Whenever|At the beginning)/.test(l)||/^[^:]*:/.test(l)&&!/\bAdd\b|Discard this card/.test(l));
+function pip(letter,can){const e=el('i',can?'pip':'pip no',letter);if(can){e.style.background=COL[letter]||'#a9a392';e.style.color=/[WC]/.test(letter)?'#22201b':'#fff'}return e}
+// equal lands are one tile, and tapped ones are apart. The order goes by where the first of a name lies, whichever of them is
+// tapped, so that tapping one swaps no others
+function lands(L){const m={},first={},q=openQuestion(),apart=!!q&&costs(q.view),old=unsaid(),named=c=>c.n+'|'+(c.ct||'')+'|'+(c.cn||'')+'|'+(c.cc||'')+(c.now?'|'+c.now.text:'');
+L.forEach((c,at)=>{const name=named(c),k=[name,c.t,c.m,c.mo].join('|')+(apart?[c.t,c.s,c.c,c.d].join('|'):'');if(!(name in first))first[name]=at;const x=m[k]=m[k]||{c,at:name,n:0,ids:[]};x.n++;x.ids.push(c.i)});
+const tiles=Object.values(m);for(const x of tiles){x.card=textOf(x.c,G.cards);x.basic=/\bBasic\b/.test(x.card.type);x.rank=(x.c.t?2:0)+(x.basic?1:0)}
+tiles.sort((a,b)=>a.rank-b.rank||first[a.at]-first[b.at]);
+const r=el('div','row lands'),gap=tiles.find(x=>x.c.t);
+for(const x of tiles){const c=x.c,e=el('span','ld'+(c.t?' t':'')+(x.basic?'':' nb')+(x==gap&&x!=tiles[0]?' gap':'')),name=c.n+(c.ct?' ('+c.ct+')':''),mana=el('span','mn'),makes=c.m||(old?printed(x.card):''),not=c.mo||'';
+if(x.n>1)e.append(el('b','',x.n));const nm=el('span','nm');nm.append(el('bdi','',c.n));if(doesMore(x.card.text))nm.append(el('i','','\u2605'));
+if(c.t)mana.append(el('span','','tapped'));else{for(const l of makes)mana.append(pip(l,true));for(const l of not)mana.append(pip(l,false));if((makes+not).length>4)mana.classList.add('many')}
+const more=apart?[c.s?'new':'',c.c?counters(c.c):''].filter(y=>y):[];if(more.length)mana.append(el('em','',more.join(', ')));
+// a chosen type does not stand in the name, which is cut. It is the word alone, which is short. The label says it with the name, and once
+const picked=chosen(c),all=[...c.ct?[[c.ct,`Chosen type: ${c.ct}.`]]:[],...picked];for(const y of all){const[,pre,what]=/^((?:named|chosen): |)(.*)/.exec(y[0]),em=el('em',pre?'named':'named type');if(pre)em.append(el('i','',pre));em.append(el('span','',what));mana.append(em)}e.append(nm,mana);
+e.say=[(x.n>1?x.n+' ':'')+name,c.t?'tapped':'untapped',!c.t&&makes&&'makes '+either(makes),!c.t&&not&&'cannot make '+either(not)+' now',...more,...picked.map(y=>y[0])].filter(y=>y).join(', ');
+paint(e,c.n,G.me&&c.ct);if(c.t){e.style.borderImage='';e.style.setProperty('--k','#6b716f')}
+e.dataset.i=x.ids.join();const about=[c.h,...all.map(y=>y[1])].filter(y=>y).join('\n');if(about)e.dataset.more=about;if(not)e.dataset.mo=not;e.now=c.now;e.ty=c.ty;r.append(e)}return r}
 // the lines on a card for what is attached to it, a card on a card below the one it is on. More than three become two
 // and a count, unless a choice is to be made with one of those that would go
 function wornLines(c,p,on,players,asked){const all=[],under=id=>{for(const a of on.get(id)||[]){all.push(a);under(a.i)}};under(c.i);
@@ -1092,21 +1151,31 @@ const first=a.least+b.least>room?a.bar+Math.max(0,room-a.bar-b.bar)/2:Math.max(a
 rows(first,Math.max(b.bar,room-first))}
 // hands first: they decide how much is left for the fields
 // pictures come first: they make a card larger
-function fit(){fold();pictures();const narrow=matchMedia('(max-width:860px)').matches;
+function fit(){
+// whether the table had a scroll bar when it was last fitted: a person can be dragging that one. draw() has changed heights by now
+const t=$('#table'),scrolls=!!t.had;fold();pictures();const narrow=matchMedia('(max-width:860px)').matches;
 // from 861 pixels of width on, a hand of which nothing is shown has no row (spec 071)
 for(const h of document.querySelectorAll('.them>.h')){const all=[...h.children],unseen=!narrow&&all.every(e=>e.matches('.x,.from'));for(const e of all)e.hidden=unseen&&e.matches('.x');h.hidden=unseen&&all.every(e=>e.hidden)}
 for(const h of document.querySelectorAll('.side>.h')){h.classList.remove('bare');h.classList.toggle('small',narrow);if(!narrow&&h.firstChild&&h.lastChild.offsetTop>h.firstChild.offsetTop)h.classList.add('small')}
-fields(narrow);
+fields(narrow,scrolls);
 // the pictures in your hand never cost your creatures room (spec 077)
 const hand=document.querySelector('.me>.h.pics'),field=document.querySelector('.me>.field');
 const lacks=()=>$('#table').classList.contains('tight')||field.scrollHeight>field.clientHeight?2:field.classList.contains('small')?1:0,had=hand&&!hand.classList.contains('small')?lacks():0;
-if(had){hand.classList.add('bare');fields(narrow);if(lacks()>=had){hand.classList.remove('bare');fields(narrow)}}}
-function fields(narrow){
+if(had){hand.classList.add('bare');fields(narrow,scrolls);if(lacks()>=had){hand.classList.remove('bare');fields(narrow,scrolls)}}
+t.had=t.scrollHeight>t.clientHeight}
+function fields(narrow,scrolls){
 // from 861 pixels of width on, where a name would leave the window, each half scrolls below its bar, and not the whole table
-const t=$('#table');t.classList.remove('tight');t.style.gridTemplateRows='';const tight=!narrow&&hides(t);t.classList.toggle('tight',tight);
-for(const x of document.querySelectorAll('.field')){x.classList.remove('small','joined');
+const t=$('#table');t.classList.remove('tight');t.style.gridTemplateRows='';
+// a scroll bar that comes now can wrap the phases and so keep itself: decide without it. One that was there may be dragged
+if(!narrow&&!scrolls){t.style.overflowY='hidden';t.offsetWidth;t.style.overflowY=''}
+const tight=!narrow&&hides(t);t.classList.toggle('tight',tight);
+for(const x of document.querySelectorAll('.field')){x.classList.remove('small','joined','snug','tiles');
+const over=()=>x.scrollHeight>x.clientHeight;
 // a half that scrolls takes its cards at their smallest
 if(tight){x.classList.add('small','joined');continue}
+// lands never cost a creature its picture: with less room around the rows they stay under the creatures, then share their
+// line, and then the nonbasic ones are tiles (spec 093). Only then every card here becomes small
+if(!narrow&&over()&&x.querySelector('.lands')){if([[],['joined'],['tiles'],['tiles','joined']].some(way=>{x.classList.remove('joined','tiles');x.classList.add('snug',...way);return!over()})){place(x);continue}x.classList.remove('snug','joined','tiles')}
 if(x.scrollHeight>x.clientHeight)x.classList.add('small');
 // a half that still does not fit: its rows become one that wraps
 if(!narrow&&x.scrollHeight>x.clientHeight)x.classList.add('joined');place(x)}
@@ -1125,7 +1194,11 @@ const hit=struck(p),said=hit?`${hit} of 21 damage from ${p.cd.find(d=>d.d==hit).
 const size=p.hand.length,seen=hands&&(size?p.hand.every(c=>c.n):p.name==G.me),pilot=G.pilots?G.pilots[p.name=='Ben'?1:0]+' · ':'',meta=el('span','meta',seen?`${pilot}${size} in hand · ${p.lib} in library`:pilot);
 if(!seen){const held=el('span',size?'backs':'',size?'':'no cards in hand');if(size){const say=`${p.name} has ${size} card${size==1?'':'s'} in hand`;held.setAttribute('role','img');held.setAttribute('aria-label',say);held.title=say;
 for(let i=0;i<Math.min(7,size);i++)held.append(el('i'));held.append(el('b','',size))}meta.append(held,el('span','',` · ${p.lib} in library`))}
-b.append(l,el('span','who',p.name),meta);if(turn)b.children[1].dataset.badge=G.part&&p.name==G.me?'Your turn':p.name+"'s turn";
+b.append(l,el('span','who',p.name),meta);
+// how many lands are left, said shorter in a narrow window (spec 093)
+const n=p.bf.filter(c=>c.l).length,free=p.bf.filter(c=>c.l&&!c.t).length,word=n==1?'land':'lands';
+if(n)meta.append(el('span','wide',` \u00b7 ${free} of ${n} ${word} untapped`),el('span','thin',` \u00b7 ${free}/${n} ${word}`));
+if(turn)b.children[1].dataset.badge=G.part&&p.name==G.me?'Your turn':p.name+"'s turn";
 // while a person plays, the note goes by their own deck alone: it would else say something about the other (spec 072)
 const you=(G.pilots||[]).indexOf('you'),own=you>=0&&(G.live!==false||!G.result),note=()=>{const unseen=!(own?[G.decks[p.name=='Ben'?1:0]]:G.decks).every(d=>CHANCE.known.includes(d));
 return`An estimate from what ${p.name} can see at the start of this turn: life, lands, creatures and cards in hand. It learned from games between Forge's AI and small local models, so it takes a person to play like Forge's AI.`+(unseen?` It has never seen ${own?'your deck':'one of these decks'}, so take it as a rough guess.`:'')};
@@ -1157,7 +1230,7 @@ const picture=k=>{const e=el('img');e.alt='';e.src=friend?data[k]:'/picture/'+k;
 // a friend's page sends its link for a picture, which an img cannot, and keeps it in memory only (spec 074)
 async function inline(r){let s='';for(const b of new Uint8Array(await r.arrayBuffer()))s+=String.fromCharCode(b);return'data:image/webp;base64,'+btoa(s)}
 // at the left of a card, on the battlefield and in your hand. The hand's cards are of another size
-const withPictures=()=>[...$('#table').querySelectorAll('.field .c'),...(matchMedia('(max-width:860px)').matches?[]:$('#table').querySelectorAll('.h.pics>.c[data-n]')),...(heap?$('#rows').querySelectorAll('.pr[data-n]'):[]),...$('#table').querySelectorAll('.st.ab,.cf')].filter(e=>!e.classList.contains('from'));
+const withPictures=()=>[...$('#table').querySelectorAll('.field .c,.field .ld.nb'),...(matchMedia('(max-width:860px)').matches?[]:$('#table').querySelectorAll('.h.pics>.c[data-n]')),...(heap?$('#rows').querySelectorAll('.pr[data-n]'):[]),...$('#table').querySelectorAll('.st.ab,.cf')].filter(e=>!e.classList.contains('from'));
 function pictures(){for(const e of withPictures()){const k=keyOf(e.dataset.n),cls=e.parentNode.classList.contains('pics')?'hp':'p';if(pics[k]===true&&!e.classList.contains(cls)){e.classList.add(cls);e.insertBefore(picture(k),e.firstChild)}}}
 // one at a time: for the card that is pointed at, then for those on the battlefield and in your hand, the one asked longest ago first
 async function fetchPicture(){if(asking||!G.pictures||friend&&G.live===false)return;const now=Date.now(),keys=withPictures().map(e=>keyOf(e.dataset.n));if(hover)keys.unshift(keyOf(hover.n));
@@ -1808,8 +1881,8 @@ const on=ids.length>0;e.classList.toggle('can',on);for(const i of ids)reached.ad
 e.advice=want.filter(p=>ids.includes(p)||mine.includes(cardOf.get(p))&&ids.some(i=>entry.get(i)===entry.get(p)));
 const wanted=new Set(e.advice.map(i=>cardOf.get(i))).size;
 if(wanted)e.dataset.coach=wanted>1?'Coach: '+wanted:'Coach';else delete e.dataset.coach;
-if(!on){for(const x of['role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])e.removeAttribute(x);if(e.classList.contains('worn'))e.setAttribute('tabindex','0');e.onclick=e.onkeydown=e.onkeyup=null;continue}
-const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.querySelector('.fresh')?'. new':'')+(e.classList.contains('ld')?`. ${e.textContent}`:[...e.querySelectorAll('.sk,.pt')].map(x=>x.getAttribute('aria-label')).filter(x=>x).map(x=>'. '+x).join(''))+(wanted?'. suggested by the coach':'');
+if(!on){for(const x of['role','tabindex','aria-label','aria-pressed','aria-haspopup','aria-disabled'])e.removeAttribute(x);if(e.classList.contains('worn'))e.setAttribute('tabindex','0');if(e.say){e.setAttribute('role','img');e.setAttribute('aria-label',e.say)}e.onclick=e.onkeydown=e.onkeyup=null;continue}
+const name=[...new Set(ids.map(i=>words[i]))].join('; or ')+(e.querySelector('.fresh')?'. new':'')+(e.classList.contains('ld')?`. ${e.say}`:[...e.querySelectorAll('.sk,.pt')].map(x=>x.getAttribute('aria-label')).filter(x=>x).map(x=>'. '+x).join(''))+(wanted?'. suggested by the coach':'');
 e.setAttribute('role','button');e.setAttribute('tabindex','0');e.setAttribute('aria-label',name);e.setAttribute('aria-disabled',!!(lost||idle||q.sent));
 if(list)e.setAttribute('aria-haspopup','true');else e.removeAttribute('aria-haspopup');
 // where a click is the answer there is nothing to show as pressed
@@ -1897,7 +1970,9 @@ addEventListener('click',e=>{const n=e.target.closest('[data-why]');if(n&&n!=pin
 addEventListener('keydown',e=>{if(e.key=='Escape'){pin=foc=null;hide()}});
 addEventListener('scroll',()=>{if(shown)tell(shown)},true);
 function point(at){const t=$('#tip'),x=at.x,n=at.n;hide();t.textContent='';const k=n?keyOf(n):'',shows=pics[k]===true,box=shows?el('div'):t;
-if(n){const now=x.now,c=textOf({n,now,ty:x.ty},G.cards);box.append(el('b','',n+(c.cost?'  '+c.cost:'')),el('i','',c.type+(x.size?' \u00b7 '+x.size:'')),el('span','',c.text));
+if(n){const now=x.now,c=textOf({n,now,ty:x.ty},G.cards);box.append(el('b','',n+(c.cost?'  '+c.cost:'')),el('i','',c.type+(x.size?' \u00b7 '+x.size:'')));
+if(/\bLand\b/.test(c.type)){const not=x.dataset.mo;for(const note of[...landNotes(c.text),...not?[`Cannot make ${[...not].map(l=>'{'+l+'}').join(' or ')} right now.`]:[]])box.append(el('em','',note))}
+box.append(el('span','',c.text));
 // a prepared spell is its own card, and not the one under whose name it lies
 if(now&&!/Instant|Sorcery/.test(now.type))box.append(el('i','',`Now a copy${c.as?' of '+c.as:''}. Printed: `),el('span','',textOf({n},G.cards).text));for(const more of[x.dataset.state,x.dataset.more])if(more)box.append(el('i','',more))}else box.append(el('b','',x.dataset.h),el('span','',x.dataset.list));
 if(shows){t.className='p';t.append(picture(k),box)}hover=k?at:null;t.style.display=shows?'grid':'block';const w=t.offsetWidth,h=t.offsetHeight;let left=at.left+14,top=at.top+16+h>innerHeight?at.top-h-12:at.top+16;

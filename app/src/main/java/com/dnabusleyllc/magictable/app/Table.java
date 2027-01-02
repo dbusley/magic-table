@@ -91,9 +91,10 @@ final class Table {
   private static final Set<String> ZONES = Set.of("hand", "gy", "ex", "bf", "cz");
   private static final Set<String> CARD =
       Set.of("i", "n", "pt", "l", "k", "t", "s", "lo", "d", "c", "a", "b", "on", "now");
-  // And what was chosen for a card on the battlefield, which Duel takes from Forge's public view.
+  // And what was chosen for a card on the battlefield, which Duel takes from Forge's public view,
+  // and the mana of a land there, which is public too.
   private static final Set<String> PERMANENT =
-      Stream.concat(CARD.stream(), Stream.of("ct", "cn", "cc"))
+      Stream.concat(CARD.stream(), Stream.of("ct", "cn", "cc", "m", "mo"))
           .collect(Collectors.toUnmodifiableSet());
   private static final Set<String> NOW = Set.of("as", "type", "text");
   // What was countered, and which modes were chosen (spec 105).

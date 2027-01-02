@@ -213,6 +213,8 @@ You pick what you sacrifice, exile, tap, untap, return, put back, reveal or beho
 
 **Cards on cards, and the piles.** An Aura or Equipment is a line on the card it is attached to: point at the line, or reach it with Tab, for its text, and click it where it can be chosen. One on a land keeps its own card. A card that has copied another says so, and its text is what it is now. Click `graveyard` or `exile` beside a name to read every card there, newest first. While a ward of the other player waits, the page says that you will be asked to pay.
 
+**Lands.** A nonbasic land is a card with its picture and its mana below it. Basic lands, and all lands where the cards are small or a picture is missing, are small tiles. Each round sign is a color that the land can make now. An empty ring with a gray letter is a color that it cannot make now, and the window for the card says which. Equal lands are one tile with their number. Tapped ones stand apart, lean and say `tapped`. A star after the name means that the land can do more than make mana. The window for a land says its special rules in plain words, such as `Enters tapped, unless you control a Swamp.` The bar of each player says how many of their lands are untapped.
+
 **Card pictures.** The Java app shows the pictures of cards, from [Scryfall](https://scryfall.com): small beside each card on the battlefield and in your own hand, and large when you point at a card, also a land or a card in another hand. It is on at first. Turn it off with `--pictures=no`, and on again with `--pictures=yes`. The app remembers the choice. `python3 app.py` and `python3 viewer.py` show no pictures.
 
     ./gradlew -q :app:run --args="--pictures=no"
