@@ -1116,8 +1116,11 @@ class SeatViewTest {
 
   @Test
   void chosenModesOnTheStack() {
-    String counter = "Counter target spell.",
-        copy = "Create a token that's a copy of target artifact or creature you control.",
+    // Each mode that has a target names it (spec 116).
+    String counter = "Counter target spell. → Lightning Strike",
+        copy =
+            "Create a token that's a copy of target artifact or creature you control."
+                + " → Grizzly Bears",
         loot = "Draw two cards, then discard a card.";
     for (int[] picks : new int[][] {{2}, {2, 0}, {1, 2, 0}}) {
       Board b = Board.twoPeople();
@@ -1138,7 +1141,10 @@ class SeatViewTest {
     b.theyCast("Lightning Strike", b.you);
     modal(b, "Mystic Confluence", 2, 0, 2);
     assertModes(
-        b, "Counter target spell unless its controller pays {3}.", "Draw a card.", "Draw a card.");
+        b,
+        "Counter target spell unless its controller pays {3}. → Lightning Strike",
+        "Draw a card.",
+        "Draw a card.");
 
     b = Board.twoPeople();
     b.theyCast("Lightning Strike", b.you);
