@@ -2,7 +2,7 @@
 id: "123-who-knows-sees-it"
 title: "Who knows a card sees its name, and the lists say what was paid"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "101-commander-and-the-board-in-view"
   - "105-nothing-vanishes"
