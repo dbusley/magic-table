@@ -7764,6 +7764,14 @@ SCENARIOS.theEmptyPlace=async()=>{
     // a card face down has no name
     await comes(P,pickFrom([lib(1,'')],'Put into GRAVEYARD (rest stays on top)',0,1),7);
     await P.press(slotsOf(P)[0]);eq(said(),'A face-down card is already here.');
+    // the status line is written only when its words change, or a screen reader says them again at every redraw
+    await comes(P,pickFrom([lib(1,'Opt'),lib(2,'Shock'),lib(3,'Duress')],'Put into GRAVEYARD (rest stays on top)',0,3),8);
+    await moved(P,'Duress');for(const s of slotsOf(P))s.offsetTop=60;
+    const line=P.$('#ch').querySelector('.sr'),own=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(line),'textContent'),writes=[];
+    Object.defineProperty(line,'textContent',{get:own.get,set(x){writes.push(x);own.set.call(this,x)}});
+    await P.press(cardOf(P,'Opt'));await P.pass(1600);eq(writes,['Put Opt here']);
+    await P.press(cardOf(P,'Opt'));await P.pass(1600);eq(writes,['Put Opt here','']);
+    await P.press(sidesOf(P)[1].querySelector('.at'));await P.pass(1600);eq(writes,['Put Opt here','',NONE]);
     eq(S.posts,[]);
 };
 SCENARIOS.pilesWithTheKeyboard=async()=>{

@@ -1754,7 +1754,8 @@ if(had===(s.hidden?s:n))(s.hidden?n:s).focus({preventScroll:true});
 // beside the heading, or over it where there is no room for that. It takes no height
 if(s.hidden){n.style.height=head.offsetHeight-4+'px';n.style.marginBottom=4-head.offsetHeight+'px';n.style.marginLeft=n.style.alignSelf='';
 const beside=h.offsetWidth+8;n.style.marginLeft=(beside+n.offsetWidth<=head.offsetWidth?beside:0)+'px';n.style.alignSelf='stretch'}});
-say.textContent=asked<0?put:why};
+// written only when the words change, or a screen reader may say them again at every redraw
+const line=asked<0?put:why;if(say.textContent!=line)say.textContent=line};
 // on a pick: what says where the card can go is brought into sight. Nothing scrolls while 44 pixels of it and its words can
 // be seen below the buttons, and else by as little as will do. At once: every answer of the server lays the window out again
 const reveal=i=>{const s=slots[i],head=sides[i].firstChild,[shown,words]=s.hidden?[head,notes[i]]:[s,s.firstChild.firstChild];
