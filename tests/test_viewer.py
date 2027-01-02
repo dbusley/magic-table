@@ -2547,7 +2547,6 @@ class El{
     closest(sel){for(let e=this;e&&e.matches;e=e.parent)if(e.matches(sel))return e;return null}
     getBoundingClientRect(){return H.rects&&H.rects(this)||{top:0,bottom:0,left:0,right:0,width:0,height:0}}
     focus(options){H.document.activeElement=this;this.focused=options}
-    scrollIntoView(options){H.scrolled=[this,options]}
     click(){if(this.onclick&&!this.disabled)this.onclick({target:this})}
     select(){this.selected=true}
     showModal(){this.open=true}
@@ -7702,12 +7701,10 @@ SCENARIOS.pickUpAndPutDown=async()=>{
     const texts=()=>slotsOf(P).map(s=>s.textContent);eq(texts(),['Put a card here','Put a card here']);
     await P.press(cardOf(P,'Shock'));
     eq([pickedUp(P),inPiles(P),texts(),S.posts],[['Shock'],[['Opt','Shock','Duress'],[]],['Put a card here','Put Shock here'],[]]);
-    // where it can go is brought into sight, and the focus stays
-    eq([P.scrolled,P.document.activeElement===away],[[away,{block:'nearest'}],false]);
     // the place in its own pile takes nothing
     await P.press(onTop);await P.click(keep);eq([pickedUp(P),inPiles(P)[1]],[['Shock'],[]]);
-    // a second click puts it down, and scrolls nothing
-    P.scrolled=null;await P.press(cardOf(P,'Shock'));eq([pickedUp(P),texts()[1],inPiles(P)[1],P.scrolled],[[],'Put a card here',[],null]);
+    // a second click puts it down
+    await P.press(cardOf(P,'Shock'));eq([pickedUp(P),texts()[1],inPiles(P)[1]],[[],'Put a card here',[]]);
     // another card takes its place
     await P.press(cardOf(P,'Opt'));await P.press(cardOf(P,'Duress'));eq(pickedUp(P),['Duress']);
     await P.press(away);eq([pickedUp(P),inPiles(P)],[[],[['Opt','Shock'],['Duress']]]);
@@ -7741,8 +7738,23 @@ SCENARIOS.theEmptyPlace=async()=>{
     // with a card picked up its own pile says so, for Enter too, which comes as a click with no count, and it stays picked up
     await P.press(cardOf(P,'Opt'));
     for(const press of[()=>P.press(slotsOf(P)[0]),()=>P.press(slotsOf(P)[0],0),()=>P.click(sidesOf(P)[0])]){
+        // put down and picked up again, so that the message of the way before is gone
+        await P.press(cardOf(P,'Opt'));await P.press(cardOf(P,'Opt'));eq([texts(),said()],[['Put a card here','Put Opt here'],'']);
         await press();eq([texts(),said(),pickedUp(P),inPiles(P)],[[HERE,'Put Opt here'],HERE,['Opt'],[['Opt','Shock'],[]]])}
     await P.press(slotsOf(P)[1]);eq([inPiles(P),texts(),said()],[[['Shock'],['Opt']],['Put a card here','Put a card here'],'']);
+    // a pile whose place has no room, as where it would stand on a second line, says it in its heading row and is lit
+    for(const s of slotsOf(P))s.offsetTop=60;
+    const notes=()=>sidesOf(P).map(p=>{const n=p.querySelector('.at');return n.hidden?'':n.textContent}),lit=()=>sidesOf(P).map(p=>p.classList.contains('takes'));
+    await P.press(cardOf(P,'Opt'));await P.press(cardOf(P,'Opt'));
+    eq([slotsOf(P).map(s=>s.hidden),notes(),lit(),said()],[[true,true],['',''],[false,false],'']);
+    await P.click(sidesOf(P)[0]);eq([notes(),lit(),said()],[[NONE,''],[false,false],NONE]);
+    await P.press(cardOf(P,'Opt'));
+    eq([notes(),lit(),said()],[['Put Opt here',''],[true,false],'Put Opt here']);
+    // a screen reader has it from the status line alone
+    for(const p of sidesOf(P))eq(p.querySelector('.at').getAttribute('aria-hidden'),'true');
+    await P.click(sidesOf(P)[1]);eq([notes(),lit(),said()],[['Put Opt here',HERE],[true,false],HERE]);
+    sidesOf(P)[0].onclick({target:sidesOf(P)[0].querySelector('.at'),detail:1});await settle();
+    eq([inPiles(P),notes(),lit(),said()],[[['Opt','Shock'],[]],['',''],[false,false],'']);
     // a card face down has no name
     await comes(P,pickFrom([lib(1,'')],'Put into GRAVEYARD (rest stays on top)',0,1),7);
     await P.press(slotsOf(P)[0]);eq(said(),'A face-down card is already here.');
