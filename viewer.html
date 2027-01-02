@@ -155,6 +155,10 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 #ch.large .pile2 [aria-pressed=true]{outline:3px solid var(--gold);outline-offset:-3px}#ch.large .slot i{font-style:normal}
 /* a pile without an empty place: it is lit for a card that was picked up, and a button in its heading row does what the place does. It lies over the row, so that nothing moves */
 #ch.large .pile2 .at{order:-1;align-self:flex-end;position:sticky;top:var(--bar,40px);z-index:1;display:flex;flex:none;flex-direction:column;justify-content:center;max-width:100%;min-height:0;padding:0 4px;border:0;border-radius:4px;opacity:0;text-align:right;font-size:12px;color:var(--gold);background:var(--felt)}#ch.large .pile2 .at>span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#ch.large .pile2 .at.said,#ch.large .pile2 .at:focus-visible{opacity:1}#ch.large .pile2 .at:focus-visible{outline-offset:-2px}#ch.large .pile2 .at:not(.said):not(:focus-visible){pointer-events:none}/* unseen, it leaves the heading to the mouse */.pile2.takes,.pile2.takes .head,#ch.large .pile2.takes .at,#ch.large .pile2.lit .at{background:var(--line)}.pile2.takes{border-color:var(--gold)}
+/* spec 116: a card has a strip at its foot, for its number and, when it is picked up, for Earlier and Later. Its face gives up the height, so a card is as large as before. The strip is part of the card, but for one: while a card is picked up where the order counts, the strips of the others do nothing, so that a second tap on Earlier or Later never picks up another card */
+.one{display:flex;flex-direction:column;position:relative;max-width:100%}.one .big,.one .ends>button{scroll-margin-top:calc(var(--bar,40px) + 60px)}#ch.large .num{display:none;flex:none;height:32px;line-height:32px;font-size:13px}#ch.large .ordered .num{display:block}#ch.large .ordered .cf{height:178px}.ends{display:none}.ordered .ends{display:flex;position:absolute;left:4px;right:4px;bottom:5px;height:32px;pointer-events:none}.counts:has(.ends.on) .ends:not(.on){pointer-events:auto}#ch.large .ends>button{pointer-events:auto;flex:1;min-width:0;padding:0;font-size:11px;text-align:center;visibility:hidden;touch-action:manipulation}#ch.large .ends.on>button{visibility:visible}#ch.large .pile2:not(.counts) .ends>button{pointer-events:none}#ch.large .ends>button[aria-disabled=true]{opacity:.4}.ends>span{flex:0 0 16px}.one.away{opacity:0}.drop{position:fixed;z-index:29;width:3px;pointer-events:none;background:var(--gold)}
+@media(max-width:899px){#ch.large .num{height:40px;line-height:40px}#ch.large .ordered .cf{height:128px}.ordered .ends{height:40px}}
+@media(max-width:860px){#ch.large .many .num{height:36px;line-height:36px}#ch.large .many.ordered .cf{height:93px}.many.ordered .ends{left:2px;right:2px;bottom:3px;height:36px}}
 /* from 5 cards on a narrow window has three beside each other, so that both piles and their places are in sight on a phone */
 @media(max-width:860px){.piles{flex-direction:column}.pile2{flex:none;min-width:0}#ch.large .many button.big,#ch.large .many .slot{width:100px;padding:3px}#ch.large .many .slot>span{min-height:129px}#ch.large .many .cf{width:92px;height:129px}#ch.large .many .cf:not(.p){padding:4px 5px}}
 /* an ability is no spell, modes, what was chosen, and backs for a hidden hand */
@@ -452,6 +456,9 @@ return{word:scry?'Scry':'Surveil',head:scry?'Bottom of the library':'Graveyard',
 // What the button says of a pick: n cards, of which gone go away
 function keeping(n,gone,to){if(!gone)return n==1?'Keep it':n==2?'Keep both':`Keep all ${n}`;
 if(gone==n)return`Put ${n==1?'it':n==2?'both':'all '+n} ${to}`;return`Keep ${n-gone}, put ${gone} ${to}`}
+function withTop(view,picked,top){const a=reply(view,picked);if(!a||!top)return a;
+const stay=view.question.choices.map(c=>c.id).filter(i=>!picked.includes(i)),now=[...new Set([...top,...stay])].filter(i=>stay.includes(i));
+return now+''==stay+''?a:[...picked,'top',...now].join(';')}
 const COLORS={W:'white',U:'blue',B:'black',R:'red',G:'green'};
 // What was chosen for a card of a picture, each as [what stands on it, the sentence]
 function chosen(c){const colors=listed([...c.cc||''].map(x=>COLORS[x]));
@@ -1633,7 +1640,7 @@ return w.text+((click||shape(view))&&!/[.?!:]$/.test(w.text)?'.':'')+click+(w.to
 // The card of a pile that the mouse holds (spec 115), and what sizes the empty places once the large window is laid out
 let drag=null,fitBoxes=()=>{};
 // it goes back, and true says that it had left its place
-function lift(){const d=drag;drag=null;if(!d||!d.carried)return false;d.b.style.opacity='';d.carried.remove();for(const p of d.sides)p.classList.remove('lit');return true}
+function lift(){const d=drag;drag=null;if(!d||!d.carried)return false;d.b.style.opacity='';d.b.parentNode.classList.remove('away');d.carried.remove();d.line.remove();for(const p of d.sides)p.classList.remove('lit');return true}
 addEventListener('keydown',e=>{if(e.key!='Escape')return;if(drag){if(lift())e.preventDefault();return}const q=openQuestion();if(q&&q.held){q.held='';panel()}});
 function build(q){const ch=$('#ch'),pass=$('#pass');fitBoxes=()=>{};ch.textContent='';pass.textContent='';$('#count').textContent='';ch.style.minHeight=ch.style.top=ch.style.bottom='';refresh=room=()=>{};picks=null;ch.classList.toggle('whole',!!q.view&&!q.view.error&&/^(PAY|EXTRA) for /.test(q.view.question.title||''));
 const ordered=q=='wait'&&G.q&&G.q.auto&&G.q.done?G.q:null;tellSince(ordered||(typeof q=='string'||q.view.error?null:q),!!ordered);
@@ -1694,7 +1701,7 @@ else if(fight)marks.push(()=>{if(marked(e))b.setAttribute('aria-pressed',true);e
 if(taps.firstChild){const open=add(ch,'Tap lands yourself','',()=>{q.taps=!q.taps;tapping=q.taps?G.id:'';taps.hidden=!q.taps;open.setAttribute('aria-expanded',q.taps);mark()});open.setAttribute('aria-expanded',q.taps);ch.append(taps)}
 if(kind=='order'){const ol=el('ol');ol.id='picked';ch.append(ol);marks.push(()=>{ol.textContent='';ol.append(...q.picked.map((i,k)=>el('li','',texts[i]+(k?'':' (first)'))))})}
 // with the names of the question, only one of them is sent, in Forge's spelling (spec 086)
-const names=kind=='name'&&q.names,typed=()=>reply(view,names?[exactName(q.picked[0]||'',names)]:q.picked);let box=null;
+const names=kind=='name'&&q.names,typed=()=>big=='piles'?withTop(view,q.picked,q.top):reply(view,names?[exactName(q.picked[0]||'',names)]:q.picked);let box=null;
 if(kind=='name'){const i=el('input');box=i;i.id='card';i.setAttribute('aria-label','Card name');i.value=q.picked[0]||'';i.oninput=()=>{q.picked=[i.value];q.marked='';panel()};i.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();if(!e.repeat)answer(null,typed())}};ch.append(i)}
 const why=extra(view)&&offered.map(c=>c.text).find(x=>x);if(why)ch.append(el('p','about',why));
 if(!first)acts();
@@ -1712,35 +1719,56 @@ if(card.creature)e.append(el('b','size',`${card.power||0}/${card.toughness||0}`)
 // Surveil and scry: two piles. A card is dragged to the other one, or picked up with a click and put down on the empty
 // place there (spec 115). What is picked is what goes away
 function piles(q,view,change,add,marks,ch){const words=piled2(view),all=view.question.choices,box=el('div',all.length>4?'piles many':'piles'),say=el('div','sr'),NONE='Click a card first, or drag it here.';
-const name=c=>c.card.name||'a face-down card',away=c=>q.picked.includes(c.id)?1:0;
+const name=c=>c.card.name||'a face-down card',away=c=>q.picked.includes(c.id)?1:0,Name=c=>name(c)[0].toUpperCase()+name(c).slice(1);
+// spec 116: where the order counts, and the order of each pile. A card that comes into a pile stands last, or where it is put
+const ids=all.map(c=>c.id),counts=[true,words.word=='Scry'],order=i=>i?q.picked:[...new Set([...q.top||[],...ids])].filter(x=>!q.picked.includes(x));
+const arrange=(id,to,at)=>{const piles=[0,1].map(i=>order(i).filter(x=>x!==id));piles[to].splice(at===undefined?piles[to].length:at,0,id);q.top=piles[0];change(piles[1])};
+if(all.length>1)box.classList.add('ordered');
 // the place that was clicked with no card to take, and what it says
-let asked=-1,why='';say.setAttribute('role','status');
+let asked=-1,why='',stepped='';say.setAttribute('role','status');
 const heads=['Keep on top',words.head],sides=heads.map(head=>{const pile=el('div','pile2'),title=el('div','head'),cards=el('div','cards');pile.setAttribute('role','group');pile.setAttribute('aria-label',head);title.append(el('h3','',head));pile.append(title,cards);box.append(pile);return pile}),[keep,gone]=sides.map(p=>p.lastChild);
-const first=el('p','','The first one is drawn first');sides[0].firstChild.append(first);
+const first=el('p','','1 is drawn first'),last=el('p','','The last one is the lowest');sides[0].firstChild.append(first);if(counts[1])sides[1].firstChild.append(last);
 const may=()=>read()&&!q.sent;
-const move=c=>{q.held='';asked=-1;change(away(c)?q.picked.filter(i=>i!==c.id):q.picked.concat(c.id));buttons[all.indexOf(c)].focus()};
+const move=(c,to,at)=>{q.held=stepped='';asked=-1;arrange(c.id,to,at);buttons[all.indexOf(c)].focus()};
+// one place earlier or later in its own pile
+const step=(c,by,tapped)=>{if(!may())return;const i=away(c),o=order(i),to=o.indexOf(c.id)+by;if(!counts[i]||to<0||to>=o.length)return;
+asked=-1;stepped=`${Name(c)} is now ${to+1} of ${o.length}.`;arrange(c.id,i,to);
+// with the keys it is followed to where it goes. After a tap nothing scrolls under the finger
+if(!tapped)ones[ids.indexOf(c.id)].firstChild.scrollIntoView({block:'nearest'})};
 // what a click on the empty place of a pile would take: the card that was picked up, or the only one
 const one=()=>all.find(c=>c.id===q.held)||(all.length==1?all[0]:null),takes=i=>{const c=one();return c&&away(c)!=i?c:null};
-const place=i=>{if(!may())return;const c=one();if(c&&away(c)!=i)return move(c);asked=i;why=c?`${name(c)[0].toUpperCase()+name(c).slice(1)} is already here.`:NONE;panel()};
+const place=i=>{if(!may())return;const c=one();if(c&&away(c)!=i)return move(c,i);stepped='';asked=i;why=c?`${Name(c)} is already here.`:NONE;panel()};
 const under=e=>{const at=document.elementFromPoint(e.clientX,e.clientY);return at&&at.closest('.pile2')};
-const buttons=all.map(c=>{const b=add(keep,'','',e=>{
+
+// where a card would land in a pile: how many of its other cards stand before the pointer
+const landing=(e,i,c)=>{const o=order(i).filter(x=>x!==c.id),r=o.map(x=>ones[ids.indexOf(x)].getBoundingClientRect()),k=r.findIndex(r=>e.clientY<r.top||e.clientY<=r.bottom&&e.clientX<r.left+r.width/2);return[k<0?o.length:k,r]};
+// the line that shows it, between the cards and beside them, over none
+const mark=(e,over,c)=>{const i=sides.indexOf(over),d=drag;d.line.hidden=true;if(i<0||!counts[i])return;const[k,r]=landing(e,i,c),at=r[k]||r[k-1];if(!at)return;
+const low=$('#paying').getBoundingClientRect().bottom,top=Math.max(at.top,low);
+d.line.hidden=false;Object.assign(d.line.style,{left:(r[k]?at.left-5:at.right+2)+'px',top:top+'px',height:Math.max(0,at.bottom-top)+'px'})};
+const ones=[],buttons=all.map(c=>{const one=el('div','one'),ends=el('div','ends');keep.append(one);ones.push(one);const b=add(one,'','',e=>{
 // the click that ends a drag is none
-if(b.dragged&&e&&e.detail){b.dragged=false;return}if(!may())return;q.held=q.held===c.id?'':c.id;asked=-1;panel();if(q.held)reveal(1-away(c))});
-b.className='big';b.append(face(c.card,view));b.advice=c.id;if(c.card.name){b.dataset.n=c.card.name;b.now=c.card.now;b.ty=c.card.type}
+if(b.dragged&&e&&e.detail){b.dragged=false;return}if(!may())return;q.held=q.held===c.id?'':c.id;asked=-1;stepped='';panel();if(q.held)reveal(1-away(c))});
+b.className='big';b.append(face(c.card,view),el('b','num'));b.advice=c.id;if(c.card.name){b.dataset.n=c.card.name;b.now=c.card.now;b.ty=c.card.type}
 b.ondragstart=e=>e.preventDefault();
 // a finger scrolls the page, so it does not drag
 b.onpointerdown=e=>{b.dragged=false;if(e.pointerType=='touch'||e.button||!may())return;drag={q,b,sides,x:e.clientX,y:e.clientY};if(b.setPointerCapture)b.setPointerCapture(e.pointerId)};
 b.onpointermove=e=>{const d=drag;if(!d||d.b!==b)return;
 if(!d.carried){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;const card=b.querySelector('.cf'),at=card.getBoundingClientRect();d.dx=d.x-at.left;d.dy=d.y-at.top;
-d.carried=el('div','carried');d.carried.append(card.cloneNode(true));box.append(d.carried);b.style.opacity='0';b.dragged=true;q.held='';asked=-1;hide();panel()}
-d.carried.style.left=e.clientX-d.dx+'px';d.carried.style.top=e.clientY-d.dy+'px';const over=under(e);for(const p of sides)p.classList.toggle('lit',p===over)};
-b.onpointerup=e=>{if(!drag||drag.b!==b)return;const to=under(e);if(lift()&&may()&&openQuestion()===q&&to===sides[1-away(c)])move(c)};
-b.onpointercancel=b.onlostpointercapture=()=>{if(drag&&drag.b===b)lift()};return b});
+d.carried=el('div','carried');d.carried.append(card.cloneNode(true));d.line=el('div','drop');box.append(d.carried,d.line);b.style.opacity='0';one.classList.add('away');b.dragged=true;q.held=stepped='';asked=-1;hide();panel()}
+d.carried.style.left=e.clientX-d.dx+'px';d.carried.style.top=e.clientY-d.dy+'px';const over=under(e);for(const p of sides)p.classList.toggle('lit',p===over);mark(e,over,c)};
+b.onpointerup=e=>{if(!drag||drag.b!==b)return;const i=sides.indexOf(under(e));
+if(lift()&&may()&&openQuestion()===q&&i>=0&&(i!=away(c)||counts[i]))move(c,i,counts[i]?landing(e,i,c)[0]:undefined)};
+b.onpointercancel=b.onlostpointercapture=()=>{if(drag&&drag.b===b)lift()};
+// Earlier and Later, on the card that is picked up, and the arrow keys
+const[earlier,later]=[['Earlier',-1],['Later',1]].map(([word,by])=>{if(by>0)ends.append(el('span'));const x=add(ends,word,'',e=>step(c,by,e&&e.detail));x.no=()=>{const o=order(away(c));return o.indexOf(c.id)==(by<0?0:o.length-1)};return x});
+one.append(ends);
+b.onkeydown=earlier.onkeydown=later.onkeydown=e=>{const by={ArrowLeft:-1,ArrowRight:1}[e.key];if(by&&q.held===c.id&&counts[away(c)]){e.preventDefault();step(c,by)}};return b});
 // a pile without an empty place has a button in its heading row that does what the place does. It comes after the cards, as the
 // place does, so that Tab goes the same way
 const slots=[],notes=[];sides.forEach((pile,i)=>{const act=e=>{if(!(e&&e.detail>1))place(i)},[s,n]=[pile.lastChild,pile].map(into=>add(into,'','',act));s.className='slot';s.firstChild.append(el('i'));n.className='at';n.hidden=true;slots.push(s);notes.push(n);
 // its free area does the same, for where it has no room
-pile.onclick=e=>{if(!(e&&(e.detail>1||e.target.closest('.big,.slot,.at'))))place(i)}});
+pile.onclick=e=>{if(!(e&&(e.detail>1||e.target.closest('.big,.slot,.at,.ends'))))place(i)}});
 ch.append(box,say);
 fitBoxes=()=>{let put='';const had=document.activeElement;slots.forEach((s,i)=>{const last=[...s.parentNode.children].filter(x=>x!==s).pop(),high=Math.max(0,...buttons.map(b=>b.offsetHeight));
 if(high)s.style.height=high+'px';s.hidden=false;if(last&&s.offsetTop>last.offsetTop)s.hidden=true;
@@ -1753,9 +1781,10 @@ n.classList.toggle('said',asked==i||lit);
 if(had===(s.hidden?s:n))(s.hidden?n:s).focus({preventScroll:true});
 // beside the heading, or over it where there is no room for that. It takes no height
 if(s.hidden){n.style.height=head.offsetHeight-4+'px';n.style.marginBottom=4-head.offsetHeight+'px';n.style.marginLeft=n.style.alignSelf='';
-const beside=h.offsetWidth+8;n.style.marginLeft=(beside+n.offsetWidth<=head.offsetWidth?beside:0)+'px';n.style.alignSelf='stretch'}});
+// after the heading and its hint, or else over the hint, beside the heading
+const beside=[Math.max(...[...head.children].map(x=>x.hidden?0:x.offsetLeft+x.offsetWidth))+8,h.offsetWidth+8].find(x=>x+n.offsetWidth<=head.offsetWidth);n.style.marginLeft=(beside||0)+'px';n.style.alignSelf='stretch'}});
 // written only when the words change, or a screen reader may say them again at every redraw
-const line=asked<0?put:why;if(say.textContent!=line)say.textContent=line};
+const line=asked<0?stepped||put:why;if(say.textContent!=line)say.textContent=line};
 // on a pick: what says where the card can go is brought into sight. Nothing scrolls while 44 pixels of it and its words can
 // be seen below the buttons, and else by as little as will do. At once: every answer of the server lays the window out again
 const reveal=i=>{const s=slots[i],head=sides[i].firstChild,[shown,words]=s.hidden?[head,notes[i]]:[s,s.firstChild.firstChild];
@@ -1764,10 +1793,15 @@ const a=shown.getBoundingClientRect(),w=words.getBoundingClientRect(),need=Math.
 const top=$('#paying').getBoundingClientRect().bottom+(s.hidden?0:head.getBoundingClientRect().height);
 const down=Math.max(a.top+need,w.bottom)-low,up=top-Math.min(a.bottom-need,w.top);
 if(down>0)ch.scrollTop+=Math.ceil(down);else if(up>0)ch.scrollTop-=Math.ceil(up)};
-marks.push(()=>{first.hidden=all.length-q.picked.length<2;
-[keep,gone].forEach((cards,i)=>{const n=i?q.picked.length:all.length-q.picked.length;sides[i].querySelector('h3').textContent=`${heads[i]} (${n})`;sides[i].style.setProperty('--n',n||1)});all.forEach((c,i)=>{const to=away(c),into=to?gone:keep,b=buttons[i],held=q.held===c.id;
-b.setAttribute('aria-pressed',held);b.setAttribute('aria-label',`${c.card.name||'A face-down card'}, ${to?words.is:'on top'}${held?', picked up. Press to put it down':'. Press to pick it up'}`);
-if(b.parentNode===into)return;const had=document.activeElement===b;into.insertBefore(b,[...into.children].find(x=>buttons.indexOf(x)>i)||slots[to]);if(had)b.focus()});
+marks.push(()=>{const had=document.activeElement;first.hidden=all.length-q.picked.length<2;last.hidden=q.picked.length<2;
+[keep,gone].forEach((cards,i)=>{const o=order(i),n=o.length;sides[i].querySelector('h3').textContent=`${heads[i]} (${n})`;sides[i].style.setProperty('--n',n||1);sides[i].classList.toggle('counts',counts[i]);
+o.forEach((id,k)=>{const at=ids.indexOf(id),c=all[at],one=ones[at],b=buttons[at],held=q.held===id,number=counts[i]&&n>1;
+b.setAttribute('aria-pressed',held);b.setAttribute('aria-label',`${c.card.name||'A face-down card'}, ${i?words.is:'on top'}${number?`, ${k+1} of ${n}`:''}${held?', picked up. Press to put it down':'. Press to pick it up'}`);
+b.querySelector('.num').textContent=number?k+1:'';
+one.lastChild.classList.toggle('on',held&&counts[i]);
+if(cards.children[k]!==one)cards.insertBefore(one,cards.children[k]||null)})});
+// what was moved keeps the keyboard's focus
+if(had&&had!==document.activeElement&&box.contains(had))had.focus({preventScroll:true});
 slots.forEach((s,i)=>{const c=takes(i),text=asked==i?why:c&&c.id===q.held?`Put ${name(c)} here`:'Put a card here';
 s.firstChild.firstChild.textContent=text;s.setAttribute('aria-label',asked!=i&&c?`Put ${name(c)} here`:text)});
 fitBoxes()})}

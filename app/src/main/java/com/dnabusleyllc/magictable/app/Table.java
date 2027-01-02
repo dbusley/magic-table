@@ -15,6 +15,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -1097,8 +1098,10 @@ final class Table {
     Map<String, JsonNode> choices = new HashMap<>();
     question.path("choices").forEach(c -> choices.put(c.path("id").asString(""), c));
     List<String> picks = known.get("picks").valueStream().map(JsonNode::asString).toList();
+    // Of scry and surveil no order is written down.
+    String written = Person.piles(question) ? gone(question, answer) : answer;
     List<String> did =
-        answer == null || answer.equals("none") ? List.of() : List.of(answer.split(";"));
+        written == null || written.equals("none") ? List.of() : List.of(written.split(";"));
     ObjectNode entry =
         Games.JSON
             .createObjectNode()
@@ -1114,7 +1117,7 @@ final class Table {
     entry.withArray("suggested");
     entry.set("why", known.get("why"));
     entry.set("problem", known.get("problem"));
-    entry.put("answer", answer);
+    entry.put("answer", written);
     did.forEach(p -> entry.withArray("did").add(label(choices, p)));
     entry.withArray("did");
     boolean told = known.get("state").asString().equals("ready") && known.get("seen").asBoolean();
@@ -1135,6 +1138,24 @@ final class Table {
                   && Set.of(picks.get(0), did.get(0)).equals(Set.of("pass", "next"));
     }
     return entry.put("followed", told && same);
+  }
+
+  /** The cards of an answer to scry or surveil that go away, as they lay, or "none". */
+  private static String gone(JsonNode question, String answer) {
+    if (answer == null) {
+      return null;
+    }
+    List<String> parts = Arrays.asList(answer.split(";"));
+    int top = parts.indexOf("top");
+    List<String> away = top < 0 ? parts : parts.subList(0, top);
+    String gone =
+        question
+            .path("choices")
+            .valueStream()
+            .map(c -> c.path("id").asString(""))
+            .filter(away::contains)
+            .collect(Collectors.joining(";"));
+    return gone.isEmpty() ? "none" : gone;
   }
 
   private static String label(Map<String, JsonNode> choices, String id) {

@@ -366,6 +366,40 @@ class PersonTest {
     assertFalse(Person.fits(some, "none"));
     // One of an order is missing.
     assertFalse(Person.fits(order, "#2;#0"));
+    // Spec 116: what stays on top follows `top`, for scry and surveil alone. The table says whether
+    // the order is complete.
+    for (String title : List.of("GRAVEYARD", "BOTTOM")) {
+      JsonNode piles =
+          object(
+              "{\"question\":{\"kind\":\"choose\",\"title\":\"Put into "
+                  + title
+                  + " (rest stays on top)\",\"min\":0,\"max\":3,\"choices\":[{\"id\":\"#0\"},"
+                  + "{\"id\":\"#1\"},{\"id\":\"#2\"}]}}")
+              .get("question");
+      for (String answer :
+          List.of("none", "#2", "#2;top;#1;#0", "top;#1;#0;#2", "top;#1", "#2;top;#0")) {
+        assertTrue(Person.fits(piles, answer), title + " " + answer);
+      }
+      // A card on both sides or twice, unknown, two `top`, `top` with nothing after it, and more
+      // than there are.
+      for (String answer :
+          List.of(
+              "#1;top;#1;#0",
+              "top;#0;#0",
+              "top;#0;#9",
+              "#9;top;#0",
+              "top;#0;top;#1",
+              "top",
+              "#0;top",
+              "top;",
+              "#0;top;#1;#2;#2")) {
+        assertFalse(Person.fits(piles, answer), title + " " + answer);
+      }
+    }
+    // For no other question.
+    assertFalse(Person.fits(some, "top;#0;#1"));
+    assertFalse(Person.fits(order, "top;#0;#1;#2"));
+    assertFalse(Person.fits(attack, "top;#0"));
     // Names.
     assertFalse(Person.fits(name, "Lightning\nStrike"));
     assertFalse(Person.fits(name, "Lightning\rStrike"));

@@ -131,11 +131,11 @@ class CoachTest {
   }
 
   /** A card to play or a text to choose. `label` is the table's. */
-  private static ObjectNode choice(String id, String kind, String label) {
+  static ObjectNode choice(String id, String kind, String label) {
     return Games.JSON.createObjectNode().put("id", id).put("kind", kind).put("label", label);
   }
 
-  private static String view(String kind, boolean mine, int min, int max, ObjectNode... choices) {
+  static String view(String kind, boolean mine, int min, int max, ObjectNode... choices) {
     ObjectNode view = PersonTest.object("{\"turn\":3,\"phase\":\"MAIN1\"}");
     view.put("yourTurn", mine);
     view.putObject("you").put("name", "Ada");
@@ -154,7 +154,7 @@ class CoachTest {
   }
 
   /** A question that the person really has. */
-  private static String type() {
+  static String type() {
     return view("choose", true, 1, 1, choice("#0", "text", "Goblin"), choice("#1", "text", "Elf"));
   }
 
@@ -182,13 +182,13 @@ class CoachTest {
   }
 
   /** A folder in which the person is asked these. */
-  private static Path folder(Path folder, String... views) throws IOException {
+  static Path folder(Path folder, String... views) throws IOException {
     PersonTest.asks(folder, views);
     standIn(folder);
     return folder;
   }
 
-  private static Table table(Path folder, Pilots pilots, String coach) {
+  static Table table(Path folder, Pilots pilots, String coach) {
     Table table = PersonTest.table(folder, "me", "ai").with(pilots, Map.of(), 1, true);
     return coach.isEmpty() ? table : table.coach(coach);
   }
@@ -197,7 +197,7 @@ class CoachTest {
     return new Pilots(folder, "http://127.0.0.1:9");
   }
 
-  private static PersonTest.Game play(Path folder, Table table) {
+  static PersonTest.Game play(Path folder, Table table) {
     ExecutorService pool = Executors.newCachedThreadPool();
     return new PersonTest.Game(
         folder, table, pool, pool.submit(() -> TableTest.play(table, folder)));
@@ -208,7 +208,7 @@ class CoachTest {
   }
 
   /** Waits until the coach says this of question `decision`, and returns what it says. */
-  private static JsonNode said(PersonTest.Game game, int decision, String state) throws Exception {
+  static JsonNode said(PersonTest.Game game, int decision, String state) throws Exception {
     try {
       game.waitFor(decision);
       until(
@@ -968,7 +968,7 @@ class CoachTest {
     }
   }
 
-  private static JsonNode entry(JsonNode replay, int decision) {
+  static JsonNode entry(JsonNode replay, int decision) {
     for (JsonNode entry : replay.at("/coach/Ada/decisions")) {
       if (entry.get("decision").asInt() == decision) {
         return entry;
@@ -977,7 +977,7 @@ class CoachTest {
     throw new AssertionError("no entry " + decision + " in " + replay.get("coach"));
   }
 
-  private static String picks(String... ids) {
+  static String picks(String... ids) {
     ObjectNode said = Games.JSON.createObjectNode();
     ArrayNode picks = said.putArray("picks");
     for (String id : ids) {

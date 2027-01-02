@@ -66,6 +66,9 @@ public class ClaudeController extends PlayerControllerAi {
     /** Whether a person plays this seat, and so is asked what Forge's AI decides for others. */
     public final boolean person;
 
+    /** Set while a person scries or surveils: the answer may end with an order (spec 116). */
+    private volatile boolean ordering;
+
     /** Whether the person is asked each time the rules let them act (spec 094). */
     volatile boolean fullControl;
 
@@ -178,6 +181,19 @@ public class ClaudeController extends PlayerControllerAi {
           + (names.isEmpty() ? "" : ",\"names\":" + names);
     }
 
+    /** Of an answer to scry or surveil, only the cards that go away, as they lay. */
+    private static String unordered(String answer) {
+      String gone =
+          Arrays.stream(answer.split(";"))
+              .map(String::trim)
+              .takeWhile(x -> !x.equals("top"))
+              .filter(x -> x.matches("#\\d{1,4}"))
+              .distinct()
+              .sorted(Comparator.comparingInt(x -> Integer.parseInt(x.substring(1))))
+              .collect(Collectors.joining(";"));
+      return gone.isEmpty() ? "none" : gone;
+    }
+
     synchronized String take() {
       try {
         if (in.isEmpty()) {
@@ -192,7 +208,8 @@ public class ClaudeController extends PlayerControllerAi {
         throw new RuntimeException(e);
       }
       String x = in.poll().trim();
-      all.append("  > ").append(x).append('\n');
+      // No order is written down, neither of the top nor of the bottom.
+      all.append("  > ").append(ordering ? unordered(x) : x).append('\n');
       lines++;
       return x;
     }
@@ -476,6 +493,16 @@ public class ClaudeController extends PlayerControllerAi {
       if (takesBack && s.equalsIgnoreCase("none")) throw new TakenBack(false);
       if (s.equalsIgnoreCase("pass") && (title.startsWith("ATTACK") || title.startsWith("BLOCKS")))
         continue;
+      // A person who scries or surveils may add `top` and the order of what stays on top.
+      List<String> up = null;
+      if (seat.ordering) {
+        List<String> parts = Arrays.stream(s.split(";")).map(String::trim).toList();
+        int at = parts.indexOf("top");
+        if (at >= 0) {
+          up = parts.subList(at + 1, parts.size());
+          s = at == 0 ? "none" : String.join(";", parts.subList(0, at));
+        }
+      }
       List<Integer> r = new ArrayList<>();
       boolean ok = true;
       // A person's optional costs have a choice of that name.
@@ -495,6 +522,19 @@ public class ClaudeController extends PlayerControllerAi {
         }
       }
       boolean order = kind.equals("order");
+      if (ok && up != null) {
+        // Every card that does not go away stands after `top` exactly once.
+        List<Integer> stay = up.stream().map(x -> match(x, opts)).toList();
+        Set<Integer> told = new HashSet<>(stay);
+        told.addAll(r);
+        if (told.contains(-1)
+            || told.size() != opts.size()
+            || stay.size() != opts.size() - new HashSet<>(r).size()) {
+          err("need each one once");
+          continue;
+        }
+        onTop = stay;
+      }
       if (ok && r.size() >= min && r.size() <= max && (!order || Set.copyOf(r).size() == max))
         return r;
       if (ok) err(order ? "need each one once" : "need " + min + ".." + max + " choices");
@@ -3043,10 +3083,21 @@ public class ClaudeController extends PlayerControllerAi {
     return split(top, "GRAVEYARD (rest stays on top)");
   }
 
+  /** The order in which a person has what stays on top, as places in the question, or null. */
+  private List<Integer> onTop;
+
   ImmutablePair<CardCollection, CardCollection> split(CardCollection top, String w) {
-    CardCollection b = new CardCollection(pick("Put into " + w, top, 0, top.size())),
-        t = new CardCollection(top);
+    onTop = null;
+    seat.ordering = seat.person;
+    CardCollection b;
+    try {
+      b = new CardCollection(pick("Put into " + w, top, 0, top.size()));
+    } finally {
+      seat.ordering = false;
+    }
+    CardCollection t = new CardCollection(top);
     t.removeAll(b);
+    if (onTop != null) t = new CardCollection(onTop.stream().map(top::get).toList());
     return ImmutablePair.of(t, b);
   }
 

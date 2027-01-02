@@ -6,7 +6,9 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
@@ -197,11 +199,23 @@ final class Person {
     }
     Set<String> ids = new HashSet<>();
     question.path("choices").forEach(c -> ids.add(c.path("id").asString("")));
-    String[] picked = answer.split(";", -1);
-    return picked.length >= min
-        && picked.length <= question.path("max").asInt(0)
+    List<String> picked = new ArrayList<>(Arrays.asList(answer.split(";", -1)));
+    // The order of what stays on top follows `top` (spec 116). The table says if it is complete.
+    int top = picked.indexOf("top");
+    if (piles(question) && top >= 0 && top < picked.size() - 1) {
+      picked.remove(top);
+    }
+    return picked.size() >= min
+        && picked.size() <= question.path("max").asInt(0)
         // Each at most once: what is taken out is not there a second time.
-        && Arrays.stream(picked).allMatch(ids::remove);
+        && picked.stream().allMatch(ids::remove);
+  }
+
+  /** Whether this is the question of scry or of surveil. */
+  static boolean piles(JsonNode question) {
+    String title = question.path("title").asString("");
+    return title.startsWith("Put into GRAVEYARD (rest stays on top)")
+        || title.startsWith("Put into BOTTOM (rest stays on top)");
   }
 
   /** Why this seat cannot go on, or "". */

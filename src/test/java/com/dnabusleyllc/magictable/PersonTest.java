@@ -3122,6 +3122,135 @@ class PersonTest {
     b.game.getStack().add(sa);
   }
 
+  // ---- scry and surveil in any order, and what modes are aimed at (spec 116)
+
+  /** A board with these cards of yours on top of a library, the first on top, and one below. */
+  private static Board library(boolean both, int cards) {
+    Board b = both ? Board.twoPeople() : new Board(true);
+    for (String name : List.of("Serra Angel", "Shivan Dragon", "Air Elemental").subList(0, cards))
+      b.yourLibrary(name);
+    b.yourLibrary("Wastes");
+    return b;
+  }
+
+  /** "Scry" or "Surveil" this many of your library. */
+  private static Function<ClaudeController, Object> looking(Board b, String how, int cards) {
+    SpellAbility sa =
+        AbilityFactory.getAbility(
+            "DB$ " + how + (how.equals("Scry") ? " | ScryNum$ " : " | Amount$ ") + cards,
+            b.nowhere(b.you, "Island"));
+    sa.setActivatingPlayer(b.you);
+    return p -> {
+      sa.resolve();
+      return null;
+    };
+  }
+
+  private static List<String> names(Board b, ZoneType zone) {
+    return b.you.getCardsIn(zone).stream().map(Card::getName).toList();
+  }
+
+  @Test
+  void scryInAnyOrder() {
+    String a = "Serra Angel", d = "Shivan Dragon", e = "Air Elemental", w = "Wastes";
+    record Case(String how, int cards, String answer, List<String> library, List<String> yard) {}
+    for (Case each :
+        List.of(
+            new Case("Scry", 2, "#1", List.of(a, w, d), List.of()),
+            new Case("Scry", 2, "#0;top;#1", List.of(d, w, a), List.of()),
+            new Case("Scry", 2, "top;#1;#0", List.of(d, a, w), List.of()),
+            new Case("Scry", 2, "none", List.of(a, d, w), List.of()),
+            new Case("Scry", 2, "#1;#0", List.of(w, d, a), List.of()),
+            new Case("Scry", 2, "#0;#1", List.of(w, a, d), List.of()),
+            new Case("Scry", 3, "#2", List.of(a, d, w, e), List.of()),
+            new Case("Scry", 3, "#2;top;#1;#0", List.of(d, a, w, e), List.of()),
+            new Case("Scry", 3, "top;#2;#0;#1", List.of(e, a, d, w), List.of()),
+            new Case("Scry", 3, "none", List.of(a, d, e, w), List.of()),
+            new Case("Scry", 3, "#2;#0;top;#1", List.of(d, w, e, a), List.of()),
+            new Case("Surveil", 3, "#2", List.of(a, d, w), List.of(e)),
+            new Case("Surveil", 3, "#2;top;#1;#0", List.of(d, a, w), List.of(e)),
+            new Case("Surveil", 3, "top;#2;#1;#0", List.of(e, d, a, w), List.of()),
+            new Case("Surveil", 3, "none", List.of(a, d, e, w), List.of()))) {
+      Board b = library(false, each.cards());
+      b.ask(looking(b, each.how(), each.cards()), each.answer());
+      String what = each.how() + " " + each.cards() + " " + each.answer() + "\n" + b.text();
+      assertEquals(each.library(), names(b, ZoneType.Library), what);
+      assertEquals(each.yard(), names(b, ZoneType.Graveyard), what);
+    }
+  }
+
+  @Test
+  void aWrongOrderIsAskedAgain() throws Exception {
+    for (String how : List.of("Scry", "Surveil")) {
+      Board b = library(false, 3);
+      List<String> lay = names(b, ZoneType.Library);
+      // Missing, twice, unknown, one that goes away, two `top`, and nothing after it.
+      List<String> wrong =
+          List.of(
+              "top;#1;#0",
+              "#2;top;#1",
+              "top;#0;#0;#1;#2",
+              "top;#0;#1;#9",
+              "top;#0;#1;#2;#9",
+              "#2;top;#2;#1;#0",
+              "top;#0;top;#1;#2",
+              "top");
+      List<String> answers = new ArrayList<>(wrong);
+      answers.add("#1;top;#2;#0");
+      List<Object> questions = new ArrayList<>();
+      b.talkAlong(
+          looking(b, how, 3),
+          () -> {
+            assertEquals(lay, names(b, ZoneType.Library), how);
+            assertEquals(List.of(), names(b, ZoneType.Graveyard), how);
+            questions.add(question(b, b.views().size() - 1));
+          },
+          answers.toArray(String[]::new));
+      assertEquals(wrong.size(), b.text().split("!! need each one once", -1).length - 1, b.text());
+      assertEquals(wrong.size() + 1, questions.size(), b.text());
+      assertEquals(1, questions.stream().distinct().count(), questions.toString());
+      assertEquals(
+          how.equals("Scry")
+              ? List.of("Air Elemental", "Serra Angel", "Wastes", "Shivan Dragon")
+              : List.of("Air Elemental", "Serra Angel", "Wastes"),
+          names(b, ZoneType.Library));
+    }
+  }
+
+  @Test
+  void onlyAPersonOrdersTheTop() throws Exception {
+    Board b = new Board();
+    for (String name : List.of("Serra Angel", "Shivan Dragon")) b.yourLibrary(name);
+    List<String> lay = names(b, ZoneType.Library);
+    b.talk(looking(b, "Scry", 2), "top;#1;#0", "none");
+    assertEquals(lay, names(b, ZoneType.Library), b.text());
+    // The question that it had, and what it said of an answer that is none.
+    assertTrue(
+        b.text().contains("? Put into BOTTOM (rest stays on top)  [choose 0..2]\n    #0 Serra Angel"),
+        b.text());
+    assertTrue(b.text().contains("  > top;#1;#0\n!! no option matches 'top'\n"), b.text());
+  }
+
+  /** What the other player is told after this answer, and what is written down of it. */
+  private static List<String> after(String how, String answer) {
+    Board b = library(true, 3);
+    Duel.gather(b.game);
+    b.ask(looking(b, how, 3), answer);
+    return List.of(toThem(b), Duel.picture(b.game), Duel.log(b.game), b.text());
+  }
+
+  @Test
+  void theOrderIsSecret() {
+    // The same cards go away, in another order or with another order of those that stay.
+    for (String how : List.of("Scry", "Surveil")) {
+      assertEquals(after(how, "none"), after(how, "top;#2;#0;#1"), how);
+      assertEquals(after(how, "#2"), after(how, "#2;top;#1;#0"), how);
+    }
+    assertEquals(after("Scry", "#0;#2"), after("Scry", "#2;#0;top;#1"));
+    assertTrue(after("Scry", "#2;#0").get(3).contains("  > #0;#2\n"));
+  }
+
+
   @Test
   void chosenModesAreTold() {
     String artifacts = "Destroy all artifacts.", big = "Destroy all creatures with mana value 4 or greater.";
