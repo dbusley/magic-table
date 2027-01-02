@@ -147,8 +147,16 @@ header label{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:104
 #ch.win.large{position:fixed;left:8px;right:8px;bottom:auto;width:auto;max-width:1084px;margin:0 auto;border-radius:8px;z-index:20}#ch.large .what{flex:1 1 200px;margin:0;font-weight:600}#ch.large .coached{order:2;width:100%;margin:0;font-size:12px;color:var(--gold)}#ch.large .coached:empty{display:none}#ch.large .told{order:3;width:100%;margin:0;font-size:12px;color:var(--hit);white-space:pre-line}#ch.large .told:empty{display:none}#ask #fold.over{position:fixed;z-index:21;left:auto;bottom:auto;width:auto;margin:0}#ch.large>#paying{align-items:center;position:sticky;top:-8px;z-index:2;width:100%;flex-wrap:wrap;margin:-8px 0 0;padding:8px 170px 8px 0;background:var(--felt)}
 #ch.large button.big{width:162px;max-width:100%;padding:5px;display:flex;flex-direction:column;text-align:center;align-items:center}#ch.large button.big>span:first-child{display:block}#ch.large .cf{order:-1;width:150px;height:210px;overflow:auto;text-align:left;background:var(--card);color:var(--cink);border-radius:8px;padding:6px 8px;font-size:11px;line-height:13px;white-space:pre-line;display:flex;flex-direction:column;gap:3px}.cf>*{flex:none}.cf i{font-style:normal;color:#6b6557}.cf .size{align-self:flex-end;font-size:14px}#ch.large .cf.p{padding:0;overflow:hidden;background:none}.cf.p>:not(img){display:none}.cf>img{width:100%;height:100%;object-fit:contain}
 #ch.large [aria-pressed=true]{outline:3px solid var(--gold);outline-offset:1px}
-.piles{display:flex;gap:10px;width:100%;align-items:stretch}.pile2{flex:var(--n,1) 1 0;min-width:178px;border:1px solid var(--line);border-radius:8px;padding:6px}.pile2 .head{position:sticky;top:var(--bar,40px);z-index:1;background:var(--felt)}.pile2 .cards:empty{min-height:24px}.pile2 h3,.pile2 p{display:inline-block;margin:0 10px 4px 0;font-size:13px}.pile2 p{color:var(--dim);font-size:11.5px}.pile2 .cards{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:flex-start;min-height:60px}
-@media(max-width:899px){#ch.large button.big{width:132px}#ch.large .cf{width:120px;height:168px;font-size:10px;line-height:12px}}@media(max-width:860px){.piles{flex-direction:column}.pile2{flex:none;min-width:0}}
+.piles{display:flex;gap:10px;width:100%;align-items:stretch}.pile2{flex:var(--n,1) 1 0;display:flex;flex-direction:column;overflow:clip;min-width:178px;border:1px solid var(--line);border-radius:8px;padding:6px}.pile2 .head{position:sticky;top:var(--bar,40px);z-index:1;background:var(--felt)}.pile2 h3,.pile2 p{display:inline-block;margin:0 10px 4px 0;font-size:13px}.pile2 p{color:var(--dim);font-size:11.5px}.pile2 .cards{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:flex-start;min-height:60px}
+/* spec 115: the empty place is as large as a card. A card is dragged with a mouse, and a finger still scrolls */
+#ch.large .slot{width:162px;max-width:100%;padding:5px;display:flex;border:1px dashed var(--edge);background:none;text-align:center}#ch.large .slot>span{display:flex;flex:1;align-items:center;justify-content:center;min-height:210px;color:var(--dim)}
+.pile2 .big{cursor:grab;-webkit-user-select:none;user-select:none}.pile2 img{pointer-events:none}#ch.large .pile2 [aria-pressed]{font-weight:inherit}#ch.large .pile2 [aria-pressed]>span::before{content:none}#ch.large .carried{position:fixed;z-index:30;pointer-events:none;box-shadow:0 10px 30px #000b;border-radius:8px}.pile2.lit,.pile2.lit .head{background:var(--line)}.pile2.lit{border-color:var(--gold)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:899px){#ch.large button.big,#ch.large .slot{width:132px}#ch.large .slot>span{min-height:168px}#ch.large .cf{width:120px;height:168px;font-size:10px;line-height:12px}}/* a card that is picked up has its gold edge inside, where the heading of the pile does not cut it, also a suggested one */
+#ch.large .pile2 [aria-pressed=true]{outline:3px solid var(--gold);outline-offset:-3px}#ch.large .slot i{font-style:normal}
+/* a pile without an empty place: it is lit for a card that was picked up, and a button in its heading row does what the place does. It lies over the row, so that nothing moves */
+#ch.large .pile2 .at{order:-1;align-self:flex-end;position:sticky;top:var(--bar,40px);z-index:1;display:flex;flex:none;flex-direction:column;justify-content:center;max-width:100%;min-height:0;padding:0 4px;border:0;border-radius:4px;opacity:0;text-align:right;font-size:12px;color:var(--gold);background:var(--felt)}#ch.large .pile2 .at>span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#ch.large .pile2 .at.said,#ch.large .pile2 .at:focus-visible{opacity:1}#ch.large .pile2 .at:focus-visible{outline-offset:-2px}#ch.large .pile2 .at:not(.said):not(:focus-visible){pointer-events:none}/* unseen, it leaves the heading to the mouse */.pile2.takes,.pile2.takes .head,#ch.large .pile2.takes .at,#ch.large .pile2.lit .at{background:var(--line)}.pile2.takes{border-color:var(--gold)}
+/* from 5 cards on a narrow window has three beside each other, so that both piles and their places are in sight on a phone */
+@media(max-width:860px){.piles{flex-direction:column}.pile2{flex:none;min-width:0}#ch.large .many button.big,#ch.large .many .slot{width:100px;padding:3px}#ch.large .many .slot>span{min-height:129px}#ch.large .many .cf{width:92px;height:129px}#ch.large .many .cf:not(.p){padding:4px 5px}}
 /* an ability is no spell, modes, what was chosen, and backs for a hidden hand */
 #ask .st.ab,.st.ab{display:block;position:relative;border:0;border-left:4px solid var(--block);border-radius:2px;white-space:normal}.st.ab>em{display:block;font-size:11px;line-height:13px}.st.ab>span{display:block;font-size:13px;line-height:15px}#ask .st.ab.p,.st.ab.p{padding-left:36px;min-height:38px}.st.ab>img{position:absolute;left:3px;top:3px;width:26px;height:36px;object-fit:contain}
 .st>.mo{display:block;flex:0 0 100%;min-width:0;font-weight:400}.st:has(>.mo),#ask .st:has(>.mo){display:flex;flex-wrap:wrap;column-gap:4px;white-space:normal}.st>.mo::before{content:"\2022  "}#ask .list.roomy>.st:has(>.mo){display:flex}#ask .st:has(>.mo){padding-block:1px;font-size:11px;line-height:12px}
@@ -1545,6 +1553,7 @@ if(on){box.insertBefore(m,$('#words'));t.append(box,$('#phases'),$('.me'),$('#fo
 function panel(){again();const box=$('#ask'),on=!!(G.me&&!G.old&&!idle&&(G.part||G.result||ended())),q=G.q;
 box.hidden=!on;box.classList.toggle('off',!!lost);const give=$('#concede'),onIt=document.activeElement==give||$('#sure').open&&$('#yes').textContent=='Concede';give.hidden=!on||!G.part;const full=$('#full'),onFull=document.activeElement==full;full.hidden=give.hidden;full.setAttribute('aria-pressed',!!G.full);$('#fullsaid').hidden=full.hidden||!G.full;$('#forge').hidden=!on;document.body.classList.toggle('seated',on);middle(on);
 if(sure&&!sure.holds()){sure=null;$('#sure').close()}
+if(drag&&!(on&&openQuestion()===drag.q))lift();
 if(!on){key=null;$('#since').hidden=true;closeList();coachShow();yours(false,false);return}
 // a question that Forge answers is not shown
 const open=!!q&&!q.done&&!q.gone&&!q.auto,now=stepping()&&live&&playing?'steps':!G.part?'over':!(live&&playing)?(q&&q.auto?'wait':'back'):open?q:'wait';
@@ -1621,7 +1630,12 @@ const click=kind!='priority'&&all.length&&all.every(e=>!needsButton(e,view))?kin
 if(shape(view)=='piles')return w.text;
 if(shape(view)=='cards'&&w.to<2)return w.text+(/[.?!:]$/.test(w.text)?'':'.')+(w.from?' Pick 1.':' Pick up to 1.');
 return w.text+((click||shape(view))&&!/[.?!:]$/.test(w.text)?'.':'')+click+(w.to>1&&!view.question.total&&!/attack|block|order/.test(kind)?w.from==w.to?` Pick ${w.to}.`:w.from?` Pick ${w.from} to ${w.to}.`:` Pick up to ${w.to}.`:'')}
-function build(q){const ch=$('#ch'),pass=$('#pass');ch.textContent='';pass.textContent='';$('#count').textContent='';ch.style.minHeight=ch.style.top=ch.style.bottom='';refresh=room=()=>{};picks=null;ch.classList.toggle('whole',!!q.view&&!q.view.error&&/^(PAY|EXTRA) for /.test(q.view.question.title||''));
+// The card of a pile that the mouse holds (spec 115), and what sizes the empty places once the large window is laid out
+let drag=null,fitBoxes=()=>{};
+// it goes back, and true says that it had left its place
+function lift(){const d=drag;drag=null;if(!d||!d.carried)return false;d.b.style.opacity='';d.carried.remove();for(const p of d.sides)p.classList.remove('lit');return true}
+addEventListener('keydown',e=>{if(e.key!='Escape')return;if(drag){if(lift())e.preventDefault();return}const q=openQuestion();if(q&&q.held){q.held='';panel()}});
+function build(q){const ch=$('#ch'),pass=$('#pass');fitBoxes=()=>{};ch.textContent='';pass.textContent='';$('#count').textContent='';ch.style.minHeight=ch.style.top=ch.style.bottom='';refresh=room=()=>{};picks=null;ch.classList.toggle('whole',!!q.view&&!q.view.error&&/^(PAY|EXTRA) for /.test(q.view.question.title||''));
 const ordered=q=='wait'&&G.q&&G.q.auto&&G.q.done?G.q:null;tellSince(ordered||(typeof q=='string'||q.view.error?null:q),!!ordered);
 // the opponent's moves one by one, and no choice until they had their time
 if(q=='steps'){const left=el('p');ch.append(left);const b=el('button','','Skip');b.type='button';b.onclick=e=>{if(!(e&&e.detail>1))skip()};ch.append(b);
@@ -1695,16 +1709,68 @@ if(first)room=()=>{const was=q.picked,show=()=>{for(const m of marks)m()};ch.sty
 function face(card,view){const e=el('div','cf'),r=textOf({n:card.name||'',now:card.now,ty:card.type},Object.assign({},view.cards,G.cards));
 if(card.name)e.dataset.n=card.name;e.append(el('b','',card.name?r.name+(r.cost?'  '+r.cost:''):'A face-down card'),el('i','',r.type),el('span','',r.text));
 if(card.creature)e.append(el('b','size',`${card.power||0}/${card.toughness||0}`));return e}
-// Surveil and scry: two piles, and a click moves a card to the other one. What is picked is what goes away
-function piles(q,view,change,add,marks,ch){const words=piled2(view),box=el('div','piles'),all=view.question.choices;
-const heads=['Keep on top',words.head],[keep,gone]=heads.map(head=>{const pile=el('div','pile2'),title=el('div','head'),cards=el('div','cards');pile.setAttribute('role','group');pile.setAttribute('aria-label',head);title.append(el('h3','',head));pile.append(title,cards);box.append(pile);return cards});
-const first=el('p','','The first one is drawn first');keep.parentNode.querySelector('.head').append(first);
-const buttons=all.map(c=>{const b=add(keep,'','',()=>change(q.picked.includes(c.id)?q.picked.filter(i=>i!==c.id):q.picked.concat(c.id)));
-b.className='big';b.append(face(c.card,view));b.advice=c.id;if(c.card.name){b.dataset.n=c.card.name;b.now=c.card.now;b.ty=c.card.type}return b});
-ch.append(box);marks.push(()=>{first.hidden=all.length-q.picked.length<2;
-[keep,gone].forEach((cards,i)=>{const n=i?q.picked.length:all.length-q.picked.length;cards.parentNode.querySelector('h3').textContent=`${heads[i]} (${n})`;cards.parentNode.style.setProperty('--n',n||1)});all.forEach((c,i)=>{const away=q.picked.includes(c.id),into=away?gone:keep,b=buttons[i];
-b.setAttribute('aria-label',`${all[i].card.name||'A face-down card'}, ${away?words.is:'on top'}. Press to ${away?'keep it on top':'put it '+words.to}`);
-if(b.parentNode===into)return;const had=document.activeElement===b;into.insertBefore(b,[...into.children].find(x=>buttons.indexOf(x)>i)||null);if(had)b.focus()})})}
+// Surveil and scry: two piles. A card is dragged to the other one, or picked up with a click and put down on the empty
+// place there (spec 115). What is picked is what goes away
+function piles(q,view,change,add,marks,ch){const words=piled2(view),all=view.question.choices,box=el('div',all.length>4?'piles many':'piles'),say=el('div','sr'),NONE='Click a card first, or drag it here.';
+const name=c=>c.card.name||'a face-down card',away=c=>q.picked.includes(c.id)?1:0;
+// the place that was clicked with no card to take, and what it says
+let asked=-1,why='';say.setAttribute('role','status');
+const heads=['Keep on top',words.head],sides=heads.map(head=>{const pile=el('div','pile2'),title=el('div','head'),cards=el('div','cards');pile.setAttribute('role','group');pile.setAttribute('aria-label',head);title.append(el('h3','',head));pile.append(title,cards);box.append(pile);return pile}),[keep,gone]=sides.map(p=>p.lastChild);
+const first=el('p','','The first one is drawn first');sides[0].firstChild.append(first);
+const may=()=>read()&&!q.sent;
+const move=c=>{q.held='';asked=-1;change(away(c)?q.picked.filter(i=>i!==c.id):q.picked.concat(c.id));buttons[all.indexOf(c)].focus()};
+// what a click on the empty place of a pile would take: the card that was picked up, or the only one
+const one=()=>all.find(c=>c.id===q.held)||(all.length==1?all[0]:null),takes=i=>{const c=one();return c&&away(c)!=i?c:null};
+const place=i=>{if(!may())return;const c=one();if(c&&away(c)!=i)return move(c);asked=i;why=c?`${name(c)[0].toUpperCase()+name(c).slice(1)} is already here.`:NONE;panel()};
+const under=e=>{const at=document.elementFromPoint(e.clientX,e.clientY);return at&&at.closest('.pile2')};
+const buttons=all.map(c=>{const b=add(keep,'','',e=>{
+// the click that ends a drag is none
+if(b.dragged&&e&&e.detail){b.dragged=false;return}if(!may())return;q.held=q.held===c.id?'':c.id;asked=-1;panel();if(q.held)reveal(1-away(c))});
+b.className='big';b.append(face(c.card,view));b.advice=c.id;if(c.card.name){b.dataset.n=c.card.name;b.now=c.card.now;b.ty=c.card.type}
+b.ondragstart=e=>e.preventDefault();
+// a finger scrolls the page, so it does not drag
+b.onpointerdown=e=>{b.dragged=false;if(e.pointerType=='touch'||e.button||!may())return;drag={q,b,sides,x:e.clientX,y:e.clientY};if(b.setPointerCapture)b.setPointerCapture(e.pointerId)};
+b.onpointermove=e=>{const d=drag;if(!d||d.b!==b)return;
+if(!d.carried){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;const card=b.querySelector('.cf'),at=card.getBoundingClientRect();d.dx=d.x-at.left;d.dy=d.y-at.top;
+d.carried=el('div','carried');d.carried.append(card.cloneNode(true));box.append(d.carried);b.style.opacity='0';b.dragged=true;q.held='';asked=-1;hide();panel()}
+d.carried.style.left=e.clientX-d.dx+'px';d.carried.style.top=e.clientY-d.dy+'px';const over=under(e);for(const p of sides)p.classList.toggle('lit',p===over)};
+b.onpointerup=e=>{if(!drag||drag.b!==b)return;const to=under(e);if(lift()&&may()&&openQuestion()===q&&to===sides[1-away(c)])move(c)};
+b.onpointercancel=b.onlostpointercapture=()=>{if(drag&&drag.b===b)lift()};return b});
+// a pile without an empty place has a button in its heading row that does what the place does. It comes after the cards, as the
+// place does, so that Tab goes the same way
+const slots=[],notes=[];sides.forEach((pile,i)=>{const act=e=>{if(!(e&&e.detail>1))place(i)},[s,n]=[pile.lastChild,pile].map(into=>add(into,'','',act));s.className='slot';s.firstChild.append(el('i'));n.className='at';n.hidden=true;slots.push(s);notes.push(n);
+// its free area does the same, for where it has no room
+pile.onclick=e=>{if(!(e&&(e.detail>1||e.target.closest('.big,.slot,.at'))))place(i)}});
+ch.append(box,say);
+fitBoxes=()=>{let put='';const had=document.activeElement;slots.forEach((s,i)=>{const last=[...s.parentNode.children].filter(x=>x!==s).pop(),high=Math.max(0,...buttons.map(b=>b.offsetHeight));
+if(high)s.style.height=high+'px';s.hidden=false;if(last&&s.offsetTop>last.offsetTop)s.hidden=true;
+// without the place, its pile is lit for the card that was picked up, and the button in its heading row has the words of the place
+const pile=sides[i],[head,h,n]=[pile.firstChild,pile.firstChild.firstChild,notes[i]],c=takes(i),lit=s.hidden&&!!c&&c.id===q.held,text=s.firstChild.firstChild.textContent;
+pile.classList.toggle('takes',lit);if(lit)put=text;n.hidden=!s.hidden;n.firstChild.textContent=text;n.setAttribute('aria-label',s.getAttribute('aria-label'));
+// it is seen when it has something to say, and with the keyboard's focus
+n.classList.toggle('said',asked==i||lit);
+// the focus goes with it when room is made or lost
+if(had===(s.hidden?s:n))(s.hidden?n:s).focus({preventScroll:true});
+// beside the heading, or over it where there is no room for that. It takes no height
+if(s.hidden){n.style.height=head.offsetHeight-4+'px';n.style.marginBottom=4-head.offsetHeight+'px';n.style.marginLeft=n.style.alignSelf='';
+const beside=h.offsetWidth+8;n.style.marginLeft=(beside+n.offsetWidth<=head.offsetWidth?beside:0)+'px';n.style.alignSelf='stretch'}});
+// written only when the words change, or a screen reader may say them again at every redraw
+const line=asked<0?put:why;if(say.textContent!=line)say.textContent=line};
+// on a pick: what says where the card can go is brought into sight. Nothing scrolls while 44 pixels of it and its words can
+// be seen below the buttons, and else by as little as will do. At once: every answer of the server lays the window out again
+const reveal=i=>{const s=slots[i],head=sides[i].firstChild,[shown,words]=s.hidden?[head,notes[i]]:[s,s.firstChild.firstChild];
+const a=shown.getBoundingClientRect(),w=words.getBoundingClientRect(),need=Math.min(44,a.height),low=Math.min(ch.getBoundingClientRect().bottom,innerHeight)-1;
+// over a place lies the heading of its pile, once that has reached the buttons
+const top=$('#paying').getBoundingClientRect().bottom+(s.hidden?0:head.getBoundingClientRect().height);
+const down=Math.max(a.top+need,w.bottom)-low,up=top-Math.min(a.bottom-need,w.top);
+if(down>0)ch.scrollTop+=Math.ceil(down);else if(up>0)ch.scrollTop-=Math.ceil(up)};
+marks.push(()=>{first.hidden=all.length-q.picked.length<2;
+[keep,gone].forEach((cards,i)=>{const n=i?q.picked.length:all.length-q.picked.length;sides[i].querySelector('h3').textContent=`${heads[i]} (${n})`;sides[i].style.setProperty('--n',n||1)});all.forEach((c,i)=>{const to=away(c),into=to?gone:keep,b=buttons[i],held=q.held===c.id;
+b.setAttribute('aria-pressed',held);b.setAttribute('aria-label',`${c.card.name||'A face-down card'}, ${to?words.is:'on top'}${held?', picked up. Press to put it down':'. Press to pick it up'}`);
+if(b.parentNode===into)return;const had=document.activeElement===b;into.insertBefore(b,[...into.children].find(x=>buttons.indexOf(x)>i)||slots[to]);if(had)b.focus()});
+slots.forEach((s,i)=>{const c=takes(i),text=asked==i?why:c&&c.id===q.held?`Put ${name(c)} here`:'Put a card here';
+s.firstChild.firstChild.textContent=text;s.setAttribute('aria-label',asked!=i&&c?`Put ${name(c)} here`:text)});
+fitBoxes()})}
 // The list of card names under the box (spec 086), with room for eight from the start. Returns what brings it up to date
 function nameList(q,box){
 const ch=$('#ch'),names=q.names,wrong=el('p'),list=el('div'),fits=el('p');let lines=[],was;
@@ -1757,7 +1823,7 @@ high=Math.max(200,(foot>top+200?Math.min(innerHeight,foot):innerHeight)-top-4);c
 // the total of a cost and the answers about an extra one must not go under the header, which a narrow page keeps over the board
 if(costs(q.view)||extra(q.view))high=Math.min(high,Math.max(100,ch.getBoundingClientRect().bottom-$('header').getBoundingClientRect().bottom));ch.style.maxHeight=high+'px';if(q.folded)ch.hidden=true;else if(!shape(q.view))room();ch.scrollTop=top;
 // the headings of the piles stay below the buttons
-if(shape(q.view))ch.style.setProperty('--bar',($('#paying').offsetHeight||8)-8+'px')}
+if(shape(q.view)){ch.style.setProperty('--bar',($('#paying').offsetHeight||8)-8+'px');fitBoxes()}}
 // the large window lies over the strip, so the button that folds it stands on it
 if(win&&!q.folded&&shape(q.view)){const r=ch.getBoundingClientRect();fold.classList.add('over');fold.style.top=r.top+8+'px';fold.style.right=innerWidth-r.right+24+'px'}}
 fold.hidden=!win;fold.textContent=win&&q.folded?'Show the choices':'Hide the choices';fold.setAttribute('aria-expanded',win&&!q.folded);
@@ -1995,7 +2061,7 @@ if(shows){t.className='p';t.append(picture(k),box)}hover=k?at:null;t.style.displ
 // the stack is read while its card is shown: the window stands beside it, or else over or under it
 const list=x.closest&&x.closest('#mid .st')&&x.closest('.list');if(list){const r=list.getBoundingClientRect();if(r.right+8+w<=innerWidth){left=r.right+8;top=Math.min(at.top,innerHeight-h-8)}else top=r.top-h-8>=8?r.top-h-8:r.bottom+8}
 t.style.left=Math.max(8,Math.min(innerWidth-w-8,left))+'px';t.style.top=Math.max(8,top)+'px'}
-addEventListener('mousemove',e=>{if(e.target.closest&&e.target.closest('#heap'))return;const x=e.target.closest&&e.target.closest('[data-why],[data-n],[data-list]');mouse=e.clientX+','+e.clientY;if(x&&x.dataset.why){tell(x);return}const o=e.target.closest&&e.target.closest('#ch button');if(long(o)){tell(o);return}if(!x||(!x.dataset.n&&!x.dataset.list)||listing&&listing.at.contains(x)){rest();return}if(mouse==still)return;still='';point({x,n:x.dataset.n,left:e.clientX,top:e.clientY})});
+addEventListener('mousemove',e=>{if(drag&&drag.carried||e.target.closest&&e.target.closest('#heap'))return;const x=e.target.closest&&e.target.closest('[data-why],[data-n],[data-list]');mouse=e.clientX+','+e.clientY;if(x&&x.dataset.why){tell(x);return}const o=e.target.closest&&e.target.closest('#ch button');if(long(o)){tell(o);return}if(!x||(!x.dataset.n&&!x.dataset.list)||listing&&listing.at.contains(x)){rest();return}if(mouse==still)return;still='';point({x,n:x.dataset.n,left:e.clientX,top:e.clientY})});
 let last=0;setInterval(()=>{if(G.live||!G.id||want=='live'||idle||lost)poll()},500);setInterval(()=>{tick();fetchPicture();if(playing&&!live&&Date.now()-last>=+$('#speed').value){last=Date.now();if(at<G.frames.length-1)onward();else if(!G.live&&G.frames.length){playing=false;draw()}}},50);
 const M=$('#menu'),B=$('#builder'),T=$('#b_text'),GONE='Magic Table is not running any more. Start it again.';let O={launch:false},asked=false,touched=false,closed='',starts=0;
 function fill(s,items,def){const was=s.value;s.textContent='';for(const[v,n]of items){const o=el('option','',n);o.value=v;s.append(o)}const has=v=>items.some(x=>x[0]==v);s.value=touched&&has(was)?was:has(def)?def:items[0]?items[0][0]:''}
