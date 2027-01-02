@@ -2,7 +2,7 @@
 id: "109-faster-tests"
 title: "Faster tests, on GitHub and on the Mac"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "010-pull-request-checks"
   - "016-java-tests"
