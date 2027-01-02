@@ -145,14 +145,16 @@ const LOOK=`(()=>{const q=s=>document.querySelector(s),style=(s,p)=>q(s)&&getCom
 // every picture that the board asks for has come, and the cards have their sizes. On a busy computer they come late
 const PICTURED=`!asking&&withPictures().every(e=>{const k=keyOf(e.dataset.n);return!k||typeof pics[k]=='boolean'})`;
 // The effects last 0.6 s, and a busy computer reads too late. So before a change the page's clock stands, its timers of
-// that length wait, and each animation is paused in its middle as soon as it is there. goOn() lets all of it go on
+// that length wait, and each animation is paused in its middle as soon as it is there. goOn() lets all of it go on.
+// The 600 is the time that viewer.html gives an effect, and has to follow it
 const HOLD=`(()=>{const clock=Date.now,now=clock(),timer=window.setTimeout,late=[],held=new Set();
   Date.now=()=>now;window.setTimeout=(f,ms,...a)=>ms==600?(late.push(f),0):timer(f,ms,...a);
   const watch=new MutationObserver(()=>{for(const a of document.getAnimations())if(a.animationName&&!held.has(a)){held.add(a);a.pause();a.currentTime=300}});
   watch.observe(document,{subtree:true,childList:true,attributes:true});
-  // the colour of a life total fades back after the effects. That too is brought to its end, as a busy computer draws late
+  // the colour of a life total fades back after the effects. A short fade is brought to its end, as a busy
+  // computer draws late. A long one is left, so that it is noticed
   window.goOn=()=>{watch.disconnect();Date.now=clock;window.setTimeout=timer;for(const a of held)if(a.playState=='paused')a.play();late.forEach(f=>f());
-    for(const a of document.getAnimations())if(a instanceof CSSTransition)a.finish()}})()`;
+    for(const a of document.getAnimations())if(a instanceof CSSTransition&&a.effect.getComputedTiming().endTime<=200)a.finish()}})()`;
 // the copies that lie on a card
 const ON=`[...document.querySelectorAll('#fx .ghost')].flatMap(g=>{const a=g.getBoundingClientRect();return[...document.querySelectorAll('#table .c,#table .ld')].filter(c=>{const b=c.getBoundingClientRect();return a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1}).map(c=>c.dataset.n||c.textContent)})`;
 // the second creature of each half leaves and the next slides into its place, then the last of each
