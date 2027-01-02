@@ -4,6 +4,47 @@ import os, re, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# Each job of the workflow, whole: a step, a limit or a version cannot change unseen.
+PYTHON = """    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.9', '3.13']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: node --version
+      - run: make verify-python
+      - run: test ! -e runtime
+"""
+
+JAVA = """    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.9'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - run: ./gradlew testClasses
+      - run: make java-test
+      - run: test ! -e runtime
+"""
+
 
 def read(*path):
     with open(os.path.join(ROOT, *path), encoding='utf-8') as f:
@@ -25,45 +66,51 @@ class Workflow(unittest.TestCase):
         self.assertEqual(
             block(self.text, 'on'), ['  pull_request:', '  push:', '    branches: [main]']
         )
-        self.assertIn("        python: ['3.9', '3.13']\n", self.text)
-        self.assertIn('python-version: ${{ matrix.python }}\n', self.text)
-        runs = re.findall(r'(?m)^\s+(?:- )?run:\s*(.*)$', self.text)
-        self.assertEqual(
-            runs, ['node --version', './gradlew testClasses', 'make verify', 'test ! -e runtime']
+        head, jobs = self.text.split('\njobs:\n')
+        self.assertTrue(head.startswith('name: verify\n'))
+        parts = re.split(r'(?m)^  ([\w-]+):\n', jobs)
+        self.assertEqual(parts[0], '')
+        self.assertEqual(dict(zip(parts[1::2], parts[2::2])), {'python': PYTHON, 'java': JAVA})
+        self.assertEqual(parts[1::2], ['python', 'java'])
+        self.assertNotRegex(
+            self.text, r'(?m)^\s+(- )?(needs|if|continue-on-error|exclude|include):'
         )
-        steps = re.findall(r'(?m)^      - (?:uses|run):\s*(.*)$', self.text)
-        self.assertEqual(
-            steps,
-            [
-                'actions/checkout@v7',
-                'actions/setup-python@v7',
-                'actions/setup-node@v7',
-                'actions/setup-java@v6',
-                *runs,
-            ],
-        )
-        self.assertIn(
-            "      - uses: actions/setup-java@v6\n        with:\n"
-            "          distribution: temurin\n          java-version: '21'\n"
-            "          cache: gradle\n",
-            self.text,
-        )
-        self.assertNotRegex(self.text, r'(?m)^\s+(- )?(if|continue-on-error|exclude|include):')
 
     def test_read_only(self):
         self.assertEqual(block(self.text, 'permissions'), ['  contents: read'])
         self.assertEqual(len(re.findall(r'permissions', self.text)), 1)
         self.assertNotRegex(self.text, r'(?i)secrets|token|pull_request_target')
+        used = re.findall(r'uses:\s*(\S+)', self.text)
         self.assertEqual(
-            sorted(re.findall(r'uses:\s*(\S+)', self.text)),
-            [
+            set(used),
+            {
                 'actions/checkout@v7',
                 'actions/setup-java@v6',
                 'actions/setup-node@v7',
                 'actions/setup-python@v7',
-            ],
+            },
         )
-        self.assertIn('persist-credentials: false\n', self.text)
+        self.assertEqual(
+            self.text.count('persist-credentials: false\n'), used.count('actions/checkout@v7')
+        )
+
+    def test_jobs_run_all_of_verify(self):
+        make = read('Makefile')
+
+        def steps(target):
+            found = re.findall(rf'(?m)^{target}:(.*)$', make)
+            self.assertEqual(len(found), 1, target)
+            return found[0].split()
+
+        self.assertEqual(steps('verify'), ['compile', 'shell', 'spec', 'test', 'java-test'])
+        self.assertEqual(steps('verify-python'), [s for s in steps('verify') if s != 'java-test'])
+        self.assertIn('verify-python', steps(r'\.PHONY'))
+
+        # What the jobs run with make, with the steps of a target that only gathers others.
+        ran = set()
+        for target in re.findall(r'(?m)^\s+(?:- )?run: make (\S+)$', self.text):
+            ran |= set(steps(target)) if target == 'verify-python' else {target}
+        self.assertEqual(ran, set(steps('verify')))
 
 
 class Skill(unittest.TestCase):

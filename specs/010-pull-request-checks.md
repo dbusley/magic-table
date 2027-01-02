@@ -1,7 +1,7 @@
 ---
 id: "010-pull-request-checks"
 title: "Checks and reviews on pull requests"
-version: 3
+version: 4
 status: implemented
 depends_on:
   - "000-baseline"
@@ -48,9 +48,9 @@ Today the gate runs only when somebody remembers to run it, on one computer with
     permissions:
       contents: read
     jobs:
-      verify:
+      python:
         runs-on: ubuntu-24.04
-        timeout-minutes: 10
+        timeout-minutes: 15
         strategy:
           fail-fast: false
           matrix:
@@ -65,13 +65,26 @@ Today the gate runs only when somebody remembers to run it, on one computer with
           - uses: actions/setup-node@v7
             with:
               node-version: lts/*
+          - run: node --version
+          - run: make verify-python
+          - run: test ! -e runtime
+      java:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        steps:
+          - uses: actions/checkout@v7
+            with:
+              persist-credentials: false
+          - uses: actions/setup-python@v7
+            with:
+              python-version: '3.9'
           - uses: actions/setup-java@v6
             with:
               distribution: temurin
               java-version: '21'
-          - run: node --version
+              cache: gradle
           - run: ./gradlew testClasses
-          - run: make verify
+          - run: make java-test
           - run: test ! -e runtime
 
 These four actions are GitHub's own, and they run only on GitHub. The versions are quoted because YAML reads a bare `3.10` as `3.1`.
@@ -109,7 +122,7 @@ It prints one line per step. A refusal is one line that starts with `finish: `, 
 
 **`specs/README.md`**, steps 4 and 5 of the loop become:
 
-> 4. **Open a pull request**, when the owner asks for one. GitHub runs `make verify` on Python 3.9 and 3.13, with Java 21. Any manual checks are done.
+> 4. **Open a pull request**, when the owner asks for one. GitHub runs all of `make verify`: the Python tests on Python 3.9 and 3.13, and the Java tests with Java 21. Any manual checks are done.
 > 5. **Review.** `/review-spec ID` compares the branch with the spec and reports. It fixes nothing.
 > 6. **Merge.** The owner reads the diff and the report, and merges with a merge commit, not a squash or a rebase. Merging is the decision that the spec is implemented. *Human gate.*
 > 7. **Finish.** The owner, or an agent once the owner has merged the pull request, runs `git pull`, `make finish SPEC=NNN` and `git push origin main`. It sets `status: implemented` and deletes the local branch and its worktree. An agent first checks that `git log origin/main..main` shows only the status commit, and pushes nothing else.
@@ -120,7 +133,7 @@ It prints one line per step. A refusal is one line that starts with `finish: `, 
 
 ### The workflow
 
-It runs for every pull request, from a fork too, and for every push to `main`. It uses no secrets and its token can only read. `node --version` makes the job fail if Node is missing. Without it, the viewer tests would be skipped and the job would still pass. `./gradlew testClasses` compiles before the gate, so a failure there is easy to tell from a failed test (spec 016). The last step fails the job if anything has made a `runtime/` folder.
+It runs for every pull request, from a fork too, and for every push to `main`. It uses no secrets and its token can only read. Since spec 109 the gate runs in two jobs that do not wait for each other: `python`, once for each Python version, runs `make verify-python`, and `java` runs `make java-test`. `node --version` makes a `python` job fail if Node is missing. Without it, the viewer tests would be skipped and the job would still pass. In the `java` job, `./gradlew testClasses` compiles before the tests, so a failure there is easy to tell from a failed test (spec 016). The last step of each job fails it if anything has made a `runtime/` folder.
 
 ### `make finish`
 
@@ -169,12 +182,12 @@ The denied tools stop ordinary edits, but a shell command can still write. For t
 
 `tests/test_finish.py` builds a small repository in a temporary folder, with its own `Makefile`, and never touches this one.
 
-- **AC-1** The workflow runs on pull requests and on pushes to `main` only, on Python 3.9 and 3.13, runs `node --version` and `./gradlew testClasses` before `make verify`, and `test ! -e runtime` after it.
+- **AC-1** The workflow runs on pull requests and on pushes to `main` only, runs `node --version` and `make verify-python` on Python 3.9 and 3.13, runs `./gradlew testClasses` and `make java-test` with Java 21, and ends each job with `test ! -e runtime`.
   Check: tests/test_reviews.py::Workflow.test_when_and_what
 - **AC-2** The workflow's only permission is `contents: read`. It names no secret, does not use `pull_request_target`, and uses only the four actions above.
   Check: tests/test_reviews.py::Workflow.test_read_only
-- **AC-3** On GitHub, both jobs pass and no test is skipped.
-  Check: manual: open the pull request for this spec and read the log of both jobs. Each must end with "OK", with no "skipped" after it.
+- **AC-3** On GitHub, all three jobs pass. The only tests that are skipped are those that need a headless browser, which GitHub does not have, and one that needs a disk that ignores case.
+  Check: manual: open the pull request for this spec and read the log of the three jobs. Each `python` job must end without a failure, and skip no more tests than the last run on `main`, unless the pull request adds tests of that kind.
 - **AC-4** After a merge, `finish` changes only the status line, commits, and removes the branch and its worktree. It works without a worktree too.
   Check: tests/test_finish.py::Finish.test_after_a_merge
 - **AC-5** Another file that was staged before is still staged after, and is not in the commit.
