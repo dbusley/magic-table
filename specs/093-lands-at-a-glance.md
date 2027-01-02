@@ -2,7 +2,7 @@
 id: "093-lands-at-a-glance"
 title: "Lands: what is untapped, and which mana it gives"
 version: 4
-status: approved
+status: implemented
 depends_on:
   - "075-see-what-a-card-really-is"
   - "077-see-that-something-happened"
