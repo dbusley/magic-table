@@ -7744,17 +7744,23 @@ SCENARIOS.theEmptyPlace=async()=>{
     await P.press(slotsOf(P)[1]);eq([inPiles(P),texts(),said()],[[['Shock'],['Opt']],['Put a card here','Put a card here'],'']);
     // a pile whose place has no room, as where it would stand on a second line, says it in its heading row and is lit
     for(const s of slotsOf(P))s.offsetTop=60;
-    const notes=()=>sidesOf(P).map(p=>{const n=p.querySelector('.at');return n.hidden?'':n.textContent}),lit=()=>sidesOf(P).map(p=>p.classList.contains('takes'));
+    const notes=()=>sidesOf(P).map(p=>{const n=p.querySelector('.at');return n.classList.contains('said')?n.textContent:''}),lit=()=>sidesOf(P).map(p=>p.classList.contains('takes'));
     await P.press(cardOf(P,'Opt'));await P.press(cardOf(P,'Opt'));
     eq([slotsOf(P).map(s=>s.hidden),notes(),lit(),said()],[[true,true],['',''],[false,false],'']);
     await P.click(sidesOf(P)[0]);eq([notes(),lit(),said()],[[NONE,''],[false,false],NONE]);
     await P.press(cardOf(P,'Opt'));
     eq([notes(),lit(),said()],[['Put Opt here',''],[true,false],'Put Opt here']);
-    // a screen reader has it from the status line alone
-    for(const p of sidesOf(P))eq(p.querySelector('.at').getAttribute('aria-hidden'),'true');
+    // the button there has the words and the label of the place, and is no second status line
+    const ats=()=>sidesOf(P).map(p=>p.querySelector('.at')),names=all=>all.map(e=>[e.textContent,e.getAttribute('aria-label')]);
+    eq([ats().map(n=>n.hidden),names(ats())],[[false,false],names(slotsOf(P))]);
+    eq(ats().flatMap(n=>[n,...n.children]).map(e=>e.getAttribute('role')||e.getAttribute('aria-live')),[null,null,null,null]);
+    eq(P.$('#ch').querySelectorAll('div').filter(e=>e.getAttribute('role')=='status').length,1);
     await P.click(sidesOf(P)[1]);eq([notes(),lit(),said()],[['Put Opt here',HERE],[true,false],HERE]);
-    sidesOf(P)[0].onclick({target:sidesOf(P)[0].querySelector('.at'),detail:1});await settle();
+    await P.press(sidesOf(P)[0].querySelector('.at'));
     eq([inPiles(P),notes(),lit(),said()],[[['Opt','Shock'],[]],['',''],[false,false],'']);
+    // a click on the button moves the card once, and the pile it lies in does nothing more
+    const at=ats()[1];await P.press(cardOf(P,'Opt'));sidesOf(P)[1].onclick({target:at.children[0],detail:1});await settle();eq(inPiles(P),[['Opt','Shock'],[]]);
+    await P.press(at);eq([inPiles(P),said()],[[['Shock'],['Opt']],'']);
     // a card face down has no name
     await comes(P,pickFrom([lib(1,'')],'Put into GRAVEYARD (rest stays on top)',0,1),7);
     await P.press(slotsOf(P)[0]);eq(said(),'A face-down card is already here.');
@@ -7782,6 +7788,26 @@ SCENARIOS.pilesWithTheKeyboard=async()=>{
     // a card face down has no name
     await comes(P,pickFrom([lib(1,'')],'Put into GRAVEYARD (rest stays on top)',0,1),7);
     eq([label(slotsOf(P)[1]),label(bigs(P)[0])],['Put a face-down card here','A face-down card, on top. Press to pick it up']);
+    // where a place has no room, the button in the heading row does what it does. Tab comes to it after the cards, as to the
+    // place
+    await comes(P,pickFrom([lib(1,'Opt'),lib(2,'Shock'),lib(3,'Duress')],'Put into GRAVEYARD (rest stays on top)',0,3),8);
+    const ats=()=>sidesOf(P).map(p=>p.querySelector('.at')),hidden=()=>[slotsOf(P)[1].hidden,ats()[1].hidden];eq(ats().map(n=>n.hidden),[true,true]);
+    for(const p of sidesOf(P))eq([p.children.at(-1).className,p.querySelectorAll('.at').length],['at',1]);
+    for(const b of ats())eq([b.tagName,b.getAttribute('type')||b.type,b.getAttribute('tabindex')],['BUTTON','button',null]);
+    await moved(P,'Duress');for(const s of slotsOf(P))s.offsetTop=60;
+    await P.press(cardOf(P,'Opt'),0);const at=ats()[1];eq([hidden(),label(at)],[[true,false],'Put Opt here']);
+    await P.press(at,0);eq([inPiles(P),P.document.activeElement===cardOf(P,'Opt')],[[['Shock'],['Opt','Duress']],true]);
+    // with none picked up it says why, and keeps the focus while the page is drawn again
+    at.focus();await P.press(at,0);await P.pass(1600);
+    eq([label(at),P.document.activeElement===at],['Click a card first, or drag it here.',true]);
+    // room is made: the focus goes from the button to the place. And lost again: back
+    const here=slotsOf(P)[1];
+    for(const s of slotsOf(P))s.offsetTop=0;
+    await P.press(cardOf(P,'Shock'),0);at.focus();await P.press(cardOf(P,'Shock'),0);
+    eq([hidden(),P.document.activeElement===here],[[false,true],true]);
+    for(const s of slotsOf(P))s.offsetTop=60;
+    await P.press(cardOf(P,'Shock'),0);here.focus();await P.press(cardOf(P,'Shock'),0);
+    eq([hidden(),P.document.activeElement===at],[[true,false],true]);
     eq(S.posts,[]);
 };
 SCENARIOS.aDragThatIsCutOff=async()=>{

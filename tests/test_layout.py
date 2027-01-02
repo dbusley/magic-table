@@ -1472,11 +1472,11 @@ const NOW=`(()=>{const ch=document.querySelector('#ch'),w=ch.getBoundingClientRe
     return{words:whole(s,b)&&at(s,b.left+b.width/2,b.top+b.height/2),whole:whole(s,s.getBoundingClientRect())}})}})()`;
 // of the place of the kth pile, or of its heading row without one: how much can be seen below the buttons and the heading
 // that lies over it, whether its words can, and what lies between the window's lower edge and what had to be seen
-const SIGHT=k=>`(()=>{const ch=document.querySelector('#ch'),p=ch.querySelectorAll('.pile2')[${k}],s=p.querySelector('.slot'),head=p.querySelector('.head'),box=s.hidden?head:s,text=s.hidden?head.querySelector('.at'):s.querySelector('i');
+const SIGHT=k=>`(()=>{const ch=document.querySelector('#ch'),p=ch.querySelectorAll('.pile2')[${k}],s=p.querySelector('.slot'),head=p.querySelector('.head'),box=s.hidden?head:s,text=s.hidden?p.querySelector('.at'):s.querySelector('i');
   const shown=text.hidden;if(shown){text.hidden=false;text.textContent='Put it here'}
   const a=box.getBoundingClientRect(),w=text.getBoundingClientRect(),bar=document.querySelector('#paying').getBoundingClientRect().bottom,top=s.hidden?bar:Math.max(bar,head.getBoundingClientRect().bottom),
   low=Math.min(ch.getBoundingClientRect().bottom,innerHeight)-1,need=Math.min(44,a.height),h=document.elementFromPoint(w.left+w.width/2,w.top+w.height/2);
-  const out={seen:Math.max(0,Math.min(a.bottom,low)-Math.max(a.top,top)),need,words:w.height>0&&w.top>=top-.5&&w.bottom<=low+.5&&!!h&&box.contains(h),
+  const out={seen:Math.max(0,Math.min(a.bottom,low)-Math.max(a.top,top)),need,words:w.height>0&&w.top>=top-.5&&w.bottom<=low+.5&&!!h&&(s.hidden?text:box).contains(h),
     slack:a.top<top?Math.min(a.bottom-need,w.top)-top:low-Math.max(a.top+need,w.bottom),hidden:s.hidden};
   if(shown)text.hidden=true;return out})()`;
 const place=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
@@ -1543,8 +1543,8 @@ const place=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
   // a pile without a place says in its heading row where the card can go, is lit, and nothing moves for it
   const GEOM=`(()=>{const ch=document.querySelector('#ch');return JSON.stringify([...ch.querySelectorAll('.pile2,.head,.big,.slot')].map(e=>{const r=e.getBoundingClientRect();return[r.left,r.top+ch.scrollTop,r.width,r.height]}))})()`;
   const NOTE=k=>`(()=>{const p=document.querySelectorAll('#ch .pile2')[${k}],n=p.querySelector('.at'),head=p.querySelector('.head');n.scrollIntoView({block:'nearest'});const r=n.getBoundingClientRect(),h=head.getBoundingClientRect(),
-    hit=document.elementFromPoint(r.right-4,r.top+r.height/2);return{without:p.querySelector('.slot').hidden,text:n.hidden?'':n.textContent,lit:p.classList.contains('takes'),edge:getComputedStyle(p).borderTopColor,
-    seen:hit===n,inside:r.left>=h.left-.5&&r.right<=h.right+.5&&r.top>=h.top-.5&&r.bottom<=h.bottom+.5,cut:getComputedStyle(n).textOverflow=='ellipsis'&&getComputedStyle(n).whiteSpace=='nowrap'}})()`;
+    hit=document.elementFromPoint(r.right-4,r.top+r.height/2);return{without:p.querySelector('.slot').hidden,text:!n.hidden&&getComputedStyle(n).opacity=='1'?n.textContent:'',lit:p.classList.contains('takes'),edge:getComputedStyle(p).borderTopColor,
+    seen:n.contains(hit),inside:r.left>=h.left-.5&&r.right<=h.right+.5&&r.top>=h.top-.5&&r.bottom<=h.bottom+.5,cut:getComputedStyle(n.firstChild).textOverflow=='ellipsis'&&getComputedStyle(n.firstChild).whiteSpace=='nowrap'}})()`;
   const noted=async(what,k,text,lit,geom)=>{const got=await run(NOTE(k)),said=`${at} ${what}: ${JSON.stringify(got)}`;
     check(got.without&&got.text==text&&got.lit==lit&&(got.edge=='rgb(226, 180, 92)')==lit&&got.seen&&got.inside&&got.cut,said);
     if(geom)check(await run(GEOM)==geom,`moved: ${said}`)};
@@ -1559,7 +1559,8 @@ const place=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
     await element(card(0));await element(card(1));await noted('another',1,`Put ${LIB[1].name} here`,true,geom);
     // a click on the words moves the card
     await element('#ch .pile2:nth-child(2) .at');
-    check(await run(`!!document.querySelector('[aria-label=Graveyard] [data-n="${LIB[1].name}"]')`),`${at}: a click on the heading row`);
+    // and once: nothing takes a second click for one on the empty place, which would say that no card was picked up
+    check(await run(`!!document.querySelector('[aria-label=Graveyard] [data-n="${LIB[1].name}"]')&&!document.querySelector('#ch .sr').textContent`),`${at}: a click on the heading row`);
     // a long name is cut, and moves nothing
     await comes(picking(count,GRAVE,0,count));await sleep(700);
     for(const i of size[0]<861?[0,1]:[0]){await element(card(i));await element(other(2))}
@@ -1600,6 +1601,54 @@ const place=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
       return run(`[document.querySelector('#ch').scrollTop,...[...document.querySelectorAll('.big[aria-pressed=true]')].map(b=>b.dataset.n)]`)};
     const first=await again(),second=await again();
     check(first[0]>0&&first[0]<44&&first[1]==LIB[0].name&&second.length==1,`${at} a second tap: ${JSON.stringify([first,second])}`)}
+  // with Tab, Enter and the space bar alone every card goes to the other pile and back, where a place has no room too
+  if(size[1]<700)return;
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
+  const key=async(key,code,vk,text,shift)=>{await cdp('Input.dispatchKeyEvent',{type:text?'keyDown':'rawKeyDown',key,code,windowsVirtualKeyCode:vk,text,modifiers:shift?8:0});
+    await cdp('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:vk});await sleep(50)};
+  const enter=()=>key('Enter','Enter',13,'\r'),space=()=>key(' ','Space',32,' ');
+  const much=size[0]==1024?3:5,title=size[0]==1024?GRAVE:'Put into BOTTOM (rest stays on top)',names=LIB.slice(0,much).map(c=>c.name);
+  const inPile=k=>run(`[...document.querySelectorAll('#ch .pile2')[${k}].querySelectorAll('.big')].map(b=>b.dataset.n)`);
+  // the focus: on a card, or on what stands for the empty place of a pile, and how that looks
+  const FOCUS=`(()=>{const a=document.activeElement,p=a.closest('.pile2'),s=getComputedStyle(a),r=a.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return{is:a.classList.contains('at')?'at':a.classList.contains('slot')?'slot':a.className=='big'?a.dataset.n:a.textContent,pile:p?[...p.parentNode.children].indexOf(p):-1,
+      seen:s.opacity=='1'&&!!h&&a.contains(h),ring:s.outlineStyle=='solid'&&s.outlineColor=='rgb(226, 180, 92)',says:a.getAttribute('aria-label')}})()`;
+  const tabTo=async(want,back)=>{for(let t=0;t<2*much+12;t++){await key('Tab','Tab',9,undefined,back);const f=await run(FOCUS);if(want(f))return f}return null};
+  let headed=0;
+  const carry=async(name,to)=>{await run(`document.querySelector('#ch .big[data-n=${JSON.stringify(name)}]').focus()`);await (to?enter():space());
+    const f=await tabTo(f=>f.pile==to&&(f.is=='slot'||f.is=='at'),!to);
+    if(!f)return check(false,`${at}: the keyboard finds no way for ${name} into pile ${to}`);
+    check(f.ring&&f.seen&&f.says==`Put ${name} here`,`${at} ${name}: what Tab reached: ${JSON.stringify(f)}`);headed+=f.is=='at';
+    // the page is drawn again every half second
+    await sleep(600);const still=await run(FOCUS);check(still.is==f.is&&still.pile==f.pile,`${at} ${name}: the focus was lost: ${JSON.stringify(still)}`);
+    await (to?space():enter());await sleep(100);
+    const now=await run(FOCUS);check((await inPile(to)).includes(name)&&now.is==name,`${at} ${name}: not moved, or the focus: ${JSON.stringify(now)}`)};
+  const done=async want=>{const sent=T.posts.length;await run(`[...document.querySelectorAll('#paying button')].find(b=>b.textContent.startsWith('Keep')||b.textContent.startsWith('Put')).focus()`);await enter();await sleep(300);
+    check(T.posts.length==sent+1&&String(T.posts.at(-1)).split(';').sort().join()==want,`${at}: sent ${JSON.stringify(T.posts.slice(sent))}, not ${want}`)};
+  await comes(picking(much,title,0,much));await sleep(700);
+  for(const name of names)await carry(name,1);
+  await done(names.map((x,i)=>'#'+i).join());
+  await comes(picking(much,title,0,much));await sleep(700);
+  for(const name of names)await carry(name,1);
+  for(const name of names)await carry(name,0);
+  await done('none');
+  check(headed>0,`${at}: no place was without room, so no button was tried`);
+  // with nothing picked up it says what the place would say, and is not seen before the keyboard is on it
+  await comes(picking(much,title,0,much));await sleep(700);
+  for(const name of names.slice(0,2))await carry(name,1);
+  await run(`document.activeElement.blur()`);
+  const idle=await run(`[...document.querySelectorAll('#ch .at')].filter(a=>!a.hidden).map(a=>getComputedStyle(a).opacity)`);
+  check(idle.length&&idle.every(x=>x=='0'),`${at}: seen with nothing to say: ${idle}`);
+  await run(`document.querySelector('#ch .big').focus()`);
+  const empty=await tabTo(f=>f.is=='at');
+  if(!empty)return check(false,`${at}: Tab finds no button in a heading row`);
+  check(empty.seen&&empty.ring&&empty.says=='Put a card here',`${at}: ${JSON.stringify(empty)}`);
+  await enter();await sleep(600);const told=await run(FOCUS),line=await run(`document.querySelector('#ch .sr').textContent`);
+  check(told.is=='at'&&told.seen&&told.says=='Click a card first, or drag it here.'&&line==told.says,`${at} nothing picked up: ${JSON.stringify([told,line])}`);
+  // room is made while the keyboard is on the button: the focus goes to the place, and back
+  if(size[0]==1024){const wide=async w=>{await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:size[1],deviceScaleFactor:1,mobile:false});await sleep(1500);return run(FOCUS)};
+    const more=await wide(1440),less=await wide(1024);
+    check(more.is=='slot'&&less.is=='at'&&less.pile==more.pile&&more.pile==told.pile,`${at} room made and lost: ${JSON.stringify([more,less])}`)}
 };
 """
 PLACE_PAGE = script(
