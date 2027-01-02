@@ -545,3 +545,5 @@ Not specs yet. In the order that seems most useful.
 96. **A Done button you cannot miss.** The button that finishes a choice is large, gold and always at one place. From the owner's game on 2027-01-01. Drafted as spec 117.
 97. **Commander for four.** Three or four players at one table, the owner and up to three friends, with Forge's AI in the other seats. The owner's wish of 2027-01-01. Drafted as specs 118 (the table), 119 (the page) and 120 (the menu and the links).
 98. **Hide the log.** The column at the right can be hidden, and the board takes its room. From the owner on 2027-01-01. Drafted as spec 121.
+99. **Mana as signs, piles as buttons.** Costs are drawn as round signs, the graveyard and exile are buttons, basic lands have pictures, and a creature that dies crumbles in sight. From four games on 2027-01-01. Drafted as spec 122.
+100. **Who knows a card sees its name.** A card put on top of a library is named to those who know it. A tap by mistake is taken back, an attack that is possible is shown, and the table asks for the target of a copy and for a keyword. From the same games. Drafted as spec 123.
