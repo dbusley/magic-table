@@ -1,7 +1,7 @@
 ---
 id: "116-order-for-scry-and-targets-of-modes"
 title: "Scry in any order, and what a Charm is aimed at"
-version: 1
+version: 2
 status: approved
 depends_on:
   - "105-nothing-vanishes"
@@ -13,7 +13,9 @@ touches:
   - "src/forge-changes.patch"
   - "src/test/java/com/dnabusleyllc/magictable/PersonTest.java"
   - "runtime.zip"
+  - "app/src/main/java/com/dnabusleyllc/magictable/app/Person.java"
   - "app/src/main/java/com/dnabusleyllc/magictable/app/Table.java"
+  - "app/src/test/java/com/dnabusleyllc/magictable/app/PersonTest.java"
   - "app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java"
   - "viewer.html"
   - "tests/test_viewer.py"
@@ -51,6 +53,7 @@ Two repairs, both from games on 2027-01-01.
 
 - With `top`, every card that does not go away stands after it exactly once.
 - The page sends `top` only if the order on top is another one than that in which the cards lay.
+- `Person.fits` in the app lets `top` through for these two questions only, with ids of the question before and after it, each once. Whether the order is complete is the table's to say.
 - For scry the ids before `top` are in the order in which the cards go under the library: the last one is the lowest.
 
 **`SeatView.modes`** keeps its signature. A mode with targets ends with an arrow and their names: `Target creature gains double strike. → Grizzly Bears`. `modes` in the view and `mo` in the picture are these texts, as before.
@@ -65,7 +68,7 @@ Two repairs, both from games on 2027-01-01.
 - Without dragging: the card that is picked up (spec 115) has two small buttons, `Earlier` and `Later`. The left and right arrow keys do the same. At the end of a pile the button that leads nowhere is off.
 - A card that comes into a pile by a click on the empty place stands last there.
 - Nothing is sent before the button at the top is pressed. Its words stay the same.
-- What the coach suggested is taken over as today and leaves the order alone. In the game's file, `did` has only the cards that went away, so `followed` means the same as before.
+- What the coach suggested is taken over as today and leaves the order alone. In the game's file, `did` and `answer` have only the cards that went away, in the order in which they lay, so `followed` means the same as before and the order is not written down.
 
 ### Targets of modes
 
@@ -92,7 +95,7 @@ Two repairs, both from games on 2027-01-01.
   Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::PersonTest.theOrderIsSecret
 - **AC-5** In the page an order is made by dragging, with `Earlier` and `Later`, and with the keys. What is sent is right, and has no `top` if the order is the old one.
   Check: tests/test_viewer.py::Seat.test_order_of_the_piles
-- **AC-6** `did` and `followed` are right for an answer with `top`.
+- **AC-6** `did` and `followed` are right for an answer with `top`, and the order stands nowhere in the game's file.
   Check: app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java::TableTest.anOrderIsNotAnotherPick
 - **AC-7** The numbers, the two buttons and the line cover no name and no text of a card, at 1440x813 and 390x844 with 2, 3 and 5 cards.
   Check: tests/test_layout.py::Layout.test_room_for_the_order
