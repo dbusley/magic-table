@@ -6825,8 +6825,12 @@ SCENARIOS.extraCosts=async()=>{
     eq(P.q(),'Casualty X for Ob Nixilis, the Adversary: what is X?');
     // the creature to tap for harmonize, with the mana that is left
     await comes(P,extraAsk('Winternight Stories: Harmonize {4}{U}',['no','tap Hill Giant 3/3 id7','tap Hill Giant 3/3 id8'],[{cost:'{4}{U}'},{cost:'{1}{U}'},{cost:'{1}{U}'}]),11);
-    eq(P.names('#ch'),['Cast it without','Tap Hill Giant 3/3 (1 of 2)','Tap Hill Giant 3/3 (2 of 2)','Go back']);
-    eq(P.buttons('#ch')[1].querySelector('em').textContent.split('.')[0],'{1}{U}')};
+    // tapping none pays everything, so neither the question nor that answer says "without"
+    eq(P.q(),'Tap a creature to pay less for Winternight Stories?');
+    eq(P.names('#ch'),['Tap no creature','Tap Hill Giant 3/3 (1 of 2)','Tap Hill Giant 3/3 (2 of 2)','Go back']);
+    eq(P.buttons('#ch')[0].querySelector('em').textContent,'You pay the whole {4}{U}');
+    eq(P.buttons('#ch')[1].querySelector('em').textContent.split('.')[0],'{1}{U}');
+    await P.press('Tap no creature');eq(P.posts()[3].answer,'#0')};
 
 // spec 096: what a person gives up to pay a cost
 const costAsk=(what,cards,more,side)=>{const v=ask('choose',cards.map((card,i)=>Object.assign({id:'#'+i,kind:'card',label:card.name,card},(more||{}).texts&&{text:more.texts[i]})),

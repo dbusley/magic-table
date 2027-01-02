@@ -558,7 +558,11 @@ let text=/^collect evidence /.test(what)?'Exile cards from your graveyard':what.
 return`${text[0].toUpperCase()+text.slice(1)} for ${name||'a face-down card'}.`}
 // an extra cost, such as casualty (spec 114): 'EXTRA for SOURCE: WHAT'
 const extra=view=>/^EXTRA for (.*): ([^:]*)$/.exec((view.question||{}).title||'');
-function extraWords(view){const[,name,what]=extra(view),number=((view.question.choices||[])[0]||{}).label=='0';
+const harmonize=view=>extra(view)[2].startsWith('Harmonize');
+function extraWords(view){const[,name,what]=extra(view);
+// harmonize asks which creature to tap, and "no" pays everything
+if(harmonize(view))return`Tap a creature to pay less for ${name}?`;
+const number=((view.question.choices||[])[0]||{}).label=='0';
 return`${what} for ${name}: ${!number?'do you want to pay it?':what=='Casualty X'?'what is X?':'how many times?'}`}
 // Forge's words for whose cards a question is about can be wrong. A view leaves `mine` out where it is false.
 // The words may be a card's text about something else, so the cards that are offered must lie where they say
@@ -641,7 +645,8 @@ if(c.kind=='text'&&shock)text={yes:'Pay '+pays[1],no:'It enters tapped'}[c.label
 const unless=c.kind=='text'&&/^Pay (.*?) for .+?: \? If not, /.exec(q.title||'');
 if(unless)text={yes:(/^[A-Z]/.test(unless[1])?'':'Pay ')+unless[1],no:'Do not pay'}[c.label]||text;
 // what it costs stands under a number, and under a creature to tap
-if(extra(view)&&c.kind=='text'){text=c.label=='no'?'Cast it without':/^\{/.test(c.label)?'Pay '+c.label:c.label.slice(0,1).toUpperCase()+c.label.slice(1);hint=c.cost||''}
+if(extra(view)&&c.kind=='text'){text=c.label=='no'?'Cast it without':/^\{/.test(c.label)?'Pay '+c.label:c.label.slice(0,1).toUpperCase()+c.label.slice(1);hint=c.cost||'';
+if(c.label=='no'&&harmonize(view)){text='Tap no creature';hint=`You pay the whole ${c.cost}`}}
 if(c.kind=='play'||c.kind=='cast'){const way=(c.text||'').replace(/(^|, )idle$/,'');text=c.kind=='play'?`Play ${n}`:`Cast ${n}`+(way?' with '+way:'')+(c.cost?', '+c.cost:'');hint=card.zone=='Hand'?'':`From ${card.mine?'your':foe+"'s"} ${(card.zone||'').toLowerCase()}`.replace(/From .* exile/,'From exile')
 // a commander costs {2} more for each time it was cast from the command zone
 if(card.zone=='Command'){hint+=' zone';const cast=c.kind=='cast'&&card.mine&&((view.you.commanders||[]).find(x=>x.name==card.name)||{}).cast;
@@ -1755,7 +1760,10 @@ if(costs(q.view)||extra(q.view))high=Math.min(high,Math.max(100,ch.getBoundingCl
 if(shape(q.view))ch.style.setProperty('--bar',($('#paying').offsetHeight||8)-8+'px')}
 // the large window lies over the strip, so the button that folds it stands on it
 if(win&&!q.folded&&shape(q.view)){const r=ch.getBoundingClientRect();fold.classList.add('over');fold.style.top=r.top+8+'px';fold.style.right=innerWidth-r.right+24+'px'}}
-fold.hidden=!win;fold.textContent=win&&q.folded?'Show the choices':'Hide the choices';fold.setAttribute('aria-expanded',win&&!q.folded)}
+fold.hidden=!win;fold.textContent=win&&q.folded?'Show the choices':'Hide the choices';fold.setAttribute('aria-expanded',win&&!q.folded);
+// a narrow page has little room over the strip: the answers about an extra cost lie below the button that hides them
+if(win&&!q.folded&&extra(q.view)&&matchMedia('(max-width:860px)').matches){const at=fold.getBoundingClientRect().bottom+6;
+ch.style.top=at-$('#ask').getBoundingClientRect().top+'px';ch.style.bottom='auto';ch.style.maxHeight=Math.max(160,innerHeight-at-scrollY-4)+'px';ch.scrollTop=top}}
 $('#fold').onclick=e=>{const q=openQuestion();if(!q||e&&e.detail>1)return;q.folded=!q.folded;pane()};
 // Since your last action: the gold line, and the list. While the game waits after an order of Forge, the list alone
 function tellSince(q,listOnly){const went=$('#went'),box=$('#since'),list=box.querySelector('ul'),own=q?ownTurns(G.frames):[];

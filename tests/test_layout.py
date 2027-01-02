@@ -475,6 +475,21 @@ EXTRA = r"""
 const extras=async size=>{const{at,run,comes,check}=await open(size);
   const why=Array(3).fill('As you cast this spell, you may sacrifice a creature with power 1 or greater. When you do, copy this spell and you may choose new targets for the copy.').join(' ');
   const asked=(title,choices)=>ask([],{question:{kind:'choose',title:'EXTRA for '+title,min:1,max:1,choices:choices.map((c,i)=>Object.assign({id:'#'+i,kind:'text'},c))}});
+  // on a phone Go back is in sight at once: nothing shows that the window scrolls
+  const told=why.slice(0,why.length/3),upTo=(n,cost)=>Array.from({length:n+1},(_,i)=>({label:String(i),cost:cost(i),text:told}));
+  const creature=n=>({label:`tap Gladewalker Ritualist ${n}/${n} id${n}`,cost:'{2}{R}',text:'You may cast this card from your graveyard for its harmonize cost. You may tap a creature you control to reduce that cost by {X}, where X is its power.'});
+  if(size[0]==390)for(const view of[
+    asked("Light 'Em Up: Casualty 2",[{label:'no',text:told},{label:'Sacrifice a creature with power 2 or greater',text:told}]),
+    asked('Manifold Mouse: Offspring {2}',[{label:'no',text:told},{label:'{2}',text:told}]),
+    asked('Galadhrim Brigade: Squad {1}{G}',upTo(2,i=>'{'+i+'}{G}{G}{G}')),
+    asked('Ob Nixilis, the Adversary: Casualty X',upTo(3,i=>i?`Sacrifice a creature with power ${i} or greater`:'Cast it without')),
+    asked('Winternight Stories: Harmonize {4}{U}',[{label:'no',cost:'{4}{U}',text:creature(1).text},creature(1),creature(2),creature(3)])]){
+    await comes(view);
+    const got=await run(`(()=>{const seen=(b,box)=>{const r=b.getBoundingClientRect();return r.top>=box.top&&r.bottom<=Math.min(box.bottom,innerHeight)&&[r.top+2,r.bottom-2].every(y=>b.contains(document.elementFromPoint(r.left+r.width/2,y)))};
+      const ch=document.querySelector('#ch'),back=[...ch.querySelectorAll('button')].pop();
+      return{back:seen(back,ch.getBoundingClientRect()),fold:document.querySelector('#fold').hidden||seen(document.querySelector('#fold'),{top:0,bottom:innerHeight})}})()`);
+    check(got.back,`${at} ${view.question.title}: Go back is not in sight`);
+    check(got.fold,`${at} ${view.question.title}: the button that hides the choices is covered`)}
   for(const[what,view]of[
     ['casualty',asked('Rob the Archives: Casualty 1',[{label:'no',text:why},{label:'Tap two untapped creature that shares a color with Wort, the Raidmother, and Burn Trails of the Quandrix Pledgemage you control',text:why}])],
     ['numbers',asked('Ultramarines Honour Guard: Squad {2}',Array.from({length:40},(_,i)=>({label:String(i),cost:'{'+2*i+'}'})))]]){

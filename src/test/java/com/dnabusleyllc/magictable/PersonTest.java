@@ -3498,6 +3498,12 @@ class PersonTest {
     assertEquals(5, tapped(b), b.text());
     assertFalse(b.text().contains("!!"), b.text());
 
+    // Generator Servant is sacrificed for its mana, so it cannot be sacrificed for casualty too.
+    b = new Board(true);
+    lands(b, 1, "Mountain");
+    b.yours("Generator Servant");
+    assertEquals(List.of(), castWithout(b, "Rob the Archives"), b.text());
+
     // Conspire would tap the creature that has to make the mana.
     b = new Board(true);
     lands(b, 1, "Forest");
@@ -3541,6 +3547,38 @@ class PersonTest {
         List.of("no", "Hill Giant"),
         offers(b, from, "label").stream().map(l -> l.replaceAll("tap | \\d.*", "")).toList(),
         b.text());
+  }
+
+  @Test
+  void aCreatureThatCannotMakeManaNowIsTappedFirst() {
+    Board b = new Board(true);
+    lands(b, 2, "Forest");
+    b.you.getCardsIn(ZoneType.Battlefield).forEach(c -> c.setTapped(true));
+    Card ready = b.yours("Llanowar Elves");
+    Card young = b.yours("Fyndhorn Elves"), other = b.yours("Arbor Elf");
+    young.setSickness(true);
+    other.setSickness(true);
+    b.inHand("Barkshell Blessing");
+    String both = "id" + young.getId() + ";id" + other.getId();
+    pay(b, line(b, "cast Barkshell Blessing"), "#1", "Arbor Elf", both);
+    assertEquals(1, extraQuestions(b).size(), b.text());
+    assertTrue(young.isTapped() && other.isTapped() && ready.isTapped(), b.text());
+    assertFalse(b.text().contains("!!"), b.text());
+  }
+
+  @Test
+  void theCreatureThatMakesTheMostManaIsKeptForMana() {
+    Board b = new Board(true);
+    lands(b, 2, "Forest");
+    Card wort = b.yours("Wort, the Raidmother");
+    Card druid = b.yours("Greenweaver Druid"), elves = b.yours("Llanowar Elves");
+    Card spell = b.inHand("Explosive Vegetation");
+    String both = "id" + wort.getId() + ";id" + elves.getId();
+    pay(b, line(b, "cast Explosive Vegetation"), "#1", both);
+    assertEquals(1, extraQuestions(b).size(), b.text());
+    assertTrue(there(b, ZoneType.Stack, spell), b.text());
+    assertTrue(wort.isTapped() && elves.isTapped() && druid.isTapped(), b.text());
+    assertFalse(b.text().contains("!!"), b.text());
   }
 
   /** As castWithout, but with a yes to the first question. */

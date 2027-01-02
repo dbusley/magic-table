@@ -2715,10 +2715,11 @@ public class ClaudeController extends PlayerControllerAi {
     if (energy > player.getCounters(CounterEnumType.ENERGY)) return false;
     // Those that make no mana are taken first, so that as few mana sources as can be are used up.
     Card[] in = new Card[slots.size()];
+    // Those that make the least mana now are given up first, so that the most is left to pay with.
     slots.stream()
         .flatMap(CardCollection::stream)
         .distinct()
-        .sorted(Comparator.comparing(c -> !c.getManaAbilities().isEmpty()))
+        .sorted(Comparator.comparingInt(this::manaNow))
         .forEach(c -> place(c, slots, in, new boolean[in.length]));
     if (Arrays.asList(in).contains(null)) return false;
     CardCollection aside = new CardCollection();
@@ -2774,6 +2775,16 @@ public class ClaudeController extends PlayerControllerAi {
       }
     }
     return false;
+  }
+
+  /** The most mana the card can make as it is now: none if it is tapped or too new. */
+  private int manaNow(Card c) {
+    int most = 0;
+    for (SpellAbility m : c.getManaAbilities()) {
+      m.setActivatingPlayer(player);
+      if (m.canPlay()) most = Math.max(most, m.amountOfManaGenerated(true));
+    }
+    return most;
   }
 
   private static boolean sacrificesForMana(Card c) {
