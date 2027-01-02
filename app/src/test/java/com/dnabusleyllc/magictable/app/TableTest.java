@@ -27,7 +27,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,9 +35,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CompletionService;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -143,46 +140,6 @@ class TableTest {
         }
         deleteNewGames(folder, before);
       }
-    }
-  }
-
-  /** A part of a test that has a folder and a launcher or table of its own. */
-  interface Part {
-    void run() throws Exception;
-  }
-
-  /**
-   * Runs the parts of a test at the same time, at most four at once. The first that fails gives the
-   * test its message, with its name before it, and the others are ended.
-   */
-  static void parts(Map<String, Part> parts) throws Exception {
-    ExecutorService pool = Executors.newFixedThreadPool(4);
-    CompletionService<Void> done = new ExecutorCompletionService<>(pool);
-    Map<Future<Void>, String> names = new HashMap<>();
-    try {
-      parts.forEach(
-          (name, part) ->
-              names.put(
-                  done.submit(
-                      () -> {
-                        part.run();
-                        return null;
-                      }),
-                  name));
-      for (int left = names.size(); left > 0; left--) {
-        Future<Void> next = done.take();
-        try {
-          next.get();
-        } catch (ExecutionException e) {
-          Throwable why = e.getCause();
-          String said = why instanceof AssertionError ? why.getMessage() : why.toString();
-          throw new AssertionError("part " + names.get(next) + ": " + said, why);
-        }
-      }
-    } finally {
-      // An interrupt ends a part, which then ends its programs. The test waits for that.
-      pool.shutdownNow();
-      pool.awaitTermination(30, TimeUnit.SECONDS);
     }
   }
 
@@ -891,114 +848,70 @@ class TableTest {
   void saysHowAGameEnded() throws Exception {
     String lost = "Game Outcome: Ben has lost ";
     String zero = lost + "because life total reached 0";
-    Map<String, Part> parts = new LinkedHashMap<>();
-    parts.put(
-        "life",
-        () -> {
-          assertEquals(
-              "life", endedAfter("life", "Ada on turn 9 | Ada life 20 | Ben life -2", zero));
-        });
-    parts.put(
+    assertEquals("life", endedAfter("life", "Ada on turn 9 | Ada life 20 | Ben life -2", zero));
+    assertEquals(
         "library",
-        () -> {
-          assertEquals(
-              "library",
-              endedAfter(
-                  "library",
-                  "Ada on turn 9 | Ada life 20 | Ben life 12",
-                  lost + "trying to draw cards from empty library"));
-        });
-    parts.put(
-        "poison",
-        () -> {
-          // Forge's line counts, whatever the life is.
-          assertEquals(
-              "",
-              endedAfter(
-                  "poison",
-                  "Ada on turn 9 | Ada life 20 | Ben life 0",
-                  lost + "because of obtaining 10 poison counters"));
-        });
-    parts.put(
-        "other",
-        () -> {
-          assertEquals("", endedAfter("other", "Ada on turn 9 | Ada life 20 | Ben life 5"));
-        });
-    parts.put(
-        "noline",
-        () -> {
-          // Without a line, as when the last picture is lost, the life at the end says it.
-          assertEquals("life", endedAfter("noline", "Ben on turn 8 | Ada life 0 | Ben life 5"));
-        });
-    parts.put(
-        "winner",
-        () -> {
-          // The winner's life says nothing.
-          assertEquals("", endedAfter("winner", "Ben on turn 8 | Ada life 3 | Ben life 0"));
-        });
-    parts.put(
-        "draw",
-        () -> {
-          assertEquals("", endedAfter("draw", "draw on turn 30 | Ada life 0 | Ben life 0", zero));
-        });
-    parts.put(
-        "void",
-        () -> {
-          Path gone = standIn(temp.resolve("void"));
-          tell(gone, "noresult", "");
-          Table none = table(gone, LONG);
-          play(none, gone);
-          assertEquals("", none.shown("live", 0, 0).get("ended").asString());
-          assertEquals("", replayOf(game(gone)).get("ended").asString());
-        });
-    parts.put(
-        "conceded",
-        () -> {
-          Path quit = PersonTest.asks(temp.resolve("conceded"), PersonTest.KEEP);
-          try (PersonTest.Game game = PersonTest.play(quit)) {
-            game.waitFor(1);
-            assertEquals("", game.shown().get("ended").asString(), "while the game goes on");
-            assertEquals("", game.table().concede("Ada", game.id()));
-            game.playing().get(30, TimeUnit.SECONDS);
-            assertEquals("conceded", game.shown().get("ended").asString());
-            assertEquals("conceded", replayOf(game(quit)).get("ended").asString());
-          }
-        });
-    parts.put(
-        "stopped",
-        () -> {
-          Path stop = PersonTest.asks(temp.resolve("stopped"), PersonTest.KEEP);
-          try (PersonTest.Game game = PersonTest.play(stop)) {
-            game.waitFor(1);
-            game.table().stop();
-            game.playing().get(30, TimeUnit.SECONDS);
-            assertEquals("stopped", game.shown().get("ended").asString());
-            assertEquals("stopped", replayOf(game(stop)).get("ended").asString());
-          }
-        });
-    parts.put(
-        "won",
-        () -> {
-          // A game that had its result before it was stopped keeps its reason.
-          Path won = standIn(temp.resolve("won"));
-          tell(won, "wait", "2");
-          tell(won, "first", "");
-          tell(won, "after", over("Game Outcome: Ada has lost because life total reached 0"));
-          tell(won, "result", "GAME OVER. Winner: Ben on turn 4 | Ada life 0 | Ben life 3 |\n");
-          Table table = table(won, LONG);
-          ExecutorService pool = Executors.newSingleThreadExecutor();
-          try {
-            Future<ObjectNode> playing = pool.submit(() -> play(table, won));
-            untilFile(won, "waiting");
-            table.stop();
-            done(playing);
-          } finally {
-            table.stop(); // Also when the part is ended while it waits.
-            pool.shutdown();
-          }
-          assertEquals("life", replayOf(game(won)).get("ended").asString());
-        });
-    parts(parts);
+        endedAfter(
+            "library",
+            "Ada on turn 9 | Ada life 20 | Ben life 12",
+            lost + "trying to draw cards from empty library"));
+    // Forge's line counts, whatever the life is.
+    assertEquals(
+        "",
+        endedAfter(
+            "poison",
+            "Ada on turn 9 | Ada life 20 | Ben life 0",
+            lost + "because of obtaining 10 poison counters"));
+    assertEquals("", endedAfter("other", "Ada on turn 9 | Ada life 20 | Ben life 5"));
+    // Without a line, as when the last picture is lost, the life at the end says it.
+    assertEquals("life", endedAfter("noline", "Ben on turn 8 | Ada life 0 | Ben life 5"));
+    // The winner's life says nothing.
+    assertEquals("", endedAfter("winner", "Ben on turn 8 | Ada life 3 | Ben life 0"));
+    assertEquals("", endedAfter("draw", "draw on turn 30 | Ada life 0 | Ben life 0", zero));
+
+    Path gone = standIn(temp.resolve("void"));
+    tell(gone, "noresult", "");
+    Table none = table(gone, LONG);
+    play(none, gone);
+    assertEquals("", none.shown("live", 0, 0).get("ended").asString());
+    assertEquals("", replayOf(game(gone)).get("ended").asString());
+
+    Path quit = PersonTest.asks(temp.resolve("conceded"), PersonTest.KEEP);
+    try (PersonTest.Game game = PersonTest.play(quit)) {
+      game.waitFor(1);
+      assertEquals("", game.shown().get("ended").asString(), "while the game goes on");
+      assertEquals("", game.table().concede("Ada", game.id()));
+      game.playing().get(30, TimeUnit.SECONDS);
+      assertEquals("conceded", game.shown().get("ended").asString());
+      assertEquals("conceded", replayOf(game(quit)).get("ended").asString());
+    }
+
+    Path stop = PersonTest.asks(temp.resolve("stopped"), PersonTest.KEEP);
+    try (PersonTest.Game game = PersonTest.play(stop)) {
+      game.waitFor(1);
+      game.table().stop();
+      game.playing().get(30, TimeUnit.SECONDS);
+      assertEquals("stopped", game.shown().get("ended").asString());
+      assertEquals("stopped", replayOf(game(stop)).get("ended").asString());
+    }
+
+    // A game that had its result before it was stopped keeps its reason.
+    Path won = standIn(temp.resolve("won"));
+    tell(won, "wait", "2");
+    tell(won, "first", "");
+    tell(won, "after", over("Game Outcome: Ada has lost because life total reached 0"));
+    tell(won, "result", "GAME OVER. Winner: Ben on turn 4 | Ada life 0 | Ben life 3 |\n");
+    Table table = table(won, LONG);
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try {
+      Future<ObjectNode> playing = pool.submit(() -> play(table, won));
+      untilFile(won, "waiting");
+      table.stop();
+      done(playing);
+    } finally {
+      pool.shutdown();
+    }
+    assertEquals("life", replayOf(game(won)).get("ended").asString());
 
     // A replay from before has no such field, and opens as it did.
     Path old = temp.resolve("old/games/20260101-000000-1-1");
@@ -1251,8 +1164,8 @@ class TableTest {
     String cast = "Add To Stack: Ben cast Disallow targeting [Ada's ability]";
     String disallow = "Resolve Stack: Disallow (5) - Counter Sedgemoor Witch (164)'s ability.";
     String ward =
-        "Resolve Stack: Ward\u2014Pay 3 life. (Whenever this permanent becomes the target of a"
-            + " spell or ability an opponent controls, counter it unless that player pays 3 life.)"
+        "Resolve Stack: Ward\u2014Pay 3 life. (Whenever this permanent becomes the target of a spell"
+            + " or ability an opponent controls, counter it unless that player pays 3 life.)"
             + " [Source: Cryptic Command (19), Target: Sedgemoor Witch (151)]";
     String spell = "Resolve Stack: Counterspell (9) - Counter Llanowar Elves (153).";
     String draw = "Resolve Stack: Opt (3) - Scry 1. Draw a card.";
@@ -1268,12 +1181,7 @@ class TableTest {
       // A countered spell has its line from Forge.
       picture.putArray("countered").addObject().put("n", "Llanowar Elves").put("by", "Ada");
       assertEquals(List.of(cast, attack), lines(Table.seen(picture, viewer)), viewer);
-      picture
-          .withArray("countered")
-          .addObject()
-          .put("n", "Witch")
-          .put("by", "Ada")
-          .put("ability", true);
+      picture.withArray("countered").addObject().put("n", "Witch").put("by", "Ada").put("ability", true);
       ObjectNode seen = Table.seen(picture, viewer);
       assertEquals(List.of(cast, text, text, attack), lines(seen), viewer);
       assertFalse(seen.toString().contains("Disallow (5)"), viewer);
@@ -1290,16 +1198,14 @@ class TableTest {
     String unblocked = "{\"kind\":\"log\",\"text\":\"Combat: x\",\"zone\":\"unblocked\"}";
     String log = "{\"kind\":\"log\",\"text\":\"Turn: x\",\"zone\":\"\"}";
     String view = "{\"question\":{\"title\":\"%s\"},\"said\":[%s]}";
-    String news =
-        "{\"kind\":\"countered\",\"text\":\"Ben Shock\"},{\"kind\":\"chose\",\"text\":\"x\"}";
+    String news = "{\"kind\":\"countered\",\"text\":\"Ben Shock\"},{\"kind\":\"chose\",\"text\":\"x\"}";
     for (List<String> title :
         List.of(
             List.of(
                 "Pay {2} for Tolarian Terror: ? If not, your Shock is countered.",
                 "Pay {2} for Tolarian Terror: ?"),
             List.of(
-                "Pay Pay 3 life for Sedgemoor Witch: ? If not, your ability of Deceit is"
-                    + " countered.",
+                "Pay Pay 3 life for Sedgemoor Witch: ? If not, your ability of Deceit is countered.",
                 "Pay Pay 3 life for Sedgemoor Witch: ?"),
             List.of(
                 "Pay {2} for a face-down card: ? If not, your Shock is countered.",
@@ -1466,8 +1372,7 @@ class TableTest {
       assertEquals(seen, Table.seen(other, viewer), viewer);
       JsonNode ada = seen.get("players").get(0);
       assertEquals(Games.JSON.readTree(now), ada.at("/bf/0/now"), viewer);
-      assertEquals(
-          "{\"i\":9,\"n\":\"Ethereal Armor\",\"on\":6}", ada.at("/bf/1").toString(), viewer);
+      assertEquals("{\"i\":9,\"n\":\"Ethereal Armor\",\"on\":6}", ada.at("/bf/1").toString(), viewer);
       assertEquals(Games.JSON.readTree(spell), ada.at("/ex/0/now"), viewer);
       // A card that lies face down, and a hand that is not the viewer's, say nothing.
       assertEquals("{\"i\":0,\"n\":\"\"}", ada.at("/ex/1").toString(), viewer);
@@ -2789,75 +2694,51 @@ class TableTest {
   @Test
   @Execution(ExecutionMode.CONCURRENT)
   void playsAnOwnDeck() throws Exception {
-    Map<String, Part> parts = new LinkedHashMap<>();
-    parts.put("from the page", this::playsAnOwnDeckFromThePage);
+    Path folder = standIn(temp.resolve("folder"));
+    own(folder, "standard/Burn", "Deck\n60 Mountain\n");
+    Path mine = folder.resolve("decks/mine/standard");
+    int first = WebTest.freePorts(3);
+    Launcher launcher = new Launcher(folder);
+    try (ConfigurableApplicationContext app = ViewerApp.start(folder, launcher, first, first + 2)) {
+      int port = ((WebServerApplicationContext) app).getWebServer().getPort();
+      String set =
+          LauncherTest.asked(1).put("deck_a", "mine/standard/Burn").put("deck_b", "red").toString();
+      assertEquals("{\"error\":\"\"}", WebTest.ask(port, WebTest.post("/start", set)).text());
+      until("the game", () -> !launcher.options().get("running").asBoolean());
+      JsonNode listed = Games.JSON.readTree(WebTest.ask(port, get("/games")).text());
+      assertEquals("Burn vs Mono-Red", summary(game(folder)).get("label").asString());
+      assertTrue(listed.toString().contains("\"Burn vs Mono-Red\""), listed.toString());
+    } finally {
+      launcher.close();
+    }
+    // The stand-in looks for its files beside Ada's deck.
+    assertEquals(
+        "Ada AI " + mine.resolve("Burn.txt"), Files.readAllLines(mine.resolve("stdin")).get(0));
+
     for (String[] each :
         new String[][] {
           {"", "standard/My Deck", "red", "My Deck vs Mono-Red"},
           {"brawl", "brawl/Mice", "torbran", "Mice vs torbran"},
           {"commander", "commander/Ben's", "danitha", "Ben's vs danitha"}
         }) {
-      parts.put(
-          "from the command line, " + each[1],
-          () -> {
-            Path other = standIn(temp.resolve("cli" + each[0]));
-            own(other, each[1], "Commander\n1 A card\n");
-            if (!each[0].isEmpty()) {
-              Files.createDirectories(other.resolve("decks/" + each[0]));
-              Files.writeString(
-                  other.resolve("decks/" + each[0] + "/" + each[2] + ".txt"), "1 A\n");
-            }
-            List<String> args =
-                new ArrayList<>(List.of("--deck-a=mine/" + each[1], "--deck-b=" + each[2]));
-            if (!each[0].isEmpty()) {
-              args.add("--format=" + each[0]);
-            }
-            playInTheApp(other, args.toArray(String[]::new));
-            assertEquals(each[3], summary(game(other)).get("label").asString());
-            List<String> lines =
-                Files.readAllLines(other.resolve("decks/mine/" + each[1]).resolveSibling("stdin"));
-            assertEquals("Ada AI " + other.resolve("decks/mine/" + each[1] + ".txt"), lines.get(0));
-            assertEquals(
-                "Ben AI " + other.resolve("decks/" + each[0]).resolve(each[2] + ".txt"),
-                lines.get(1));
-          });
-    }
-    parts(parts);
-  }
-
-  private void playsAnOwnDeckFromThePage() throws Exception {
-    // Again, if another process took the game's port, as LauncherTest.with does.
-    for (int again = 3; ; again--) {
-      Path folder = standIn(temp.resolve("folder" + again));
-      own(folder, "standard/Burn", "Deck\n60 Mountain\n");
-      Path mine = folder.resolve("decks/mine/standard");
-      int first = WebTest.freePorts(3);
-      Launcher launcher = new Launcher(folder);
-      try (ConfigurableApplicationContext app =
-          ViewerApp.start(folder, launcher, first, first + 2)) {
-        int port = ((WebServerApplicationContext) app).getWebServer().getPort();
-        String set =
-            LauncherTest.asked(1)
-                .put("deck_a", "mine/standard/Burn")
-                .put("deck_b", "red")
-                .toString();
-        assertEquals("{\"error\":\"\"}", WebTest.ask(port, WebTest.post("/start", set)).text());
-        until("the game", () -> !launcher.options().get("running").asBoolean());
-        JsonNode listed = Games.JSON.readTree(WebTest.ask(port, get("/games")).text());
-        assertEquals("Burn vs Mono-Red", summary(game(folder)).get("label").asString());
-        assertTrue(listed.toString().contains("\"Burn vs Mono-Red\""), listed.toString());
-      } catch (Exception | AssertionError e) {
-        if (again == 0 || !portTaken(launcher.options().get("error").asString())) {
-          throw e;
-        }
-        continue;
-      } finally {
-        launcher.close();
+      Path other = standIn(temp.resolve("cli" + each[0]));
+      own(other, each[1], "Commander\n1 A card\n");
+      if (!each[0].isEmpty()) {
+        Files.createDirectories(other.resolve("decks/" + each[0]));
+        Files.writeString(other.resolve("decks/" + each[0] + "/" + each[2] + ".txt"), "1 A\n");
       }
-      // The stand-in looks for its files beside Ada's deck.
+      List<String> args =
+          new ArrayList<>(List.of("--deck-a=mine/" + each[1], "--deck-b=" + each[2]));
+      if (!each[0].isEmpty()) {
+        args.add("--format=" + each[0]);
+      }
+      playInTheApp(other, args.toArray(String[]::new));
+      assertEquals(each[3], summary(game(other)).get("label").asString());
+      List<String> lines =
+          Files.readAllLines(other.resolve("decks/mine/" + each[1]).resolveSibling("stdin"));
+      assertEquals("Ada AI " + other.resolve("decks/mine/" + each[1] + ".txt"), lines.get(0));
       assertEquals(
-          "Ada AI " + mine.resolve("Burn.txt"), Files.readAllLines(mine.resolve("stdin")).get(0));
-      return;
+          "Ben AI " + other.resolve("decks/" + each[0]).resolve(each[2] + ".txt"), lines.get(1));
     }
   }
 
