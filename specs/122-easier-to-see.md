@@ -2,7 +2,7 @@
 id: "122-easier-to-see"
 title: "Mana as signs, piles as buttons, and creatures that die in sight"
 version: 1
-status: draft
+status: approved
 depends_on:
   - "093-lands-at-a-glance"
   - "117-a-done-button-you-cannot-miss"
