@@ -8,6 +8,7 @@ import java.net.UnknownHostException;
 import java.nio.channels.FileLock;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -81,7 +82,10 @@ public final class ViewerApp {
         held = Shipped.hold(folder);
       }
       // Before the pictures, so that a start that is refused writes nothing.
-      String friends = setting == null ? null : friends(setting);
+      // The installed program cannot be given --friends, so the download reads a file for it.
+      boolean fromFile = from != null && setting == null;
+      String given = fromFile ? friendsFile(folder) : setting;
+      String friends = given == null ? null : friends(given);
       if (friends != null && (deckA != null || deckB != null || format != null)) {
         throw new IllegalStateException(
             "--friends works only with the menu, without decks on the command line.");
@@ -103,7 +107,18 @@ public final class ViewerApp {
         if (friends == null) {
           app = start(folder, launcher, pictures, 8777, 8796, args);
         } else {
-          app = start(folder, null, launcher, pictures, friends, FRIENDS_PORT, 8777, 8796, args);
+          app =
+              start(
+                  folder,
+                  null,
+                  launcher,
+                  pictures,
+                  friends,
+                  FRIENDS_PORT,
+                  fromFile,
+                  8777,
+                  8796,
+                  args);
         }
       }
     } catch (IllegalStateException | IOException e) {
@@ -248,6 +263,39 @@ public final class ViewerApp {
         + ")";
   }
 
+  /**
+   * The address in friends.txt of `folder`, or null if there is none. IllegalStateException, with
+   * the text for the person.
+   */
+  static String friendsFile(Path folder) throws IOException {
+    // What the file holds is never repeated: it may be something that was pasted by mistake.
+    String refusal =
+        "friends.txt in "
+            + folder
+            + " must hold only the address that Tailscale Serve shows, such as"
+            + " https://my-computer.tail1234.ts.net. Without friends, delete the file.";
+    try {
+      String text = Files.readString(folder.resolve("friends.txt"));
+      // Notepad can put an invisible mark at the start.
+      if (text.startsWith("\uFEFF")) {
+        text = text.substring(1);
+      }
+      List<String> lines = text.lines().map(String::strip).filter(l -> !l.isEmpty()).toList();
+      if (lines.isEmpty()) {
+        return null;
+      }
+      if (lines.size() == 1) {
+        friends(lines.get(0)); // Refuses what is not such an address.
+        return lines.get(0);
+      }
+    } catch (NoSuchFileException e) {
+      return null;
+    } catch (IOException | IllegalStateException e) {
+      // Cannot be read, or not an address.
+    }
+    throw new IllegalStateException(refusal);
+  }
+
   /** The setting in its short form. IllegalStateException, with the text for the person. */
   static String friends(String setting) {
     Matcher address = FRIENDS.matcher(setting);
@@ -279,25 +327,25 @@ public final class ViewerApp {
   /** The game of the command line, with the pictures of its cards. */
   private static ConfigurableApplicationContext start(
       Path folder, Table table, Pictures pictures, int first, int last, String[] args) {
-    return start(folder, table, null, pictures, null, 0, first, last, args);
+    return start(folder, table, null, pictures, null, 0, false, first, last, args);
   }
 
   /** The menu, with the pictures of cards. */
   private static ConfigurableApplicationContext start(
       Path folder, Launcher launcher, Pictures pictures, int first, int last, String[] args) {
-    return start(folder, null, launcher, pictures, null, 0, first, last, args);
+    return start(folder, null, launcher, pictures, null, 0, false, first, last, args);
   }
 
   /** Starts the server with the menu of `launcher`. */
   static ConfigurableApplicationContext start(
       Path folder, Launcher launcher, int first, int last, String... args) {
-    return start(folder, null, launcher, null, null, 0, first, last, args);
+    return start(folder, null, launcher, null, null, 0, false, first, last, args);
   }
 
   /** The same, showing the game of `table` live. It does not play it. */
   static ConfigurableApplicationContext start(
       Path folder, Table table, int first, int last, String... args) {
-    return start(folder, table, null, null, null, 0, first, last, args);
+    return start(folder, table, null, null, null, 0, false, first, last, args);
   }
 
   /** The same, with a port for friends if `friends` is the setting. */
@@ -309,23 +357,24 @@ public final class ViewerApp {
       int first,
       int last,
       String... args) {
-    return start(folder, null, launcher, null, friends, friendsPort, first, last, args);
+    return start(folder, null, launcher, null, friends, friendsPort, false, first, last, args);
   }
 
-  private static ConfigurableApplicationContext start(
+  static ConfigurableApplicationContext start(
       Path folder,
       Table table,
       Launcher launcher,
       Pictures pictures,
       String friends,
       int friendsPort,
+      boolean fromFile,
       int first,
       int last,
       String[] args) {
     for (int port = first; port <= last; port++) {
       int other = friends == null ? 0 : friendsPort;
       ConfigurableApplicationContext app =
-          tryPort(folder, table, launcher, pictures, friends, other, port, args);
+          tryPort(folder, table, launcher, pictures, friends, other, fromFile, port, args);
       if (app != null) {
         return app;
       }
@@ -341,6 +390,7 @@ public final class ViewerApp {
       Pictures pictures,
       String friends,
       int friendsPort,
+      boolean fromFile,
       int port,
       String[] args) {
     AtomicReference<String> problem = new AtomicReference<>();
@@ -358,8 +408,8 @@ public final class ViewerApp {
                 throw new IllegalStateException(
                     "Port "
                         + friendsPort
-                        + " is taken, and friends need it. Close the other program, or start"
-                        + " without --friends.");
+                        + " is taken, and friends need it. Close the other program, or "
+                        + (fromFile ? "delete friends.txt." : "start without --friends."));
               }
             }
             new ServerSocket(port, 1, here()).close();

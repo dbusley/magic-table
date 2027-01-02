@@ -5,6 +5,7 @@ import static com.dnabusleyllc.magictable.app.WebTest.folder;
 import static com.dnabusleyllc.magictable.app.WebTest.freePorts;
 import static com.dnabusleyllc.magictable.app.WebTest.get;
 import static com.dnabusleyllc.magictable.app.WebTest.start;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -391,14 +392,289 @@ class ViewerAppTest {
     String main =
         Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"));
     assertTrue(
-        main.contains(
-            "app = start(folder, null, launcher, pictures, friends, FRIENDS_PORT, 8777, 8796,"
-                + " args);"),
+        main.replaceAll("\\s+", " ")
+            .contains(
+                "folder, null, launcher, pictures, friends, FRIENDS_PORT, fromFile, 8777, 8796,"
+                    + " args);"),
         "main has to give friends port 8797, and the pictures too");
     // Spec 074: without them here, no friend would get a picture.
     assertTrue(
         main.contains("new Launcher(folder, new Pilots(folder, null), friends, pictures);"),
         "main has to give the pictures to the launcher");
+  }
+
+  private static final String OWN_ADDRESS = "https://my-computer.tail1234.ts.net";
+
+  private static String noAddress(Path folder) {
+    return "friends.txt in "
+        + folder
+        + " must hold only the address that Tailscale Serve shows, such as"
+        + " https://my-computer.tail1234.ts.net. Without friends, delete the file.";
+  }
+
+  @Test
+  void friendsFromTheFile() throws Exception {
+    Path folder = Files.createDirectories(temp.resolve("folder"));
+    Path file = folder.resolve("friends.txt");
+    String mark = "\uFEFF"; // What Notepad can put at the start.
+    String a = OWN_ADDRESS;
+    assertEquals(null, ViewerApp.friendsFile(folder));
+    assertEquals(null, ViewerApp.friendsFile(temp.resolve("none")));
+    for (String empty :
+        List.of("", "\n", "\r\n\r\n", "\r", "  \n\t\n   ", mark, mark + "\r\n  \r\n")) {
+      Files.writeString(file, empty);
+      assertEquals(null, ViewerApp.friendsFile(folder), empty);
+    }
+    Map<String, String> good = new java.util.LinkedHashMap<>();
+    for (String text :
+        List.of(
+            a,
+            a + "\n",
+            a + "\r\n",
+            a + "\r",
+            "  " + a + " \t\n",
+            "\n\r\n  " + a + "\r\n\r\n",
+            mark + a,
+            mark + "  " + a + "\r\n",
+            mark + "\r\n" + a + "\r\n")) {
+      good.put(text, a);
+    }
+    good.put(a + "/\n", a + "/");
+    good.put(a + ":8443\n", a + ":8443");
+    good.put("HTTPS://My-Computer.tail1234.TS.net\n", "HTTPS://My-Computer.tail1234.TS.net");
+    for (var one : good.entrySet()) {
+      Files.writeString(file, one.getKey());
+      assertEquals(one.getValue(), ViewerApp.friendsFile(folder), one.getKey());
+    }
+    List<byte[]> bad = new ArrayList<>();
+    for (String text :
+        List.of(
+            a + "\n" + a,
+            a + "\r\n" + a + "\r\n",
+            a + "\r" + a,
+            a + "\nhello\n",
+            "hello\n" + a,
+            a + " " + a,
+            "my-computer.tail1234.ts.net",
+            "http://my-computer.tail1234.ts.net",
+            a + ".evil.example",
+            a + "/x",
+            a + ":65536",
+            "https://100.64.0.1",
+            "--friends=" + a,
+            '"' + a + '"',
+            "# " + a,
+            a + "\0",
+            a + mark,
+            mark + mark + a)) {
+      bad.add(text.getBytes(StandardCharsets.UTF_8));
+    }
+    bad.add(a.getBytes(StandardCharsets.UTF_16)); // Not UTF-8.
+    bad.add((a + "\n\u00e9").getBytes(StandardCharsets.ISO_8859_1));
+    bad.add(new byte[] {(byte) 0xff});
+    for (byte[] bytes : bad) {
+      Files.write(file, bytes);
+      String text = new String(bytes, StandardCharsets.UTF_8);
+      assertEquals(
+          noAddress(folder),
+          assertThrows(IllegalStateException.class, () -> ViewerApp.friendsFile(folder), text)
+              .getMessage(),
+          text);
+      // The app never writes, changes or deletes it.
+      assertArrayEquals(bytes, Files.readAllBytes(file), text);
+    }
+    // There, and cannot be read.
+    Files.delete(file);
+    Files.createDirectory(file);
+    assertEquals(
+        noAddress(folder),
+        assertThrows(IllegalStateException.class, () -> ViewerApp.friendsFile(folder))
+            .getMessage());
+  }
+
+  /** A folder of the download with its files in place, so that a start copies and says nothing. */
+  private Path installed(Path from) throws Exception {
+    ShippedTest.shipped(from);
+    Path folder = temp.resolve("Magic Table Files").toAbsolutePath().normalize();
+    Shipped.into(from, folder, line -> {});
+    return folder;
+  }
+
+  /**
+   * A start that ends with `message`. --pictures=maybe refuses whatever the app would let through,
+   * so that no start here ever takes a port.
+   */
+  private void refusedStart(String message, String... args) throws Exception {
+    List<String> all = new ArrayList<>(List.of(args));
+    all.add("--pictures=maybe");
+    assertStops(child(temp, Map.of(), all.toArray(String[]::new)), message);
+  }
+
+  private static final String NO_PICTURES = "--pictures must be yes or no.";
+
+  private static final String ONLY_THE_MENU =
+      "--friends works only with the menu, without decks on the command line.";
+
+  @Test
+  void theFileTurnsFriendsOn() throws Exception {
+    Path from = temp.resolve("from");
+    Path folder = installed(from);
+    String[] download = {"--from=" + from, "--folder=" + folder, "--deck-a=red"};
+    // With decks a start is refused only if friends are on, so this shows what main has read.
+    refusedStart(NO_PICTURES, download);
+    Files.writeString(folder.resolve("friends.txt"), OWN_ADDRESS + "\r\n");
+    refusedStart(ONLY_THE_MENU, download);
+    // Without --from the file is not read, a good one or a bad one.
+    refusedStart(NO_PICTURES, "--folder=" + folder, "--deck-a=red");
+    Files.writeString(folder.resolve("friends.txt"), "not an address");
+    refusedStart(NO_PICTURES, "--folder=" + folder, "--deck-a=red");
+    refusedStart(NO_PICTURES, "--folder=" + folder);
+
+    // What main starts with that address, on free ports: the friends' port and an invitation.
+    Path table = FriendTest.friendly(temp.resolve("table"));
+    Files.writeString(table.resolve("friends.txt"), OWN_ADDRESS + "\n");
+    String friends = ViewerApp.friends(ViewerApp.friendsFile(table));
+    try (var servers = FriendTest.serve(table, friends)) {
+      assertEquals(2, connectors(servers.app()));
+      assertTrue(servers.options().get("friends").asBoolean());
+      FriendTest.startFriend(servers, 1);
+      assertEquals(
+          OWN_ADDRESS + "/#seat=" + servers.secret(), servers.options().get("link").asString());
+    }
+    // And without the file: one port, and no invitation.
+    Files.delete(table.resolve("friends.txt"));
+    assertEquals(null, ViewerApp.friendsFile(table));
+    Launcher launcher = new Launcher(table);
+    try {
+      for (int again = 3; ; again--) {
+        int first = freePorts(2);
+        try (var app = ViewerApp.start(table, launcher, null, first + 1, first, first)) {
+          assertEquals(1, connectors(app));
+          assertTrue(!launcher.options().has("friends"));
+          assertTrue(!launcher.options().has("link"));
+          return;
+        } catch (IllegalStateException e) {
+          if (again == 0) {
+            throw e;
+          }
+        }
+      }
+    } finally {
+      launcher.close();
+    }
+  }
+
+  @Test
+  void aBadFileIsRefused() throws Exception {
+    Path from = temp.resolve("from");
+    Path folder = installed(from);
+    Path file = folder.resolve("friends.txt");
+    String[] download = {"--from=" + from, "--folder=" + folder};
+    // Exactly the refusal, so nothing of what the file holds is in it.
+    for (byte[] bad :
+        List.of(
+            "https://evil.example/secret-words\n".getBytes(StandardCharsets.UTF_8),
+            (OWN_ADDRESS + "\n--server.address=0.0.0.0\n").getBytes(StandardCharsets.UTF_8),
+            OWN_ADDRESS.getBytes(StandardCharsets.UTF_16))) {
+      Files.write(file, bad);
+      refusedStart(noAddress(folder), download);
+      assertArrayEquals(bad, Files.readAllBytes(file));
+    }
+    // --friends goes before the file, which is not read then.
+    refusedStart(NO_PICTURES, download[0], download[1], "--friends=" + OWN_ADDRESS);
+    Files.writeString(file, OWN_ADDRESS);
+    for (String setting : List.of("--friends", "--friends=", "--friends=http://a.ts.net")) {
+      refusedStart(NOT_FRIENDS, download[0], download[1], setting);
+    }
+
+    // A friends' port that is taken, for an address from the file and from the command line.
+    Path table = TableTest.standIn(temp.resolve("table"));
+    InetAddress here = InetAddress.getByName("127.0.0.1");
+    Launcher launcher = new Launcher(table, new Pilots(table, null), OWN_ADDRESS);
+    try {
+      for (int again = 3; ; again--) {
+        int first = freePorts(2);
+        try (ServerSocket other = new ServerSocket(first + 1, 1, here)) {
+          Map<Boolean, String> ends =
+              Map.of(true, "or delete friends.txt.", false, "or start without --friends.");
+          for (var one : ends.entrySet()) {
+            assertEquals(
+                "Port "
+                    + (first + 1)
+                    + " is taken, and friends need it. Close the other program, "
+                    + one.getValue(),
+                assertThrows(
+                        IllegalStateException.class,
+                        () ->
+                            ViewerApp.start(
+                                table,
+                                null,
+                                launcher,
+                                null,
+                                OWN_ADDRESS,
+                                first + 1,
+                                one.getKey(),
+                                first,
+                                first,
+                                new String[0]))
+                    .getMessage());
+            assertTrue(!answers(here, first));
+          }
+          break;
+        } catch (IOException e) {
+          if (again == 0) {
+            throw e;
+          }
+        }
+      }
+    } finally {
+      launcher.close();
+    }
+    String main =
+        Files.readString(Path.of("src/main/java/com/dnabusleyllc/magictable/app/ViewerApp.java"));
+    assertTrue(main.contains("boolean fromFile = from != null && setting == null;"), "main");
+  }
+
+  @Test
+  void theFileOpensNothingElse() throws Exception {
+    Path folder = TableTest.standIn(temp.resolve("folder"));
+    Files.writeString(folder.resolve("friends.txt"), "\uFEFF  " + OWN_ADDRESS + "/\r\n");
+    InetAddress here = InetAddress.getByName("127.0.0.1");
+    String host = "Host: my-computer.tail1234.ts.net";
+    try (var servers = FriendTest.serve(folder, ViewerApp.friends(ViewerApp.friendsFile(folder)))) {
+      for (int port : List.of(servers.port(), servers.friendPort())) {
+        assertTrue(answers(here, port), "" + port);
+        for (InetAddress address : otherAddresses()) {
+          assertTrue(!answers(address, port), port + " answers on " + address);
+        }
+      }
+      assertEquals(200, servers.friend(get("/", host)).status());
+      for (String other :
+          List.of(
+              "Host: other.tail1234.ts.net",
+              "Host: my-computer.tail1234.ts.net.evil.example",
+              "Host: 127.0.0.1:" + servers.friendPort(),
+              "Host: localhost")) {
+        assertEquals(403, servers.friend(get("/", other)).status(), other);
+      }
+      for (String request :
+          List.of(
+              get("/game", host),
+              get("/game", host, "X-Magic-Seat: wrong"),
+              WebTest.post(
+                  "/concede",
+                  FriendTest.concede("friend-1"),
+                  List.of(
+                      host,
+                      "X-Magic-Table: 1",
+                      "Origin: " + OWN_ADDRESS,
+                      "Content-Type: application/json")))) {
+        var refused = servers.friend(request);
+        assertEquals(403, refused.status(), request);
+        assertEquals(FriendTest.BAD, refused.text(), request);
+      }
+      assertEquals(404, servers.friend(get("/options", host)).status());
+    }
   }
 
   @Test

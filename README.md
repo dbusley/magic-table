@@ -26,7 +26,7 @@ For Windows 10 and 11. You play against Forge's AI in your browser. You need no 
 
 **To remove it**, use Windows Settings, Apps, `Magic Table`. `Magic Table Files` stays. Delete that folder yourself if you want nothing to be left.
 
-The download plays Forge's AI only. Local models, cloud models and the coach do not work on Windows yet, and you cannot host a game with a friend from it. To join a friend's game you do not need the download: see [Play with a friend](#play-with-a-friend).
+The download plays Forge's AI only. Local models, cloud models and the coach do not work on Windows yet. You can host a game with a friend from it, as [Play with a friend](#play-with-a-friend) says. To join a friend's game you do not need the download: see [Play with a friend](#play-with-a-friend).
 
 ## Installation
 
@@ -260,6 +260,8 @@ Below, `my-computer.tail1234.ts.net` is made up. Use the address that Tailscale 
 
        tailscale serve --bg --https=443 http://127.0.0.1:8797
 
+   On Windows, type it in PowerShell: open the Start menu, type `PowerShell` and press Enter. If it says that it does not know `tailscale`, type `& "C:\Program Files\Tailscale\tailscale.exe"` in place of `tailscale`.
+
    It shows your address, such as `https://my-computer.tail1234.ts.net`. On a Mac, if there is no command `tailscale`: with the app from Tailscale's website, install the command line from the app's settings. With the app from the App Store, use `/Applications/Tailscale.app/Contents/MacOS/Tailscale` instead of `tailscale`.
 3. **You:** limit shared friends to that port, with this rule under `grants` in the access controls:
 
@@ -268,14 +270,18 @@ Below, `my-computer.tail1234.ts.net` is made up. Use the address that Tailscale 
    Look for another rule that allows them more. A rule with `"src": ["*"]` covers your friend too. Change it to `"src": ["autogroup:member"]`, which is only the people of your own network.
 4. **You:** share this one computer with your friend, by email, from the Machines page of the admin console. The invitation works once, and an unused one ends after 30 days.
 5. **Your friend:** makes a Tailscale account, installs the app, accepts the invitation and stays connected.
-6. **You:** start the app with `--friends=` and your address, on a Mac or Linux, in this folder:
+6. **You:** start the app with your address.
+
+   **With the [Windows download](#download-for-windows):** close Magic Table. Paste `%LOCALAPPDATA%\Magic Table Files` into the address bar of the Explorer and press Enter. The folder is there once Magic Table has run. Right-click in it, pick New, then Text Document, and name it `friends`. Windows adds `.txt`, which it may not show, so the file is `friends.txt`. Open it, paste your address as the only line, such as `https://my-computer.tail1234.ts.net`, and save. Start Magic Table again. You do this once: the file stays, also after an update. If the window says that `friends.txt` must hold only the address, put right what is in it. If `A friend` is not among the pilots, look at the name of the file: it must not be `friends.txt.txt`.
+
+   **On a Mac or Linux,** in this folder, with `--friends=` and your address:
 
        ./magic-table-java.command --friends=https://my-computer.tail1234.ts.net
 
    It finds a JDK 21, unpacks the card data if needed and starts the app. It needs a network the first time.
 
    Pick `Me` for one seat and `A friend` for the other, press Start, and send your friend the link that the page shows. This works in Constructed, Brawl and Commander. In the last two you pick both decks there too, each player sees both commanders and the commander damage, and only a commander's owner is asked where it goes.
-7. **To end it for good:** run `tailscale serve --https=443 off`, and stop sharing the computer. Until then Serve stays on, also when the app is closed and after a restart.
+7. **To end it for good:** run `tailscale serve --https=443 off`, and stop sharing the computer. Until then Serve stays on, also when the app is closed and after a restart. With the Windows download, also delete `friends.txt`.
 
 **Never use `tailscale funnel` for this**, which opens the port to the whole internet, **or Tailscale's userspace mode** (`--tun=userspace-networking`), in which a friend could reach more than their own seat.
 

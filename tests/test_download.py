@@ -2,7 +2,7 @@
 tools/check_app.py against a stand-in app. No Java, Windows or network.
 Run: python3 -m unittest discover tests"""
 
-import contextlib, glob, io, os, re, socket, subprocess, sys, tempfile, time, unittest
+import contextlib, glob, io, os, re, socket, subprocess, sys, tempfile, threading, time, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
@@ -198,12 +198,12 @@ class Workflow(unittest.TestCase):
 
 
 STAND_IN = """#!%s
-import json, os, subprocess, sys, time
+import json, os, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 here = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(here, 'mode')) as f:
-    mode, port = f.read().split()
+    mode, port, friends = f.read().split()
 with open(os.path.join(here, 'argv'), 'w') as f:
     f.write('\\n'.join(sys.argv[1:]))
 folder = [a for a in sys.argv if a.startswith('--folder=')][0][len('--folder='):]
@@ -220,6 +220,29 @@ def end(winner, child):
         child.wait()
     with open(os.path.join(folder, 'games', '1', 'summary.json'), 'w') as f:
         json.dump(dict(winner=winner, detail='said by the stand-in'), f)
+
+
+def serve_friends():
+    # As the app does: the address is read from friends.txt, and no other Host gets the page.
+    with open(os.path.join(folder, 'friends.txt'), encoding='utf-8') as f:
+        address = f.read()
+    with open(os.path.join(here, 'friends.txt'), 'w') as f:
+        f.write(address)
+    named = address.strip()[len('https://') :]
+
+    class Friends(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            right = self.headers['Host'] == named and mode != 'shut'
+            code = 200 if right or mode == 'open' else 403
+            self.send_response(code)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+
+    server = HTTPServer(('127.0.0.1', int(friends)), Friends)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
 
 
 class Web(BaseHTTPRequestHandler):
@@ -254,6 +277,8 @@ if mode == 'ends':
 if mode == 'silent':
     game()
     time.sleep(60)
+if mode != 'nofriends':
+    serve_friends()
 HTTPServer(('127.0.0.1', int(port)), Web).serve_forever()
 """
 
@@ -267,7 +292,8 @@ class CheckApp(unittest.TestCase):
         with open(self.exe, 'w') as f:
             f.write(STAND_IN % sys.executable)
         os.chmod(self.exe, 0o755)
-        saved = {n: getattr(check_app, n) for n in ('PORTS', 'START', 'GAME', 'GONE')}
+        names = ('PORTS', 'FRIENDS', 'START', 'GAME', 'GONE')
+        saved = {n: getattr(check_app, n) for n in names}
         self.addCleanup(vars(check_app).update, saved)
 
     def left(self):
@@ -280,11 +306,13 @@ class CheckApp(unittest.TestCase):
         return [l for l in out.splitlines() if os.path.basename(folder) in l], folder
 
     def run_check(self, mode, start=20):
-        with socket.socket() as s:
+        with socket.socket() as s, socket.socket() as t:
             s.bind(('127.0.0.1', 0))
-            port = s.getsockname()[1]
+            t.bind(('127.0.0.1', 0))
+            port, friends = s.getsockname()[1], t.getsockname()[1]
         with open(os.path.join(self.here, 'mode'), 'w') as f:
-            f.write(f'{mode} {port}')
+            f.write(f'{mode} {port} {friends}')
+        check_app.FRIENDS = friends
         check_app.PORTS, check_app.START, check_app.GAME, check_app.GONE = [port], start, 20, 2
         said = io.StringIO()
         began = time.monotonic()
@@ -333,6 +361,24 @@ class CheckApp(unittest.TestCase):
         self.assertEqual(
             self.run_check('stays'),
             (1, 'A process of the game was still there 2 seconds after the app was stopped.'),
+        )
+
+    @unittest.skipIf(os.name == 'nt', 'the stand-in is started by its first line')
+    def test_friends(self):
+        self.assertEqual(self.run_check('win'), (0, 'The app works: Ada won.'))
+        with open(os.path.join(self.here, 'friends.txt')) as f:
+            self.assertEqual(f.read(), 'https://magic-table-check.tail1234.ts.net\n')
+        code, said = self.run_check('nofriends')
+        self.assertEqual(code, 1)
+        self.assertEqual(said, f'The app has no port for friends at {check_app.FRIENDS}.')
+        code, said = self.run_check('open')
+        self.assertEqual(code, 1)
+        self.assertEqual(said, "The friends' port answered 200 to Host other.tail1234.ts.net.")
+        code, said = self.run_check('shut')
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            said,
+            "The friends' port answered 403 to Host magic-table-check.tail1234.ts.net.",
         )
 
 
