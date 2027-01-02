@@ -81,7 +81,7 @@ footer{grid-column:1/-1;display:flex;gap:9px;align-items:center;padding:9px 16px
 #later{min-height:0;overflow:auto;margin:4px 0 0;font-size:12.5px;line-height:16px;color:var(--dim)}#rematch,#forgeit{flex:none;align-self:flex-start;margin-top:6px}#forgeit{padding:1px 10px;font-size:12.5px}#since li button{margin-left:8px;padding:0 8px;font-size:12px}/* it stays in sight where the list has scrolled past its line. The shadow hides the other lines' bullets */#since li:has(>button){position:sticky;top:-5px;background:var(--felt);box-shadow:-24px 0 var(--felt)}
 #moves{flex:0 1 auto;min-width:0;max-width:calc(100% - clamp(120px,13%,200px) - 174px);height:calc(100% - 20px);display:flex;gap:12px;align-items:center}#ch{display:flex;gap:6px;align-items:center;min-width:0;max-height:80px;overflow:auto;padding:4px;margin:-4px}#ch>*{flex:none}#ch:empty{display:none}#ask button{background:var(--bg)}#ask button[aria-pressed=true]{background:var(--gold)}#ask button[aria-disabled=true]{opacity:.5;cursor:default}#ch button{max-width:360px;text-align:left;overflow-wrap:anywhere}#ch em{display:block;font-style:normal;font-size:11px;color:var(--dim)}#ch [aria-pressed=true] em{color:#241a06}#ch [aria-pressed=true]{font-weight:700}#ch button>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}/* what a player pays for is read in full */
 #ch.whole button{max-width:min(360px,100%)}#ch.whole button>span{display:block}
-#ch [aria-pressed=true]>span::before{content:"\2713  "}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#paying{display:flex;gap:6px;align-items:center}#paying>p{margin:0 6px 0 0;font-weight:650;white-space:nowrap}#ch.win>#paying{position:sticky;top:-8px;z-index:1;width:100%;margin:-8px 0 0;padding:8px 0;background:var(--felt)}#ch.win>#paying~button{max-width:100%}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}#ch>p{margin:0 6px 0 0;color:var(--dim)}
+#ch [aria-pressed=true]>span::before{content:"\2713  "}#picked{flex-basis:100%;margin:0}#picked:empty{display:none}#paying{display:flex;gap:6px;align-items:center}#paying>p{margin:0 6px 0 0;font-weight:650;white-space:nowrap}#ch.win>#paying{position:sticky;top:-8px;z-index:1;width:100%;margin:-8px 0 0;padding:8px 0;background:var(--felt)}#ch.win>#paying~button{max-width:100%}#card{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;width:min(320px,100%)}#ch>p{margin:0 6px 0 0;color:var(--dim)}#ch>.about{flex:0 0 100%;margin:0}
 #ch.win,#taps{position:absolute;right:8px;bottom:100%;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start;width:min(640px,calc(100% - 16px));margin:0;padding:8px;overflow:auto;background:var(--felt);border:1px solid var(--gold);border-radius:8px 8px 0 0;box-shadow:0 -6px 24px #0009}#taps{max-height:40vh}#ch>#wrong,#ch>#fits{flex:0 0 100%;margin:0;overflow:hidden;font-size:12.5px;line-height:16px}#ch>#wrong{height:32px;color:#ffab98}@media(min-width:861px){#ch>#wrong{height:16px}}#ch>#fits{height:16px}#names{flex:0 0 100%;position:relative;height:192px;overflow:auto}#names>div{height:24px;line-height:24px;padding:0 8px;border-radius:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}#names>div:hover{background:var(--bg)}#names>[aria-selected=true],#names>[aria-selected=true] em{background:var(--gold);color:#241a06}#names em{display:inline;font-style:normal;font-size:11px;color:var(--dim);margin-left:10px}#ch.win #taps{position:static;width:100%;padding:0;border:0;box-shadow:none}#fold{flex:none}
 #pass{display:flex;flex:0 100 auto;align-self:stretch;align-items:flex-start;gap:8px;justify-content:flex-end;min-width:0}#pass:empty{display:none}#pass>div{flex:0 1 auto;width:200px;min-width:0}#pass button{width:100%;font-weight:650;padding:3px 4px;white-space:nowrap}#pass p{margin:2px 0 0;font-size:10.5px;line-height:12px;color:var(--dim)}
 #since{flex:0 1 auto;min-width:0;font-size:12.5px;color:var(--dim)}#since summary{padding:0;font-size:12.5px}#since ul{position:absolute;right:8px;z-index:5;width:min(320px,calc(100% - 16px));max-height:min(22vh,130px);margin:0;padding:5px 8px 5px 24px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;background:var(--felt);border:1px solid var(--line);border-radius:8px}aside>#since{flex:none;padding:7px 8px 6px;border-bottom:1px solid var(--line)}aside>#since ul{position:static;width:auto;margin-top:4px}@media(min-width:861px){.seated aside{overflow-y:auto}.seated aside>section{min-height:110px}}#since[data-cut=up] summary::after,#since[data-cut=down] summary::after,#since[data-cut=both] summary::after{margin-left:8px;color:var(--gold)}#since[data-cut=up] summary::after{content:"▲ more above"}#since[data-cut=down] summary::after{content:"▼ more below"}#since[data-cut=both] summary::after{content:"▲▼ more"}
@@ -556,6 +556,14 @@ function costWords(view,title){const[,name,what]=/^COST for ([^:]*): (.*)$/.exec
 let text=/^collect evidence /.test(what)?'Exile cards from your graveyard':what.replace(/^(\w+) 1 (?=(\S))/,(all,verb,first)=>`${verb} ${/[aeiou]/i.test(first)?'an':'a'} `);
 // a face-down card has no name
 return`${text[0].toUpperCase()+text.slice(1)} for ${name||'a face-down card'}.`}
+// an extra cost, such as casualty (spec 114): 'EXTRA for SOURCE: WHAT'
+const extra=view=>/^EXTRA for (.*): ([^:]*)$/.exec((view.question||{}).title||'');
+const harmonize=view=>extra(view)[2].startsWith('Harmonize');
+function extraWords(view){const[,name,what]=extra(view);
+// harmonize asks which creature to tap, and "no" pays everything
+if(harmonize(view))return`Tap a creature to pay less for ${name}?`;
+const number=((view.question.choices||[])[0]||{}).label=='0';
+return`${what} for ${name}: ${!number?'do you want to pay it?':what=='Casualty X'?'what is X?':'how many times?'}`}
 // Forge's words for whose cards a question is about can be wrong. A view leaves `mine` out where it is false.
 // The words may be a card's text about something else, so the cards that are offered must lie where they say
 function whose(view,text){const cards=(view.question.choices||[]).map(c=>c.card),words=/\bfrom (?:your|a|their|the|an opponent's|[Oo]pponent's) (graveyard|hand|library)\b/,zone=(words.exec(text)||[])[1];
@@ -600,6 +608,7 @@ else if(q.kind=='attack')text='Which creatures attack?';
 else if(q.kind=='block')text='Which creatures block?';
 else if(shape(view)=='piles')text=`${piled2(view).word} ${q.choices.length}: which cards do you keep on top?`;
 else if(costs(view))text=costWords(view,text);
+else if(extra(view))text=extraWords(view);
 else{const name=about(text);text=text.replace(`DISCARD from ${view.you.name} - `,'DISCARD ');const rule=TITLES.find(([re])=>re.test(text));if(rule)text=text.replace(...rule);text=unnumbered(unmarked(text).replace(/CARDNAME|NICKNAME/g,name))}
 return{text:whose(view,text),from:q.min||0,to:q.max||0}}
 // The choices in words, in the table's order. Only those that the view says the same about are one entry.
@@ -635,6 +644,9 @@ if(c.kind=='text'&&shock)text={yes:'Pay '+pays[1],no:'It enters tapped'}[c.label
 // ward, and other counters unless they are paid for: the table says what happens without paying
 const unless=c.kind=='text'&&/^Pay (.*?) for .+?: \? If not, /.exec(q.title||'');
 if(unless)text={yes:(/^[A-Z]/.test(unless[1])?'':'Pay ')+unless[1],no:'Do not pay'}[c.label]||text;
+// what it costs stands under a number, and under a creature to tap
+if(extra(view)&&c.kind=='text'){text=c.label=='no'?'Cast it without':/^\{/.test(c.label)?'Pay '+c.label:c.label.slice(0,1).toUpperCase()+c.label.slice(1);hint=c.cost||'';
+if(c.label=='no'&&harmonize(view)){text='Tap no creature';hint=`You pay the whole ${c.cost}`}}
 if(c.kind=='play'||c.kind=='cast'){const way=(c.text||'').replace(/(^|, )idle$/,'');text=c.kind=='play'?`Play ${n}`:`Cast ${n}`+(way?' with '+way:'')+(c.cost?', '+c.cost:'');hint=card.zone=='Hand'?'':`From ${card.mine?'your':foe+"'s"} ${(card.zone||'').toLowerCase()}`.replace(/From .* exile/,'From exile')
 // a commander costs {2} more for each time it was cast from the command zone
 if(card.zone=='Command'){hint+=' zone';const cast=c.kind=='cast'&&card.mine&&((view.you.commanders||[]).find(x=>x.name==card.name)||{}).cast;
@@ -859,7 +871,7 @@ if(view.phase=='MAIN1'){move('Attack','pass');move('End','turn')}else if(view.ph
 return out}
 // What Forge's AI still decides for you (spec 038).
 const FORGE=['Which lands and other mana pay, unless you tap them first.',
-'Convoke, improvise and delve, and how often to pay a cost that can be paid many times. X goes up to 10.',
+'Convoke, improvise and delve. X goes up to 10.',
 'How combat damage is divided, colors, kinds of counters, new targets for a copy, and the order of cards you put back.',
 'Who begins: whoever wins the coin flip.',
 'When only one choice is legal, it is taken without asking.',
@@ -1609,7 +1621,7 @@ const click=kind!='priority'&&all.length&&all.every(e=>!needsButton(e,view))?kin
 if(shape(view)=='piles')return w.text;
 if(shape(view)=='cards'&&w.to<2)return w.text+(/[.?!:]$/.test(w.text)?'':'.')+(w.from?' Pick 1.':' Pick up to 1.');
 return w.text+((click||shape(view))&&!/[.?!:]$/.test(w.text)?'.':'')+click+(w.to>1&&!view.question.total&&!/attack|block|order/.test(kind)?w.from==w.to?` Pick ${w.to}.`:w.from?` Pick ${w.from} to ${w.to}.`:` Pick up to ${w.to}.`:'')}
-function build(q){const ch=$('#ch'),pass=$('#pass');ch.textContent='';pass.textContent='';$('#count').textContent='';ch.style.minHeight=ch.style.top=ch.style.bottom='';refresh=room=()=>{};picks=null;ch.classList.toggle('whole',!!q.view&&!q.view.error&&/^PAY for /.test(q.view.question.title||''));
+function build(q){const ch=$('#ch'),pass=$('#pass');ch.textContent='';pass.textContent='';$('#count').textContent='';ch.style.minHeight=ch.style.top=ch.style.bottom='';refresh=room=()=>{};picks=null;ch.classList.toggle('whole',!!q.view&&!q.view.error&&/^(PAY|EXTRA) for /.test(q.view.question.title||''));
 const ordered=q=='wait'&&G.q&&G.q.auto&&G.q.done?G.q:null;tellSince(ordered||(typeof q=='string'||q.view.error?null:q),!!ordered);
 // the opponent's moves one by one, and no choice until they had their time
 if(q=='steps'){const left=el('p');ch.append(left);const b=el('button','','Skip');b.type='button';b.onclick=e=>{if(!(e&&e.detail>1))skip()};ch.append(b);
@@ -1640,7 +1652,7 @@ if(first||kind=='name'){const done=add(bar,'Done','',e=>answer(e,typed()));done.
 if(big=='piles')marks.push(()=>{done.firstChild.textContent=keeping(offered.length,q.picked.length,piled2(view).to)});
 // with one to pick the buttons send at once, and only a card that was clicked waits for Done. It keeps its place
 if(fight&&!many)marks.push(()=>{done.style.visibility=q.picked.length?'':'hidden'})}
-if(cost)add(bar,'Go back','Nothing has been paid yet.',e=>answer(e,'none')).advice='none';
+if(cost||extra(view))add(bar,'Go back','Nothing has been paid yet.',e=>answer(e,'none')).advice='none';
 else if(!from&&offered.length&&big!='piles')add(big?bar:ch,kind=='attack'?'No attack':kind=='block'?'No block':/^(X|PAY) for /.test(view.question.title)?'Do not cast it':'None','',e=>answer(e,'none')).advice='none'};
 // picked by a click on the board: then its button takes it back, as with several, and does not send it
 const marked=e=>e.ids.some(i=>q.picked.includes(i));
@@ -1670,6 +1682,7 @@ if(kind=='order'){const ol=el('ol');ol.id='picked';ch.append(ol);marks.push(()=>
 // with the names of the question, only one of them is sent, in Forge's spelling (spec 086)
 const names=kind=='name'&&q.names,typed=()=>reply(view,names?[exactName(q.picked[0]||'',names)]:q.picked);let box=null;
 if(kind=='name'){const i=el('input');box=i;i.id='card';i.setAttribute('aria-label','Card name');i.value=q.picked[0]||'';i.oninput=()=>{q.picked=[i.value];q.marked='';panel()};i.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();if(!e.repeat)answer(null,typed())}};ch.append(i)}
+const why=extra(view)&&offered.map(c=>c.text).find(x=>x);if(why)ch.append(el('p','about',why));
 if(!first)acts();
 if(names)marks.push(nameList(q,box));
 if(kind=='order')add(ch,'Start over','',()=>change([]));
@@ -1741,13 +1754,16 @@ if(win){ch.classList.add('win');let high=Math.max(120,above());
 // large cards need all the room there is over the board (spec 095), from the header to the footer
 if(shape(q.view)){ch.classList.add('large');const top=Math.max(0,$('header').getBoundingClientRect().bottom)+4,foot=$('footer').getBoundingClientRect().top;
 high=Math.max(200,(foot>top+200?Math.min(innerHeight,foot):innerHeight)-top-4);ch.style.top=top+'px'}
-// the total of a cost must not go under the header, which a scrolled narrow page keeps over the board
-if(costs(q.view))high=Math.min(high,Math.max(100,ch.getBoundingClientRect().bottom-$('header').getBoundingClientRect().bottom));ch.style.maxHeight=high+'px';if(q.folded)ch.hidden=true;else if(!shape(q.view))room();ch.scrollTop=top;
+// the total of a cost and the answers about an extra one must not go under the header, which a narrow page keeps over the board
+if(costs(q.view)||extra(q.view))high=Math.min(high,Math.max(100,ch.getBoundingClientRect().bottom-$('header').getBoundingClientRect().bottom));ch.style.maxHeight=high+'px';if(q.folded)ch.hidden=true;else if(!shape(q.view))room();ch.scrollTop=top;
 // the headings of the piles stay below the buttons
 if(shape(q.view))ch.style.setProperty('--bar',($('#paying').offsetHeight||8)-8+'px')}
 // the large window lies over the strip, so the button that folds it stands on it
 if(win&&!q.folded&&shape(q.view)){const r=ch.getBoundingClientRect();fold.classList.add('over');fold.style.top=r.top+8+'px';fold.style.right=innerWidth-r.right+24+'px'}}
-fold.hidden=!win;fold.textContent=win&&q.folded?'Show the choices':'Hide the choices';fold.setAttribute('aria-expanded',win&&!q.folded)}
+fold.hidden=!win;fold.textContent=win&&q.folded?'Show the choices':'Hide the choices';fold.setAttribute('aria-expanded',win&&!q.folded);
+// a narrow page has little room over the strip: the answers about an extra cost lie below the button that hides them
+if(win&&!q.folded&&extra(q.view)&&matchMedia('(max-width:860px)').matches){const at=fold.getBoundingClientRect().bottom+6;
+ch.style.top=at-$('#ask').getBoundingClientRect().top+'px';ch.style.bottom='auto';ch.style.maxHeight=Math.max(160,innerHeight-at-scrollY-4)+'px';ch.scrollTop=top}}
 $('#fold').onclick=e=>{const q=openQuestion();if(!q||e&&e.detail>1)return;q.folded=!q.folded;pane()};
 // Since your last action: the gold line, and the list. While the game waits after an order of Forge, the list alone
 function tellSince(q,listOnly){const went=$('#went'),box=$('#since'),list=box.querySelector('ul'),own=q?ownTurns(G.frames):[];

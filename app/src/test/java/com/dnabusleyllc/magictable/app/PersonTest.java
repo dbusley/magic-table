@@ -427,6 +427,31 @@ class PersonTest {
     assertFalse(Person.fits(cost.get("question"), "none"));
   }
 
+  /** Spec 114: none at the question of an extra cost takes the spell back. */
+  @Test
+  void anExtraCostIsTakenBack() throws Exception {
+    ObjectNode yesOrNo = object(KEEP), number = object(KEEP), other = object(KEEP);
+    ((ObjectNode) yesOrNo.get("question")).put("title", "EXTRA for Rob the Archives: Casualty 1");
+    ((ObjectNode) number.get("question")).put("title", "EXTRA for Honour Guard: Squad {2}");
+    ((ObjectNode) other.get("question")).put("title", "MODE for Extra for: ");
+    Path folder =
+        asks(temp.resolve("extra"), yesOrNo.toString(), number.toString(), other.toString());
+    try (Game game = play(folder)) {
+      for (int decision : new int[] {1, 2}) {
+        game.waitFor(decision);
+        assertEquals(UNFIT, game.answer(decision, "None"));
+        assertEquals("", game.answer(decision, "none"));
+      }
+      game.waitFor(3);
+      assertEquals(UNFIT, game.answer(3, "none"));
+      assertEquals("", game.answer(3, "#0"));
+      game.end();
+      assertEquals("1 none\n2 none\n3 #0\n", answers(folder));
+    }
+    // The coach has no such answer.
+    assertFalse(Person.fits(yesOrNo.get("question"), "none"));
+  }
+
   @Test
   void refusesWrongRequests() throws Exception {
     Path folder = asks(temp.resolve("wrong"), KEEP, PRIORITY);

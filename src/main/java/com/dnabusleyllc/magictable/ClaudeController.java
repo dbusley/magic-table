@@ -1917,7 +1917,8 @@ public class ClaudeController extends PlayerControllerAi {
     final CardCollection given = new CardCollection(), tapping = new CardCollection();
     boolean asked, mana;
 
-    final Cost cost;
+    /** What is to be paid, with the extra costs that were said yes to. */
+    Cost cost;
 
     Payment(Card host, Cost cost, boolean must) {
       this.host = host;
@@ -2119,21 +2120,7 @@ public class ClaudeController extends PlayerControllerAi {
       aside.add(sa.getHostCard());
       payment.tapping.add(sa.getHostCard());
     }
-    boolean payable =
-        withMana(
-            () ->
-                ComputerUtilMana.getManaAbilitiesToPayCost(
-                        ComputerUtilMana.calculateManaCost(
-                            payment.cost, sa, player, true, 0, effect),
-                        sa,
-                        player,
-                        effect,
-                        aside,
-                        null,
-                        aside,
-                        aside,
-                        0)
-                    != null);
+    boolean payable = withMana(() -> manaFor(payment.cost, sa, aside, effect));
     if (!payable) throw new TakenBack(true);
   }
 
@@ -2184,6 +2171,9 @@ public class ClaudeController extends PlayerControllerAi {
       int need = power ? Integer.parseInt(type.split("withTotalPowerGE")[1]) : 0;
       from = valid(field, sa, type.split("\\+withTotalPowerGE")[0]);
       if (!tap.canTapSource) from.remove(sa.getHostCard());
+      // Picked with its number already (spec 114).
+      if (harmonizer != null && sa.isHarmonize() && type.contains("powerEQ"))
+        from = CardLists.filter(from, c -> c == harmonizer);
       from = CardLists.filter(from, sa.isCrew() ? CardPredicates.CAN_CREW : CardPredicates.CAN_TAP);
       if (power) {
         CardCollection crew =
@@ -2238,10 +2228,7 @@ public class ClaudeController extends PlayerControllerAi {
     CardCollection picked = give(sa, what, from, n, 0, null);
     // One that could make mana by being used up must not, or the cost has nothing to take.
     for (Card c : picked)
-      if (part instanceof CostTapType
-          || c.getManaAbilities().stream()
-              .anyMatch(m -> m.getPayCosts().hasSpecificCostType(CostSacrifice.class)))
-        c.setUsedToPay(true);
+      if (part instanceof CostTapType || sacrificesForMana(c)) c.setUsedToPay(true);
     if (part instanceof CostTapType) payment.tapping.addAll(picked);
     return PaymentDecision.card(picked);
   }
@@ -2609,6 +2596,9 @@ public class ClaudeController extends PlayerControllerAi {
 
   @Override
   public int chooseNumber(SpellAbility sa, String t, int min, int max) {
+    // Forge asks for these numbers before it asks whether the cost is paid.
+    if (seat.person && t.equals("Choose X for Casualty")) return casualtyX = casualtyX(sa, max);
+    if (seat.person && t.equals("Choose power of creature to tap")) return harmonize(sa);
     List<String> l = new ArrayList<>();
     for (int i = min; i <= max; i++) l.add("" + i);
     return min + about(sa, () -> ask(src(sa) + t, l, 1, 1)).get(0);
@@ -2617,6 +2607,298 @@ public class ClaudeController extends PlayerControllerAi {
   @Override
   public int chooseNumber(SpellAbility sa, String t, int min, int max, Map<String, Object> p) {
     return chooseNumber(sa, t, min, max);
+  }
+
+  // ---- a person decides about an extra cost (spec 114)
+  /** The creature that a person picked to tap for harmonize, or null. */
+  private Card harmonizer;
+
+  private int casualtyX;
+
+  @Override
+  public int chooseNumberForKeywordCost(
+      SpellAbility sa, Cost cost, KeywordInterface keyword, String prompt, int max) {
+    if (!seat.person) return super.chooseNumberForKeywordCost(sa, cost, keyword, prompt, max);
+    // These two were asked with their number.
+    if (sa.isHarmonize() && keyword == sa.getKeyword())
+      return paid(cost, harmonizer == null ? 0 : 1);
+    if (keyword.getOriginal().startsWith("Casualty:X")) return paid(cost, casualtyX > 0 ? 1 : 0);
+    List<String> words = new ArrayList<>(), sums = new ArrayList<>();
+    String why;
+    try {
+      int n = 0;
+      // A cost that is free could be paid for ever.
+      while (n < Math.min(max, 99) && payable(sa, with(sa, cost, n + 1), null)) n++;
+      if (n == 0) return 0;
+      // The choice at each place is that many times.
+      why = max == 1 ? keyword.getReminderText() : "";
+      if (max == 1) words.addAll(List.of("no", cost.toSimpleString()));
+      else
+        for (int i = 0; i <= n; i++) {
+          words.add(String.valueOf(i));
+          sums.add(times(cost, i));
+        }
+    } catch (RuntimeException e) {
+      note("(no question about " + keyword.getTitle() + " of " + sa.getHostCard().getName() + ")");
+      return 0;
+    }
+    return paid(cost, extra(sa, keyword, words, sums, why));
+  }
+
+  /** Asks and returns the place of the answer. none takes the spell back. */
+  private int extra(
+      SpellAbility sa,
+      KeywordInterface keyword,
+      List<String> words,
+      List<String> costs,
+      String why) {
+    // A card's own sentence has no name of a keyword, as on Chorus of the Conclave.
+    String what = keyword.getTitle().isEmpty() ? "Extra mana" : keyword.getTitle();
+    String title = "EXTRA for " + sa.getHostCard().getName() + ": " + what;
+    IntFunction<SeatView.Choice> choice =
+        i ->
+            new SeatView.Choice(
+                "#" + i,
+                "text",
+                words.get(i),
+                null,
+                0,
+                costs.isEmpty() ? "" : costs.get(i),
+                why,
+                "",
+                0);
+    if (payment != null) payment.asked = true;
+    takesBack = payment != null && !payment.must;
+    try {
+      return about(sa, () -> ask("choose", title, words, 1, 1, choice)).get(0);
+    } finally {
+      takesBack = false;
+    }
+  }
+
+  /** Counts the cost that was said yes to with what is to be paid. */
+  private int paid(Cost cost, int times) {
+    if (payment != null)
+      for (int i = 0; i < times; i++) payment.cost = payment.cost.copy().add(cost);
+    return times;
+  }
+
+  /** All that is to be paid, with this cost added so many times. */
+  private Cost with(SpellAbility sa, Cost cost, int times) {
+    Cost all = (payment == null ? sa.getPayCosts() : payment.cost).copy();
+    for (int i = 0; i < times; i++) all = all.copy().add(cost);
+    return all;
+  }
+
+  /**
+   * Whether all of it can be paid together. Forge looks at one part at a time. kept: a creature
+   * that is picked already, or null.
+   */
+  private boolean payable(SpellAbility sa, Cost all, Card kept) {
+    SpellAbility with = sa.copyWithDefinedCost(all);
+    if (!ComputerUtilCost.canPayCost(with, player, sa.isTrigger())) return false;
+    int energy = 0;
+    // One list for each card that is used up: what it may be.
+    List<CardCollection> slots = new ArrayList<>();
+    int taps = 0;
+    for (CostPart part : all.getCostParts()) {
+      if (part instanceof CostPayEnergy) energy += part.getAbilityAmount(with);
+      if (part.payCostFromSource()) continue;
+      CardCollection can = usable(with, part);
+      if (can == null) continue;
+      can.remove(kept);
+      // The taps stand first, so that a card that makes no mana goes to them.
+      for (int i = part.getAbilityAmount(with); i > 0; i--)
+        if (part instanceof CostTapType) slots.add(taps++, can);
+        else slots.add(can);
+    }
+    if (energy > player.getCounters(CounterEnumType.ENERGY)) return false;
+    // Those that make no mana are taken first, so that as few mana sources as can be are used up.
+    Card[] in = new Card[slots.size()];
+    // Those that make the least mana now are given up first, so that the most is left to pay with.
+    slots.stream()
+        .flatMap(CardCollection::stream)
+        .distinct()
+        .sorted(Comparator.comparingInt(this::manaNow))
+        .forEach(c -> place(c, slots, in, new boolean[in.length]));
+    if (Arrays.asList(in).contains(null)) return false;
+    CardCollection aside = new CardCollection();
+    for (int i = 0; i < in.length; i++) if (i < taps || sacrificesForMana(in[i])) aside.add(in[i]);
+    // It cannot pay mana as well.
+    if (kept != null) aside.add(kept);
+    if (aside.isEmpty()) return true;
+    List<Card> down = aside.stream().filter(c -> !c.isTapped()).toList();
+    down.forEach(c -> c.setTapped(true));
+    try {
+      return manaFor(all, with, aside, false);
+    } finally {
+      down.forEach(c -> c.setTapped(false));
+    }
+  }
+
+  /** The cards that may pay this part, or null if it uses up none. */
+  private CardCollection usable(SpellAbility sa, CostPart part) {
+    String type = part.getType();
+    CardCollectionView cards = player.getCardsIn(ZoneType.Battlefield);
+    // Teamwork counts power, not cards.
+    if (part instanceof CostTeamwork || "All".equals(part.getAmount())) return null;
+    if (part instanceof CostExile exile) {
+      CardCollection pool = new CardCollection();
+      for (ZoneType z : exile.getFrom())
+        pool.addAll(
+            exile.zoneRestriction == 1 || z.isHidden()
+                ? player.getCardsIn(z)
+                : getGame().getCardsIn(z));
+      cards = pool;
+    } else if (part instanceof CostDiscard) cards = player.getCardsIn(ZoneType.Hand);
+    else if (!(part instanceof CostSacrifice || part instanceof CostTapType)) return null;
+    // Forge's words for these are no filter. It has looked at them by itself.
+    if (type.equals("All")
+        || type.equals("Hand")
+        || type.equals("Random")
+        || type.contains("+with")) return null;
+    CardCollection can = valid(cards, sa, type);
+    if (part instanceof CostTapType) return CardLists.filter(can, CardPredicates.CAN_TAP);
+    if (part instanceof CostSacrifice)
+      return CardLists.filter(can, CardPredicates.canBeSacrificedBy(sa, false));
+    return can;
+  }
+
+  /** Gives the card a place, moving others on if they have another one. */
+  private static boolean place(Card c, List<CardCollection> slots, Card[] in, boolean[] seen) {
+    for (int i = 0; i < in.length; i++) {
+      if (seen[i] || !slots.get(i).contains(c)) continue;
+      seen[i] = true;
+      if (in[i] == null || place(in[i], slots, in, seen)) {
+        in[i] = c;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The most mana the card can make as it is now: none if it is tapped or too new. */
+  private int manaNow(Card c) {
+    int most = 0;
+    for (SpellAbility m : c.getManaAbilities()) {
+      m.setActivatingPlayer(player);
+      if (m.canPlay()) most = Math.max(most, m.amountOfManaGenerated(true));
+    }
+    return most;
+  }
+
+  private static boolean sacrificesForMana(Card c) {
+    return c.getManaAbilities().stream()
+        .anyMatch(m -> m.getPayCosts().hasSpecificCostType(CostSacrifice.class));
+  }
+
+  /** Whether the mana of this cost can be paid without these. */
+  private boolean manaFor(Cost cost, SpellAbility sa, CardCollection aside, boolean effect) {
+    return ComputerUtilMana.getManaAbilitiesToPayCost(
+            ComputerUtilMana.calculateManaCost(cost, sa, player, true, 0, effect),
+            sa,
+            player,
+            effect,
+            aside,
+            null,
+            aside,
+            aside,
+            0)
+        != null;
+  }
+
+  /** What paying this so many times costs. */
+  private static String times(Cost cost, int times) {
+    if (!cost.isOnlyManaCost()) return times + " x " + cost.toSimpleString();
+    ManaCostBeingPaid sum = new ManaCostBeingPaid(ManaCost.ZERO);
+    for (int i = 0; i < times; i++) sum.addManaCost(cost.getTotalMana());
+    return times == 0 ? "{0}" : sum.toString();
+  }
+
+  /** The X of casualty that a person picks. 0 is to cast the spell without. */
+  private int casualtyX(SpellAbility sa, int max) {
+    List<Integer> numbers = new ArrayList<>(List.of(0));
+    List<String> words = new ArrayList<>(List.of("0")),
+        costs = new ArrayList<>(List.of("Cast it without"));
+    for (KeywordInterface keyword : sa.getHostCard().getKeywords()) {
+      if (!keyword.getOriginal().startsWith("Casualty:X")) continue;
+      try {
+        for (int n = 1; n <= max; n++) {
+          Cost cost =
+              new Cost(
+                  "Sac<1/Creature.powerGE" + n + "/creature with power " + n + " or greater>",
+                  false);
+          if (!payable(sa, with(sa, cost, 1), null)) continue;
+          numbers.add(n);
+          words.add(String.valueOf(n));
+          costs.add(cost.toSimpleString());
+        }
+      } catch (RuntimeException e) {
+        note("(no question about Casualty X of " + sa.getHostCard().getName() + ")");
+        return 0;
+      }
+      if (numbers.size() == 1) return 0;
+      return numbers.get(extra(sa, keyword, words, costs, ""));
+    }
+    return 0;
+  }
+
+  /** Asks which creature to tap for harmonize, if any, and returns its power. */
+  private int harmonize(SpellAbility sa) {
+    harmonizer = null;
+    List<Card> creatures = new ArrayList<>();
+    List<String> words = new ArrayList<>(List.of("no")), costs = new ArrayList<>();
+    String why;
+    try {
+      KeywordInterface keyword = sa.getKeyword();
+      why = keyword.getReminderText();
+      costs.add(left(sa, 0));
+      for (Card c : CardLists.filter(player.getCreaturesInPlay(), CardPredicates.CAN_TAP)) {
+        int power = c.getNetPower();
+        if (power < 0) continue;
+        if (!tapping(sa, power, with -> payable(with, with.getPayCosts(), c))) continue;
+        creatures.add(c);
+        words.add(
+            "tap %s %d/%d id%d"
+                .formatted(c.getName(), power, c.getNetToughness(), SeatView.number(c)));
+        costs.add(left(sa, power));
+      }
+    } catch (RuntimeException e) {
+      note("(no question about harmonize of " + sa.getHostCard().getName() + ")");
+      return 0;
+    }
+    if (creatures.isEmpty()) return 0;
+    int picked = extra(sa, sa.getKeyword(), words, costs, why);
+    if (picked == 0) return 0;
+    harmonizer = creatures.get(picked - 1);
+    return harmonizer.getNetPower();
+  }
+
+  /**
+   * Asks this about the spell as it is cast with a creature of this power tapped. Forge reads the
+   * power from the card's cast spell.
+   */
+  private <T> T tapping(SpellAbility sa, int power, Function<SpellAbility, T> question) {
+    SpellAbility with = sa.copyWithDefinedCost(with(sa, Cost.Zero, 0));
+    with.setOptionalKeywordAmount(sa.getKeyword(), power);
+    Card card = sa.getHostCard();
+    SpellAbility was = card.getCastSA();
+    card.setCastSA(with);
+    try {
+      return question.apply(with);
+    } finally {
+      card.setCastSA(was);
+    }
+  }
+
+  /** The mana that is left to pay with a creature of this power tapped. */
+  private String left(SpellAbility sa, int power) {
+    return tapping(
+        sa,
+        power,
+        with ->
+            ComputerUtilMana.calculateManaCost(with.getPayCosts(), with, player, true, 0, false)
+                .toString());
   }
 
   // ---- cards

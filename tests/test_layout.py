@@ -483,6 +483,45 @@ const whole=async size=>{const{at,run,comes,check}=await open(size);
 """
 
 
+# spec 114: every answer about an extra cost can be clicked, with a long text under them and with many numbers
+EXTRA = r"""
+const extras=async size=>{const{at,run,comes,check}=await open(size);
+  const why=Array(3).fill('As you cast this spell, you may sacrifice a creature with power 1 or greater. When you do, copy this spell and you may choose new targets for the copy.').join(' ');
+  const asked=(title,choices)=>ask([],{question:{kind:'choose',title:'EXTRA for '+title,min:1,max:1,choices:choices.map((c,i)=>Object.assign({id:'#'+i,kind:'text'},c))}});
+  // on a phone Go back is in sight at once: nothing shows that the window scrolls
+  const told=why.slice(0,why.length/3),upTo=(n,cost)=>Array.from({length:n+1},(_,i)=>({label:String(i),cost:cost(i),text:told}));
+  const creature=n=>({label:`tap Gladewalker Ritualist ${n}/${n} id${n}`,cost:'{2}{R}',text:'You may cast this card from your graveyard for its harmonize cost. You may tap a creature you control to reduce that cost by {X}, where X is its power.'});
+  if(size[0]==390)for(const view of[
+    asked("Light 'Em Up: Casualty 2",[{label:'no',text:told},{label:'Sacrifice a creature with power 2 or greater',text:told}]),
+    asked('Manifold Mouse: Offspring {2}',[{label:'no',text:told},{label:'{2}',text:told}]),
+    asked('Galadhrim Brigade: Squad {1}{G}',upTo(2,i=>'{'+i+'}{G}{G}{G}')),
+    asked('Ob Nixilis, the Adversary: Casualty X',upTo(3,i=>i?`Sacrifice a creature with power ${i} or greater`:'Cast it without')),
+    asked('Winternight Stories: Harmonize {4}{U}',[{label:'no',cost:'{4}{U}',text:creature(1).text},creature(1),creature(2),creature(3)])]){
+    await comes(view);
+    const got=await run(`(()=>{const seen=(b,box)=>{const r=b.getBoundingClientRect();return r.top>=box.top&&r.bottom<=Math.min(box.bottom,innerHeight)&&[r.top+2,r.bottom-2].every(y=>b.contains(document.elementFromPoint(r.left+r.width/2,y)))};
+      const ch=document.querySelector('#ch'),back=[...ch.querySelectorAll('button')].pop();
+      return{back:seen(back,ch.getBoundingClientRect()),fold:document.querySelector('#fold').hidden||seen(document.querySelector('#fold'),{top:0,bottom:innerHeight})}})()`);
+    check(got.back,`${at} ${view.question.title}: Go back is not in sight`);
+    check(got.fold,`${at} ${view.question.title}: the button that hides the choices is covered`)}
+  for(const[what,view]of[
+    ['casualty',asked('Rob the Archives: Casualty 1',[{label:'no',text:why},{label:'Tap two untapped creature that shares a color with Wort, the Raidmother, and Burn Trails of the Quandrix Pledgemage you control',text:why}])],
+    ['numbers',asked('Ultramarines Honour Guard: Squad {2}',Array.from({length:40},(_,i)=>({label:String(i),cost:'{'+2*i+'}'})))]]){
+    await comes(view);
+    const got=await run(`(()=>{const ch=document.querySelector('#ch'),all=[...ch.querySelectorAll('button')];
+      const head=document.querySelector('header').getBoundingClientRect().bottom,top=ch.getBoundingClientRect().top;
+      // only the window is scrolled, as the page itself would take the header along
+      const no=all.filter(b=>{const box=ch.getBoundingClientRect();let r=b.getBoundingClientRect();
+        if(r.top<box.top||r.bottom>box.bottom){ch.scrollTop+=r.top-box.top-8;r=b.getBoundingClientRect()}
+        return[r.top+2,r.top+r.height/2,r.bottom-2].some(y=>!b.contains(document.elementFromPoint(r.left+r.width/2,y)))}).map(b=>b.textContent.slice(0,20));
+      const cut=all.filter(b=>[b,...b.querySelectorAll('*')].some(e=>e.scrollHeight>e.clientHeight+1&&e.clientHeight)).map(b=>b.textContent.slice(0,20));
+      ch.scrollTop=0;return{n:all.length,no,cut,head,top,wide:ch.scrollWidth-ch.clientWidth}})()`);
+    check(got.top>=got.head-.5,`${at} ${what}: the window starts at ${got.top}, under the header that ends at ${got.head}`);
+    check(got.n==(what=='numbers'?41:3)&&!got.no.length,`${at} ${what}: ${got.n} buttons, out of reach: ${got.no.join(' / ')}`);
+    check(!got.cut.length,`${at} ${what}: cut: ${got.cut.join(' / ')}`);
+    check(got.wide<=0,`${at} ${what}: the window scrolls sideways by ${got.wide}`)}};
+"""
+
+
 # spec 096: evidence from a graveyard of 25 cards. The cards scroll, and the total and the buttons do not
 TOTAL = r"""
 const total=async size=>{const{at,run,comes,check}=await open(size);
@@ -589,6 +628,7 @@ SLIDE_PAGE = script('try{await slide([1440,813])}')
 TOTAL_PAGE = script(TOTAL + 'try{await Promise.all([[1440,813],[1280,720],[900,700],[390,844]].map(total))}')
 PAY_PAGE = script('try{await Promise.all([[1440,813],[900,700],[390,844]].map(whole))}')
 DONE_PAGE = script('try{await Promise.all([[1440,813],[900,700]].map(done))}')
+EXTRA_PAGE = script(EXTRA + 'try{await Promise.all([[1440,813],[390,844]].map(extras))}')
 
 FULL_PAGE = script(FULL + FULL_PAGE_TASKS)
 
@@ -1504,6 +1544,9 @@ class Layout(unittest.TestCase):
 
     def test_the_effects_to_pay_for_are_whole(self):
         self.measure('permanent', PAY_PAGE)
+
+    def test_every_answer_of_an_extra_cost_can_be_clicked(self):
+        self.measure('permanent', EXTRA_PAGE)
 
     def test_the_total_stays_in_sight(self):
         for bars in ('permanent', 'none'):

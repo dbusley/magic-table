@@ -2,7 +2,7 @@
 id: "114-ask-before-an-extra-cost"
 title: "Ask before an extra cost, such as casualty"
 version: 2
-status: approved
+status: implemented
 depends_on:
   - "038-a-persons-seat"
   - "096-pay-costs-yourself"

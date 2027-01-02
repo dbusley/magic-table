@@ -6792,6 +6792,46 @@ SCENARIOS.sharesOfDamage=async()=>{
     await P.press('2');
     eq(P.posts(),[{as:'Ada',game:'g1',decision:5,answer:'#1'}])};
 
+// spec 114: whether a person pays an extra cost
+const extraAsk=(title,labels,more)=>{const v=ask('choose',labels.map((label,i)=>Object.assign({id:'#'+i,kind:'text',label},(more||[])[i])));
+    v.question.title='EXTRA for '+title;return v};
+SCENARIOS.extraCosts=async()=>{
+    const why='As you cast this spell, you may sacrifice a creature. <i>x</i>';
+    const view=extraAsk('Rob <b>the</b> Archives: Casualty 1',['no','Sacrifice a creature with power 1 or greater'],[{text:why},{text:why}]);
+    const S=server({decision:5,view});const P=await page(S);
+    eq(P.q(),'Casualty 1 for Rob <b>the</b> Archives: do you want to pay it?');
+    eq(P.names('#ch'),['Cast it without','Sacrifice a creature with power 1 or greater','Go back']);
+    const under=()=>P.$('#ch').children.map(e=>e.tagName.toLowerCase()+' '+e.textContent);
+    eq(under()[2],'p '+why);
+    // a long cost is read in full
+    assert(P.$('#ch').classList.contains('whole'));
+    assert(P.button('Go back').textContent.includes('Nothing has been paid yet.'));
+    eq(P.$('#ch').querySelectorAll('i,b').length,0);
+    await P.press('Cast it without');eq(P.posts(),[{as:'Ada',game:'g1',decision:5,answer:'#0'}]);
+    await comes(P,view,6);await P.press('Go back');eq(P.posts()[1].answer,'none');
+    // a mana cost is paid, and one in small letters gets its capital
+    await comes(P,extraAsk('Manifold Mouse: Offspring {2}',['no','{2}']),7);
+    eq(P.names('#ch'),['Cast it without','Pay {2}','Go back']);
+    await comes(P,extraAsk('Aethertow: Conspire',['no','tap two <img> creatures']),8);
+    eq(P.names('#ch'),['Cast it without','Tap two <img> creatures','Go back']);
+    eq(P.$('#ch').querySelectorAll('img').length,0);
+    // numbers, with what each costs in all
+    await comes(P,extraAsk('Ultramarines Honour Guard: Squad {2}',['0','1','2'],[{cost:'{0}'},{cost:'{2}'},{cost:'{4}'}]),9);
+    eq(P.q(),'Squad {2} for Ultramarines Honour Guard: how many times?');
+    eq(P.names('#ch'),['0','1','2','Go back']);
+    eq(P.buttons('#ch').slice(0,3).map(e=>e.querySelector('em').textContent),['{0}','{2}','{4}']);
+    await P.press('2');eq(P.posts()[2].answer,'#2');
+    await comes(P,extraAsk('Ob Nixilis, the Adversary: Casualty X',['0','1'],[{cost:'Cast it without'},{cost:'Sacrifice a creature'}]),10);
+    eq(P.q(),'Casualty X for Ob Nixilis, the Adversary: what is X?');
+    // the creature to tap for harmonize, with the mana that is left
+    await comes(P,extraAsk('Winternight Stories: Harmonize {4}{U}',['no','tap Hill Giant 3/3 id7','tap Hill Giant 3/3 id8'],[{cost:'{4}{U}'},{cost:'{1}{U}'},{cost:'{1}{U}'}]),11);
+    // tapping none pays everything, so neither the question nor that answer says "without"
+    eq(P.q(),'Tap a creature to pay less for Winternight Stories?');
+    eq(P.names('#ch'),['Tap no creature','Tap Hill Giant 3/3 (1 of 2)','Tap Hill Giant 3/3 (2 of 2)','Go back']);
+    eq(P.buttons('#ch')[0].querySelector('em').textContent,'You pay the whole {4}{U}');
+    eq(P.buttons('#ch')[1].querySelector('em').textContent.split('.')[0],'{1}{U}');
+    await P.press('Tap no creature');eq(P.posts()[3].answer,'#0')};
+
 // spec 096: what a person gives up to pay a cost
 const costAsk=(what,cards,more,side)=>{const v=ask('choose',cards.map((card,i)=>Object.assign({id:'#'+i,kind:'card',label:card.name,card},(more||{}).texts&&{text:more.texts[i]})),
     {you:Object.assign({name:'Ada'},side)});
@@ -9021,6 +9061,9 @@ class Seat(unittest.TestCase):
 
     def test_a_slow_answer_is_waited_for(self):
         self.played('silence')
+
+    def test_extra_costs(self):
+        self.played('extraCosts')
 
     def test_paying_a_cost(self):
         self.played('payingACost')
