@@ -2,7 +2,7 @@
 id: "115-drag-a-card-for-scry-and-surveil"
 title: "Scry and surveil: put a card where it goes"
 version: 1
-status: approved
+status: implemented
 depends_on:
   - "095-see-what-you-choose"
 produces: []
