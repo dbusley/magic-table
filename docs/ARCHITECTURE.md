@@ -187,6 +187,8 @@ For a card that has a condition on the colors of mana spent (`Count$Adamant`), t
 
 Where a spell or ability divides damage, counters or prevention as its player chooses (spec 082), the seat that chooses the targets also sets the shares, of every kind of seat. `askTargets` asks a `choose` question for each target but the last, and none where 1 each or one target leaves nothing to choose.
 
+A person also says the order of scry and surveil (spec 116). The answer is the ids of the cards that go away, then maybe `top` and the ids of all the others, in the order in which they are drawn: `#2;top;#1;#0`. For scry the ids before `top` go under the library in that order, so the last is the lowest. An order that leaves a card out, or has one twice or an unknown one, gets `need each one once`, and the question is asked again. The app's `Person.fits` lets `top` through for these two questions only. The order is secret and is written nowhere: the seat's transcript and the game's file have the cards that went away, in the order in which they lay.
+
 ## Files a game leaves in `games/ID/`
 
 | File | What it holds |

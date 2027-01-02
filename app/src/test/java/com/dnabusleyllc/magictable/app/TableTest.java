@@ -1082,6 +1082,77 @@ class TableTest {
     }
   }
 
+  // Spec 116: of scry and surveil only the cards that go away are written, as they lay.
+  @Test
+  @Execution(ExecutionMode.CONCURRENT)
+  void anOrderIsNotAnotherPick() throws Exception {
+    // The title, what the coach picks, what is answered, what is written and whether it was followed.
+    String surveil = "Put into GRAVEYARD (rest stays on top)";
+    String scry = "Put into BOTTOM (rest stays on top)";
+    String[][] each = {
+      {surveil, "#2", "#2;top;#1;#0", "#2", "true"},
+      {surveil, "#0 #2", "#2;#0;top;#1", "#0;#2", "true"},
+      {scry, "", "top;#2;#1;#0", "none", "true"},
+      {scry, "#0", "top;#2;#1;#0", "none", "false"},
+      {scry, "#0 #1", "#1;#0", "#0;#1", "true"},
+      {surveil, "#1", "#0", "#0", "false"},
+    };
+    List<String> views = new ArrayList<>();
+    for (String[] one : each) {
+      views.add(
+          CoachTest.view(
+                  "choose",
+                  true,
+                  0,
+                  3,
+                  CoachTest.choice("#0", "card", "Opt"),
+                  CoachTest.choice("#1", "card", "Shock"),
+                  CoachTest.choice("#2", "card", "Duress"))
+              .replace("Choose a type", one[0]));
+    }
+    views.add(CoachTest.type());
+    Path folder = CoachTest.folder(temp.resolve("folder"), views.toArray(String[]::new));
+    List<String> picks =
+        Arrays.stream(each)
+            .map(one -> CoachTest.picks(one[1].isEmpty() ? new String[0] : one[1].split(" ")))
+            .toList();
+    tell(folder, "coach-ask", picks.get(0));
+    try (var server = new PilotsTest.ModelServer(folder, PilotsTest.MODEL)) {
+      Table table = CoachTest.table(folder, new Pilots(folder, server.url()), CoachTest.LOCAL);
+      try (var game = CoachTest.play(folder, table)) {
+        for (int i = 0; i < each.length; i++) {
+          CoachTest.said(game, i + 1, "ready");
+          tell(folder, "coach-ask", i + 1 < each.length ? picks.get(i + 1) : "hang");
+          assertEquals("", game.answer(i + 1, each[i][2]), each[i][2]);
+        }
+        game.waitFor(each.length + 1);
+        assertEquals("", game.answer(each.length + 1, "#0"));
+        game.end();
+      }
+    }
+    Path saved = game(folder);
+    JsonNode replay = replayOf(saved);
+    Map<String, String> labels = Map.of("#0", "Opt", "#1", "Shock", "#2", "Duress");
+    for (int i = 0; i < each.length; i++) {
+      JsonNode entry = CoachTest.entry(replay, i + 1);
+      assertEquals(each[i][3], entry.get("answer").asString(), entry.toString());
+      assertEquals(
+          Arrays.stream(each[i][3].split(";")).map(labels::get).filter(Objects::nonNull).toList(),
+          entry.get("did").valueStream().map(JsonNode::asString).toList(),
+          entry.toString());
+      assertEquals(each[i][4], entry.get("followed").asString(), entry.toString());
+    }
+    // Nowhere in the game's file, and in no other file of its folder.
+    assertFalse(replay.toString().contains("top;"), replay.toString());
+    try (var files = Files.list(saved)) {
+      for (Path file : files.toList()) {
+        if (!file.toString().endsWith(".gz")) {
+          assertFalse(Files.readString(file).contains("top;"), file.toString());
+        }
+      }
+    }
+  }
+
   @Test
   @Execution(ExecutionMode.CONCURRENT)
   void whatWasCounteredIsPassedOn() throws Exception {

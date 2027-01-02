@@ -86,21 +86,21 @@ Two repairs, both from games on 2027-01-01.
 ## 5. Acceptance criteria
 
 - **AC-1** Scry 2, scry 3 and surveil 3: after each of the four forms of the answer, the library and the graveyard have exactly these cards in exactly this order, at the top and at the bottom.
-  Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::PersonTest.scryInAnyOrder
+  Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::scryInAnyOrder
 - **AC-2** Wrong orders are refused, nothing moves, and the right answer works afterwards.
-  Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::PersonTest.aWrongOrderIsAskedAgain
+  Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::aWrongOrderIsAskedAgain
 - **AC-3** A seat that is not a person gets the same question as before, `top` is no answer there, and the cards stay as they lay. The saved prompts are unchanged.
-  Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::PersonTest.onlyAPersonOrdersTheTop
+  Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::onlyAPersonOrdersTheTop
 - **AC-4** The other seat's view and the pictures tell nothing of the order, nor that it was changed.
-  Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::PersonTest.theOrderIsSecret
+  Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::theOrderIsSecret
 - **AC-5** In the page an order is made by dragging, with `Earlier` and `Later`, and with the keys. What is sent is right, and has no `top` if the order is the old one.
   Check: tests/test_viewer.py::Seat.test_order_of_the_piles
 - **AC-6** `did` and `followed` are right for an answer with `top`, and the order stands nowhere in the game's file.
-  Check: app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java::TableTest.anOrderIsNotAnotherPick
+  Check: app/src/test/java/com/dnabusleyllc/magictable/app/TableTest.java::anOrderIsNotAnotherPick
 - **AC-7** The numbers, the two buttons and the line cover no name and no text of a card, at 1440x813 and 390x844 with 2, 3 and 5 cards.
   Check: tests/test_layout.py::Layout.test_room_for_the_order
 - **AC-8** A Charm with one target, a Command with two modes and two targets, one aimed at a player, one at a spell, and one at a face-down creature: the texts are right in the view of both seats and in the picture, and the face-down card has no name in any of them.
-  Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::PersonTest.modesNameTheirTargets
+  Check: src/test/java/com/dnabusleyllc/magictable/PersonTest.java::modesNameTheirTargets
 - **AC-9** The page shows such a mode on the stack and in both lists.
   Check: tests/test_viewer.py::Page.test_modes_with_targets
 - **AC-10** It feels right.

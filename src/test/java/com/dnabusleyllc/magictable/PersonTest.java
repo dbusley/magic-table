@@ -3122,6 +3122,311 @@ class PersonTest {
     b.game.getStack().add(sa);
   }
 
+  // ---- scry and surveil in any order, and what modes are aimed at (spec 116)
+
+  /** A board with these cards of yours on top of a library, the first on top, and one below. */
+  private static Board library(boolean both, int cards) {
+    Board b = both ? Board.twoPeople() : new Board(true);
+    for (String name : List.of("Serra Angel", "Shivan Dragon", "Air Elemental").subList(0, cards))
+      b.yourLibrary(name);
+    b.yourLibrary("Wastes");
+    return b;
+  }
+
+  /** "Scry" or "Surveil" this many of your library. */
+  private static Function<ClaudeController, Object> looking(Board b, String how, int cards) {
+    SpellAbility sa =
+        AbilityFactory.getAbility(
+            "DB$ " + how + (how.equals("Scry") ? " | ScryNum$ " : " | Amount$ ") + cards,
+            b.nowhere(b.you, "Island"));
+    sa.setActivatingPlayer(b.you);
+    return p -> {
+      sa.resolve();
+      return null;
+    };
+  }
+
+  private static List<String> names(Board b, ZoneType zone) {
+    return b.you.getCardsIn(zone).stream().map(Card::getName).toList();
+  }
+
+  @Test
+  void scryInAnyOrder() {
+    String a = "Serra Angel", d = "Shivan Dragon", e = "Air Elemental", w = "Wastes";
+    record Case(String how, int cards, String answer, List<String> library, List<String> yard) {}
+    for (Case each :
+        List.of(
+            new Case("Scry", 2, "#1", List.of(a, w, d), List.of()),
+            new Case("Scry", 2, "#0;top;#1", List.of(d, w, a), List.of()),
+            new Case("Scry", 2, "top;#1;#0", List.of(d, a, w), List.of()),
+            new Case("Scry", 2, "none", List.of(a, d, w), List.of()),
+            new Case("Scry", 2, "#1;#0", List.of(w, d, a), List.of()),
+            new Case("Scry", 2, "#0;#1", List.of(w, a, d), List.of()),
+            new Case("Scry", 3, "#2", List.of(a, d, w, e), List.of()),
+            new Case("Scry", 3, "#2;top;#1;#0", List.of(d, a, w, e), List.of()),
+            new Case("Scry", 3, "top;#2;#0;#1", List.of(e, a, d, w), List.of()),
+            new Case("Scry", 3, "none", List.of(a, d, e, w), List.of()),
+            new Case("Scry", 3, "#2;#0;top;#1", List.of(d, w, e, a), List.of()),
+            new Case("Surveil", 3, "#2", List.of(a, d, w), List.of(e)),
+            new Case("Surveil", 3, "#2;top;#1;#0", List.of(d, a, w), List.of(e)),
+            new Case("Surveil", 3, "top;#2;#1;#0", List.of(e, d, a, w), List.of()),
+            new Case("Surveil", 3, "none", List.of(a, d, e, w), List.of()))) {
+      Board b = library(false, each.cards());
+      b.ask(looking(b, each.how(), each.cards()), each.answer());
+      String what = each.how() + " " + each.cards() + " " + each.answer() + "\n" + b.text();
+      assertEquals(each.library(), names(b, ZoneType.Library), what);
+      assertEquals(each.yard(), names(b, ZoneType.Graveyard), what);
+    }
+  }
+
+  @Test
+  void aWrongOrderIsAskedAgain() throws Exception {
+    for (String how : List.of("Scry", "Surveil")) {
+      Board b = library(false, 3);
+      List<String> lay = names(b, ZoneType.Library);
+      // Missing, twice, unknown, one that goes away, two `top`, and nothing after it.
+      List<String> wrong =
+          List.of(
+              "top;#1;#0",
+              "#2;top;#1",
+              "top;#0;#0;#1;#2",
+              // As many as are needed, but one of them twice.
+              "top;#0;#0;#1",
+              "#2;top;#0;#0",
+              "top;#0;#1;#9",
+              "top;#0;#1;#2;#9",
+              "#2;top;#2;#1;#0",
+              "top;#0;top;#1;#2",
+              "top");
+      List<String> answers = new ArrayList<>(wrong);
+      answers.add("#1;top;#2;#0");
+      List<Object> questions = new ArrayList<>();
+      b.talkAlong(
+          looking(b, how, 3),
+          () -> {
+            assertEquals(lay, names(b, ZoneType.Library), how);
+            assertEquals(List.of(), names(b, ZoneType.Graveyard), how);
+            questions.add(question(b, b.views().size() - 1));
+          },
+          answers.toArray(String[]::new));
+      assertEquals(wrong.size(), b.text().split("!! need each one once", -1).length - 1, b.text());
+      assertEquals(wrong.size() + 1, questions.size(), b.text());
+      assertEquals(1, questions.stream().distinct().count(), questions.toString());
+      assertEquals(
+          how.equals("Scry")
+              ? List.of("Air Elemental", "Serra Angel", "Wastes", "Shivan Dragon")
+              : List.of("Air Elemental", "Serra Angel", "Wastes"),
+          names(b, ZoneType.Library));
+    }
+  }
+
+  @Test
+  void aRefusedAnswerLeavesNoOrder() throws Exception {
+    // The order is whole and the cards that go away are too many, so the question comes again.
+    Board b = library(false, 3);
+    b.talk(looking(b, "Scry", 3), "#0;#0;#0;#0;top;#1;#2", "#1");
+    assertTrue(b.text().contains("!! need 0..3 choices"), b.text());
+    assertEquals(
+        List.of("Serra Angel", "Air Elemental", "Wastes", "Shivan Dragon"), names(b, ZoneType.Library), b.text());
+  }
+
+  @Test
+  void anOrderIsOfOneScryOnly() throws Exception {
+    Board b = library(false, 3);
+    b.ask(looking(b, "Scry", 3), "top;#2;#1;#0");
+    List<String> lay = names(b, ZoneType.Library);
+    assertEquals(List.of("Air Elemental", "Shivan Dragon", "Serra Angel", "Wastes"), lay);
+    b.ask(looking(b, "Scry", 3), "none");
+    assertEquals(lay, names(b, ZoneType.Library), b.text());
+    // Any other question has no `top`, and its transcript the answer as it was given.
+    b.talk(
+        p -> p.pick("Choose a card", b.you.getCardsIn(ZoneType.Library), 1, 1), "top;#1", "#1");
+    assertTrue(b.text().contains("  > top;#1\n!! no option matches 'top'\n"), b.text());
+  }
+
+  @Test
+  void onlyAPersonOrdersTheTop() throws Exception {
+    Board b = new Board();
+    for (String name : List.of("Serra Angel", "Shivan Dragon")) b.yourLibrary(name);
+    List<String> lay = names(b, ZoneType.Library);
+    b.talk(looking(b, "Scry", 2), "top;#1;#0", "none");
+    assertEquals(lay, names(b, ZoneType.Library), b.text());
+    // The question that it had, and what it said of an answer that is none.
+    assertTrue(
+        b.text().contains("? Put into BOTTOM (rest stays on top)  [choose 0..2]\n    #0 Serra Angel"),
+        b.text());
+    assertTrue(b.text().contains("  > top;#1;#0\n!! no option matches 'top'\n"), b.text());
+  }
+
+  /** What the other player is told after this answer, and what is written down of it. */
+  private static List<String> after(String how, String answer) {
+    Board b = library(true, 3);
+    Duel.gather(b.game);
+    b.ask(looking(b, how, 3), answer);
+    return List.of(toThem(b), Duel.picture(b.game), Duel.log(b.game), b.text());
+  }
+
+  @Test
+  void theOrderIsSecret() {
+    // The same cards go away, in another order or with another order of those that stay.
+    for (String how : List.of("Scry", "Surveil")) {
+      assertEquals(after(how, "none"), after(how, "top;#2;#0;#1"), how);
+      assertEquals(after(how, "#2"), after(how, "#2;top;#1;#0"), how);
+    }
+    assertEquals(after("Scry", "#0;#2"), after("Scry", "#2;#0;top;#1"));
+    assertTrue(after("Scry", "#2;#0").get(3).contains("  > #0;#2\n"));
+  }
+
+  /** The modes of what is on top, as every way out of the table tells them. */
+  private static List<String> aimedAt(Board b, List<String> hidden) {
+    List<Object> seen = new ArrayList<>();
+    for (Player p : List.of(b.you, b.them)) {
+      String view =
+          SeatView.of(
+                  (ClaudeController) p.getController(),
+                  0,
+                  List.of(),
+                  new SeatView.Question("priority", "", 1, 1, List.of()))
+              .json();
+      seen.add(list(map(list(map(Json.read(view)), "stack").get(0)), "modes"));
+    }
+    seen.add(list(map(list(map(Json.read(Duel.spectate(b.game))), "stack").get(0)), "mo"));
+    assertEquals(seen.get(0), seen.get(1), b.text());
+    assertEquals(seen.get(0), seen.get(2), b.text());
+    for (String name : hidden) assertFalse(seen.toString().contains(name), seen.toString());
+    return ((List<?>) seen.get(0)).stream().map(String::valueOf).toList();
+  }
+
+  /**
+   * Casts this card with these modes, the targets given to the modes and their further parts in the
+   * order of the card.
+   */
+  private static SpellAbility cast(Board b, String name, List<Integer> modes, GameObject... targets) {
+    Card c = b.nowhere(b.you, name);
+    SpellAbility sa = c.getFirstSpellAbility();
+    sa.setActivatingPlayer(b.you);
+    var options = CharmEffect.makePossibleOptions(sa);
+    CharmEffect.chainAbilities(
+        sa, modes.stream().map(options::get).collect(Collectors.toList()));
+    int next = 0;
+    for (SpellAbility s = sa.getSubAbility(); s != null; s = s.getSubAbility())
+      if (s.usesTargeting()) s.getTargets().add(targets[next++]);
+    assertEquals(targets.length, next, name);
+    b.game.getStackZone().add(c);
+    b.game.getStack().add(sa);
+    return sa;
+  }
+
+  @Test
+  void modesNameTheirTargets() {
+    Board b = Board.twoPeople();
+    Duel.gather(b.game);
+    Card bears = b.theirs("Grizzly Bears"), ring = b.theirs("Sol Ring");
+    Card mine = b.yours("Hill Giant");
+    String strike = "Target creature gains double strike until end of turn.";
+    // One target, and none for the mode without one.
+    cast(b, "Boros Charm", List.of(1, 2), bears);
+    assertEquals(
+        List.of(
+            "Permanents you control gain indestructible until end of turn.",
+            strike + " → Grizzly Bears"),
+        aimedAt(b, List.of()));
+    // A player. The picture of what was chosen has the same.
+    b.game.getStack().clear();
+    Duel.picture(b.game);
+    cast(b, "Boros Charm", List.of(0), b.them);
+    String four = "Boros Charm deals 4 damage to target player or planeswalker. → Them";
+    assertEquals(List.of(four), aimedAt(b, List.of()));
+    assertEquals(
+        List.of(Map.of("n", "Boros Charm", "by", "You", "mo", List.of(four))), pictured(b, "chose"));
+    // With your own spell on top there is no question, so it goes first. Something to play, so that
+    // there is one.
+    b.game.getStack().clear();
+    lands(b, 1, "Mountain");
+    b.inHand("Shock");
+    assertTrue(told(b, "chose").contains("chose You Boros Charm\n" + four), b.text());
+    // Two modes and two targets, and a further part with a target of its own.
+    cast(b, "Kolaghan's Command", List.of(2, 3), ring, bears);
+    assertEquals(
+        List.of(
+            "Destroy target artifact. → Sol Ring",
+            "Kolaghan's Command deals 2 damage to any target. → Grizzly Bears"),
+        aimedAt(b, List.of()));
+    b.game.getStack().clear();
+    cast(b, "Dromoka's Command", List.of(2, 3), mine, mine, bears);
+    assertEquals(
+        List.of(
+            "Put a +1/+1 counter on target creature. → Hill Giant",
+            "Target creature you control fights target creature you don't control."
+                + " → Hill Giant, Grizzly Bears"),
+        aimedAt(b, List.of()));
+    // A spell on the stack, and then an ability.
+    b.game.getStack().clear();
+    SpellAbility shock = yourSpell(b, "Shock", bears);
+    cast(b, "Dimir Charm", List.of(0), shock);
+    assertEquals(List.of("Counter target sorcery spell. → Shock"), aimedAt(b, List.of()));
+    b.game.getStack().clear();
+    SpellAbility ping =
+        b.theirs("Prodigal Sorcerer").getSpellAbilities().stream()
+            .filter(x -> x.getApi() == ApiType.DealDamage)
+            .findFirst()
+            .orElseThrow();
+    ping.setActivatingPlayer(b.them);
+    cast(b, "Dimir Charm", List.of(0), ping);
+    assertEquals(
+        List.of("Counter target sorcery spell. → Prodigal Sorcerer"), aimedAt(b, List.of()));
+    // Gone from the game, it keeps its name.
+    b.game.getStack().clear();
+    cast(b, "Boros Charm", List.of(2), bears);
+    b.game.getAction().moveToGraveyard(bears, null, AbilityKey.newMap());
+    assertEquals(List.of(strike + " → Grizzly Bears"), aimedAt(b, List.of()));
+    // A face-down creature, and the card behind a face-down spell and behind its ability.
+    b.game.getStack().clear();
+    Card morph = b.faceDown(b.theirs("Serra Angel"));
+    cast(b, "Boros Charm", List.of(2), morph);
+    assertEquals(
+        List.of(strike + " → a face-down card"), aimedAt(b, List.of("Serra Angel")), b.text());
+    // Nor anywhere else for the seat that cannot look: its view, the picture, what was chosen and
+    // what is said.
+    String whole =
+        SeatView.of(
+                    b.pilot, 0, List.of(), new SeatView.Question("priority", "", 1, 1, List.of()))
+                .json()
+            + Duel.picture(b.game);
+    assertFalse(whole.contains("Serra Angel"), whole);
+    assertTrue(whole.contains(strike + " → a face-down card\"]}"), whole);
+    b.game.getStack().clear();
+    String said = told(b, "chose").toString();
+    assertTrue(said.contains(strike + " → a face-down card"), said);
+    assertFalse(said.contains("Serra Angel"), said);
+    b.game.getStack().clear();
+    Card cast = b.nowhere(b.them, "Shivan Dragon");
+    b.game.getStackZone().add(cast);
+    Spell spell = (Spell) cast.getFirstSpellAbility();
+    spell.setActivatingPlayer(b.them);
+    spell.setCastFaceDown(true);
+    b.faceDown(cast);
+    b.game.getStack().add(spell);
+    cast(b, "Dimir Charm", List.of(0), spell);
+    assertEquals(
+        List.of("Counter target sorcery spell. → a face-down card"),
+        aimedAt(b, List.of("Shivan Dragon")),
+        b.text());
+    b.game.getStack().clear();
+    ping.getHostCard().turnFaceDown(true);
+    cast(b, "Dimir Charm", List.of(0), ping);
+    assertEquals(
+        List.of("Counter target sorcery spell. → a face-down card"),
+        aimedAt(b, List.of("Prodigal Sorcerer")),
+        b.text());
+    // Targets that cannot be read leave the text as it was.
+    b.game.getStack().clear();
+    SpellAbility lost = ping.copy(b.them);
+    lost.setHostCard(null);
+    cast(b, "Boros Charm", List.of(2), mine).getSubAbility().getTargets().add(lost);
+    assertEquals(List.of(strike), aimedAt(b, List.of()));
+  }
+
   @Test
   void chosenModesAreTold() {
     String artifacts = "Destroy all artifacts.", big = "Destroy all creatures with mana value 4 or greater.";

@@ -541,7 +541,7 @@ Not specs yet. In the order that seems most useful.
 92. **Card pictures on the stack.** The top of the stack shows its card, and what lies below has a small picture. The owner's wish during a game on 2027-01-01. Drafted as spec 113.
 93. **Ask before an extra cost.** Casualty, conspire, offspring, multikicker, replicate, squad and harmonize are a choice for a person. Until then Forge's AI answers, and always pays. Found by the owner in a game on 2027-01-01. Built in spec 114.
 94. **Put a card where it goes.** For scry and surveil a card is dragged to the other pile, or the empty place there is clicked. From the owner's game on 2027-01-01. Built in spec 115.
-95. **Scry in any order, and what a Charm is aimed at.** A person orders the cards that stay on top or go to the bottom. The modes of a spell name their targets. From games on 2027-01-01. Drafted as spec 116.
+95. **Scry in any order, and what a Charm is aimed at.** A person orders the cards that stay on top or go to the bottom. The modes of a spell name their targets. From games on 2027-01-01. Built in spec 116.
 96. **A Done button you cannot miss.** The button that finishes a choice is large, gold and always at one place. From the owner's game on 2027-01-01. Drafted as spec 117.
 97. **Commander for four.** Three or four players at one table, the owner and up to three friends, with Forge's AI in the other seats. The owner's wish of 2027-01-01. Drafted as specs 118 (the table), 119 (the page) and 120 (the menu and the links).
 98. **Hide the log.** The column at the right can be hidden, and the board takes its room. From the owner on 2027-01-01. Drafted as spec 121.

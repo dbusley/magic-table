@@ -1656,6 +1656,148 @@ PLACE_PAGE = script(
     CHOOSE + PLACE + 'try{await Promise.all([[1440,813],[1024,700],[390,844],[390,664]].map(place))}'
 )
 
+# spec 116: the numbers, Earlier, Later and the line cover no name and no text, and an order is made with the keys
+# alone and with a finger
+ORDER = r"""
+const SCRY='Put into BOTTOM (rest stays on top)',NOTES=[];
+// every card, its face with the name and the text, what its strip holds, and what else may not be covered
+const MEASURE_ORDER=`(()=>{const ch=document.querySelector('#ch'),box=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom]},
+  over=(a,b)=>Math.min(a[2],b[2])-Math.max(a[0],b[0])>.5&&Math.min(a[3],b[3])-Math.max(a[1],b[1])>.5,
+  ones=[...ch.querySelectorAll('.one')],faces=ones.map(o=>box(o.querySelector('.cf'))),
+  things=[...faces.map(r=>['a face',r]),...[...ch.querySelectorAll('.pile2 h3,.pile2 .head p,.slot:not([hidden])')].map(e=>[e.textContent,box(e),e.closest('.head')&&e])],
+  // a heading that sticks covers what is scrolled under it, which is not covered the other way round
+  covers=(el,a,[,b,h])=>{if(!over(a,b))return false;if(!h)return true;const x=document.elementFromPoint((Math.max(a[0],b[0])+Math.min(a[2],b[2]))/2,(Math.max(a[1],b[1])+Math.min(a[3],b[3]))/2);return!!x&&!h.closest('.head').contains(x)&&el.contains(x)},bad=[],sizes=new Set(),ends=[];
+  ones.forEach((o,i)=>{const b=o.querySelector('.big'),num=o.querySelector('.num'),card=box(b),r=box(num),name=b.dataset.n;
+    sizes.add([b.offsetWidth,b.offsetHeight,Math.round(faces[i][3]-faces[i][1])].join('x'));
+    if(num.textContent){if(num.scrollWidth>num.clientWidth)bad.push(name+': the number is cut');
+      for(const[what,t,h]of things)if(covers(num,r,[what,t,h]))bad.push(name+': the number covers '+what);
+      if(r[0]<card[0]-.5||r[2]>card[2]+.5||r[3]>card[3]+.5)bad.push(name+': the number is not on its card')}
+    for(const x of o.querySelectorAll('.ends>button')){if(getComputedStyle(x).visibility!='visible')continue;const q=box(x),w=document.createRange();w.selectNodeContents(x);const t=w.getBoundingClientRect();
+      ends.push([x.textContent,Math.floor(q[2]-q[0]),Math.floor(q[3]-q[1])]);
+      for(const[what,other,h]of things)if(covers(x,q,[what,other,h]))bad.push(name+': '+x.textContent+' covers '+what);
+      if(num.textContent){const m=document.createRange();m.selectNodeContents(num);if(over(q,box(m)))bad.push(name+': '+x.textContent+' covers the number')}
+      if(t.left<q[0]-.5||t.right>q[2]+.5)bad.push(name+': the word '+x.textContent+' is wider than its button')}});
+  // what says in a heading where the card can go leaves the heading and its hint to be read, where there is room
+  for(const n of ch.querySelectorAll('.pile2 .at.said:not([hidden])')){const head=n.closest('.pile2').querySelector('.head'),said=[...head.children].filter(e=>e.getClientRects().length),words=document.createRange();words.selectNodeContents(n.firstChild);
+    // the button is stretched over what is left of the heading, so it is its words that are measured
+    if(Math.max(...said.map(e=>e.offsetLeft+e.offsetWidth))+8+words.getBoundingClientRect().width+8<=head.offsetWidth)for(const e of said)if(over(box(n),box(e)))bad.push(n.textContent+' covers '+e.textContent)}
+  const slot=ch.querySelector('.slot:not([hidden])'),card=ch.querySelector('.big');
+  if(slot&&(Math.abs(slot.offsetHeight-card.offsetHeight)>1||Math.abs(slot.offsetWidth-card.offsetWidth)>1))bad.push('the place is not as large as a card');
+  return{bad,sizes:[...sizes],ends,numbers:[...ch.querySelectorAll('.pile2')].map(p=>[...p.querySelectorAll('.num')].map(n=>n.textContent).join('')),
+    wide:ch.scrollWidth<=ch.clientWidth+1,scrolls:ch.scrollHeight>ch.clientHeight+1}})()`;
+const PILES_NOW=`[...document.querySelectorAll('#ch .pile2')].map(p=>[...p.querySelectorAll('.big')].map(b=>b.dataset.n))`;
+// the focus: where it is, and whether it is seen below the buttons with nothing over it
+const FOCUSED=`(()=>{const a=document.activeElement,o=a.closest('.one'),p=a.closest('.pile2'),r=a.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+  return{is:a.classList.contains('at')?'at':a.classList.contains('slot')?'slot':a.className=='big'?'card':a.textContent,name:o?o.querySelector('.big').dataset.n:'',
+    pile:p?[...p.parentNode.children].indexOf(p):-1,seen:!!h&&a.contains(h),ring:a.matches(':focus-visible'),
+    ...!(h&&a.contains(h))&&{box:[r.top,r.bottom].map(Math.round),by:h&&(h.className||h.tagName)+' '+h.textContent.slice(0,30)}}})()`;
+const ordering=async size=>{const{T,at,cdp,run,comes,check}=await open(size);
+  const key=async(key,code,vk,text,shift)=>{await cdp('Input.dispatchKeyEvent',{type:text?'keyDown':'rawKeyDown',key,code,windowsVirtualKeyCode:vk,text,modifiers:shift?8:0});
+    await cdp('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:vk});await sleep(60)};
+  const enter=()=>key('Enter','Enter',13,'\r'),space=()=>key(' ','Space',32,' '),escape=()=>key('Escape','Escape',27),
+    left=()=>key('ArrowLeft','ArrowLeft',37),right=()=>key('ArrowRight','ArrowRight',39);
+  const tabTo=async(want,back)=>{for(let t=0;t<60;t++){const f=await run(FOCUSED);if(want(f))return f;await key('Tab','Tab',9,undefined,back)}return null};
+  const element=sel=>run(`document.querySelector('${sel}').click()`),card=name=>`#ch .big[data-n="${name}"]`;
+  const down=async(name,k)=>{await element(card(name));await element(`#ch .pile2:nth-child(${k+1}) .slot`);
+    if(!await run(`!!document.querySelectorAll('#ch .pile2')[${k}].querySelector('[data-n="${name}"]')`))await element(`#ch .pile2:nth-child(${k+1}) h3`)};
+  const look=async what=>{const got=await run(MEASURE_ORDER);check(!got.bad.length&&got.wide,`${at} ${what}: ${JSON.stringify(got.bad)} ${got.wide}`);
+    check(got.sizes.length==1,`${at} ${what}: cards of two sizes: ${got.sizes}`);
+    for(const[word,w,h]of got.ends)check(w>=24&&h>=(size[0]<900?36:24),`${at} ${what}: ${word} is ${w}x${h}`);return got};
+  for(const n of COUNTS){const names=LIB.slice(0,n).map(c=>c.name);await comes(picking(n,SCRY,0,n));await sleep(700);
+    const all=await look(`${n} all on top`);check(all.numbers[0]==names.map((x,i)=>i+1).join(''),`${at} ${n}: numbers ${all.numbers}`);
+    let sizes=all.sizes;
+    // picked up, every card of both piles, in a pile at each end and in its middle
+    const each=async what=>{for(const name of names){await element(card(name));await sleep(50);
+        const got=await look(`${n} ${what}, ${name} picked up`);check(got.ends.length==2&&got.sizes+''==sizes+'',`${at} ${n} ${what} ${name}: ${JSON.stringify(got)}`);
+        // Earlier and Later can be reached by a pointer: nothing lies over them, once they are in sight
+        const hit=await run(`[...document.querySelector('${card(name)}').parentNode.querySelectorAll('.ends>button')].map(x=>{x.scrollIntoView({block:'nearest'});const r=x.getBoundingClientRect();const h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return x.contains(h)||[r.top,r.bottom,h&&(h.className||h.tagName)].join()})`);
+        check(hit.length==2&&hit.every(x=>x===true),`${at} ${n} ${what} ${name}: covered: ${hit}`);
+        await element(card(name))}};
+    await each('all on top');
+    const under=names.slice(Math.ceil(n/2));for(const name of under)await down(name,1);
+    const both=await look(`${n} in two piles`);NOTES.push({at,n,card:both.sizes[0],ends:all.ends});
+    await each('in two piles');
+    // with the keys alone, every card: picked up, moved with the arrows and with both buttons, and put down
+    await comes(picking(n,SCRY,0,n));await sleep(700);
+    await run(`document.querySelector('#paying button').focus()`);
+    for(const name of names){
+      const f=await tabTo(f=>f.is=='card'&&f.name==name)||await tabTo(f=>f.is=='card'&&f.name==name,true);
+      if(!f){check(false,`${at} ${n}: Tab does not reach ${name}`);continue}
+      check(f.seen&&f.ring,`${at} ${n} ${name}: ${JSON.stringify(f)}`);
+      const place=async()=>(await run(PILES_NOW))[0].indexOf(name);
+      await (n%2?enter():space());const from=await place(),on=from<n-1;
+      // the page is drawn again every half second
+      await sleep(600);let now=await run(FOCUSED);check(now.is=='card'&&now.name==name,`${at} ${n} ${name}: the focus after the redraw: ${JSON.stringify(now)}`);
+      await (on?right():left());now=await run(FOCUSED);
+      check(await place()==from+(on?1:-1)&&now.is=='card'&&now.name==name&&now.seen,`${at} ${n} ${name}: the arrow key: ${await run(PILES_NOW)} ${JSON.stringify(now)}`);
+      for(const[word,by]of[['Earlier',-1],['Later',1]]){const was=await place(),there=await tabTo(f=>f.is==word&&f.name==name,word=='Earlier'&&now.is=='Later');
+        if(!there){check(false,`${at} ${n} ${name}: Tab does not reach ${word}`);continue}
+        check(there.seen&&there.ring,`${at} ${n} ${name} ${word}: ${JSON.stringify(there)}`);
+        await (by<0?enter():space());await sleep(600);now=await run(FOCUSED);const is=await place();
+        check(is==Math.min(n-1,Math.max(0,was+by))&&now.is==word&&now.name==name&&now.seen,`${at} ${n} ${name} ${word}: from ${was} to ${is}, ${JSON.stringify(now)}`)}
+      await escape();await sleep(60);check(!await run(`document.querySelectorAll('#ch .big[aria-pressed=true]').length`),`${at} ${n} ${name}: Escape`)}
+    // and to the bottom with the keys, each of them, where the order counts too
+    await comes(picking(n,SCRY,0,n));await sleep(700);
+    for(const name of names){await run(`document.querySelector('${card(name)}').focus()`);await enter();
+      const f=await tabTo(f=>f.pile==1&&(f.is=='slot'||f.is=='at'));if(!f){check(false,`${at} ${n}: no way down for ${name}`);continue}
+      await enter();await sleep(100);const now=await run(FOCUSED);check(now.is=='card'&&now.name==name&&now.pile==1,`${at} ${n} ${name} to the bottom: ${JSON.stringify(now)}`)}
+    const sent=T.posts.length;await run(`[...document.querySelectorAll('#paying button')].find(b=>/^(Keep|Put)/.test(b.textContent)).focus()`);await enter();await sleep(300);
+    check(T.posts.length==sent+1&&T.posts.at(-1)==names.map((x,i)=>'#'+i).join(';'),`${at} ${n}: sent ${JSON.stringify(T.posts.slice(sent))}`)}
+  // a finger: a tap picks up, a tap on Later moves, and a second tap at that place moves no other card and picks up none
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:true});
+  const tap=async([x,y])=>{await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await sleep(300)};
+  const STATE=`JSON.stringify([${PILES_NOW},[...document.querySelectorAll('.big[aria-pressed=true]')].map(b=>b.dataset.n),document.querySelector('#ch').scrollTop])`;
+  const GEOM=`JSON.stringify([...document.querySelectorAll('#ch .pile2,#ch .head,#ch .one')].map(e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)].join()}).sort())`;
+  const spot=sel=>run(`(()=>{const e=document.querySelector('${sel}');e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
+  await comes(picking(5,SCRY,0,5));await sleep(700);const first=LIB[0].name;
+  await tap(await spot(card(first)+' .cf'));
+  const later=await spot(`#ch .one:has([data-n="${first}"]) .ends>button:last-child`),geom=await run(GEOM);
+  await tap(later);const once=await run(STATE);check(once.startsWith(`[[["${LIB[1].name}","${first}"`)&&await run(GEOM)==geom,`${at} a tap on Later: ${once}, or something else moved`);
+  await tap(later);check(await run(STATE)==once,`${at} a second tap: ${once} then ${await run(STATE)}`);
+  // with nothing picked up the strip is the card's own, also its number
+  await tap(await spot(card(first)+' .cf'));await tap(await spot(card(LIB[2].name)+' .num'));
+  check(JSON.parse(await run(STATE))[1]+''==LIB[2].name,`${at} a tap on a number: ${await run(STATE)}`);
+  await tap(await spot(card(LIB[2].name)+' .num'));check(!JSON.parse(await run(STATE))[1].length,`${at} a second tap on a number: ${await run(STATE)}`);
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:false});
+  // in the graveyard the order does not count: a picked-up card has no empty strip below its face, and is no smaller
+  await comes(picking(3,'Put into GRAVEYARD (rest stays on top)',0,3));await sleep(700);
+  for(const c of LIB.slice(1,3))await down(c.name,1);
+  await element(card(LIB[1].name));await sleep(100);
+  const yard=await run(`[...document.querySelectorAll('#ch .big')].map(b=>{const r=b.getBoundingClientRect(),f=b.querySelector('.cf').getBoundingClientRect();return[b.offsetWidth,b.offsetHeight,Math.round(r.bottom-f.bottom),b.closest('.pile2').classList.contains('counts')]})`);
+  check(new Set(yard.map(x=>x[0]+'x'+x[1])).size==1&&yard.filter(x=>!x[3]).length==2&&yard.every(x=>x[3]||x[2]<16),`${at} the graveyard: ${JSON.stringify(yard)}`);
+  await element(card(LIB[1].name));
+  // a real mouse drags to a place in the other pile and in its own: the line is there, over no card, and the card lands there
+  const mouse=async(type,[x,y],held)=>cdp('Input.dispatchMouseEvent',{type,x,y,button:type=='mouseMoved'&&!held?'none':'left',buttons:held?1:0,clickCount:type=='mouseMoved'?0:1});
+  const LINE=`(()=>{const l=document.querySelector('#ch .drop');if(!l||l.hidden)return null;const a=l.getBoundingClientRect(),over=[...document.querySelectorAll('#ch .one:not(.away),#ch .pile2 h3,#ch .pile2 .head p')].filter(e=>{const b=e.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5}).length,h=document.elementFromPoint(a.left+1,a.top+a.height/2);
+    return{over,high:a.height,inside:!!h&&!!h.closest('.pile2')}})()`;
+  await comes(picking(4,SCRY,0,4));await sleep(700);for(const name of[LIB[2].name,LIB[3].name])await down(name,1);
+  for(const[name,to,k]of[[LIB[1].name,LIB[0].name,0],[LIB[3].name,LIB[2].name,1],[LIB[0].name,LIB[3].name,1]]){
+    await run(`document.querySelector('${card(name)}').scrollIntoView({block:'center'})`);
+    const from=await run(`(()=>{const r=document.querySelector('${card(name)} .cf').getBoundingClientRect();return[r.left+r.width/2,Math.max(r.top+8,Math.min(r.bottom-8,r.top+r.height/2))]})()`);
+    await mouse('mouseMoved',from);await mouse('mousePressed',from,1);
+    // onto the left half of the card before which it is to land
+    const target=await run(`(()=>{const r=document.querySelector('${card(to)}').getBoundingClientRect();return[r.left+r.width/4,Math.max(8,Math.min(innerHeight-60,r.top+r.height/2))]})()`);
+    await mouse('mouseMoved',[from[0]+8,from[1]+8],1);await mouse('mouseMoved',target,1);await sleep(200);
+    const line=await run(LINE);check(line&&!line.over&&line.high>20&&line.inside,`${at} the line before ${to}: ${JSON.stringify(line)}`);
+    await mouse('mouseReleased',target);await sleep(300);const piles=await run(PILES_NOW);
+    check(piles[k].indexOf(name)>=0&&piles[k].indexOf(name)==piles[k].indexOf(to)-1&&!await run(`document.querySelectorAll('#ch .drop,#ch .carried,#ch .away,#ch .lit').length`),
+      `${at} ${name} dropped before ${to}: ${JSON.stringify(piles)}`)}
+  // cards in two rows: one is dragged from the upper to before a card of the lower, and lands there
+  await comes(picking(7,SCRY,0,7));await sleep(700);const last=LIB[6].name;
+  await run(`document.querySelector('${card(last)}').scrollIntoView({block:'end'})`);await sleep(100);
+  const faces=await run(`[...document.querySelectorAll('#ch .big')].map(b=>{const r=b.querySelector('.cf').getBoundingClientRect();return[r.left,r.top,r.width,r.bottom]})`);
+  const z=faces[6],above=faces.filter(f=>f[3]<=z[1]),j=above.length?faces.findIndex(f=>f[1]==above.at(-1)[1]):0,a=faces[j];
+  const start=[a[0]+a[2]/2,a[3]-8],end=[z[0]+z[2]/4,z[1]+20];
+  check(above.length&&start[1]>0&&end[1]<size[1],`${at} two rows: ${JSON.stringify(faces)}`);
+  await mouse('mouseMoved',start);await mouse('mousePressed',start,1);await mouse('mouseMoved',[start[0]+8,start[1]+8],1);await mouse('mouseMoved',end,1);await sleep(200);
+  await mouse('mouseReleased',end);await sleep(300);const rows=(await run(PILES_NOW))[0],want=LIB.slice(0,7).map(c=>c.name).filter((x,i)=>i!=j);want.splice(5,0,LIB[j].name);
+  check(rows+''==want+'',`${at} a drop in the second row: ${rows}`);
+};
+"""
+ORDER_PAGE = script(
+    CHOOSE + 'const COUNTS=[2,3,5];' + ORDER + 'try{await Promise.all([[1440,813],[390,844],[390,664]].map(ordering))}'
+)
+
 # spec 095: what is on top of the stack is never left out, with the engine's own long texts
 STACKED = r"""
 const LONG='When this creature enters, draw two cards, then discard two cards. When you discard one or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them. [Zone Changer: Seasoned Cryomancer (2)]';
@@ -1800,6 +1942,9 @@ class Layout(unittest.TestCase):
 
     def test_room_for_an_empty_place(self):
         self.measure('permanent', PLACE_PAGE)
+
+    def test_room_for_the_order(self):
+        self.measure('permanent', ORDER_PAGE)
 
     def test_a_new_look_moves_nothing(self):
         self.measure('permanent', FACES_PAGE)
